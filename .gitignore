@@ -1,0 +1,12 @@
+﻿# Game files, AssetRipper rips, decompiled C# (JustPlay's code/assets: big, regenerable, not ours to commit)
+ignored/
+
+# Third-party tool binaries (re-download from their GitHub releases; versions noted in tools/README.md)
+tools/AssetRipper_*/
+tools/ILSpy_*/
+
+# Rust build output (for later)
+target/
+
+# Prompts
+prompts/
