@@ -1,0 +1,126 @@
+//! Typed game data for rusty1v1LOL.
+//!
+//! Every table lives in a human-editable RON file under `data/original/`
+//! (regenerated from `ignored/re/**` by `cargo run -p datagen`). Load a file with
+//! [`io::load`], check it with its `validate()`, write it back with [`io::to_ron`]
+//! (the one formatting used everywhere, so output is byte-stable).
+//! Source of truth for every value: `docs/map/*` (Task 01).
+#![forbid(unsafe_code)]
+
+pub mod building;
+pub mod combat;
+pub mod coords;
+pub mod curve;
+pub mod error;
+pub mod input;
+pub mod io;
+pub mod map;
+pub mod modes;
+pub mod player;
+
+pub use error::DataError;
+use error::ensure;
+
+use std::path::Path;
+
+/// File names inside the data directory, relative to it (`data/original/`).
+pub mod files {
+    pub const MODES: &str = "modes.ron";
+    pub const WEAPONS: &str = "weapons.ron";
+    pub const ARMOR: &str = "armor.ron";
+    pub const ABILITIES: &str = "abilities.ron";
+    pub const BUILDING: &str = "building.ron";
+    pub const PLAYER: &str = "player.ron";
+    pub const INPUT_ACTIONS: &str = "input_actions.ron";
+    pub const PRACTICE_MAP: &str = "maps/practice.ron";
+}
+
+/// Every table of a data directory, loaded and typed.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DataPack {
+    pub modes: modes::ModesFile,
+    pub weapons: combat::WeaponsFile,
+    pub armor: combat::ArmorFile,
+    pub abilities: combat::AbilitiesFile,
+    pub building: building::BuildingFile,
+    pub player: player::PlayerFile,
+    pub input_actions: input::InputActionsFile,
+    pub practice_map: map::MapLayout,
+}
+
+impl DataPack {
+    /// Loads every file of `dir` (e.g. `data/original`). Does not validate.
+    pub fn load_dir(dir: &Path) -> Result<Self, DataError> {
+        Ok(Self {
+            modes: io::load(&dir.join(files::MODES))?,
+            weapons: io::load(&dir.join(files::WEAPONS))?,
+            armor: io::load(&dir.join(files::ARMOR))?,
+            abilities: io::load(&dir.join(files::ABILITIES))?,
+            building: io::load(&dir.join(files::BUILDING))?,
+            player: io::load(&dir.join(files::PLAYER))?,
+            input_actions: io::load(&dir.join(files::INPUT_ACTIONS))?,
+            practice_map: io::load(&dir.join(files::PRACTICE_MAP))?,
+        })
+    }
+
+    /// Validates every table on its own, then the references between tables.
+    pub fn validate(&self) -> Result<(), DataError> {
+        self.modes.validate()?;
+        self.weapons.validate()?;
+        self.armor.validate()?;
+        self.abilities.validate()?;
+        self.building.validate()?;
+        self.player.validate()?;
+        self.input_actions.validate()?;
+        self.practice_map.validate()?;
+        self.validate_cross()
+    }
+
+    /// Cross-file rules. Every weapon reference is a full weapon `id` (`lol.1v1.weapons.*`),
+    /// never an asset name: the shipped `WeaponStatsDatabase` and `ModesProperties` only use ids.
+    fn validate_cross(&self) -> Result<(), DataError> {
+        let (m, w, l) = (&self.modes, &self.weapons, &self.modes.loadout);
+        let lists = [("loadout.default_loadout", &l.default_loadout), ("loadout.default_kit", &l.default_kit)];
+        let per_mode = m.modes.iter().map(|x| (x.mode_name.as_str(), &x.starting_weapons));
+        for (what, ids) in lists.into_iter().chain(per_mode) {
+            for id in ids.iter() {
+                ensure(w.by_id(id).is_some(), || format!("modes {what}: weapon {id:?} is not an id in weapons.ron"))?;
+            }
+        }
+        ensure(w.by_id(&l.loadout_melee_weapon).is_some(), || {
+            format!("modes loadout.loadout_melee_weapon {:?} is not an id in weapons.ron", l.loadout_melee_weapon)
+        })?;
+        // Both files read the same WeaponStatsDatabase fields; an edit to one must reach the other.
+        ensure(
+            l.default_kit == w.starting_weapons
+                && l.default_loadout == w.default_loadout
+                && l.loadout_melee_weapon == w.loadout_melee_weapon,
+            || "modes.loadout and weapons.ron disagree on the WeaponStatsDatabase lists".into(),
+        )?;
+        ensure(m.min_respawn_time == self.player.health.min_respawn_time, || {
+            format!(
+                "modes.min_respawn_time {} != player.health.min_respawn_time {}",
+                m.min_respawn_time, self.player.health.min_respawn_time
+            )
+        })?;
+
+        let map = &self.practice_map;
+        let mode = m.mode(&map.mode).ok_or_else(|| DataError::Invalid(format!("maps: mode {:?} not in modes.ron", map.mode)))?;
+        // The map keeps the scene path (`Maps/NormalMap`), ScenePool the bare scene name.
+        let scene = map.scene.rsplit('/').next().unwrap_or_default();
+        ensure(mode.scene_pool.iter().any(|s| s.scene == scene), || {
+            format!("maps: scene {:?} not in the scene_pool of mode {:?}", map.scene, map.mode)
+        })?;
+        // Unity has one layer table; a layer both files name must have the same index.
+        for ml in &map.layers {
+            if let Some(bl) = self.building.layers.iter().find(|b| b.name == ml.name) {
+                ensure(bl.index == ml.index, || {
+                    format!("layer {:?}: index {} in maps vs {} in building.ron", ml.name, ml.index, bl.index)
+                })?;
+            }
+        }
+        ensure(map.non_buildable.iter().all(|b| b.layer == building::NON_BUILDABLE_LAYER), || {
+            format!("maps: non_buildable volume not on layer {}", building::NON_BUILDABLE_LAYER)
+        })
+    }
+}

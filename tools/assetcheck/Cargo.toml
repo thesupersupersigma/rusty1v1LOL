@@ -1,0 +1,12 @@
+[package]
+name = "assetcheck"
+description = "Validates the gitignored asset folder (ignored/assets/) against its manifest."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+ron.workspace = true
+gltf.workspace = true

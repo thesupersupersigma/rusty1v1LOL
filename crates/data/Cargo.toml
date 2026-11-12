@@ -1,0 +1,13 @@
+[package]
+name = "rusty1v1-data"
+description = "Typed, moddable game data (RON) for rusty1v1LOL: modes, weapons, armor, abilities, building, player, input, maps."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+ron.workspace = true
+thiserror.workspace = true
+glam.workspace = true

@@ -1,1 +1,31 @@
 # rusty1v1LOL
+
+A private hobby revival of 1v1.LOL rewritten in Rust: a Bevy client and our own authoritative Rust
+server instead of Photon, with all gameplay rules in an engine-free sim crate that both share (offline
+modes run the same sim over an in-process loopback). Game data is moddable RON derived from the original
+game; the first playable target is the offline Practice mode. Task 01's map of the original game is in
+`docs/map/` (start at `docs/map/README.md`).
+
+## Layout
+
+| Path | What |
+|---|---|
+| `crates/data` (`rusty1v1-data`) | Typed data structs, RON load/save, per-table and cross-file validation |
+| `crates/sim` (`rusty1v1-sim`) | Engine-free game rules (skeleton for now) |
+| `tools/datagen` | Regenerates `data/original/*.ron` from `ignored/re/` |
+| `tools/assetcheck` | Validates `ignored/assets/` against its manifest |
+| `tools/scripts/` | Python helpers (Task 01 extraction, curve test samples) |
+| `data/original/` | Generated game data (RON, numbers only) |
+| `docs/map/` | How the original game works (Task 01) |
+| `docs/port/` | Port notes: [datapack](docs/port/datapack.md), [coordinates](docs/port/coordinates.md), [assets](docs/port/assets.md) |
+| `ignored/` | Gitignored: RE tables, rips, selected assets (`ignored/assets/`) |
+
+## Commands
+
+```sh
+cargo run -p datagen               # regenerate data/original (needs ignored/re and ignored/ripped)
+cargo run -p datagen -- --check    # fail if data/original is stale
+cargo test --workspace             # golden values, round trips, curves, whole-pack validation
+cargo clippy --workspace --all-targets -- -D warnings
+cargo run -p assetcheck            # check ignored/assets; add --allow-missing on a clean clone
+```

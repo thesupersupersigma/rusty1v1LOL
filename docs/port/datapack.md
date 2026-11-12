@@ -1,0 +1,82 @@
+# Data pack (`data/original/*.ron`)
+
+All runtime game data is human-editable RON, typed by `crates/data` (`rusty1v1-data`) and generated
+by `tools/datagen` from the Task 01 tables in `ignored/re/` (plus a few original YAML files where no
+table had the value). Values and their meaning are documented in `docs/map/*`; each struct field's
+doc comment names the original C# class/field and the source column.
+
+Paths below: `RE` = `ignored/re`, `YAML` = `ignored/ripped/unity/AssetRipper_export_20261111_234728/ExportedProject/Assets`.
+Coordinates in the data are already Bevy space (right-handed, Y up); see [coordinates.md](coordinates.md).
+Art/audio is not in the pack; see [assets.md](assets.md).
+
+## Files
+
+| File | Top struct (`rusty1v1_data::…`) | Source | Order |
+|---|---|---|---|
+| `modes.ron` | `modes::ModesFile { min_respawn_time, loadout: LoadoutRule, modes: Vec<ModeInfo> }` | `RE/modes.csv`, `RE/modes/modes_decoded.csv` (cross-checked against `RE/player/mode_player_params.csv`, `RE/building/mode_building_params.csv`, weapon ids against `RE/combat/weapons.csv`); `YAML/Resources/WeaponStatsDatabase.asset` (loadout lists), `YAML/Scenes/Maps/NormalMap.unity` (`_minimumRespawnTime`) | `modes.csv` row order (= asset order); `mode_name` unique |
+| `weapons.ron` | `combat::WeaponsFile { starting_weapons, default_loadout, loadout_melee_weapon, weapons: Vec<WeaponDef> }` | `RE/combat/weapons.csv`, `RE/combat/weapon_levels.csv` (cross-checked against `RE/building/weapon_building_damage.csv`); `YAML/Resources/WeaponStatsDatabase.asset` | `weapons.csv` row order (asset name); `levels[i]` = level i+1 |
+| `armor.ron` | `combat::ArmorFile` (10 `ArmorDef` × 50 levels) | `RE/combat/armor.csv`, `RE/combat/armor_levels.csv` (cross-checked against `RE/player/armor_levels.csv`) | CSV order; `levels[i]` = level i+1 |
+| `abilities.ron` | `combat::AbilitiesFile` (26 `AbilityDef`) | `RE/combat/abilities.csv`, `RE/combat/ability_levels.csv`; `YAML/Resources/Abilities.asset` + ability `.meta` guids | CSV order; maps are `BTreeMap` (key order); `levels[i]` = champion level i |
+| `building.ron` | `building::BuildingFile { constants, layers, pieces: Vec<BuildPieceDef> }` | `RE/building/{constants,pieces,piece_options,edit_patterns,intersection_points}.csv` (+ prefab json named by them) | pieces by `BuildingType`, options by child index, points by point index, edit patterns by mask, layers by index |
+| `player.ron` | `player::PlayerFile` (time, body, movement, dive, knockback, health, fall_damage, look_acceleration, aim_assist; curves are `curve::Curve`) | `RE/player/player_params.csv`, `RE/player/PolyPlayer_components.txt`, `RE/player/curves.json`; curve wrap modes from the curve's source YAML | fixed struct order |
+| `input_actions.ron` | `input::InputActionsFile { actions: Vec<InputAction> }` (49 Rewired actions) | `RE/player/rewired_actions.csv` | CSV order (ascending id) |
+| `maps/practice.ron` | `map::MapLayout` (ground, spawns single/FFA/team, non_buildable, layers, colliders, dummies) | `RE/modes/scene_components/Maps__NormalMap.jsonl` → the `NormalMap.unity` scene it names; `RE/player/layers.csv`; `RE/building/nonbuildable_boxes.csv`; `RE/modes/offline_scene_objects.csv` (AimTrainer dummies); `RE/modes/modes_decoded.csv` | spawn lists in Unity sibling order (`Map.cs` iteration order), layers by index |
+
+All files are written by `rusty1v1_data::io::to_ron` (2-space indent, `\n`, trailing newline, f32 shortest
+round-trip floats), so load → save is byte-identical. Unknown C# enum ints are kept as `Unknown(i32)`.
+A C# enum variant called `None` is written `r#None` (RON raw identifier).
+
+## Regenerate
+
+```sh
+cargo run -p datagen                 # writes changed files, prints wrote/unchanged per file
+cargo run -p datagen -- --check      # exit 1 if any file would change (writes nothing)
+cargo run -p datagen -- --re <dir> --out <dir>   # defaults: ignored/re, data/original
+```
+
+datagen needs `ignored/re/` **and** its sibling `ignored/ripped/unity/...` (modes, combat, player and map
+read original YAML). It validates every table before writing and stops with file:line on any source
+disagreement. The curve test fixture is separate:
+`python -I tools/scripts/curve_samples.py ignored/re/player/curves.json crates/data/tests/fixtures/curve_samples.ron`.
+
+## Modding
+
+1. Edit the RON (copy `data/original/` to your own folder to keep the original intact).
+2. Validate: `cargo test -p rusty1v1-data` for `data/original`, or from code
+   `DataPack::load_dir(dir)?.validate()?`.
+
+`validate()` runs each table's own rules (finite floats, ranges, unique ids, sorted keys, dangling indexes,
+unit quaternions, …) and then the cross-file rules in `DataPack::validate`:
+
+- every weapon in `modes.ron` (`ModeInfo.starting_weapons`, `loadout.default_loadout`, `loadout.default_kit`,
+  `loadout.loadout_melee_weapon`) is a weapon **`id`** in `weapons.ron` (`lol.1v1.weapons.*`). The asset-name
+  family (`"Default Assault Rifle"`, `"SCAR"`) is only a display/file name and is rejected here;
+- `modes.loadout` and the `WeaponStatsDatabase` lists in `weapons.ron` are equal (both mirror the same asset
+  fields, so an edit must go to both);
+- `modes.min_respawn_time == player.health.min_respawn_time`;
+- the map's `mode` exists and its scene (`Maps/NormalMap` → `NormalMap`) is in that mode's `scene_pool`;
+- a layer named in both `maps/*.ron` and `building.ron` has the same index; map `non_buildable` volumes are
+  on layer `NonBuildable`.
+
+Tests: `crates/data/tests/golden_*.rs` (known values from `docs/map`), `curve.rs` (Unity Hermite vs the
+Python reference), `pack.rs` (whole pack loads, validates, every file round-trips, cross rules reject edits).
+
+## (inferred) values
+
+- `modes.loadout.loadouts_enabled = true`: the live remote flag is unknown, client default is `false`. Decides
+  whether Practice starts with pickaxe + 9mm + SCAR (`true`) or the classic pickaxe/shotgun/AR/sniper kit.
+- `modes.loadout.default_kit` as the last fallback of `starting_weapons()` (`PUNPlayerLoadoutSlot.ToLoadoutSlotArray(null)` not decompiled).
+- `building.constants.time_between_builds_used = Serialized` (0.01 s) instead of the 0.1 s code default; both are stored. The serialized value overrides the field initializer and the ACTk hiddenValue decodes to 0.01 as well (bytes 2/3 swapped, then xor key; Task 02 verify pass), so only the runtime use is still (inferred).
+- `BuildPieceDef.mask_slots` left/right tile names after the Z mirror (which side the editing player stands on was not checked).
+- `curve::Curve::evaluate` with an infinite tangent steps to the left key (no such key in the data).
+- `maps/practice.ron` dummies: 5 static bots borrowed from the AimTrainer scene; their feet at y 0 sit slightly below the 0.09 walkable plane.
+- `maps/practice.ron` layer set ("relevant" layers) and leaving out colliders inactive at scene load.
+
+## Deferred (decoded by Task 01, not in the pack yet)
+
+- Player hit colliders (Spine_01/Spine_02/Head capsules, layers 21 PlayerHead / 24 PlayerHitCollider) and `WeaponsController._autoShootDelay` 0.2 / `_autoShootGracePeriod` 0.1 (`player_params.csv`): needed by Task 03/04 hit rules.
+- `DashPhysicMaterial` (Dash, Slice abilities) friction/bounce: an asset reference, not decoded.
+- Dummy facing in `maps/practice.ron` (AimTrainer bots face Unity yaw -90): only positions are stored.
+- `MapLayout.colliders` holds boxes only; NormalMap's 320 sphere/capsule colliders all sit on inactive PolyPlayer preview rigs, so the list is empty.
+- `(inferred)` markers live on the Rust field docs and in this file, not as comments inside the RON (serde output carries no comments, and the round-trip test is byte-exact).
+- Zone phases, loot tables, champions, `WeaponModifier` values, camera rig params, `weapon_camera_move.csv`.

@@ -1,0 +1,1111 @@
+(
+  actions: [
+    (
+      id: 0,
+      name: "Jump",
+      descriptive_name: "Jump",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [
+          "Space{pos}",
+        ],
+        mouse: [],
+        gamepad_default: [
+          "A/Cross",
+        ],
+        gamepad_shooting: [
+          "A/Cross",
+        ],
+        gamepad_navigation: [],
+        touch_default: [
+          "Jump",
+        ],
+        touch_shooting: [
+          "Jump",
+        ],
+      ),
+    ),
+    (
+      id: 1,
+      name: "Slot1",
+      descriptive_name: "Slot1",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [
+          "F{pos}",
+        ],
+        mouse: [],
+        gamepad_default: [
+          "DPadLeft",
+        ],
+        gamepad_shooting: [
+          "DPadLeft",
+        ],
+        gamepad_navigation: [],
+        touch_default: [
+          "Pickaxe",
+          "Slot1",
+        ],
+        touch_shooting: [
+          "Pickaxe",
+        ],
+      ),
+    ),
+    (
+      id: 2,
+      name: "Wall",
+      descriptive_name: "Wall",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [
+          "Z{pos}",
+        ],
+        mouse: [],
+        gamepad_default: [
+          "RightTrigger",
+        ],
+        gamepad_shooting: [],
+        gamepad_navigation: [],
+        touch_default: [
+          "Wall",
+        ],
+        touch_shooting: [
+          "Wall",
+        ],
+      ),
+    ),
+    (
+      id: 3,
+      name: "Floor",
+      descriptive_name: "Floor",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [
+          "X{pos}",
+        ],
+        mouse: [],
+        gamepad_default: [
+          "RightBumper",
+        ],
+        gamepad_shooting: [],
+        gamepad_navigation: [],
+        touch_default: [
+          "Floor",
+        ],
+        touch_shooting: [
+          "Floor",
+        ],
+      ),
+    ),
+    (
+      id: 4,
+      name: "Ramp",
+      descriptive_name: "Ramp",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [
+          "C{pos}",
+        ],
+        mouse: [],
+        gamepad_default: [
+          "LeftTrigger",
+        ],
+        gamepad_shooting: [],
+        gamepad_navigation: [],
+        touch_default: [
+          "Ramp",
+        ],
+        touch_shooting: [
+          "Ramp",
+        ],
+      ),
+    ),
+    (
+      id: 5,
+      name: "Roof",
+      descriptive_name: "Roof",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [
+          "V{pos}",
+        ],
+        mouse: [],
+        gamepad_default: [
+          "LeftBumper",
+        ],
+        gamepad_shooting: [],
+        gamepad_navigation: [],
+        touch_default: [
+          "Roof",
+        ],
+        touch_shooting: [
+          "Roof",
+        ],
+      ),
+    ),
+    (
+      id: 6,
+      name: "Trap",
+      descriptive_name: "Trap",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [
+          "Y{pos}",
+        ],
+        mouse: [],
+        gamepad_default: [
+          "DPadRight",
+        ],
+        gamepad_shooting: [],
+        gamepad_navigation: [],
+        touch_default: [],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 7,
+      name: "Edit",
+      descriptive_name: "Edit",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [
+          "G{pos}",
+        ],
+        mouse: [],
+        gamepad_default: [
+          "B/Circle",
+        ],
+        gamepad_shooting: [
+          "B/Circle",
+        ],
+        gamepad_navigation: [],
+        touch_default: [
+          "Edit",
+        ],
+        touch_shooting: [
+          "Edit",
+        ],
+      ),
+    ),
+    (
+      id: 8,
+      name: "ResetEdit",
+      descriptive_name: "ResetEdit",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [],
+        mouse: [
+          "RightButton",
+        ],
+        gamepad_default: [
+          "RightStickButton",
+        ],
+        gamepad_shooting: [
+          "RightStickButton",
+        ],
+        gamepad_navigation: [],
+        touch_default: [],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 9,
+      name: "Interact",
+      descriptive_name: "Interact",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [
+          "E{pos}",
+        ],
+        mouse: [],
+        gamepad_default: [
+          "DPadRight",
+        ],
+        gamepad_shooting: [
+          "X/Square",
+        ],
+        gamepad_navigation: [],
+        touch_default: [
+          "Interact",
+        ],
+        touch_shooting: [
+          "Interact",
+        ],
+      ),
+    ),
+    (
+      id: 10,
+      name: "Rotate",
+      descriptive_name: "Rotate",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [
+          "R{pos}",
+        ],
+        mouse: [],
+        gamepad_default: [
+          "RightStickButton",
+        ],
+        gamepad_shooting: [],
+        gamepad_navigation: [],
+        touch_default: [
+          "Rotate",
+        ],
+        touch_shooting: [
+          "Rotate",
+        ],
+      ),
+    ),
+    (
+      id: 11,
+      name: "ScrollBuildings",
+      descriptive_name: "Scroll Buildings",
+      kind: Axis,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [],
+        mouse: [
+          "Wheel[range=+]{pos}",
+          "Wheel[range=-]{neg}",
+        ],
+        gamepad_default: [],
+        gamepad_shooting: [
+          "LeftBumper",
+          "RightBumper",
+        ],
+        gamepad_navigation: [],
+        touch_default: [],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 12,
+      name: "MouseX",
+      descriptive_name: "Mouse X",
+      kind: Axis,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [],
+        mouse: [
+          "Horizontal[range=full]{pos}",
+          "Horizontal[range=full]{pos}",
+        ],
+        gamepad_default: [
+          "RightStickX[range=full]{pos}",
+        ],
+        gamepad_shooting: [
+          "RightStickX[range=full]{pos}",
+        ],
+        gamepad_navigation: [],
+        touch_default: [],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 13,
+      name: "MouseY",
+      descriptive_name: "Mouse Y",
+      kind: Axis,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [],
+        mouse: [
+          "Vertical[range=full]{pos}",
+          "Vertical[range=full]{pos}",
+        ],
+        gamepad_default: [
+          "RightStickY[range=full]{pos}",
+        ],
+        gamepad_shooting: [
+          "RightStickY[range=full]{pos}",
+        ],
+        gamepad_navigation: [],
+        touch_default: [],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 14,
+      name: "Horizontal",
+      descriptive_name: "Move Horizontal",
+      kind: Axis,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [
+          "A{neg}",
+          "D{pos}",
+        ],
+        mouse: [],
+        gamepad_default: [
+          "LeftStickX[range=+]{pos}",
+          "LeftStickX[range=-]{neg}",
+        ],
+        gamepad_shooting: [
+          "LeftStickX[range=full]{pos}",
+        ],
+        gamepad_navigation: [],
+        touch_default: [],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 15,
+      name: "Vertical",
+      descriptive_name: "Move Vertical",
+      kind: Axis,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [
+          "W{pos}",
+          "S{neg}",
+        ],
+        mouse: [],
+        gamepad_default: [
+          "LeftStickY[range=+]{pos}",
+          "LeftStickY[range=-]{neg}",
+        ],
+        gamepad_shooting: [
+          "LeftStickY[range=full]{pos}",
+        ],
+        gamepad_navigation: [],
+        touch_default: [],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 16,
+      name: "Place",
+      descriptive_name: "Place Building",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [],
+        mouse: [
+          "LeftButton",
+        ],
+        gamepad_default: [
+          "LeftBumper",
+          "LeftTrigger",
+          "RightBumper",
+          "RightTrigger",
+          "DPadRight",
+        ],
+        gamepad_shooting: [
+          "RightTrigger",
+        ],
+        gamepad_navigation: [],
+        touch_default: [
+          "Place",
+        ],
+        touch_shooting: [
+          "Place",
+        ],
+      ),
+    ),
+    (
+      id: 17,
+      name: "Pause",
+      descriptive_name: "Pause Game",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [
+          "Escape{pos}",
+        ],
+        mouse: [],
+        gamepad_default: [
+          "Start",
+        ],
+        gamepad_shooting: [
+          "Start",
+        ],
+        gamepad_navigation: [],
+        touch_default: [
+          "Pause",
+        ],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 18,
+      name: "Shoot",
+      descriptive_name: "Shoot",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [],
+        mouse: [
+          "LeftButton",
+        ],
+        gamepad_default: [],
+        gamepad_shooting: [
+          "RightTrigger",
+        ],
+        gamepad_navigation: [],
+        touch_default: [
+          "Shoot",
+        ],
+        touch_shooting: [
+          "Shoot",
+        ],
+      ),
+    ),
+    (
+      id: 19,
+      name: "Aim",
+      descriptive_name: "Aim",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [],
+        mouse: [
+          "RightButton",
+        ],
+        gamepad_default: [],
+        gamepad_shooting: [
+          "LeftTrigger",
+        ],
+        gamepad_navigation: [],
+        touch_default: [
+          "Aim",
+        ],
+        touch_shooting: [
+          "Aim",
+        ],
+      ),
+    ),
+    (
+      id: 20,
+      name: "Reload",
+      descriptive_name: "Reload",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [
+          "R{pos}",
+        ],
+        mouse: [],
+        gamepad_default: [],
+        gamepad_shooting: [
+          "X/Square",
+        ],
+        gamepad_navigation: [],
+        touch_default: [
+          "Reload",
+        ],
+        touch_shooting: [
+          "Reload",
+        ],
+      ),
+    ),
+    (
+      id: 21,
+      name: "Slot2",
+      descriptive_name: "Slot2",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [
+          "1{pos}",
+        ],
+        mouse: [],
+        gamepad_default: [],
+        gamepad_shooting: [],
+        gamepad_navigation: [],
+        touch_default: [
+          "Shotgun",
+          "Slot2",
+        ],
+        touch_shooting: [
+          "Shotgun",
+        ],
+      ),
+    ),
+    (
+      id: 22,
+      name: "Slot3",
+      descriptive_name: "Slot3",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [
+          "2{pos}",
+        ],
+        mouse: [],
+        gamepad_default: [],
+        gamepad_shooting: [],
+        gamepad_navigation: [],
+        touch_default: [
+          "AR",
+          "Slot3",
+        ],
+        touch_shooting: [
+          "AR",
+        ],
+      ),
+    ),
+    (
+      id: 25,
+      name: "ChangeControllerState",
+      descriptive_name: "ChangeControllerState",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [],
+        mouse: [],
+        gamepad_default: [
+          "B/Circle",
+        ],
+        gamepad_shooting: [
+          "B/Circle",
+        ],
+        gamepad_navigation: [],
+        touch_default: [],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 26,
+      name: "Crouch",
+      descriptive_name: "Crouch",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [
+          "LeftShift{pos}",
+        ],
+        mouse: [],
+        gamepad_default: [],
+        gamepad_shooting: [
+          "RightStickButton",
+        ],
+        gamepad_navigation: [],
+        touch_default: [
+          "Crouch",
+        ],
+        touch_shooting: [
+          "Crouch",
+        ],
+      ),
+    ),
+    (
+      id: 27,
+      name: "Slot4",
+      descriptive_name: "Slot4",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [
+          "3{pos}",
+        ],
+        mouse: [],
+        gamepad_default: [],
+        gamepad_shooting: [],
+        gamepad_navigation: [],
+        touch_default: [
+          "HeavySniper",
+          "Slot4",
+        ],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 28,
+      name: "ScrollWheel",
+      descriptive_name: "Scroll Wheel",
+      kind: Axis,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [],
+        mouse: [
+          "Wheel[range=+]{pos}",
+          "Wheel[range=-]{neg}",
+        ],
+        gamepad_default: [],
+        gamepad_shooting: [],
+        gamepad_navigation: [],
+        touch_default: [],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 30,
+      name: "NextSpectate",
+      descriptive_name: "Next Spectate",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [],
+        mouse: [],
+        gamepad_default: [],
+        gamepad_shooting: [],
+        gamepad_navigation: [],
+        touch_default: [],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 31,
+      name: "PreviousSpectate",
+      descriptive_name: "Previous Spectate",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [],
+        mouse: [],
+        gamepad_default: [],
+        gamepad_shooting: [],
+        gamepad_navigation: [],
+        touch_default: [],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 32,
+      name: "OpenWheel",
+      descriptive_name: "Open emote wheel",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [
+          "B{pos}",
+        ],
+        mouse: [],
+        gamepad_default: [
+          "DPadDown",
+        ],
+        gamepad_shooting: [
+          "DPadDown",
+        ],
+        gamepad_navigation: [],
+        touch_default: [
+          "OpenWheel",
+        ],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 33,
+      name: "FreeCursorMode",
+      descriptive_name: "FreeCursorMode",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [
+          "LeftAlt{pos}",
+        ],
+        mouse: [],
+        gamepad_default: [],
+        gamepad_shooting: [],
+        gamepad_navigation: [],
+        touch_default: [],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 34,
+      name: "Slot5",
+      descriptive_name: "Slot5",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [
+          "4{pos}",
+        ],
+        mouse: [],
+        gamepad_default: [],
+        gamepad_shooting: [],
+        gamepad_navigation: [],
+        touch_default: [
+          "Slot5",
+        ],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 35,
+      name: "Slot6",
+      descriptive_name: "Slot6",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [
+          "5{pos}",
+        ],
+        mouse: [],
+        gamepad_default: [],
+        gamepad_shooting: [],
+        gamepad_navigation: [],
+        touch_default: [
+          "Slot6",
+        ],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 36,
+      name: "FastDiveToggle",
+      descriptive_name: "Dive at max speed toggle",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [],
+        mouse: [],
+        gamepad_default: [],
+        gamepad_shooting: [],
+        gamepad_navigation: [],
+        touch_default: [
+          "FastDiveToggle",
+        ],
+        touch_shooting: [
+          "FastDiveToggle",
+        ],
+      ),
+    ),
+    (
+      id: 39,
+      name: "Play",
+      descriptive_name: "Press Play",
+      kind: Button,
+      category: "UINavigation",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [],
+        mouse: [],
+        gamepad_default: [],
+        gamepad_shooting: [],
+        gamepad_navigation: [
+          "Y/Triangle",
+        ],
+        touch_default: [],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 40,
+      name: "NavigateUp",
+      descriptive_name: "Move Up",
+      kind: Button,
+      category: "UINavigation",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [],
+        mouse: [],
+        gamepad_default: [],
+        gamepad_shooting: [],
+        gamepad_navigation: [
+          "DPadUp",
+        ],
+        touch_default: [],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 41,
+      name: "NavigateDown",
+      descriptive_name: "Move Down",
+      kind: Button,
+      category: "UINavigation",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [],
+        mouse: [],
+        gamepad_default: [],
+        gamepad_shooting: [],
+        gamepad_navigation: [
+          "DPadDown",
+        ],
+        touch_default: [],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 42,
+      name: "NavigateLeft",
+      descriptive_name: "Move Left",
+      kind: Button,
+      category: "UINavigation",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [],
+        mouse: [],
+        gamepad_default: [],
+        gamepad_shooting: [],
+        gamepad_navigation: [
+          "DPadLeft",
+        ],
+        touch_default: [],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 43,
+      name: "NavigateRight",
+      descriptive_name: "Move Right",
+      kind: Button,
+      category: "UINavigation",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [],
+        mouse: [],
+        gamepad_default: [],
+        gamepad_shooting: [],
+        gamepad_navigation: [
+          "DPadRight",
+        ],
+        touch_default: [],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 44,
+      name: "Select",
+      descriptive_name: "Select",
+      kind: Button,
+      category: "UINavigation",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [],
+        mouse: [],
+        gamepad_default: [],
+        gamepad_shooting: [],
+        gamepad_navigation: [
+          "A/Cross",
+        ],
+        touch_default: [],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 45,
+      name: "Back",
+      descriptive_name: "Go back",
+      kind: Button,
+      category: "UINavigation",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [],
+        mouse: [],
+        gamepad_default: [],
+        gamepad_shooting: [],
+        gamepad_navigation: [
+          "B/Circle",
+        ],
+        touch_default: [],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 46,
+      name: "TabRight",
+      descriptive_name: "Tab Right",
+      kind: Button,
+      category: "UINavigation",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [],
+        mouse: [],
+        gamepad_default: [],
+        gamepad_shooting: [],
+        gamepad_navigation: [
+          "RightBumper",
+        ],
+        touch_default: [],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 47,
+      name: "TabLeft",
+      descriptive_name: "Tab Left",
+      kind: Button,
+      category: "UINavigation",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [],
+        mouse: [],
+        gamepad_default: [],
+        gamepad_shooting: [],
+        gamepad_navigation: [
+          "LeftBumper",
+        ],
+        touch_default: [],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 48,
+      name: "DropWeapon",
+      descriptive_name: "Drop Weapon",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [],
+        mouse: [],
+        gamepad_default: [
+          "DPadUp",
+        ],
+        gamepad_shooting: [
+          "DPadUp",
+        ],
+        gamepad_navigation: [],
+        touch_default: [],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 49,
+      name: "Options",
+      descriptive_name: "Left controller button",
+      kind: Button,
+      category: "UINavigation",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [],
+        mouse: [],
+        gamepad_default: [],
+        gamepad_shooting: [],
+        gamepad_navigation: [
+          "X/Square",
+        ],
+        touch_default: [],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 50,
+      name: "RotateCharacter",
+      descriptive_name: "Character Rotation",
+      kind: Axis,
+      category: "UINavigation",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [],
+        mouse: [],
+        gamepad_default: [],
+        gamepad_shooting: [],
+        gamepad_navigation: [
+          "RightStickX[range=+]{pos}",
+          "RightStickX[range=-]{neg}",
+        ],
+        touch_default: [],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 51,
+      name: "LeftTrigger",
+      descriptive_name: "Check if left trigger pressed",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [],
+        mouse: [],
+        gamepad_default: [
+          "LeftTrigger",
+        ],
+        gamepad_shooting: [
+          "LeftTrigger",
+        ],
+        gamepad_navigation: [],
+        touch_default: [],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 52,
+      name: "Ability1",
+      descriptive_name: "Ability1",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [
+          "Q{pos}",
+        ],
+        mouse: [],
+        gamepad_default: [
+          "Y/Triangle",
+        ],
+        gamepad_shooting: [
+          "Y/Triangle",
+        ],
+        gamepad_navigation: [],
+        touch_default: [
+          "Ability1",
+        ],
+        touch_shooting: [],
+      ),
+    ),
+    (
+      id: 54,
+      name: "Ability2",
+      descriptive_name: "Ability2",
+      kind: Button,
+      category: "Default",
+      behavior_id: 0,
+      bindings: (
+        keyboard: [
+          "T{pos}",
+        ],
+        mouse: [],
+        gamepad_default: [
+          "X/Square",
+        ],
+        gamepad_shooting: [],
+        gamepad_navigation: [],
+        touch_default: [
+          "Ability2",
+        ],
+        touch_shooting: [],
+      ),
+    ),
+  ],
+)

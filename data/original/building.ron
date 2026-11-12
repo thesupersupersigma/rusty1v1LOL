@@ -1,0 +1,1910 @@
+(
+  constants: (
+    size_x: 5.0,
+    size_y: 3.5,
+    size_xy: 4.25,
+    non_buildable_overlap_radius: 1.4166666,
+    neighbor_probe_radius_edges: 0.2,
+    neighbor_probe_radius: 0.47,
+    time_between_builds_serialized: 0.01,
+    time_between_builds_code_default: 0.1,
+    time_between_builds_used: Serialized,
+    collapse_delay: 0.3,
+    preview_slide_time: 0.04,
+    controller_edit_delay: 0.15,
+    ray_cast_max_distance: 100.0,
+    place_failed_toast_interval: 2.0,
+    initial_health_fraction: 1.0,
+    initial_health_regen_duration: 3.5,
+    initial_health_regen_interval: 0.25,
+    default_material: "lol.1v1.buildsmaterial.default",
+    hp_multiplier: 1.0,
+    prefab_building_ammo: 1500,
+    material_pickup_amount: 100,
+    material_pickup_on_touch: true,
+    material_pickup_delay: 0.5,
+    material_pickup_animation_time: 0.1,
+    destroy_fade_time: 0.1,
+    health_alpha_min: 0.4,
+    health_alpha_max: 0.8,
+    collider_activate_delay: 0.2,
+    collider_no_touch_time: 0.05,
+  ),
+  layers: [
+    (
+      name: "Wall",
+      index: 9,
+    ),
+    (
+      name: "Ramp",
+      index: 10,
+    ),
+    (
+      name: "Floor",
+      index: 11,
+    ),
+    (
+      name: "Roof",
+      index: 12,
+    ),
+    (
+      name: "Building",
+      index: 14,
+    ),
+    (
+      name: "Plane",
+      index: 15,
+    ),
+    (
+      name: "Ground",
+      index: 16,
+    ),
+    (
+      name: "BuildingIgnoreRaycast",
+      index: 17,
+    ),
+    (
+      name: "ToggleableBuilding",
+      index: 18,
+    ),
+    (
+      name: "BuildingEdit",
+      index: 27,
+    ),
+    (
+      name: "NonBuildable",
+      index: 29,
+    ),
+    (
+      name: "InvisibleWall",
+      index: 30,
+    ),
+  ],
+  pieces: [
+    (
+      name: "Wall",
+      building_type: Wall,
+      mesh: "Wall_New",
+      size: (5.0, 3.5, 0.0991),
+      grid_y_offset: 1.75,
+      layer: 9,
+      health_default: 150,
+      health_golden: 150,
+      cost: 10,
+      place_max_dist_factor: 1.3,
+      edit_max_dist_factor: 1.3,
+      edit_tiles: 9,
+      mask_slots: [
+        "TopLeft",
+        "TopCenter",
+        "TopRight",
+        "MiddleLeft",
+        "MiddleCenter",
+        "MiddleRight",
+        "BottomLeft",
+        "BottomCenter",
+        "BottomRight",
+      ],
+      bits_per_slot: 1,
+      options: [
+        (
+          name: "FullWall",
+          kind: Building,
+          mesh: "Wall_New",
+          mesh_size: (5.0, 3.5, 0.099),
+          mesh_colliders: 1,
+          box_colliders: 0,
+          local_pos: (0.0, -1.75, 0.05),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (0.0, -1.75, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 1.75, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (2.5, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.5, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.3, 1.75, 0.05),
+              is_edge: true,
+            ),
+            (
+              pos: (2.25, 1.75, 0.05),
+              is_edge: true,
+            ),
+          ],
+        ),
+        (
+          name: "CenterDoor",
+          kind: Door,
+          mesh: "Door_New",
+          mesh_size: (5.0, 3.5, 0.351),
+          mesh_colliders: 0,
+          box_colliders: 4,
+          local_pos: (0.0, -1.75, 0.05),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (0.0, -1.75, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 1.75, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (2.5, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.5, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.3, 1.75, 0.05),
+              is_edge: true,
+            ),
+            (
+              pos: (2.25, 1.75, 0.05),
+              is_edge: true,
+            ),
+          ],
+        ),
+        (
+          name: "RightDoor",
+          kind: Door,
+          mesh: "Door_Only",
+          mesh_size: (1.653, 2.332, 0.249),
+          mesh_colliders: 0,
+          box_colliders: 4,
+          local_pos: (0.0, -1.75, 0.05),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (0.0, -1.75, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 1.75, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (2.5, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.5, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.3, 1.75, 0.05),
+              is_edge: true,
+            ),
+            (
+              pos: (2.25, 1.75, 0.05),
+              is_edge: true,
+            ),
+          ],
+        ),
+        (
+          name: "CenterWindow",
+          kind: Building,
+          mesh: "Window_New",
+          mesh_size: (5.0, 3.5, 0.241),
+          mesh_colliders: 0,
+          box_colliders: 4,
+          local_pos: (0.0, -1.75, 0.05),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (0.0, -1.75, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 1.75, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (2.5, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.5, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.3, 1.75, 0.05),
+              is_edge: true,
+            ),
+            (
+              pos: (2.25, 1.75, 0.05),
+              is_edge: true,
+            ),
+          ],
+        ),
+        (
+          name: "LeftWindow",
+          kind: Building,
+          mesh: "Window_Side_New",
+          mesh_size: (5.0, 3.5, 0.241),
+          mesh_colliders: 0,
+          box_colliders: 4,
+          local_pos: (0.0, -1.75, 0.05),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (0.0, -1.75, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 1.75, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (2.5, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.5, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.3, 1.75, 0.05),
+              is_edge: true,
+            ),
+            (
+              pos: (2.25, 1.75, 0.05),
+              is_edge: true,
+            ),
+          ],
+        ),
+        (
+          name: "HalfWall",
+          kind: Building,
+          mesh: "Half_Wall_New",
+          mesh_size: (5.0, 2.333, 0.099),
+          mesh_colliders: 0,
+          box_colliders: 1,
+          local_pos: (0.0, -1.75, 0.05),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (0.0, -1.75, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 0.6, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (2.5, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.5, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 0.0, 0.05),
+              is_edge: false,
+            ),
+          ],
+        ),
+        (
+          name: "LowWall",
+          kind: Building,
+          mesh: "Low_Wall_New",
+          mesh_size: (5.0, 1.667, 0.099),
+          mesh_colliders: 0,
+          box_colliders: 1,
+          local_pos: (0.0, -1.75, 0.05),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (0.0, -1.75, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, -0.05, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (2.5, -0.8, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.5, -0.8, 0.05),
+              is_edge: false,
+            ),
+          ],
+        ),
+        (
+          name: "BottomRightTriangle",
+          kind: Building,
+          mesh: "Triangle_New",
+          mesh_size: (5.0, 3.5, 0.099),
+          mesh_colliders: 1,
+          box_colliders: 0,
+          local_pos: (0.0, -1.75, 0.05),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (0.0, -1.75, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, -0.05, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (2.5, 0.0, 0.05),
+              is_edge: false,
+            ),
+          ],
+        ),
+        (
+          name: "TopLeftTriangle",
+          kind: Building,
+          mesh: "Triangle_New",
+          mesh_size: (5.0, 3.5, 0.099),
+          mesh_colliders: 1,
+          box_colliders: 0,
+          local_pos: (0.0, -1.75, 0.05),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (0.0, 1.75, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, -0.05, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.5, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.3, 1.75, 0.05),
+              is_edge: true,
+            ),
+            (
+              pos: (2.25, 1.75, 0.05),
+              is_edge: true,
+            ),
+          ],
+        ),
+        (
+          name: "DoubleWindow",
+          kind: Building,
+          mesh: "Double_Window_New",
+          mesh_size: (5.0, 3.5, 0.241),
+          mesh_colliders: 0,
+          box_colliders: 5,
+          local_pos: (0.0, -1.75, 0.05),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (0.0, -1.75, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 1.75, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (2.5, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.5, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.3, 1.75, 0.05),
+              is_edge: true,
+            ),
+            (
+              pos: (2.25, 1.75, 0.05),
+              is_edge: true,
+            ),
+          ],
+        ),
+        (
+          name: "CenterHalfFloorDoor",
+          kind: Door,
+          mesh: "Half_Wall_Door_New",
+          mesh_size: (5.0, 2.725, 0.351),
+          mesh_colliders: 0,
+          box_colliders: 4,
+          local_pos: (0.0, -1.75, 0.05),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (0.0, -1.75, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 0.6, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (2.5, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.5, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 0.0, 0.05),
+              is_edge: false,
+            ),
+          ],
+        ),
+        (
+          name: "LeftHalfFloorDoor",
+          kind: Door,
+          mesh: "Half_Wall_Door_Side_New",
+          mesh_size: (5.0, 2.725, 0.351),
+          mesh_colliders: 0,
+          box_colliders: 4,
+          local_pos: (0.0, -1.75, 0.05),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (0.0, -1.75, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 0.6, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (2.5, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.5, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 0.0, 0.05),
+              is_edge: false,
+            ),
+          ],
+        ),
+        (
+          name: "RightSmallLowWall",
+          kind: Building,
+          mesh: "Small_Low_Wall_New",
+          mesh_size: (3.333, 1.667, 0.099),
+          mesh_colliders: 0,
+          box_colliders: 1,
+          local_pos: (0.0, -1.75, 0.05),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (0.75, -1.75, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (0.75, -0.05, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (2.5, -0.8, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (-0.85, -0.8, 0.05),
+              is_edge: false,
+            ),
+          ],
+        ),
+        (
+          name: "LeftDoorRightWindow",
+          kind: Door,
+          mesh: "Door_Window",
+          mesh_size: (5.0, 3.5, 0.351),
+          mesh_colliders: 0,
+          box_colliders: 6,
+          local_pos: (0.0, -1.75, 0.05),
+          local_rot: (0.0, -1.0, 0.0, 0.0),
+          intersection_points: [
+            (
+              pos: (0.0, -1.75, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 1.75, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.5, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (2.5, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (2.3, 1.75, 0.05),
+              is_edge: true,
+            ),
+            (
+              pos: (-2.25, 1.75, 0.05),
+              is_edge: true,
+            ),
+          ],
+        ),
+        (
+          name: "LeftSideWall",
+          kind: Building,
+          mesh: "Side_Wall_New",
+          mesh_size: (1.667, 3.5, 0.099),
+          mesh_colliders: 0,
+          box_colliders: 1,
+          local_pos: (0.0, -1.75, 0.05),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (-1.7, -1.75, 0.15),
+              is_edge: false,
+            ),
+            (
+              pos: (-1.7, 1.75, 0.15),
+              is_edge: false,
+            ),
+            (
+              pos: (-0.85, 0.0, 0.15),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.5, 0.0, 0.15),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.3, 1.75, 0.15),
+              is_edge: true,
+            ),
+          ],
+        ),
+        (
+          name: "RightSmallSideWall",
+          kind: Building,
+          mesh: "Small_Side_Wall_New",
+          mesh_size: (1.667, 2.333, 0.099),
+          mesh_colliders: 0,
+          box_colliders: 1,
+          local_pos: (0.0, -1.75, 0.05),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (1.7, -1.75, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (1.7, 0.6, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (0.83, -0.57, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (2.5, -0.57, 0.05),
+              is_edge: false,
+            ),
+          ],
+        ),
+        (
+          name: "Arch",
+          kind: Building,
+          mesh: "Arch_New",
+          mesh_size: (5.0, 3.5, 0.099),
+          mesh_colliders: 1,
+          box_colliders: 0,
+          local_pos: (0.0, -1.75, 0.05),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (-2.004, -1.75, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 1.75, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (2.5, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.5, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (2.03, -1.75, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 0.0, 0.05),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.3, 1.75, 0.05),
+              is_edge: true,
+            ),
+            (
+              pos: (2.25, 1.75, 0.05),
+              is_edge: true,
+            ),
+          ],
+        ),
+        (
+          name: "LeftHalfArch",
+          kind: Building,
+          mesh: "Half_Arch_New",
+          mesh_size: (5.0, 3.5, 0.099),
+          mesh_colliders: 1,
+          box_colliders: 0,
+          local_pos: (0.0, -1.75, 0.05),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (-1.958, -1.75, 0.15),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 1.75, 0.15),
+              is_edge: false,
+            ),
+            (
+              pos: (2.5, 1.5, 0.15),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.5, 0.0, 0.15),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.3, 1.75, 0.15),
+              is_edge: true,
+            ),
+            (
+              pos: (2.25, 1.75, 0.15),
+              is_edge: true,
+            ),
+          ],
+        ),
+      ],
+      edit_patterns: [
+        (
+          mask: 3,
+          option: 12,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 6,
+          option: 12,
+          rotation_y_deg: 0.0,
+          scale: (-1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 7,
+          option: 6,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 0.6, 1.0),
+        ),
+        (
+          mask: 9,
+          option: 15,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 27,
+          option: 11,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 36,
+          option: 15,
+          rotation_y_deg: 0.0,
+          scale: (-1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 45,
+          option: 10,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 54,
+          option: 11,
+          rotation_y_deg: 0.0,
+          scale: (-1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 63,
+          option: 5,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 0.8, 1.0),
+        ),
+        (
+          mask: 73,
+          option: 14,
+          rotation_y_deg: 0.0,
+          scale: (-1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 95,
+          option: 7,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 292,
+          option: 14,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 311,
+          option: 7,
+          rotation_y_deg: 0.0,
+          scale: (-1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 457,
+          option: 17,
+          rotation_y_deg: 0.0,
+          scale: (-1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 467,
+          option: 13,
+          rotation_y_deg: 0.0,
+          scale: (-1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 470,
+          option: 13,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 471,
+          option: 9,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 473,
+          option: 8,
+          rotation_y_deg: 0.0,
+          scale: (-1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 475,
+          option: 2,
+          rotation_y_deg: 0.0,
+          scale: (-1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 479,
+          option: 4,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 484,
+          option: 17,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 488,
+          option: 16,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 493,
+          option: 1,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 495,
+          option: 3,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 500,
+          option: 8,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 502,
+          option: 2,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 503,
+          option: 4,
+          rotation_y_deg: 0.0,
+          scale: (-1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 511,
+          option: 0,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+      ],
+    ),
+    (
+      name: "Floor",
+      building_type: Floor,
+      mesh: "Floor_New",
+      size: (5.0, 0.0991, 5.0),
+      grid_y_offset: 0.0,
+      layer: 11,
+      health_default: 150,
+      health_golden: 150,
+      cost: 10,
+      place_max_dist_factor: 1.75,
+      edit_max_dist_factor: 1.75,
+      edit_tiles: 4,
+      mask_slots: [
+        "TopLeft",
+        "TopRight",
+        "BottomLeft",
+        "BottomRight",
+      ],
+      bits_per_slot: 1,
+      options: [
+        (
+          name: "FullFloor",
+          kind: Building,
+          mesh: "Floor_New",
+          mesh_size: (5.0, 0.099, 5.0),
+          mesh_colliders: 0,
+          box_colliders: 2,
+          local_pos: (0.0, 0.0, 0.0),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (-2.5, 0.0, 0.0),
+              is_edge: false,
+            ),
+            (
+              pos: (2.5, 0.0, 0.0),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 0.0, -2.5),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 0.0, 2.5),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.5, 0.0, 2.21),
+              is_edge: true,
+            ),
+            (
+              pos: (-2.5, 0.0, -2.24),
+              is_edge: true,
+            ),
+            (
+              pos: (2.5, 0.0, -2.27),
+              is_edge: true,
+            ),
+            (
+              pos: (2.5, 0.0, 2.25),
+              is_edge: true,
+            ),
+            (
+              pos: (-2.27, 0.0, -2.5),
+              is_edge: true,
+            ),
+            (
+              pos: (2.25, 0.0, -2.5),
+              is_edge: true,
+            ),
+            (
+              pos: (-2.26, 0.0, 2.5),
+              is_edge: true,
+            ),
+            (
+              pos: (2.26, 0.0, 2.5),
+              is_edge: true,
+            ),
+          ],
+        ),
+        (
+          name: "3/4FloorWithoutTopLeft",
+          kind: Building,
+          mesh: "Floor_3_4_New",
+          mesh_size: (5.0, 1.043, 5.0),
+          mesh_colliders: 0,
+          box_colliders: 6,
+          local_pos: (0.0, 0.0, 0.0),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (-2.5, 0.0, 1.25),
+              is_edge: false,
+            ),
+            (
+              pos: (2.5, 0.0, 0.0),
+              is_edge: false,
+            ),
+            (
+              pos: (1.25, 0.0, -2.5),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 0.0, 2.5),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.5, 0.0, 2.21),
+              is_edge: true,
+            ),
+            (
+              pos: (2.5, 0.0, 2.2),
+              is_edge: true,
+            ),
+            (
+              pos: (2.5, 0.0, -2.26),
+              is_edge: true,
+            ),
+            (
+              pos: (2.23, 0.0, -2.5),
+              is_edge: true,
+            ),
+            (
+              pos: (2.25, 0.0, 2.5),
+              is_edge: true,
+            ),
+            (
+              pos: (-2.25, 0.0, 2.5),
+              is_edge: true,
+            ),
+          ],
+        ),
+        (
+          name: "RightHalfFloor",
+          kind: Building,
+          mesh: "Floor_Half_New",
+          mesh_size: (2.5, 1.042, 5.0),
+          mesh_colliders: 0,
+          box_colliders: 3,
+          local_pos: (0.0, 0.0, 0.0),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (0.0, 0.0, 0.0),
+              is_edge: false,
+            ),
+            (
+              pos: (2.5, 0.0, 0.0),
+              is_edge: false,
+            ),
+            (
+              pos: (1.25, 0.0, -2.5),
+              is_edge: false,
+            ),
+            (
+              pos: (1.25, 0.0, 2.5),
+              is_edge: false,
+            ),
+            (
+              pos: (2.5, 0.0, 2.27),
+              is_edge: true,
+            ),
+            (
+              pos: (2.5, 0.0, -2.31),
+              is_edge: true,
+            ),
+            (
+              pos: (2.25, 0.0, -2.5),
+              is_edge: true,
+            ),
+            (
+              pos: (2.26, 0.0, 2.5),
+              is_edge: true,
+            ),
+          ],
+        ),
+        (
+          name: "TopLeftCorner",
+          kind: Building,
+          mesh: "Floor_Corner_New",
+          mesh_size: (2.5, 1.044, 2.5),
+          mesh_colliders: 1,
+          box_colliders: 3,
+          local_pos: (0.0, 0.0, 0.0),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (-1.25, 0.0, -2.5),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.5, 0.0, -1.1),
+              is_edge: false,
+            ),
+            (
+              pos: (-0.31, 0.0, -1.1),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.21, 0.0, -2.5),
+              is_edge: true,
+            ),
+            (
+              pos: (-2.5, 0.0, -2.26),
+              is_edge: true,
+            ),
+          ],
+        ),
+        (
+          name: "TopLeftBridge",
+          kind: Building,
+          mesh: "Floor_Bridge_New",
+          mesh_size: (5.01, 1.043, 5.009),
+          mesh_colliders: 0,
+          box_colliders: 9,
+          local_pos: (0.0, 0.0, 0.0),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (-2.5, 0.0, -1.25),
+              is_edge: false,
+            ),
+            (
+              pos: (2.5, 0.0, 1.25),
+              is_edge: false,
+            ),
+            (
+              pos: (-1.25, 0.0, -2.5),
+              is_edge: false,
+            ),
+            (
+              pos: (1.25, 0.0, 2.5),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.5, 0.0, -2.22),
+              is_edge: true,
+            ),
+            (
+              pos: (2.5, 0.0, 2.26),
+              is_edge: true,
+            ),
+            (
+              pos: (-2.29, 0.0, -2.5),
+              is_edge: true,
+            ),
+            (
+              pos: (2.25, 0.0, 2.5),
+              is_edge: true,
+            ),
+          ],
+        ),
+      ],
+      edit_patterns: [
+        (
+          mask: 1,
+          option: 3,
+          rotation_y_deg: -180.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 2,
+          option: 3,
+          rotation_y_deg: -270.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 3,
+          option: 2,
+          rotation_y_deg: -90.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 4,
+          option: 3,
+          rotation_y_deg: -90.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 5,
+          option: 2,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 6,
+          option: 4,
+          rotation_y_deg: -90.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 7,
+          option: 1,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 8,
+          option: 3,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 9,
+          option: 4,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 10,
+          option: 2,
+          rotation_y_deg: -180.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 11,
+          option: 1,
+          rotation_y_deg: -90.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 12,
+          option: 2,
+          rotation_y_deg: -270.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 13,
+          option: 1,
+          rotation_y_deg: -270.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 14,
+          option: 1,
+          rotation_y_deg: -180.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 15,
+          option: 0,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+      ],
+    ),
+    (
+      name: "Ramp",
+      building_type: Ramp,
+      mesh: "Ramp_New",
+      size: (5.0, 3.5645, 5.0452),
+      grid_y_offset: 1.75,
+      layer: 10,
+      health_default: 150,
+      health_golden: 150,
+      cost: 10,
+      place_max_dist_factor: 2.1,
+      edit_max_dist_factor: 2.1,
+      edit_tiles: 8,
+      mask_slots: [
+        "TopCenter",
+        "MiddleLeft",
+        "MiddleRight",
+        "BottomCenter",
+      ],
+      bits_per_slot: 3,
+      options: [
+        (
+          name: "FullRamp",
+          kind: Building,
+          mesh: "Ramp_New",
+          mesh_size: (5.0, 3.564, 5.045),
+          mesh_colliders: 1,
+          box_colliders: 2,
+          local_pos: (0.0, 0.0, 0.0),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (2.5, 0.0, 0.0),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.5, 0.0, 0.0),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 1.75, -2.5),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, -1.75, 2.5),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.27, 1.75, -2.5),
+              is_edge: true,
+            ),
+            (
+              pos: (2.21, 1.75, -2.5),
+              is_edge: true,
+            ),
+          ],
+        ),
+        (
+          name: "Half Ramp",
+          kind: Building,
+          mesh: "Ramp_Half_New",
+          mesh_size: (2.5, 4.57, 5.045),
+          mesh_colliders: 1,
+          box_colliders: 2,
+          local_pos: (0.0, 0.0, 0.0),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (2.5, 0.0, 0.0),
+              is_edge: false,
+            ),
+            (
+              pos: (1.25, 1.75, -2.5),
+              is_edge: false,
+            ),
+            (
+              pos: (1.25, -1.75, 2.5),
+              is_edge: false,
+            ),
+            (
+              pos: (2.21, 1.75, -2.5),
+              is_edge: true,
+            ),
+          ],
+        ),
+        (
+          name: "1 Shaped Ramp",
+          kind: Building,
+          mesh: "Ramp_L_shaped_New",
+          mesh_size: (5.028, 4.572, 5.029),
+          mesh_colliders: 1,
+          box_colliders: 5,
+          local_pos: (0.0, 0.0, 0.0),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (2.5, 0.0, 0.0),
+              is_edge: false,
+            ),
+            (
+              pos: (1.25, 0.0, -2.5),
+              is_edge: false,
+            ),
+            (
+              pos: (1.25, -1.75, 2.5),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.5, 1.85, -1.25),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.5, 1.85, -2.21),
+              is_edge: true,
+            ),
+          ],
+        ),
+        (
+          name: "U Shaped Ramp",
+          kind: Building,
+          mesh: "Ramp_U_shaped_New",
+          mesh_size: (5.018, 4.57, 5.068),
+          mesh_colliders: 1,
+          box_colliders: 6,
+          local_pos: (0.0, 0.0, 0.0),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (2.5, 0.0, 0.0),
+              is_edge: false,
+            ),
+            (
+              pos: (2.5, 0.0, -1.25),
+              is_edge: false,
+            ),
+            (
+              pos: (1.25, -1.75, 2.5),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.5, 0.0, -1.25),
+              is_edge: false,
+            ),
+            (
+              pos: (-1.25, 1.75, 2.5),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.14, 1.75, 2.5),
+              is_edge: true,
+            ),
+          ],
+        ),
+      ],
+      edit_patterns: [
+        (
+          mask: 1,
+          option: 1,
+          rotation_y_deg: -270.0,
+          scale: (-1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 2,
+          option: 1,
+          rotation_y_deg: -90.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 24,
+          option: 1,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 26,
+          option: 2,
+          rotation_y_deg: -90.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 32,
+          option: 1,
+          rotation_y_deg: -180.0,
+          scale: (-1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 33,
+          option: 2,
+          rotation_y_deg: -180.0,
+          scale: (-1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 192,
+          option: 1,
+          rotation_y_deg: 0.0,
+          scale: (-1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 193,
+          option: 2,
+          rotation_y_deg: -270.0,
+          scale: (-1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 216,
+          option: 0,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 225,
+          option: 3,
+          rotation_y_deg: -180.0,
+          scale: (-1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 256,
+          option: 1,
+          rotation_y_deg: -180.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 258,
+          option: 2,
+          rotation_y_deg: -180.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 282,
+          option: 3,
+          rotation_y_deg: -180.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 288,
+          option: 0,
+          rotation_y_deg: -180.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 512,
+          option: 1,
+          rotation_y_deg: -270.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 513,
+          option: 0,
+          rotation_y_deg: -270.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 536,
+          option: 2,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 538,
+          option: 3,
+          rotation_y_deg: -90.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 768,
+          option: 2,
+          rotation_y_deg: -270.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 770,
+          option: 3,
+          rotation_y_deg: -270.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 792,
+          option: 3,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 1024,
+          option: 1,
+          rotation_y_deg: -90.0,
+          scale: (-1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 1026,
+          option: 0,
+          rotation_y_deg: -90.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 1056,
+          option: 2,
+          rotation_y_deg: -90.0,
+          scale: (-1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 1057,
+          option: 3,
+          rotation_y_deg: -90.0,
+          scale: (-1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 1216,
+          option: 2,
+          rotation_y_deg: 0.0,
+          scale: (-1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 1217,
+          option: 3,
+          rotation_y_deg: -270.0,
+          scale: (-1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 1248,
+          option: 3,
+          rotation_y_deg: 0.0,
+          scale: (-1.0, 1.0, 1.0),
+        ),
+      ],
+    ),
+    (
+      name: "Roof",
+      building_type: Roof,
+      mesh: "Pyramid_New",
+      size: (5.0003, 1.8214, 5.0004),
+      grid_y_offset: 0.0,
+      layer: 12,
+      health_default: 150,
+      health_golden: 150,
+      cost: 10,
+      place_max_dist_factor: 1.75,
+      edit_max_dist_factor: 2.5,
+      edit_tiles: 4,
+      mask_slots: [
+        "TopLeft",
+        "TopRight",
+        "BottomLeft",
+        "BottomRight",
+      ],
+      bits_per_slot: 1,
+      options: [
+        (
+          name: "Roof",
+          kind: Building,
+          mesh: "Pyramid_New",
+          mesh_size: (5.0, 1.821, 5.0),
+          mesh_colliders: 1,
+          box_colliders: 4,
+          local_pos: (0.0, 0.0, 0.0),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (0.0, 0.0, -2.5),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 0.0, 2.5),
+              is_edge: false,
+            ),
+            (
+              pos: (2.5, 0.0, 0.0),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.5, 0.0, 0.0),
+              is_edge: false,
+            ),
+            (
+              pos: (2.28, 0.0, -2.5),
+              is_edge: true,
+            ),
+            (
+              pos: (-2.26, 0.0, -2.5),
+              is_edge: true,
+            ),
+            (
+              pos: (2.24, 0.0, 2.5),
+              is_edge: true,
+            ),
+            (
+              pos: (-2.27, 0.0, 2.5),
+              is_edge: true,
+            ),
+            (
+              pos: (2.5, 0.0, -2.26),
+              is_edge: true,
+            ),
+            (
+              pos: (2.5, 0.0, 2.27),
+              is_edge: true,
+            ),
+            (
+              pos: (-2.5, 0.0, -2.25),
+              is_edge: true,
+            ),
+            (
+              pos: (-2.5, 0.0, 2.2),
+              is_edge: true,
+            ),
+          ],
+        ),
+        (
+          name: "LeftHalfPyramidRamp",
+          kind: Building,
+          mesh: "Pyramid_Ramp_New",
+          mesh_size: (5.051, 3.575, 5.0),
+          mesh_colliders: 0,
+          box_colliders: 2,
+          local_pos: (0.0, 0.0, 0.0),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (0.0, 1.75, -2.5),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 1.75, 2.5),
+              is_edge: false,
+            ),
+            (
+              pos: (2.5, 3.5, 0.0),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.5, 0.0, 0.0),
+              is_edge: false,
+            ),
+            (
+              pos: (2.5, 3.5, -2.25),
+              is_edge: true,
+            ),
+            (
+              pos: (2.5, 3.5, 2.2),
+              is_edge: true,
+            ),
+          ],
+        ),
+        (
+          name: "TopLeft1/4thInvertedPyramid",
+          kind: Building,
+          mesh: "Pyramid_075_New",
+          mesh_size: (5.043, 3.594, 5.043),
+          mesh_colliders: 1,
+          box_colliders: 6,
+          local_pos: (0.0, 0.0, 0.0),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (0.0, 1.75, -2.5),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 3.5, 2.5),
+              is_edge: false,
+            ),
+            (
+              pos: (2.5, 3.5, 0.0),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.5, 1.75, 0.0),
+              is_edge: false,
+            ),
+            (
+              pos: (2.3, 3.5, 2.5),
+              is_edge: true,
+            ),
+            (
+              pos: (-2.42, 3.5, 2.5),
+              is_edge: true,
+            ),
+            (
+              pos: (2.5, 3.5, 2.38),
+              is_edge: true,
+            ),
+            (
+              pos: (2.5, 3.5, -2.34),
+              is_edge: true,
+            ),
+          ],
+        ),
+        (
+          name: "BottomLeft1/4thPyramid",
+          kind: Building,
+          mesh: "Pyramid_025_New",
+          mesh_size: (5.047, 3.575, 5.046),
+          mesh_colliders: 1,
+          box_colliders: 6,
+          local_pos: (0.0, 0.0, 0.0),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (0.0, 0.0, -2.5),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 1.75, 2.5),
+              is_edge: false,
+            ),
+            (
+              pos: (2.5, 0.0, 0.0),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.5, 1.75, 0.0),
+              is_edge: false,
+            ),
+            (
+              pos: (2.24, 0.0, -2.5),
+              is_edge: true,
+            ),
+            (
+              pos: (-2.3, 0.0, -2.5),
+              is_edge: true,
+            ),
+            (
+              pos: (2.5, 0.0, -2.31),
+              is_edge: true,
+            ),
+            (
+              pos: (2.5, 0.0, 2.35),
+              is_edge: true,
+            ),
+          ],
+        ),
+        (
+          name: "TopRightHalfInvertedPyramid",
+          kind: Building,
+          mesh: "Pyramid_Half_New",
+          mesh_size: (5.0, 3.576, 5.0),
+          mesh_colliders: 1,
+          box_colliders: 4,
+          local_pos: (0.0, 0.0, 0.0),
+          local_rot: (0.0, 0.0, 0.0, 1.0),
+          intersection_points: [
+            (
+              pos: (0.0, 1.75, -2.5),
+              is_edge: false,
+            ),
+            (
+              pos: (0.0, 1.75, 2.5),
+              is_edge: false,
+            ),
+            (
+              pos: (2.5, 1.75, 0.0),
+              is_edge: false,
+            ),
+            (
+              pos: (-2.5, 1.75, 0.0),
+              is_edge: false,
+            ),
+          ],
+        ),
+      ],
+      edit_patterns: [
+        (
+          mask: 1,
+          option: 2,
+          rotation_y_deg: -180.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 2,
+          option: 2,
+          rotation_y_deg: -270.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 3,
+          option: 1,
+          rotation_y_deg: -270.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 4,
+          option: 2,
+          rotation_y_deg: -90.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 5,
+          option: 1,
+          rotation_y_deg: -180.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 6,
+          option: 4,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 7,
+          option: 3,
+          rotation_y_deg: -90.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 8,
+          option: 2,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 9,
+          option: 4,
+          rotation_y_deg: -90.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 10,
+          option: 1,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 11,
+          option: 3,
+          rotation_y_deg: -180.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 12,
+          option: 1,
+          rotation_y_deg: -90.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 13,
+          option: 3,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 14,
+          option: 3,
+          rotation_y_deg: -270.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+        (
+          mask: 15,
+          option: 0,
+          rotation_y_deg: 0.0,
+          scale: (1.0, 1.0, 1.0),
+        ),
+      ],
+    ),
+  ],
+)
