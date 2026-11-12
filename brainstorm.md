@@ -1,0 +1,255 @@
+# rusty1v1LOL — Brainstorm & Design Doc
+
+> A private revival of 1v1.LOL (JustPlay.LOL's Unity shoot-and-build game) rewritten
+> in Rust: an engine-free shared sim, a Bevy client and an authoritative Rust server
+> replacing Photon. Same method as rustyAC (decompile → map → port → verify), but the
+> original is a Unity **Mono** build, so the "decompile" is near-original C#.
+>
+> This doc is a living record. Nothing gets deleted: ideas move between sections as
+> decisions get made, with a date. The change log stays brief: about 3 sentences per
+> day, no per-commit logging.
+
+Last updated: 2026-11-12
+
+---
+
+## ROADMAP (read this first, updated 2026-11-12)
+
+A plan, not set in stone. Task numbers ahead are rough; each phase may take more
+tasks than listed. Versions: `v0.N.0` = after task N, side quests and fixes take the
+patch number (`v0.2.1`, `v0.5.2`...), `v1.0.0` = the revival is fully done (see 1.11).
+
+**Where we are (2026-11-12):** Tasks 01–02 done. Latest tag **v0.2.1**. Next task:
+**03, `rusty1v1-sim` core.**
+
+### Phase 1: first playable — Practice, offline (Tasks 01–07)
+| Task | What you get | State |
+|---|---|---|
+| 01 | Map of the original game (`docs/map/`) | ✅ v0.1.0 |
+| 02 | Cargo workspace, RON data pack, Practice map, assets copied to `ignored/assets/` | ✅ v0.2.0 |
+| 02.1 | This doc replaces CLAUDE.md, semver tags, LF line endings | ✅ v0.2.1 |
+| 03 | `rusty1v1-sim` core: movement, health/armor, fall damage, respawn, hitscan, building lattice | next |
+| 04 | Bevy client shell: Practice arena, controller, third-person camera, input, capsule player | |
+| 05 | Weapons in the client: hitscan, falloff, headshots, ammo/reload, pickaxe, dummies | |
+| 06 | Building and edit mode in the client | |
+| 07 | Animation, models, HUD, audio | |
+
+### Phase 2: online 1v1 (Tasks 08–09)
+| Task | What you get | State |
+|---|---|---|
+| 08 | Local server loopback + `rusty1v1-protocol` (online becomes a transport swap) | |
+| 09 | Dedicated server + rooms/matchmaking for 1v1 on tsss-server | |
+
+### Phase 3: everything else (Tasks 10+)
+Backend (profile/config stub, then Axum), more modes (Clash/BoxFight, zones and loot,
+bots, LOL Ball, Zombies), browser build. Order per `docs/map/README.md` §5.
+
+---
+
+## 0. The Core Framing (read this first)
+
+1v1.LOL is a third-person shooter where you shoot and build walls, floors, ramps and
+roofs. The Steam build (app 2305790) is Unity 2022.3.53f1, **Mono**, URP. It splits
+into four parts, and each is handled differently:
+
+| Part | What it is | What we do |
+|---|---|---|
+| Unity engine (`UnityPlayer.dll`) | Generic engine, not JustPlay's code | Don't decompile; replace with Bevy |
+| Game code (`1v1.dll`, 4,294 types) | Near-original C# via ILSpy | Map, then port the rules to Rust |
+| Assets | Scenes, prefabs, meshes, audio | AssetRipper; numbers → RON, art stays local |
+| Multiplayer + backend | Photon PUN 2 + JustPlay's cloud-function REST API | Our own authoritative server and backend |
+
+Facts from Task 01 that shape everything: the original is **client-authoritative**
+(each player's PC decides hits and deaths); all 85 modes are one scene template plus a
+settings table; every weapon, building and mode number is on disk; offline Practice
+needs no backend at all.
+
+Core tension: a 1:1 port of observable behaviour (numbers, rules, feel), **not** a
+bit-exact port like rustyAC — Unity's PhysX and animation system aren't being ported,
+so "same" is verified against the documented values, not an oracle.
+
+Second tension: interest may fade, so small visible wins come first (Practice before
+online, capsule before real models).
+
+---
+
+## 1. Accepted Decisions
+
+### 1.1 Context — 2026-11-11
+**Decision: private hobby revival; nothing published.** Game downloaded via Steam.
+Private GitHub repo `thesupersupersigma/rusty1v1LOL`. Project folder
+`C:\Users\thesupersupersigma\Desktop\project5\rusty1v1LOL`.
+
+### 1.2 Full rewrite in Rust, same as rustyAC — 2026-11-11
+**Decision: rewrite the game in Rust rather than patch or reuse the Unity client.**
+- Faster alternative on record: keep the original client and point it at our own
+  Photon-compatible server (weeks, not months). Rejected, see 3.
+
+### 1.3 Engine: Bevy — 2026-11-11
+**Decision: Bevy for the client.** Its wgpu backend covers DX12/Vulkan/Metal and
+WebGPU (a browser build could run on the Chromebook), ECS fits Unity's component
+model, and it opens up modding. There's no game-side renderer to port (rendering lives
+inside Unity's URP), so rustyAC's D3D11-port approach doesn't apply.
+
+### 1.4 Decompile path: ILSpy + AssetRipper, no Ghidra — 2026-11-11
+**Decision: Mono build → `ilspycmd` project dumps; AssetRipper for assets.**
+- `ignored/decompiled/` = ILSpy projects of `1v1.dll`, `Assembly-CSharp`,
+  `1v1.DevSettings`, `Lol.OneVsOne.Helpers`, `Assembly-CSharp-firstpass`.
+- `ignored/ripped/unity/` = AssetRipper "Unity Project" export (YAML for mapping);
+  `ignored/ripped/primary/` = "Primary Content" export (glTF/PNG/audio for the client).
+- Beebyte Obfuscator's attribute DLL ships, but names are not obfuscated.
+- Burst code (`lib_burst_generated.dll`) is URP-only; no gameplay needs Ghidra (Task 01).
+- No ILSpy MCP: Claude Code reads the dumped `.cs` files directly (faster, no tool-cap cost).
+
+### 1.5 Repo layout and what's committed — 2026-11-11, updated 2026-11-12
+**Decision:**
+- Gitignored: `ignored/` (game, rips, decompiled, `re/`, `assets/`), `prompts/`,
+  `tools/AssetRipper_*/`, `tools/ILSpy_*/`, `target/`.
+- `.gitattributes` pins LF everywhere (2026-11-12): `datagen --check` and the RON
+  round-trip tests are byte-exact, and Windows CRLF conversion would break them on a
+  fresh clone.
+
+### 1.6 Server model: authoritative — 2026-11-12
+**Decision (Task 01's recommendation, adopted): build the sim authoritative from day
+one.** All rules live in an engine-free crate shared by client and server; offline
+modes run the same sim behind an in-process loopback. Reproduce the original's
+numbers and hit rules, not its client-authoritative trust model.
+
+### 1.7 Workspace crates — 2026-11-12
+**Decision:** `rusty1v1-data` (structs + RON), `rusty1v1-sim` (rules), `datagen`,
+`assetcheck` now; later `rusty1v1-assets`, `rusty1v1-protocol`, `rusty1v1-client`
+(Bevy), `rusty1v1-server`, `rusty1v1-backend` (Axum). See `docs/map/README.md` §3.
+
+### 1.8 Data is moddable RON; game-derived split — 2026-11-12
+**Decision:**
+- Runtime data lives in human-editable RON files, not Rust constants or Unity YAML.
+- `data/original/` = numbers only, derived from the game, committed. Regenerated by
+  `cargo run -p datagen` (`--check` verifies).
+- `ignored/assets/` = art/audio/meshes, never committed.
+- No decompiled C# in committed files. If the repo ever goes public, dropping
+  `data/original/` and swapping assets is the whole job.
+
+### 1.9 First playable: Practice — 2026-11-12
+**Decision: mode `Practice` (scene `Maps/NormalMap`), offline, one player, plus static
+dummies borrowed from `AimTrainer`.** Exercises movement, camera, weapons, health,
+building and edit with no map art, loot, zone, AI or backend.
+
+### 1.10 Workflow: prompts, commits and tags — 2026-11-12
+**Decision: Claude Code runs git and leaves clean commits plus a release tag; Super
+only runs `git push --follow-tags`.**
+- Prompts live in `prompts/NN_name.md` (gitignored), started with:
+  `Read prompts/NN_name.md and follow every instruction in it exactly, including all
+  of its rules, then reply in the format it asks for at the end.`
+- **Every prompt must tell Claude Code to read this section first**, because Claude
+  Code auto-loads `CLAUDE.md` but not `brainstorm.md`.
+- Start of session: `git status`; never commit changes it didn't make (list them).
+- Commit per logical step that builds and passes tests; stage explicit paths; check
+  nothing from `ignored/` or `prompts/` and no secrets get in.
+- Messages: Conventional Commits, `type(scope): summary`, imperative, ≤72 chars,
+  optional plain-English body.
+- **Never** in a commit or tag: links to a Claude session or claude.ai, "Generated with
+  Claude Code", `Co-Authored-By` trailers, the user's real name.
+- **Release, at the end of each task** (same as rustyAC): bump
+  `[workspace.package] version` in `Cargo.toml` (and `Cargo.lock`) in a commit
+  `chore(release): vX.Y.Z`, then an **annotated** tag on that commit:
+  `git tag -a vX.Y.Z -m "rusty1v1LOL vX.Y.Z: <short summary>"`.
+  Annotated is required: `git push --follow-tags` skips lightweight tags. Never move,
+  delete or recreate an existing tag; stop and report instead.
+- **Never:** push, pull, fetch, change remotes, `--force`, `reset --hard`, `rebase`,
+  `commit --amend`, `git config`, `git clean`, deleting branches/tags, history rewrites.
+  Work on `master`.
+- Final report lists every commit (short hash + subject) and the tag.
+- Every handoff states: model, effort, subagents (and limit), new vs same session.
+- Update (2026-11-12): the first version of this (same day) lived in `CLAUDE.md` and
+  tagged `task-01`/`task-02`. Super asked for rustyAC's way instead: rules in this doc,
+  semver tags. `task-NN` tags were replaced by `v0.1.0`/`v0.2.0`; see 3.
+
+### 1.11 Versioning — 2026-11-12
+**Decision: like rustyAC.** `v0.N.0` after task N; fixes and side quests bump the patch
+(`v0.2.1`); `v1.0.0` when the revival is fully done (definition: see 4).
+- `v0.1.0` and `v0.2.0` were retagged onto the existing Task 01/02 commits, so their
+  `Cargo.toml` still says 0.1.0; the release-commit rule starts at `v0.2.1`.
+
+### 1.12 Identity and licensing — 2026-11-11
+**Decision:** never the user's real name anywhere; credit/author = `thesupersupersigma`
+(lowercase). Crates: `authors = ["thesupersupersigma"]`, `publish = false`, no license
+field until decided (see 4).
+
+### 1.13 Rules for every agent session — 2026-11-11
+**Decision:** `ignored/` is read-only except folders a prompt allows; never launch the
+original game or contact JustPlay, Playtika, Photon, Steam, Twitch or any live
+endpoint; no toolchain or system-package installs (crates via cargo are fine); mark
+guesses **(inferred)**; cite `docs/map/*` for game values; run tests/clippy before
+claiming they pass; final reports start with a plain-English summary.
+
+### 1.14 Coordinates — 2026-11-12 (Task 02)
+**Decision:** spatial data is stored already converted to Bevy (Unity is left-handed
+Y-up; mirror Z). Measured: AssetRipper's GLBs are mirrored along X, so the loader puts
+each GLB scene under `Quat::from_rotation_y(PI)`; whether that holds for skinned meshes
+is **(inferred)**. Details: `docs/port/coordinates.md`.
+
+### 1.15 Where things run — 2026-11-11
+**Decision:** decompiling, exporting and Claude Code tasks on Super's Windows PC
+(space freed 2026-11-11). tsss-server is available for heavy builds (cross-compile to
+`x86_64-pc-windows-gnu`) and will host the game server later.
+
+---
+
+## 2. Under Consideration
+
+- **Animations** — no GLB in the rip has skins or clips; the 104 player clips are Unity
+  humanoid muscle-curve YAML. Recommendation: placeholders through Task 06, then bake
+  real clips in the Unity 2022.3 editor from the AssetRipper project. A custom
+  muscle-curve converter is possible but a big job of its own.
+- **Starting loadout** (`loadouts_enabled`) — recommendation `false`: pickaxe + shotgun +
+  AR + sniper (the client's no-remote-config default and the classic kit) instead of
+  pickaxe + 9mm + SCAR. One RON edit either way.
+- **Browser build** (wasm + WebGPU) for the Chromebook — Bevy makes it possible; later.
+- **Hosting** — game server on tsss-server; friends over Tailscale (Cloudflare Tunnel
+  doesn't suit raw UDP game traffic).
+- **Backend contract** — keep JustPlay's `v4720_*` form-encoded API shape or design a
+  cleaner one. Leaning cleaner: we own the client, so compatibility buys nothing.
+- **`weapons.ron` size** (~2 MB, mostly per-level rows for 97 weapons) — fine as one
+  file for now; split per weapon if it gets in the way.
+
+---
+
+## 3. Rejected Ideas
+
+- **Photon-compatible relay for the original Unity client.** Only useful if the
+  original client must connect; it isn't the goal (1.2, 1.6).
+- **Decompiling/porting Unity itself (`UnityPlayer.dll`).** It's a generic engine;
+  Bevy replaces it (1.3).
+- **Ghidra-first / IL2CPP tooling.** The build is Mono (1.4).
+- **Unity YAML at runtime.** Data is converted once to RON (1.8).
+- **rustyAC-style bit-exact oracles.** Unity physics (PhysX) and animation aren't
+  ported; verify against documented numbers instead (0).
+- **An ILSpy MCP.** A full project dump read directly is faster and costs no tools (1.4).
+- **`CLAUDE.md` for project rules (2026-11-12).** Replaced the same day by this doc at
+  Super's request, matching rustyAC (1.10).
+- **`task-NN` tags (2026-11-12).** Replaced by semver tags (1.11).
+
+---
+
+## 4. Open Questions
+
+- **Starting loadout:** `loadouts_enabled` true or false? (recommendation in 2)
+- **Animation route:** placeholders now, Unity bake later? (recommendation in 2)
+- **`docs/map/README.md` §4 says 36 team spawn points; the right number is 32.** Fix in
+  Task 03?
+- **`r#None` in RON** for enum variants named `None`: keep (recommended) or rename?
+- **What counts as `v1.0.0`?** E.g. online 1v1 + Box Fight + BR with bots on
+  tsss-server, or every one of the 85 modes?
+- **License** for our own code if it ever goes public.
+- Everything else from Task 01 is collected in `docs/map/README.md` §6.
+
+---
+
+## 5. Change Log
+
+- **2026-11-11**: Idea: revive 1v1.LOL like rustyAC. Build confirmed Mono (Unity
+  2022.3.53f1); AssetRipper + ILSpy exports done; Bevy chosen; Task 01 written.
+- **2026-11-12**: Task 01 (map) and Task 02 (workspace + data pack) done.
+  Authoritative server adopted; git workflow settled: Claude Code commits and tags,
+  Super pushes. This doc replaced CLAUDE.md, tags moved to semver (v0.1.0, v0.2.0,
+  v0.2.1), LF line endings pinned.

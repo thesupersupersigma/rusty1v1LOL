@@ -1,5 +1,8 @@
 # rusty1v1LOL
 
+# Important Notice
+## I will not be spending much time on this since im currently working on [rustyAC](https://github.com/thesupersupersigma/rustyAC) and that already uses all my tokens
+
 A private hobby revival of 1v1.LOL rewritten in Rust: a Bevy client and our own authoritative Rust
 server instead of Photon, with all gameplay rules in an engine-free sim crate that both share (offline
 modes run the same sim over an in-process loopback). Game data is moddable RON derived from the original
