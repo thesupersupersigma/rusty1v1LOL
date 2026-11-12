@@ -1,0 +1,82 @@
+//! Golden values of data/original/player.ron and input_actions.ron (Task 01, docs/map/player.md).
+use rusty1v1_data::curve::WrapMode;
+use rusty1v1_data::input::{ActionKind, InputActionsFile};
+use rusty1v1_data::io;
+use rusty1v1_data::player::{Axis, PlayerFile};
+use serde::{de::DeserializeOwned, Serialize};
+use std::path::Path;
+
+/// Loads `path` and asserts load -> save is byte-identical.
+fn load<T: DeserializeOwned + Serialize>(path: &str) -> T {
+    let text = std::fs::read_to_string(path).unwrap();
+    let v: T = io::from_ron(&text, Path::new(path)).unwrap();
+    assert_eq!(io::to_ron(&v).unwrap(), text, "{path}: round trip is not byte-identical");
+    v
+}
+
+#[test]
+fn player() {
+    let p: PlayerFile = load(concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/original/player.ron"));
+    p.validate().unwrap();
+
+    // docs/map/player.md §0.5 / §3.2: standing 6.0, crouched 4.5, crawling 1.3 m/s.
+    assert_eq!(p.movement.strafe_sprint_speed, 6.0);
+    assert_eq!(p.movement.strafe_running_speed, 4.5);
+    assert_eq!(p.movement.crawl_speed, 1.3);
+    // docs/map/player.md §3.2: jump velocity 5.5 m/s held 0.2 s; extra gravity -10.
+    assert_eq!(p.movement.jump_height, 5.5);
+    assert_eq!(p.movement.jump_timer, 0.2);
+    assert_eq!(p.movement.extra_gravity, -10.0);
+    // docs/map/player.md §3.2: air control lerp 0.15, ground lerp 20*dt.
+    assert_eq!(p.movement.air_control_power, 0.15);
+    assert_eq!(p.movement.ground_velocity_lerp_rate, 20.0);
+    // docs/map/player.md §0.4 / §3.1 / §14: fixed timestep 0.05 s, gravity -9.81.
+    assert_eq!(p.time.fixed_delta_time, 0.05);
+    assert_eq!(p.time.gravity_y, -9.81);
+    // docs/map/player.md §3.1 / §14: capsule r 0.3 h 1.50, scale 0.95, mass 40; crawl capsule along Z.
+    assert_eq!(p.body.capsule.radius, 0.3);
+    assert_eq!(p.body.capsule.height, 1.5026411);
+    assert_eq!(p.body.root_scale, 0.95);
+    assert_eq!(p.body.mass, 40.0);
+    assert_eq!(p.body.crawl_capsule.direction, Axis::Z);
+    // docs/map/player.md §3.2 / docs/map/README.md §7: knockback loss of control 0.0005 s per unit force.
+    assert_eq!(p.knockback.loss_of_control_mult, 0.0005);
+    // docs/map/player.md §6.1 / §14: 100/100, bleed 5, revive 5 s at 1.32 m, min respawn 2 s.
+    assert_eq!((p.health.max_health, p.health.max_armor), (100, 100));
+    assert_eq!(p.health.downed_bleed_per_second, 5);
+    assert_eq!(p.health.time_to_revive, 5.0);
+    assert_eq!(p.health.revive_radius, 1.32);
+    assert_eq!(p.health.min_respawn_time, 2.0);
+    // docs/map/player.md §3.4: free up to 12.6 m, lethal at 22.5 m; curve 9 keys, 11 % at 0, 100 % at 1.
+    assert_eq!(p.fall_damage.damage_distance, 12.6);
+    assert_eq!(p.fall_damage.death_distance, 22.5);
+    let fall = &p.fall_damage.curve;
+    assert!((fall.evaluate(0.0) - 0.111).abs() < 1e-3);
+    assert_eq!(fall.evaluate(1.0), 1.0);
+
+    // docs/map/player.md §3.4 (fall, 9 keys), §4 (look accel), §12 q5 (aim assist); key counts 9 / 13 / 3 from ignored/re/player/curves.json; all Clamp.
+    let curves = [&p.fall_damage.curve, &p.look_acceleration.curve, &p.aim_assist.direction_assistance_curve];
+    assert_eq!(curves.map(|c| c.keys.len()), [9, 13, 3]);
+    assert!(curves.iter().all(|c| c.pre_wrap == WrapMode::Clamp && c.post_wrap == WrapMode::Clamp));
+    // docs/map/player.md §4: look acceleration delta factor 4, acceleration factor 1.
+    assert_eq!((p.look_acceleration.delta_factor, p.look_acceleration.acceleration_factor), (4.0, 1.0));
+}
+
+#[test]
+fn input_actions() {
+    let f: InputActionsFile = load(concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/original/input_actions.ron"));
+    f.validate().unwrap();
+    // docs/map/player.md §5: 49 Rewired actions.
+    assert_eq!(f.actions.len(), 49);
+    // docs/map/player.md §5: Jump is action 0, Space on keyboard, A on gamepad.
+    let jump = &f.actions[0];
+    assert_eq!((jump.id, jump.name.as_str(), jump.kind), (0, "Jump", ActionKind::Button));
+    assert_eq!(jump.bindings.keyboard, ["Space{pos}"]);
+    assert_eq!(jump.bindings.gamepad_default, ["A/Cross"]);
+    // docs/map/player.md §5: Crouch 26 on Left Shift; Move X/Y 14/15 are axes on A/D and W/S.
+    let by_id = |id| f.actions.iter().find(|a| a.id == id).unwrap();
+    assert_eq!((by_id(26).name.as_str(), by_id(26).bindings.keyboard.clone()), ("Crouch", vec!["LeftShift{pos}".to_owned()]));
+    assert_eq!(by_id(14).kind, ActionKind::Axis);
+    assert_eq!(by_id(14).bindings.keyboard, ["A{neg}", "D{pos}"]);
+    assert_eq!(by_id(15).bindings.keyboard, ["W{pos}", "S{neg}"]);
+}

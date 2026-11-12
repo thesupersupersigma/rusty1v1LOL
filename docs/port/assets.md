@@ -1,0 +1,123 @@
+# Assets for the first playable (Task 02, step 4)
+
+Game art/audio lives only in `ignored/assets/` (gitignored, never committed). This page says what is there, where it came from and what is still missing.
+
+- **Rebuild it:** `python -I ignored/assets/select_assets.py`. It copies from `ignored/ripped/{primary,unity}` (read-only) and writes `ignored/assets/manifest.ron`. Re-running overwrites the copies.
+- **Check it:** `cargo run -p assetcheck`. Add `--dir <path>` for another folder and `--allow-missing` to warn and exit 0 when the folder is missing (clean clone, CI).
+
+## Manifest
+
+`ignored/assets/manifest.ron` is a list of `(name, path, source, kind, note)`, sorted by `name`. It uses the same RON layout as `rusty1v1_data::io::to_ron`. A check confirmed that re-serialising it gives the same bytes.
+
+| Field | Meaning |
+|---|---|
+| `name` | Logical name, `<group>/<thing>`, e.g. `building/wall/Wall_New`, `player/anim/Jump`, `audio/shot_ar` |
+| `path` | Relative to `ignored/assets/` |
+| `source` | Relative to `ignored/ripped/primary/`. Unity-YAML files from the full export start with `../unity/AssetRipper_export_20261111_234728/ExportedProject/Assets/` |
+| `kind` | `Mesh`, `SkinnedMesh`, `Animation`, `Texture`, `Audio`, `UnityYaml` (YAML kept as input for a later conversion) |
+| `note` | Why this file was picked, which original asset uses it, and whether its AssetRipper `_0/_1` siblings are byte-identical |
+
+`assetcheck` rejects a manifest with any of these mistakes:
+
+- an unknown field
+- names that are unsorted or duplicated
+- a path that is absolute or contains `..`
+- an empty `source`
+- a `kind` that does not match the file extension (only `Mesh`/`SkinnedMesh` may be `.glb`/`.gltf`)
+- a missing file
+- a GLB that does not parse
+
+## What was found
+
+The counts come from `assetcheck` (`gltf::Gltf::open`): 172 entries, 0 missing, 0 errors; 42 glTF files with meshes=137, skins=0, joints=0, animations=0, channels=0.
+
+### Player
+
+| Logical name | File | Source | Format | Counts / notes |
+|---|---|---|---|---|
+| `player/polyplayer` | `player/PolyPlayer.glb` | `Assets/Resources/PolyPlayer.glb` | GLB | meshes=8, skins=0, anims=0. The `QUICK` skeleton (Root/Hips/...) is plain nodes. Also holds the face meshes, jetpack and immunity sphere. The 10 body SkinnedMeshRenderers were inactive in the prefab, so they are absent |
+| `player/body_quick` | `player/SM_Chr_Quick_01.glb` | `Assets/Mesh/SM_Chr_Quick_01.glb` | GLB | meshes=1, skins=0. Has `JOINTS_0`/`WEIGHTS_0` attributes but **no glTF skin**. Default body of the QUICK SkinPack; which part is the default is **(inferred)** (the plain "Quick" one) |
+| `player/body_quick_albedo`, `player/body_quick_specular` | `player/Quick_Albedo.png`, `player/Quick_Specular.png` | `Assets/Texture2D/` | PNG | `Quick.mat` `_BaseMap` / `_SpecularColor2` |
+| `player/body_quick_mesh_yaml` | `player/SM_Chr_Quick_01.asset` | unity `Mesh/` | Unity YAML | `m_BindPose` (65), `m_BoneNameHashes`, `m_RootBoneNameHash` |
+| `player/prefab_yaml` | `player/PolyPlayer.prefab` | unity `Resources/` | Unity YAML | SkinnedMeshRenderer `m_Bones` order (65 for `SM_Chr_Quick_01`), Animator refs |
+| `player/avatar_quick` | `player/QuickAvatar.asset` | unity `Avatar/` | Unity YAML | Humanoid avatar (`SkinPack.PackAvatar` of the default skin pack) |
+| `player/animator_controller` | `player/PlayerAnimator.controller` | unity `AnimatorController/` | Unity YAML | The prefab's Animator controller. `QuickAnimator.overrideController` overrides no clips. State dump: `ignored/re/player/animator_states_PlayerAnimator.txt` |
+| `player/anim/<clip>` x104 | `player/anim/<clip>.anim` | unity `AnimationClip/` | Unity YAML | Every motion `PlayerAnimator.controller` references, resolved by guid. Some referenced files carry AssetRipper suffixes (`Falling_0`, `idle_0`, `mixamo.com_0`); those exact files are the right ones. Total 130 MB |
+
+How the player was traced: `ignored/re/player/PolyPlayer_components.txt` → the `PolyPlayer.prefab` YAML. The SkinnedMeshRenderer `m_Mesh` guid points to `Mesh/SM_Chr_*.asset`. `PlayerSkinManager._defaultSkinPack` points to the QUICK `SkinPack`, which points to `QuickAvatar` + `QuickAnimator`.
+
+### Building
+
+| Logical name | File | Source | Format | Counts / notes |
+|---|---|---|---|---|
+| `building/wall_prefab` | `building/Wall.glb` | `Assets/Resources/Wall.glb` | GLB | meshes=34. Every edit option + the 9 edit-layout tiles + health bar as nodes. Textures embedded |
+| `building/floor_prefab` | `building/Floor.glb` | `Assets/Resources/Floor.glb` | GLB | meshes=10 |
+| `building/ramp_prefab` | `building/Ramp.glb` | `Assets/Resources/Ramp.glb` | GLB | meshes=17 |
+| `building/roof_prefab` | `building/Roof.glb` | `Assets/Resources/Roof.glb` | GLB | meshes=10 |
+| `building/wall/<mesh>` x17 | `building/wall/<mesh>.glb` | `Assets/Mesh/<mesh>.glb` | GLB | meshes=1 each: Wall_New, Door_New, Door_Only, Window_New, Window_Side_New, Half_Wall_New, Low_Wall_New, Triangle_New (options 7 and 8), Double_Window_New, Half_Wall_Door_New, Half_Wall_Door_Side_New, Small_Low_Wall_New, Door_Window, Side_Wall_New, Small_Side_Wall_New, Arch_New, Half_Arch_New |
+| `building/floor/<mesh>` x5 | same | same | GLB | Floor_New, Floor_3_4_New, Floor_Half_New, Floor_Corner_New, Floor_Bridge_New |
+| `building/ramp/<mesh>` x4 | same | same | GLB | Ramp_New, Ramp_Half_New, Ramp_L_shaped_New, Ramp_U_shaped_New |
+| `building/roof/<mesh>` x5 | same | same | GLB | Pyramid_New, Pyramid_Ramp_New, Pyramid_075_New, Pyramid_025_New, Pyramid_Half_New |
+| `building/brick_albedo` | `building/Brick_builds_color_map.png` | `Assets/Texture2D/` | PNG | `Builds_Brick.mat` `_BaseMap`. The standalone meshes are untextured (`DefaultMaterial`) |
+
+The meshes are those named in `ignored/re/building/piece_options.csv`; each entry's `note` lists the option index and name. **The `*_0.glb` duplicates:** every `X.glb` / `X_0.glb` pair is byte-identical (md5). Each also matches the vertex count of the Unity `Mesh/X.asset` that the `Resources/{Wall,Floor,Ramp,Roof}.prefab` MeshFilters reference. AssetRipper wrote the same mesh twice (two bundles), so the unsuffixed file is used.
+
+### Weapons (`ignored/re/combat/weapons.csv`, column `model_prefab`)
+
+| Logical name | File | Source | Format | Counts / used by |
+|---|---|---|---|---|
+| `weapons/pickaxe` | `weapons/Pickaxe_0.glb` | `Assets/PrefabHierarchyObject/Pickaxe_0.glb` | GLB | meshes=18. `defaultpickaxe` (+`_br`, `_loadout`) and `melee.pickaxe`. Every pickaxe skin is a child node; default = `Pickaxe_Default` **(inferred)**. Identical to `Pickaxe.glb` |
+| `weapons/pistol_9mm` | `weapons/9mmPistol.glb` | `.../9mmPistol.glb` | GLB | meshes=1. `9mmpistol`, `9mmpistol_br_*` |
+| `weapons/assault_rifle` | `weapons/ARPoly.glb` | `.../ARPoly.glb` | GLB | meshes=1. `scar`, `ak_br_*` **and** `ar.default`: SCAR and Default Assault Rifle share one model |
+| `weapons/shotgun` | `weapons/ShotgunPoly.glb` | `.../ShotgunPoly.glb` | GLB | meshes=1. `shotgun.default`, `pump_shotgun`, `shotgun_br_*` |
+| `weapons/sniper` | `weapons/Sniper.glb` | `.../Sniper.glb` | GLB | meshes=5. `sniper.default` (the BR `sniper_br_*` use `SemiAutoSniper`, not copied) |
+
+Weapon textures are embedded in the GLBs (one image each, the pickaxe has 13), so no external copies are needed.
+
+### Ground texture
+
+| Logical name | File | Source | Notes |
+|---|---|---|---|
+| `textures/ground` | `textures/new_ground.png` | `Assets/Texture2D/new_ground.png` | NormalMap `GroundFloor` MeshRenderer → `Material/Ground08.mat` → `_BaseMap`, tiling (10, 10), offset (0.25, 0.25). The mesh is Unity's built-in cube (fileID 10202) scaled to (100, 1, 100), so it is not exported; build a box in code |
+
+### Audio
+
+`weapons.csv` `Sound/*` columns hold `AudioClipType` enum values (`ignored/decompiled/1v1/AudioClipType.cs`). `Resources/audio/AudioClipsMapping.asset` maps each value to clip(s) and a volume. All files are OGG Vorbis.
+
+| Logical name | File (`audio/`) | AudioClipType (value), volume |
+|---|---|---|
+| `audio/shot_pistol` | `Pistol_SingleShot.ogg` | **(inferred)** by name: the 9mm `ShootSound` = 55 has no mapping entry |
+| `audio/shot_ar` | `Rifle_SingleShot.ogg` | SingleShotAssaultRifle (7), 0.2 |
+| `audio/shot_shotgun` | `Shotgun_SingleShot.ogg` | SingleShotShotgun (9), 0.2 |
+| `audio/shot_sniper` | `Sniper_SingleShot.ogg` | SingleShotSniper (5), 0.2 |
+| `audio/melee_swing_1`, `_2` | `woosh1.ogg`, `woosh2.ogg` | MeleeSwing (44), 0.65, random of 2 |
+| `audio/melee_hit` | `Axe Body Hit.ogg` | MeleeHit (45), 0.65 |
+| `audio/hit_body` | `Bullet Hit Enemy_Body.ogg` | BulletHitEffect (12), 0.45 |
+| `audio/hit_head` | `Bullet Hit Enemy_Headshot.ogg` | HeadShotEffect (13), 0.45 |
+| `audio/hit_building_1`, `_2` | `Bullet Hit Building 1.ogg`, `2.ogg` | BulletHitBuilding (11), 0.35 |
+| `audio/hit_me_1`, `_2` | `Bullet Hit Me_1.ogg`, `_2.ogg` | BulletHitMe (14), 0.35 |
+| `audio/build_place` | `IMPACT_Wood_Plank_On_Wood_Pile_13_mono.ogg` | BuildingPlace (15), 1.0 |
+| `audio/build_destroy` | `Building_Destruction.ogg` | BuildingDestruction (17), 0.25 |
+| `audio/edit_start` / `edit_tile` / `edit_finish` | `Edit Building Tiles_Pressing G.ogg` / `Selecting Individual Building Tiles.ogg` / `Execute Edit.ogg` | EditStart (20) 0.3 / EditTile (21) 0.1 / EditFinish (22) 0.15 |
+
+## Formats
+
+- **Meshes:** GLB (glTF 2.0 binary) from AssetRipper's Primary Content export. All 1951 GLBs in `ignored/ripped/primary` were scanned: **none has a `skins` or `animations` entry**. AssetRipper writes skinned meshes as static meshes that keep only their `JOINTS_0`/`WEIGHTS_0` vertex attributes.
+- **Textures:** PNG. They are embedded in the prefab GLBs; external textures are copied only for the standalone meshes, the player body and the ground.
+- **Audio:** OGG Vorbis (Bevy reads it with its default `vorbis` feature).
+- **Animations:** Unity `AnimationClip` YAML only. The primary export has no `AnimationClip` folder. These are **humanoid (Mecanim muscle) clips**: `m_FloatCurves` on muscle attributes (`Left Arm Down`, `Chest Front`, ...) plus `RootT.*`/`RootQ.*`. `m_RotationCurves` is empty in 101 of 104 clips; `Falling_0`, `JumpMove` and `SprintUnarmed` also carry some transform rotation curves. Sample rates are 24, 30 or 60 Hz.
+
+## Missing / needs conversion
+
+1. **Player skin.** No GLB has a glTF skin. Bevy-side fix, nothing to install: load `SM_Chr_Quick_01.glb` (it has joints/weights) and the skeleton nodes of `PolyPlayer.glb`. Then build `SkinnedMesh { joints, inverse_bindposes }` yourself, using the bone order from the prefab's `m_Bones` (or match `m_BoneNameHashes`, CRC32 of the bone path **(inferred)**) and the matrices from `m_BindPose`. Convert the matrices to Bevy space with the rule in [coordinates.md](coordinates.md). A tiny offline step can do the same thing instead: a Rust tool with `gltf-json` that writes a skinned GLB into `ignored/assets/player/`.
+2. **Player animations.** Humanoid muscle curves cannot be played without Unity's HumanPose retargeting maths. Options, cheapest first:
+   - a. Open `ignored/ripped/unity/.../ExportedProject` in a Unity 2022.3 editor, bake each clip onto the QUICK rig with FBX Exporter / `GameObjectRecorder`, then convert FBX → glTF (e.g. Blender). This needs software that is **not installed**; the user decides.
+   - b. Write a muscle → bone-rotation baker from `QuickAvatar.asset` (`m_Human` axes, limits, pre/post rotations). This is a large, error-prone job.
+   - c. Use a placeholder capsule or your own clips for the first playable (README §5 puts animation at step 6 anyway).
+3. **Ground mesh:** none; it is a built-in cube. Spawn a 100 × 1 × 100 box with `textures/ground` tiled 10 × 10.
+4. **9mm shot sound:** no mapping entry; the name-based pick is **(inferred)**.
+5. Not copied (outside this step): weapon reload/swap/empty-clip sounds, scope sounds, footsteps, VFX prefabs, the other 9 player skins, BR weapon variants.
+
+## Handedness
+
+AssetRipper GLBs are glTF (right-handed, +Y up), but AssetRipper mirrors **X**, not Z: `p_glb = (-x, y, z)` of the Unity vertex (measured on four building meshes, see [coordinates.md](coordinates.md) "Meshes exported by AssetRipper"). Our data pack mirrors Z (`coords::pos`). So do not edit the vertex data or swap winding; spawn each GLB scene under `Quat::from_rotation_y(PI)` and put the converted Unity transform (`coords::pos`/`coords::rot`) on top. Unity-YAML data (bind poses, `m_LocalPosition`/`m_LocalRotation` in prefabs/scenes, animation root motion) is still in Unity's left-handed space; convert it with `rusty1v1_data::coords`. That the same X-mirror holds for the skinned body, skeleton nodes and bind poses is **(inferred)** (only static meshes were measured): check it the first time the YAML bind poses meet the GLB skeleton.
