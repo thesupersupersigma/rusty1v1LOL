@@ -96,11 +96,9 @@ fn setup(mut commands: Commands, sim: Res<Sim>, lib: Res<Library>, mut meshes: R
         if cfg!(target_arch = "wasm32") { Msaa::Off } else { Msaa::Sample4 },
         Transform::default(),
     ));
-    // A sun from the south-west and above (the spawn views see lit sides), and a weak light from
-    // the other side so that nothing turns black.
-    for (yaw, pitch, illuminance) in [(-2.2, -0.9, 7_500.0), (-2.2 + PI, -0.45, 2_800.0)] {
-        commands.spawn((DirectionalLight { illuminance, ..default() }, Transform::from_rotation(Quat::from_euler(EulerRot::YXZ, yaw, pitch, 0.0))));
-    }
+    // A sun from the south-west and above: the spawn views see lit sides. Only one, because WebGL2
+    // supports a single directional light; the ambient light keeps the other sides readable.
+    commands.spawn((DirectionalLight { illuminance: 7_500.0, ..default() }, Transform::from_rotation(Quat::from_euler(EulerRot::YXZ, -2.2, -0.9, 0.0))));
 
     // The ground cube of the scene, with `Ground08.mat`'s tiling (`docs/port/assets.md`).
     let ground = &cfg.map.ground;
@@ -252,7 +250,7 @@ impl Plugin for ScenePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Alpha>()
             .insert_resource(ClearColor(Color::srgb(0.46, 0.68, 0.92)))
-            .insert_resource(GlobalAmbientLight { color: Color::srgb(0.85, 0.9, 1.0), brightness: 900.0, ..default() })
+            .insert_resource(GlobalAmbientLight { color: Color::srgb(0.85, 0.9, 1.0), brightness: 1_700.0, ..default() })
             .configure_sets(Update, (SceneSet::Sync, SceneSet::Frame, SceneSet::Draw).chain().run_if(resource_exists::<Avatars>))
             .add_systems(Update, setup.run_if(resource_added::<Sim>))
             .add_systems(Update, begin_frame.in_set(SceneSet::Sync))
