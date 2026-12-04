@@ -216,6 +216,8 @@ plays (by tick parity, the original picks at random); damage number style.
 
 ## Notes for Task 04.1 (CI)
 
+Done in Task 04.1: see [ci.md](ci.md).
+
 * The repository has no art: CI can build and test the binaries, but cannot produce playable
   packages unless the assets are provided privately. Everything else it needs is committed
   (`data/original/`).
