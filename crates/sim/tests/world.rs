@@ -19,13 +19,24 @@ fn practice_world_spawns_player_and_dummies() {
 
 #[test]
 fn unknown_mode_is_an_error() {
-    assert_eq!(World::new(data(), "NoSuchMode", 0).unwrap_err(), SimError::UnknownMode("NoSuchMode".into()));
+    assert_eq!(
+        World::new(data(), "NoSuchMode", 0).unwrap_err(),
+        SimError::UnknownMode("NoSuchMode".into())
+    );
 }
 
 #[test]
 fn step_advances_one_tick_and_applies_look() {
     let (mut w, p) = world_with_player("Practice", 1);
-    w.step(&[PlayerInput { player: p, yaw: 1.0, pitch: 0.25, ..Default::default() }]);
+    w.step(&[PlayerInput {
+        player: p,
+        yaw: 1.0,
+        pitch: 0.25,
+        ..Default::default()
+    }]);
     assert_eq!(w.tick, 1);
-    assert_eq!((w.avatar(p).unwrap().yaw, w.avatar(p).unwrap().pitch), (1.0, 0.25));
+    assert_eq!(
+        (w.avatar(p).unwrap().yaw, w.avatar(p).unwrap().pitch),
+        (1.0, 0.25)
+    );
 }

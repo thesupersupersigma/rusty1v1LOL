@@ -42,12 +42,17 @@ fn set_tile(def: &BuildPieceDef, mask: u32, slot: usize, solid: bool) -> u32 {
 /// the original drags a path across arrow tiles; add that when ramp editing matters in play).
 fn next_pattern(def: &BuildPieceDef, mask: u32) -> u32 {
     let after = def.edit_patterns.iter().map(|e| e.mask).find(|&m| m > mask);
-    after.or_else(|| def.edit_patterns.first().map(|e| e.mask)).unwrap_or(mask)
+    after
+        .or_else(|| def.edit_patterns.first().map(|e| e.mask))
+        .unwrap_or(mask)
 }
 
 /// Nearest tile the ray enters.
 fn under_ray(tiles: &[Obb], eye: Vec3, dir: Vec3) -> Option<usize> {
-    let hits = tiles.iter().enumerate().filter_map(|(i, t)| Some((i, t.ray(eye, dir, 100.0)?)));
+    let hits = tiles
+        .iter()
+        .enumerate()
+        .filter_map(|(i, t)| Some((i, t.ray(eye, dir, 100.0)?)));
     hits.min_by(|a, b| a.1.total_cmp(&b.1)).map(|h| h.0)
 }
 
@@ -77,13 +82,20 @@ fn edit_mode(
         return;
     }
     let pressed = |a: Action| grab.captured && keymap.just_pressed(a, &keys, &mouse);
-    let Some(me) = sim.world.avatar(sim.me) else { return };
+    let Some(me) = sim.world.avatar(sim.me) else {
+        return;
+    };
     let Some(mut edit) = editor.0.take() else {
         controls.editing = false;
         if pressed(Action::Edit) && me.alive {
             match sim.world.edit_target(sim.me) {
                 Ok(piece) => {
-                    editor.0 = Some(Editing { piece, mask: sim.world.pieces[&piece].mask, hovered: None, drag: None });
+                    editor.0 = Some(Editing {
+                        piece,
+                        mask: sim.world.pieces[&piece].mask,
+                        hovered: None,
+                        drag: None,
+                    });
                     controls.editing = true;
                     play(&mut commands, &lib, "audio/edit_start");
                 }
@@ -93,7 +105,8 @@ fn edit_mode(
         return;
     };
 
-    let cancelled = BUILD_ORDER.iter().any(|&k| pressed(Action::Build(k))) || (0..6).any(|i| pressed(Action::Slot(i)));
+    let cancelled = BUILD_ORDER.iter().any(|&k| pressed(Action::Build(k)))
+        || (0..6).any(|i| pressed(Action::Slot(i)));
     // `in_edit_range` is also false once the piece is gone.
     if cancelled || !me.alive || !sim.world.in_edit_range(sim.me, edit.piece) {
         controls.editing = false;
@@ -102,7 +115,9 @@ fn edit_mode(
     }
     let cfg = &sim.world.cfg;
     let piece = &sim.world.pieces[&edit.piece];
-    let Some(def) = cfg.piece(piece.kind) else { return };
+    let Some(def) = cfg.piece(piece.kind) else {
+        return;
+    };
     let tiles = bld::tiles(&cfg.building.constants, def, piece);
     edit.hovered = under_ray(&tiles, me.eye(cfg), look.rotation() * Vec3::NEG_Z);
     let before = edit.mask;
@@ -143,7 +158,8 @@ pub struct EditPlugin;
 
 impl Plugin for EditPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Editor>().add_systems(Update, edit_mode.in_set(SceneSet::Frame));
+        app.init_resource::<Editor>()
+            .add_systems(Update, edit_mode.in_set(SceneSet::Frame));
     }
 }
 
@@ -165,7 +181,12 @@ mod tests {
     #[test]
     fn ramps_cycle_through_the_whole_table() {
         let data = crate::sim::tests::data();
-        let ramp = data.building.pieces.iter().find(|p| p.bits_per_slot == 3).unwrap();
+        let ramp = data
+            .building
+            .pieces
+            .iter()
+            .find(|p| p.bits_per_slot == 3)
+            .unwrap();
         let mut mask = bld::full_mask(ramp);
         let mut seen = std::collections::HashSet::new();
         for _ in 0..ramp.edit_patterns.len() {
@@ -195,8 +216,17 @@ mod tests {
         };
         let tiles = bld::tiles(&data.building.constants, wall, &piece);
         assert_eq!(tiles.len(), 9);
-        assert_eq!(under_ray(&tiles, Vec3::new(0.0, 1.75, 0.0), Vec3::NEG_Z), Some(4));
-        assert_eq!(under_ray(&tiles, Vec3::new(-1.6, 3.0, 0.0), Vec3::NEG_Z), Some(0));
-        assert_eq!(under_ray(&tiles, Vec3::new(0.0, 9.0, 0.0), Vec3::NEG_Z), None);
+        assert_eq!(
+            under_ray(&tiles, Vec3::new(0.0, 1.75, 0.0), Vec3::NEG_Z),
+            Some(4)
+        );
+        assert_eq!(
+            under_ray(&tiles, Vec3::new(-1.6, 3.0, 0.0), Vec3::NEG_Z),
+            Some(0)
+        );
+        assert_eq!(
+            under_ray(&tiles, Vec3::new(0.0, 9.0, 0.0), Vec3::NEG_Z),
+            None
+        );
     }
 }

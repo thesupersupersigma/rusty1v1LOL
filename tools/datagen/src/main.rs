@@ -45,7 +45,11 @@ fn run() -> Res<ExitCode> {
             "--re" => re = PathBuf::from(args.next().ok_or("--re needs a path")?),
             "--out" => out = PathBuf::from(args.next().ok_or("--out needs a path")?),
             "--check" => check = true,
-            _ => return Err(format!("unknown argument {a:?} (use --re <dir> --out <dir> --check)").into()),
+            _ => {
+                return Err(
+                    format!("unknown argument {a:?} (use --re <dir> --out <dir> --check)").into(),
+                )
+            }
         }
     }
 

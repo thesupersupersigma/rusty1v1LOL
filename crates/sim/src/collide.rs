@@ -150,13 +150,34 @@ mod tests {
         assert_eq!(b.ray(Vec3::ZERO, Vec3::X, 3.0), None);
         assert_eq!(b.ray(Vec3::ZERO, -Vec3::X, 100.0), None);
         assert_eq!(b.ray(Vec3::new(5.0, 0.0, 0.0), Vec3::X, 100.0), None);
-        assert_eq!(ray_sphere(Vec3::ZERO, Vec3::X, Vec3::new(3.0, 0.0, 0.0), 1.0, 10.0), Some(2.0));
-        let t = ray_capsule(Vec3::ZERO, Vec3::X, Vec3::new(3.0, -1.0, 0.0), Vec3::new(3.0, 1.0, 0.0), 0.5, 10.0);
+        assert_eq!(
+            ray_sphere(Vec3::ZERO, Vec3::X, Vec3::new(3.0, 0.0, 0.0), 1.0, 10.0),
+            Some(2.0)
+        );
+        let t = ray_capsule(
+            Vec3::ZERO,
+            Vec3::X,
+            Vec3::new(3.0, -1.0, 0.0),
+            Vec3::new(3.0, 1.0, 0.0),
+            0.5,
+            10.0,
+        );
         assert!((t.unwrap() - 2.5).abs() < 1e-5);
         // hits the top cap only
-        let t = ray_capsule(Vec3::new(0.0, 1.3, 0.0), Vec3::X, Vec3::new(3.0, -1.0, 0.0), Vec3::new(3.0, 1.0, 0.0), 0.5, 10.0);
+        let t = ray_capsule(
+            Vec3::new(0.0, 1.3, 0.0),
+            Vec3::X,
+            Vec3::new(3.0, -1.0, 0.0),
+            Vec3::new(3.0, 1.0, 0.0),
+            0.5,
+            10.0,
+        );
         assert!((t.unwrap() - 2.6).abs() < 1e-5);
-        let tilted = Obb::new(Vec3::ZERO, Vec3::new(1.0, 0.1, 1.0), Quat::from_rotation_z(0.3));
+        let tilted = Obb::new(
+            Vec3::ZERO,
+            Vec3::new(1.0, 0.1, 1.0),
+            Quat::from_rotation_z(0.3),
+        );
         let (lo, hi) = tilted.aabb();
         assert!(lo.y < -0.1 && hi.y > 0.1);
     }

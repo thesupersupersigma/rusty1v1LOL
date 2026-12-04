@@ -65,7 +65,13 @@ pub struct Script {
 impl Script {
     /// `yaw`: the player's look before the first step (its spawn facing).
     pub fn new(steps: Vec<Step>, yaw: f32) -> Self {
-        Self { steps, step: 0, done: 0, yaw, pitch: 0.0 }
+        Self {
+            steps,
+            step: 0,
+            done: 0,
+            yaw,
+            pitch: 0.0,
+        }
     }
 
     /// The input for the next `World::step`, applying the effects of any step that starts now
@@ -101,16 +107,34 @@ impl Script {
                 self.yaw = (-d.x).atan2(-d.z);
                 self.pitch = d.y.asin();
             }
-            let mut input = PlayerInput { player, yaw: self.yaw, pitch: self.pitch, ..step.input };
+            let mut input = PlayerInput {
+                player,
+                yaw: self.yaw,
+                pitch: self.pitch,
+                ..step.input
+            };
             if self.done > 0 {
-                input = PlayerInput { jump: false, crouch: false, reload: false, slot: None, build: None, rotate: false, edit: None, ..input };
+                input = PlayerInput {
+                    jump: false,
+                    crouch: false,
+                    reload: false,
+                    slot: None,
+                    build: None,
+                    rotate: false,
+                    edit: None,
+                    ..input
+                };
             }
             self.done += 1;
             if self.done == step.ticks {
                 self.step += 1;
                 self.done = 0;
             }
-            return Some(ScriptTick { input, notes, teleported });
+            return Some(ScriptTick {
+                input,
+                notes,
+                teleported,
+            });
         }
     }
 

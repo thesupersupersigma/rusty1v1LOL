@@ -67,13 +67,32 @@ impl InputActionsFile {
         let (mut ids, mut names) = (HashSet::new(), HashSet::new());
         for a in &self.actions {
             let at = || format!("input action {} {:?}", a.id, a.name);
-            ensure(a.id >= 0 && ids.insert(a.id), || format!("{}: negative or duplicate id", at()))?;
-            ensure(!a.name.is_empty() && names.insert(a.name.as_str()), || format!("{}: empty or duplicate name", at()))?;
-            ensure(!a.descriptive_name.is_empty() && !a.category.is_empty(), || format!("{}: empty descriptive_name or category", at()))?;
-            ensure(a.behavior_id >= 0, || format!("{}: negative behavior_id", at()))?;
+            ensure(a.id >= 0 && ids.insert(a.id), || {
+                format!("{}: negative or duplicate id", at())
+            })?;
+            ensure(!a.name.is_empty() && names.insert(a.name.as_str()), || {
+                format!("{}: empty or duplicate name", at())
+            })?;
+            ensure(
+                !a.descriptive_name.is_empty() && !a.category.is_empty(),
+                || format!("{}: empty descriptive_name or category", at()),
+            )?;
+            ensure(a.behavior_id >= 0, || {
+                format!("{}: negative behavior_id", at())
+            })?;
             let b = &a.bindings;
-            for list in [&b.keyboard, &b.mouse, &b.gamepad_default, &b.gamepad_shooting, &b.gamepad_navigation, &b.touch_default, &b.touch_shooting] {
-                ensure(list.iter().all(|s| !s.trim().is_empty()), || format!("{}: empty binding entry", at()))?;
+            for list in [
+                &b.keyboard,
+                &b.mouse,
+                &b.gamepad_default,
+                &b.gamepad_shooting,
+                &b.gamepad_navigation,
+                &b.touch_default,
+                &b.touch_shooting,
+            ] {
+                ensure(list.iter().all(|s| !s.trim().is_empty()), || {
+                    format!("{}: empty binding entry", at())
+                })?;
             }
         }
         Ok(())

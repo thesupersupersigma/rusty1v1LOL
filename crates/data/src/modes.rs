@@ -344,7 +344,10 @@ impl ModesFile {
     pub fn starting_weapons<'a>(&'a self, mode: &'a ModeInfo) -> Vec<&'a str> {
         let l = &self.loadout;
         if mode.uses_loadout && l.loadouts_enabled && !mode.do_weapons_drop_from_boxes {
-            std::iter::once(&l.loadout_melee_weapon).chain(&l.default_loadout).map(String::as_str).collect()
+            std::iter::once(&l.loadout_melee_weapon)
+                .chain(&l.default_loadout)
+                .map(String::as_str)
+                .collect()
         } else if !mode.starting_weapons.is_empty() {
             mode.starting_weapons.iter().map(String::as_str).collect()
         } else {
@@ -354,15 +357,21 @@ impl ModesFile {
 
     pub fn validate(&self) -> Result<(), DataError> {
         ensure_finite(self.min_respawn_time, || "modes.min_respawn_time".into())?;
-        ensure(self.min_respawn_time >= 0.0, || "modes.min_respawn_time < 0".into())?;
+        ensure(self.min_respawn_time >= 0.0, || {
+            "modes.min_respawn_time < 0".into()
+        })?;
         let l = &self.loadout;
-        ensure(!l.loadout_melee_weapon.is_empty(), || "modes.loadout.loadout_melee_weapon is empty".into())?;
+        ensure(!l.loadout_melee_weapon.is_empty(), || {
+            "modes.loadout.loadout_melee_weapon is empty".into()
+        })?;
         for id in l.default_loadout.iter().chain(&l.default_kit) {
             ensure(!id.is_empty(), || "modes.loadout: empty weapon id".into())?;
         }
 
         let names: HashSet<&str> = self.modes.iter().map(|m| m.mode_name.as_str()).collect();
-        ensure(names.len() == self.modes.len(), || "modes: duplicate mode_name".into())?;
+        ensure(names.len() == self.modes.len(), || {
+            "modes: duplicate mode_name".into()
+        })?;
         for m in &self.modes {
             let n = &m.mode_name;
             ensure(!n.is_empty(), || "modes: empty mode_name".into())?;
@@ -371,27 +380,66 @@ impl ModesFile {
                 ("custom_game_start_delay", m.custom_game_start_delay, true),
                 ("zone_time_to_shrink", m.zone_time_to_shrink, true),
                 ("zone_start_close_time", m.zone_start_close_time, true),
-                ("starting_weapon_ammo_percentage", m.starting_weapon_ammo_percentage, false),
-                ("delay_until_autoshoot_is_available", m.delay_until_autoshoot_is_available, false),
-                ("delay_until_ammo_is_consumed", m.delay_until_ammo_is_consumed, false),
-                ("ability_cooldown_multiplier", m.ability_cooldown_multiplier, false),
+                (
+                    "starting_weapon_ammo_percentage",
+                    m.starting_weapon_ammo_percentage,
+                    false,
+                ),
+                (
+                    "delay_until_autoshoot_is_available",
+                    m.delay_until_autoshoot_is_available,
+                    false,
+                ),
+                (
+                    "delay_until_ammo_is_consumed",
+                    m.delay_until_ammo_is_consumed,
+                    false,
+                ),
+                (
+                    "ability_cooldown_multiplier",
+                    m.ability_cooldown_multiplier,
+                    false,
+                ),
                 ("ultimate_charge_rate", m.ultimate_charge_rate, false),
-                ("delay_before_result_screen_display", m.delay_before_result_screen_display, false),
-                ("max_wait_time_until_autostart", m.max_wait_time_until_autostart, false),
-                ("range_increase_factor_default", m.range_increase_factor_default, false),
+                (
+                    "delay_before_result_screen_display",
+                    m.delay_before_result_screen_display,
+                    false,
+                ),
+                (
+                    "max_wait_time_until_autostart",
+                    m.max_wait_time_until_autostart,
+                    false,
+                ),
+                (
+                    "range_increase_factor_default",
+                    m.range_increase_factor_default,
+                    false,
+                ),
                 ("immunity_time", m.immunity_time, false),
             ] {
                 ensure_finite(v, || format!("mode {n}: {what}"))?;
-                ensure(v >= 0.0 || (sentinel && v == -1.0), || format!("mode {n}: {what} = {v} is negative"))?;
+                ensure(v >= 0.0 || (sentinel && v == -1.0), || {
+                    format!("mode {n}: {what} = {v} is negative")
+                })?;
             }
             for (what, v) in [
                 ("dynamic_spawn_point_count", m.dynamic_spawn_point_count),
                 ("starting_armor", m.starting_armor),
                 ("starting_bot_armor", m.starting_bot_armor),
                 ("siphon", m.siphon),
-                ("max_power_core_drops_on_death", m.max_power_core_drops_on_death),
-                ("starting_building_material_amount", m.starting_building_material_amount),
-                ("default_building_materials_per_building", m.default_building_materials_per_building),
+                (
+                    "max_power_core_drops_on_death",
+                    m.max_power_core_drops_on_death,
+                ),
+                (
+                    "starting_building_material_amount",
+                    m.starting_building_material_amount,
+                ),
+                (
+                    "default_building_materials_per_building",
+                    m.default_building_materials_per_building,
+                ),
                 ("max_players_for_party", m.max_players_for_party),
                 ("number_of_teams", m.number_of_teams),
                 ("reset_players_per_team", m.reset_players_per_team),
@@ -410,23 +458,41 @@ impl ModesFile {
             ] {
                 ensure(v > 0, || format!("mode {n}: {what} = {v} must be > 0"))?;
             }
-            ensure(m.starting_weapon_ammo_percentage <= 100.0, || format!("mode {n}: starting_weapon_ammo_percentage > 100"))?;
-            ensure(1 <= m.min_players && m.min_players <= m.max_players, || {
-                format!("mode {n}: players {}..{} is not 1 <= min <= max", m.min_players, m.max_players)
+            ensure(m.starting_weapon_ammo_percentage <= 100.0, || {
+                format!("mode {n}: starting_weapon_ammo_percentage > 100")
             })?;
-            ensure(!m.scene_pool.is_empty(), || format!("mode {n}: empty scene_pool"))?;
+            ensure(1 <= m.min_players && m.min_players <= m.max_players, || {
+                format!(
+                    "mode {n}: players {}..{} is not 1 <= min <= max",
+                    m.min_players, m.max_players
+                )
+            })?;
+            ensure(!m.scene_pool.is_empty(), || {
+                format!("mode {n}: empty scene_pool")
+            })?;
             let mut scenes = HashSet::new();
             for s in &m.scene_pool {
-                ensure(!s.scene.is_empty() && s.weight > 0, || format!("mode {n}: bad scene_pool entry {s:?}"))?;
-                ensure(scenes.insert(&s.scene), || format!("mode {n}: scene {} twice in scene_pool", s.scene))?;
+                ensure(!s.scene.is_empty() && s.weight > 0, || {
+                    format!("mode {n}: bad scene_pool entry {s:?}")
+                })?;
+                ensure(scenes.insert(&s.scene), || {
+                    format!("mode {n}: scene {} twice in scene_pool", s.scene)
+                })?;
             }
             for s in &m.sub_modes {
-                ensure(names.contains(s.as_str()), || format!("mode {n}: sub_mode {s:?} is not a mode"))?;
+                ensure(names.contains(s.as_str()), || {
+                    format!("mode {n}: sub_mode {s:?} is not a mode")
+                })?;
             }
-            ensure(m.starting_weapons.iter().all(|w| !w.is_empty()), || format!("mode {n}: empty starting weapon id"))?;
+            ensure(m.starting_weapons.iter().all(|w| !w.is_empty()), || {
+                format!("mode {n}: empty starting weapon id")
+            })?;
             let start = self.starting_weapons(m).len();
             ensure(start as i32 <= m.max_weapon_slots, || {
-                format!("mode {n}: {start} starting weapons exceed {} slots", m.max_weapon_slots)
+                format!(
+                    "mode {n}: {start} starting weapons exceed {} slots",
+                    m.max_weapon_slots
+                )
             })?;
         }
         Ok(())

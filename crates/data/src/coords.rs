@@ -20,7 +20,12 @@ pub fn rot(q: Quat) -> Quat {
 /// Unity Inspector Euler angles (degrees) -> Unity quaternion (still Unity space).
 /// Unity applies Z, then X, then Y (extrinsic), i.e. `q = qy * qx * qz`.
 pub fn unity_euler_deg(e: Vec3) -> Quat {
-    Quat::from_euler(EulerRot::YXZ, e.y.to_radians(), e.x.to_radians(), e.z.to_radians())
+    Quat::from_euler(
+        EulerRot::YXZ,
+        e.y.to_radians(),
+        e.x.to_radians(),
+        e.z.to_radians(),
+    )
 }
 
 #[cfg(test)]

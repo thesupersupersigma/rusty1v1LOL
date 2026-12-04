@@ -21,19 +21,27 @@ pub fn to_ron<T: Serialize>(value: &T) -> Result<String, DataError> {
 
 /// Parses RON text; `path` is only used in the error.
 pub fn from_ron<T: DeserializeOwned>(text: &str, path: &Path) -> Result<T, DataError> {
-    ron::from_str(text).map_err(|source| DataError::Parse { path: path.to_owned(), source })
+    ron::from_str(text).map_err(|source| DataError::Parse {
+        path: path.to_owned(),
+        source,
+    })
 }
 
 /// Reads and parses a RON file.
 pub fn load<T: DeserializeOwned>(path: &Path) -> Result<T, DataError> {
-    let text = std::fs::read_to_string(path)
-        .map_err(|source| DataError::Io { path: path.to_owned(), source })?;
+    let text = std::fs::read_to_string(path).map_err(|source| DataError::Io {
+        path: path.to_owned(),
+        source,
+    })?;
     from_ron(&text, path)
 }
 
 /// Writes `value` as RON, creating parent directories.
 pub fn save<T: Serialize>(path: &Path, value: &T) -> Result<(), DataError> {
-    let io = |source| DataError::Io { path: path.to_owned(), source };
+    let io = |source| DataError::Io {
+        path: path.to_owned(),
+        source,
+    };
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(io)?;
     }

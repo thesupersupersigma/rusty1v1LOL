@@ -24,23 +24,38 @@ pub fn read_csv(path: &Path) -> Res<Table> {
         .flexible(false)
         .from_path(path)
         .map_err(|e| format!("{}: {e}", path.display()))?;
-    let headers: Vec<String> = rdr.headers()?.iter().map(|h| h.trim_start_matches('\u{feff}').to_owned()).collect();
+    let headers: Vec<String> = rdr
+        .headers()?
+        .iter()
+        .map(|h| h.trim_start_matches('\u{feff}').to_owned())
+        .collect();
     let mut rows = Vec::new();
     for (i, rec) in rdr.records().enumerate() {
         let rec = rec.map_err(|e| format!("{}: {e}", path.display()))?;
-        let cols = headers.iter().cloned().zip(rec.iter().map(str::to_owned)).collect();
-        rows.push(Row { line: i + 2, cols, path: path.to_owned() });
+        let cols = headers
+            .iter()
+            .cloned()
+            .zip(rec.iter().map(str::to_owned))
+            .collect();
+        rows.push(Row {
+            line: i + 2,
+            cols,
+            path: path.to_owned(),
+        });
     }
-    Ok(Table { path: path.to_owned(), headers, rows })
+    Ok(Table {
+        path: path.to_owned(),
+        headers,
+        rows,
+    })
 }
 
 impl Row {
     /// Raw string of column `col`; error if the column does not exist.
     pub fn str(&self, col: &str) -> Res<&str> {
-        self.cols
-            .get(col)
-            .map(String::as_str)
-            .ok_or_else(|| format!("{}:{}: no column {col:?}", self.path.display(), self.line).into())
+        self.cols.get(col).map(String::as_str).ok_or_else(|| {
+            format!("{}:{}: no column {col:?}", self.path.display(), self.line).into()
+        })
     }
 
     /// Parses column `col` with `FromStr`.
@@ -49,8 +64,14 @@ impl Row {
         T::Err: std::fmt::Display,
     {
         let s = self.str(col)?.trim();
-        s.parse::<T>()
-            .map_err(|e| format!("{}:{}: column {col:?} = {s:?}: {e}", self.path.display(), self.line).into())
+        s.parse::<T>().map_err(|e| {
+            format!(
+                "{}:{}: column {col:?} = {s:?}: {e}",
+                self.path.display(),
+                self.line
+            )
+            .into()
+        })
     }
 
     pub fn f32(&self, col: &str) -> Res<f32> {
@@ -66,7 +87,12 @@ impl Row {
         match self.str(col)?.trim() {
             "1" | "true" | "True" | "TRUE" => Ok(true),
             "0" | "false" | "False" | "FALSE" => Ok(false),
-            s => Err(format!("{}:{}: column {col:?} = {s:?} is not a bool", self.path.display(), self.line).into()),
+            s => Err(format!(
+                "{}:{}: column {col:?} = {s:?} is not a bool",
+                self.path.display(),
+                self.line
+            )
+            .into()),
         }
     }
 

@@ -18,8 +18,8 @@ pub mod map;
 pub mod modes;
 pub mod player;
 
-pub use error::DataError;
 use error::ensure;
+pub use error::DataError;
 
 use std::path::Path;
 
@@ -34,7 +34,16 @@ pub mod files {
     pub const INPUT_ACTIONS: &str = "input_actions.ron";
     pub const PRACTICE_MAP: &str = "maps/practice.ron";
     /// Every file of a data directory.
-    pub const ALL: [&str; 8] = [MODES, WEAPONS, ARMOR, ABILITIES, BUILDING, PLAYER, INPUT_ACTIONS, PRACTICE_MAP];
+    pub const ALL: [&str; 8] = [
+        MODES,
+        WEAPONS,
+        ARMOR,
+        ABILITIES,
+        BUILDING,
+        PLAYER,
+        INPUT_ACTIONS,
+        PRACTICE_MAP,
+    ];
 }
 
 /// Every table of a data directory, loaded and typed.
@@ -61,8 +70,13 @@ impl DataPack {
 
     /// Builds the pack from file texts, for callers without a file system (the web client):
     /// `read` gets each name in [`files::ALL`]. Does not validate.
-    pub fn load_with(mut read: impl FnMut(&str) -> Result<String, DataError>) -> Result<Self, DataError> {
-        fn parse<T: serde::de::DeserializeOwned>(read: &mut impl FnMut(&str) -> Result<String, DataError>, name: &str) -> Result<T, DataError> {
+    pub fn load_with(
+        mut read: impl FnMut(&str) -> Result<String, DataError>,
+    ) -> Result<Self, DataError> {
+        fn parse<T: serde::de::DeserializeOwned>(
+            read: &mut impl FnMut(&str) -> Result<String, DataError>,
+            name: &str,
+        ) -> Result<T, DataError> {
             io::from_ron(&read(name)?, Path::new(name))
         }
         let r = &mut read;
@@ -95,15 +109,26 @@ impl DataPack {
     /// never an asset name: the shipped `WeaponStatsDatabase` and `ModesProperties` only use ids.
     fn validate_cross(&self) -> Result<(), DataError> {
         let (m, w, l) = (&self.modes, &self.weapons, &self.modes.loadout);
-        let lists = [("loadout.default_loadout", &l.default_loadout), ("loadout.default_kit", &l.default_kit)];
-        let per_mode = m.modes.iter().map(|x| (x.mode_name.as_str(), &x.starting_weapons));
+        let lists = [
+            ("loadout.default_loadout", &l.default_loadout),
+            ("loadout.default_kit", &l.default_kit),
+        ];
+        let per_mode = m
+            .modes
+            .iter()
+            .map(|x| (x.mode_name.as_str(), &x.starting_weapons));
         for (what, ids) in lists.into_iter().chain(per_mode) {
             for id in ids.iter() {
-                ensure(w.by_id(id).is_some(), || format!("modes {what}: weapon {id:?} is not an id in weapons.ron"))?;
+                ensure(w.by_id(id).is_some(), || {
+                    format!("modes {what}: weapon {id:?} is not an id in weapons.ron")
+                })?;
             }
         }
         ensure(w.by_id(&l.loadout_melee_weapon).is_some(), || {
-            format!("modes loadout.loadout_melee_weapon {:?} is not an id in weapons.ron", l.loadout_melee_weapon)
+            format!(
+                "modes loadout.loadout_melee_weapon {:?} is not an id in weapons.ron",
+                l.loadout_melee_weapon
+            )
         })?;
         // Both files read the same WeaponStatsDatabase fields; an edit to one must reach the other.
         ensure(
@@ -112,30 +137,49 @@ impl DataPack {
                 && l.loadout_melee_weapon == w.loadout_melee_weapon,
             || "modes.loadout and weapons.ron disagree on the WeaponStatsDatabase lists".into(),
         )?;
-        ensure(m.min_respawn_time == self.player.health.min_respawn_time, || {
-            format!(
-                "modes.min_respawn_time {} != player.health.min_respawn_time {}",
-                m.min_respawn_time, self.player.health.min_respawn_time
-            )
-        })?;
+        ensure(
+            m.min_respawn_time == self.player.health.min_respawn_time,
+            || {
+                format!(
+                    "modes.min_respawn_time {} != player.health.min_respawn_time {}",
+                    m.min_respawn_time, self.player.health.min_respawn_time
+                )
+            },
+        )?;
 
         let map = &self.practice_map;
-        let mode = m.mode(&map.mode).ok_or_else(|| DataError::Invalid(format!("maps: mode {:?} not in modes.ron", map.mode)))?;
+        let mode = m.mode(&map.mode).ok_or_else(|| {
+            DataError::Invalid(format!("maps: mode {:?} not in modes.ron", map.mode))
+        })?;
         // The map keeps the scene path (`Maps/NormalMap`), ScenePool the bare scene name.
         let scene = map.scene.rsplit('/').next().unwrap_or_default();
         ensure(mode.scene_pool.iter().any(|s| s.scene == scene), || {
-            format!("maps: scene {:?} not in the scene_pool of mode {:?}", map.scene, map.mode)
+            format!(
+                "maps: scene {:?} not in the scene_pool of mode {:?}",
+                map.scene, map.mode
+            )
         })?;
         // Unity has one layer table; a layer both files name must have the same index.
         for ml in &map.layers {
             if let Some(bl) = self.building.layers.iter().find(|b| b.name == ml.name) {
                 ensure(bl.index == ml.index, || {
-                    format!("layer {:?}: index {} in maps vs {} in building.ron", ml.name, ml.index, bl.index)
+                    format!(
+                        "layer {:?}: index {} in maps vs {} in building.ron",
+                        ml.name, ml.index, bl.index
+                    )
                 })?;
             }
         }
-        ensure(map.non_buildable.iter().all(|b| b.layer == building::NON_BUILDABLE_LAYER), || {
-            format!("maps: non_buildable volume not on layer {}", building::NON_BUILDABLE_LAYER)
-        })
+        ensure(
+            map.non_buildable
+                .iter()
+                .all(|b| b.layer == building::NON_BUILDABLE_LAYER),
+            || {
+                format!(
+                    "maps: non_buildable volume not on layer {}",
+                    building::NON_BUILDABLE_LAYER
+                )
+            },
+        )
     }
 }

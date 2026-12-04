@@ -23,7 +23,13 @@ impl Sim {
         let me = world.add_player(&mut events);
         let yaw = world.avatar(me).map_or(0.0, |a| a.yaw);
         let previous = world.avatars.iter().map(|a| a.pos).collect();
-        Self { me, previous, events, script: script.map(|s| Script::new(s, yaw)), world }
+        Self {
+            me,
+            previous,
+            events,
+            script: script.map(|s| Script::new(s, yaw)),
+            world,
+        }
     }
 
     pub fn scripted(&self) -> bool {
@@ -35,7 +41,10 @@ impl Sim {
     pub fn step(&mut self, live: PlayerInput) {
         self.previous = self.world.avatars.iter().map(|a| a.pos).collect();
         let input = match &mut self.script {
-            None => PlayerInput { player: self.me, ..live },
+            None => PlayerInput {
+                player: self.me,
+                ..live
+            },
             Some(script) => match script.next_tick(&mut self.world, self.me) {
                 Some(t) => {
                     for n in &t.notes {
@@ -48,7 +57,12 @@ impl Sim {
                 }
                 None => {
                     let (yaw, pitch) = script.look();
-                    PlayerInput { player: self.me, yaw, pitch, ..default() }
+                    PlayerInput {
+                        player: self.me,
+                        yaw,
+                        pitch,
+                        ..default()
+                    }
                 }
             },
         };
@@ -66,7 +80,9 @@ impl Sim {
     /// Feet position of an avatar `alpha` (0..=1) of the way from the previous tick to the last.
     pub fn feet(&self, id: EntityId, alpha: f32) -> Vec3 {
         let now = self.world.avatars[id as usize].pos;
-        self.previous.get(id as usize).map_or(now, |p| p.lerp(now, alpha.clamp(0.0, 1.0)))
+        self.previous
+            .get(id as usize)
+            .map_or(now, |p| p.lerp(now, alpha.clamp(0.0, 1.0)))
     }
 }
 
@@ -78,7 +94,8 @@ pub(crate) mod tests {
     use std::path::Path;
 
     pub(crate) fn data() -> DataPack {
-        DataPack::load_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/original")).unwrap()
+        DataPack::load_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/original"))
+            .unwrap()
     }
 
     fn sim(script: Option<Vec<Step>>) -> Sim {
@@ -93,7 +110,10 @@ pub(crate) mod tests {
     fn interpolates_between_the_last_two_ticks() {
         let mut s = sim(None);
         let before = s.world.avatar(s.me).unwrap().pos;
-        s.step(PlayerInput { move_y: 1.0, ..default() });
+        s.step(PlayerInput {
+            move_y: 1.0,
+            ..default()
+        });
         let after = s.world.avatar(s.me).unwrap().pos;
         assert!(before.distance(after) > 0.1, "did not move");
         assert_eq!(s.feet(s.me, 0.0), before);
@@ -106,18 +126,42 @@ pub(crate) mod tests {
     fn script_drives_the_player_and_teleports_do_not_smear() {
         let to = Vec3::new(63.0, 0.5, -50.0);
         let steps = vec![
-            Step { ticks: 40, ..default() },
-            Step { ticks: 1, teleport: Some(to), yaw: Some(-90.0), ..default() },
-            Step { ticks: 10, input: PlayerInput { move_y: 1.0, ..default() }, ..default() },
+            Step {
+                ticks: 40,
+                ..default()
+            },
+            Step {
+                ticks: 1,
+                teleport: Some(to),
+                yaw: Some(-90.0),
+                ..default()
+            },
+            Step {
+                ticks: 10,
+                input: PlayerInput {
+                    move_y: 1.0,
+                    ..default()
+                },
+                ..default()
+            },
         ];
         let mut s = sim(Some(steps)); // 40 ticks: the whole first step
         assert!(s.scripted());
-        s.step(PlayerInput { move_y: -1.0, ..default() }); // live input is ignored
-        assert!(s.feet(s.me, 0.0).distance(to) < 0.5, "interpolated across the teleport");
+        s.step(PlayerInput {
+            move_y: -1.0,
+            ..default()
+        }); // live input is ignored
+        assert!(
+            s.feet(s.me, 0.0).distance(to) < 0.5,
+            "interpolated across the teleport"
+        );
         for _ in 0..10 {
             s.step(default());
         }
-        assert!(s.world.avatar(s.me).unwrap().pos.x > to.x + 2.0, "did not walk east");
+        assert!(
+            s.world.avatar(s.me).unwrap().pos.x > to.x + 2.0,
+            "did not walk east"
+        );
         s.step(default()); // script over: still facing east
         assert!((s.world.avatar(s.me).unwrap().yaw - (-90f32).to_radians()).abs() < 1e-6);
     }
@@ -125,10 +169,14 @@ pub(crate) mod tests {
     #[test]
     fn shipped_scenarios_parse() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/simcli/scenarios");
-        let files: Vec<_> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()).collect();
+        let files: Vec<_> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .collect();
         assert!(files.len() >= 5);
         for f in files {
-            ron::from_str::<Scenario>(&std::fs::read_to_string(&f).unwrap()).unwrap_or_else(|e| panic!("{}: {e}", f.display()));
+            ron::from_str::<Scenario>(&std::fs::read_to_string(&f).unwrap())
+                .unwrap_or_else(|e| panic!("{}: {e}", f.display()));
         }
     }
 }

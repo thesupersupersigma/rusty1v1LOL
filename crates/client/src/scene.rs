@@ -36,7 +36,11 @@ pub struct MainCamera;
 /// The camera rig: `pivot` is above the feet; no collision yet.
 pub fn camera_transform(pivot: Vec3, look: &Look) -> Transform {
     let rotation = look.rotation();
-    Transform { translation: pivot + rotation * CAMERA_OFFSET, rotation, ..default() }
+    Transform {
+        translation: pivot + rotation * CAMERA_OFFSET,
+        rotation,
+        ..default()
+    }
 }
 
 fn grip(cfg: &Config, a: &Avatar) -> Vec3 {
@@ -47,7 +51,9 @@ fn grip(cfg: &Config, a: &Avatar) -> Vec3 {
 pub fn muzzle(sim: &Sim, id: EntityId, alpha: f32, yaw: f32, pitch: f32) -> Vec3 {
     let a = &sim.world.avatars[id as usize];
     let turn = Quat::from_rotation_y(yaw);
-    sim.feet(id, alpha) + turn * grip(&sim.world.cfg, a) + turn * Quat::from_rotation_x(pitch) * Vec3::new(0.0, 0.08, -0.7)
+    sim.feet(id, alpha)
+        + turn * grip(&sim.world.cfg, a)
+        + turn * Quat::from_rotation_x(pitch) * Vec3::new(0.0, 0.08, -0.7)
 }
 
 pub struct AvatarView {
@@ -82,42 +88,94 @@ const DUMMY_COLORS: [Color; 5] = [
 ];
 
 fn matte(color: Color) -> StandardMaterial {
-    StandardMaterial { base_color: color, perceptual_roughness: 0.85, reflectance: 0.2, ..default() }
+    StandardMaterial {
+        base_color: color,
+        perceptual_roughness: 0.85,
+        reflectance: 0.2,
+        ..default()
+    }
 }
 
-fn setup(mut commands: Commands, sim: Res<Sim>, lib: Res<Library>, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<StandardMaterial>>) {
+fn setup(
+    mut commands: Commands,
+    sim: Res<Sim>,
+    lib: Res<Library>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
     let cfg = &sim.world.cfg;
     commands.spawn((
         MainCamera,
         Camera3d::default(),
-        Projection::from(PerspectiveProjection { fov: FOV_DEG.to_radians(), near: 0.1, far: 1000.0, ..default() }),
+        Projection::from(PerspectiveProjection {
+            fov: FOV_DEG.to_radians(),
+            near: 0.1,
+            far: 1000.0,
+            ..default()
+        }),
         Tonemapping::AcesFitted,
         // Multisampling is too much for the Chromebook class of GPU the web build targets.
-        if cfg!(target_arch = "wasm32") { Msaa::Off } else { Msaa::Sample4 },
+        if cfg!(target_arch = "wasm32") {
+            Msaa::Off
+        } else {
+            Msaa::Sample4
+        },
         Transform::default(),
     ));
     // A sun from the south-west and above: the spawn views see lit sides. Only one, because WebGL2
     // supports a single directional light; the ambient light keeps the other sides readable.
-    commands.spawn((DirectionalLight { illuminance: 7_500.0, ..default() }, Transform::from_rotation(Quat::from_euler(EulerRot::YXZ, -2.2, -0.9, 0.0))));
+    commands.spawn((
+        DirectionalLight {
+            illuminance: 7_500.0,
+            ..default()
+        },
+        Transform::from_rotation(Quat::from_euler(EulerRot::YXZ, -2.2, -0.9, 0.0)),
+    ));
 
     // The ground cube of the scene, with `Ground08.mat`'s tiling (`docs/port/assets.md`).
     let ground = &cfg.map.ground;
-    let mut surface = matte(if lib.ground.is_some() { Color::WHITE } else { Color::srgb(0.35, 0.55, 0.28) });
+    let mut surface = matte(if lib.ground.is_some() {
+        Color::WHITE
+    } else {
+        Color::srgb(0.35, 0.55, 0.28)
+    });
     surface.base_color_texture = lib.ground.clone();
-    surface.uv_transform = Affine2::from_scale_angle_translation(Vec2::splat(10.0), 0.0, Vec2::splat(0.25));
+    surface.uv_transform =
+        Affine2::from_scale_angle_translation(Vec2::splat(10.0), 0.0, Vec2::splat(0.25));
     let cube = meshes.add(Cuboid::new(1.0, 1.0, 1.0));
-    commands.spawn((Mesh3d(cube.clone()), MeshMaterial3d(materials.add(surface)), Transform { translation: ground.position, rotation: ground.rotation, scale: ground.scale }));
+    commands.spawn((
+        Mesh3d(cube.clone()),
+        MeshMaterial3d(materials.add(surface)),
+        Transform {
+            translation: ground.position,
+            rotation: ground.rotation,
+            scale: ground.scale,
+        },
+    ));
     let wall = materials.add(matte(Color::srgb(0.55, 0.55, 0.58)));
     for c in cfg.map.colliders.iter().filter(|c| !c.is_trigger) {
-        commands.spawn((Mesh3d(cube.clone()), MeshMaterial3d(wall.clone()), Transform { translation: c.center, rotation: c.rotation, scale: c.half_extents * 2.0 }));
+        commands.spawn((
+            Mesh3d(cube.clone()),
+            MeshMaterial3d(wall.clone()),
+            Transform {
+                translation: c.center,
+                rotation: c.rotation,
+                scale: c.half_extents * 2.0,
+            },
+        ));
     }
 
     let capsules = [false, true].map(|crouched| {
         let (s, r) = body_spheres(cfg, crouched);
         (meshes.add(Capsule3d::new(r, s[2].y - s[0].y)), s[1].y)
     });
-    let head = meshes.add(Sphere::new(cfg.player.aim.head_radius * cfg.player.body.root_scale));
-    let visor = (meshes.add(Cuboid::new(0.22, 0.07, 0.08)), materials.add(matte(Color::srgb(0.05, 0.05, 0.08))));
+    let head = meshes.add(Sphere::new(
+        cfg.player.aim.head_radius * cfg.player.body.root_scale,
+    ));
+    let visor = (
+        meshes.add(Cuboid::new(0.22, 0.07, 0.08)),
+        materials.add(matte(Color::srgb(0.05, 0.05, 0.08))),
+    );
     let mut dummies = 0;
     let views = sim
         .world
@@ -131,26 +189,79 @@ fn setup(mut commands: Commands, sim: Res<Sim>, lib: Res<Library>, mut meshes: R
                 DUMMY_COLORS[(dummies - 1) % DUMMY_COLORS.len()]
             };
             let material = materials.add(matte(color));
-            let root = commands.spawn((Transform::from_translation(a.pos), Visibility::default())).id();
-            let body = commands.spawn((Mesh3d(capsules[0].0.clone()), MeshMaterial3d(material.clone()), Transform::from_xyz(0.0, capsules[0].1, 0.0), ChildOf(root))).id();
+            let root = commands
+                .spawn((Transform::from_translation(a.pos), Visibility::default()))
+                .id();
+            let body = commands
+                .spawn((
+                    Mesh3d(capsules[0].0.clone()),
+                    MeshMaterial3d(material.clone()),
+                    Transform::from_xyz(0.0, capsules[0].1, 0.0),
+                    ChildOf(root),
+                ))
+                .id();
             // The head hit sphere is drawn so that headshots can be aimed.
-            let head = commands.spawn((Mesh3d(head.clone()), MeshMaterial3d(material.clone()), Transform::default(), ChildOf(root))).id();
-            commands.spawn((Mesh3d(visor.0.clone()), MeshMaterial3d(visor.1.clone()), Transform::from_xyz(0.0, 0.02, -0.13), ChildOf(head)));
-            let holder = commands.spawn((Transform::default(), Visibility::default(), ChildOf(root))).id();
-            AvatarView { root, body, head, holder, material, color, flash: 0.0, crouched: false, weapon: None }
+            let head = commands
+                .spawn((
+                    Mesh3d(head.clone()),
+                    MeshMaterial3d(material.clone()),
+                    Transform::default(),
+                    ChildOf(root),
+                ))
+                .id();
+            commands.spawn((
+                Mesh3d(visor.0.clone()),
+                MeshMaterial3d(visor.1.clone()),
+                Transform::from_xyz(0.0, 0.02, -0.13),
+                ChildOf(head),
+            ));
+            let holder = commands
+                .spawn((Transform::default(), Visibility::default(), ChildOf(root)))
+                .id();
+            AvatarView {
+                root,
+                body,
+                head,
+                holder,
+                material,
+                color,
+                flash: 0.0,
+                crouched: false,
+                weapon: None,
+            }
         })
         .collect();
-    let placeholder_weapon = (meshes.add(Cuboid::new(0.08, 0.14, 0.8)), materials.add(matte(Color::srgb(0.2, 0.2, 0.22))));
-    commands.insert_resource(Avatars { views, capsules, placeholder_weapon });
+    let placeholder_weapon = (
+        meshes.add(Cuboid::new(0.08, 0.14, 0.8)),
+        materials.add(matte(Color::srgb(0.2, 0.2, 0.22))),
+    );
+    commands.insert_resource(Avatars {
+        views,
+        capsules,
+        placeholder_weapon,
+    });
 }
 
 /// Frame bookkeeping before anything is drawn.
-fn begin_frame(sim: Res<Sim>, lockstep: Res<Lockstep>, fixed: Res<Time<Fixed>>, mut alpha: ResMut<Alpha>, mut look: ResMut<Look>) {
-    alpha.0 = if lockstep.0 { 1.0 } else { fixed.overstep_fraction() };
+fn begin_frame(
+    sim: Res<Sim>,
+    lockstep: Res<Lockstep>,
+    fixed: Res<Time<Fixed>>,
+    mut alpha: ResMut<Alpha>,
+    mut look: ResMut<Look>,
+) {
+    alpha.0 = if lockstep.0 {
+        1.0
+    } else {
+        fixed.overstep_fraction()
+    };
     // A script owns the look; show the camera what it shows the sim.
     if sim.scripted() {
         if let Some(a) = sim.world.avatar(sim.me) {
-            *look = Look { yaw: a.yaw, pitch: a.pitch };
+            *look = Look {
+                yaw: a.yaw,
+                pitch: a.pitch,
+            };
         }
     }
 }
@@ -170,16 +281,28 @@ fn avatars(
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
     let cfg = &sim.world.cfg;
-    let Avatars { views, capsules, placeholder_weapon } = &mut *state;
+    let Avatars {
+        views,
+        capsules,
+        placeholder_weapon,
+    } = &mut *state;
     for (a, view) in sim.world.avatars.iter().zip(views.iter_mut()) {
         let mine = a.id == sim.me;
-        let (yaw, pitch) = if mine { (look.yaw, look.pitch) } else { (a.yaw, a.pitch) };
+        let (yaw, pitch) = if mine {
+            (look.yaw, look.pitch)
+        } else {
+            (a.yaw, a.pitch)
+        };
         if let Ok(mut t) = transforms.get_mut(view.root) {
             t.translation = sim.feet(a.id, alpha.0);
             t.rotation = Quat::from_rotation_y(yaw);
         }
         if let Ok(mut v) = visibility.get_mut(view.root) {
-            v.set_if_neq(if a.alive { Visibility::Inherited } else { Visibility::Hidden });
+            v.set_if_neq(if a.alive {
+                Visibility::Inherited
+            } else {
+                Visibility::Hidden
+            });
         }
         if a.crouched != view.crouched {
             view.crouched = a.crouched;
@@ -195,22 +318,43 @@ fn avatars(
             t.translation = a.hitboxes(cfg).0 .0 - a.pos;
         }
         if let Ok(mut t) = transforms.get_mut(view.holder) {
-            *t = Transform::from_translation(grip(cfg, a)).with_rotation(Quat::from_rotation_x(pitch));
+            *t = Transform::from_translation(grip(cfg, a))
+                .with_rotation(Quat::from_rotation_x(pitch));
         }
 
-        let held = a.weapons.get(usize::from(a.slot)).filter(|_| a.building.is_none()).map(|w| w.def);
+        let held = a
+            .weapons
+            .get(usize::from(a.slot))
+            .filter(|_| a.building.is_none())
+            .map(|w| w.def);
         if held != view.weapon {
             view.weapon = held;
             commands.entity(view.holder).despawn_related::<Children>();
             if let Some(def) = held.map(|i| &cfg.kit[i]) {
                 let parts = lib.weapon(def);
                 if parts.is_empty() {
-                    commands.spawn((Mesh3d(placeholder_weapon.0.clone()), MeshMaterial3d(placeholder_weapon.1.clone()), Transform::from_xyz(0.0, 0.0, -0.25), ChildOf(view.holder)));
+                    commands.spawn((
+                        Mesh3d(placeholder_weapon.0.clone()),
+                        MeshMaterial3d(placeholder_weapon.1.clone()),
+                        Transform::from_xyz(0.0, 0.0, -0.25),
+                        ChildOf(view.holder),
+                    ));
                 } else {
                     // GLB models are mirrored: turn them half round (`docs/port/coordinates.md`).
-                    let fix = commands.spawn((Transform::from_rotation(Quat::from_rotation_y(PI)), Visibility::default(), ChildOf(view.holder))).id();
+                    let fix = commands
+                        .spawn((
+                            Transform::from_rotation(Quat::from_rotation_y(PI)),
+                            Visibility::default(),
+                            ChildOf(view.holder),
+                        ))
+                        .id();
                     for p in parts {
-                        commands.spawn((Mesh3d(p.mesh.clone()), MeshMaterial3d(p.material.clone()), p.transform, ChildOf(fix)));
+                        commands.spawn((
+                            Mesh3d(p.mesh.clone()),
+                            MeshMaterial3d(p.material.clone()),
+                            p.transform,
+                            ChildOf(fix),
+                        ));
                     }
                 }
             }
@@ -222,14 +366,27 @@ fn avatars(
             if let Some(mut m) = materials.get_mut(&view.material) {
                 let on = view.flash > 0.0;
                 m.base_color = if on { Color::WHITE } else { view.color };
-                m.emissive = if on { LinearRgba::rgb(0.8, 0.8, 0.8) } else { LinearRgba::BLACK };
+                m.emissive = if on {
+                    LinearRgba::rgb(0.8, 0.8, 0.8)
+                } else {
+                    LinearRgba::BLACK
+                };
             }
         }
     }
 }
 
-fn camera(sim: Res<Sim>, alpha: Res<Alpha>, look: Res<Look>, time: Res<Time>, mut height: Local<Option<f32>>, mut camera: Single<&mut Transform, With<MainCamera>>) {
-    let Some(a) = sim.world.avatar(sim.me) else { return };
+fn camera(
+    sim: Res<Sim>,
+    alpha: Res<Alpha>,
+    look: Res<Look>,
+    time: Res<Time>,
+    mut height: Local<Option<f32>>,
+    mut camera: Single<&mut Transform, With<MainCamera>>,
+) {
+    let Some(a) = sim.world.avatar(sim.me) else {
+        return;
+    };
     let target = a.eye(&sim.world.cfg).y - a.pos.y;
     let h = height.get_or_insert(target);
     *h += (target - *h) * (CROUCH_LERP_RATE * time.delta_secs()).min(1.0);
@@ -250,8 +407,17 @@ impl Plugin for ScenePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Alpha>()
             .insert_resource(ClearColor(Color::srgb(0.46, 0.68, 0.92)))
-            .insert_resource(GlobalAmbientLight { color: Color::srgb(0.85, 0.9, 1.0), brightness: 1_700.0, ..default() })
-            .configure_sets(Update, (SceneSet::Sync, SceneSet::Frame, SceneSet::Draw).chain().run_if(resource_exists::<Avatars>))
+            .insert_resource(GlobalAmbientLight {
+                color: Color::srgb(0.85, 0.9, 1.0),
+                brightness: 1_700.0,
+                ..default()
+            })
+            .configure_sets(
+                Update,
+                (SceneSet::Sync, SceneSet::Frame, SceneSet::Draw)
+                    .chain()
+                    .run_if(resource_exists::<Avatars>),
+            )
             .add_systems(Update, setup.run_if(resource_added::<Sim>))
             .add_systems(Update, begin_frame.in_set(SceneSet::Sync))
             .add_systems(Update, (avatars, camera).in_set(SceneSet::Draw));
@@ -266,10 +432,23 @@ mod tests {
     fn camera_sits_behind_and_right_of_the_pivot() {
         let pivot = Vec3::new(10.0, 1.5, -20.0);
         let t = camera_transform(pivot, &Look::default()); // facing -Z
-        assert!(t.translation.abs_diff_eq(pivot + Vec3::new(0.2, 0.0, 2.57), 1e-5));
+        assert!(t
+            .translation
+            .abs_diff_eq(pivot + Vec3::new(0.2, 0.0, 2.57), 1e-5));
         // facing +X: behind is -X, right is +Z
-        let t = camera_transform(pivot, &Look { yaw: -PI / 2.0, pitch: 0.0 });
-        assert!(t.translation.abs_diff_eq(pivot + Vec3::new(-2.57, 0.0, 0.2), 1e-5), "{}", t.translation);
+        let t = camera_transform(
+            pivot,
+            &Look {
+                yaw: -PI / 2.0,
+                pitch: 0.0,
+            },
+        );
+        assert!(
+            t.translation
+                .abs_diff_eq(pivot + Vec3::new(-2.57, 0.0, 0.2), 1e-5),
+            "{}",
+            t.translation
+        );
         assert!((t.rotation * Vec3::NEG_Z).abs_diff_eq(Vec3::X, 1e-5));
     }
 }

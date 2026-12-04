@@ -117,11 +117,17 @@ fn non_negative(at: &dyn Fn() -> String, vals: &[(&str, f32)]) -> Result<(), Dat
     Ok(())
 }
 
-fn unique<'a>(table: &str, what: &str, keys: impl Iterator<Item = &'a str>) -> Result<(), DataError> {
+fn unique<'a>(
+    table: &str,
+    what: &str,
+    keys: impl Iterator<Item = &'a str>,
+) -> Result<(), DataError> {
     let mut seen = BTreeSet::new();
     for k in keys {
         ensure(!k.is_empty(), || format!("{table}: empty {what}"))?;
-        ensure(seen.insert(k), || format!("{table}: duplicate {what} {k:?}"))?;
+        ensure(seen.insert(k), || {
+            format!("{table}: duplicate {what} {k:?}")
+        })?;
     }
     Ok(())
 }
@@ -347,18 +353,33 @@ impl WeaponsFile {
 
     pub fn validate(&self) -> Result<(), DataError> {
         unique("weapons", "id", self.weapons.iter().map(|w| w.id.as_str()))?;
-        unique("weapons", "asset", self.weapons.iter().map(|w| w.asset.as_str()))?;
-        let lists = [("starting_weapons", &self.starting_weapons), ("default_loadout", &self.default_loadout)];
+        unique(
+            "weapons",
+            "asset",
+            self.weapons.iter().map(|w| w.asset.as_str()),
+        )?;
+        let lists = [
+            ("starting_weapons", &self.starting_weapons),
+            ("default_loadout", &self.default_loadout),
+        ];
         for (name, list) in lists {
             ensure(!list.is_empty(), || format!("weapons: {name} is empty"))?;
             for id in list {
-                ensure(self.by_id(id).is_some(), || format!("weapons: {name} names unknown weapon {id:?}"))?;
+                ensure(self.by_id(id).is_some(), || {
+                    format!("weapons: {name} names unknown weapon {id:?}")
+                })?;
             }
         }
         let melee = self.by_id(&self.loadout_melee_weapon);
-        ensure(melee.is_some_and(|w| w.attack_type == AttackType::Melee), || {
-            format!("weapons: loadout_melee_weapon {:?} is not a known melee weapon", self.loadout_melee_weapon)
-        })?;
+        ensure(
+            melee.is_some_and(|w| w.attack_type == AttackType::Melee),
+            || {
+                format!(
+                    "weapons: loadout_melee_weapon {:?} is not a known melee weapon",
+                    self.loadout_melee_weapon
+                )
+            },
+        )?;
         for w in &self.weapons {
             w.validate()?;
         }
@@ -372,51 +393,81 @@ impl WeaponDef {
         let p = &self.projectile;
         let e = &self.explosion;
         let z = &self.zoom;
-        finite(&at, &[
-            ("range", self.range),
-            ("equip_delay", self.equip_delay),
-            ("bonus_move_speed_multiplier", self.bonus_move_speed_multiplier),
-            ("camera_shake_intensity", self.camera_shake_intensity),
-            ("camera_shake_duration", self.camera_shake_duration),
-            ("sphere_cast_size", self.sphere_cast_size),
-            ("box_cast_size.x", self.box_cast_size[0]),
-            ("box_cast_size.y", self.box_cast_size[1]),
-            ("projectile.lifetime", p.lifetime),
-            ("projectile.speed", p.speed),
-            ("projectile.acceleration", p.acceleration),
-            ("projectile.gravity_scale", p.gravity_scale),
-            ("projectile.height_offset", p.height_offset),
-            ("explosion.radius", e.radius),
-            ("explosion.force", e.force),
-            ("explosion.up_force", e.up_force),
-            ("explosion.damage_to_players", e.damage_to_players),
-            ("explosion.damage_to_buildings", e.damage_to_buildings),
-            ("explosion.damage_fall_off", e.damage_fall_off),
-            ("channel_time", self.channel_time),
-            ("channel_move_speed_multiplier", self.channel_move_speed_multiplier),
-            ("zoom.field_of_view", z.field_of_view),
-            ("zoom.distance", z.distance),
-            ("zoom.right_offset", z.right_offset),
-            ("zoom.zoom_duration", z.zoom_duration),
-            ("default_spread_ratio", self.default_spread_ratio.unwrap_or(0.0)),
-            ("min_distance_for_crosshair_ray", self.min_distance_for_crosshair_ray.unwrap_or(0.0)),
-            ("zoomed_in_damage_multiplier", self.zoomed_in_damage_multiplier.unwrap_or(0.0)),
-        ])?;
-        non_negative(&at, &[
-            ("range", self.range),
-            ("equip_delay", self.equip_delay),
-            ("sphere_cast_size", self.sphere_cast_size),
-            ("projectile.lifetime", p.lifetime),
-            ("projectile.speed", p.speed),
-            ("explosion.radius", e.radius),
-            ("channel_time", self.channel_time),
-        ])?;
-        ensure(self.rounds_per_shot >= 1, || format!("{}.rounds_per_shot = {} < 1", at(), self.rounds_per_shot))?;
-        ensure(self.max_targets_hit >= 1, || format!("{}.max_targets_hit = {} < 1", at(), self.max_targets_hit))?;
-        ensure(self.max_terrain_pierce_count >= 0, || format!("{}.max_terrain_pierce_count < 0", at()))?;
-        ensure(self.zoomed_in_stats.is_some() == self.zoomed_in_damage_multiplier.is_some(), || {
-            format!("{}: zoomed_in_stats and zoomed_in_damage_multiplier must be both set or both unset", at())
+        finite(
+            &at,
+            &[
+                ("range", self.range),
+                ("equip_delay", self.equip_delay),
+                (
+                    "bonus_move_speed_multiplier",
+                    self.bonus_move_speed_multiplier,
+                ),
+                ("camera_shake_intensity", self.camera_shake_intensity),
+                ("camera_shake_duration", self.camera_shake_duration),
+                ("sphere_cast_size", self.sphere_cast_size),
+                ("box_cast_size.x", self.box_cast_size[0]),
+                ("box_cast_size.y", self.box_cast_size[1]),
+                ("projectile.lifetime", p.lifetime),
+                ("projectile.speed", p.speed),
+                ("projectile.acceleration", p.acceleration),
+                ("projectile.gravity_scale", p.gravity_scale),
+                ("projectile.height_offset", p.height_offset),
+                ("explosion.radius", e.radius),
+                ("explosion.force", e.force),
+                ("explosion.up_force", e.up_force),
+                ("explosion.damage_to_players", e.damage_to_players),
+                ("explosion.damage_to_buildings", e.damage_to_buildings),
+                ("explosion.damage_fall_off", e.damage_fall_off),
+                ("channel_time", self.channel_time),
+                (
+                    "channel_move_speed_multiplier",
+                    self.channel_move_speed_multiplier,
+                ),
+                ("zoom.field_of_view", z.field_of_view),
+                ("zoom.distance", z.distance),
+                ("zoom.right_offset", z.right_offset),
+                ("zoom.zoom_duration", z.zoom_duration),
+                (
+                    "default_spread_ratio",
+                    self.default_spread_ratio.unwrap_or(0.0),
+                ),
+                (
+                    "min_distance_for_crosshair_ray",
+                    self.min_distance_for_crosshair_ray.unwrap_or(0.0),
+                ),
+                (
+                    "zoomed_in_damage_multiplier",
+                    self.zoomed_in_damage_multiplier.unwrap_or(0.0),
+                ),
+            ],
+        )?;
+        non_negative(
+            &at,
+            &[
+                ("range", self.range),
+                ("equip_delay", self.equip_delay),
+                ("sphere_cast_size", self.sphere_cast_size),
+                ("projectile.lifetime", p.lifetime),
+                ("projectile.speed", p.speed),
+                ("explosion.radius", e.radius),
+                ("channel_time", self.channel_time),
+            ],
+        )?;
+        ensure(self.rounds_per_shot >= 1, || {
+            format!("{}.rounds_per_shot = {} < 1", at(), self.rounds_per_shot)
         })?;
+        ensure(self.max_targets_hit >= 1, || {
+            format!("{}.max_targets_hit = {} < 1", at(), self.max_targets_hit)
+        })?;
+        ensure(self.max_terrain_pierce_count >= 0, || {
+            format!("{}.max_terrain_pierce_count < 0", at())
+        })?;
+        ensure(
+            self.zoomed_in_stats.is_some() == self.zoomed_in_damage_multiplier.is_some(),
+            || {
+                format!("{}: zoomed_in_stats and zoomed_in_damage_multiplier must be both set or both unset", at())
+            },
+        )?;
         ensure(!self.levels.is_empty(), || format!("{}: no levels", at()))?;
         for (i, l) in self.levels.iter().enumerate() {
             l.validate(self, &|| format!("{}.levels[{i}]", at()))?;
@@ -455,22 +506,33 @@ impl WeaponLevel {
         ];
         finite(at, &vals)?;
         non_negative(at, &vals)?;
-        ensure(self.rounds_per_minute > 0.0, || format!("{}.rounds_per_minute must be > 0", at()))?;
-        ensure(self.burst_fire_count >= 0, || format!("{}.burst_fire_count < 0", at()))?;
+        ensure(self.rounds_per_minute > 0.0, || {
+            format!("{}.rounds_per_minute must be > 0", at())
+        })?;
+        ensure(self.burst_fire_count >= 0, || {
+            format!("{}.burst_fire_count < 0", at())
+        })?;
         ensure(!d.can_headshot || d.headshot_multiplier >= 1.0, || {
-            format!("{}.damage.headshot_multiplier = {} < 1 with can_headshot", at(), d.headshot_multiplier)
+            format!(
+                "{}.damage.headshot_multiplier = {} < 1 with can_headshot",
+                at(),
+                d.headshot_multiplier
+            )
         })?;
         if d.is_damage_affected_by_distance {
             // CombatHelper.GetHitDistanceMultiplier divides by (Range - MaxDamageDistance).
-            ensure(d.max_damage_distance <= d.min_damage_distance && d.max_damage_distance < w.range, || {
-                format!(
+            ensure(
+                d.max_damage_distance <= d.min_damage_distance && d.max_damage_distance < w.range,
+                || {
+                    format!(
                     "{}.damage: falloff needs max_damage_distance ({}) <= min_damage_distance ({}) and < range ({})",
                     at(),
                     d.max_damage_distance,
                     d.min_damage_distance,
                     w.range
                 )
-            })?;
+                },
+            )?;
         }
         for (n, v) in [
             ("ammo_per_shot", a.ammo_per_shot),
@@ -481,9 +543,19 @@ impl WeaponLevel {
             ensure(v >= 0, || format!("{}.ammo.{n} = {v} < 0", at()))?;
         }
         ensure(a.magazine_size <= a.max_ammo_capacity, || {
-            format!("{}.ammo: magazine_size {} > max_ammo_capacity {}", at(), a.magazine_size, a.max_ammo_capacity)
+            format!(
+                "{}.ammo: magazine_size {} > max_ammo_capacity {}",
+                at(),
+                a.magazine_size,
+                a.max_ammo_capacity
+            )
         })?;
-        for (n, v) in [("power_score", self.power_score), ("blueprints_to_upgrade", self.blueprints_to_upgrade), ("lol_coins_to_upgrade", self.lol_coins_to_upgrade), ("lol_tokens_to_upgrade", self.lol_tokens_to_upgrade)] {
+        for (n, v) in [
+            ("power_score", self.power_score),
+            ("blueprints_to_upgrade", self.blueprints_to_upgrade),
+            ("lol_coins_to_upgrade", self.lol_coins_to_upgrade),
+            ("lol_tokens_to_upgrade", self.lol_tokens_to_upgrade),
+        ] {
             ensure(v >= 0, || format!("{}.{n} = {v} < 0", at()))?;
         }
         Ok(())
@@ -554,38 +626,72 @@ pub struct PlayerStatModifier {
 impl ArmorFile {
     pub fn validate(&self) -> Result<(), DataError> {
         unique("armor", "id", self.armors.iter().map(|a| a.id.as_str()))?;
-        unique("armor", "asset", self.armors.iter().map(|a| a.asset.as_str()))?;
+        unique(
+            "armor",
+            "asset",
+            self.armors.iter().map(|a| a.asset.as_str()),
+        )?;
         for a in &self.armors {
-            ensure(!a.levels.is_empty(), || format!("armor[{}]: no levels", a.id))?;
+            ensure(!a.levels.is_empty(), || {
+                format!("armor[{}]: no levels", a.id)
+            })?;
             let mut prev = (0, 0);
             for (i, l) in a.levels.iter().enumerate() {
                 let at = || format!("armor[{}].levels[{i}]", a.id);
                 // Each level is +15 % of level 1 (rounded up), so bonuses never shrink.
                 ensure(l.health_bonus >= prev.0 && l.shield_bonus >= prev.1, || {
-                    format!("{}: health/shield bonus {}/{} lower than the previous level", at(), l.health_bonus, l.shield_bonus)
+                    format!(
+                        "{}: health/shield bonus {}/{} lower than the previous level",
+                        at(),
+                        l.health_bonus,
+                        l.shield_bonus
+                    )
                 })?;
                 prev = (l.health_bonus, l.shield_bonus);
-                for (n, v) in [("power_score", l.power_score), ("blueprints_to_upgrade", l.blueprints_to_upgrade), ("lol_coins_to_upgrade", l.lol_coins_to_upgrade), ("lol_tokens_to_upgrade", l.lol_tokens_to_upgrade)] {
+                for (n, v) in [
+                    ("power_score", l.power_score),
+                    ("blueprints_to_upgrade", l.blueprints_to_upgrade),
+                    ("lol_coins_to_upgrade", l.lol_coins_to_upgrade),
+                    ("lol_tokens_to_upgrade", l.lol_tokens_to_upgrade),
+                ] {
                     ensure(v >= 0, || format!("{}.{n} = {v} < 0", at()))?;
                 }
                 let p = &l.player_stat_modifier;
-                let vals = [("bonus_shield_regen", p.bonus_shield_regen), ("bonus_material_harvest_multiplier", p.bonus_material_harvest_multiplier)];
+                let vals = [
+                    ("bonus_shield_regen", p.bonus_shield_regen),
+                    (
+                        "bonus_material_harvest_multiplier",
+                        p.bonus_material_harvest_multiplier,
+                    ),
+                ];
                 finite(&at, &vals)?;
                 non_negative(&at, &vals)?;
                 let mut types = Vec::new();
                 for m in &l.weapon_stat_modifiers {
-                    ensure(!types.contains(&m.weapon_type), || format!("{}: duplicate modifier for {:?}", at(), m.weapon_type))?;
+                    ensure(!types.contains(&m.weapon_type), || {
+                        format!("{}: duplicate modifier for {:?}", at(), m.weapon_type)
+                    })?;
                     types.push(m.weapon_type);
                     let vals = [
-                        ("bonus_magazine_size_multiplier", m.bonus_magazine_size_multiplier),
-                        ("bonus_reload_speed_multiplier", m.bonus_reload_speed_multiplier),
+                        (
+                            "bonus_magazine_size_multiplier",
+                            m.bonus_magazine_size_multiplier,
+                        ),
+                        (
+                            "bonus_reload_speed_multiplier",
+                            m.bonus_reload_speed_multiplier,
+                        ),
                         ("bonus_damage_multiplier", m.bonus_damage_multiplier),
                     ];
                     finite(&at, &vals)?;
                     non_negative(&at, &vals)?;
-                    ensure(m.bonus_ammo_capacity >= 0, || format!("{}: bonus_ammo_capacity < 0", at()))?;
+                    ensure(m.bonus_ammo_capacity >= 0, || {
+                        format!("{}: bonus_ammo_capacity < 0", at())
+                    })?;
                     // ReloadTime *= 1 - bonus: 1 or more would make reloads instant or negative.
-                    ensure(m.bonus_reload_speed_multiplier < 1.0, || format!("{}: bonus_reload_speed_multiplier >= 1", at()))?;
+                    ensure(m.bonus_reload_speed_multiplier < 1.0, || {
+                        format!("{}: bonus_reload_speed_multiplier >= 1", at())
+                    })?;
                 }
             }
         }
@@ -641,21 +747,49 @@ pub struct AbilityDef {
 
 impl AbilitiesFile {
     pub fn validate(&self) -> Result<(), DataError> {
-        finite(&|| "abilities".to_owned(), &[
-            ("base_ability_damage_modifier", self.base_ability_damage_modifier),
-            ("base_ability_power_score_multiplier", self.base_ability_power_score_multiplier),
-        ])?;
-        ensure(self.base_ability_damage_modifier > 0.0 && self.base_ability_power_score_multiplier >= 0.0, || {
-            "abilities: base damage modifier must be > 0 and power score multiplier >= 0".to_owned()
-        })?;
-        unique("abilities", "id", self.abilities.iter().map(|a| a.id.as_str()))?;
-        unique("abilities", "asset", self.abilities.iter().map(|a| a.asset.as_str()))?;
+        finite(
+            &|| "abilities".to_owned(),
+            &[
+                (
+                    "base_ability_damage_modifier",
+                    self.base_ability_damage_modifier,
+                ),
+                (
+                    "base_ability_power_score_multiplier",
+                    self.base_ability_power_score_multiplier,
+                ),
+            ],
+        )?;
+        ensure(
+            self.base_ability_damage_modifier > 0.0
+                && self.base_ability_power_score_multiplier >= 0.0,
+            || {
+                "abilities: base damage modifier must be > 0 and power score multiplier >= 0"
+                    .to_owned()
+            },
+        )?;
+        unique(
+            "abilities",
+            "id",
+            self.abilities.iter().map(|a| a.id.as_str()),
+        )?;
+        unique(
+            "abilities",
+            "asset",
+            self.abilities.iter().map(|a| a.asset.as_str()),
+        )?;
         for a in &self.abilities {
             let at = || format!("abilities[{}]", a.id);
             if let Some(t) = &a.trigger_ability {
-                ensure(t != &a.id && self.abilities.iter().any(|b| &b.id == t), || {
-                    format!("{}: trigger_ability {t:?} is not another known ability", at())
-                })?;
+                ensure(
+                    t != &a.id && self.abilities.iter().any(|b| &b.id == t),
+                    || {
+                        format!(
+                            "{}: trigger_ability {t:?} is not another known ability",
+                            at()
+                        )
+                    },
+                )?;
             }
             for (k, v) in &a.constants {
                 ensure_finite(*v, || format!("{}.constants.{k}", at()))?;
@@ -663,13 +797,17 @@ impl AbilitiesFile {
             ensure(!a.levels.is_empty(), || format!("{}: no levels", at()))?;
             let keys: Vec<&String> = a.levels[0].keys().collect();
             for (i, l) in a.levels.iter().enumerate() {
-                ensure(l.keys().eq(keys.iter().copied()), || format!("{}.levels[{i}]: keys differ from level 0", at()))?;
+                ensure(l.keys().eq(keys.iter().copied()), || {
+                    format!("{}.levels[{i}]: keys differ from level 0", at())
+                })?;
                 for (k, v) in l {
                     ensure_finite(*v, || format!("{}.levels[{i}].{k}", at()))?;
                 }
                 for k in ["Cooldown", "Duration"] {
                     if let Some(v) = l.get(k) {
-                        ensure(*v >= 0.0, || format!("{}.levels[{i}].{k} = {v} is negative", at()))?;
+                        ensure(*v >= 0.0, || {
+                            format!("{}.levels[{i}].{k} = {v} is negative", at())
+                        })?;
                     }
                 }
             }
