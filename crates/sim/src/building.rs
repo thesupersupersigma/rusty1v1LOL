@@ -105,15 +105,19 @@ pub fn snap(c: &BuildingConstants, def: &BuildPieceDef, h: Vec3, d: Vec3) -> Vec
     }
 }
 
-/// The aim point on the type's virtual plane (`CreatePlaneWall/FloorBottom/FloorTop/Ramp`):
-/// walls: vertical plane through `gridAligned(feet) + d*S/2`; floors/roofs: the storey under the
-/// feet (looking down) or above it (looking up); ramps: a plane through the same edge rising along
-/// `d` by one storey per cell (35 deg). `None` if the ray misses within `max`.
+/// Where the view ray from `origin` along `look` meets the type's virtual plane
+/// (`CreatePlaneWall/FloorBottom/FloorTop/Ramp`): walls: vertical plane through
+/// `gridAligned(feet) + d*S/2`; floors/roofs: the storey at the feet (looking down; one lower if
+/// that is above the player's `centre_y`) or the one above `gridAligned(feet)` (looking up);
+/// ramps: a plane through the wall edge rising along `d` by one storey per cell (35 deg).
+/// `None` if the ray misses within `max`.
+#[allow(clippy::too_many_arguments)]
 pub fn aim_point(
     c: &BuildingConstants,
     kind: BuildingType,
     feet: Vec3,
-    eye: Vec3,
+    centre_y: f32,
+    origin: Vec3,
     look: Vec3,
     d: Vec3,
     max: f32,
@@ -123,21 +127,23 @@ pub fn aim_point(
     let (point, normal) = match kind {
         BuildingType::Wall => (edge, d),
         BuildingType::Ramp => (edge, (Vec3::Y * c.size_x - d * c.size_y).normalize()),
-        _ => (
-            if look.y > 0.0 {
-                g + Vec3::Y * c.size_y
+        _ => {
+            let y = if look.y > 0.0 {
+                g.y + c.size_y
+            } else if g.y > centre_y {
+                g.y - c.size_y
             } else {
-                g
-            },
-            Vec3::Y,
-        ),
+                g.y
+            };
+            (Vec3::new(g.x, y, g.z), Vec3::Y)
+        }
     };
     let den = look.dot(normal);
     if den.abs() < 1e-6 {
         return None;
     }
-    let t = (point - eye).dot(normal) / den;
-    (t >= 0.0 && t <= max).then(|| eye + look * t)
+    let t = (point - origin).dot(normal) / den;
+    (t >= 0.0 && t <= max).then(|| origin + look * t)
 }
 
 /// Fallback slot aim point when the plane hit is unusable: the cell in front of the player, on

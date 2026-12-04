@@ -35,7 +35,7 @@ pub struct Step {
     pub yaw: Option<f32>,
     /// Look pitch in degrees (positive up).
     pub pitch: Option<f32>,
-    /// Aim at this point every tick of the step (overrides yaw/pitch).
+    /// Put this point in the screen centre every tick of the step (overrides yaw/pitch).
     pub look_at: Option<Vec3>,
     /// Move the player's feet here before the step (not grounded; falls from there).
     pub teleport: Option<Vec3>,
@@ -102,10 +102,7 @@ impl Script {
                 continue;
             }
             if let Some(to) = step.look_at {
-                let a = world.avatar(player)?;
-                let d = (to - a.eye(&world.cfg)).normalize();
-                self.yaw = (-d.x).atan2(-d.z);
-                self.pitch = d.y.asin();
+                (self.yaw, self.pitch) = world.look_to(player, to)?;
             }
             let mut input = PlayerInput {
                 player,

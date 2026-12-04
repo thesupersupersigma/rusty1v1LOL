@@ -10,6 +10,7 @@ use rusty1v1_data::DataPack;
 use std::collections::BTreeMap;
 
 use crate::building::{self as bld, Piece};
+use crate::camera::{self, Aim, Camera, Zoom};
 use crate::collide::{self, Obb};
 use crate::combat::{self, WeaponState};
 use crate::event::{BuildReject, DamageCause, EditReject, PieceEnd, SimEvent, Target};
@@ -199,6 +200,7 @@ impl World {
             (AvatarKind::Human, true) => (100, m.respawn_starting_armor),
             (AvatarKind::Dummy { .. }, _) => (m.starting_bot_health, m.starting_bot_armor),
         };
+        a.aim = Aim::new(&cfg.player.camera);
         a.health = a.max_health * hp / 100;
         a.armor = a.max_armor * ar / 100;
         if a.kind == AvatarKind::Human {
@@ -282,11 +284,14 @@ impl World {
         let (cfg, a) = (&self.cfg, &mut self.avatars[id as usize]);
         a.yaw = input.yaw;
         a.pitch = input.pitch;
+        let cam = &cfg.player.camera;
+        a.aim.advance(cfg.dt);
         // States (`PlayerBuildingManager`, `building.md` §2): a build hotkey enters BUILDING with
         // that piece; a hotbar key goes back to combat.
         if let Some(kind) = input.build.filter(|_| !cfg.mode.builds_disabled) {
             if a.building != Some(kind) && cfg.piece(kind).is_some() {
                 a.building = Some(kind);
+                a.aim.stop(cam, cam.zoom_out_duration);
                 events.push(SimEvent::BuildModeChanged {
                     player: id,
                     piece: Some(kind),
@@ -304,7 +309,10 @@ impl World {
         }
         if let Some(s) = input.slot {
             if (s as usize) < a.weapons.len() && s != a.slot {
-                // Switching cancels a reload and waits the new weapon's `EquipDelay`.
+                // Switching cancels a reload and waits the new weapon's `EquipDelay`. It also
+                // stops aiming, zooming out as fast as the old weapon zoomed in.
+                let old = &cfg.kit[a.weapons[a.slot as usize].def];
+                a.aim.stop(cam, old.zoom.zoom_duration);
                 a.weapons[a.slot as usize].reload_ticks = None;
                 a.slot = s;
                 a.weapons[s as usize].cooldown = cfg.kit[a.weapons[s as usize].def].equip_delay;
@@ -333,6 +341,8 @@ impl World {
         a.build_cooldown = (a.build_cooldown - self.cfg.dt).max(0.0);
         match a.building {
             Some(kind) => {
+                a.aim
+                    .update(input.aim, None, &self.cfg.player.camera, self.cfg.dt);
                 a.fire_held = input.fire;
                 if input.place && a.build_cooldown <= 0.0 {
                     self.place(id, kind, events);
@@ -369,12 +379,15 @@ impl World {
             let flat = |v: Vec3| Vec3::new(v.x, 0.0, v.z);
             ok && (kind != BuildingType::Wall || flat(pos - a.pos).dot(fwd) >= 0.0)
         };
+        let (origin, look) = self.view_ray(id)?;
+        let centre_y = a.pos.y + cfg.player.body.capsule.center.y * cfg.player.body.root_scale;
         let primary = bld::aim_point(
             c,
             kind,
             a.pos,
-            a.eye(cfg),
-            a.look_dir(),
+            centre_y,
+            origin,
+            look,
             d,
             c.ray_cast_max_distance,
         )
@@ -514,27 +527,32 @@ impl World {
         })
     }
 
-    /// The piece an edit confirmed by `id` right now would change: the one under the crosshair,
-    /// within the edit range and built by this player.
-    pub fn edit_target(&self, id: EntityId) -> Result<PieceId, EditReject> {
-        let cfg = &self.cfg;
-        let c = &cfg.building.constants;
-        let a = self.avatar(id).ok_or(EditReject::NoTarget)?;
-        let (eye, look) = (a.eye(cfg), a.look_dir());
-        let hit = self
-            .pieces
+    /// The first piece on `id`'s view ray (`EditingManager.CheckInitiated`: a ray from the
+    /// camera against the building layers only, so the ground does not block it).
+    fn looked_at(&self, id: EntityId) -> Option<PieceId> {
+        let c = &self.cfg.building.constants;
+        let (origin, look) = self.view_ray(id)?;
+        self.pieces
             .values()
-            .filter(|p| self.in_edit_range(id, p.id))
             .filter_map(|p| {
-                let def = cfg.piece(p.kind)?;
+                let def = self.cfg.piece(p.kind)?;
                 let t = bld::colliders(c, def, p)
                     .iter()
-                    .filter_map(|b| b.ray(eye, look, c.ray_cast_max_distance))
+                    .filter_map(|b| b.ray(origin, look, c.ray_cast_max_distance))
                     .fold(f32::INFINITY, f32::min);
                 t.is_finite().then_some((t, p.id))
             })
-            .min_by(|x, y| x.0.total_cmp(&y.0));
-        let (_, pid) = hit.ok_or(EditReject::NoTarget)?;
+            .min_by(|x, y| x.0.total_cmp(&y.0))
+            .map(|h| h.1)
+    }
+
+    /// The piece an edit confirmed by `id` right now would change: the one under the crosshair,
+    /// if it is within the edit range and built by this player.
+    pub fn edit_target(&self, id: EntityId) -> Result<PieceId, EditReject> {
+        let pid = self
+            .looked_at(id)
+            .filter(|&p| self.in_edit_range(id, p))
+            .ok_or(EditReject::NoTarget)?;
         if self.pieces[&pid].creator != id {
             return Err(EditReject::NotOwner);
         }
@@ -727,6 +745,12 @@ impl World {
             }
         }
 
+        // Aim state after the reload progress, before the trigger (`Update`: `UpdateZoomState`,
+        // then fire), so a shot right after a reload is aimed if the button is held.
+        let zoomable = Some(def).filter(|d| d.can_zoom && w.reload_ticks.is_none());
+        a.aim
+            .update(input.aim, zoomable, &self.cfg.player.camera, dt);
+
         let pressed = input.fire && (def.can_hold_to_fire || pressed_edge);
         let loaded = !def.uses_ammo || w.magazine >= ammo.ammo_per_shot;
         let reload_blocks = w.reload_ticks.is_some() && !(ammo.is_reload_gradual && w.magazine > 0);
@@ -763,106 +787,236 @@ impl World {
             events.push(SimEvent::ReloadStarted { player: id, slot });
         }
         if fire {
-            self.fire(id, slot, input.aim, events);
+            self.fire(id, slot, events);
+        }
+        if start {
+            let cam = &self.cfg.player.camera;
+            self.avatars[id as usize]
+                .aim
+                .stop(cam, cam.zoom_out_duration);
         }
     }
 
-    /// One trigger pull: `RoundsPerShot` rays from the eye along the look direction plus spread,
-    /// each hitting the nearest avatar hitbox or solid; pellets on the same target combine.
-    /// Melee swings are one ray of the weapon's `range` (shortcut: the original box-casts
-    /// `_hitBoxCastExtends` from the hand on an animation event, `combat.md` §3.1).
-    fn fire(&mut self, id: EntityId, slot: u8, aiming: bool, events: &mut Vec<SimEvent>) {
-        let a = &self.avatars[id as usize];
-        let def_i = a.weapons[slot as usize].def;
-        let (origin, look) = (a.eye(&self.cfg), a.look_dir());
-        let def = &self.cfg.kit[def_i];
-        let pellets = if combat::is_melee(def) {
-            1
+    /// The camera of avatar `id` as it is now.
+    pub fn camera(&self, id: EntityId) -> Option<Camera> {
+        let a = self.avatar(id)?;
+        Some(self.camera_at(a.eye(&self.cfg), a.yaw, a.pitch, a.aim.zoom))
+    }
+
+    /// The camera for a pivot, look and zoom that need not be the sim's current ones (renderers
+    /// move between ticks).
+    pub fn camera_at(&self, pivot: Vec3, yaw: f32, pitch: f32, zoom: Zoom) -> Camera {
+        camera::rig(pivot, yaw, pitch, zoom)
+    }
+
+    /// Origin and direction of a shot without spread: the screen centre, starting in front of
+    /// the camera (`CameraManager.CreateShootRayFromCamera`; closer while aiming).
+    pub fn shot_ray(&self, id: EntityId) -> Option<(Vec3, Vec3)> {
+        let (a, c) = (self.avatar(id)?, &self.cfg.player.camera);
+        let offset = if a.aim.aiming {
+            c.aimed_shot_ray_offset
         } else {
-            def.rounds_per_shot.max(1) as u32
+            c.shot_ray_offset
+        };
+        let cam = self.camera(id)?;
+        Some((cam.on_axis(offset), cam.forward))
+    }
+
+    /// Origin and direction of the ray for building, editing and doors
+    /// (`CameraManager.CreateRayFromCamera`).
+    pub fn view_ray(&self, id: EntityId) -> Option<(Vec3, Vec3)> {
+        let cam = self.camera(id)?;
+        Some((
+            cam.on_axis(self.cfg.player.camera.build_ray_offset),
+            cam.forward,
+        ))
+    }
+
+    /// Where a shot of `id` without spread would end: the first thing on the shot ray, or the
+    /// point at `range` (`WeaponsController.UpdateAimPoint`). Always the screen centre.
+    pub fn aim_point(&self, id: EntityId, range: f32) -> Option<Vec3> {
+        let (origin, dir) = self.shot_ray(id)?;
+        Some(origin + dir * self.cast(id, origin, dir, range).map_or(range, |h| h.1))
+    }
+
+    /// The look (yaw, pitch) that puts `point` in the screen centre of `id` from where it stands
+    /// now. The camera moves with the look, so this is solved by iteration.
+    pub fn look_to(&self, id: EntityId, point: Vec3) -> Option<(f32, f32)> {
+        let a = self.avatar(id)?;
+        let pivot = a.eye(&self.cfg);
+        let (mut yaw, mut pitch) = camera::angles(point - pivot);
+        for _ in 0..64 {
+            let cam = self.camera_at(pivot, yaw, pitch, a.aim.zoom);
+            let next = camera::angles(point - cam.position);
+            let done = (next.0 - yaw).abs() + (next.1 - pitch).abs() < 1e-6;
+            (yaw, pitch) = next;
+            if done {
+                break;
+            }
+        }
+        Some((yaw, pitch))
+    }
+
+    /// `RangedWeaponModel.GetSpreadShotRay`: the pellet leaves along the camera ray, unless the
+    /// gun's muzzle has something within `_minDistanceForCrosshairRay` on the way to where that
+    /// ray ends; then it leaves from the muzzle towards that point. `_alwaysUseMuzzleBeam`
+    /// always shoots muzzle to aim point (no spread); `_alwaysUseCrosshair` aims at full range.
+    fn pellet_ray(
+        &self,
+        id: EntityId,
+        def: &WeaponDef,
+        (origin, dir): (Vec3, Vec3),
+        muzzle: Vec3,
+        aim: Vec3,
+    ) -> (Vec3, Vec3) {
+        if def.always_use_muzzle_beam == Some(true) {
+            return (muzzle, (aim - muzzle).normalize_or(dir));
+        }
+        let end = if def.always_use_crosshair == Some(true) {
+            origin + dir * def.range
+        } else {
+            origin
+                + dir
+                    * self
+                        .cast(id, origin, dir, def.range)
+                        .map_or(def.range, |h| h.1)
+        };
+        let from_muzzle = (end - muzzle).normalize_or(dir);
+        let near = def.min_distance_for_crosshair_ray.unwrap_or(0.0);
+        if self.cast(id, muzzle, from_muzzle, near).is_some() {
+            (muzzle, from_muzzle)
+        } else {
+            (origin, dir)
+        }
+    }
+
+    /// One trigger pull: `RoundsPerShot` pellet rays from the camera (see `pellet_ray`), each
+    /// hitting the nearest avatar hitbox or solid; pellets on the same target combine. The damage
+    /// distance is measured from the gun (`CombatHelper.GetHitInfo`).
+    fn fire(&mut self, id: EntityId, slot: u8, events: &mut Vec<SimEvent>) {
+        let a = &self.avatars[id as usize];
+        let (def_i, aiming) = (a.weapons[slot as usize].def, a.aim.aiming);
+        let muzzle = a.muzzle(&self.cfg);
+        let Some((origin, forward)) = self.shot_ray(id) else {
+            return;
+        };
+        let def = self.cfg.kit[def_i].clone();
+        // `AimPointHit`: where the screen centre ray ends, without spread.
+        let Some(aim) = self.aim_point(id, def.range) else {
+            return;
         };
         events.push(SimEvent::ShotFired {
             player: id,
             slot,
             origin,
-            dir: look,
+            dir: forward,
         });
         let mut hits: Vec<ShotHit> = Vec::new();
-        for _ in 0..pellets {
-            let off = if combat::is_melee(def) {
-                Vec3::ZERO
-            } else {
-                combat::spread_offset(def, aiming, &mut self.rng)
-            };
-            let dir = (look + off).normalize();
-            let Some((target, t, head)) = self.cast(id, origin, dir, def.range) else {
-                continue;
-            };
-            match hits.iter_mut().find(|h| h.target == target) {
-                Some(h) => {
-                    h.shots += 1;
-                    h.headshots += head as u32;
+        if combat::is_melee(&def) {
+            hits.extend(self.swing(id, &def, aim, forward));
+        } else {
+            for _ in 0..def.rounds_per_shot.max(1) {
+                let off = combat::spread_offset(&def, aiming, &mut self.rng);
+                let spread = (origin, (forward + off).normalize());
+                let (o, d) = self.pellet_ray(id, &def, spread, muzzle, aim);
+                let Some((target, t, head)) = self.cast(id, o, d, def.range) else {
+                    continue;
+                };
+                match hits.iter_mut().find(|h| h.target == target) {
+                    Some(h) => {
+                        h.shots += 1;
+                        h.headshots += head as u32;
+                    }
+                    None => hits.push(ShotHit {
+                        target,
+                        point: o + d * t,
+                        distance: muzzle.distance(o + d * t),
+                        shots: 1,
+                        headshots: head as u32,
+                    }),
                 }
-                None => hits.push(ShotHit {
-                    target,
-                    point: origin + dir * t,
-                    distance: t,
-                    shots: 1,
-                    headshots: head as u32,
-                }),
             }
         }
         for h in hits {
-            let def = &self.cfg.kit[def_i];
-            let mult = combat::distance_multiplier(def, h.distance);
-            let damage = match h.target {
-                Target::Avatar(v) => {
-                    let a = &self.avatars[id as usize];
-                    let base = combat::player_base_damage(def, a.max_health, a.max_armor);
-                    let lv = combat::level(def);
-                    let heads = if lv.damage.can_headshot {
-                        h.headshots
-                    } else {
-                        0
-                    };
-                    let d = combat::hit_damage(
-                        base,
-                        h.shots,
-                        heads,
-                        lv.damage.headshot_multiplier,
-                        mult,
-                    );
-                    events.push(hit_event(id, slot, &h, d));
-                    self.damage(
-                        v,
-                        Some(id),
-                        DamageCause::Weapon { slot },
-                        d,
-                        false,
-                        heads > 0,
-                        events,
-                    );
-                    continue;
-                }
-                Target::Piece(pid) => {
-                    let d = combat::building_damage(def, h.shots, mult);
-                    let melee = combat::is_melee(def);
-                    events.push(hit_event(id, slot, &h, d));
-                    self.damage_piece(pid, id, d, melee, events);
-                    continue;
-                }
-                Target::World => 0,
-            };
-            events.push(hit_event(id, slot, &h, damage));
+            self.apply_hit(id, slot, &def, h, events);
         }
     }
 
-    /// Where a shot of `id` without spread would end: the first thing on the look ray from the
-    /// eye, or the point at `range`. Clients put their crosshair on it.
-    pub fn aim_point(&self, id: EntityId, range: f32) -> Option<Vec3> {
-        let a = self.avatar(id)?;
-        let (eye, look) = (a.eye(&self.cfg), a.look_dir());
-        Some(eye + look * self.cast(id, eye, look, range).map_or(range, |h| h.1))
+    /// The pickaxe swing (`MeleeWeaponModel.CastHit`), from the melee origin towards the aim
+    /// point: five line casts to the front of the box `_hitBoxCastExtends` (centre first), else a
+    /// box cast over the weapon's range, (inferred) here as 3 x 3 rays from the box's front face.
+    /// The original waits for the swing's animation event; the sim resolves it at once.
+    fn swing(&self, id: EntityId, def: &WeaponDef, aim: Vec3, forward: Vec3) -> Option<ShotHit> {
+        let a = &self.avatars[id as usize];
+        let from = a.melee_origin(&self.cfg);
+        let dir = (aim - from).normalize_or(forward);
+        let side = dir.cross(Vec3::Y).normalize_or(Vec3::X);
+        let up = side.cross(dir);
+        let half = self.cfg.player.aim.melee_box_half;
+        let face = |x: f32, y: f32| from + dir * half.z + side * (x * half.x) + up * (y * half.y);
+        let hit = |o: Vec3, d: Vec3, max: f32| {
+            let (target, t, head) = self.cast(id, o, d, max)?;
+            Some(ShotHit {
+                target,
+                point: o + d * t,
+                distance: from.distance(o + d * t),
+                shots: 1,
+                headshots: head as u32,
+            })
+        };
+        let lines = [
+            (0.0, 0.0),
+            (-1.0, 1.0),
+            (1.0, 1.0),
+            (-1.0, -1.0),
+            (1.0, -1.0),
+        ];
+        let line = lines.iter().find_map(|&(x, y)| {
+            let to = face(x, y) - from;
+            hit(from, to.normalize(), to.length())
+        });
+        line.or_else(|| {
+            [-1.0, 0.0, 1.0]
+                .iter()
+                .flat_map(|&x| [-1.0, 0.0, 1.0].map(|y| (x, y)))
+                .filter_map(|(x, y)| hit(face(x, y), dir, def.range))
+                .min_by(|p, q| p.distance.total_cmp(&q.distance))
+        })
+    }
+
+    /// Damage of the pellets of one shot on one target (`CombatHelper.CalculateHitResult`).
+    fn apply_hit(
+        &mut self,
+        id: EntityId,
+        slot: u8,
+        def: &WeaponDef,
+        h: ShotHit,
+        events: &mut Vec<SimEvent>,
+    ) {
+        let mult = combat::distance_multiplier(def, h.distance);
+        match h.target {
+            Target::Avatar(v) => {
+                let a = &self.avatars[id as usize];
+                let base = combat::player_base_damage(def, a.max_health, a.max_armor);
+                let lv = combat::level(def);
+                let heads = if lv.damage.can_headshot {
+                    h.headshots
+                } else {
+                    0
+                };
+                let d =
+                    combat::hit_damage(base, h.shots, heads, lv.damage.headshot_multiplier, mult);
+                events.push(hit_event(id, slot, &h, d));
+                let cause = DamageCause::Weapon { slot };
+                self.damage(v, Some(id), cause, d, false, heads > 0, events);
+            }
+            Target::Piece(pid) => {
+                let d = combat::building_damage(def, h.shots, mult);
+                events.push(hit_event(id, slot, &h, d));
+                self.damage_piece(pid, id, d, combat::is_melee(def), events);
+            }
+            Target::World => events.push(hit_event(id, slot, &h, 0)),
+        }
     }
 
     /// Nearest thing a ray hits: (target, distance, headshot). The shooter's own hitboxes are

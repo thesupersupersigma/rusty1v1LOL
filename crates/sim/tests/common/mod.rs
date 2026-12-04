@@ -28,12 +28,6 @@ pub fn run(w: &mut World, input: PlayerInput, n: usize) -> Vec<SimEvent> {
     (0..n).flat_map(|_| w.step(&[input])).collect()
 }
 
-/// Yaw/pitch that look from `from` to `to`.
-pub fn look_at(from: glam::Vec3, to: glam::Vec3) -> (f32, f32) {
-    let d = (to - from).normalize();
-    ((-d.x).atan2(-d.z), d.y.asin())
-}
-
 /// Puts player `p` standing at `xz` on the Practice ground, settled, facing +X.
 pub fn place(w: &mut World, p: EntityId, x: f32, z: f32) {
     let y = rusty1v1_sim::player::rest_height(&w.cfg, w.cfg.map.ground.walkable_y);
@@ -44,9 +38,9 @@ pub fn place(w: &mut World, p: EntityId, x: f32, z: f32) {
     a.yaw = -std::f32::consts::FRAC_PI_2;
 }
 
-/// Input of `p` aiming at `to` from its eye.
+/// Input of `p` with `to` in the screen centre (the shot ray comes from the camera).
 pub fn aim_input(w: &World, p: EntityId, to: glam::Vec3) -> PlayerInput {
-    let (yaw, pitch) = look_at(w.avatar(p).unwrap().eye(&w.cfg), to);
+    let (yaw, pitch) = w.look_to(p, to).unwrap();
     PlayerInput {
         player: p,
         yaw,
