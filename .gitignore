@@ -10,3 +10,6 @@ target/
 
 # Prompts
 prompts/
+
+# Client build output (contains the original game's assets)
+dist/

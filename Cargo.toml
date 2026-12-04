@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/data", "crates/sim", "tools/datagen", "tools/assetcheck", "tools/simcli"]
+members = ["crates/data", "crates/sim", "crates/client", "tools/datagen", "tools/assetcheck", "tools/simcli"]
 
 [workspace.package]
 version = "0.3.0"
@@ -19,3 +19,18 @@ thiserror = "2"
 # Must be the glam that Bevy uses, so sim vectors are Bevy vectors.
 glam = { version = "0.33", features = ["serde"] }
 gltf = "1"
+bevy = { version = "=0.20.1", default-features = false, features = [
+  "std", "async_executor", "multi_threaded", "bevy_log", "reflect_auto_register",
+  "bevy_asset", "bevy_winit", "x11", "keyboard", "mouse",
+  "bevy_render", "bevy_core_pipeline", "bevy_pbr", "bevy_gltf", "png",
+  "bevy_ui", "bevy_ui_render", "default_font",
+  "bevy_gizmos", "bevy_gizmos_render",
+  "bevy_audio", "vorbis",
+] }
+
+# The slow server CPU needs optimised dependencies to run a dev build at all.
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
