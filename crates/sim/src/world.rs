@@ -800,13 +800,48 @@ impl World {
     /// The camera of avatar `id` as it is now.
     pub fn camera(&self, id: EntityId) -> Option<Camera> {
         let a = self.avatar(id)?;
-        Some(self.camera_at(a.eye(&self.cfg), a.yaw, a.pitch, a.aim.zoom))
+        Some(self.camera_at(id, a.eye(&self.cfg), a.yaw, a.pitch, a.aim.zoom))
     }
 
-    /// The camera for a pivot, look and zoom that need not be the sim's current ones (renderers
-    /// move between ticks).
-    pub fn camera_at(&self, pivot: Vec3, yaw: f32, pitch: f32, zoom: Zoom) -> Camera {
-        camera::rig(pivot, yaw, pitch, zoom)
+    /// The camera of `id` for a pivot, look and zoom that need not be the sim's current ones
+    /// (renderers move between ticks), pulled in by whatever is behind it.
+    pub fn camera_at(&self, id: EntityId, pivot: Vec3, yaw: f32, pitch: f32, zoom: Zoom) -> Camera {
+        let mut cam = camera::rig(pivot, yaw, pitch, zoom);
+        camera::collide(
+            &mut cam,
+            pivot,
+            zoom,
+            &self.cfg.player.camera,
+            |o, d, max| self.camera_obstacle(id, o, d, max),
+        );
+        cam
+    }
+
+    /// The first thing on a camera collision ray (`vThirdPersonCamera.cullingLayer`: map, builds
+    /// and other players; not the own player and not bots).
+    fn camera_obstacle(&self, own: EntityId, o: Vec3, d: Vec3, max: f32) -> Option<f32> {
+        let others = self
+            .avatars
+            .iter()
+            .filter(|v| v.id != own && v.alive && v.kind == AvatarKind::Human)
+            .filter_map(|v| {
+                let (_, (a, b, r)) = v.hitboxes(&self.cfg);
+                collide::ray_capsule(o, d, a, b, r, max)
+            });
+        let map = self
+            .cfg
+            .static_solids
+            .iter()
+            .filter_map(|b| b.ray(o, d, max));
+        let pieces = self.pieces.values().flat_map(|p| {
+            let c = &self.cfg.building.constants;
+            let solids = self.cfg.piece(p.kind).map(|def| bld::colliders(c, def, p));
+            solids
+                .into_iter()
+                .flatten()
+                .filter_map(|b| b.ray(o, d, max))
+        });
+        others.chain(map).chain(pieces).min_by(f32::total_cmp)
     }
 
     /// Origin and direction of a shot without spread: the screen centre, starting in front of
@@ -846,7 +881,7 @@ impl World {
         let pivot = a.eye(&self.cfg);
         let (mut yaw, mut pitch) = camera::angles(point - pivot);
         for _ in 0..64 {
-            let cam = self.camera_at(pivot, yaw, pitch, a.aim.zoom);
+            let cam = self.camera_at(id, pivot, yaw, pitch, a.aim.zoom);
             let next = camera::angles(point - cam.position);
             let done = (next.0 - yaw).abs() + (next.1 - pitch).abs() < 1e-6;
             (yaw, pitch) = next;

@@ -274,3 +274,101 @@ fn pickaxe_box_cast_reaches_past_its_range() {
         assert_eq!(hit, hits, "dummy {dist} m away: {ev:?}");
     }
 }
+
+/// A closed 1x1 around the cell (40, -50), the player in it facing +X with the AR.
+fn boxed() -> (World, u32, Vec<u32>) {
+    let (mut w, p) = standing(40.0, AR);
+    let walls = [EAST, 0.0, -EAST, std::f32::consts::PI]
+        .map(|yaw| {
+            let ev = w.step(&[PlayerInput {
+                player: p,
+                yaw,
+                build: Some(BuildingType::Wall),
+                place: true,
+                ..Default::default()
+            }]);
+            ev.iter()
+                .find_map(|e| match e {
+                    SimEvent::PieceBuilt { piece, .. } => Some(*piece),
+                    _ => None,
+                })
+                .expect("wall built")
+        })
+        .to_vec();
+    w.step(&[PlayerInput {
+        player: p,
+        yaw: EAST,
+        slot: Some(AR),
+        ..Default::default()
+    }]);
+    (w, p, walls)
+}
+
+#[test]
+fn camera_stays_inside_a_1x1() {
+    // player.md §4: the camera is pulled in before whatever is behind the pivot
+    let (mut w, p, walls) = boxed();
+    // back up against the west wall
+    let back = PlayerInput {
+        player: p,
+        yaw: EAST,
+        move_y: -1.0,
+        ..Default::default()
+    };
+    run(&mut w, back, 20);
+    let a = w.avatar(p).unwrap();
+    assert!(
+        (a.pos.x - (37.5 + 0.0495 + 0.285)).abs() < 0.02,
+        "{}",
+        a.pos
+    );
+    for (yaw, pitch) in [
+        (EAST, 0.0),
+        (EAST, -0.6),
+        (EAST + 0.8, -0.2),
+        (EAST - 0.8, 0.4),
+    ] {
+        w.step(&[PlayerInput {
+            player: p,
+            yaw,
+            pitch,
+            ..Default::default()
+        }]);
+        let c = w.camera(p).unwrap().position;
+        assert!(
+            c.x > 37.5495 && c.x < 42.4505 && c.z > -52.4505 && c.z < -47.5495,
+            "camera {c} outside the box (yaw {yaw}, pitch {pitch})"
+        );
+    }
+    // with the camera pulled in, a shot still ends on the wall the screen centre is on
+    let to = Vec3::new(42.4505, 1.2, -50.3);
+    let i = aim_input(&w, p, to);
+    let ev = w.step(&[PlayerInput { fire: true, ..i }]);
+    assert!(
+        ev.iter().any(|e| matches!(
+            e,
+            SimEvent::Hit { target: Target::Piece(id), .. } if *id == walls[0]
+        )),
+        "{ev:?}"
+    );
+}
+
+#[test]
+fn ground_pulls_the_camera_in_when_looking_up() {
+    let (mut w, p) = standing(40.0, AR);
+    let look = |w: &mut World, pitch: f32| {
+        w.step(&[PlayerInput {
+            player: p,
+            yaw: EAST,
+            pitch,
+            ..Default::default()
+        }]);
+        let a = w.avatar(p).unwrap();
+        let c = w.camera(p).unwrap().position;
+        (c.y, c.distance(a.eye(&w.cfg)))
+    };
+    let (_, open) = look(&mut w, 0.0);
+    assert!((open - 2.57).abs() < 1e-4, "{open}");
+    let (y, near) = look(&mut w, 1.2);
+    assert!(y > 0.09 && near < 2.0, "y {y}, distance {near}");
+}

@@ -7,6 +7,10 @@
 //! is parallel to the look direction (`CameraMovement`, `vThirdPersonCamera.cs:339-393`). With the
 //! default values the camera therefore sits 2.52 m behind and 0.50 m right of the pivot.
 //!
+//! The camera is pulled in when something is between the pivot and its near plane ([`collide`]).
+//! The original's upward sphere cast does nothing: it only updates `cullingHeight`, which nothing
+//! else reads. Its pivot under the camera therefore never moves down under a ceiling.
+//!
 //! The original moves the camera once per rendered frame. Its frame-rate dependent lerps run
 //! here in 60 Hz sub-steps of the tick, (inferred) a typical frame rate.
 use glam::Vec3;
@@ -108,6 +112,33 @@ pub fn rig(pivot: Vec3, yaw: f32, pitch: f32, zoom: Zoom) -> Camera {
         right,
         up,
         fov_deg: zoom.fov_deg,
+    }
+}
+
+/// Camera collision (`CullingRayCast`): four rays from the pivot towards the corners of the near
+/// plane the camera would have at `zoom.distance`, each at most `zoom.distance` long. If any
+/// hits, the camera moves to the nearest hit minus `collision_margin` along its arm. `ray(o, d,
+/// max)` is the distance to the first camera obstacle.
+pub fn collide(
+    camera: &mut Camera,
+    pivot: Vec3,
+    zoom: Zoom,
+    c: &CameraParams,
+    ray: impl Fn(Vec3, Vec3, f32) -> Option<f32>,
+) {
+    let half_h = c.near * (camera.fov_deg.to_radians() / 2.0).tan();
+    let half_w = half_h * c.aspect;
+    let near = camera.position + camera.forward * c.near;
+    let hit = [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)]
+        .iter()
+        .filter_map(|&(x, y)| {
+            let corner = near + camera.right * (x * half_w) + camera.up * (y * half_h);
+            ray(pivot, (corner - pivot).normalize(), zoom.distance)
+        })
+        .min_by(f32::total_cmp);
+    if let Some(h) = hit {
+        let arm = (camera.position - pivot).normalize_or_zero();
+        camera.position = pivot + arm * (h - c.collision_margin).clamp(0.0, zoom.distance);
     }
 }
 
