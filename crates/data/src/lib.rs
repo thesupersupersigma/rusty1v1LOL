@@ -33,6 +33,8 @@ pub mod files {
     pub const PLAYER: &str = "player.ron";
     pub const INPUT_ACTIONS: &str = "input_actions.ron";
     pub const PRACTICE_MAP: &str = "maps/practice.ron";
+    /// Every file of a data directory.
+    pub const ALL: [&str; 8] = [MODES, WEAPONS, ARMOR, ABILITIES, BUILDING, PLAYER, INPUT_ACTIONS, PRACTICE_MAP];
 }
 
 /// Every table of a data directory, loaded and typed.
@@ -51,15 +53,28 @@ pub struct DataPack {
 impl DataPack {
     /// Loads every file of `dir` (e.g. `data/original`). Does not validate.
     pub fn load_dir(dir: &Path) -> Result<Self, DataError> {
+        Self::load_with(|name| {
+            let path = dir.join(name);
+            std::fs::read_to_string(&path).map_err(|source| DataError::Io { path, source })
+        })
+    }
+
+    /// Builds the pack from file texts, for callers without a file system (the web client):
+    /// `read` gets each name in [`files::ALL`]. Does not validate.
+    pub fn load_with(mut read: impl FnMut(&str) -> Result<String, DataError>) -> Result<Self, DataError> {
+        fn parse<T: serde::de::DeserializeOwned>(read: &mut impl FnMut(&str) -> Result<String, DataError>, name: &str) -> Result<T, DataError> {
+            io::from_ron(&read(name)?, Path::new(name))
+        }
+        let r = &mut read;
         Ok(Self {
-            modes: io::load(&dir.join(files::MODES))?,
-            weapons: io::load(&dir.join(files::WEAPONS))?,
-            armor: io::load(&dir.join(files::ARMOR))?,
-            abilities: io::load(&dir.join(files::ABILITIES))?,
-            building: io::load(&dir.join(files::BUILDING))?,
-            player: io::load(&dir.join(files::PLAYER))?,
-            input_actions: io::load(&dir.join(files::INPUT_ACTIONS))?,
-            practice_map: io::load(&dir.join(files::PRACTICE_MAP))?,
+            modes: parse(r, files::MODES)?,
+            weapons: parse(r, files::WEAPONS)?,
+            armor: parse(r, files::ARMOR)?,
+            abilities: parse(r, files::ABILITIES)?,
+            building: parse(r, files::BUILDING)?,
+            player: parse(r, files::PLAYER)?,
+            input_actions: parse(r, files::INPUT_ACTIONS)?,
+            practice_map: parse(r, files::PRACTICE_MAP)?,
         })
     }
 
