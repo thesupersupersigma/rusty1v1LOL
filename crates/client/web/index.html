@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>rusty1v1LOL</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #12141a; color: #fff; font: 16px/1.5 system-ui, sans-serif; }
+  #game { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
+  #overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; text-align: center; background: rgba(10, 12, 18, 0.88); }
+  #overlay[hidden] { display: none; }
+  #overlay p { margin: 0; max-width: 40em; }
+  button { font: inherit; font-size: 1.4rem; padding: 12px 32px; cursor: pointer; }
+  button:disabled { cursor: progress; }
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="0" aria-label="Game view"></canvas>
+<div id="overlay">
+  <h1>rusty1v1LOL</h1>
+  <p id="status" role="status">Loading the game&hellip; the first visit downloads some tens of megabytes.</p>
+  <button id="play" type="button" disabled>Click to play</button>
+  <p>Needs a keyboard and mouse. WASD move, Space jump, Shift crouch, F and 1&ndash;3 weapons, Z X C V build, G edit, Esc releases the mouse, F1 hides the help.</p>
+</div>
+<script>
+  // Browsers keep audio suspended until a user gesture, and the game opens its audio before one.
+  const contexts = [];
+  if (window.AudioContext) {
+    window.AudioContext = class extends window.AudioContext {
+      constructor(...args) { super(...args); contexts.push(this); }
+    };
+  }
+  const wake = () => contexts.forEach((c) => { if (c.state === 'suspended') c.resume(); });
+  ['pointerdown', 'keydown', 'touchend'].forEach((e) => addEventListener(e, wake, true));
+</script>
+<script type="module">
+  const status = document.getElementById('status');
+  const play = document.getElementById('play');
+  const overlay = document.getElementById('overlay');
+  const canvas = document.getElementById('game');
+  const fail = (why) => { overlay.hidden = false; play.disabled = true; status.textContent = why; };
+
+  play.addEventListener('click', () => {
+    overlay.hidden = true;
+    canvas.focus();
+    // Pointer lock needs this click. Browsers that refuse it let the player click the game again.
+    Promise.resolve(canvas.requestPointerLock?.()).catch(() => {});
+  });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  if (!document.createElement('canvas').getContext('webgl2')) {
+    fail('This browser has no WebGL2, which the game needs.');
+  } else {
+    try {
+      const { default: init } = await import('./rusty1v1.js');
+      await init();
+    } catch (error) {
+      // The window library leaves main() by throwing; that is not a failure.
+      if (!String(error).includes('Using exceptions for control flow')) {
+        console.error(error);
+        fail(`The game failed to start: ${error}`);
+        throw error;
+      }
+    }
+    status.textContent = 'Ready. Models and sounds finish loading in the game.';
+    play.disabled = false;
+    play.focus();
+  }
+</script>
+</body>
+</html>

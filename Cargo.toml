@@ -28,6 +28,10 @@ bevy = { version = "=0.20.1", default-features = false, features = [
   "bevy_audio", "vorbis",
 ] }
 
+# Symbols are about two thirds of a Bevy binary; panic messages keep their file and line.
+[profile.release]
+strip = true
+
 # The slow server CPU needs optimised dependencies to run a dev build at all.
 [profile.dev]
 opt-level = 1
