@@ -6,6 +6,7 @@
 
 pub use rusty1v1_data as data;
 
+pub mod collide;
 pub mod event;
 pub mod player;
 pub mod input;

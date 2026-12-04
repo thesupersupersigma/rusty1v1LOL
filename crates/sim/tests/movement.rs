@@ -1,0 +1,96 @@
+//! Movement step against documented values (docs/map/player.md §3, §14).
+mod common;
+use common::*;
+use glam::Vec3;
+use rusty1v1_sim::player::rest_height;
+use rusty1v1_sim::{PlayerInput, SimEvent, World};
+
+/// Player standing on the Practice ground after the spawn drop.
+fn settled() -> (World, u32, PlayerInput) {
+    let (mut w, p) = world_with_player("Practice", 3);
+    let yaw = w.avatar(p).unwrap().yaw;
+    let idle = PlayerInput { player: p, yaw, ..Default::default() };
+    let ev = run(&mut w, idle, 40);
+    assert!(ev.iter().any(|e| matches!(e, SimEvent::Landed { .. })));
+    (w, p, idle)
+}
+
+#[test]
+fn spawn_drop_lands_on_the_walkable_plane() {
+    let (w, p, _) = settled();
+    let a = w.avatar(p).unwrap();
+    // modes.md §8.1: walkable plane y 0.09; capsule bottom = feet + (0.6963 - 1.5026/2) * 0.95
+    let rest = rest_height(&w.cfg, w.cfg.map.ground.walkable_y);
+    assert!((a.pos.y - rest).abs() < 1e-3, "{} vs {rest}", a.pos.y);
+    assert!((rest - 0.1422).abs() < 1e-3);
+    assert!(a.grounded);
+}
+
+#[test]
+fn run_speed_is_6_m_per_s() {
+    // player.md §3.2: sprint always on, strafeSprintSpeed 6.0; ground lerp 20*dt = 1 at 0.05 s
+    let (mut w, p, idle) = settled();
+    let x0 = w.avatar(p).unwrap().pos;
+    run(&mut w, PlayerInput { move_y: 1.0, ..idle }, 20);
+    let d = w.avatar(p).unwrap().pos - x0;
+    assert!((d.x - 6.0).abs() < 1e-3 && d.z.abs() < 1e-3 && d.y.abs() < 1e-3, "{d}");
+}
+
+#[test]
+fn crouch_speed_is_4_5_m_per_s() {
+    // player.md §3.2: crouched tier factor 0.75 -> strafeRunningSpeed 4.5
+    let (mut w, p, idle) = settled();
+    let ev = run(&mut w, PlayerInput { crouch: true, ..idle }, 1);
+    assert!(ev.contains(&SimEvent::CrouchChanged { player: p, crouched: true }));
+    run(&mut w, idle, 10); // crouch collider is higher: settle again
+    let x0 = w.avatar(p).unwrap().pos;
+    run(&mut w, PlayerInput { move_x: -1.0, ..idle }, 20);
+    let d = w.avatar(p).unwrap().pos - x0;
+    // move_x -1 = strafe left = +Z when facing +X
+    assert!((d.z + 4.5).abs() < 1e-3 && d.x.abs() < 1e-3, "{d}");
+}
+
+#[test]
+fn diagonal_input_is_normalised() {
+    let (mut w, p, idle) = settled();
+    let x0 = w.avatar(p).unwrap().pos;
+    run(&mut w, PlayerInput { move_x: 1.0, move_y: 1.0, ..idle }, 20);
+    let d = w.avatar(p).unwrap().pos - x0;
+    assert!((Vec3::new(d.x, 0.0, d.z).length() - 6.0).abs() < 1e-3, "{d}");
+}
+
+#[test]
+fn jump_apex_and_landing() {
+    // player.md §3.2: 5.5 m/s held 0.2 s, then gravity -9.81 + extra -10 (about 1.9 m apex,
+    // (inferred) continuous estimate); at 20 Hz: 4 ticks x 0.275 m + 5 ticks of semi-implicit fall.
+    let (mut w, p, idle) = settled();
+    let y0 = w.avatar(p).unwrap().pos.y;
+    let mut apex: f32 = 0.0;
+    let mut ev = Vec::new();
+    for t in 0..40 {
+        ev.extend(w.step(&[PlayerInput { jump: t == 0, ..idle }]));
+        apex = apex.max(w.avatar(p).unwrap().pos.y - y0);
+    }
+    assert!(ev.contains(&SimEvent::Jumped { player: p }));
+    assert!((apex - 1.732).abs() < 0.01, "apex {apex}");
+    let landed = ev.iter().find_map(|e| match e {
+        SimEvent::Landed { drop, .. } => Some(*drop),
+        _ => None,
+    });
+    assert!(landed.unwrap().abs() < 1e-3, "{landed:?}");
+    assert!(w.avatar(p).unwrap().grounded);
+    assert!((w.avatar(p).unwrap().pos.y - y0).abs() < 1e-3);
+}
+
+#[test]
+fn air_control_pulls_toward_jump_forward() {
+    // player.md §3.2: in the air, Lerp(v, dir * jumpForward 4, airTime * 0.15)
+    let (mut w, p, idle) = settled();
+    run(&mut w, PlayerInput { move_y: 1.0, ..idle }, 5);
+    run(&mut w, PlayerInput { move_y: 1.0, jump: true, ..idle }, 1);
+    run(&mut w, PlayerInput { move_y: 1.0, ..idle }, 6);
+    let v = w.avatar(p).unwrap().vel;
+    assert!(!w.avatar(p).unwrap().grounded);
+    assert!(v.x < 6.0 && v.x > 4.0, "{v}");
+}
+
