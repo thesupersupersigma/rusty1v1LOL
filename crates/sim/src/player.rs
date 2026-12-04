@@ -9,6 +9,7 @@
 //! pulling the body down; there is no friction-material swapping and no step-up (the prefab has
 //! `CheckForStepOffset = 0`, `player.md` §3.2).
 use glam::{Vec2, Vec3};
+use rusty1v1_data::building::BuildingType;
 
 use crate::collide::Obb;
 use crate::combat::WeaponState;
@@ -64,6 +65,16 @@ pub struct Avatar {
     pub slot: u8,
     /// Fire was held last tick (tap-to-fire weapons need a fresh press).
     pub fire_held: bool,
+
+    // Building (`PlayerBuildingManager`).
+    /// Piece selected while in the building state; `None` = combat state.
+    pub building: Option<BuildingType>,
+    /// Ramp `rotationModifier` in 90 deg steps (`Rotate` key).
+    pub ramp_turns: u8,
+    /// Seconds until the next placement (`timeFromLastBuild` vs `timeBetweenBuilds`).
+    pub build_cooldown: f32,
+    /// Building materials (`BuildingAmmo`); unused when the mode's are unlimited.
+    pub materials: i32,
 }
 
 impl Avatar {
@@ -91,6 +102,10 @@ impl Avatar {
             weapons: Vec::new(),
             slot: 0,
             fire_held: false,
+            building: None,
+            ramp_turns: 0,
+            build_cooldown: 0.0,
+            materials: 0,
         }
     }
 
@@ -171,6 +186,10 @@ impl Avatar {
         for w in &self.weapons {
             w.hash_into(h);
         }
+        h.u64(self.building.map_or(u64::MAX, |b| crate::building::kind_index(b) as u64));
+        h.u64(self.ramp_turns as u64);
+        h.f32(self.build_cooldown);
+        h.u64(self.materials as u64);
     }
 }
 
@@ -270,9 +289,10 @@ pub fn move_avatar(a: &mut Avatar, input: &PlayerInput, cfg: &Config, solids: &[
     let gap = if a.jump_ticks > 0 { None } else { ground_distance(a, cfg, solids) };
     let fast = vh.length_squared() > 1.0;
     let keep = if fast { m.ground_max_distance } else { m.ground_min_distance };
+    // A grounded body pushed up a ramp keeps an upward residual velocity; it stays grounded.
     a.grounded = match gap {
-        Some(g) if g <= m.fall_stop_distance && a.vel.y <= 0.0 => true,
-        Some(g) if was_grounded && g < keep && a.vel.y <= 0.0 => {
+        Some(g) if g <= m.fall_stop_distance && (a.vel.y <= 0.0 || was_grounded) => true,
+        Some(g) if was_grounded && g < keep => {
             a.pos.y -= g;
             true
         }

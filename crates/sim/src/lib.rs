@@ -6,6 +6,7 @@
 
 pub use rusty1v1_data as data;
 
+pub mod building;
 pub mod collide;
 pub mod combat;
 pub mod event;
