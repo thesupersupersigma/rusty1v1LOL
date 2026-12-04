@@ -1,0 +1,253 @@
+//! Reader for the Unity YAML this generator needs (scenes and prefabs): GameObjects,
+//! Transforms and colliders, by fileID. Moved out of `map.rs` so `player.rs` can use it.
+use crate::Res;
+use glam::{DQuat, DVec3};
+use std::collections::HashMap;
+use std::path::Path;
+
+pub(crate) struct Go {
+    pub(crate) name: String,
+    pub(crate) layer: i32,
+    pub(crate) tag: String,
+    pub(crate) active: bool,
+}
+
+pub(crate) struct Tr {
+    pub(crate) go: i64,
+    pub(crate) father: i64,
+    pub(crate) children: Vec<i64>,
+    pub(crate) pos: DVec3,
+    pub(crate) rot: DQuat,
+    pub(crate) scale: DVec3,
+}
+
+pub(crate) struct Col {
+    pub(crate) class: u32,
+    pub(crate) go: i64,
+    pub(crate) enabled: bool,
+    pub(crate) trigger: bool,
+    /// BoxCollider (m_Center, m_Size); None for mesh/sphere/capsule.
+    pub(crate) box_shape: Option<(DVec3, DVec3)>,
+}
+
+/// One YAML document: (class, fileID, top-level `m_*` keys, `m_Children` fileIDs).
+type Doc<'a> = (u32, i64, HashMap<&'a str, &'a str>, Vec<i64>);
+
+/// The parts of a Unity scene YAML this generator needs, by fileID.
+pub(crate) struct Scene {
+    pub(crate) gos: HashMap<i64, Go>,
+    pub(crate) trs: HashMap<i64, Tr>,
+    pub(crate) go_tr: HashMap<i64, i64>,
+    pub(crate) colliders: Vec<Col>,
+}
+
+impl Scene {
+    /// One streaming pass over `--- !u!<class> &<fileID>` documents; only top-level `  m_*` keys.
+    pub(crate) fn read(path: &Path) -> Res<Scene> {
+        let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let mut s = Scene {
+            gos: HashMap::new(),
+            trs: HashMap::new(),
+            go_tr: HashMap::new(),
+            colliders: Vec::new(),
+        };
+        let mut docs: Vec<Doc> = Vec::new();
+        let mut in_children = false;
+        for line in text.lines() {
+            if let Some(h) = line.strip_prefix("--- !u!") {
+                if h.ends_with("stripped") || h.starts_with("1001 ") {
+                    return Err(format!(
+                        "{}: prefab instances are not supported ({line})",
+                        path.display()
+                    )
+                    .into());
+                }
+                let (class, id) = h
+                    .split_once(" &")
+                    .ok_or_else(|| format!("bad header {line:?}"))?;
+                docs.push((
+                    class.parse()?,
+                    id.trim().parse()?,
+                    HashMap::new(),
+                    Vec::new(),
+                ));
+                in_children = false;
+            } else if let Some((_, _, keys, kids)) = docs.last_mut() {
+                if in_children && line.starts_with("  - ") {
+                    kids.push(file_id(line)?);
+                } else if let Some((k, v)) = line
+                    .strip_prefix("  ")
+                    .filter(|l| l.starts_with("m_"))
+                    .and_then(|l| l.split_once(':'))
+                {
+                    in_children = k == "m_Children";
+                    keys.insert(k, v.trim());
+                }
+            }
+        }
+        for (class, id, k, kids) in docs {
+            let get = |key: &str| {
+                k.get(key)
+                    .copied()
+                    .ok_or_else(|| format!("{}: &{id} has no {key}", path.display()))
+            };
+            match class {
+                1 => {
+                    let go = Go {
+                        name: get("m_Name")?.to_owned(),
+                        layer: get("m_Layer")?.parse()?,
+                        tag: get("m_TagString")?.to_owned(),
+                        active: get("m_IsActive")? == "1",
+                    };
+                    s.gos.insert(id, go);
+                }
+                // Transform / RectTransform (UI parents matter for active-in-hierarchy and paths).
+                4 | 224 => {
+                    let (r, p, sc) = (
+                        flow(get("m_LocalRotation")?)?,
+                        flow(get("m_LocalPosition")?)?,
+                        flow(get("m_LocalScale")?)?,
+                    );
+                    let tr = Tr {
+                        go: file_id(get("m_GameObject")?)?,
+                        father: file_id(get("m_Father")?)?,
+                        children: kids,
+                        pos: DVec3::new(p["x"], p["y"], p["z"]),
+                        rot: DQuat::from_xyzw(r["x"], r["y"], r["z"], r["w"]),
+                        scale: DVec3::new(sc["x"], sc["y"], sc["z"]),
+                    };
+                    s.go_tr.insert(tr.go, id);
+                    s.trs.insert(id, tr);
+                }
+                // MeshCollider, BoxCollider, SphereCollider, CapsuleCollider.
+                64 | 65 | 135 | 136 => {
+                    let box_shape = if class == 65 {
+                        let (c, z) = (flow(get("m_Center")?)?, flow(get("m_Size")?)?);
+                        Some((
+                            DVec3::new(c["x"], c["y"], c["z"]),
+                            DVec3::new(z["x"], z["y"], z["z"]),
+                        ))
+                    } else {
+                        None
+                    };
+                    s.colliders.push(Col {
+                        class,
+                        go: file_id(get("m_GameObject")?)?,
+                        enabled: get("m_Enabled")? == "1",
+                        trigger: get("m_IsTrigger")? == "1",
+                        box_shape,
+                    });
+                }
+                _ => {}
+            }
+        }
+        Ok(s)
+    }
+
+    pub(crate) fn tr(&self, t: i64) -> Res<&Tr> {
+        self.trs
+            .get(&t)
+            .ok_or_else(|| format!("dangling Transform &{t}").into())
+    }
+
+    pub(crate) fn name(&self, t: i64) -> Res<&str> {
+        let go = self.tr(t)?.go;
+        Ok(&self
+            .gos
+            .get(&go)
+            .ok_or_else(|| format!("dangling GameObject &{go}"))?
+            .name)
+    }
+
+    pub(crate) fn children(&self, t: i64) -> Res<&[i64]> {
+        Ok(&self.tr(t)?.children)
+    }
+
+    /// World (position, rotation, lossy scale) in Unity space: Unity's own parent chain composition.
+    pub(crate) fn world(&self, t: i64) -> Res<(DVec3, DQuat, DVec3)> {
+        let tr = self.tr(t)?;
+        if tr.father == 0 {
+            return Ok((tr.pos, tr.rot, tr.scale));
+        }
+        let (pp, pq, ps) = self.world(tr.father)?;
+        Ok((pp + pq * (ps * tr.pos), pq * tr.rot, ps * tr.scale))
+    }
+
+    /// Local position (Unity space) of a Transform.
+    pub(crate) fn local_pos(&self, t: i64) -> Res<DVec3> {
+        Ok(self.tr(t)?.pos)
+    }
+
+    /// The Transform of the only GameObject at hierarchy path `path`.
+    pub(crate) fn find(&self, path: &str) -> Res<i64> {
+        let mut found = Vec::new();
+        for (&go, &t) in &self.go_tr {
+            if self.path(go)? == path {
+                found.push(t);
+            }
+        }
+        match found[..] {
+            [t] => Ok(t),
+            _ => Err(format!("{} GameObjects at {path:?}", found.len()).into()),
+        }
+    }
+
+    /// `activeInHierarchy` of a GameObject.
+    pub(crate) fn active(&self, go: i64) -> Res<bool> {
+        let mut t = *self
+            .go_tr
+            .get(&go)
+            .ok_or_else(|| format!("GameObject &{go} has no Transform"))?;
+        loop {
+            let tr = self.tr(t)?;
+            if !self.gos.get(&tr.go).is_some_and(|g| g.active) {
+                return Ok(false);
+            }
+            if tr.father == 0 {
+                return Ok(true);
+            }
+            t = tr.father;
+        }
+    }
+
+    pub(crate) fn path(&self, go: i64) -> Res<String> {
+        let mut t = *self
+            .go_tr
+            .get(&go)
+            .ok_or_else(|| format!("GameObject &{go} has no Transform"))?;
+        let mut names = vec![self.name(t)?];
+        while self.tr(t)?.father != 0 {
+            t = self.tr(t)?.father;
+            names.push(self.name(t)?);
+        }
+        names.reverse();
+        Ok(names.join("/"))
+    }
+}
+
+/// `{fileID: 123}` (possibly with `, guid: ...`) -> 123.
+fn file_id(v: &str) -> Res<i64> {
+    let rest = v
+        .split("fileID:")
+        .nth(1)
+        .ok_or_else(|| format!("no fileID in {v:?}"))?;
+    Ok(rest.split([',', '}']).next().unwrap_or("").trim().parse()?)
+}
+
+/// `{x: 1, y: -0, z: 2.5}` -> map of numbers.
+pub(crate) fn flow(v: &str) -> Res<HashMap<&str, f64>> {
+    let inner = v
+        .trim()
+        .strip_prefix('{')
+        .and_then(|v| v.strip_suffix('}'))
+        .ok_or_else(|| format!("not a flow map: {v:?}"))?;
+    inner
+        .split(',')
+        .map(|kv| {
+            let (k, n) = kv
+                .split_once(':')
+                .ok_or_else(|| format!("bad entry {kv:?} in {v:?}"))?;
+            Ok((k.trim(), n.trim().parse()?))
+        })
+        .collect()
+}
