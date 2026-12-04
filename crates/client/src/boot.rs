@@ -1,0 +1,483 @@
+//! Loading: the data pack and the asset manifest as text (so the same code runs from a folder and
+//! over HTTP), then the art and sounds the manifest names. Everything in the manifest is optional:
+//! what is missing or broken gets a placeholder and a warning. A missing data pack is fatal.
+use bevy::asset::{io::Reader, AssetLoader, LoadContext, RecursiveDependencyLoadState, UntypedAssetId};
+use bevy::gltf::{Gltf, GltfMaterial, GltfMesh, GltfNode};
+use bevy::image::{ImageAddressMode, ImageLoaderSettings, ImageSampler, ImageSamplerDescriptor};
+use bevy::prelude::*;
+use rusty1v1_data::building::BuildingType;
+use rusty1v1_data::combat::{WeaponDef, WeaponType};
+use rusty1v1_data::{files, DataError, DataPack};
+use rusty1v1_sim::script::Scenario;
+use rusty1v1_sim::World as SimWorld;
+use serde::Deserialize;
+use std::collections::HashMap;
+#[cfg(not(target_arch = "wasm32"))]
+use std::path::{Path, PathBuf};
+
+use crate::input::{Keymap, Look};
+use crate::sim::Sim;
+
+/// Asset root and data folder: URLs next to `index.html` on the web.
+#[cfg(target_arch = "wasm32")]
+pub fn roots(_assets: Option<&std::path::Path>) -> (String, String) {
+    ("assets".into(), "data".into())
+}
+
+/// Asset root and data folder: `--assets`, else the folders shipped next to the binary
+/// (`dist/` builds), else the repository's (found from `cargo run` or the current directory).
+#[cfg(not(target_arch = "wasm32"))]
+pub fn roots(assets: Option<&Path>) -> (String, String) {
+    let exe = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf));
+    let repo = std::env::var_os("CARGO_MANIFEST_DIR").map(|d| PathBuf::from(d).join("../.."));
+    let find = |dist: &str, source: &str| {
+        let candidates = [exe.as_ref().map(|d| d.join(dist)), repo.as_ref().map(|d| d.join(source)), Some(source.into())];
+        let found = candidates.iter().flatten().find(|p| p.is_dir()).cloned();
+        found.unwrap_or_else(|| source.into())
+    };
+    let assets = assets.map_or_else(|| find("assets", "ignored/assets"), Path::to_path_buf);
+    // Bevy resolves relative roots against its own base directory, not the current one.
+    let absolute = |p: PathBuf| std::path::absolute(&p).unwrap_or(p).to_string_lossy().into_owned();
+    (absolute(assets), absolute(find("data", "data/original")))
+}
+
+#[derive(Asset, TypePath)]
+pub struct TextFile(pub String);
+
+#[derive(Default, TypePath)]
+struct TextLoader;
+
+impl AssetLoader for TextLoader {
+    type Asset = TextFile;
+    type Settings = ();
+    type Error = std::io::Error;
+
+    async fn load(&self, reader: &mut dyn Reader, _: &(), _: &mut LoadContext<'_>) -> Result<TextFile, std::io::Error> {
+        let mut bytes = Vec::new();
+        reader.read_to_end(&mut bytes).await?;
+        String::from_utf8(bytes).map(TextFile).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
+    }
+
+    fn extensions(&self) -> &[&str] {
+        &["ron"]
+    }
+}
+
+/// What the command line asked of the match.
+#[derive(Resource, Default)]
+pub struct MatchSetup {
+    pub mode: Option<String>,
+    pub seed: Option<u64>,
+    pub script: Option<Scenario>,
+}
+
+#[derive(Deserialize)]
+struct ManifestEntry {
+    name: String,
+    path: String,
+}
+
+fn manifest(text: &str) -> Result<HashMap<String, String>, ron::error::SpannedError> {
+    Ok(ron::from_str::<Vec<ManifestEntry>>(text)?.into_iter().map(|e| (e.name, e.path)).collect())
+}
+
+const GROUND: &str = "textures/ground";
+/// `_HColor` of `Builds_Brick.mat`.
+const BRICK_TINT: Color = Color::srgb(0.639, 0.663, 0.749);
+const PIECE_MODELS: [(BuildingType, &str); 4] = [
+    (BuildingType::Wall, "building/wall_prefab"),
+    (BuildingType::Floor, "building/floor_prefab"),
+    (BuildingType::Ramp, "building/ramp_prefab"),
+    (BuildingType::Roof, "building/roof_prefab"),
+];
+const WEAPON_MODELS: [&str; 5] = ["weapons/pickaxe", "weapons/shotgun", "weapons/assault_rifle", "weapons/sniper", "weapons/pistol_9mm"];
+/// Logical name and `AudioClipsMapping` volume (`docs/port/assets.md`).
+pub const SOUNDS: [(&str, f32); 18] = [
+    ("audio/shot_pistol", 0.2),
+    ("audio/shot_ar", 0.2),
+    ("audio/shot_shotgun", 0.2),
+    ("audio/shot_sniper", 0.2),
+    ("audio/melee_swing_1", 0.65),
+    ("audio/melee_swing_2", 0.65),
+    ("audio/melee_hit", 0.65),
+    ("audio/hit_body", 0.45),
+    ("audio/hit_head", 0.45),
+    ("audio/hit_building_1", 0.35),
+    ("audio/hit_building_2", 0.35),
+    ("audio/hit_me_1", 0.35),
+    ("audio/hit_me_2", 0.35),
+    ("audio/build_place", 1.0),
+    ("audio/build_destroy", 0.25),
+    ("audio/edit_start", 0.3),
+    ("audio/edit_tile", 0.1),
+    ("audio/edit_finish", 0.15),
+];
+
+/// Manifest name of the model of a held weapon; `None` draws a placeholder.
+pub fn weapon_model(def: &WeaponDef) -> Option<&'static str> {
+    let i = match def.weapon_type {
+        WeaponType::Melee => 0,
+        WeaponType::Shotgun => 1,
+        WeaponType::AssaultRifle => 2,
+        WeaponType::SniperRifle => 3,
+        WeaponType::Pistol => 4,
+        _ => return None,
+    };
+    Some(WEAPON_MODELS[i])
+}
+
+/// One mesh of a model, placed relative to the model's (glTF space) origin.
+#[derive(Clone)]
+pub struct Part {
+    pub mesh: Handle<Mesh>,
+    pub material: Handle<StandardMaterial>,
+    pub transform: Transform,
+}
+
+#[derive(Resource, Default)]
+pub struct Library {
+    pub ground: Option<Handle<Image>>,
+    pieces: HashMap<(BuildingType, usize), Vec<Part>>,
+    weapons: HashMap<&'static str, Vec<Part>>,
+    sounds: HashMap<&'static str, Handle<AudioSource>>,
+}
+
+impl Library {
+    /// Meshes of a piece shape (option index in `building.ron`), relative to the option node.
+    pub fn piece(&self, kind: BuildingType, option: usize) -> &[Part] {
+        self.pieces.get(&(kind, option)).map_or(&[], Vec::as_slice)
+    }
+
+    pub fn weapon(&self, def: &WeaponDef) -> &[Part] {
+        weapon_model(def).and_then(|n| self.weapons.get(n)).map_or(&[], Vec::as_slice)
+    }
+
+    pub fn sound(&self, name: &str) -> Option<(Handle<AudioSource>, f32)> {
+        let volume = SOUNDS.iter().find(|s| s.0 == name)?.1;
+        Some((self.sounds.get(name)?.clone(), volume))
+    }
+}
+
+#[derive(Resource)]
+struct Loading {
+    manifest: Handle<TextFile>,
+    data: Vec<(&'static str, Handle<TextFile>)>,
+    art: Option<Art>,
+}
+
+struct Art {
+    data: DataPack,
+    ground: Option<Handle<Image>>,
+    models: Vec<(&'static str, Handle<Gltf>)>,
+    sounds: Vec<(&'static str, Handle<AudioSource>)>,
+}
+
+/// On-screen text while loading, or the reason it stopped.
+#[derive(Component)]
+pub struct LoadingText;
+
+fn start(mut commands: Commands, server: Res<AssetServer>) {
+    commands.insert_resource(Loading {
+        manifest: server.load("manifest.ron"),
+        data: files::ALL.iter().map(|&f| (f, server.load(format!("data://{f}")))).collect(),
+        art: None,
+    });
+    commands.spawn((LoadingText, Text::new("Loading..."), Node { position_type: PositionType::Absolute, left: px(16), bottom: px(16), ..default() }));
+}
+
+/// Shows why the game cannot start; natively also quits with a failure code.
+fn fail(why: &str, text: &mut Query<&mut Text, With<LoadingText>>, exit: &mut MessageWriter<AppExit>) {
+    error!("{why}");
+    for mut t in text.iter_mut() {
+        t.0 = format!("Cannot start: {why}");
+    }
+    if cfg!(not(target_arch = "wasm32")) {
+        exit.write(AppExit::error());
+    }
+}
+
+fn read_data(loading: &Loading, texts: &Assets<TextFile>) -> Result<DataPack, DataError> {
+    let data = DataPack::load_with(|name| {
+        let handle = &loading.data.iter().find(|(f, _)| *f == name).expect("requested at start").1;
+        Ok(texts.get(handle).expect("checked as loaded").0.clone())
+    })?;
+    data.validate()?;
+    Ok(data)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn texts_then_art(
+    mut commands: Commands,
+    server: Res<AssetServer>,
+    texts: Res<Assets<TextFile>>,
+    loading: Option<ResMut<Loading>>,
+    mut text: Query<&mut Text, With<LoadingText>>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    let Some(mut loading) = loading else { return };
+    if loading.art.is_some() {
+        return;
+    }
+    if let Some((file, _)) = loading.data.iter().find(|(_, h)| server.load_state(h).is_failed()) {
+        let why = format!("data file {file} cannot be read");
+        commands.remove_resource::<Loading>();
+        return fail(&why, &mut text, &mut exit);
+    }
+    let manifest_failed = server.load_state(&loading.manifest).is_failed();
+    if loading.data.iter().any(|(_, h)| !texts.contains(h)) || !(manifest_failed || texts.contains(&loading.manifest)) {
+        return;
+    }
+    let data = match read_data(&loading, &texts) {
+        Ok(d) => d,
+        Err(e) => {
+            commands.remove_resource::<Loading>();
+            return fail(&format!("data pack: {e}"), &mut text, &mut exit);
+        }
+    };
+    let names = match texts.get(&loading.manifest).map(|t| manifest(&t.0)) {
+        Some(Ok(m)) => m,
+        Some(Err(e)) => {
+            warn!("manifest.ron: {e}; every asset is a placeholder");
+            HashMap::new()
+        }
+        None => {
+            warn!("no manifest.ron in the asset folder; every asset is a placeholder");
+            HashMap::new()
+        }
+    };
+    let path = |name: &str| {
+        let p = names.get(name);
+        if p.is_none() && !names.is_empty() {
+            warn!("asset {name} is not in the manifest; using a placeholder");
+        }
+        p.cloned()
+    };
+    let ground = path(GROUND).map(|p| {
+        server
+            .load_builder()
+            .with_settings(|s: &mut ImageLoaderSettings| {
+                s.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+                    address_mode_u: ImageAddressMode::Repeat,
+                    address_mode_v: ImageAddressMode::Repeat,
+                    ..ImageSamplerDescriptor::linear()
+                });
+            })
+            .load::<Image>(p)
+    });
+    let models = PIECE_MODELS.iter().map(|m| m.1).chain(WEAPON_MODELS).filter_map(|n| Some((n, server.load::<Gltf>(path(n)?)))).collect();
+    let sounds = SOUNDS.iter().filter_map(|&(n, _)| Some((n, server.load::<AudioSource>(path(n)?)))).collect();
+    loading.art = Some(Art { data, ground, models, sounds });
+}
+
+/// The loaded glTF assets needed to pull meshes out of a model.
+#[derive(bevy::ecs::system::SystemParam)]
+struct Models<'w> {
+    gltfs: Res<'w, Assets<Gltf>>,
+    nodes: Res<'w, Assets<GltfNode>>,
+    meshes: Res<'w, Assets<GltfMesh>>,
+    gltf_materials: Res<'w, Assets<GltfMaterial>>,
+    materials: ResMut<'w, Assets<StandardMaterial>>,
+}
+
+type RawPart = (Handle<Mesh>, Option<Handle<GltfMaterial>>, Transform);
+
+impl Models<'_> {
+    /// Nodes that are no other node's child.
+    fn roots(&self, gltf: &Gltf) -> Vec<Handle<GltfNode>> {
+        let children: Vec<_> = gltf.nodes.iter().filter_map(|h| self.nodes.get(h)).flat_map(|n| n.children.iter().map(Handle::id)).collect();
+        gltf.nodes.iter().filter(|h| !children.contains(&h.id())).cloned().collect()
+    }
+
+    fn find(&self, from: &[Handle<GltfNode>], name: &str) -> Option<&GltfNode> {
+        from.iter().filter_map(|h| self.nodes.get(h)).find_map(|n| if n.name == name { Some(n) } else { self.find(&n.children, name) })
+    }
+
+    fn gather(&self, node: &GltfNode, at: Transform, out: &mut Vec<RawPart>) {
+        if let Some(mesh) = node.mesh.as_ref().and_then(|h| self.meshes.get(h)) {
+            out.extend(mesh.primitives.iter().map(|p| (p.mesh.clone(), p.material.clone(), at)));
+        }
+        for child in node.children.iter().filter_map(|h| self.nodes.get(h)) {
+            self.gather(child, at.mul_transform(child.transform), out);
+        }
+    }
+
+    /// Converts to renderable parts. AssetRipper leaves glTF's default metalness 1, which renders
+    /// black without an environment map, so every material is made matte.
+    fn finish(&mut self, raw: Vec<RawPart>, building: bool, cache: &mut HashMap<AssetId<GltfMaterial>, Handle<StandardMaterial>>) -> Vec<Part> {
+        raw.into_iter()
+            .map(|(mesh, material, transform)| {
+                let id = material.as_ref().map_or_else(AssetId::default, Handle::id);
+                let material = cache
+                    .entry(id)
+                    .or_insert_with(|| {
+                        let mut m = material.as_ref().and_then(|h| self.gltf_materials.get(h)).map_or_else(StandardMaterial::default, bevy::pbr::gltf::standard_material_from_gltf_material);
+                        m.metallic = 0.0;
+                        m.perceptual_roughness = 0.9;
+                        m.reflectance = 0.2;
+                        if building {
+                            // `Builds_Brick.mat` is a toon material; the export lost its `_HColor`
+                            // tint. Using it as a flat tint is (inferred).
+                            m.base_color = BRICK_TINT;
+                            // Edit shapes mirror pieces with a negative scale, which flips the winding.
+                            m.cull_mode = None;
+                            m.double_sided = true;
+                        }
+                        self.materials.add(m)
+                    })
+                    .clone();
+                Part { mesh, material, transform }
+            })
+            .collect()
+    }
+
+    fn library(&mut self, art: &Art) -> Library {
+        let mut lib = Library { ground: art.ground.clone(), sounds: art.sounds.iter().cloned().collect(), ..default() };
+        let mut cache = HashMap::new();
+        for &(name, ref handle) in &art.models {
+            let Some(gltf) = self.gltfs.get(handle) else { continue };
+            let roots = self.roots(gltf);
+            if let Some(&(kind, _)) = PIECE_MODELS.iter().find(|m| m.1 == name) {
+                // Prefab layout: root node > one node per shape option > meshes; the brick material
+                // marks the visible ones (the rest are collider meshes, edit tiles and health bar).
+                let Some(def) = art.data.building.pieces.iter().find(|p| p.building_type == kind) else { continue };
+                let brick = gltf.named_materials.get("Builds_Brick").cloned();
+                let Some(root) = roots.iter().filter_map(|h| self.nodes.get(h)).find(|n| n.name == def.name).map(|n| n.children.clone()) else {
+                    warn!("{name}: no root node {:?}; using placeholders", def.name);
+                    continue;
+                };
+                for (i, option) in def.options.iter().enumerate() {
+                    let mut raw = Vec::new();
+                    if let Some(node) = root.iter().filter_map(|h| self.nodes.get(h)).find(|n| n.name == option.name) {
+                        // The option node's own transform comes from `building.ron` instead.
+                        // Door panels are left out: the sim has no doors, so the doorway is open.
+                        if let Some(mesh) = node.mesh.as_ref().and_then(|h| self.meshes.get(h)) {
+                            raw.extend(mesh.primitives.iter().map(|p| (p.mesh.clone(), p.material.clone(), Transform::IDENTITY)));
+                        }
+                        for child in node.children.iter().filter_map(|h| self.nodes.get(h)).filter(|c| c.name != "Door") {
+                            self.gather(child, child.transform, &mut raw);
+                        }
+                    }
+                    raw.retain(|p| p.1 == brick);
+                    if raw.is_empty() {
+                        warn!("{name}: no mesh for shape {:?}; using a placeholder", option.name);
+                        continue;
+                    }
+                    let parts = self.finish(raw, true, &mut cache);
+                    lib.pieces.insert((kind, i), parts);
+                }
+            } else {
+                let mut raw = Vec::new();
+                // Every pickaxe skin is a node of the pickaxe prefab; the default one is (inferred).
+                if name == "weapons/pickaxe" {
+                    if let Some(node) = self.find(&roots, "Pickaxe_Default") {
+                        self.gather(node, node.transform, &mut raw);
+                    }
+                } else {
+                    for node in roots.iter().filter_map(|h| self.nodes.get(h)) {
+                        self.gather(node, node.transform, &mut raw);
+                    }
+                }
+                let parts = self.finish(raw, false, &mut cache);
+                if let Some(n) = WEAPON_MODELS.iter().find(|n| **n == name) {
+                    lib.weapons.insert(n, parts);
+                }
+            }
+        }
+        lib
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn finish(
+    mut commands: Commands,
+    server: Res<AssetServer>,
+    loading: Option<Res<Loading>>,
+    setup: Res<MatchSetup>,
+    mut models: Models,
+    mut fixed: ResMut<Time<Fixed>>,
+    mut look: ResMut<Look>,
+    mut text: Query<&mut Text, With<LoadingText>>,
+    screen: Query<Entity, With<LoadingText>>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    let Some(loading) = loading else { return };
+    let Some(art) = &loading.art else { return };
+    let handles = art.models.iter().map(|(n, h)| (*n, h.id().untyped()));
+    let handles = handles.chain(art.sounds.iter().map(|(n, h)| (*n, h.id().untyped())));
+    let handles: Vec<_> = handles.chain(art.ground.iter().map(|h| (GROUND, h.id().untyped()))).collect();
+    let state = |id: UntypedAssetId| server.recursive_dependency_load_state(id);
+    if handles.iter().any(|&(_, id)| !matches!(state(id), RecursiveDependencyLoadState::Loaded | RecursiveDependencyLoadState::Failed(_))) {
+        return;
+    }
+    for &(name, id) in &handles {
+        if matches!(state(id), RecursiveDependencyLoadState::Failed(_)) {
+            warn!("asset {name} failed to load; using a placeholder");
+        }
+    }
+    let mut lib = models.library(art);
+    lib.sounds.retain(|_, h| server.load_state(h.id()).is_loaded());
+    if lib.ground.as_ref().is_some_and(|h| !server.load_state(h.id()).is_loaded()) {
+        lib.ground = None;
+    }
+
+    let script = setup.script.as_ref();
+    let mode = setup.mode.clone().or_else(|| script.map(|s| s.mode.clone())).unwrap_or_else(|| "Practice".into());
+    let seed = setup.seed.or_else(|| script.map(|s| s.seed)).unwrap_or(0);
+    let world = match SimWorld::new(&art.data, &mode, seed) {
+        Ok(w) => w,
+        Err(e) => {
+            commands.remove_resource::<Loading>();
+            return fail(&e.to_string(), &mut text, &mut exit);
+        }
+    };
+    fixed.set_timestep_seconds(f64::from(world.cfg.dt));
+    let sim = Sim::new(world, script.map(|s| s.steps.clone()));
+    if let Some(a) = sim.world.avatar(sim.me) {
+        *look = Look { yaw: a.yaw, pitch: a.pitch };
+    }
+    info!("match: mode {mode}, seed {seed}");
+    commands.insert_resource(Keymap::from_actions(&art.data.input_actions));
+    commands.insert_resource(lib);
+    commands.insert_resource(sim);
+    commands.remove_resource::<Loading>();
+    for e in &screen {
+        commands.entity(e).despawn();
+    }
+}
+
+pub struct BootPlugin;
+
+impl Plugin for BootPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_asset::<TextFile>()
+            .init_asset_loader::<TextLoader>()
+            .add_systems(Startup, start)
+            .add_systems(Update, (texts_then_art, finish).chain());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn manifest_rows_keep_name_and_path() {
+        let m = manifest(r#"[(name: "audio/shot_ar", path: "audio/Rifle_SingleShot.ogg", source: "x", kind: Audio, note: "n")]"#).unwrap();
+        assert_eq!(m["audio/shot_ar"], "audio/Rifle_SingleShot.ogg");
+    }
+
+    #[test]
+    fn classic_kit_has_models() {
+        let data = crate::sim::tests::data();
+        let kit = SimWorld::new(&data, "Practice", 0).unwrap().cfg.kit;
+        let models: Vec<_> = kit.iter().map(weapon_model).collect();
+        assert_eq!(models, ["weapons/pickaxe", "weapons/shotgun", "weapons/assault_rifle", "weapons/sniper"].map(Some));
+    }
+
+    #[test]
+    fn assets_flag_wins_and_is_absolute() {
+        let (assets, data) = roots(Some(Path::new("some/dir")));
+        assert!(Path::new(&assets).is_absolute() && Path::new(&assets).ends_with("some/dir"));
+        assert!(Path::new(&data).join("modes.ron").is_file(), "{data}");
+    }
+}
