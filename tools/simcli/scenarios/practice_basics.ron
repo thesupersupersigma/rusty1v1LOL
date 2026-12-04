@@ -1,0 +1,18 @@
+// Walk and jump on the Practice ground (docs/map/player.md §3.2): spawn drop from y 5, run east
+// 1 s at 6 m/s (AR in hand; the pickaxe adds +25 %), jump (5.5 m/s for 0.2 s), crouch-walk 1 s
+// at 4.5 m/s, then run with the pickaxe out.
+(
+  name: "practice basics: walk + jump",
+  mode: "Practice",
+  seed: 1,
+  steps: [
+    (ticks: 30, note: Some("spawn drop, AR out"), yaw: Some(-90.0), input: (slot: Some(2))),
+    (ticks: 20, note: Some("run east 1 s"), input: (move_y: 1.0)),
+    (ticks: 20, note: Some("jump while running"), input: (move_y: 1.0, jump: true)),
+    (ticks: 2, note: Some("crouch"), input: (crouch: true)),
+    (ticks: 20, note: Some("crouch-walk east 1 s"), input: (move_y: 1.0)),
+    (ticks: 1, note: Some("stand up (jump while crouched only stands)"), input: (jump: true)),
+    (ticks: 10, note: Some("pickaxe out"), input: (slot: Some(0))),
+    (ticks: 20, note: Some("run east 1 s with the pickaxe"), input: (move_y: 1.0)),
+  ],
+)

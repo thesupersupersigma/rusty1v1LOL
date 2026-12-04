@@ -1,0 +1,18 @@
+// Build a 1x1 box (4 walls on the edges of the player's cell, building.md §4), walk into a wall,
+// edit it into a door (mask 493 = CenterDoor) and walk out through it.
+(
+  name: "1x1 box",
+  mode: "Practice",
+  seed: 2,
+  steps: [
+    (ticks: 30, note: Some("spawn drop at (40, 5, -50), AR out"), yaw: Some(-90.0), input: (slot: Some(2))),
+    (ticks: 1, note: Some("wall east"), yaw: Some(-90.0), pitch: Some(0.0), input: (build: Some(Wall), place: true)),
+    (ticks: 1, note: Some("wall north (-Z)"), yaw: Some(0.0), input: (place: true)),
+    (ticks: 1, note: Some("wall west"), yaw: Some(90.0), input: (place: true)),
+    (ticks: 1, note: Some("wall south (+Z)"), yaw: Some(180.0), input: (place: true)),
+    (ticks: 1, note: Some("east again: occupied"), yaw: Some(-90.0), input: (place: true)),
+    (ticks: 20, note: Some("back to the AR, walk east into the wall"), input: (slot: Some(2), move_y: 1.0)),
+    (ticks: 1, note: Some("edit the east wall into a center door"), input: (edit: Some(493))),
+    (ticks: 20, note: Some("walk out through the door"), input: (move_y: 1.0)),
+  ],
+)

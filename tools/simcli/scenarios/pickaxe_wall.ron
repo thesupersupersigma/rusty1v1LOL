@@ -1,0 +1,12 @@
+// Pickaxe a wall to 0 HP: piece health 150, Default Pickaxe 75 to buildings (building.md §3.2),
+// 100 RPM = 0.6 s between swings, first swing after the 0.35 s equip delay.
+(
+  name: "pickaxe a wall",
+  mode: "Practice",
+  seed: 3,
+  steps: [
+    (ticks: 30, note: Some("spawn drop"), yaw: Some(-90.0), pitch: Some(0.0)),
+    (ticks: 1, note: Some("wall east"), input: (build: Some(Wall), place: true)),
+    (ticks: 40, note: Some("pickaxe out, swing at the wall"), look_at: Some((42.5, 1.5, -50.0)), input: (slot: Some(0), fire: true)),
+  ],
+)

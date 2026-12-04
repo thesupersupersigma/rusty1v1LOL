@@ -1,0 +1,24 @@
+// Every classic-kit weapon against the Practice dummies (maps/practice.ron, borrowed from
+// AimTrainer: 100 HP + 100 armor, respawn after 5 s). The player stands at (63, y, -50), 4.7 m
+// from dummy #0 and 5.8 m from #3/#4. Damage numbers: docs/map/combat.md §3.1, §8.
+(
+  name: "shoot the dummies with each weapon",
+  mode: "Practice",
+  seed: 4,
+  steps: [
+    (ticks: 20, note: Some("teleport next to the dummies"), teleport: Some((63.0, 0.5, -50.0)), yaw: Some(-90.0)),
+    (ticks: 10, note: Some("AR (30 dmg, x2 head, 0.18 s)"), input: (slot: Some(2))),
+    (ticks: 25, note: Some("AR: body shots at #0 (7 to kill)"), look_at: Some((67.68, 0.66, -50.0)), input: (fire: true)),
+    (ticks: 15, note: Some("AR: headshots at #3 (4 to kill)"), look_at: Some((60.0, 1.40, -55.0)), input: (fire: true, aim: true)),
+    (ticks: 10, note: Some("Shotgun (10 x 10, x2 head, 1.3 s)"), input: (slot: Some(1))),
+    (ticks: 30, note: Some("Shotgun: body at #4"), look_at: Some((60.0, 0.66, -45.0)), input: (fire: true)),
+    (ticks: 10, note: Some("Sniper (125, x2 head, reload 3 s)"), input: (slot: Some(3))),
+    (ticks: 1, note: Some("Sniper: aimed headshot at #1"), look_at: Some((67.68, 1.40, -55.0)), input: (fire: true, aim: true)),
+    (ticks: 62, note: Some("reload"), input: (aim: true)),
+    (ticks: 1, note: Some("Sniper: aimed body shot at #2"), look_at: Some((67.68, 0.66, -45.0)), input: (fire: true, aim: true)),
+    (ticks: 62, note: Some("reload"), input: (aim: true)),
+    (ticks: 1, note: Some("Sniper: second body shot at #2"), input: (fire: true, aim: true)),
+    (ticks: 5, note: Some("walk up to #0 (respawned at 5 s) with the pickaxe"), teleport: Some((66.0, 0.5, -50.0)), input: (slot: Some(0))),
+    (ticks: 120, note: Some("Pickaxe (20 = 10 % of 200, 0.6 s): #0"), look_at: Some((67.68, 0.66, -50.0)), input: (fire: true)),
+  ],
+)

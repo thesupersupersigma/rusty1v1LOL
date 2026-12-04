@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/data", "crates/sim", "tools/datagen", "tools/assetcheck"]
+members = ["crates/data", "crates/sim", "tools/datagen", "tools/assetcheck", "tools/simcli"]
 
 [workspace.package]
 version = "0.2.1"
@@ -10,6 +10,7 @@ publish = false
 
 [workspace.dependencies]
 rusty1v1-data = { path = "crates/data" }
+rusty1v1-sim = { path = "crates/sim" }
 serde = { version = "1", features = ["derive"] }
 ron = "0.10"
 csv = "1"
