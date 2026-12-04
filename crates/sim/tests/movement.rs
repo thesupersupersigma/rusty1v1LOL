@@ -10,6 +10,8 @@ fn settled() -> (World, u32, PlayerInput) {
     let (mut w, p) = world_with_player("Practice", 3);
     let yaw = w.avatar(p).unwrap().yaw;
     let idle = PlayerInput { player: p, yaw, ..Default::default() };
+    // hold the AR (slot 2): no move-speed bonus; the pickaxe has +25 %
+    w.step(&[PlayerInput { slot: Some(2), ..idle }]);
     let ev = run(&mut w, idle, 40);
     assert!(ev.iter().any(|e| matches!(e, SimEvent::Landed { .. })));
     (w, p, idle)
@@ -34,6 +36,16 @@ fn run_speed_is_6_m_per_s() {
     run(&mut w, PlayerInput { move_y: 1.0, ..idle }, 20);
     let d = w.avatar(p).unwrap().pos - x0;
     assert!((d.x - 6.0).abs() < 1e-3 && d.z.abs() < 1e-3 && d.y.abs() < 1e-3, "{d}");
+}
+
+#[test]
+fn pickaxe_runs_25_percent_faster() {
+    // player.md §3.2: pickaxe BonusMoveSpeedMultiplier 0.25 -> channelSpeedMultiplier 1.25: 6 * 1.25
+    let (mut w, p, idle) = settled();
+    w.step(&[PlayerInput { slot: Some(0), ..idle }]);
+    let x0 = w.avatar(p).unwrap().pos;
+    run(&mut w, PlayerInput { move_y: 1.0, ..idle }, 20);
+    assert!((w.avatar(p).unwrap().pos.x - x0.x - 7.5).abs() < 1e-3);
 }
 
 #[test]

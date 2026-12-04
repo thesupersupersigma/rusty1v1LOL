@@ -11,6 +11,7 @@
 use glam::{Vec2, Vec3};
 
 use crate::collide::Obb;
+use crate::combat::WeaponState;
 use crate::event::SimEvent;
 use crate::input::PlayerInput;
 use crate::world::{ticks, Config, EntityId, Hasher};
@@ -44,6 +45,25 @@ pub struct Avatar {
     /// `channelSpeedMultiplier`: `1 + BonusMoveSpeedMultiplier` of the held weapon
     /// (`WeaponsController.cs:1378`, `PlayerController.PlayerSpeedMultiplier`).
     pub speed_mult: f32,
+
+    // Health (`PlayerHealth`, `player.md` §6.1).
+    pub health: i32,
+    pub armor: i32,
+    /// `_maxHealth` / `_maxArmor` (100/100; loadout armor bonuses are not used in Practice).
+    pub max_health: i32,
+    pub max_armor: i32,
+    pub alive: bool,
+    /// Ticks until a dead avatar respawns (`None`: it does not).
+    pub respawn_ticks: Option<u32>,
+    /// Ticks of spawn immunity left (`ImmunityTime`); hits are ignored meanwhile.
+    pub immune_ticks: u32,
+
+    // Weapons (`WeaponsController`).
+    pub weapons: Vec<WeaponState>,
+    /// Current hotbar slot (0 = pickaxe).
+    pub slot: u8,
+    /// Fire was held last tick (tap-to-fire weapons need a fresh press).
+    pub fire_held: bool,
 }
 
 impl Avatar {
@@ -61,7 +81,59 @@ impl Avatar {
             air_time: 0.0,
             fall_start_y: None,
             speed_mult: 1.0,
+            health: 0,
+            armor: 0,
+            max_health: 0,
+            max_armor: 0,
+            alive: true,
+            respawn_ticks: None,
+            immune_ticks: 0,
+            weapons: Vec::new(),
+            slot: 0,
+            fire_held: false,
         }
+    }
+
+    /// `ApplyHit` (`player.md` §6.1, `PlayerHealth.cs:453-578`): ignored while dead or immune;
+    /// armor absorbs first unless `pierce`, the rest comes off health; both clamp at 0.
+    /// Returns (health lost, armor lost), or `None` if the hit was ignored.
+    pub fn apply_hit(&mut self, damage: i32, pierce: bool) -> Option<(i32, i32)> {
+        if !self.alive || self.immune_ticks > 0 {
+            return None;
+        }
+        let one_hit = matches!(self.kind, AvatarKind::Dummy { die_in_one_hit: true, .. });
+        let damage = if one_hit { self.health + self.armor } else { damage };
+        let armor_lost = if pierce { 0 } else { damage.min(self.armor) };
+        let health_lost = (damage - armor_lost).min(self.health);
+        self.armor -= armor_lost;
+        self.health -= health_lost;
+        Some((health_lost, armor_lost))
+    }
+
+    /// `HealPlayer`: health up to max, overshoot into armor (`player.md` §6.1).
+    pub fn heal(&mut self, amount: i32) {
+        let room = self.max_health - self.health;
+        self.health += amount.min(room);
+        self.armor = (self.armor + (amount - room).max(0)).min(self.max_armor);
+    }
+
+    /// Eye/camera pivot: feet + `_initHeight` (crouched: minus the crouch drop), `player.md` §4.
+    pub fn eye(&self, cfg: &Config) -> Vec3 {
+        let a = &cfg.player.aim;
+        self.pos + Vec3::Y * (a.camera_height - if self.crouched { a.crouch_camera_drop } else { 0.0 })
+    }
+
+    /// Hit volumes in world space: head sphere (centre, radius) and body capsule (a, b, radius).
+    /// Body = the solid capsule (layer Player is in the shot mask); head = (inferred) sphere at the
+    /// top of the active capsule (`player.aim`, `docs/port/datapack.md`).
+    pub fn hitboxes(&self, cfg: &Config) -> ((Vec3, f32), (Vec3, Vec3, f32)) {
+        let (s, r) = body_spheres(cfg, self.crouched);
+        let scale = cfg.player.body.root_scale;
+        let aim = &cfg.player.aim;
+        let top = s[2].y + r;
+        let stand_top = body_spheres(cfg, false).0[2].y + r;
+        let head_y = aim.head_center_y * scale - (stand_top - top);
+        ((self.pos + Vec3::Y * head_y, aim.head_radius * scale), (self.pos + s[0], self.pos + s[2], r))
     }
 
     /// Unit look direction from yaw and pitch.
@@ -89,6 +161,16 @@ impl Avatar {
         h.f32(self.air_time);
         h.f32(self.fall_start_y.unwrap_or(f32::NAN));
         h.f32(self.speed_mult);
+        h.u64(self.health as u64);
+        h.u64(self.armor as u64);
+        h.bool(self.alive);
+        h.u64(self.respawn_ticks.map_or(u64::MAX, |t| t as u64));
+        h.u64(self.immune_ticks as u64);
+        h.u64(self.slot as u64);
+        h.bool(self.fire_held);
+        for w in &self.weapons {
+            w.hash_into(h);
+        }
     }
 }
 
