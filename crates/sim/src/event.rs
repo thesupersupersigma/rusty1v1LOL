@@ -1,0 +1,94 @@
+//! What a step reports: everything a client (HUD, effects, audio) or a server (replication) needs.
+//! Events are emitted in a fixed order inside a step, so equal inputs give equal event streams.
+use glam::Vec3;
+use rusty1v1_data::building::BuildingType;
+use serde::Serialize;
+
+use crate::world::{EntityId, PieceId};
+
+/// What a shot or swing hit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum Target {
+    Avatar(EntityId),
+    Piece(PieceId),
+    /// Map geometry (layer `Ground`).
+    World,
+}
+
+/// Why health or armor went down.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum DamageCause {
+    /// A weapon (hotbar slot of the attacker).
+    Weapon { slot: u8 },
+    /// Landing after a long drop (pierces armor, `docs/map/player.md` §3.4).
+    Fall,
+}
+
+/// Why a placement was refused (`docs/map/building.md` §4 validity rules).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum BuildReject {
+    /// `ModeInfo.BuildsDisabled`.
+    Disabled,
+    /// Fewer materials than the piece cost.
+    NoMaterials,
+    /// Slot farther than the piece's place range, or a wall behind the player.
+    OutOfRange,
+    /// Same type already in that slot (or the roof/ramp pair rule).
+    Occupied,
+    /// Within `sizeXY/3` of a `NonBuildable` volume.
+    NonBuildable,
+    /// Touches neither ground nor another piece.
+    Unsupported,
+}
+
+/// Why an edit was refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum EditReject {
+    /// Nothing editable under the crosshair within the edit range.
+    NoTarget,
+    /// Piece built by someone else.
+    NotOwner,
+    /// Mask not in the piece's edit table.
+    InvalidMask,
+}
+
+/// Why a piece went away.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum PieceEnd {
+    /// Health reached 0.
+    Destroyed,
+    /// Lost its connection to the ground (`building.md` §5.1 chain collapse).
+    Collapsed,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub enum SimEvent {
+    /// A player joined and appeared at `pos` (feet).
+    Spawned { player: EntityId, pos: Vec3 },
+    /// A dead player or dummy came back at `pos` with fresh health/armor.
+    Respawned { player: EntityId, pos: Vec3 },
+    Jumped { player: EntityId },
+    /// Touched ground again after falling `drop` metres from where it left the ground.
+    Landed { player: EntityId, drop: f32 },
+    CrouchChanged { player: EntityId, crouched: bool },
+    /// Spawn/respawn immunity is over.
+    ImmunityEnded { player: EntityId },
+    WeaponSwitched { player: EntityId, slot: u8 },
+    /// Trigger pulled: one event per shot (pellets are inside `Hit`s).
+    ShotFired { player: EntityId, slot: u8, origin: Vec3, dir: Vec3 },
+    /// One target hit by one shot (pellets on the same target combined, `CombatHelper.CombineHits`).
+    Hit { shooter: EntityId, slot: u8, target: Target, point: Vec3, distance: f32, shots: u32, headshots: u32, damage: i32 },
+    Damaged { victim: EntityId, attacker: Option<EntityId>, cause: DamageCause, health_lost: i32, armor_lost: i32, health: i32, armor: i32 },
+    Killed { victim: EntityId, killer: Option<EntityId>, cause: DamageCause, headshot: bool },
+    ReloadStarted { player: EntityId, slot: u8 },
+    /// Magazine refilled (gradual reloads: one event per shell).
+    Reloaded { player: EntityId, slot: u8, magazine: i32 },
+    /// Entered (`Some`) or left (`None`) the building state.
+    BuildModeChanged { player: EntityId, piece: Option<BuildingType> },
+    PieceBuilt { piece: PieceId, kind: BuildingType, pos: Vec3, yaw_deg: f32, creator: EntityId },
+    BuildRejected { player: EntityId, kind: BuildingType, reason: BuildReject },
+    PieceDamaged { piece: PieceId, attacker: EntityId, damage: i32, health: i32 },
+    PieceEdited { piece: PieceId, mask: u32, option: u8 },
+    EditRejected { player: EntityId, reason: EditReject },
+    PieceRemoved { piece: PieceId, why: PieceEnd },
+}
