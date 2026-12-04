@@ -1,13 +1,15 @@
 //! The world a step runs against: config from the data pack, avatars (players and dummies),
 //! the fixed-step loop and the state hash used by the determinism test.
 use glam::{Quat, Vec3};
+use rusty1v1_data::combat::WeaponDef;
 use rusty1v1_data::map::MapLayout;
 use rusty1v1_data::modes::ModeInfo;
 use rusty1v1_data::player::PlayerFile;
 use rusty1v1_data::DataPack;
 
-use crate::collide::Obb;
-use crate::event::SimEvent;
+use crate::collide::{self, Obb};
+use crate::combat::{self, WeaponState};
+use crate::event::{DamageCause, SimEvent, Target};
 use crate::input::PlayerInput;
 use crate::player::{self, Avatar, AvatarKind};
 use crate::rng::Rng;
@@ -23,6 +25,8 @@ pub enum SimError {
     UnknownMode(String),
     /// The map has no single spawn points.
     NoSpawn,
+    /// A starting weapon id is not in `weapons.ron`.
+    UnknownWeapon(String),
 }
 
 impl std::fmt::Display for SimError {
@@ -30,6 +34,7 @@ impl std::fmt::Display for SimError {
         match self {
             Self::UnknownMode(m) => write!(f, "mode {m:?} is not in modes.ron"),
             Self::NoSpawn => write!(f, "map has no single spawn points"),
+            Self::UnknownWeapon(id) => write!(f, "weapon {id:?} is not in weapons.ron"),
         }
     }
 }
@@ -48,6 +53,8 @@ pub struct Config {
     pub map: MapLayout,
     /// Static solid map colliders: the ground box and every non-trigger map box.
     pub static_solids: Vec<Obb>,
+    /// The starting weapons, one per hotbar slot (slot 0 = pickaxe).
+    pub kit: Vec<WeaponDef>,
 }
 
 /// Seconds to whole ticks (timers run on tick counts so they never drift).
@@ -63,6 +70,17 @@ pub struct World {
     pub avatars: Vec<Avatar>,
 }
 
+/// One accumulated hit of a shot on one target (pellets combined, first pellet's distance and
+/// point kept, `CombatHelper.CombineHits`).
+#[derive(Debug, Clone, Copy)]
+struct ShotHit {
+    target: Target,
+    point: Vec3,
+    distance: f32,
+    shots: u32,
+    headshots: u32,
+}
+
 impl World {
     /// A fresh match of `mode` on the Practice layout, with the map's dummies in place and no
     /// players yet ([`World::add_player`]).
@@ -71,6 +89,15 @@ impl World {
         if data.practice_map.spawns.single.is_empty() {
             return Err(SimError::NoSpawn);
         }
+        // Starting weapons (`WeaponsController.GetStartingWeapons`): the classic kit with
+        // `loadouts_enabled = false` (brainstorm.md §1.16), at most `MaxWeaponSlots`.
+        let kit = data
+            .modes
+            .starting_weapons(m)
+            .into_iter()
+            .take(m.max_weapon_slots.max(0) as usize)
+            .map(|id| data.weapons.by_id(id).cloned().ok_or_else(|| SimError::UnknownWeapon(id.to_owned())))
+            .collect::<Result<Vec<_>, _>>()?;
         let cfg = Config {
             dt: data.player.time.fixed_delta_time,
             player: data.player.clone(),
@@ -82,12 +109,14 @@ impl World {
                 .filter(|b| !b.is_trigger)
                 .map(|b| Obb::new(b.center, b.half_extents, b.rotation))
                 .collect(),
+            kit,
         };
         let mut w = Self { cfg, tick: 0, rng: Rng::new(seed), avatars: Vec::new() };
         for d in w.cfg.map.dummies.clone() {
             let kind = AvatarKind::Dummy { respawn_delay: d.respawn_delay, die_in_one_hit: d.die_in_one_hit };
             let id = w.avatars.len() as EntityId;
             w.avatars.push(Avatar::new(id, kind, d.position, 0.0));
+            w.reset_avatar(id, d.position, 0.0, false);
         }
         Ok(w)
     }
@@ -100,8 +129,37 @@ impl World {
         let id = self.avatars.len() as EntityId;
         let (pos, yaw) = (sp.position, yaw_of(sp.rotation));
         self.avatars.push(Avatar::new(id, AvatarKind::Human, pos, yaw));
+        self.reset_avatar(id, pos, yaw, false);
         events.push(SimEvent::Spawned { player: id, pos });
         id
+    }
+
+    /// Puts an avatar in its spawn state. Humans: `StartingHealth`/`StartingArmor` (respawn:
+    /// full health, `RespawnStartingArmor`) in percent of max, fresh weapons (a respawn is a new
+    /// `PolyPlayer`, `player.md` §6.2), `ImmunityTime`. Dummies: `StartingBotHealth`/`StartingBotArmor`,
+    /// no immunity (inferred).
+    fn reset_avatar(&mut self, id: EntityId, pos: Vec3, yaw: f32, respawn: bool) {
+        let (cfg, a) = (&self.cfg, &mut self.avatars[id as usize]);
+        let (m, h) = (&cfg.mode, &cfg.player.health);
+        *a = Avatar::new(id, a.kind, pos, yaw);
+        a.max_health = h.max_health;
+        a.max_armor = h.max_armor;
+        let (hp, ar) = match (a.kind, respawn) {
+            (AvatarKind::Human, false) => (m.starting_health, m.starting_armor),
+            (AvatarKind::Human, true) => (100, m.respawn_starting_armor),
+            (AvatarKind::Dummy { .. }, _) => (m.starting_bot_health, m.starting_bot_armor),
+        };
+        a.health = a.max_health * hp / 100;
+        a.armor = a.max_armor * ar / 100;
+        if a.kind == AvatarKind::Human {
+            a.immune_ticks = ticks(m.immunity_time, cfg.dt);
+            a.weapons = cfg
+                .kit
+                .iter()
+                .enumerate()
+                .map(|(i, d)| WeaponState::new(i, d, m.is_weapon_ammo_unlimited, m.starting_weapon_ammo_percentage))
+                .collect();
+        }
     }
 
     pub fn avatar(&self, id: EntityId) -> Option<&Avatar> {
@@ -110,6 +168,7 @@ impl World {
 
     /// Advances one fixed step (`cfg.dt`). `inputs` holds at most one command per player; a later
     /// duplicate replaces an earlier one, and inputs for dummies or unknown ids are ignored.
+    /// Avatars act in id order: look, hotbar, movement (+ fall damage), weapons.
     pub fn step(&mut self, inputs: &[PlayerInput]) -> Vec<SimEvent> {
         let mut events = Vec::new();
         let mut cmd: Vec<Option<PlayerInput>> = vec![None; self.avatars.len()];
@@ -121,17 +180,251 @@ impl World {
             }
         }
         for id in 0..self.avatars.len() {
-            let input = cmd[id].unwrap_or(PlayerInput { player: id as EntityId, ..self.idle_input(id) });
-            let solids = self.solids();
-            let a = &mut self.avatars[id];
-            a.yaw = input.yaw;
-            a.pitch = input.pitch;
-            if a.kind == AvatarKind::Human {
-                player::move_avatar(a, &input, &self.cfg, &solids, &mut events);
+            let eid = id as EntityId;
+            if !self.avatars[id].alive {
+                self.tick_respawn(eid, &mut events);
+                continue;
             }
+            let a = &mut self.avatars[id];
+            if a.immune_ticks > 0 {
+                a.immune_ticks -= 1;
+                if a.immune_ticks == 0 {
+                    events.push(SimEvent::ImmunityEnded { player: eid });
+                }
+            }
+            if a.kind != AvatarKind::Human {
+                continue;
+            }
+            let input = cmd[id].unwrap_or(PlayerInput { player: eid, ..self.idle_input(id) });
+            self.act(eid, &input, &mut events);
         }
         self.tick += 1;
         events
+    }
+
+    fn act(&mut self, id: EntityId, input: &PlayerInput, events: &mut Vec<SimEvent>) {
+        let solids = self.solids();
+        let (cfg, a) = (&self.cfg, &mut self.avatars[id as usize]);
+        a.yaw = input.yaw;
+        a.pitch = input.pitch;
+        if let Some(s) = input.slot {
+            if (s as usize) < a.weapons.len() && s != a.slot {
+                // Switching cancels a reload and waits the new weapon's `EquipDelay`.
+                a.weapons[a.slot as usize].reload_ticks = None;
+                a.slot = s;
+                a.weapons[s as usize].cooldown = cfg.kit[a.weapons[s as usize].def].equip_delay;
+                events.push(SimEvent::WeaponSwitched { player: id, slot: s });
+            }
+        }
+        a.speed_mult = 1.0 + a.weapons.get(a.slot as usize).map_or(0.0, |w| cfg.kit[w.def].bonus_move_speed_multiplier);
+        if let Some(drop) = player::move_avatar(a, input, cfg, &solids, events) {
+            self.fall_damage(id, drop, events);
+        }
+        if self.avatars[id as usize].alive {
+            self.weapons(id, input, events);
+        }
+    }
+
+    /// `HandleFallDamage` (`player.md` §3.4): only in `IsFallDamageEnabled` modes; with
+    /// `x = drop - _fallDamageDistance >= 0`, damage = `(int)(curve(x / (death - damage)) * _maxHealth)`,
+    /// piercing armor.
+    fn fall_damage(&mut self, id: EntityId, drop: f32, events: &mut Vec<SimEvent>) {
+        let f = &self.cfg.player.fall_damage;
+        let x = drop - f.damage_distance;
+        if !self.cfg.mode.is_fall_damage_enabled || x < 0.0 {
+            return;
+        }
+        let dmg = (f.curve.evaluate(x / (f.death_distance - f.damage_distance)) * self.cfg.player.health.max_health as f32) as i32;
+        self.damage(id, None, DamageCause::Fall, dmg, true, false, events);
+    }
+
+    /// Reload progress, fire-rate cooldown, trigger, reload key (`WeaponModel`, `combat.md` §2, §3.2).
+    fn weapons(&mut self, id: EntityId, input: &PlayerInput, events: &mut Vec<SimEvent>) {
+        let dt = self.cfg.dt;
+        let unlimited = self.cfg.mode.is_weapon_ammo_unlimited;
+        let a = &mut self.avatars[id as usize];
+        let pressed_edge = input.fire && !a.fire_held;
+        a.fire_held = input.fire;
+        let slot = a.slot;
+        let Some(w) = a.weapons.get_mut(slot as usize) else { return };
+        let def = &self.cfg.kit[w.def];
+        let lv = combat::level(def);
+        let ammo = &lv.ammo;
+        let melee = combat::is_melee(def);
+
+        if let Some(t) = w.reload_ticks {
+            if t > 1 {
+                w.reload_ticks = Some(t - 1);
+            } else {
+                // `PerformReload`: gradual weapons add `BulletsPerReload` per cycle.
+                let want = if ammo.is_reload_gradual { ammo.bullets_per_reload } else { ammo.magazine_size - w.magazine };
+                let add = if unlimited { want } else { want.min(w.reserve) };
+                w.magazine = (w.magazine + add).min(ammo.magazine_size);
+                if !unlimited {
+                    w.reserve -= add;
+                }
+                w.reload_ticks = (ammo.is_reload_gradual && w.magazine < ammo.magazine_size && (unlimited || w.reserve > 0))
+                    .then(|| combat::reload_ticks(def, dt));
+                events.push(SimEvent::Reloaded { player: id, slot, magazine: w.magazine });
+            }
+        }
+
+        let pressed = input.fire && (def.can_hold_to_fire || pressed_edge);
+        let loaded = !def.uses_ammo || w.magazine >= ammo.ammo_per_shot;
+        let reload_blocks = w.reload_ticks.is_some() && !(ammo.is_reload_gradual && w.magazine > 0);
+        let can_reload = |w: &WeaponState| !melee && def.uses_ammo && w.reload_ticks.is_none() && w.magazine < ammo.magazine_size && (unlimited || w.reserve > 0);
+        // 1e-4 s: f32 accumulation slack (60 / 46.153847 RPM is 1.3000001 s, not 1.3).
+        let fire = pressed && w.cooldown <= 1e-4 && loaded && !reload_blocks;
+        if fire {
+            w.reload_ticks = None; // firing cancels a gradual reload
+            if def.uses_ammo {
+                w.magazine -= ammo.ammo_per_shot;
+            }
+            w.cooldown += combat::fire_interval(def);
+        } else if w.cooldown < 0.0 {
+            w.cooldown = 0.0;
+        }
+        // Time passes after the decision: a shot at tick t allows the next one at the first tick
+        // where t + k*dt >= interval, and only a positive cooldown can carry a remainder.
+        if w.cooldown > 0.0 {
+            w.cooldown -= dt;
+        }
+        // Empty magazine (after a shot or on a trigger pull) or the reload key starts a reload
+        // ((inferred) auto-reload when empty).
+        let start = (input.reload || (def.uses_ammo && w.magazine < ammo.ammo_per_shot && (fire || pressed))) && can_reload(w);
+        if start {
+            w.reload_ticks = Some(combat::reload_ticks(def, dt));
+            events.push(SimEvent::ReloadStarted { player: id, slot });
+        }
+        if fire {
+            self.fire(id, slot, input.aim, events);
+        }
+    }
+
+    /// One trigger pull: `RoundsPerShot` rays from the eye along the look direction plus spread,
+    /// each hitting the nearest avatar hitbox or solid; pellets on the same target combine.
+    /// Melee swings are one ray of the weapon's `range` (shortcut: the original box-casts
+    /// `_hitBoxCastExtends` from the hand on an animation event, `combat.md` §3.1).
+    fn fire(&mut self, id: EntityId, slot: u8, aiming: bool, events: &mut Vec<SimEvent>) {
+        let a = &self.avatars[id as usize];
+        let def_i = a.weapons[slot as usize].def;
+        let (origin, look) = (a.eye(&self.cfg), a.look_dir());
+        let def = &self.cfg.kit[def_i];
+        let pellets = if combat::is_melee(def) { 1 } else { def.rounds_per_shot.max(1) as u32 };
+        events.push(SimEvent::ShotFired { player: id, slot, origin, dir: look });
+        let mut hits: Vec<ShotHit> = Vec::new();
+        for _ in 0..pellets {
+            let off = if combat::is_melee(def) { Vec3::ZERO } else { combat::spread_offset(def, aiming, &mut self.rng) };
+            let dir = (look + off).normalize();
+            let Some((target, t, head)) = self.cast(id, origin, dir, def.range) else { continue };
+            match hits.iter_mut().find(|h| h.target == target) {
+                Some(h) => {
+                    h.shots += 1;
+                    h.headshots += head as u32;
+                }
+                None => hits.push(ShotHit { target, point: origin + dir * t, distance: t, shots: 1, headshots: head as u32 }),
+            }
+        }
+        for h in hits {
+            let def = &self.cfg.kit[def_i];
+            let mult = combat::distance_multiplier(def, h.distance);
+            let damage = match h.target {
+                Target::Avatar(v) => {
+                    let a = &self.avatars[id as usize];
+                    let base = combat::player_base_damage(def, a.max_health, a.max_armor);
+                    let lv = combat::level(def);
+                    let heads = if lv.damage.can_headshot { h.headshots } else { 0 };
+                    let d = combat::hit_damage(base, h.shots, heads, lv.damage.headshot_multiplier, mult);
+                    events.push(hit_event(id, slot, &h, d));
+                    self.damage(v, Some(id), DamageCause::Weapon { slot }, d, false, heads > 0, events);
+                    continue;
+                }
+                Target::Piece(_) => combat::building_damage(def, h.shots, mult),
+                Target::World => 0,
+            };
+            events.push(hit_event(id, slot, &h, damage));
+        }
+    }
+
+    /// Nearest thing a ray hits: (target, distance, headshot). The shooter's own hitboxes are
+    /// skipped (`HitscanWeaponModel.ShouldIgnoreHit`); a ray starting inside a solid ignores it.
+    fn cast(&self, shooter: EntityId, o: Vec3, d: Vec3, range: f32) -> Option<(Target, f32, bool)> {
+        let mut best: Option<(Target, f32, bool)> = None;
+        let mut take = |t: f32, target: Target, head: bool| {
+            if best.is_none_or(|b| t < b.1 || (t == b.1 && head)) {
+                best = Some((target, t, head));
+            }
+        };
+        for v in &self.avatars {
+            if v.id == shooter || !v.alive {
+                continue;
+            }
+            let ((hc, hr), (ba, bb, br)) = v.hitboxes(&self.cfg);
+            if let Some(t) = collide::ray_sphere(o, d, hc, hr, range) {
+                take(t, Target::Avatar(v.id), true);
+            }
+            if let Some(t) = collide::ray_capsule(o, d, ba, bb, br, range) {
+                take(t, Target::Avatar(v.id), false);
+            }
+        }
+        for b in &self.cfg.static_solids {
+            if let Some(t) = b.ray(o, d, range) {
+                take(t, Target::World, false);
+            }
+        }
+        best
+    }
+
+    /// Applies damage to an avatar, emitting `Damaged` and possibly `Killed`.
+    #[allow(clippy::too_many_arguments)]
+    fn damage(&mut self, victim: EntityId, attacker: Option<EntityId>, cause: DamageCause, dmg: i32, pierce: bool, headshot: bool, events: &mut Vec<SimEvent>) {
+        let a = &mut self.avatars[victim as usize];
+        let Some((health_lost, armor_lost)) = a.apply_hit(dmg, pierce) else { return };
+        events.push(SimEvent::Damaged { victim, attacker, cause, health_lost, armor_lost, health: a.health, armor: a.armor });
+        if a.health > 0 {
+            return;
+        }
+        // Death (`player.md` §6.2): respawn after `max(RespawnDelay, 2 s)` in `RespawnOnDeath`
+        // modes; dummies after their own `_shouldRespawn` delay (`modes.md` §8.2).
+        a.alive = false;
+        a.vel = Vec3::ZERO;
+        let (m, dt) = (&self.cfg.mode, self.cfg.dt);
+        a.respawn_ticks = match a.kind {
+            AvatarKind::Human => m.respawn_on_death.then(|| ticks((m.respawn_delay as f32).max(self.cfg.min_respawn_time), dt)),
+            AvatarKind::Dummy { respawn_delay, .. } => respawn_delay.map(|s| ticks(s, dt)),
+        };
+        events.push(SimEvent::Killed { victim, killer: attacker, cause, headshot });
+        // `Siphon`: the killer heals (`player.md` §6.1; 0 in Practice).
+        if let Some(k) = attacker.filter(|&k| k != victim) {
+            let siphon = self.cfg.mode.siphon;
+            let k = &mut self.avatars[k as usize];
+            if siphon > 0 && k.alive {
+                k.heal(siphon);
+            }
+        }
+    }
+
+    fn tick_respawn(&mut self, id: EntityId, events: &mut Vec<SimEvent>) {
+        let a = &mut self.avatars[id as usize];
+        let Some(t) = a.respawn_ticks else { return };
+        if t > 1 {
+            a.respawn_ticks = Some(t - 1);
+            return;
+        }
+        let (pos, yaw) = match a.kind {
+            // Respawn point: random single spawn (`GetPlayerSpawnPoint` "random otherwise").
+            AvatarKind::Human => {
+                let pts = &self.cfg.map.spawns.single;
+                let sp = &pts[self.rng.index(pts.len())];
+                (sp.position, yaw_of(sp.rotation))
+            }
+            AvatarKind::Dummy { .. } => {
+                let d = self.cfg.map.dummies.get(id as usize).map_or(a.pos, |d| d.position);
+                (d, a.yaw)
+            }
+        };
+        self.reset_avatar(id, pos, yaw, true);
+        events.push(SimEvent::Respawned { player: id, pos });
     }
 
     /// Everything a body collides with this tick.
@@ -156,6 +449,10 @@ impl World {
         }
         h.0
     }
+}
+
+fn hit_event(shooter: EntityId, slot: u8, h: &ShotHit, damage: i32) -> SimEvent {
+    SimEvent::Hit { shooter, slot, target: h.target, point: h.point, distance: h.distance, shots: h.shots, headshots: h.headshots, damage }
 }
 
 /// Yaw (Bevy convention, see [`PlayerInput::yaw`]) of a rotation's forward (-Z).
