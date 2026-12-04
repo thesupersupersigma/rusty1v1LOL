@@ -291,8 +291,7 @@ pub fn move_avatar(a: &mut Avatar, input: &PlayerInput, cfg: &Config, solids: &[
     let keep = if fast { m.ground_max_distance } else { m.ground_min_distance };
     // A grounded body pushed up a ramp keeps an upward residual velocity; it stays grounded.
     a.grounded = match gap {
-        Some(g) if g <= m.fall_stop_distance && (a.vel.y <= 0.0 || was_grounded) => true,
-        Some(g) if was_grounded && g < keep => {
+        Some(g) if (g <= m.fall_stop_distance && (a.vel.y <= 0.0 || was_grounded)) || (was_grounded && g < keep) => {
             a.pos.y -= g;
             true
         }
@@ -302,7 +301,8 @@ pub fn move_avatar(a: &mut Avatar, input: &PlayerInput, cfg: &Config, solids: &[
         a.vel.y = 0.0;
     }
 
-    if was_grounded && !a.grounded {
+    // `HandleFalling` records Y on the first airborne step (also after a spawn in mid-air).
+    if !a.grounded && (was_grounded || a.fall_start_y.is_none()) {
         a.fall_start_y = Some(start_y);
     }
     if !was_grounded && a.grounded {

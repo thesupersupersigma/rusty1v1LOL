@@ -374,6 +374,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "simcli"
+version = "0.2.1"
+dependencies = [
+ "glam",
+ "ron",
+ "rusty1v1-data",
+ "rusty1v1-sim",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "simd-adler32"
 version = "0.3.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"

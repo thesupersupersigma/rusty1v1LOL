@@ -1,0 +1,21 @@
+// Ramp rush 4 storeys in `Arena` (fall damage on, docs/map/modes.md), then run off the top end.
+// Each ramp is placed from near the top of the previous one (the 35 deg virtual plane,
+// building.md §4); the drop from ~14 m exceeds the free 12.6 m, so the landing costs
+// (int)(curve((drop - 12.6) / 9.9) * 100) HP, piercing armor (player.md §3.4).
+(
+  name: "ramp rush and fall",
+  mode: "Arena",
+  seed: 6,
+  steps: [
+    (ticks: 1, note: Some("AR out (Arena spawn immunity 2 s)"), yaw: Some(-90.0), pitch: Some(0.0), input: (slot: Some(2))),
+    (ticks: 44, note: Some("spawn drop and wait out immunity")),
+    (ticks: 1, note: Some("ramp 1 at (45, 1.75)"), input: (build: Some(Ramp), place: true)),
+    (ticks: 22, note: Some("walk up"), input: (move_y: 1.0)),
+    (ticks: 1, note: Some("ramp 2"), input: (move_y: 1.0, place: true)),
+    (ticks: 24, input: (move_y: 1.0)),
+    (ticks: 1, note: Some("ramp 3"), input: (move_y: 1.0, place: true)),
+    (ticks: 24, input: (move_y: 1.0)),
+    (ticks: 1, note: Some("ramp 4"), input: (move_y: 1.0, place: true)),
+    (ticks: 60, note: Some("run up and off the top"), input: (move_y: 1.0)),
+  ],
+)
