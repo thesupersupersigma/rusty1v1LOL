@@ -17,13 +17,14 @@ game; the first playable target is the offline Practice mode. Task 01's map of t
 | `crates/sim` (`rusty1v1-sim`) | Engine-free, authoritative game rules |
 | `crates/client` (`rusty1v1-client`) | Bevy client: playable Practice on Linux, Web and Windows |
 | `tools/build-*.sh`, `tools/serve-web.sh` | Client builds into `dist/` and a LAN web server |
+| `tools/package.sh`, `.github/workflows/` | Release packages (never any assets) and GitHub Actions |
 | `tools/simcli` | Headless scenario runner |
 | `tools/datagen` | Regenerates `data/original/*.ron` from `ignored/re/` |
 | `tools/assetcheck` | Validates `ignored/assets/` against its manifest |
 | `tools/scripts/` | Python helpers (Task 01 extraction, curve test samples) |
 | `data/original/` | Generated game data (RON, numbers only) |
 | `docs/map/` | How the original game works (Task 01) |
-| `docs/port/` | Port notes: [client](docs/port/client.md) (how to play), [sim](docs/port/sim.md), [datapack](docs/port/datapack.md), [coordinates](docs/port/coordinates.md), [assets](docs/port/assets.md) |
+| `docs/port/` | Port notes: [client](docs/port/client.md) (how to play), [sim](docs/port/sim.md), [CI](docs/port/ci.md), [datapack](docs/port/datapack.md), [coordinates](docs/port/coordinates.md), [assets](docs/port/assets.md) |
 | `ignored/` | Gitignored: RE tables, rips, selected assets (`ignored/assets/`) |
 
 ## Commands
@@ -36,3 +37,10 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo run -p assetcheck            # check ignored/assets; add --allow-missing on a clean clone
 cargo run -p rusty1v1-client --release   # play (needs ignored/assets and a display)
 ```
+
+## Builds
+
+Pushing a `vX.Y.Z` tag makes GitHub Actions build Linux (x86_64, arm64), Windows (x86_64, arm64),
+macOS (universal) and browser packages and publish them as a release on this private repository. They
+contain no assets from the original game. One target locally: `tools/package.sh <target>`. Details,
+costs and how to add assets to a download: [docs/port/ci.md](docs/port/ci.md).

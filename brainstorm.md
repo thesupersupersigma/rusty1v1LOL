@@ -19,11 +19,12 @@ A plan, not set in stone. Task numbers ahead are rough; each phase may take more
 tasks than listed. Versions: `v0.N.0` = after task N, side quests and fixes take the
 patch number (`v0.2.1`, `v0.5.2`...), `v1.0.0` = the revival is fully done (see 1.11).
 
-**Where we are (2026-12-04):** Tasks 01–04 done on tsss-server (1.19), latest tag
-**v0.4.0**: Practice is playable in the Bevy client (`docs/port/client.md`), with basic
+**Where we are (2026-12-04):** Tasks 01–04.1 done on tsss-server (1.19), latest tag
+**v0.4.1**: Practice is playable in the Bevy client (`docs/port/client.md`), with basic
 weapons, building and edit mode already in. Linux is smoke-tested headless; the Web and
-Windows builds (1.20) wait for Super's play test. Next task: **04.1**, GitHub Actions
-release builds.
+Windows builds (1.20) wait for Super's play test. GitHub Actions builds every platform on
+a version tag (`docs/port/ci.md`); its first real run is the push of v0.4.1. Next task:
+**05**, the feel pass (1.21).
 
 ### Phase 1: first playable — Practice, offline (Tasks 01–06)
 | Task | What you get | State |
@@ -33,7 +34,7 @@ release builds.
 | 02.1 | This doc replaces CLAUDE.md, semver tags, LF line endings | ✅ v0.2.1 |
 | 03 | `rusty1v1-sim` core: movement, health/armor, fall damage, respawn, hitscan, building lattice; `simcli` | ✅ v0.3.0 |
 | 04 | Bevy client shell: Practice arena, controller, third-person camera, input, capsule player | ✅ v0.4.0 |
-| 04.1 | GitHub Actions release builds for every platform (patch release v0.4.1) | |
+| 04.1 | GitHub Actions release builds for every platform (patch release v0.4.1) | ✅ v0.4.1 |
 | 05 | **Feel pass:** camera collision, shots from the camera, doors + real edit/roof/ramp collision, aim zoom, recoil, map bounds (1.21) | |
 | 06 | **Real character:** headless Unity bake → GLB with skeleton + clips; real character model and animations in the client (1.17) | |
 | ~~05~~ | Weapons in the client: hitscan, falloff, headshots, ammo/reload, pickaxe, dummies | → re-scoped 2026-12-04: Task 04 covered most of it; the rest is in the new 05 |
