@@ -30,7 +30,8 @@ patch number (`v0.2.1`, `v0.5.2`...), `v1.0.0` = the revival is fully done (see 
 | 02 | Cargo workspace, RON data pack, Practice map, assets copied to `ignored/assets/` | ✅ v0.2.0 |
 | 02.1 | This doc replaces CLAUDE.md, semver tags, LF line endings | ✅ v0.2.1 |
 | 03 | `rusty1v1-sim` core: movement, health/armor, fall damage, respawn, hitscan, building lattice; `simcli` | ✅ v0.3.0 |
-| 04 | Bevy client shell: Practice arena, controller, third-person camera, input, capsule player | |
+| 04 | Bevy client shell: Practice arena, controller, third-person camera, input, capsule player | in progress |
+| 04.1 | GitHub Actions release builds for every platform (patch release v0.4.1) | |
 | 05 | Weapons in the client: hitscan, falloff, headshots, ammo/reload, pickaxe, dummies | |
 | 06 | Building and edit mode in the client | |
 | 07 | Animation, models, HUD, audio | |
@@ -218,6 +219,18 @@ E5620, no AVX, no GPU, no display). Sim, server and data tasks run headless ther
 Bevy client needs a machine with a display and GPU: macOS on the MacBook works natively,
 Windows gets tested at the end. The Windows tool folders (`tools/AssetRipper_*`,
 `tools/ILSpy_*`) stay in `tools/`. No `target-cpu=native` or AVX-specific code.
+- Update (2026-12-04): the client is also built and smoke-tested on the server, under
+  Xvfb with a software GPU; see 1.20.
+
+### 1.20 Build targets — 2026-12-04
+**Decision: one codebase.**
+- Linux x86_64: built and smoke-tested on tsss-server under Xvfb with a software GPU.
+- Web (wasm + WebGL2): built on the server; the output is a static folder of
+  html/js/wasm/assets that Super hosts privately.
+- Windows x86_64: cross-compiled on the server with mingw.
+- macOS: built on the Intel MacBook; universal build via CI.
+- ARM (Linux arm64, macOS Apple Silicon, Windows arm64): via CI in Task 04.1.
+- The web build is never public: it ships the original game's assets.
 
 ---
 
@@ -229,7 +242,8 @@ Windows gets tested at the end. The Windows tool folders (`tools/AssetRipper_*`,
   AssetRipper project. A custom muscle-curve converter is possible but a big job of its own.)
 - **Starting loadout** → Decided 2026-11-12, moved to 1.16. (Was: `loadouts_enabled`,
   recommendation `false`: pickaxe + shotgun + AR + sniper instead of pickaxe + 9mm + SCAR.)
-- **Browser build** (wasm + WebGPU) for the Chromebook — Bevy makes it possible; later.
+- **Browser build** → Decided 2026-12-04, moved to 1.20 (WebGL2, so the Chromebook can run it).
+  (Was: wasm + WebGPU for the Chromebook; Bevy makes it possible; later.)
 - **Hosting** — game server on tsss-server; friends over Tailscale (Cloudflare Tunnel
   doesn't suit raw UDP game traffic).
 - **Backend contract** — keep JustPlay's `v4720_*` form-encoded API shape or design a
@@ -286,3 +300,5 @@ Windows gets tested at the end. The Windows tool folders (`tools/AssetRipper_*`,
   (`rusty1v1-sim` core) started there.
 - **2026-12-04**: Task 03 done (v0.3.0): authoritative, deterministic sim for Practice plus the
   `simcli` scenario runner; deliberate differences from Unity are in `docs/port/sim.md`.
+  Task 04 (Bevy client) started, with Linux, Web (WebGL2) and Windows builds made on the
+  server (1.20) and CI for every platform moved to Task 04.1.
