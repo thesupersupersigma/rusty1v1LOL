@@ -1,5 +1,6 @@
-//! A plain HUD: health and armour, ammo, the hotbar, the build pieces, a crosshair on the sim's
-//! aim line, FPS and tick, messages and the controls help.
+//! A plain HUD: health and armour, ammo, the hotbar, the build pieces, a crosshair in the screen
+//! centre (the sim's aim rays run along the camera's view axis), FPS and tick, messages and the
+//! controls help.
 use bevy::diagnostic::{DiagnosticsStore, FrameTimeDiagnosticsPlugin};
 use bevy::prelude::*;
 use bevy::text::FontSize;
@@ -7,8 +8,8 @@ use rusty1v1_sim::combat;
 
 use crate::edit::Editor;
 use crate::fx::{HitMarker, Toast};
-use crate::input::{Action, Grab, Keymap, Look, BUILD_ORDER};
-use crate::scene::{Alpha, Lockstep, MainCamera, SceneSet};
+use crate::input::{Action, Grab, Keymap, BUILD_ORDER};
+use crate::scene::{Lockstep, SceneSet};
 use crate::sim::Sim;
 
 #[derive(Component, Clone, Copy, PartialEq)]
@@ -214,6 +215,8 @@ fn setup(mut commands: Commands, sim: Res<Sim>, keymap: Res<Keymap>) {
             Crosshair,
             Node {
                 position_type: PositionType::Absolute,
+                left: percent(50),
+                top: percent(50),
                 width: px(0),
                 height: px(0),
                 ..default()
@@ -416,41 +419,6 @@ fn update(
     marker.left -= time.delta_secs();
 }
 
-/// The crosshair marks where the sim's ray goes. It starts at the camera pivot, 0.2 m left of the
-/// camera (`docs/port/sim.md` difference 4), so up close that is left of the screen centre.
-fn crosshair(
-    sim: Res<Sim>,
-    alpha: Res<Alpha>,
-    look: Res<Look>,
-    camera: Single<(&Camera, &Transform), With<MainCamera>>,
-    mut node: Single<&mut Node, With<Crosshair>>,
-) {
-    let Some(a) = sim.world.avatar(sim.me) else {
-        return;
-    };
-    let cfg = &sim.world.cfg;
-    let held = a
-        .weapons
-        .get(usize::from(a.slot))
-        .filter(|_| a.building.is_none());
-    let range = held.map_or(100.0, |w| cfg.kit[w.def].range.min(100.0));
-    let eye = a.eye(cfg);
-    // Distance from the sim, direction and position from this frame, so it does not trail the mouse.
-    let distance = sim
-        .world
-        .aim_point(sim.me, range)
-        .map_or(range, |p| p.distance(eye));
-    let target =
-        sim.feet(sim.me, alpha.0) + (eye - a.pos) + look.rotation() * Vec3::NEG_Z * distance;
-    if let Ok(p) = camera
-        .0
-        .world_to_viewport(&GlobalTransform::from(*camera.1), target)
-    {
-        node.left = px(p.x);
-        node.top = px(p.y);
-    }
-}
-
 fn toggle_help(keys: Res<ButtonInput<KeyCode>>, mut labels: Query<(&Label, &mut Visibility)>) {
     if keys.just_pressed(KeyCode::F1) {
         for (label, mut v) in &mut labels {
@@ -471,13 +439,6 @@ impl Plugin for HudPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(FrameTimeDiagnosticsPlugin::default())
             .add_systems(Update, setup.run_if(resource_added::<Sim>))
-            .add_systems(Update, (update, toggle_help).in_set(SceneSet::Draw))
-            // After the camera has moved this frame.
-            .add_systems(
-                PostUpdate,
-                crosshair.before(bevy::ui::UiSystems::Prepare).run_if(
-                    any_with_component::<Crosshair>.and_then(any_with_component::<MainCamera>),
-                ),
-            );
+            .add_systems(Update, (update, toggle_help).in_set(SceneSet::Draw));
     }
 }

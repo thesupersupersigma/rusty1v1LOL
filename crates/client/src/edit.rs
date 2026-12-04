@@ -48,11 +48,11 @@ fn next_pattern(def: &BuildPieceDef, mask: u32) -> u32 {
 }
 
 /// Nearest tile the ray enters.
-fn under_ray(tiles: &[Obb], eye: Vec3, dir: Vec3) -> Option<usize> {
+fn under_ray(tiles: &[Obb], origin: Vec3, dir: Vec3) -> Option<usize> {
     let hits = tiles
         .iter()
         .enumerate()
-        .filter_map(|(i, t)| Some((i, t.ray(eye, dir, 100.0)?)));
+        .filter_map(|(i, t)| Some((i, t.ray(origin, dir, 100.0)?)));
     hits.min_by(|a, b| a.1.total_cmp(&b.1)).map(|h| h.0)
 }
 
@@ -119,7 +119,10 @@ fn edit_mode(
         return;
     };
     let tiles = bld::tiles(&cfg.building.constants, def, piece);
-    edit.hovered = under_ray(&tiles, me.eye(cfg), look.rotation() * Vec3::NEG_Z);
+    // The sim's view ray (camera and all), with this frame's look.
+    let view = sim.camera(me.eye(cfg), look.yaw, look.pitch, 1.0);
+    let origin = view.on_axis(cfg.player.camera.build_ray_offset);
+    edit.hovered = under_ray(&tiles, origin, view.forward);
     let before = edit.mask;
     if pressed(Action::ResetEdit) {
         edit.mask = bld::full_mask(def);
