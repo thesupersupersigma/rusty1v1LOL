@@ -1,4 +1,4 @@
-# Shared by the tools/build-*.sh scripts. Source it; do not run it.
+# Shared by the tools/build-*.sh scripts and tools/package.sh. Source it; do not run it.
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 TARGET_DIR=${CARGO_TARGET_DIR:-$ROOT/target}
 cd "$ROOT"
@@ -12,14 +12,57 @@ need_target() {
   rustup target list --installed | grep -qx "$1" || die "rustup target $1 is missing: rustup target add $1"
 }
 
-# Puts assets/ and data/ into the dist folder $1. From the asset folder only what the client can use
-# is copied (meshes, textures, sounds named in manifest.ron): the skinned body, the animation clips
-# and the Unity YAML (130 MB) wait for Task 07.
+# Release build of the browser client into the existing folder $1: index.html and the wasm-bindgen
+# output. Installs the matching wasm-bindgen-cli into target/tools and runs wasm-opt if installed.
+build_web() {
+  local dest=$1 version bindgen
+  need_target wasm32-unknown-unknown
+
+  # wasm-bindgen's command line tool must be exactly the version of the library in Cargo.lock.
+  version=$(awk '$0 == "name = \"wasm-bindgen\"" { getline; gsub(/version = |"/, ""); print; exit }' Cargo.lock)
+  [ -n "$version" ] || die "wasm-bindgen is not in Cargo.lock"
+  bindgen=$TARGET_DIR/tools/bin/wasm-bindgen
+  if [ "$("$bindgen" --version 2>/dev/null || true)" != "wasm-bindgen $version" ]; then
+    cargo install wasm-bindgen-cli --version "=$version" --locked --force --root "$TARGET_DIR/tools"
+  fi
+
+  # Full stripping would also remove the wasm `target_features` section wasm-bindgen reads; it drops
+  # the names itself below.
+  CARGO_PROFILE_RELEASE_STRIP=debuginfo cargo build --release -p rusty1v1-client --target wasm32-unknown-unknown
+  rm -f "$dest/rusty1v1.js" "$dest/rusty1v1_bg.wasm"
+  "$bindgen" --target web --no-typescript --remove-name-section --remove-producers-section --out-dir "$dest" --out-name rusty1v1 \
+    "$TARGET_DIR/wasm32-unknown-unknown/release/rusty1v1.wasm"
+  if command -v wasm-opt >/dev/null; then
+    wasm-opt -O2 -o "$dest/rusty1v1_bg.opt.wasm" "$dest/rusty1v1_bg.wasm"
+    mv "$dest/rusty1v1_bg.opt.wasm" "$dest/rusty1v1_bg.wasm"
+  else
+    echo "wasm-opt is not installed; skipping size optimisation"
+  fi
+  cp crates/client/web/index.html "$dest/"
+}
+
+# Dies if the mingw-built exe $1 needs a mingw runtime DLL: it has to run on a clean Windows.
+check_mingw_exe() {
+  if x86_64-w64-mingw32-objdump -p "$1" | grep -iE 'DLL Name: lib(gcc|stdc\+\+|winpthread)'; then
+    die "$(basename "$1") depends on a mingw runtime DLL"
+  fi
+}
+
+# Puts the committed data pack into $1/data, where the client looks for it.
+copy_data() {
+  rm -rf "$1/data"
+  mkdir -p "$1/data"
+  cp -r "$ROOT/data/original/." "$1/data/"
+}
+
+# Puts assets/ and data/ into the dist folder $1. For local builds only: releases never carry assets.
+# From the asset folder only what the client can use is copied (meshes, textures, sounds named in
+# manifest.ron): the skinned body, the animation clips and the Unity YAML (130 MB) wait for Task 06.
 copy_payload() {
   local dest=$1 assets=$ROOT/ignored/assets path count=0
   [ -f "$assets/manifest.ron" ] || die "no $assets/manifest.ron (see docs/port/assets.md)"
-  rm -rf "$dest/assets" "$dest/data"
-  mkdir -p "$dest/assets" "$dest/data"
+  rm -rf "$dest/assets"
+  mkdir -p "$dest/assets"
   cp "$assets/manifest.ron" "$dest/assets/"
   while IFS= read -r path; do
     [ -f "$assets/$path" ] || die "manifest.ron names a missing file: $path"
@@ -29,6 +72,6 @@ copy_payload() {
   done < <(awk '/^ *path: "/ { p = $0; sub(/^ *path: "/, "", p); sub(/",?$/, "", p) }
                 /^ *kind: (Mesh|Texture|Audio),?$/ { print p }' "$assets/manifest.ron")
   [ "$count" -gt 0 ] || die "no assets found in manifest.ron"
-  cp -r "$ROOT/data/original/." "$dest/data/"
+  copy_data "$dest"
   echo "copied $count asset files and the data pack into ${dest#"$ROOT"/}"
 }

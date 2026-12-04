@@ -25,10 +25,7 @@ cargo build --release -p rusty1v1-client --target x86_64-pc-windows-gnu
 rm -rf dist/windows
 mkdir -p dist/windows
 cp "$TARGET_DIR/x86_64-pc-windows-gnu/release/rusty1v1.exe" dist/windows/
-# The exe has to run on a clean Windows: no mingw runtime DLL may be needed.
-if x86_64-w64-mingw32-objdump -p dist/windows/rusty1v1.exe | grep -iE 'DLL Name: lib(gcc|stdc\+\+|winpthread)'; then
-  die "rusty1v1.exe depends on a mingw runtime DLL"
-fi
+check_mingw_exe dist/windows/rusty1v1.exe
 copy_payload "$ROOT/dist/windows"
 zip_file=$ROOT/dist/rusty1v1-windows-x86_64.zip
 rm -f "$zip_file"

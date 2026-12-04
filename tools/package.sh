@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat <<'USAGE'
+usage: tools/package.sh <target> [--out <dir>] [--help]
+
+Release build of the client for one target, packed with the data pack and a README.txt into
+<dir>/rusty1v1-<version>-<target>.tar.gz or .zip (default dir: dist/release/). Never any assets.
+
+Targets: x86_64-unknown-linux-gnu, aarch64-unknown-linux-gnu, x86_64-pc-windows-msvc,
+aarch64-pc-windows-msvc, x86_64-pc-windows-gnu, universal-apple-darwin (macOS only),
+wasm32-unknown-unknown (web).
+USAGE
+}
+target="" out=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -h | --help) usage; exit 0 ;;
+    --out) [ $# -ge 2 ] || { usage >&2; exit 2; }; out=$2; shift 2 ;;
+    -*) usage >&2; exit 2 ;;
+    *) [ -z "$target" ] || { usage >&2; exit 2; }; target=$1; shift ;;
+  esac
+done
+case $target in
+  x86_64-unknown-linux-gnu | aarch64-unknown-linux-gnu) kind=linux ;;
+  x86_64-pc-windows-msvc | aarch64-pc-windows-msvc | x86_64-pc-windows-gnu) kind=windows ;;
+  universal-apple-darwin) kind=macos ;;
+  wasm32-unknown-unknown) kind=web ;;
+  *) usage >&2; exit 2 ;;
+esac
+case $out in "" | /*) ;; *) out=$PWD/$out ;; esac # dist-common.sh changes directory
+
+. "$(dirname "$0")/dist-common.sh"
+version=$(awk '/^\[/ { section = $0 } section == "[workspace.package]" && /^version *=/ { gsub(/^[^"]*"|"[^"]*$/, ""); print; exit }' Cargo.toml)
+[ -n "$version" ] || die "no [workspace.package] version in Cargo.toml"
+case $kind in
+  windows | web) command -v zip >/dev/null || command -v 7z >/dev/null || die "zip (or 7z) is missing" ;;
+  macos) command -v lipo >/dev/null || die "$target can only be built on macOS (no lipo)" ;;
+esac
+
+name=rusty1v1-$version-$target
+stage=$TARGET_DIR/package/$name
+rm -rf "$stage"
+mkdir -p "$stage"
+
+build() {
+  need_target "$1"
+  cargo build --release -p rusty1v1-client --target "$1"
+}
+case $kind in
+  linux)
+    build "$target"
+    cp "$TARGET_DIR/$target/release/rusty1v1" "$stage/"
+    run="./rusty1v1  (needs the ALSA, X11 and xkbcommon-x11 libraries and a graphics driver)"
+    ;;
+  windows)
+    case $target in
+      *-msvc) export RUSTFLAGS="${RUSTFLAGS:-} -C target-feature=+crt-static" ;; # no VC++ redistributable
+      *) command -v x86_64-w64-mingw32-gcc >/dev/null || die "mingw is missing: sudo apt install mingw-w64" ;;
+    esac
+    build "$target"
+    cp "$TARGET_DIR/$target/release/rusty1v1.exe" "$stage/"
+    [[ $target == *-msvc ]] || check_mingw_exe "$stage/rusty1v1.exe"
+    run="rusty1v1.exe  (unsigned, so SmartScreen may ask first)"
+    ;;
+  macos)
+    build x86_64-apple-darwin
+    build aarch64-apple-darwin
+    lipo -create -output "$stage/rusty1v1" \
+      "$TARGET_DIR/x86_64-apple-darwin/release/rusty1v1" "$TARGET_DIR/aarch64-apple-darwin/release/rusty1v1"
+    run="./rusty1v1  (unsigned: first run 'xattr -dr com.apple.quarantine .' in this folder)"
+    ;;
+  web)
+    build_web "$stage"
+    run="serve this folder with a web server that sends .wasm as application/wasm; open index.html through it"
+    ;;
+esac
+copy_data "$stage"
+
+if [ $kind = web ]; then
+  assets="copy your asset folder (the one with manifest.ron) next to index.html and name it assets/.
+This folder then holds the original game's art: keep it private."
+else
+  assets="start the game with --assets <dir> (the folder that holds manifest.ron),
+or put that folder next to the program and name it assets/."
+fi
+cat > "$stage/README.txt" <<README
+rusty1v1LOL $version ($target)
+
+In here: the game and its data tables (data/). The original game's art and sounds are NOT
+included; without them you get placeholder shapes and no sound.
+
+To supply the original assets:
+$assets
+
+Run: $run
+README
+
+# Releases carry no game assets: refuse to pack anything that is not on this list.
+extra=$(cd "$stage" && find . ! -type d ! -path './data/*.ron' ! -path ./data/README.md ! -path ./README.txt \
+  ! -path ./rusty1v1 ! -path ./rusty1v1.exe ! -path ./index.html ! -path ./rusty1v1.js ! -path ./rusty1v1_bg.wasm)
+[ -z "$extra" ] || die "unexpected files in the package: $extra"
+
+out=${out:-$ROOT/dist/release}
+mkdir -p "$out"
+cd "$TARGET_DIR/package"
+case $kind in
+  windows | web)
+    archive=$out/$name.zip
+    rm -f "$archive"
+    # Git Bash on the Windows runners has no zip, but 7-Zip is installed there.
+    if command -v zip >/dev/null; then zip -qr "$archive" "$name"; else 7z a -tzip -bso0 -bsp0 "$archive" "$name"; fi
+    ;;
+  *)
+    archive=$out/$name.tar.gz
+    COPYFILE_DISABLE=1 tar -czf "$archive" "$name"
+    ;;
+esac
+ls -l "$archive"
