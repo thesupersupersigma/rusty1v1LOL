@@ -1,15 +1,18 @@
 //! The world a step runs against: config from the data pack, avatars (players and dummies),
 //! the fixed-step loop and the state hash used by the determinism test.
 use glam::{Quat, Vec3};
+use rusty1v1_data::building::{BuildPieceDef, BuildingFile, BuildingType};
 use rusty1v1_data::combat::WeaponDef;
+use std::collections::BTreeMap;
 use rusty1v1_data::map::MapLayout;
 use rusty1v1_data::modes::ModeInfo;
 use rusty1v1_data::player::PlayerFile;
 use rusty1v1_data::DataPack;
 
+use crate::building::{self as bld, Piece};
 use crate::collide::{self, Obb};
 use crate::combat::{self, WeaponState};
-use crate::event::{DamageCause, SimEvent, Target};
+use crate::event::{BuildReject, DamageCause, EditReject, PieceEnd, SimEvent, Target};
 use crate::input::PlayerInput;
 use crate::player::{self, Avatar, AvatarKind};
 use crate::rng::Rng;
@@ -55,6 +58,13 @@ pub struct Config {
     pub static_solids: Vec<Obb>,
     /// The starting weapons, one per hotbar slot (slot 0 = pickaxe).
     pub kit: Vec<WeaponDef>,
+    pub building: BuildingFile,
+}
+
+impl Config {
+    pub fn piece(&self, kind: BuildingType) -> Option<&BuildPieceDef> {
+        self.building.pieces.iter().find(|p| p.building_type == kind)
+    }
 }
 
 /// Seconds to whole ticks (timers run on tick counts so they never drift).
@@ -68,6 +78,9 @@ pub struct World {
     pub tick: u64,
     pub rng: Rng,
     pub avatars: Vec<Avatar>,
+    /// Placed pieces by id (id order = creation order).
+    pub pieces: BTreeMap<PieceId, Piece>,
+    pub next_piece: PieceId,
 }
 
 /// One accumulated hit of a shot on one target (pellets combined, first pellet's distance and
@@ -110,8 +123,9 @@ impl World {
                 .map(|b| Obb::new(b.center, b.half_extents, b.rotation))
                 .collect(),
             kit,
+            building: data.building.clone(),
         };
-        let mut w = Self { cfg, tick: 0, rng: Rng::new(seed), avatars: Vec::new() };
+        let mut w = Self { cfg, tick: 0, rng: Rng::new(seed), avatars: Vec::new(), pieces: BTreeMap::new(), next_piece: 0 };
         for d in w.cfg.map.dummies.clone() {
             let kind = AvatarKind::Dummy { respawn_delay: d.respawn_delay, die_in_one_hit: d.die_in_one_hit };
             let id = w.avatars.len() as EntityId;
@@ -152,6 +166,7 @@ impl World {
         a.health = a.max_health * hp / 100;
         a.armor = a.max_armor * ar / 100;
         if a.kind == AvatarKind::Human {
+            a.materials = m.starting_building_material_amount;
             a.immune_ticks = ticks(m.immunity_time, cfg.dt);
             a.weapons = cfg
                 .kit
@@ -171,6 +186,8 @@ impl World {
     /// Avatars act in id order: look, hotbar, movement (+ fall damage), weapons.
     pub fn step(&mut self, inputs: &[PlayerInput]) -> Vec<SimEvent> {
         let mut events = Vec::new();
+        // Collapse timers started last tick run first, so a timer of n ticks ends n steps later.
+        self.tick_collapse(&mut events);
         let mut cmd: Vec<Option<PlayerInput>> = vec![None; self.avatars.len()];
         for i in inputs {
             if let Some(slot) = cmd.get_mut(i.player as usize) {
@@ -207,6 +224,20 @@ impl World {
         let (cfg, a) = (&self.cfg, &mut self.avatars[id as usize]);
         a.yaw = input.yaw;
         a.pitch = input.pitch;
+        // States (`PlayerBuildingManager`, `building.md` §2): a build hotkey enters BUILDING with
+        // that piece; a hotbar key goes back to combat.
+        if let Some(kind) = input.build.filter(|_| !cfg.mode.builds_disabled) {
+            if a.building != Some(kind) && cfg.piece(kind).is_some() {
+                a.building = Some(kind);
+                events.push(SimEvent::BuildModeChanged { player: id, piece: Some(kind) });
+            }
+        } else if input.slot.is_some() && a.building.is_some() {
+            a.building = None;
+            events.push(SimEvent::BuildModeChanged { player: id, piece: None });
+        }
+        if input.rotate && a.building == Some(BuildingType::Ramp) {
+            a.ramp_turns = (a.ramp_turns + 1) % 4;
+        }
         if let Some(s) = input.slot {
             if (s as usize) < a.weapons.len() && s != a.slot {
                 // Switching cancels a reload and waits the new weapon's `EquipDelay`.
@@ -216,12 +247,213 @@ impl World {
                 events.push(SimEvent::WeaponSwitched { player: id, slot: s });
             }
         }
-        a.speed_mult = 1.0 + a.weapons.get(a.slot as usize).map_or(0.0, |w| cfg.kit[w.def].bonus_move_speed_multiplier);
+        // `IsHoldingWeapon` is false while building: no weapon speed bonus.
+        let held = a.weapons.get(a.slot as usize).filter(|_| a.building.is_none());
+        a.speed_mult = 1.0 + held.map_or(0.0, |w| cfg.kit[w.def].bonus_move_speed_multiplier);
         if let Some(drop) = player::move_avatar(a, input, cfg, &solids, events) {
             self.fall_damage(id, drop, events);
         }
-        if self.avatars[id as usize].alive {
-            self.weapons(id, input, events);
+        if !self.avatars[id as usize].alive {
+            return;
+        }
+        if let Some(mask) = input.edit {
+            self.edit(id, mask, events);
+        }
+        let a = &mut self.avatars[id as usize];
+        a.build_cooldown = (a.build_cooldown - self.cfg.dt).max(0.0);
+        match a.building {
+            Some(kind) => {
+                a.fire_held = input.fire;
+                if input.place && a.build_cooldown <= 0.0 {
+                    self.place(id, kind, events);
+                }
+            }
+            None => self.weapons(id, input, events),
+        }
+    }
+
+    /// Placement (`BuildingManager.StartPlaceBuilding` + `IsOk`, `building.md` §4), validated here
+    /// because the sim is the authority: mode, materials, range (and walls not behind the player),
+    /// free slot, no-build volumes, ground or neighbour support. One piece per tick at most; the
+    /// `timeBetweenBuilds` (0.01 s, (inferred) serialized value) is shorter than a tick.
+    fn place(&mut self, id: EntityId, kind: BuildingType, events: &mut Vec<SimEvent>) {
+        let (cfg, a) = (&self.cfg, &self.avatars[id as usize]);
+        let c = &cfg.building.constants;
+        let Some(def) = cfg.piece(kind) else { return };
+        let reject = |reason| SimEvent::BuildRejected { player: id, kind, reason };
+        if cfg.mode.builds_disabled {
+            return events.push(reject(BuildReject::Disabled));
+        }
+        let unlimited = cfg.mode.is_building_ammo_unlimited;
+        if !unlimited && a.materials < def.cost {
+            return events.push(reject(BuildReject::NoMaterials));
+        }
+        let (fwd, _) = a.basis();
+        let (d, yaw) = bld::facing(fwd);
+        let yaw = if kind == BuildingType::Ramp { (yaw - 90.0 * a.ramp_turns as f32).rem_euclid(360.0) + 0.0 } else { yaw };
+        let range = def.place_max_dist_factor * c.size_xy;
+        let in_range = |pos: Vec3| {
+            let dist = pos.distance(a.pos);
+            let ok = if kind == BuildingType::Ramp { dist <= range } else { dist < range };
+            let flat = |v: Vec3| Vec3::new(v.x, 0.0, v.z);
+            ok && (kind != BuildingType::Wall || flat(pos - a.pos).dot(fwd) >= 0.0)
+        };
+        let primary = bld::aim_point(c, kind, a.pos, a.eye(cfg), a.look_dir(), d, c.ray_cast_max_distance).map(|h| bld::snap(c, def, h, d));
+        let pos = match primary.filter(|&p| in_range(p)) {
+            Some(p) => p,
+            None => bld::snap(c, def, bld::fallback_point(c, kind, a.pos, d), d),
+        };
+        if !in_range(pos) {
+            return events.push(reject(BuildReject::OutOfRange));
+        }
+        if self.pieces.values().any(|p| bld::conflicts(c, (kind, pos), (p.kind, p.pos))) {
+            return events.push(reject(BuildReject::Occupied));
+        }
+        let nb = cfg.map.non_buildable.iter().map(|b| Obb::new(b.center, b.half_extents, b.rotation));
+        if nb.into_iter().any(|b| b.sphere_contact(pos, c.non_buildable_overlap_radius).is_some()) {
+            return events.push(reject(BuildReject::NonBuildable));
+        }
+        let bounds = bld::bounds(c, def, kind, pos, yaw);
+        if !self.on_ground(pos) && !self.pieces.values().any(|p| self.piece_touches(p, bounds)) {
+            return events.push(reject(BuildReject::Unsupported));
+        }
+        let pid = self.next_piece;
+        self.next_piece += 1;
+        let max_health = ((def.health_default as f32 * c.hp_multiplier).round() as i32).max(1);
+        let health = ((max_health as f32 * c.initial_health_fraction).round() as i32).max(1);
+        let piece = Piece {
+            id: pid,
+            kind,
+            pos,
+            yaw_deg: yaw,
+            creator: id,
+            health,
+            max_health,
+            mask: bld::full_mask(def),
+            option: 0,
+            created: self.tick,
+            collapse_ticks: None,
+        };
+        self.pieces.insert(pid, piece);
+        let a = &mut self.avatars[id as usize];
+        if !unlimited {
+            a.materials -= def.cost;
+        }
+        a.build_cooldown = c.time_between_builds();
+        events.push(SimEvent::PieceBuilt { piece: pid, kind, pos, yaw_deg: yaw, creator: id });
+    }
+
+    /// `IsTouchingGround`-style test: map ground within `sizeXY/2` of the slot (`building.md` §4:
+    /// `OverlapSphere(position, sizeXY/2)` finds a collider tagged `Ground`).
+    fn on_ground(&self, pos: Vec3) -> bool {
+        let r = self.cfg.building.constants.size_xy / 2.0;
+        self.cfg.static_solids.iter().any(|b| b.sphere_contact(pos, r).is_some())
+    }
+
+    fn piece_touches(&self, p: &Piece, bounds: (Vec3, Vec3)) -> bool {
+        let Some(def) = self.cfg.piece(p.kind) else { return false };
+        let c = &self.cfg.building.constants;
+        bld::touching(bld::bounds(c, def, p.kind, p.pos, p.yaw_deg), bounds, 0.05, c.size_x / 4.0)
+    }
+
+    /// Edit confirm (`BuildingShapeChangedRemote`, `building.md` §6): the piece under the crosshair
+    /// within the edit range, built by this player, and a mask from its edit table.
+    fn edit(&mut self, id: EntityId, mask: u32, events: &mut Vec<SimEvent>) {
+        let (cfg, a) = (&self.cfg, &self.avatars[id as usize]);
+        let c = &cfg.building.constants;
+        let (eye, look) = (a.eye(cfg), a.look_dir());
+        let centre = a.pos + cfg.player.body.capsule.center * cfg.player.body.root_scale;
+        let hit = self
+            .pieces
+            .values()
+            .filter_map(|p| {
+                let def = cfg.piece(p.kind)?;
+                let t = bld::colliders(c, def, p).iter().filter_map(|b| b.ray(eye, look, c.ray_cast_max_distance)).fold(f32::INFINITY, f32::min);
+                (t.is_finite() && centre.distance(p.pos) <= def.edit_max_dist_factor * c.size_xy).then_some((t, p.id))
+            })
+            .min_by(|x, y| x.0.total_cmp(&y.0));
+        let Some((_, pid)) = hit else { return events.push(SimEvent::EditRejected { player: id, reason: EditReject::NoTarget }) };
+        let p = &self.pieces[&pid];
+        if p.creator != id {
+            return events.push(SimEvent::EditRejected { player: id, reason: EditReject::NotOwner });
+        }
+        let Some(pat) = cfg.piece(p.kind).and_then(|d| d.edit_patterns.iter().find(|e| e.mask == mask)) else {
+            return events.push(SimEvent::EditRejected { player: id, reason: EditReject::InvalidMask });
+        };
+        let option = pat.option;
+        let p = self.pieces.get_mut(&pid).expect("piece exists");
+        p.mask = mask;
+        p.option = option;
+        events.push(SimEvent::PieceEdited { piece: pid, mask, option });
+        self.check_support();
+    }
+
+    /// Weapon damage on a piece (`Building.TakeHit`); 0 health removes it and re-checks support.
+    /// Melee hits refund `ceil(budget * hpLost / maxHp)` materials in limited-material modes.
+    fn damage_piece(&mut self, pid: PieceId, attacker: EntityId, dmg: i32, melee: bool, events: &mut Vec<SimEvent>) {
+        let Some(p) = self.pieces.get_mut(&pid) else { return };
+        let lost = dmg.min(p.health);
+        p.health -= lost;
+        let (health, max) = (p.health, p.max_health);
+        events.push(SimEvent::PieceDamaged { piece: pid, attacker, damage: dmg, health });
+        if melee && !self.cfg.mode.is_building_ammo_unlimited {
+            let budget = self.cfg.mode.default_building_materials_per_building;
+            self.avatars[attacker as usize].materials += (budget as f32 * lost as f32 / max as f32).ceil() as i32;
+        }
+        if health <= 0 {
+            self.pieces.remove(&pid);
+            events.push(SimEvent::PieceRemoved { piece: pid, why: PieceEnd::Destroyed });
+            self.check_support();
+        }
+    }
+
+    /// Chain collapse (`building.md` §5.1): pieces not connected through touching pieces to one
+    /// that stands on the ground get a `neighborsTimeToDie` timer; reconnected ones lose it.
+    fn check_support(&mut self) {
+        let c = self.cfg.building.constants.clone();
+        let ids: Vec<PieceId> = self.pieces.keys().copied().collect();
+        let bounds: Vec<(Vec3, Vec3)> = ids
+            .iter()
+            .map(|i| {
+                let p = &self.pieces[i];
+                self.cfg.piece(p.kind).map_or((p.pos, p.pos), |d| bld::bounds(&c, d, p.kind, p.pos, p.yaw_deg))
+            })
+            .collect();
+        let mut supported: Vec<bool> = ids.iter().map(|i| self.on_ground(self.pieces[i].pos)).collect();
+        let mut stack: Vec<usize> = (0..ids.len()).filter(|&i| supported[i]).collect();
+        while let Some(i) = stack.pop() {
+            for j in 0..ids.len() {
+                if !supported[j] && bld::touching(bounds[i], bounds[j], 0.05, c.size_x / 4.0) {
+                    supported[j] = true;
+                    stack.push(j);
+                }
+            }
+        }
+        let delay = ticks(c.collapse_delay, self.cfg.dt).max(1);
+        for (i, pid) in ids.iter().enumerate() {
+            let p = self.pieces.get_mut(pid).expect("piece exists");
+            p.collapse_ticks = if supported[i] { None } else { Some(p.collapse_ticks.unwrap_or(delay)) };
+        }
+    }
+
+    fn tick_collapse(&mut self, events: &mut Vec<SimEvent>) {
+        let mut fell = false;
+        let due: Vec<PieceId> = self
+            .pieces
+            .values_mut()
+            .filter_map(|p| {
+                let t = p.collapse_ticks.as_mut()?;
+                *t -= 1;
+                (*t == 0).then_some(p.id)
+            })
+            .collect();
+        for pid in due {
+            self.pieces.remove(&pid);
+            events.push(SimEvent::PieceRemoved { piece: pid, why: PieceEnd::Collapsed });
+            fell = true;
+        }
+        if fell {
+            self.check_support();
         }
     }
 
@@ -339,7 +571,13 @@ impl World {
                     self.damage(v, Some(id), DamageCause::Weapon { slot }, d, false, heads > 0, events);
                     continue;
                 }
-                Target::Piece(_) => combat::building_damage(def, h.shots, mult),
+                Target::Piece(pid) => {
+                    let d = combat::building_damage(def, h.shots, mult);
+                    let melee = combat::is_melee(def);
+                    events.push(hit_event(id, slot, &h, d));
+                    self.damage_piece(pid, id, d, melee, events);
+                    continue;
+                }
                 Target::World => 0,
             };
             events.push(hit_event(id, slot, &h, damage));
@@ -370,6 +608,14 @@ impl World {
         for b in &self.cfg.static_solids {
             if let Some(t) = b.ray(o, d, range) {
                 take(t, Target::World, false);
+            }
+        }
+        for p in self.pieces.values() {
+            let Some(def) = self.cfg.piece(p.kind) else { continue };
+            for b in bld::colliders(&self.cfg.building.constants, def, p) {
+                if let Some(t) = b.ray(o, d, range) {
+                    take(t, Target::Piece(p.id), false);
+                }
             }
         }
         best
@@ -429,7 +675,9 @@ impl World {
 
     /// Everything a body collides with this tick.
     pub fn solids(&self) -> Vec<Obb> {
-        self.cfg.static_solids.clone()
+        let c = &self.cfg.building.constants;
+        let pieces = self.pieces.values().filter_map(|p| Some(bld::colliders(c, self.cfg.piece(p.kind)?, p))).flatten();
+        self.cfg.static_solids.iter().copied().chain(pieces).collect()
     }
 
     /// The input of a player who sent nothing: no buttons, same look direction.
@@ -446,6 +694,10 @@ impl World {
         h.u64(self.rng.state());
         for a in &self.avatars {
             a.hash_into(&mut h);
+        }
+        h.u64(self.next_piece as u64);
+        for p in self.pieces.values() {
+            p.hash_into(&mut h);
         }
         h.0
     }
