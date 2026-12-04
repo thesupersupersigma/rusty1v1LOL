@@ -13,10 +13,6 @@ use crate::boot::Library;
 use crate::input::Look;
 use crate::sim::Sim;
 
-/// Vertical FOV (80 degrees horizontal at 16:9) and clip planes of `MainCamera`, `player.md` §4.
-const FOV_DEG: f32 = 50.534;
-/// `rightOffset` 0.2 over the right shoulder, `defaultDistance` 2.57 behind the pivot.
-const CAMERA_OFFSET: Vec3 = Vec3::new(0.2, 0.0, 2.57);
 /// `smoothFollowCrouch`.
 const CROUCH_LERP_RATE: f32 = 20.0;
 /// Where the weapon sits on the capsule: right of the body, this far under the camera pivot.
@@ -32,16 +28,6 @@ pub struct Lockstep(pub bool);
 
 #[derive(Component)]
 pub struct MainCamera;
-
-/// The camera rig: `pivot` is above the feet; no collision yet.
-pub fn camera_transform(pivot: Vec3, look: &Look) -> Transform {
-    let rotation = look.rotation();
-    Transform {
-        translation: pivot + rotation * CAMERA_OFFSET,
-        rotation,
-        ..default()
-    }
-}
 
 fn grip(cfg: &Config, a: &Avatar) -> Vec3 {
     GRIP + Vec3::Y * (a.eye(cfg).y - a.pos.y)
@@ -108,8 +94,8 @@ fn setup(
         MainCamera,
         Camera3d::default(),
         Projection::from(PerspectiveProjection {
-            fov: FOV_DEG.to_radians(),
-            near: 0.1,
+            fov: cfg.player.camera.fov_deg.to_radians(),
+            near: cfg.player.camera.near,
             far: 1000.0,
             ..default()
         }),
@@ -376,13 +362,14 @@ fn avatars(
     }
 }
 
+/// The sim's camera at this frame's interpolated position and look (`Sim::camera`).
 fn camera(
     sim: Res<Sim>,
     alpha: Res<Alpha>,
     look: Res<Look>,
     time: Res<Time>,
     mut height: Local<Option<f32>>,
-    mut camera: Single<&mut Transform, With<MainCamera>>,
+    camera: Single<(&mut Transform, &mut Projection), With<MainCamera>>,
 ) {
     let Some(a) = sim.world.avatar(sim.me) else {
         return;
@@ -390,7 +377,13 @@ fn camera(
     let target = a.eye(&sim.world.cfg).y - a.pos.y;
     let h = height.get_or_insert(target);
     *h += (target - *h) * (CROUCH_LERP_RATE * time.delta_secs()).min(1.0);
-    **camera = camera_transform(sim.feet(sim.me, alpha.0) + Vec3::Y * *h, &look);
+    let pivot = sim.feet(sim.me, alpha.0) + Vec3::Y * *h;
+    let view = sim.camera(pivot, look.yaw, look.pitch, alpha.0);
+    let (mut transform, mut projection) = camera.into_inner();
+    *transform = Transform::from_translation(view.position).with_rotation(look.rotation());
+    if let Projection::Perspective(p) = &mut *projection {
+        p.fov = view.fov_deg.to_radians();
+    }
 }
 
 /// Order of a frame once the match is running: bookkeeping, then events and UI state, then drawing.
@@ -429,26 +422,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn camera_sits_behind_and_right_of_the_pivot() {
-        let pivot = Vec3::new(10.0, 1.5, -20.0);
-        let t = camera_transform(pivot, &Look::default()); // facing -Z
-        assert!(t
-            .translation
-            .abs_diff_eq(pivot + Vec3::new(0.2, 0.0, 2.57), 1e-5));
-        // facing +X: behind is -X, right is +Z
-        let t = camera_transform(
-            pivot,
-            &Look {
-                yaw: -PI / 2.0,
-                pitch: 0.0,
-            },
+    fn frame_camera_is_the_sims() {
+        let mut sim = Sim::new(
+            rusty1v1_sim::World::new(&crate::sim::tests::data(), "Practice", 1).unwrap(),
+            None,
         );
-        assert!(
-            t.translation
-                .abs_diff_eq(pivot + Vec3::new(-2.57, 0.0, 0.2), 1e-5),
-            "{}",
-            t.translation
-        );
-        assert!((t.rotation * Vec3::NEG_Z).abs_diff_eq(Vec3::X, 1e-5));
+        for _ in 0..40 {
+            sim.step(default()); // spawn drop
+        }
+        let a = sim.world.avatar(sim.me).unwrap();
+        let (yaw, pitch, pivot) = (a.yaw, a.pitch, a.eye(&sim.world.cfg));
+        let view = sim.camera(pivot, yaw, pitch, 1.0);
+        assert_eq!(Some(view), sim.world.camera(sim.me));
+        // the Bevy rotation of the look is the sim's view axis
+        let rotation = Look { yaw, pitch }.rotation();
+        assert!((rotation * Vec3::NEG_Z).abs_diff_eq(view.forward, 1e-5));
     }
 }

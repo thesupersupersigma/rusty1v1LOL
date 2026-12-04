@@ -2,6 +2,7 @@
 //! `PlayerInput` per tick (live or scripted) and keeps the previous positions for rendering
 //! between ticks. No rules live here.
 use bevy::prelude::*;
+use rusty1v1_sim::camera::{Camera as SimCamera, Zoom};
 use rusty1v1_sim::script::Script;
 use rusty1v1_sim::{EntityId, PlayerInput, SimEvent, World as SimWorld};
 
@@ -12,6 +13,8 @@ pub struct Sim {
     script: Option<Script>,
     /// Feet positions before the last tick, by avatar id.
     previous: Vec<Vec3>,
+    /// My camera zoom before the last tick.
+    previous_zoom: Zoom,
     /// Events since the renderer last drained them.
     pub events: Vec<SimEvent>,
 }
@@ -23,9 +26,11 @@ impl Sim {
         let me = world.add_player(&mut events);
         let yaw = world.avatar(me).map_or(0.0, |a| a.yaw);
         let previous = world.avatars.iter().map(|a| a.pos).collect();
+        let previous_zoom = world.avatar(me).map_or_else(Zoom::default, |a| a.aim.zoom);
         Self {
             me,
             previous,
+            previous_zoom,
             events,
             script: script.map(|s| Script::new(s, yaw)),
             world,
@@ -40,6 +45,7 @@ impl Sim {
     /// leaves the player standing, looking where it last looked.
     pub fn step(&mut self, live: PlayerInput) {
         self.previous = self.world.avatars.iter().map(|a| a.pos).collect();
+        self.previous_zoom = self.world.avatars[self.me as usize].aim.zoom;
         let input = match &mut self.script {
             None => PlayerInput {
                 player: self.me,
@@ -72,9 +78,20 @@ impl Sim {
             // A (re)spawn is a jump, not a movement: do not draw the way there.
             if let SimEvent::Spawned { player, pos } | SimEvent::Respawned { player, pos } = *e {
                 self.previous[player as usize] = pos;
+                if player == self.me {
+                    self.previous_zoom = self.world.avatars[player as usize].aim.zoom;
+                }
             }
         }
         self.events.extend(events);
+    }
+
+    /// My camera for this frame: the sim's rig (and collision) around `pivot` with this
+    /// frame's look and the zoom `alpha` of the way between the last two ticks.
+    pub fn camera(&self, pivot: Vec3, yaw: f32, pitch: f32, alpha: f32) -> SimCamera {
+        let now = self.world.avatars[self.me as usize].aim.zoom;
+        let zoom = self.previous_zoom.lerp(now, alpha);
+        self.world.camera_at(self.me, pivot, yaw, pitch, zoom)
     }
 
     /// Feet position of an avatar `alpha` (0..=1) of the way from the previous tick to the last.
