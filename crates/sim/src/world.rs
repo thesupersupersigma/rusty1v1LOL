@@ -6,9 +6,10 @@ use rusty1v1_data::modes::ModeInfo;
 use rusty1v1_data::player::PlayerFile;
 use rusty1v1_data::DataPack;
 
+use crate::collide::Obb;
 use crate::event::SimEvent;
 use crate::input::PlayerInput;
-use crate::player::{Avatar, AvatarKind};
+use crate::player::{self, Avatar, AvatarKind};
 use crate::rng::Rng;
 
 /// Avatar id: index into the avatar list (players and dummies share it).
@@ -45,6 +46,8 @@ pub struct Config {
     /// `PlayersManager._minimumRespawnTime` (`modes.ron`).
     pub min_respawn_time: f32,
     pub map: MapLayout,
+    /// Static solid map colliders: the ground box and every non-trigger map box.
+    pub static_solids: Vec<Obb>,
 }
 
 /// Seconds to whole ticks (timers run on tick counts so they never drift).
@@ -74,6 +77,11 @@ impl World {
             mode: m.clone(),
             min_respawn_time: data.modes.min_respawn_time,
             map: data.practice_map.clone(),
+            static_solids: std::iter::once(&data.practice_map.ground.collider)
+                .chain(&data.practice_map.colliders)
+                .filter(|b| !b.is_trigger)
+                .map(|b| Obb::new(b.center, b.half_extents, b.rotation))
+                .collect(),
         };
         let mut w = Self { cfg, tick: 0, rng: Rng::new(seed), avatars: Vec::new() };
         for d in w.cfg.map.dummies.clone() {
@@ -103,7 +111,7 @@ impl World {
     /// Advances one fixed step (`cfg.dt`). `inputs` holds at most one command per player; a later
     /// duplicate replaces an earlier one, and inputs for dummies or unknown ids are ignored.
     pub fn step(&mut self, inputs: &[PlayerInput]) -> Vec<SimEvent> {
-        let events = Vec::new();
+        let mut events = Vec::new();
         let mut cmd: Vec<Option<PlayerInput>> = vec![None; self.avatars.len()];
         for i in inputs {
             if let Some(slot) = cmd.get_mut(i.player as usize) {
@@ -114,12 +122,21 @@ impl World {
         }
         for id in 0..self.avatars.len() {
             let input = cmd[id].unwrap_or(PlayerInput { player: id as EntityId, ..self.idle_input(id) });
+            let solids = self.solids();
             let a = &mut self.avatars[id];
             a.yaw = input.yaw;
             a.pitch = input.pitch;
+            if a.kind == AvatarKind::Human {
+                player::move_avatar(a, &input, &self.cfg, &solids, &mut events);
+            }
         }
         self.tick += 1;
         events
+    }
+
+    /// Everything a body collides with this tick.
+    pub fn solids(&self) -> Vec<Obb> {
+        self.cfg.static_solids.clone()
     }
 
     /// The input of a player who sent nothing: no buttons, same look direction.
