@@ -159,6 +159,11 @@ the fall and from the side. Keyboard, mouse look, building and a door edit were 
 synthetic X11 input (`12_*` to `16_*`). XTEST relative motion arrived doubled in winit, taken to be
 an injection artefact **(inferred)**: check mouse sensitivity on a real mouse.
 
+After the release, `--windowed 800x600`, the crouched capsule (`17_*`, `18_*`), floor, roof and ramp
+placement and a floor and roof edit (`19_*`, `20_*`) were checked with the `--features dev` build.
+All 43 wall and floor edit patterns were also compared mesh against sim tiles by script: no
+mirrored shapes; the only clear differences are corner tiles of the three arch patterns.
+
 **Web**: served by `tools/serve-web.sh` (`.wasm` as `application/wasm`) and loaded in an
 already-present headless Chromium with software WebGL2 (SwiftShader): the match started a few
 seconds after the download, *Click to play* took pointer lock, a wall was built and the rifle
@@ -186,6 +191,14 @@ selected, no HTTP errors (`web*.png`). The wasm is 56 MB (about 12 MB if the hos
 9. Plain HUD; no menus, settings or rebinding UI; no gamepad or touch.
 10. Web: WebGL2 without multisampling; Escape belongs to the browser; sound starts after the first
     click.
+11. Collision follows the sim, not the mesh (sim.md difference 7): roofs and their edit shapes are
+    drawn as the original slopes but collide as a flat slab, the raised rim of edited floors is not
+    solid, edited ramps collide as the full ramp, and the open corners of the arch edits are solid.
+    Players and shots pass through what is only drawn.
+
+## Known issues
+
+* In windows around 800 px wide the hotbar overlaps the health and armor bars.
 
 ## (inferred) list
 
