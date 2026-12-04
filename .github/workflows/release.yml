@@ -48,6 +48,7 @@ jobs:
           rustup target add ${{ matrix.rust_targets || matrix.target }}
       - uses: Swatinem/rust-cache@v2
         with:
+          key: ${{ matrix.target }} # the matrix legs share a job id, so would share a cache
           # A tag run cannot read another tag's cache, only master's (saved by manual runs there).
           save-if: ${{ github.ref == 'refs/heads/master' }}
       - run: tools/package.sh ${{ matrix.target }}
