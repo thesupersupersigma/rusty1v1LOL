@@ -8,3 +8,5 @@ publish.workspace = true
 
 [dependencies]
 rusty1v1-data.workspace = true
+glam.workspace = true
+serde.workspace = true

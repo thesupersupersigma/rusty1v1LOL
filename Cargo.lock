@@ -319,7 +319,9 @@ dependencies = [
 name = "rusty1v1-sim"
 version = "0.2.1"
 dependencies = [
+ "glam",
  "rusty1v1-data",
+ "serde",
 ]
 
 [[package]]
