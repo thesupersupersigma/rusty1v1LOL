@@ -88,8 +88,8 @@ pub struct ModesFile {
 pub struct LoadoutRule {
     /// Remote flag `FirebaseEquipmentData.AreLoadoutsEnabled`; `ModeInfo.UsesLoadout` =
     /// `_usesLoadout && this`. Live value is remote-only; client code default with no remote
-    /// data is `false`. `true` is (inferred): the loadout/power-score UI shipped and Showdown is
-    /// built around loadouts, so Practice gets pickaxe + 9mm + SCAR.
+    /// data is `false`, which is what we ship (`brainstorm.md` §1.16, decided 2026-11-12): Practice
+    /// gets the classic kit pickaxe + shotgun + AR + sniper. `true` gives pickaxe + 9mm + SCAR.
     pub loadouts_enabled: bool,
     /// `WeaponStatsDatabase._loadoutMeleeWeapon`: put in slot 0 when the loadout applies.
     pub loadout_melee_weapon: String,

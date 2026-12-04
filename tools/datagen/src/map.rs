@@ -145,7 +145,20 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
                 return Err(format!("AimTrainer {src} is not a static dummy: {}", r.str("flags")?).into());
             }
             let p = Vec3::new(r.f32("x")?, r.f32("y")?, r.f32("z")?);
-            Ok(Dummy { source: src.to_owned(), position: clean_v(coords::pos(p)) })
+            let flags = r.str("flags")?;
+            let flag = |k: &str| -> Res<&str> {
+                let pre = format!("{k}=");
+                Ok(flags.split(' ').find_map(|f| f.strip_prefix(pre.as_str())).ok_or_else(|| format!("{src}: no flag {k} in {flags:?}"))?)
+            };
+            // `respawn=1/5s` = `_shouldRespawn` / delay; `respawn=0/..` = never.
+            let respawn = flag("respawn")?;
+            let respawn_delay = match respawn.split_once('/') {
+                Some(("1", s)) => Some(s.trim_end_matches('s').parse::<f32>()?),
+                Some(("0", _)) => None,
+                _ => return Err(format!("{src}: bad respawn flag {respawn:?}").into()),
+            };
+            let die_in_one_hit = flag("oneHit")? == "1";
+            Ok(Dummy { source: src.to_owned(), position: clean_v(coords::pos(p)), respawn_delay, die_in_one_hit })
         })
         .collect::<Res<_>>()?;
 

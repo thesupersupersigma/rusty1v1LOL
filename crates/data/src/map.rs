@@ -120,6 +120,11 @@ pub struct Dummy {
     /// World position of the dummy's root (feet). AimTrainer is a different scene; placing these
     /// in Practice is our choice, and they fit inside the 100 x 100 ground (inferred).
     pub position: Vec3,
+    /// `BotController._shouldRespawn` / respawn delay in seconds (`None` = stays dead).
+    /// `RE/modes/offline_scene_objects.csv` flags `respawn=1/5s` (`docs/map/modes.md` §8.2).
+    pub respawn_delay: Option<f32>,
+    /// `BotController._shouldDieInOneHit` (`IsTargetMode`, `docs/map/player.md` §6.1). csv flag `oneHit`.
+    pub die_in_one_hit: bool,
 }
 
 fn vec_ok(v: Vec3, what: impl Fn() -> String) -> Result<(), DataError> {
@@ -215,6 +220,7 @@ impl MapLayout {
             vec_ok(d.position, || format!("{t}: dummy {}", d.source))?;
             ensure(src.insert(d.source.as_str()), || format!("{t}: duplicate dummy {}", d.source))?;
             ensure(on_ground(d.position), || format!("{t}: dummy {} at {} is off the ground", d.source, d.position))?;
+            ensure(d.respawn_delay.is_none_or(|s| s.is_finite() && s >= 0.0), || format!("{t}: dummy {} respawn_delay", d.source))?;
         }
         Ok(())
     }

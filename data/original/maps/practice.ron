@@ -407,22 +407,32 @@
     (
       source: "Map/Props/Moving Bots (2)/Bot (1)/PolyPlayer",
       position: (67.68, 0.0, -50.0),
+      respawn_delay: Some(5.0),
+      die_in_one_hit: false,
     ),
     (
       source: "Map/Props/Moving Bots (2)/Bot (4)/PolyPlayer",
       position: (67.68, 0.0, -55.0),
+      respawn_delay: Some(5.0),
+      die_in_one_hit: false,
     ),
     (
       source: "Map/Props/Moving Bots (2)/Bot (7)/PolyPlayer",
       position: (67.68, 0.0, -45.0),
+      respawn_delay: Some(5.0),
+      die_in_one_hit: false,
     ),
     (
       source: "Map/Props/Moving Bots (2)/Bot (3)/PolyPlayer",
       position: (60.0, 0.0, -55.0),
+      respawn_delay: Some(5.0),
+      die_in_one_hit: false,
     ),
     (
       source: "Map/Props/Moving Bots (2)/Bot (6)/PolyPlayer",
       position: (60.0, 0.0, -45.0),
+      respawn_delay: Some(5.0),
+      die_in_one_hit: false,
     ),
   ],
 )

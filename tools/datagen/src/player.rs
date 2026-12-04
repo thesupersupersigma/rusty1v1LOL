@@ -186,6 +186,16 @@ fn player_file(re: &Path) -> Res<PlayerFile> {
             assisting_displacement_multiplier_web: f(t, aa, "_assistingDisplacementMultiplierWeb")?,
             assisting_displacement_multiplier_mobile: f(t, aa, "_assistingDisplacementMultiplierMobile")?,
         },
+        aim: {
+            let body = capsule(t, "CapsuleCollider(PolyPlayer)")?;
+            let head = "CapsuleCollider(Spine_01/Spine_02/Spine_03/Neck/Head/HeadCollider)";
+            AimParams {
+                camera_height: f(t, "vThirdPersonCamera", "_initHeight")?,
+                crouch_camera_drop: code(t, "vThirdPersonController.Crouch [code]", "camera height crouch offset", "Height - 0.5", 0.5)?,
+                head_radius: f(t, head, "m_Radius")? * 0.01, // (inferred) centimetre bone units
+                head_center_y: body.center.y + body.height / 2.0, // (inferred) top of the root capsule
+            }
+        },
     })
 }
 

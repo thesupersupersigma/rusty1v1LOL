@@ -81,6 +81,8 @@ fn practice_layout() {
     assert!((3..=5).contains(&m.dummies.len()));
     // ignored/re/modes/offline_scene_objects.csv, AimTrainer Moving Bots (2) row, Z mirrored
     assert_eq!(m.dummies[0].position, Vec3::new(67.68, 0.0, -50.0));
+    // modes.md §8.2: AimTrainer dummies respawn after 5 s; the ring we borrow is not one-hit.
+    assert!(m.dummies.iter().all(|d| d.respawn_delay == Some(5.0) && !d.die_in_one_hit));
 }
 
 #[test]

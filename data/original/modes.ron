@@ -1,7 +1,7 @@
 (
   min_respawn_time: 2.0,
   loadout: (
-    loadouts_enabled: true,
+    loadouts_enabled: false,
     loadout_melee_weapon: "lol.1v1.weapons.melee.defaultpickaxe_loadout",
     default_loadout: [
       "lol.1v1.weapons.9mmpistol",

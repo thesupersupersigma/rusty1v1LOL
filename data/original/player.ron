@@ -371,4 +371,10 @@
     assisting_displacement_multiplier_web: 0.05,
     assisting_displacement_multiplier_mobile: 0.175,
   ),
+  aim: (
+    camera_height: 1.5,
+    crouch_camera_drop: 0.5,
+    head_radius: 0.16,
+    head_center_y: 1.4476429,
+  ),
 )

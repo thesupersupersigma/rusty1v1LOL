@@ -54,6 +54,11 @@ fn player() {
     assert!((fall.evaluate(0.0) - 0.111).abs() < 1e-3);
     assert_eq!(fall.evaluate(1.0), 1.0);
 
+    // docs/map/player.md §4: camera pivot 1.5 above the feet, crouch 1.0 (`_crouchHeight = Height - 0.5`)
+    assert_eq!((p.aim.camera_height, p.aim.crouch_camera_drop), (1.5, 0.5));
+    // HeadCollider radius 16 in centimetre bone units (inferred); head centre at the root capsule's top (inferred)
+    assert_eq!(p.aim.head_radius, 0.16);
+    assert!((p.aim.head_center_y - (p.body.capsule.center.y + p.body.capsule.height / 2.0)).abs() < 1e-6);
     // docs/map/player.md §3.4 (fall, 9 keys), §4 (look accel), §12 q5 (aim assist); key counts 9 / 13 / 3 from ignored/re/player/curves.json; all Clamp.
     let curves = [&p.fall_damage.curve, &p.look_acceleration.curve, &p.aim_assist.direction_assistance_curve];
     assert_eq!(curves.map(|c| c.keys.len()), [9, 13, 3]);
