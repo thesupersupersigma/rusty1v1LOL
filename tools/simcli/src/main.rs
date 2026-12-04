@@ -2,52 +2,18 @@
 //!
 //! Plays a scripted scenario against `rusty1v1-sim` with the original data pack and prints a
 //! per-tick log (or JSON lines) and a summary. Scenario format: see `tools/simcli/scenarios/*.ron`
-//! and [`Scenario`] / [`Step`].
+//! and `rusty1v1_sim::script`.
 #![forbid(unsafe_code)]
 
 use glam::Vec3;
 use rusty1v1_data::DataPack;
 use rusty1v1_sim::event::Target;
-use rusty1v1_sim::{EntityId, PlayerInput, SimEvent, World};
-use serde::{Deserialize, Serialize};
+use rusty1v1_sim::script::{Scenario, Script};
+use rusty1v1_sim::{EntityId, SimEvent, World};
+use serde::Serialize;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-
-/// A scripted match: one human player driven by `steps` in order.
-#[derive(Debug, Deserialize)]
-struct Scenario {
-    name: String,
-    /// `ModeInfo` name (`modes.ron`), e.g. `Practice`, `Arena`.
-    #[serde(default = "practice")]
-    mode: String,
-    #[serde(default)]
-    seed: u64,
-    steps: Vec<Step>,
-}
-
-fn practice() -> String {
-    "Practice".into()
-}
-
-/// `ticks` steps with the same input. Held: move, fire, aim, place. Pressed on the step's first
-/// tick only: jump, crouch, reload, slot, build, rotate, edit. Look carries over between steps.
-#[derive(Debug, Default, Deserialize)]
-#[serde(default)]
-struct Step {
-    ticks: u32,
-    /// Printed in the log when the step starts.
-    note: Option<String>,
-    input: PlayerInput,
-    /// Look yaw in degrees (0 = -Z, -90 = +X, 90 = -X, 180 = +Z).
-    yaw: Option<f32>,
-    /// Look pitch in degrees (positive up).
-    pitch: Option<f32>,
-    /// Aim at this point every tick of the step (overrides yaw/pitch).
-    look_at: Option<Vec3>,
-    /// Move the player's feet here before the step (not grounded; falls from there).
-    teleport: Option<Vec3>,
-}
 
 #[derive(Debug, Default, Serialize)]
 struct WeaponStats {
@@ -152,63 +118,39 @@ fn run(o: &Opts) -> Result<(), String> {
             println!("        {}", fmt_event(e, &names));
         }
     }
-    let (mut yaw, mut pitch) = (w.avatar(p).map_or(0.0, |a| a.yaw), 0.0);
+    let mut script = Script::new(sc.steps, w.avatar(p).map_or(0.0, |a| a.yaw));
     let limit = o.ticks.unwrap_or(u64::MAX);
-    'steps: for step in &sc.steps {
-        if let Some(t) = step.teleport {
-            let a = &mut w.avatars[p as usize];
-            a.pos = t;
-            a.vel = Vec3::ZERO;
-            a.grounded = false;
-        }
-        if let Some(y) = step.yaw {
-            yaw = y.to_radians();
-        }
-        if let Some(pt) = step.pitch {
-            pitch = pt.to_radians();
-        }
-        if let (Some(n), false, false) = (&step.note, o.quiet, o.json) {
-            println!("-- {n}");
-        }
-        for k in 0..step.ticks {
-            if w.tick >= limit {
-                break 'steps;
+    while w.tick < limit {
+        let Some(t) = script.next_tick(&mut w, p) else { break };
+        if !o.quiet && !o.json {
+            for n in &t.notes {
+                println!("-- {n}");
             }
-            if let Some(to) = step.look_at {
-                let a = w.avatar(p).expect("player exists");
-                let d = (to - a.eye(&w.cfg)).normalize();
-                yaw = (-d.x).atan2(-d.z);
-                pitch = d.y.asin();
-            }
-            let mut input = PlayerInput { player: p, yaw, pitch, ..step.input };
-            if k > 0 {
-                input = PlayerInput { jump: false, crouch: false, reload: false, slot: None, build: None, rotate: false, edit: None, ..input };
-            }
-            let tick = w.tick;
-            let ev = w.step(&[input]);
-            tally(&mut sum, &ev, p, &w);
-            if o.json {
-                let line = serde_json::json!({ "tick": tick, "events": ev });
-                println!("{line}");
-            } else if !o.quiet {
-                let a = w.avatar(p).expect("player exists");
-                let mode = a.building.map_or_else(|| names.get(a.slot as usize).cloned().unwrap_or_default(), |b| format!("build {b:?}"));
-                println!(
-                    "t={tick:04} {:6.2}s pos=({:7.2},{:6.2},{:7.2}) v=({:5.2},{:5.2},{:5.2}) {} hp={:3} ar={:3} {mode}",
-                    tick as f32 * w.cfg.dt,
-                    a.pos.x,
-                    a.pos.y,
-                    a.pos.z,
-                    a.vel.x,
-                    a.vel.y,
-                    a.vel.z,
-                    if a.grounded { "G" } else { "A" },
-                    a.health,
-                    a.armor
-                );
-                for e in &ev {
-                    println!("        {}", fmt_event(e, &names));
-                }
+        }
+        let tick = w.tick;
+        let ev = w.step(&[t.input]);
+        tally(&mut sum, &ev, p, &w);
+        if o.json {
+            let line = serde_json::json!({ "tick": tick, "events": ev });
+            println!("{line}");
+        } else if !o.quiet {
+            let a = w.avatar(p).expect("player exists");
+            let mode = a.building.map_or_else(|| names.get(a.slot as usize).cloned().unwrap_or_default(), |b| format!("build {b:?}"));
+            println!(
+                "t={tick:04} {:6.2}s pos=({:7.2},{:6.2},{:7.2}) v=({:5.2},{:5.2},{:5.2}) {} hp={:3} ar={:3} {mode}",
+                tick as f32 * w.cfg.dt,
+                a.pos.x,
+                a.pos.y,
+                a.pos.z,
+                a.vel.x,
+                a.vel.y,
+                a.vel.z,
+                if a.grounded { "G" } else { "A" },
+                a.health,
+                a.armor
+            );
+            for e in &ev {
+                println!("        {}", fmt_event(e, &names));
             }
         }
     }
