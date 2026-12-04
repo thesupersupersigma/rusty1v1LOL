@@ -8,9 +8,10 @@
 //! snaps the feet down within the original's grounded hysteresis instead of extra gravity
 //! pulling the body down; there is no friction-material swapping and no step-up (the prefab has
 //! `CheckForStepOffset = 0`, `player.md` §3.2).
-use glam::{Vec2, Vec3};
+use glam::{Quat, Vec2, Vec3};
 use rusty1v1_data::building::BuildingType;
 
+use crate::camera::{self, Aim};
 use crate::collide::Obb;
 use crate::combat::WeaponState;
 use crate::event::SimEvent;
@@ -68,6 +69,8 @@ pub struct Avatar {
     pub slot: u8,
     /// Fire was held last tick (tap-to-fire weapons need a fresh press).
     pub fire_held: bool,
+    /// Aiming down sights and the camera zoom.
+    pub aim: Aim,
 
     // Building (`PlayerBuildingManager`).
     /// Piece selected while in the building state; `None` = combat state.
@@ -105,6 +108,7 @@ impl Avatar {
             weapons: Vec::new(),
             slot: 0,
             fire_held: false,
+            aim: Aim::default(),
             building: None,
             ramp_turns: 0,
             build_cooldown: 0.0,
@@ -176,9 +180,29 @@ impl Avatar {
 
     /// Unit look direction from yaw and pitch.
     pub fn look_dir(&self) -> Vec3 {
-        let (sy, cy) = self.yaw.sin_cos();
-        let (sp, cp) = self.pitch.sin_cos();
-        Vec3::new(-sy * cp, sp, -cy * cp)
+        camera::axes(self.yaw, self.pitch).0
+    }
+
+    /// A point of the body given in local units (Bevy space), turned with the look yaw
+    /// (the body follows the camera).
+    fn body_point(&self, cfg: &Config, local: Vec3) -> Vec3 {
+        self.pos + Quat::from_rotation_y(self.yaw) * (local * cfg.player.body.root_scale)
+    }
+
+    /// Where melee casts start (`WeaponsController.MeleeHitOrigin`).
+    pub fn melee_origin(&self, cfg: &Config) -> Vec3 {
+        self.body_point(cfg, cfg.player.aim.melee_origin)
+    }
+
+    /// The held gun's muzzle: (inferred) stand-in (`player.aim.muzzle`), lowered with the camera
+    /// pivot while crouched.
+    pub fn muzzle(&self, cfg: &Config) -> Vec3 {
+        let drop = if self.crouched {
+            cfg.player.aim.crouch_camera_drop
+        } else {
+            0.0
+        };
+        self.body_point(cfg, cfg.player.aim.muzzle) - Vec3::Y * drop
     }
 
     /// Horizontal forward and right (body yaw = camera yaw).
@@ -206,6 +230,7 @@ impl Avatar {
         h.u64(self.immune_ticks as u64);
         h.u64(self.slot as u64);
         h.bool(self.fire_held);
+        self.aim.hash_into(h);
         for w in &self.weapons {
             w.hash_into(h);
         }
