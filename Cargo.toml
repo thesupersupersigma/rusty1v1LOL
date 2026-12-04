@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/data", "crates/sim", "tools/datagen", "tools/assetcheck", "tools/simcli"]
 
 [workspace.package]
-version = "0.2.1"
+version = "0.3.0"
 edition = "2021"
 authors = ["thesupersupersigma"]
 publish = false
