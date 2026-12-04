@@ -11,7 +11,24 @@ permissions:
   contents: read
 
 jobs:
+  version:
+    name: tag matches the workspace version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      # A manual run has no tag to compare; the step is skipped and the job passes.
+      - name: Tag is v<[workspace.package] version>
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(awk '/^\[/ { section = $0 } section == "[workspace.package]" && /^version *=/ { gsub(/^[^"]*"|"[^"]*$/, ""); print; exit }' Cargo.toml)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match [workspace.package] version $version in Cargo.toml"
+            exit 1
+          fi
+
   test:
+    needs: version
     uses: ./.github/workflows/ci.yml
 
   build:
