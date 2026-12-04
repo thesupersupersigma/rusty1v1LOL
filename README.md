@@ -14,13 +14,16 @@ game; the first playable target is the offline Practice mode. Task 01's map of t
 | Path | What |
 |---|---|
 | `crates/data` (`rusty1v1-data`) | Typed data structs, RON load/save, per-table and cross-file validation |
-| `crates/sim` (`rusty1v1-sim`) | Engine-free game rules (skeleton for now) |
+| `crates/sim` (`rusty1v1-sim`) | Engine-free, authoritative game rules |
+| `crates/client` (`rusty1v1-client`) | Bevy client: playable Practice on Linux, Web and Windows |
+| `tools/build-*.sh`, `tools/serve-web.sh` | Client builds into `dist/` and a LAN web server |
+| `tools/simcli` | Headless scenario runner |
 | `tools/datagen` | Regenerates `data/original/*.ron` from `ignored/re/` |
 | `tools/assetcheck` | Validates `ignored/assets/` against its manifest |
 | `tools/scripts/` | Python helpers (Task 01 extraction, curve test samples) |
 | `data/original/` | Generated game data (RON, numbers only) |
 | `docs/map/` | How the original game works (Task 01) |
-| `docs/port/` | Port notes: [datapack](docs/port/datapack.md), [coordinates](docs/port/coordinates.md), [assets](docs/port/assets.md) |
+| `docs/port/` | Port notes: [client](docs/port/client.md) (how to play), [sim](docs/port/sim.md), [datapack](docs/port/datapack.md), [coordinates](docs/port/coordinates.md), [assets](docs/port/assets.md) |
 | `ignored/` | Gitignored: RE tables, rips, selected assets (`ignored/assets/`) |
 
 ## Commands
@@ -31,4 +34,5 @@ cargo run -p datagen -- --check    # fail if data/original is stale
 cargo test --workspace             # golden values, round trips, curves, whole-pack validation
 cargo clippy --workspace --all-targets -- -D warnings
 cargo run -p assetcheck            # check ignored/assets; add --allow-missing on a clean clone
+cargo run -p rusty1v1-client --release   # play (needs ignored/assets and a display)
 ```

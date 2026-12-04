@@ -21,6 +21,8 @@ Numbers come from the data pack (`data/original/*.ron`, [datapack.md](datapack.m
 |---|---|
 | `World::new(&DataPack, mode, seed)` | Copies what it needs into `Config` (player params, the `ModeInfo`, map layout, building file, the starting weapons), places the map's dummies. Players join with `add_player` (single spawn points in join order). |
 | `World::step(&[PlayerInput]) -> Vec<SimEvent>` | One fixed step of `Config::dt` = **0.05 s** (Unity `Fixed Timestep`, `player.md` §2, §14). |
+| Queries for clients (Task 04) | `World::placement` (where a piece would go and why not), `World::edit_target`, `World::in_edit_range`, `World::aim_point`, `building::tiles`. Read-only; the rules run the same code. |
+| `script::{Scenario, Script}` | The scenario format and its driver, shared by `simcli` and the client's `--script`. |
 | `EntityId` (`u32`) | Avatar index: dummies first, then players. `PieceId` (`u32`) increases, never reused. No ECS. |
 | `PlayerInput` | Per player, per tick: move x/y, look yaw/pitch (radians; Bevy convention, 0 faces -Z), jump, crouch (toggle), fire (held), aim (held), reload, hotbar slot, build-piece hotkey, place (held), rotate (ramps), edit (final tile mask). No sprint/walk key: sprint is always on (`player.md` §0.5). Missing input = stand still, same look. |
 | `SimEvent` | Spawned, Respawned, Jumped, Landed{drop}, CrouchChanged, ImmunityEnded, WeaponSwitched, ShotFired, Hit{target, distance, shots, headshots, damage}, Damaged{health/armor lost, cause}, Killed{killer, headshot}, ReloadStarted, Reloaded, BuildModeChanged, PieceBuilt, BuildRejected{reason}, PieceDamaged, PieceEdited, EditRejected, PieceRemoved{Destroyed/Collapsed}. Emitted in a fixed order. |
