@@ -10,6 +10,7 @@ mod combat;
 mod map;
 mod modes;
 mod player;
+mod scene;
 mod util;
 
 use std::path::{Path, PathBuf};

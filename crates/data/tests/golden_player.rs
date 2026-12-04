@@ -69,6 +69,31 @@ fn player() {
         (p.aim.head_center_y - (p.body.capsule.center.y + p.body.capsule.height / 2.0)).abs()
             < 1e-6
     );
+    // docs/map/player.md §4: the camera rig of NormalMap.unity; `CameraManager`'s aim-ray children
+    // (RayPose 0.5, ShootRay 1.65, ShootRayZoom 1.15 along the camera's forward axis).
+    let c = &p.camera;
+    assert_eq!(
+        (c.fov_deg, c.distance, c.right_offset, c.near),
+        (50.53402, 2.57, 0.2, 0.1)
+    );
+    assert_eq!(
+        (
+            c.build_ray_offset,
+            c.shot_ray_offset,
+            c.aimed_shot_ray_offset
+        ),
+        (0.5, 1.65, 1.15)
+    );
+    assert_eq!(
+        (c.collision_margin, c.zoom_out_duration, c.aim_short_press),
+        (0.1, 0.5, 0.25)
+    );
+    // PolyPlayer.prefab `MeleeHitOrigin` (Unity z -0.338: behind) and the pickaxe prefabs' box cast.
+    assert_eq!(p.aim.melee_origin, glam::Vec3::new(0.0, 1.199, 0.338));
+    assert_eq!(p.aim.melee_box_half, glam::Vec3::new(0.4, 0.3, 1.2));
+    // the stand-in muzzle (inferred) stays inside the capsule's radius
+    let m = p.aim.muzzle * p.body.root_scale;
+    assert!(m.x.hypot(m.z) < p.body.capsule.radius * p.body.root_scale);
     // docs/map/player.md §3.4 (fall, 9 keys), §4 (look accel), §12 q5 (aim assist); key counts 9 / 13 / 3 from ignored/re/player/curves.json; all Clamp.
     let curves = [
         &p.fall_damage.curve,

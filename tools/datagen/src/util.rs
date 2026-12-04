@@ -113,3 +113,37 @@ impl Row {
 pub fn ron<T: serde::Serialize>(value: &T) -> Res<String> {
     Ok(rusty1v1_data::io::to_ron(value)?)
 }
+
+/// The Unity project export the data comes from.
+pub fn export(re: &Path) -> PathBuf {
+    re.join("../ripped/unity/AssetRipper_export_20261111_234728/ExportedProject")
+}
+
+/// The value of the `<key>:` lines of a Unity YAML file: at least one, and all equal.
+pub fn yaml_value(path: &Path, key: &str) -> Res<String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let head = format!("{key}:");
+    let mut values = text
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix(head.as_str()))
+        .map(str::trim);
+    let first = values
+        .next()
+        .ok_or_else(|| format!("{}: no {head}", path.display()))?;
+    if values.any(|v| v != first) {
+        return Err(format!("{}: {head} values differ", path.display()).into());
+    }
+    Ok(first.to_owned())
+}
+
+/// A constant that only exists in the original code: `v`, after checking that the decompiled
+/// `file` (under `ignored/decompiled/1v1/`) still contains `needle`.
+pub fn cited(re: &Path, file: &str, needle: &str, v: f32) -> Res<f32> {
+    let path = re.join("../decompiled/1v1").join(file);
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    if text.contains(needle) {
+        Ok(v)
+    } else {
+        Err(format!("{}: no longer contains {needle:?}", path.display()).into())
+    }
+}

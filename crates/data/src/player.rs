@@ -25,14 +25,47 @@ pub struct PlayerFile {
     pub aim_assist: AimAssistParams,
     /// Where shots start and where they count as headshots (Task 03).
     pub aim: AimParams,
+    /// The third-person camera rig and the aim rays taken from it (Task 05).
+    pub camera: CameraParams,
+}
+
+/// `vThirdPersonCamera` + `CameraManager` on `MainCamera` (`Maps/NormalMap.unity`, `player.md` §4).
+/// The camera sits at `pivot + normalize(-forward + right_offset * right) * distance` and looks
+/// along `forward` (`vThirdPersonCamera.CameraMovement`). The aim rays start on its forward axis.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CameraParams {
+    /// `Camera.fieldOfView`, vertical, degrees. csv `Camera(MainCamera),field of view`.
+    pub fov_deg: f32,
+    /// `Camera.nearClipPlane` (m). csv `Camera(MainCamera),near clip plane`.
+    pub near: f32,
+    /// `defaultDistance` (m). csv `vThirdPersonCamera,defaultDistance`.
+    pub distance: f32,
+    /// `rightOffset`: a weight added to `-forward` before normalising, not metres.
+    /// csv `vThirdPersonCamera,rightOffset`.
+    pub right_offset: f32,
+    /// Kept before an obstacle (m): `CullingRayCast` then `cullingDistance -= 0.1f`.
+    pub collision_margin: f32,
+    /// Width / height of the near plane whose corners the collision rays go to. (inferred) 16:9;
+    /// the original uses the window's.
+    pub aspect: f32,
+    /// `CameraManager._rayPose` ("RayPose") local z (m): building, edit and interact rays.
+    pub build_ray_offset: f32,
+    /// `CameraManager._shootRayPose` ("ShootRay") local z (m): shots from the hip.
+    pub shot_ray_offset: f32,
+    /// `CameraManager._rayZoomedPos` ("ShootRayZoom") local z (m): shots while aiming.
+    pub aimed_shot_ray_offset: f32,
+    /// Duration (s) of the zoom back to the default camera: `CameraManager.Awake` `0.5f`.
+    pub zoom_out_duration: f32,
+    /// Rewired `buttonShortPressTime` (s): aiming lasts at least this long (`UpdateZoomState`).
+    pub aim_short_press: f32,
 }
 
 /// Shot origin and hit volumes (`player.md` §4, §7, §8). Heights are local (multiply by
 /// `body.root_scale` for world metres), measured from the player's feet.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AimParams {
-    /// `vThirdPersonCamera._initHeight` (NormalMap scene): camera pivot above the feet; the sim
-    /// fires hitscan rays from here. csv `vThirdPersonCamera,_initHeight`. A world offset in the
+    /// `vThirdPersonCamera._initHeight` (NormalMap scene): camera pivot above the feet
+    /// (see [`CameraParams`]). csv `vThirdPersonCamera,_initHeight`. A world offset in the
     /// original (not scaled by the root scale).
     pub camera_height: f32,
     /// Pivot drop while crouched: `vThirdPersonController.Crouch` `camera.Height - 0.5`
@@ -46,6 +79,16 @@ pub struct AimParams {
     /// position was not extracted; the root capsule (layer Player) is itself in the shot mask
     /// (`WeaponsController._playersLayerMask`), so it serves as the body hitbox.
     pub head_center_y: f32,
+    /// `PolyPlayer/MeleeHitOrigin` local position, Bevy space (+z is behind): melee casts start
+    /// here (`MeleeWeaponModel.CastHit`).
+    pub melee_origin: Vec3,
+    /// `MeleeWeaponModel._hitBoxCastExtends`: half extents (m) of the swing's box cast; the same
+    /// on all melee prefabs.
+    pub melee_box_half: Vec3,
+    /// Stand-in for a held gun's `_weaponFireOrigin`, local units, Bevy space, turned by the look
+    /// yaw. (inferred): the real muzzle follows the animated hand bone. Height of
+    /// `MeleeHitOrigin`; kept inside the body capsule, so it never starts beyond a wall.
+    pub muzzle: Vec3,
 }
 
 /// ProjectSettings (`player.md` §3.1).
@@ -534,6 +577,33 @@ impl PlayerFile {
         ensure(am.crouch_camera_drop < am.camera_height, || {
             "player.aim: crouch_camera_drop >= camera_height".into()
         })?;
+
+        ensure(
+            [am.melee_origin, am.melee_box_half, am.muzzle]
+                .iter()
+                .all(|v| v.is_finite())
+                && am.melee_box_half.min_element() > 0.0,
+            || "player.aim: melee_origin / melee_box_half / muzzle".into(),
+        )?;
+        let c = &self.camera;
+        non_neg(
+            "camera",
+            true,
+            &[
+                ("fov_deg", c.fov_deg),
+                ("near", c.near),
+                ("distance", c.distance),
+                ("right_offset", c.right_offset),
+                ("collision_margin", c.collision_margin),
+                ("aspect", c.aspect),
+                ("build_ray_offset", c.build_ray_offset),
+                ("shot_ray_offset", c.shot_ray_offset),
+                ("aimed_shot_ray_offset", c.aimed_shot_ray_offset),
+                ("zoom_out_duration", c.zoom_out_duration),
+                ("aim_short_press", c.aim_short_press),
+            ],
+        )?;
+        ensure(c.fov_deg < 180.0, || "player.camera.fov_deg >= 180".into())?;
 
         let a = &self.aim_assist;
         non_neg(

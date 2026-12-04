@@ -3,7 +3,8 @@
 //! Reads `<re>/player/{player_params.csv, curves.json, PolyPlayer_components.txt, rewired_actions.csv}`.
 //! curves.json has no wrap modes, so `m_PreInfinity`/`m_PostInfinity` are read from the original
 //! YAML at `<re>/../ripped/unity/AssetRipper_export_20261111_234728/ExportedProject/<source>`.
-use crate::util::{read_csv, ron, Row, Table};
+use crate::scene::{flow, Scene};
+use crate::util::{cited, export, read_csv, ron, yaml_value, Row, Table};
 use crate::{Output, Res};
 use glam::Vec3;
 use rusty1v1_data::coords;
@@ -270,8 +271,10 @@ fn player_file(re: &Path) -> Res<PlayerFile> {
                 "_assistingDisplacementMultiplierMobile",
             )?,
         },
+        camera: camera_params(re, t)?,
         aim: {
             let body = capsule(t, "CapsuleCollider(PolyPlayer)")?;
+            let (melee_origin, melee_box_half) = melee(re)?;
             let head = "CapsuleCollider(Spine_01/Spine_02/Spine_03/Neck/Head/HeadCollider)";
             AimParams {
                 camera_height: f(t, "vThirdPersonCamera", "_initHeight")?,
@@ -284,9 +287,68 @@ fn player_file(re: &Path) -> Res<PlayerFile> {
                 )?,
                 head_radius: f(t, head, "m_Radius")? * 0.01, // (inferred) centimetre bone units
                 head_center_y: body.center.y + body.height / 2.0, // (inferred) top of the root capsule
+                melee_origin,
+                melee_box_half,
+                // (inferred) stand-in for the animated gun muzzle: right and in front of the
+                // chest at `MeleeHitOrigin`'s height, 0.25 m from the axis (capsule radius 0.285).
+                muzzle: Vec3::new(0.158, melee_origin.y, -0.21),
             }
         },
     })
+}
+
+/// The camera rig: scalar fields from the Task 01 table, the aim-ray transforms from the
+/// scene, and the constants that only exist in code.
+fn camera_params(re: &Path, t: &Table) -> Res<CameraParams> {
+    let project = export(re);
+    let scene = Scene::read(&project.join("Assets/Scenes/Maps/NormalMap.unity"))?;
+    // `CameraManager._rayPose` / `_shootRayPose` / `_rayZoomedPos`: children of the camera.
+    let ray = |name: &str| -> Res<f32> {
+        let p = scene.local_pos(scene.find(&format!("vThirdPersonCamera/{name}"))?)?;
+        if p.x != 0.0 || p.y != 0.0 {
+            return Err(format!("{name} at {p} is not on the camera's forward axis").into());
+        }
+        Ok(p.z as f32)
+    };
+    let press = yaml_value(
+        &project.join("Assets/GameObject/Input Manager.prefab"),
+        "_buttonShortPressTime",
+    )?;
+    Ok(CameraParams {
+        fov_deg: f(t, "Camera(MainCamera)", "field of view")?,
+        near: f(t, "Camera(MainCamera)", "near clip plane")?,
+        distance: f(t, "vThirdPersonCamera", "defaultDistance")?,
+        right_offset: f(t, "vThirdPersonCamera", "rightOffset")?,
+        collision_margin: cited(re, "vThirdPersonCamera.cs", "cullingDistance -= 0.1f;", 0.1)?,
+        aspect: 16.0 / 9.0, // (inferred)
+        build_ray_offset: ray("RayPose")?,
+        shot_ray_offset: ray("ShootRay")?,
+        aimed_shot_ray_offset: ray("ShootRayZoom")?,
+        zoom_out_duration: cited(re, "CameraManager.cs", "TPCamera.rightOffset, 0.5f);", 0.5)?,
+        aim_short_press: press.parse()?,
+    })
+}
+
+/// `MeleeHitOrigin` of the player prefab and the box-cast half extents of the melee prefabs.
+fn melee(re: &Path) -> Res<(Vec3, Vec3)> {
+    let assets = export(re).join("Assets");
+    let player = Scene::read(&assets.join("Resources/PolyPlayer.prefab"))?;
+    let p = player.local_pos(player.find("PolyPlayer/MeleeHitOrigin")?)?;
+    let mut half = None;
+    // Every `MeleeWeaponModel` prefab of weapons.csv (`model_prefab`).
+    for prefab in ["Pickaxe_0.prefab", "Axe FireAxe.prefab"] {
+        let v = yaml_value(
+            &assets.join("GameObject").join(prefab),
+            "_hitBoxCastExtends",
+        )?;
+        let m = flow(&v)?;
+        let h = Vec3::new(m["x"] as f32, m["y"] as f32, m["z"] as f32);
+        if half.replace(h).is_some_and(|old| old != h) {
+            return Err(format!("{prefab}: _hitBoxCastExtends differs").into());
+        }
+    }
+    let origin = coords::pos(p.as_vec3()) + Vec3::ZERO; // + 0 drops -0.0
+    Ok((origin, half.ok_or("no melee prefab")?))
 }
 
 /// First `m_LocalScale` under `== PolyPlayer ` in the Task 01 component dump; must be uniform.
@@ -334,7 +396,7 @@ fn curves(re: &Path) -> Res<Curves> {
     let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     let json: HashMap<String, JsonCurve> =
         serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-    let export = re.join("../ripped/unity/AssetRipper_export_20261111_234728/ExportedProject");
+    let export = export(re);
     let mut out = HashMap::new();
     for (name, c) in json {
         let field = name
