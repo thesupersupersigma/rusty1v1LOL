@@ -1,0 +1,88 @@
+name: Release
+
+# A `v*` tag builds every platform and publishes a GitHub release. A manual run ("Run workflow")
+# builds the same packages but only uploads them as artifacts. Packages never contain game assets.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: ${{ matrix.target }}
+    needs: test
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Ubuntu 22.04 on purpose: the Linux binaries then run on 22.04 (glibc 2.35) and later.
+          # shortcut: GitHub retires these two images on 2027-04-17 (brownouts from March); before then
+          # build in an ubuntu:22.04 container, or move to 24.04 and require glibc 2.39.
+          - { target: x86_64-unknown-linux-gnu, runner: ubuntu-22.04 }
+          - { target: aarch64-unknown-linux-gnu, runner: ubuntu-22.04-arm }
+          - { target: x86_64-pc-windows-msvc, runner: windows-latest }
+          - { target: aarch64-pc-windows-msvc, runner: windows-latest }
+          - { target: universal-apple-darwin, runner: macos-latest, rust_targets: x86_64-apple-darwin aarch64-apple-darwin }
+          - { target: wasm32-unknown-unknown, runner: ubuntu-24.04 }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libudev-dev pkg-config libx11-dev libxkbcommon-x11-0
+      - name: Rust (version from rust-toolchain.toml)
+        run: |
+          rustup toolchain install --no-self-update
+          rustup target add ${{ matrix.rust_targets || matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          # A tag run cannot read another tag's cache, only master's (saved by manual runs there).
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      - run: tools/package.sh ${{ matrix.target }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.target }}
+          path: dist/release/*
+          if-no-files-found: error
+          retention-days: 7 # the release keeps its own copies; artifact storage is limited
+
+  release:
+    needs: build
+    # Tags only (a manual run never releases), and never once the repository stops being private.
+    if: github.event_name == 'push' && github.event.repository.private
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # The tag's annotation message. This fails on a lightweight tag; releases use annotated ones.
+          object=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)
+          gh api "repos/$GH_REPO/git/tags/$object" --jq .message > notes.md
+          cat >> notes.md <<'NOTE'
+
+          The original game's art and sounds are **not included**. Supply them with `--assets <dir>`,
+          or as an `assets/` folder next to the program (web: next to `index.html`). See `docs/port/ci.md`.
+          NOTE
+          gh release create "$TAG" packages/* --verify-tag --title "rusty1v1LOL $TAG" --notes-file notes.md
