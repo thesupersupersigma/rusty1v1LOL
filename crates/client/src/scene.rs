@@ -1,0 +1,277 @@
+//! The arena, the avatars with their held weapons, and the third-person camera. Everything drawn
+//! here is read from the sim; avatars are capsules until Task 07.
+use bevy::camera::PerspectiveProjection;
+use bevy::core_pipeline::tonemapping::Tonemapping;
+use bevy::math::Affine2;
+use bevy::prelude::*;
+use rusty1v1_sim::player::{body_spheres, Avatar, AvatarKind};
+use rusty1v1_sim::world::Config;
+use rusty1v1_sim::EntityId;
+use std::f32::consts::PI;
+
+use crate::boot::Library;
+use crate::input::Look;
+use crate::sim::Sim;
+
+/// Vertical FOV (80 degrees horizontal at 16:9) and clip planes of `MainCamera`, `player.md` §4.
+const FOV_DEG: f32 = 50.534;
+/// `rightOffset` 0.2 over the right shoulder, `defaultDistance` 2.57 behind the pivot.
+const CAMERA_OFFSET: Vec3 = Vec3::new(0.2, 0.0, 2.57);
+/// `smoothFollowCrouch`.
+const CROUCH_LERP_RATE: f32 = 20.0;
+/// Where the weapon sits on the capsule: right of the body, this far under the camera pivot.
+const GRIP: Vec3 = Vec3::new(0.34, -0.55, -0.15);
+
+/// How far between the previous and the last tick this frame is.
+#[derive(Resource, Default)]
+pub struct Alpha(pub f32);
+
+/// One tick per frame: render the tick itself.
+#[derive(Resource)]
+pub struct Lockstep(pub bool);
+
+#[derive(Component)]
+pub struct MainCamera;
+
+/// The camera rig: `pivot` is above the feet; no collision yet.
+pub fn camera_transform(pivot: Vec3, look: &Look) -> Transform {
+    let rotation = look.rotation();
+    Transform { translation: pivot + rotation * CAMERA_OFFSET, rotation, ..default() }
+}
+
+fn grip(cfg: &Config, a: &Avatar) -> Vec3 {
+    GRIP + Vec3::Y * (a.eye(cfg).y - a.pos.y)
+}
+
+/// Tip of the held weapon, for muzzle flashes and tracers.
+pub fn muzzle(sim: &Sim, id: EntityId, alpha: f32, yaw: f32, pitch: f32) -> Vec3 {
+    let a = &sim.world.avatars[id as usize];
+    let turn = Quat::from_rotation_y(yaw);
+    sim.feet(id, alpha) + turn * grip(&sim.world.cfg, a) + turn * Quat::from_rotation_x(pitch) * Vec3::new(0.0, 0.08, -0.7)
+}
+
+pub struct AvatarView {
+    root: Entity,
+    body: Entity,
+    head: Entity,
+    holder: Entity,
+    material: Handle<StandardMaterial>,
+    color: Color,
+    /// Seconds of hit flash left.
+    pub flash: f32,
+    crouched: bool,
+    /// Kit index of the weapon model in the holder.
+    weapon: Option<usize>,
+}
+
+#[derive(Resource)]
+pub struct Avatars {
+    pub views: Vec<AvatarView>,
+    /// Standing and crouched capsules, with their centre height above the feet.
+    capsules: [(Handle<Mesh>, f32); 2],
+    placeholder_weapon: (Handle<Mesh>, Handle<StandardMaterial>),
+}
+
+const PLAYER_COLOR: Color = Color::srgb(0.16, 0.38, 0.85);
+const DUMMY_COLORS: [Color; 5] = [
+    Color::srgb(0.85, 0.2, 0.18),
+    Color::srgb(0.92, 0.52, 0.12),
+    Color::srgb(0.55, 0.25, 0.75),
+    Color::srgb(0.12, 0.62, 0.4),
+    Color::srgb(0.8, 0.25, 0.55),
+];
+
+fn matte(color: Color) -> StandardMaterial {
+    StandardMaterial { base_color: color, perceptual_roughness: 0.85, reflectance: 0.2, ..default() }
+}
+
+fn setup(mut commands: Commands, sim: Res<Sim>, lib: Res<Library>, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<StandardMaterial>>) {
+    let cfg = &sim.world.cfg;
+    commands.spawn((
+        MainCamera,
+        Camera3d::default(),
+        Projection::from(PerspectiveProjection { fov: FOV_DEG.to_radians(), near: 0.1, far: 1000.0, ..default() }),
+        Tonemapping::AcesFitted,
+        // Multisampling is too much for the Chromebook class of GPU the web build targets.
+        if cfg!(target_arch = "wasm32") { Msaa::Off } else { Msaa::Sample4 },
+        Transform::default(),
+    ));
+    // A sun from the south-west and above (the spawn views see lit sides), and a weak light from
+    // the other side so that nothing turns black.
+    for (yaw, pitch, illuminance) in [(-2.2, -0.9, 7_500.0), (-2.2 + PI, -0.45, 2_800.0)] {
+        commands.spawn((DirectionalLight { illuminance, ..default() }, Transform::from_rotation(Quat::from_euler(EulerRot::YXZ, yaw, pitch, 0.0))));
+    }
+
+    // The ground cube of the scene, with `Ground08.mat`'s tiling (`docs/port/assets.md`).
+    let ground = &cfg.map.ground;
+    let mut surface = matte(if lib.ground.is_some() { Color::WHITE } else { Color::srgb(0.35, 0.55, 0.28) });
+    surface.base_color_texture = lib.ground.clone();
+    surface.uv_transform = Affine2::from_scale_angle_translation(Vec2::splat(10.0), 0.0, Vec2::splat(0.25));
+    let cube = meshes.add(Cuboid::new(1.0, 1.0, 1.0));
+    commands.spawn((Mesh3d(cube.clone()), MeshMaterial3d(materials.add(surface)), Transform { translation: ground.position, rotation: ground.rotation, scale: ground.scale }));
+    let wall = materials.add(matte(Color::srgb(0.55, 0.55, 0.58)));
+    for c in cfg.map.colliders.iter().filter(|c| !c.is_trigger) {
+        commands.spawn((Mesh3d(cube.clone()), MeshMaterial3d(wall.clone()), Transform { translation: c.center, rotation: c.rotation, scale: c.half_extents * 2.0 }));
+    }
+
+    let capsules = [false, true].map(|crouched| {
+        let (s, r) = body_spheres(cfg, crouched);
+        (meshes.add(Capsule3d::new(r, s[2].y - s[0].y)), s[1].y)
+    });
+    let head = meshes.add(Sphere::new(cfg.player.aim.head_radius * cfg.player.body.root_scale));
+    let visor = (meshes.add(Cuboid::new(0.22, 0.07, 0.08)), materials.add(matte(Color::srgb(0.05, 0.05, 0.08))));
+    let mut dummies = 0;
+    let views = sim
+        .world
+        .avatars
+        .iter()
+        .map(|a| {
+            let color = if a.kind == AvatarKind::Human {
+                PLAYER_COLOR
+            } else {
+                dummies += 1;
+                DUMMY_COLORS[(dummies - 1) % DUMMY_COLORS.len()]
+            };
+            let material = materials.add(matte(color));
+            let root = commands.spawn((Transform::from_translation(a.pos), Visibility::default())).id();
+            let body = commands.spawn((Mesh3d(capsules[0].0.clone()), MeshMaterial3d(material.clone()), Transform::from_xyz(0.0, capsules[0].1, 0.0), ChildOf(root))).id();
+            // The head hit sphere is drawn so that headshots can be aimed.
+            let head = commands.spawn((Mesh3d(head.clone()), MeshMaterial3d(material.clone()), Transform::default(), ChildOf(root))).id();
+            commands.spawn((Mesh3d(visor.0.clone()), MeshMaterial3d(visor.1.clone()), Transform::from_xyz(0.0, 0.02, -0.13), ChildOf(head)));
+            let holder = commands.spawn((Transform::default(), Visibility::default(), ChildOf(root))).id();
+            AvatarView { root, body, head, holder, material, color, flash: 0.0, crouched: false, weapon: None }
+        })
+        .collect();
+    let placeholder_weapon = (meshes.add(Cuboid::new(0.08, 0.14, 0.8)), materials.add(matte(Color::srgb(0.2, 0.2, 0.22))));
+    commands.insert_resource(Avatars { views, capsules, placeholder_weapon });
+}
+
+/// Frame bookkeeping before anything is drawn.
+fn begin_frame(sim: Res<Sim>, lockstep: Res<Lockstep>, fixed: Res<Time<Fixed>>, mut alpha: ResMut<Alpha>, mut look: ResMut<Look>) {
+    alpha.0 = if lockstep.0 { 1.0 } else { fixed.overstep_fraction() };
+    // A script owns the look; show the camera what it shows the sim.
+    if sim.scripted() {
+        if let Some(a) = sim.world.avatar(sim.me) {
+            *look = Look { yaw: a.yaw, pitch: a.pitch };
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn avatars(
+    mut commands: Commands,
+    sim: Res<Sim>,
+    lib: Res<Library>,
+    alpha: Res<Alpha>,
+    look: Res<Look>,
+    time: Res<Time>,
+    mut state: ResMut<Avatars>,
+    mut transforms: Query<&mut Transform, Without<MainCamera>>,
+    mut visibility: Query<&mut Visibility>,
+    mut meshes: Query<&mut Mesh3d>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    let cfg = &sim.world.cfg;
+    let Avatars { views, capsules, placeholder_weapon } = &mut *state;
+    for (a, view) in sim.world.avatars.iter().zip(views.iter_mut()) {
+        let mine = a.id == sim.me;
+        let (yaw, pitch) = if mine { (look.yaw, look.pitch) } else { (a.yaw, a.pitch) };
+        if let Ok(mut t) = transforms.get_mut(view.root) {
+            t.translation = sim.feet(a.id, alpha.0);
+            t.rotation = Quat::from_rotation_y(yaw);
+        }
+        if let Ok(mut v) = visibility.get_mut(view.root) {
+            v.set_if_neq(if a.alive { Visibility::Inherited } else { Visibility::Hidden });
+        }
+        if a.crouched != view.crouched {
+            view.crouched = a.crouched;
+            let (mesh, y) = &capsules[usize::from(a.crouched)];
+            if let Ok(mut m) = meshes.get_mut(view.body) {
+                m.0 = mesh.clone();
+            }
+            if let Ok(mut t) = transforms.get_mut(view.body) {
+                t.translation.y = *y;
+            }
+        }
+        if let Ok(mut t) = transforms.get_mut(view.head) {
+            t.translation = a.hitboxes(cfg).0 .0 - a.pos;
+        }
+        if let Ok(mut t) = transforms.get_mut(view.holder) {
+            *t = Transform::from_translation(grip(cfg, a)).with_rotation(Quat::from_rotation_x(pitch));
+        }
+
+        let held = a.weapons.get(usize::from(a.slot)).filter(|_| a.building.is_none()).map(|w| w.def);
+        if held != view.weapon {
+            view.weapon = held;
+            commands.entity(view.holder).despawn_related::<Children>();
+            if let Some(def) = held.map(|i| &cfg.kit[i]) {
+                let parts = lib.weapon(def);
+                if parts.is_empty() {
+                    commands.spawn((Mesh3d(placeholder_weapon.0.clone()), MeshMaterial3d(placeholder_weapon.1.clone()), Transform::from_xyz(0.0, 0.0, -0.25), ChildOf(view.holder)));
+                } else {
+                    // GLB models are mirrored: turn them half round (`docs/port/coordinates.md`).
+                    let fix = commands.spawn((Transform::from_rotation(Quat::from_rotation_y(PI)), Visibility::default(), ChildOf(view.holder))).id();
+                    for p in parts {
+                        commands.spawn((Mesh3d(p.mesh.clone()), MeshMaterial3d(p.material.clone()), p.transform, ChildOf(fix)));
+                    }
+                }
+            }
+        }
+
+        let flashing = view.flash > 0.0;
+        view.flash = (view.flash - time.delta_secs()).max(0.0);
+        if flashing {
+            if let Some(mut m) = materials.get_mut(&view.material) {
+                let on = view.flash > 0.0;
+                m.base_color = if on { Color::WHITE } else { view.color };
+                m.emissive = if on { LinearRgba::rgb(0.8, 0.8, 0.8) } else { LinearRgba::BLACK };
+            }
+        }
+    }
+}
+
+fn camera(sim: Res<Sim>, alpha: Res<Alpha>, look: Res<Look>, time: Res<Time>, mut height: Local<Option<f32>>, mut camera: Single<&mut Transform, With<MainCamera>>) {
+    let Some(a) = sim.world.avatar(sim.me) else { return };
+    let target = a.eye(&sim.world.cfg).y - a.pos.y;
+    let h = height.get_or_insert(target);
+    *h += (target - *h) * (CROUCH_LERP_RATE * time.delta_secs()).min(1.0);
+    **camera = camera_transform(sim.feet(sim.me, alpha.0) + Vec3::Y * *h, &look);
+}
+
+/// Order of a frame once the match is running: bookkeeping, then events and UI state, then drawing.
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub enum SceneSet {
+    Sync,
+    Frame,
+    Draw,
+}
+
+pub struct ScenePlugin;
+
+impl Plugin for ScenePlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Alpha>()
+            .insert_resource(ClearColor(Color::srgb(0.46, 0.68, 0.92)))
+            .insert_resource(GlobalAmbientLight { color: Color::srgb(0.85, 0.9, 1.0), brightness: 900.0, ..default() })
+            .configure_sets(Update, (SceneSet::Sync, SceneSet::Frame, SceneSet::Draw).chain().run_if(resource_exists::<Avatars>))
+            .add_systems(Update, setup.run_if(resource_added::<Sim>))
+            .add_systems(Update, begin_frame.in_set(SceneSet::Sync))
+            .add_systems(Update, (avatars, camera).in_set(SceneSet::Draw));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn camera_sits_behind_and_right_of_the_pivot() {
+        let pivot = Vec3::new(10.0, 1.5, -20.0);
+        let t = camera_transform(pivot, &Look::default()); // facing -Z
+        assert!(t.translation.abs_diff_eq(pivot + Vec3::new(0.2, 0.0, 2.57), 1e-5));
+        // facing +X: behind is -X, right is +Z
+        let t = camera_transform(pivot, &Look { yaw: -PI / 2.0, pitch: 0.0 });
+        assert!(t.translation.abs_diff_eq(pivot + Vec3::new(-2.57, 0.0, 0.2), 1e-5), "{}", t.translation);
+        assert!((t.rotation * Vec3::NEG_Z).abs_diff_eq(Vec3::X, 1e-5));
+    }
+}
