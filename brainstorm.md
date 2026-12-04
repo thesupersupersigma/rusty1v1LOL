@@ -35,7 +35,7 @@ a version tag (`docs/port/ci.md`); its first real run is the push of v0.4.1. Nex
 | 03 | `rusty1v1-sim` core: movement, health/armor, fall damage, respawn, hitscan, building lattice; `simcli` | ✅ v0.3.0 |
 | 04 | Bevy client shell: Practice arena, controller, third-person camera, input, capsule player | ✅ v0.4.0 |
 | 04.1 | GitHub Actions release builds for every platform (patch release v0.4.1) | ✅ v0.4.1 |
-| 05 | **Feel pass:** camera collision, shots from the camera, doors + real edit/roof/ramp collision, aim zoom, recoil, map bounds (1.21) | |
+| 05 | **Feel pass:** camera collision, shots from the camera, doors + real edit/roof/ramp collision, aim zoom, recoil, map bounds (1.21) | 🔨 in progress |
 | 06 | **Real character:** headless Unity bake → GLB with skeleton + clips; real character model and animations in the client (1.17) | |
 | ~~05~~ | Weapons in the client: hitscan, falloff, headshots, ammo/reload, pickaxe, dummies | → re-scoped 2026-12-04: Task 04 covered most of it; the rest is in the new 05 |
 | ~~06~~ | Building and edit mode in the client | → re-scoped 2026-12-04: Task 04 covered most of it; the rest is in the new 05 |
@@ -193,6 +193,8 @@ original game or contact JustPlay, Playtika, Photon, Steam, Twitch or any live
 endpoint; no toolchain or system-package installs (crates via cargo are fine); mark
 guesses **(inferred)**; cite `docs/map/*` for game values; run tests/clippy before
 claiming they pass; final reports start with a plain-English summary.
+- Update (2026-12-04): installing the Rust toolchain pinned in `rust-toolchain.toml` via
+  rustup is allowed (it's the project's own pin), nothing else system-wide.
 
 ### 1.14 Coordinates — 2026-11-12 (Task 02)
 **Decision:** spatial data is stored already converted to Bevy (Unity is left-handed
@@ -264,6 +266,10 @@ roof/ramp/edit collision. → Task 05. Today's differences: `docs/port/client.md
   cleaner one. Leaning cleaner: we own the client, so compatibility buys nothing.
 - **`weapons.ron` size** (~2 MB, mostly per-level rows for 97 weapons) — fine as one
   file for now; split per weapon if it gets in the way.
+- **Ubuntu 22.04 runners** — GitHub retires them 2027-04-17; before then, build the Linux
+  packages inside a 22.04 container.
+- **macOS builds only on `v0.N.0` releases** if Actions minutes get tight (Pro = 3,000
+  Linux-equivalent minutes/month, a full release ≈ 525).
 
 ---
 
@@ -317,4 +323,4 @@ roof/ramp/edit collision. → Task 05. Today's differences: `docs/port/client.md
   Task 04 (Bevy client) started, with Linux, Web (WebGL2) and Windows builds made on the
   server (1.20) and CI for every platform moved to Task 04.1. Super answered Task 04's open
   questions (feel pass 1.21, headless Unity bake 1.17, no touch controls for now) and the
-  roadmap was re-scoped: 05 feel pass, 06 real character, 07+ online.
+  roadmap was re-scoped: 05 feel pass, 06 real character, 07+ online. Task 05 started.
