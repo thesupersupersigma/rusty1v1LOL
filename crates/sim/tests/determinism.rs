@@ -13,8 +13,19 @@ fn play(mode: &str, world_seed: u64, input_seed: u64, ticks: usize) -> (Vec<Vec<
     let players = [w.add_player(&mut ev), w.add_player(&mut ev)];
     let mut r = Rng::new(input_seed);
     let mut out = vec![ev];
-    let pieces = [BuildingType::Wall, BuildingType::Floor, BuildingType::Ramp, BuildingType::Roof];
-    let mut held: Vec<PlayerInput> = players.iter().map(|&p| PlayerInput { player: p, ..Default::default() }).collect();
+    let pieces = [
+        BuildingType::Wall,
+        BuildingType::Floor,
+        BuildingType::Ramp,
+        BuildingType::Roof,
+    ];
+    let mut held: Vec<PlayerInput> = players
+        .iter()
+        .map(|&p| PlayerInput {
+            player: p,
+            ..Default::default()
+        })
+        .collect();
     for _ in 0..ticks {
         let inputs: Vec<PlayerInput> = held
             .iter_mut()

@@ -47,5 +47,10 @@ pub fn place(w: &mut World, p: EntityId, x: f32, z: f32) {
 /// Input of `p` aiming at `to` from its eye.
 pub fn aim_input(w: &World, p: EntityId, to: glam::Vec3) -> PlayerInput {
     let (yaw, pitch) = look_at(w.avatar(p).unwrap().eye(&w.cfg), to);
-    PlayerInput { player: p, yaw, pitch, ..Default::default() }
+    PlayerInput {
+        player: p,
+        yaw,
+        pitch,
+        ..Default::default()
+    }
 }

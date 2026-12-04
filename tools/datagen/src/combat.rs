@@ -22,9 +22,18 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
     armor.validate()?;
     abilities.validate()?;
     Ok(vec![
-        Output { rel: files::WEAPONS, text: ron(&weapons)? },
-        Output { rel: files::ARMOR, text: ron(&armor)? },
-        Output { rel: files::ABILITIES, text: ron(&abilities)? },
+        Output {
+            rel: files::WEAPONS,
+            text: ron(&weapons)?,
+        },
+        Output {
+            rel: files::ARMOR,
+            text: ron(&armor)?,
+        },
+        Output {
+            rel: files::ABILITIES,
+            text: ron(&abilities)?,
+        },
     ])
 }
 
@@ -37,7 +46,9 @@ fn weapons(re: &Path, rip: &Path) -> Res<WeaponsFile> {
     let mut weapons = Vec::new();
     for r in &wt.rows {
         let id = r.str("Id")?;
-        let rows = levels_of.remove(id).ok_or_else(|| format!("weapon_levels.csv: no rows for {id}"))?;
+        let rows = levels_of
+            .remove(id)
+            .ok_or_else(|| format!("weapon_levels.csv: no rows for {id}"))?;
         check_count(r, &rows, id)?;
         same_level(&wt, r, "L1/", &lt, rows[0])?;
         same_level(&wt, r, "Lmax/", &lt, rows[rows.len() - 1])?;
@@ -60,7 +71,11 @@ fn weapons(re: &Path, rip: &Path) -> Res<WeaponsFile> {
             weapon_modifier: opt_str(r, "weapon_modifiers")?,
             weapon_type: enm(r, "Stats/WeaponType", WeaponType::from_i32)?,
             attack_type: enm(r, "Stats/AttackType", AttackType::from_i32)?,
-            fire_rate_description: enm(r, "Stats/FireRateDescription", FireRateDescription::from_i32)?,
+            fire_rate_description: enm(
+                r,
+                "Stats/FireRateDescription",
+                FireRateDescription::from_i32,
+            )?,
             range_description: enm(r, "Stats/RangeDescription", RangeDescription::from_i32)?,
             crosshair_type: enm(r, "Stats/CrosshairType", CrosshairType::from_i32)?,
             rounds_per_shot: r.i32("Stats/RoundsPerShot")?,
@@ -83,7 +98,8 @@ fn weapons(re: &Path, rip: &Path) -> Res<WeaponsFile> {
             camera_shake_intensity: r.f32("Stats/CameraShakeIntensity")?,
             camera_shake_duration: r.f32("Stats/CameraShakeDuration")?,
             raycast_type: enm(r, "Stats/RaycastType", RaycastType::from_i32)?,
-            simulate_physics_casts_for_remote_players: r.bool("Stats/SimulatePhysicsCastsForRemotePlayers")?,
+            simulate_physics_casts_for_remote_players: r
+                .bool("Stats/SimulatePhysicsCastsForRemotePlayers")?,
             sphere_cast_size: r.f32("Stats/SphereCastSize")?,
             box_cast_size: [r.f32("Stats/BoxCastSize/x")?, r.f32("Stats/BoxCastSize/y")?],
             projectile: ProjectileData {
@@ -119,13 +135,22 @@ fn weapons(re: &Path, rip: &Path) -> Res<WeaponsFile> {
                 right_offset: r.f32("Stats/ZoomSettings/RightOffset")?,
                 zoom_duration: r.f32("Stats/ZoomSettings/ZoomDuration")?,
             },
-            levels: rows.iter().map(|l| weapon_level(l, "")).collect::<Res<_>>()?,
-            zoomed_in_stats: if zoomed { Some(weapon_level(r, "Zoomed/")?) } else { None },
+            levels: rows
+                .iter()
+                .map(|l| weapon_level(l, ""))
+                .collect::<Res<_>>()?,
+            zoomed_in_stats: if zoomed {
+                Some(weapon_level(r, "Zoomed/")?)
+            } else {
+                None
+            },
             zoomed_in_damage_multiplier: r.opt("ZoomedInDamageMultiplier")?,
         });
     }
     if let Some(id) = levels_of.keys().next() {
-        return Err(format!("weapon_levels.csv: rows for {id:?} which is not in weapons.csv").into());
+        return Err(
+            format!("weapon_levels.csv: rows for {id:?} which is not in weapons.csv").into(),
+        );
     }
     check_building_damage(re, &weapons)?;
 
@@ -150,7 +175,11 @@ fn weapon_level(r: &Row, p: &str) -> Res<WeaponLevel> {
         burst_fire_delay: r.f32(&c("BurstFireDelay"))?,
         damage: DamageSettings {
             is_restorative: r.bool(&c("DamageSettings/IsRestorative"))?,
-            restoration_type: enm(r, &c("DamageSettings/RestorationType"), RestorationType::from_i32)?,
+            restoration_type: enm(
+                r,
+                &c("DamageSettings/RestorationType"),
+                RestorationType::from_i32,
+            )?,
             health_to_players: r.f32(&c("DamageSettings/HealthToPlayers"))?,
             armor_to_players: r.f32(&c("DamageSettings/ArmorToPlayers"))?,
             damage_to_players: r.f32(&c("DamageSettings/DamageToPlayers"))?,
@@ -158,7 +187,8 @@ fn weapon_level(r: &Row, p: &str) -> Res<WeaponLevel> {
             damage_to_self_mult: r.f32(&c("DamageSettings/DamageToSelfMult"))?,
             can_headshot: r.bool(&c("DamageSettings/CanHeadshot"))?,
             headshot_multiplier: r.f32(&c("DamageSettings/HeadshotMultiplier"))?,
-            is_damage_affected_by_distance: r.bool(&c("DamageSettings/IsDamageAffectedByDistance"))?,
+            is_damage_affected_by_distance: r
+                .bool(&c("DamageSettings/IsDamageAffectedByDistance"))?,
             max_damage_distance: r.f32(&c("DamageSettings/MaxDamageDistance"))?,
             min_damage_distance: r.f32(&c("DamageSettings/MinDamageDistance"))?,
         },
@@ -190,18 +220,39 @@ fn check_building_damage(re: &Path, weapons: &[WeaponDef]) -> Res<()> {
     let t = read_csv(&re.join("building/weapon_building_damage.csv"))?;
     for r in &t.rows {
         let id = r.str("weapon_id")?;
-        let w = weapons.iter().find(|w| w.id == id).ok_or_else(|| format!("{}:{}: unknown weapon {id}", t.path.display(), r.line))?;
+        let w = weapons
+            .iter()
+            .find(|w| w.id == id)
+            .ok_or_else(|| format!("{}:{}: unknown weapon {id}", t.path.display(), r.line))?;
         let per_level = |f: fn(&WeaponLevel) -> f32| w.levels.iter().map(f).collect::<Vec<f32>>();
         for (col, ours) in [
-            ("damage_to_buildings_by_level", per_level(|l| l.damage.damage_to_buildings)),
-            ("damage_to_players_by_level", per_level(|l| l.damage.damage_to_players)),
-            ("rounds_per_minute_by_level", per_level(|l| l.rounds_per_minute)),
+            (
+                "damage_to_buildings_by_level",
+                per_level(|l| l.damage.damage_to_buildings),
+            ),
+            (
+                "damage_to_players_by_level",
+                per_level(|l| l.damage.damage_to_players),
+            ),
+            (
+                "rounds_per_minute_by_level",
+                per_level(|l| l.rounds_per_minute),
+            ),
         ] {
-            let theirs = r.str(col)?.split(';').map(|s| s.trim().parse::<f32>()).collect::<Result<Vec<_>, _>>()?;
+            let theirs = r
+                .str(col)?
+                .split(';')
+                .map(|s| s.trim().parse::<f32>())
+                .collect::<Result<Vec<_>, _>>()?;
             // That table prints rounded values (18.2 for the YAML's 18.199999).
             let close = |(a, b): (&f32, &f32)| (a - b).abs() <= 1e-4 * b.abs().max(1.0);
             if theirs.len() != ours.len() || !theirs.iter().zip(&ours).all(close) {
-                return Err(format!("{}:{}: {col} for {id} disagrees with weapon_levels.csv", t.path.display(), r.line).into());
+                return Err(format!(
+                    "{}:{}: {col} for {id} disagrees with weapon_levels.csv",
+                    t.path.display(),
+                    r.line
+                )
+                .into());
             }
         }
     }
@@ -217,7 +268,9 @@ fn armor(re: &Path) -> Res<ArmorFile> {
     let mut armors = Vec::new();
     for r in &at.rows {
         let id = r.str("Id")?;
-        let rows = levels_of.remove(id).ok_or_else(|| format!("armor_levels.csv: no rows for {id}"))?;
+        let rows = levels_of
+            .remove(id)
+            .ok_or_else(|| format!("armor_levels.csv: no rows for {id}"))?;
         check_count(r, &rows, id)?;
         same_level(&at, r, "L1/", &lt, rows[0])?;
         same_level(&at, r, "Lmax/", &lt, rows[rows.len() - 1])?;
@@ -231,11 +284,13 @@ fn armor(re: &Path) -> Res<ArmorFile> {
                     blueprints_to_upgrade: l.i32("BlueprintsToUpgrade")?,
                     lol_coins_to_upgrade: l.i32("LOLCoinsToUpgrade")?,
                     lol_tokens_to_upgrade: l.i32("LOLTokensToUpgrade")?,
-                    weapon_stat_modifiers: modifiers(l.str("WeaponStatModifiers")?)
-                        .map_err(|e| format!("{}:{}: WeaponStatModifiers: {e}", lt.path.display(), l.line))?,
+                    weapon_stat_modifiers: modifiers(l.str("WeaponStatModifiers")?).map_err(
+                        |e| format!("{}:{}: WeaponStatModifiers: {e}", lt.path.display(), l.line),
+                    )?,
                     player_stat_modifier: PlayerStatModifier {
                         bonus_shield_regen: l.f32("PlayerStatModifier/BonusShieldRegen")?,
-                        bonus_material_harvest_multiplier: l.f32("PlayerStatModifier/BonusMaterialHarvestMultiplier")?,
+                        bonus_material_harvest_multiplier: l
+                            .f32("PlayerStatModifier/BonusMaterialHarvestMultiplier")?,
                     },
                 })
             })
@@ -258,7 +313,12 @@ fn armor(re: &Path) -> Res<ArmorFile> {
     let pt = read_csv(&re.join("player/armor_levels.csv"))?;
     let total: usize = armors.iter().map(|a| a.levels.len()).sum();
     if pt.rows.len() != total {
-        return Err(format!("{}: {} rows, combat/armor_levels.csv has {total}", pt.path.display(), pt.rows.len()).into());
+        return Err(format!(
+            "{}: {} rows, combat/armor_levels.csv has {total}",
+            pt.path.display(),
+            pt.rows.len()
+        )
+        .into());
     }
     for r in &pt.rows {
         let (id, lvl) = (r.str("armor_id")?, r.parse::<usize>("level")?);
@@ -266,14 +326,25 @@ fn armor(re: &Path) -> Res<ArmorFile> {
             .iter()
             .find(|a| a.id == id)
             .and_then(|a| a.levels.get(lvl.wrapping_sub(1)))
-            .ok_or_else(|| format!("{}:{}: unknown armor level {id} {lvl}", pt.path.display(), r.line))?;
+            .ok_or_else(|| {
+                format!(
+                    "{}:{}: unknown armor level {id} {lvl}",
+                    pt.path.display(),
+                    r.line
+                )
+            })?;
         let p = &l.player_stat_modifier;
         let same = r.i32("HealthBonus")? == l.health_bonus
             && r.i32("ShieldBonus")? == l.shield_bonus
             && r.f32("BonusShieldRegen")? == p.bonus_shield_regen
             && r.f32("BonusMaterialHarvestMultiplier")? == p.bonus_material_harvest_multiplier;
         if !same {
-            return Err(format!("{}:{}: {id} level {lvl} disagrees with combat/armor_levels.csv", pt.path.display(), r.line).into());
+            return Err(format!(
+                "{}:{}: {id} level {lvl} disagrees with combat/armor_levels.csv",
+                pt.path.display(),
+                r.line
+            )
+            .into());
         }
     }
     Ok(ArmorFile { armors })
@@ -283,7 +354,9 @@ fn armor(re: &Path) -> Res<ArmorFile> {
 fn modifiers(s: &str) -> Res<Vec<WeaponStatModifier>> {
     let mut out = Vec::new();
     for entry in s.split(';').map(str::trim).filter(|e| !e.is_empty()) {
-        let (ty, fields) = entry.split_once(':').ok_or_else(|| format!("{entry:?} has no ':'"))?;
+        let (ty, fields) = entry
+            .split_once(':')
+            .ok_or_else(|| format!("{entry:?} has no ':'"))?;
         let mut m = WeaponStatModifier {
             weapon_type: from_name(ty)?,
             bonus_ammo_capacity: 0,
@@ -292,7 +365,9 @@ fn modifiers(s: &str) -> Res<Vec<WeaponStatModifier>> {
             bonus_damage_multiplier: 0.0,
         };
         for f in fields.split(',') {
-            let (k, v) = f.split_once('=').ok_or_else(|| format!("{f:?} has no '='"))?;
+            let (k, v) = f
+                .split_once('=')
+                .ok_or_else(|| format!("{f:?} has no '='"))?;
             match k {
                 "BonusAmmoCapacity" => m.bonus_ammo_capacity = v.parse()?,
                 "BonusMagazineSizeMultiplier" => m.bonus_magazine_size_multiplier = v.parse()?,
@@ -309,7 +384,17 @@ fn modifiers(s: &str) -> Res<Vec<WeaponStatModifier>> {
 // ---------------------------------------------------------------- abilities
 
 /// `abilities.csv` columns that are identity/text, not class fields.
-const ABILITY_META: [&str; 9] = ["asset", "class", "source", "levels", "m_Name", "ID", "DisplayName", "DescriptionFormat", "levelDataClass"];
+const ABILITY_META: [&str; 9] = [
+    "asset",
+    "class",
+    "source",
+    "levels",
+    "m_Name",
+    "ID",
+    "DisplayName",
+    "DescriptionFormat",
+    "levelDataClass",
+];
 
 fn abilities(re: &Path, rip: &Path) -> Res<AbilitiesFile> {
     let at = read_csv(&re.join("combat/abilities.csv"))?;
@@ -325,14 +410,25 @@ fn abilities(re: &Path, rip: &Path) -> Res<AbilitiesFile> {
     let reg = yaml(rip, "Resources/Abilities.asset")?;
     let mut registered = Vec::new();
     for item in yaml_list(&reg, "_abilities")? {
-        let guid = item.split("guid: ").nth(1).and_then(|s| s.split(',').next()).ok_or_else(|| format!("Abilities.asset: bad entry {item:?}"))?;
-        registered.push(id_of_guid.get(guid).ok_or_else(|| format!("Abilities.asset: guid {guid} is not in abilities.csv"))?.clone());
+        let guid = item
+            .split("guid: ")
+            .nth(1)
+            .and_then(|s| s.split(',').next())
+            .ok_or_else(|| format!("Abilities.asset: bad entry {item:?}"))?;
+        registered.push(
+            id_of_guid
+                .get(guid)
+                .ok_or_else(|| format!("Abilities.asset: guid {guid} is not in abilities.csv"))?
+                .clone(),
+        );
     }
 
     let mut abilities = Vec::new();
     for r in &at.rows {
         let id = r.str("ID")?;
-        let rows = levels_of.remove(id).ok_or_else(|| format!("ability_levels.csv: no rows for {id}"))?;
+        let rows = levels_of
+            .remove(id)
+            .ok_or_else(|| format!("ability_levels.csv: no rows for {id}"))?;
         check_count(r, &rows, id)?;
         same_level(&at, r, "L0/", &lt, rows[0])?;
         same_level(&at, r, "Lmax/", &lt, rows[rows.len() - 1])?;
@@ -341,11 +437,18 @@ fn abilities(re: &Path, rip: &Path) -> Res<AbilitiesFile> {
         let mut layer_masks = BTreeMap::new();
         for h in &at.headers {
             let v = r.str(h)?.trim();
-            if v.is_empty() || ABILITY_META.contains(&h.as_str()) || ["L0/", "Lmax/", "varies/"].iter().any(|p| h.starts_with(p)) {
+            if v.is_empty()
+                || ABILITY_META.contains(&h.as_str())
+                || ["L0/", "Lmax/", "varies/"].iter().any(|p| h.starts_with(p))
+            {
                 continue;
             }
             if !v.starts_with('{') {
-                constants.insert(h.clone(), v.parse::<f32>().map_err(|e| format!("abilities.csv {id} {h}: {e}"))?);
+                constants.insert(
+                    h.clone(),
+                    v.parse::<f32>()
+                        .map_err(|e| format!("abilities.csv {id} {h}: {e}"))?,
+                );
                 continue;
             }
             let d = py_dict(v)?;
@@ -369,8 +472,14 @@ fn abilities(re: &Path, rip: &Path) -> Res<AbilitiesFile> {
                 }
                 if h == "TriggerAbility" {
                     let d = py_dict(v)?;
-                    let guid = &d.iter().find(|(k, _)| k == "guid").ok_or("TriggerAbility without guid")?.1;
-                    let t = id_of_guid.get(guid).ok_or_else(|| format!("{id}: TriggerAbility guid {guid} unknown"))?;
+                    let guid = &d
+                        .iter()
+                        .find(|(k, _)| k == "guid")
+                        .ok_or("TriggerAbility without guid")?
+                        .1;
+                    let t = id_of_guid
+                        .get(guid)
+                        .ok_or_else(|| format!("{id}: TriggerAbility guid {guid} unknown"))?;
                     if trigger_ability.as_ref().is_some_and(|x| x != t) {
                         return Err(format!("{id}: TriggerAbility differs between levels").into());
                     }
@@ -378,7 +487,11 @@ fn abilities(re: &Path, rip: &Path) -> Res<AbilitiesFile> {
                 } else if v.starts_with('{') {
                     flatten(&mut m, h, &py_dict(v)?)?;
                 } else {
-                    m.insert(h.clone(), v.parse::<f32>().map_err(|e| format!("ability_levels.csv:{} {h}: {e}", l.line))?);
+                    m.insert(
+                        h.clone(),
+                        v.parse::<f32>()
+                            .map_err(|e| format!("ability_levels.csv:{} {h}: {e}", l.line))?,
+                    );
                 }
             }
             levels.push(m);
@@ -400,23 +513,34 @@ fn abilities(re: &Path, rip: &Path) -> Res<AbilitiesFile> {
         });
     }
     if let Some(id) = levels_of.keys().next() {
-        return Err(format!("ability_levels.csv: rows for {id:?} which is not in abilities.csv").into());
+        return Err(
+            format!("ability_levels.csv: rows for {id:?} which is not in abilities.csv").into(),
+        );
     }
     Ok(AbilitiesFile {
         base_ability_damage_modifier: yaml_scalar(&reg, "_baseAbilityDamageModifier")?.parse()?,
-        base_ability_power_score_multiplier: yaml_scalar(&reg, "_baseAbilityPowerScoreMultiplier")?.parse()?,
+        base_ability_power_score_multiplier: yaml_scalar(&reg, "_baseAbilityPowerScoreMultiplier")?
+            .parse()?,
         abilities,
     })
 }
 
 /// Python dict repr as written by the Task 01 scripts: `{'Radius': 6, 'Force': 1000}` (flat, no commas in values).
 fn py_dict(s: &str) -> Res<Vec<(String, String)>> {
-    let inner = s.strip_prefix('{').and_then(|s| s.strip_suffix('}')).ok_or_else(|| format!("not a dict: {s:?}"))?;
+    let inner = s
+        .strip_prefix('{')
+        .and_then(|s| s.strip_suffix('}'))
+        .ok_or_else(|| format!("not a dict: {s:?}"))?;
     inner
         .split(", ")
         .map(|kv| {
-            let (k, v) = kv.split_once(": ").ok_or_else(|| format!("bad dict entry {kv:?} in {s:?}"))?;
-            Ok((k.trim_matches('\'').to_owned(), v.trim_matches('\'').to_owned()))
+            let (k, v) = kv
+                .split_once(": ")
+                .ok_or_else(|| format!("bad dict entry {kv:?} in {s:?}"))?;
+            Ok((
+                k.trim_matches('\'').to_owned(),
+                v.trim_matches('\'').to_owned(),
+            ))
         })
         .collect()
 }
@@ -424,7 +548,11 @@ fn py_dict(s: &str) -> Res<Vec<(String, String)>> {
 /// Nested struct fields as `"Outer.Field"` numbers.
 fn flatten(m: &mut BTreeMap<String, f32>, outer: &str, d: &[(String, String)]) -> Res<()> {
     for (k, v) in d {
-        m.insert(format!("{outer}.{k}"), v.parse::<f32>().map_err(|e| format!("{outer}.{k} = {v:?}: {e}"))?);
+        m.insert(
+            format!("{outer}.{k}"),
+            v.parse::<f32>()
+                .map_err(|e| format!("{outer}.{k} = {v:?}: {e}"))?,
+        );
     }
     Ok(())
 }
@@ -432,13 +560,20 @@ fn flatten(m: &mut BTreeMap<String, f32>, outer: &str, d: &[(String, String)]) -
 // ---------------------------------------------------------------- shared helpers
 
 /// Level rows grouped by `key`, each group checked to be `first, first+1, ...` in file order.
-fn group<'a>(t: &'a Table, key: &str, level: &str, first: usize) -> Res<HashMap<&'a str, Vec<&'a Row>>> {
+fn group<'a>(
+    t: &'a Table,
+    key: &str,
+    level: &str,
+    first: usize,
+) -> Res<HashMap<&'a str, Vec<&'a Row>>> {
     let mut m: HashMap<&str, Vec<&Row>> = HashMap::new();
     for r in &t.rows {
         let rows = m.entry(r.str(key)?).or_default();
         let want = first + rows.len();
         if r.parse::<usize>(level)? != want {
-            return Err(format!("{}:{}: {level} should be {want}", t.path.display(), r.line).into());
+            return Err(
+                format!("{}:{}: {level} should be {want}", t.path.display(), r.line).into(),
+            );
         }
         rows.push(r);
     }
@@ -469,7 +604,14 @@ fn same_level(st: &Table, sum: &Row, prefix: &str, lt: &Table, lvl: &Row) -> Res
             _ => a == b,
         };
         if !same {
-            return Err(format!("{}:{}: {col} = {a:?} but {}:{} {c} = {b:?}", st.path.display(), sum.line, lt.path.display(), lvl.line).into());
+            return Err(format!(
+                "{}:{}: {col} = {a:?} but {}:{} {c} = {b:?}",
+                st.path.display(),
+                sum.line,
+                lt.path.display(),
+                lvl.line
+            )
+            .into());
         }
     }
     Ok(())
@@ -489,7 +631,8 @@ fn name<T: DeserializeOwned>(r: &Row, col: &str) -> Res<T> {
 
 /// Variant by its C# name, via the RON deserializer (variant names are the C# names).
 fn from_name<T: DeserializeOwned>(s: &str) -> Res<T> {
-    rusty1v1_data::io::from_ron(s, Path::new(s)).map_err(|e| format!("unknown variant {s:?}: {e}").into())
+    rusty1v1_data::io::from_ron(s, Path::new(s))
+        .map_err(|e| format!("unknown variant {s:?}: {e}").into())
 }
 
 fn opt_bool(r: &Row, col: &str) -> Res<Option<bool>> {
@@ -514,8 +657,13 @@ fn yaml(rip: &Path, rel: &str) -> Res<String> {
 fn yaml_list(text: &str, key: &str) -> Res<Vec<String>> {
     let head = format!("  {key}:");
     let mut lines = text.lines().skip_while(|l| l.trim_end() != head);
-    lines.next().ok_or_else(|| format!("YAML key {key} not found"))?;
-    Ok(lines.take_while(|l| l.starts_with("  - ")).map(|l| l[4..].trim().to_owned()).collect())
+    lines
+        .next()
+        .ok_or_else(|| format!("YAML key {key} not found"))?;
+    Ok(lines
+        .take_while(|l| l.starts_with("  - "))
+        .map(|l| l[4..].trim().to_owned())
+        .collect())
 }
 
 /// `  key: value` of a MonoBehaviour.

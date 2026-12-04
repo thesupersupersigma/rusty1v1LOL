@@ -251,27 +251,47 @@ impl BuildingFile {
             (c.size_x, "size_x"),
             (c.size_y, "size_y"),
             (c.size_xy, "size_xy"),
-            (c.non_buildable_overlap_radius, "non_buildable_overlap_radius"),
+            (
+                c.non_buildable_overlap_radius,
+                "non_buildable_overlap_radius",
+            ),
             (c.neighbor_probe_radius_edges, "neighbor_probe_radius_edges"),
             (c.neighbor_probe_radius, "neighbor_probe_radius"),
-            (c.time_between_builds_serialized, "time_between_builds_serialized"),
-            (c.time_between_builds_code_default, "time_between_builds_code_default"),
+            (
+                c.time_between_builds_serialized,
+                "time_between_builds_serialized",
+            ),
+            (
+                c.time_between_builds_code_default,
+                "time_between_builds_code_default",
+            ),
             (c.collapse_delay, "collapse_delay"),
             (c.ray_cast_max_distance, "ray_cast_max_distance"),
             (c.initial_health_fraction, "initial_health_fraction"),
             (c.hp_multiplier, "hp_multiplier"),
         ] {
             ensure_finite(v, || format!("building.constants.{n}"))?;
-            ensure(v > 0.0, || format!("building.constants.{n} must be > 0 ({v})"))?;
+            ensure(v > 0.0, || {
+                format!("building.constants.{n} must be > 0 ({v})")
+            })?;
         }
         for (v, n) in [
             (c.preview_slide_time, "preview_slide_time"),
             (c.controller_edit_delay, "controller_edit_delay"),
             (c.place_failed_toast_interval, "place_failed_toast_interval"),
-            (c.initial_health_regen_duration, "initial_health_regen_duration"),
-            (c.initial_health_regen_interval, "initial_health_regen_interval"),
+            (
+                c.initial_health_regen_duration,
+                "initial_health_regen_duration",
+            ),
+            (
+                c.initial_health_regen_interval,
+                "initial_health_regen_interval",
+            ),
             (c.material_pickup_delay, "material_pickup_delay"),
-            (c.material_pickup_animation_time, "material_pickup_animation_time"),
+            (
+                c.material_pickup_animation_time,
+                "material_pickup_animation_time",
+            ),
             (c.destroy_fade_time, "destroy_fade_time"),
             (c.health_alpha_min, "health_alpha_min"),
             (c.health_alpha_max, "health_alpha_max"),
@@ -279,54 +299,94 @@ impl BuildingFile {
             (c.collider_no_touch_time, "collider_no_touch_time"),
         ] {
             ensure_finite(v, || format!("building.constants.{n}"))?;
-            ensure(v >= 0.0, || format!("building.constants.{n} must be >= 0 ({v})"))?;
+            ensure(v >= 0.0, || {
+                format!("building.constants.{n} must be >= 0 ({v})")
+            })?;
         }
-        ensure((c.size_xy - (c.size_x + c.size_y) / 2.0).abs() < 1e-5, || {
-            format!("building.constants.size_xy {} != (size_x + size_y) / 2", c.size_xy)
+        ensure(
+            (c.size_xy - (c.size_x + c.size_y) / 2.0).abs() < 1e-5,
+            || {
+                format!(
+                    "building.constants.size_xy {} != (size_x + size_y) / 2",
+                    c.size_xy
+                )
+            },
+        )?;
+        ensure(c.initial_health_fraction <= 1.0, || {
+            "building.constants.initial_health_fraction > 1".into()
         })?;
-        ensure(c.initial_health_fraction <= 1.0, || "building.constants.initial_health_fraction > 1".into())?;
-        ensure(c.health_alpha_min <= c.health_alpha_max && c.health_alpha_max <= 1.0, || {
-            "building.constants.health_alpha_min/max out of order or > 1".into()
+        ensure(
+            c.health_alpha_min <= c.health_alpha_max && c.health_alpha_max <= 1.0,
+            || "building.constants.health_alpha_min/max out of order or > 1".into(),
+        )?;
+        ensure(
+            c.prefab_building_ammo >= 0 && c.material_pickup_amount >= 0,
+            || "building.constants: negative material amount".into(),
+        )?;
+        ensure(!c.default_material.is_empty(), || {
+            "building.constants.default_material is empty".into()
         })?;
-        ensure(c.prefab_building_ammo >= 0 && c.material_pickup_amount >= 0, || {
-            "building.constants: negative material amount".into()
-        })?;
-        ensure(!c.default_material.is_empty(), || "building.constants.default_material is empty".into())?;
 
         let mut names = HashSet::new();
         let mut idx = HashSet::new();
         for l in &self.layers {
-            ensure(l.index < 32, || format!("building.layers {}: index {} >= 32", l.name, l.index))?;
-            ensure(names.insert(&l.name), || format!("building.layers: duplicate name {}", l.name))?;
-            ensure(idx.insert(l.index), || format!("building.layers: duplicate index {}", l.index))?;
+            ensure(l.index < 32, || {
+                format!("building.layers {}: index {} >= 32", l.name, l.index)
+            })?;
+            ensure(names.insert(&l.name), || {
+                format!("building.layers: duplicate name {}", l.name)
+            })?;
+            ensure(idx.insert(l.index), || {
+                format!("building.layers: duplicate index {}", l.index)
+            })?;
         }
         ensure(names.contains(&NON_BUILDABLE_LAYER.to_string()), || {
             format!("building.layers: no {NON_BUILDABLE_LAYER} layer")
         })?;
 
-        ensure(!self.pieces.is_empty(), || "building.pieces is empty".into())?;
+        ensure(!self.pieces.is_empty(), || {
+            "building.pieces is empty".into()
+        })?;
         let mut types = HashSet::new();
         let mut piece_names = HashSet::new();
         for p in &self.pieces {
             let w = |f: &str| format!("building.pieces.{}.{f}", p.name);
-            ensure(types.insert(p.building_type), || w("building_type duplicated"))?;
+            ensure(types.insert(p.building_type), || {
+                w("building_type duplicated")
+            })?;
             ensure(piece_names.insert(&p.name), || w("name duplicated"))?;
             finite3(p.size, || w("size"))?;
             ensure(p.size.min_element() > 0.0, || w("size must be > 0"))?;
             ensure_finite(p.grid_y_offset, || w("grid_y_offset"))?;
-            ensure(idx.contains(&p.layer), || w(&format!("layer {} not in building.layers", p.layer)))?;
-            ensure(p.health_default > 0 && p.health_golden > 0, || w("health must be > 0"))?;
+            ensure(idx.contains(&p.layer), || {
+                w(&format!("layer {} not in building.layers", p.layer))
+            })?;
+            ensure(p.health_default > 0 && p.health_golden > 0, || {
+                w("health must be > 0")
+            })?;
             ensure(p.cost >= 0, || w("cost must be >= 0"))?;
-            for (v, n) in [(p.place_max_dist_factor, "place_max_dist_factor"), (p.edit_max_dist_factor, "edit_max_dist_factor")] {
+            for (v, n) in [
+                (p.place_max_dist_factor, "place_max_dist_factor"),
+                (p.edit_max_dist_factor, "edit_max_dist_factor"),
+            ] {
                 ensure_finite(v, || w(n))?;
                 ensure(v > 0.0, || w(&format!("{n} must be > 0")))?;
             }
             ensure(p.edit_tiles > 0, || w("edit_tiles must be > 0"))?;
-            ensure(matches!(p.bits_per_slot, 1 | 3), || w("bits_per_slot must be 1 or 3"))?;
+            ensure(matches!(p.bits_per_slot, 1 | 3), || {
+                w("bits_per_slot must be 1 or 3")
+            })?;
             let mask_bits = p.mask_slots.len() as u32 * p.bits_per_slot as u32;
-            ensure(!p.mask_slots.is_empty() && mask_bits <= 32, || w("mask_slots empty or mask wider than 32 bits"))?;
-            ensure(p.mask_slots.len() <= p.edit_tiles as usize, || w("more mask slots than edit tiles"))?;
-            ensure(p.mask_slots.iter().collect::<HashSet<_>>().len() == p.mask_slots.len(), || w("duplicate mask slot"))?;
+            ensure(!p.mask_slots.is_empty() && mask_bits <= 32, || {
+                w("mask_slots empty or mask wider than 32 bits")
+            })?;
+            ensure(p.mask_slots.len() <= p.edit_tiles as usize, || {
+                w("more mask slots than edit tiles")
+            })?;
+            ensure(
+                p.mask_slots.iter().collect::<HashSet<_>>().len() == p.mask_slots.len(),
+                || w("duplicate mask slot"),
+            )?;
 
             ensure(!p.options.is_empty(), || w("options is empty"))?;
             let mut opt_names = HashSet::new();
@@ -335,9 +395,16 @@ impl BuildingFile {
                 ensure(opt_names.insert(&o.name), || wo("duplicate option name"))?;
                 finite3(o.mesh_size, || wo("mesh_size"))?;
                 finite3(o.local_pos, || wo("local_pos"))?;
-                ensure(o.local_rot.is_finite() && o.local_rot.is_normalized(), || wo("local_rot not a unit quaternion"))?;
-                ensure(o.mesh_colliders + o.box_colliders > 0, || wo("no colliders"))?;
-                ensure(!o.intersection_points.is_empty(), || wo("no intersection points"))?;
+                ensure(
+                    o.local_rot.is_finite() && o.local_rot.is_normalized(),
+                    || wo("local_rot not a unit quaternion"),
+                )?;
+                ensure(o.mesh_colliders + o.box_colliders > 0, || {
+                    wo("no colliders")
+                })?;
+                ensure(!o.intersection_points.is_empty(), || {
+                    wo("no intersection points")
+                })?;
                 for (k, ip) in o.intersection_points.iter().enumerate() {
                     finite3(ip.pos, || wo(&format!("intersection_points[{k}]")))?;
                 }
@@ -347,15 +414,21 @@ impl BuildingFile {
             let mut last = None;
             for e in &p.edit_patterns {
                 let we = |f: &str| w(&format!("edit_patterns mask {}: {f}", e.mask));
-                ensure(last.is_none_or(|l| e.mask > l), || we("masks must be unique and ascending"))?;
+                ensure(last.is_none_or(|l| e.mask > l), || {
+                    we("masks must be unique and ascending")
+                })?;
                 last = Some(e.mask);
-                ensure(mask_bits == 32 || e.mask >> mask_bits == 0, || we("mask wider than mask_slots"))?;
+                ensure(mask_bits == 32 || e.mask >> mask_bits == 0, || {
+                    we("mask wider than mask_slots")
+                })?;
                 if p.bits_per_slot == 3 {
                     for s in 0..p.mask_slots.len() as u32 {
                         ensure((e.mask >> (3 * s)) & 7 <= 4, || we("ramp arrow value > 4"))?;
                     }
                 }
-                ensure((e.option as usize) < p.options.len(), || we("option index out of range"))?;
+                ensure((e.option as usize) < p.options.len(), || {
+                    we("option index out of range")
+                })?;
                 ensure_finite(e.rotation_y_deg, || we("rotation_y_deg"))?;
                 finite3(e.scale, || we("scale"))?;
                 ensure(e.scale.abs().min_element() > 0.0, || we("zero scale"))?;

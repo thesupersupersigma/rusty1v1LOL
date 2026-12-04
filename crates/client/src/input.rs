@@ -31,7 +31,12 @@ pub enum Action {
     Release,
 }
 
-pub const BUILD_ORDER: [BuildingType; 4] = [BuildingType::Wall, BuildingType::Floor, BuildingType::Ramp, BuildingType::Roof];
+pub const BUILD_ORDER: [BuildingType; 4] = [
+    BuildingType::Wall,
+    BuildingType::Floor,
+    BuildingType::Ramp,
+    BuildingType::Roof,
+];
 
 /// Rewired action id (and axis direction) to client action. Ids without a client meaning
 /// (traps, interact, abilities, emotes, spectate, UI navigation) are `None`.
@@ -75,9 +80,12 @@ pub enum Binding {
 fn binding(element: &str) -> Option<Binding> {
     use KeyCode::*;
     const LETTERS: [KeyCode; 26] = [
-        KeyA, KeyB, KeyC, KeyD, KeyE, KeyF, KeyG, KeyH, KeyI, KeyJ, KeyK, KeyL, KeyM, KeyN, KeyO, KeyP, KeyQ, KeyR, KeyS, KeyT, KeyU, KeyV, KeyW, KeyX, KeyY, KeyZ,
+        KeyA, KeyB, KeyC, KeyD, KeyE, KeyF, KeyG, KeyH, KeyI, KeyJ, KeyK, KeyL, KeyM, KeyN, KeyO,
+        KeyP, KeyQ, KeyR, KeyS, KeyT, KeyU, KeyV, KeyW, KeyX, KeyY, KeyZ,
     ];
-    const DIGITS: [KeyCode; 10] = [Digit0, Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9];
+    const DIGITS: [KeyCode; 10] = [
+        Digit0, Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9,
+    ];
     if let [c] = element.as_bytes() {
         return match c {
             b'A'..=b'Z' => Some(Binding::Key(LETTERS[usize::from(c - b'A')])),
@@ -112,10 +120,15 @@ impl Keymap {
             for text in a.bindings.keyboard.iter().chain(&a.bindings.mouse) {
                 // `<element>[range=..]{pos|neg}`
                 let element = text.split(['[', '{']).next().unwrap_or_default();
-                let Some(act) = action(a.id, text.ends_with("{neg}")) else { continue };
+                let Some(act) = action(a.id, text.ends_with("{neg}")) else {
+                    continue;
+                };
                 match binding(element) {
                     Some(b) => map.push((act, b)),
-                    None => warn!("input_actions.ron: unknown element {element:?} for {}", a.name),
+                    None => warn!(
+                        "input_actions.ron: unknown element {element:?} for {}",
+                        a.name
+                    ),
                 }
             }
         }
@@ -123,17 +136,30 @@ impl Keymap {
     }
 
     fn bindings(&self, action: Action) -> impl Iterator<Item = Binding> + '_ {
-        self.0.iter().filter(move |(a, _)| *a == action).map(|(_, b)| *b)
+        self.0
+            .iter()
+            .filter(move |(a, _)| *a == action)
+            .map(|(_, b)| *b)
     }
 
-    pub fn just_pressed(&self, action: Action, keys: &ButtonInput<KeyCode>, mouse: &ButtonInput<MouseButton>) -> bool {
+    pub fn just_pressed(
+        &self,
+        action: Action,
+        keys: &ButtonInput<KeyCode>,
+        mouse: &ButtonInput<MouseButton>,
+    ) -> bool {
         self.bindings(action).any(|b| match b {
             Binding::Key(k) => keys.just_pressed(k),
             Binding::Mouse(m) => mouse.just_pressed(m),
         })
     }
 
-    pub fn pressed(&self, action: Action, keys: &ButtonInput<KeyCode>, mouse: &ButtonInput<MouseButton>) -> bool {
+    pub fn pressed(
+        &self,
+        action: Action,
+        keys: &ButtonInput<KeyCode>,
+        mouse: &ButtonInput<MouseButton>,
+    ) -> bool {
         self.bindings(action).any(|b| match b {
             Binding::Key(k) => keys.pressed(k),
             Binding::Mouse(m) => mouse.pressed(m),
@@ -145,7 +171,10 @@ impl Keymap {
         match self.bindings(action).next() {
             Some(Binding::Key(k)) => {
                 let s = format!("{k:?}");
-                s.strip_prefix("Key").or_else(|| s.strip_prefix("Digit")).map(str::to_owned).unwrap_or(s)
+                s.strip_prefix("Key")
+                    .or_else(|| s.strip_prefix("Digit"))
+                    .map(str::to_owned)
+                    .unwrap_or(s)
             }
             Some(Binding::Mouse(MouseButton::Left)) => "LMB".into(),
             Some(Binding::Mouse(MouseButton::Right)) => "RMB".into(),
@@ -190,7 +219,8 @@ impl Controls {
     pub fn take(&mut self, yaw: f32, pitch: f32) -> PlayerInput {
         let down = |a: Action| self.held.contains(&a) || self.latched.contains(&a);
         let hit = |a: Action| self.latched.contains(&a);
-        let axis = |plus: Action, minus: Action| f32::from(i8::from(down(plus)) - i8::from(down(minus)));
+        let axis =
+            |plus: Action, minus: Action| f32::from(i8::from(down(plus)) - i8::from(down(minus)));
         let mouse = !self.editing;
         let input = PlayerInput {
             player: 0,
@@ -233,7 +263,8 @@ impl Look {
     pub fn turn(&mut self, delta: Vec2) {
         let k = DEGREES_PER_COUNT.to_radians();
         self.yaw = (self.yaw - delta.x * k).rem_euclid(std::f32::consts::TAU);
-        self.pitch = (self.pitch - delta.y * k).clamp(PITCH_DOWN_DEG.to_radians(), PITCH_UP_DEG.to_radians());
+        self.pitch = (self.pitch - delta.y * k)
+            .clamp(PITCH_DOWN_DEG.to_radians(), PITCH_UP_DEG.to_radians());
     }
 
     pub fn rotation(&self) -> Quat {
@@ -253,11 +284,17 @@ pub struct Grab {
 
 #[cfg(target_arch = "wasm32")]
 fn browser_locked() -> bool {
-    web_sys::window().and_then(|w| w.document()).is_some_and(|d| d.pointer_lock_element().is_some())
+    web_sys::window()
+        .and_then(|w| w.document())
+        .is_some_and(|d| d.pointer_lock_element().is_some())
 }
 
 fn set_grab(cursor: &mut CursorOptions, grab: bool) {
-    cursor.grab_mode = if grab { CursorGrabMode::Locked } else { CursorGrabMode::None };
+    cursor.grab_mode = if grab {
+        CursorGrabMode::Locked
+    } else {
+        CursorGrabMode::None
+    };
     cursor.visible = !grab;
 }
 
@@ -352,7 +389,13 @@ impl Plugin for InputPlugin {
             .init_resource::<Look>()
             .init_resource::<Grab>()
             // Before the fixed loop, so this frame's input reaches this frame's ticks.
-            .add_systems(PreUpdate, (grab_cursor, collect).chain().after(bevy::input::InputSystems).run_if(resource_exists::<Sim>));
+            .add_systems(
+                PreUpdate,
+                (grab_cursor, collect)
+                    .chain()
+                    .after(bevy::input::InputSystems)
+                    .run_if(resource_exists::<Sim>),
+            );
     }
 }
 
@@ -407,7 +450,10 @@ mod tests {
         c.edit = Some(493);
         let a = c.take(1.0, 0.5);
         assert!(a.jump && a.fire && a.move_y == 1.0);
-        assert_eq!((a.slot, a.edit, a.yaw, a.pitch), (Some(2), Some(493), 1.0, 0.5));
+        assert_eq!(
+            (a.slot, a.edit, a.yaw, a.pitch),
+            (Some(2), Some(493), 1.0, 0.5)
+        );
         let b = c.take(1.0, 0.5); // nothing changed on the devices
         assert!(!b.jump && b.fire && b.move_y == 1.0);
         assert_eq!((b.slot, b.edit), (None, None));

@@ -30,7 +30,13 @@ impl WeaponState {
         let pct = if unlimited { 100.0 } else { start_pct };
         let total = (a.max_ammo_capacity as f32 * pct / 100.0).ceil() as i32;
         let magazine = a.magazine_size.min(total);
-        Self { def: def_index, magazine, reserve: total - magazine, cooldown: 0.0, reload_ticks: None }
+        Self {
+            def: def_index,
+            magazine,
+            reserve: total - magazine,
+            cooldown: 0.0,
+            reload_ticks: None,
+        }
     }
 
     pub fn hash_into(&self, h: &mut Hasher) {
@@ -80,7 +86,11 @@ pub fn round_damage(x: f32) -> i32 {
 
 /// Per-pellet damage to a player: `DamageToPlayers`, or `(maxHP + maxArmor) * DamageToPlayers / 100`
 /// for `DamageScalesWithPlayerHP` weapons (pickaxes; `CombatHelper.cs:249-256`).
-pub fn player_base_damage(def: &WeaponDef, attacker_max_health: i32, attacker_max_armor: i32) -> f32 {
+pub fn player_base_damage(
+    def: &WeaponDef,
+    attacker_max_health: i32,
+    attacker_max_armor: i32,
+) -> f32 {
     let d = level(def).damage.damage_to_players;
     if def.damage_scales_with_player_hp {
         (attacker_max_health + attacker_max_armor) as f32 * (d / 100.0)
@@ -92,7 +102,13 @@ pub fn player_base_damage(def: &WeaponDef, attacker_max_health: i32, attacker_ma
 /// Final integer damage of combined pellets on one target (`CombatHelper.CalculateHitResult`):
 /// `(base * headshots * headshotMult + base * (shots - headshots)) * distanceMult`, rounded.
 /// Damage modifiers (abilities, armor perks) are 0 in Practice.
-pub fn hit_damage(base: f32, shots: u32, headshots: u32, headshot_mult: f32, dist_mult: f32) -> i32 {
+pub fn hit_damage(
+    base: f32,
+    shots: u32,
+    headshots: u32,
+    headshot_mult: f32,
+    dist_mult: f32,
+) -> i32 {
     let heads = base * headshots as f32 * headshot_mult;
     let body = base * (shots - headshots) as f32;
     round_damage((heads + body) * dist_mult)
@@ -120,7 +136,11 @@ pub fn spread_offset(def: &WeaponDef, aiming: bool, rng: &mut Rng) -> Vec3 {
     if ratio == 0.0 {
         return Vec3::ZERO;
     }
-    let n = if aiming { s.aiming_spread } else { s.default_spread } * (1.0 + ratio * s.increase_per_shot);
+    let n = if aiming {
+        s.aiming_spread
+    } else {
+        s.default_spread
+    } * (1.0 + ratio * s.increase_per_shot);
     if n == 0.0 {
         return Vec3::ZERO;
     }

@@ -99,19 +99,38 @@ impl Curve {
     /// no weighted keys, Clamp wrapping only (the only cases `evaluate` implements).
     pub fn validate(&self) -> Result<(), DataError> {
         for (i, k) in self.keys.iter().enumerate() {
-            for (name, v) in [("time", k.time), ("value", k.value), ("in_weight", k.in_weight), ("out_weight", k.out_weight)] {
+            for (name, v) in [
+                ("time", k.time),
+                ("value", k.value),
+                ("in_weight", k.in_weight),
+                ("out_weight", k.out_weight),
+            ] {
                 ensure_finite(v, || format!("curve key {i} {name}"))?;
             }
-            ensure(!k.in_tangent.is_nan() && !k.out_tangent.is_nan(), || format!("curve key {i}: NaN tangent"))?;
+            ensure(!k.in_tangent.is_nan() && !k.out_tangent.is_nan(), || {
+                format!("curve key {i}: NaN tangent")
+            })?;
             ensure(k.weighted_mode == 0, || {
-                format!("curve key {i}: weighted_mode {} (weighted keys are not supported)", k.weighted_mode)
+                format!(
+                    "curve key {i}: weighted_mode {} (weighted keys are not supported)",
+                    k.weighted_mode
+                )
             })?;
         }
         for (i, w) in self.keys.windows(2).enumerate() {
-            ensure(w[0].time < w[1].time, || format!("curve key {}: time {} not after {}", i + 1, w[1].time, w[0].time))?;
+            ensure(w[0].time < w[1].time, || {
+                format!(
+                    "curve key {}: time {} not after {}",
+                    i + 1,
+                    w[1].time,
+                    w[0].time
+                )
+            })?;
         }
         for (name, w) in [("pre_wrap", self.pre_wrap), ("post_wrap", self.post_wrap)] {
-            ensure(w == WrapMode::Clamp, || format!("curve {name} {w:?}: only Clamp is supported"))?;
+            ensure(w == WrapMode::Clamp, || {
+                format!("curve {name} {w:?}: only Clamp is supported")
+            })?;
         }
         Ok(())
     }

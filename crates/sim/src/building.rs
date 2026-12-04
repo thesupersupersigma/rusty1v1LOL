@@ -84,7 +84,11 @@ pub fn facing(forward: Vec3) -> (Vec3, f32) {
 
 /// Grid-aligned position of `p` (`gridAligned` in `building.md` §4).
 pub fn grid_aligned(c: &BuildingConstants, p: Vec3) -> Vec3 {
-    Vec3::new(round(p.x / c.size_x) * c.size_x, round(p.y / c.size_y) * c.size_y, round(p.z / c.size_x) * c.size_x)
+    Vec3::new(
+        round(p.x / c.size_x) * c.size_x,
+        round(p.y / c.size_y) * c.size_y,
+        round(p.z / c.size_x) * c.size_x,
+    )
 }
 
 /// Snap formulas (`WallManager` / `FloorManager` / `RampManager`, `building.md` §4) from an aim
@@ -105,13 +109,28 @@ pub fn snap(c: &BuildingConstants, def: &BuildPieceDef, h: Vec3, d: Vec3) -> Vec
 /// walls: vertical plane through `gridAligned(feet) + d*S/2`; floors/roofs: the storey under the
 /// feet (looking down) or above it (looking up); ramps: a plane through the same edge rising along
 /// `d` by one storey per cell (35 deg). `None` if the ray misses within `max`.
-pub fn aim_point(c: &BuildingConstants, kind: BuildingType, feet: Vec3, eye: Vec3, look: Vec3, d: Vec3, max: f32) -> Option<Vec3> {
+pub fn aim_point(
+    c: &BuildingConstants,
+    kind: BuildingType,
+    feet: Vec3,
+    eye: Vec3,
+    look: Vec3,
+    d: Vec3,
+    max: f32,
+) -> Option<Vec3> {
     let g = grid_aligned(c, feet);
     let edge = g + d * c.size_x / 2.0;
     let (point, normal) = match kind {
         BuildingType::Wall => (edge, d),
         BuildingType::Ramp => (edge, (Vec3::Y * c.size_x - d * c.size_y).normalize()),
-        _ => (if look.y > 0.0 { g + Vec3::Y * c.size_y } else { g }, Vec3::Y),
+        _ => (
+            if look.y > 0.0 {
+                g + Vec3::Y * c.size_y
+            } else {
+                g
+            },
+            Vec3::Y,
+        ),
     };
     let den = look.dot(normal);
     if den.abs() < 1e-6 {
@@ -136,7 +155,12 @@ pub fn fallback_point(c: &BuildingConstants, kind: BuildingType, feet: Vec3, d: 
 /// keys are the exact positions; `building.md` §4 last bullet).
 pub fn slot_key(c: &BuildingConstants, kind: BuildingType, pos: Vec3) -> (i32, i32, i32, i32) {
     let h = |v: f32, s: f32| (v * 2.0 / s).round() as i32;
-    (kind_index(kind), h(pos.x, c.size_x), h(pos.y, c.size_y), h(pos.z, c.size_x))
+    (
+        kind_index(kind),
+        h(pos.x, c.size_x),
+        h(pos.y, c.size_y),
+        h(pos.z, c.size_x),
+    )
 }
 
 /// Same slot, or the Roof/Ramp pair rule: a roof at `y` conflicts with a ramp at `y + H/2`.
@@ -144,7 +168,10 @@ pub fn conflicts(c: &BuildingConstants, a: (BuildingType, Vec3), b: (BuildingTyp
     if slot_key(c, a.0, a.1) == slot_key(c, b.0, b.1) {
         return true;
     }
-    let pair = |roof: Vec3, ramp: Vec3| slot_key(c, BuildingType::Roof, roof + Vec3::Y * c.size_y / 2.0) == slot_key(c, BuildingType::Roof, ramp);
+    let pair = |roof: Vec3, ramp: Vec3| {
+        slot_key(c, BuildingType::Roof, roof + Vec3::Y * c.size_y / 2.0)
+            == slot_key(c, BuildingType::Roof, ramp)
+    };
     match (a.0, b.0) {
         (BuildingType::Roof, BuildingType::Ramp) => pair(a.1, b.1),
         (BuildingType::Ramp, BuildingType::Roof) => pair(b.1, a.1),
@@ -168,7 +195,11 @@ pub fn tiles(c: &BuildingConstants, def: &BuildPieceDef, p: &Piece) -> Vec<Obb> 
             let (row, col) = ((i / side) as f32, (i % side) as f32);
             if p.kind == BuildingType::Wall {
                 let local = Vec3::new((col - 1.0) * s / 3.0, (1.0 - row) * h / 3.0, 0.0);
-                Obb::new(p.pos + rot * local, Vec3::new(s / 6.0, h / 6.0, def.size.z / 2.0), rot)
+                Obb::new(
+                    p.pos + rot * local,
+                    Vec3::new(s / 6.0, h / 6.0, def.size.z / 2.0),
+                    rot,
+                )
             } else {
                 let local = Vec3::new((col - 0.5) * s / 2.0, slab, (row - 0.5) * s / 2.0);
                 Obb::new(p.pos + rot * local, Vec3::new(s / 4.0, slab, s / 4.0), rot)
@@ -190,18 +221,37 @@ pub fn colliders(c: &BuildingConstants, def: &BuildPieceDef, p: &Piece) -> Vec<O
     let n = def.mask_slots.len() as u32;
     let bit = |i: u32| p.mask >> (n - 1 - i) & 1 == 1;
     match p.kind {
-        BuildingType::Wall | BuildingType::Floor => tiles(c, def, p).into_iter().zip(0..).filter(|&(_, i)| bit(i)).map(|(b, _)| b).collect(),
+        BuildingType::Wall | BuildingType::Floor => tiles(c, def, p)
+            .into_iter()
+            .zip(0..)
+            .filter(|&(_, i)| bit(i))
+            .map(|(b, _)| b)
+            .collect(),
         BuildingType::Ramp => {
             let tilt = Quat::from_rotation_x(h.atan2(s));
-            vec![Obb::new(p.pos, Vec3::new(s / 2.0, 0.1, (s * s + h * h).sqrt() / 2.0), rot * tilt)]
+            vec![Obb::new(
+                p.pos,
+                Vec3::new(s / 2.0, 0.1, (s * s + h * h).sqrt() / 2.0),
+                rot * tilt,
+            )]
         }
-        _ => vec![Obb::new(p.pos + Vec3::Y * slab, Vec3::new(s / 2.0, slab, s / 2.0), Quat::IDENTITY)],
+        _ => vec![Obb::new(
+            p.pos + Vec3::Y * slab,
+            Vec3::new(s / 2.0, slab, s / 2.0),
+            Quat::IDENTITY,
+        )],
     }
 }
 
 /// World bounds of the full shape (support/adjacency tests use the full piece, like the
 /// prefab-level intersection points mostly do).
-pub fn bounds(c: &BuildingConstants, def: &BuildPieceDef, kind: BuildingType, pos: Vec3, yaw_deg: f32) -> (Vec3, Vec3) {
+pub fn bounds(
+    c: &BuildingConstants,
+    def: &BuildPieceDef,
+    kind: BuildingType,
+    pos: Vec3,
+    yaw_deg: f32,
+) -> (Vec3, Vec3) {
     let full = Piece {
         id: 0,
         kind,
@@ -215,7 +265,12 @@ pub fn bounds(c: &BuildingConstants, def: &BuildPieceDef, kind: BuildingType, po
         created: 0,
         collapse_ticks: None,
     };
-    colliders(c, def, &full).iter().map(Obb::aabb).fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(lo, hi), (a, b)| (lo.min(a), hi.max(b)))
+    colliders(c, def, &full)
+        .iter()
+        .map(Obb::aabb)
+        .fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(lo, hi), (a, b)| {
+            (lo.min(a), hi.max(b))
+        })
 }
 
 /// Two bounds share an edge or face: they touch within `eps` and the contact is at least
@@ -229,7 +284,10 @@ pub fn touching(a: (Vec3, Vec3), b: (Vec3, Vec3), eps: f32, min_len: f32) -> boo
 
 /// The full-shape mask (option 0, no rotation) of a piece type.
 pub fn full_mask(def: &BuildPieceDef) -> u32 {
-    def.edit_patterns.iter().find(|e| e.option == 0 && e.rotation_y_deg == 0.0).map_or(u32::MAX, |e| e.mask)
+    def.edit_patterns
+        .iter()
+        .find(|e| e.option == 0 && e.rotation_y_deg == 0.0)
+        .map_or(u32::MAX, |e| e.mask)
 }
 
 #[cfg(test)]

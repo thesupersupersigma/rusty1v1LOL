@@ -1,7 +1,8 @@
 //! Command line of the native client. The web build gets no arguments and takes the defaults.
 use std::path::PathBuf;
 
-pub const USAGE: &str = "usage: rusty1v1 [--mode <name>] [--seed <n>] [--assets <dir>] [--windowed <W>x<H>]
+pub const USAGE: &str =
+    "usage: rusty1v1 [--mode <name>] [--seed <n>] [--assets <dir>] [--windowed <W>x<H>]
                 [--script <scenario.ron>] [--screenshot <file.png> --screenshot-at <tick>]...
                 [--exit-at <tick>]
 
@@ -44,16 +45,35 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, String> {
             cli.help = true;
             continue;
         }
-        if !matches!(flag.as_str(), "--mode" | "--seed" | "--assets" | "--windowed" | "--script" | "--screenshot" | "--screenshot-at" | "--exit-at") {
+        if !matches!(
+            flag.as_str(),
+            "--mode"
+                | "--seed"
+                | "--assets"
+                | "--windowed"
+                | "--script"
+                | "--screenshot"
+                | "--screenshot-at"
+                | "--exit-at"
+        ) {
             return Err(format!("unknown argument {flag:?}"));
         }
         let value = args.next().ok_or_else(|| format!("{flag} needs a value"))?;
-        let number = || value.parse::<u64>().map_err(|e| format!("{flag} {value:?}: {e}"));
+        let number = || {
+            value
+                .parse::<u64>()
+                .map_err(|e| format!("{flag} {value:?}: {e}"))
+        };
         match flag.as_str() {
             "--mode" => cli.mode = Some(value),
             "--seed" => cli.seed = Some(number()?),
             "--assets" => cli.assets = Some(value.into()),
-            "--windowed" => cli.window = Some(size(&value).ok_or_else(|| format!("--windowed {value:?}: expected WxH, e.g. 1280x720"))?),
+            "--windowed" => {
+                cli.window =
+                    Some(size(&value).ok_or_else(|| {
+                        format!("--windowed {value:?}: expected WxH, e.g. 1280x720")
+                    })?)
+            }
             "--script" => cli.script = Some(value.into()),
             "--screenshot" => files.push(PathBuf::from(value)),
             "--screenshot-at" => ticks.push(number()?),
@@ -61,12 +81,19 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, String> {
         }
     }
     if files.len() != ticks.len() {
-        return Err(format!("{} --screenshot but {} --screenshot-at: they come in pairs", files.len(), ticks.len()));
+        return Err(format!(
+            "{} --screenshot but {} --screenshot-at: they come in pairs",
+            files.len(),
+            ticks.len()
+        ));
     }
     cli.screenshots = files.into_iter().zip(ticks).collect();
     if let Some(end) = cli.exit_at {
         if let Some((f, t)) = cli.screenshots.iter().find(|s| s.1 > end) {
-            return Err(format!("screenshot {} at tick {t} is after --exit-at {end}", f.display()));
+            return Err(format!(
+                "screenshot {} at tick {t} is after --exit-at {end}",
+                f.display()
+            ));
         }
     }
     if cli.screenshots.iter().any(|s| s.1 == 0) || cli.exit_at == Some(0) {
@@ -95,8 +122,14 @@ mod tests {
         assert!(!p("").unwrap().lockstep());
         let c = p("--mode Arena --seed 7 --assets /a --windowed 800x600 --script s.ron --screenshot a.png --screenshot-at 5 --screenshot b.png --screenshot-at 9 --exit-at 9").unwrap();
         assert_eq!(c.mode.as_deref(), Some("Arena"));
-        assert_eq!((c.seed, c.window, c.exit_at), (Some(7), Some((800, 600)), Some(9)));
-        assert_eq!(c.screenshots, vec![("a.png".into(), 5), ("b.png".into(), 9)]);
+        assert_eq!(
+            (c.seed, c.window, c.exit_at),
+            (Some(7), Some((800, 600)), Some(9))
+        );
+        assert_eq!(
+            c.screenshots,
+            vec![("a.png".into(), 5), ("b.png".into(), 9)]
+        );
         assert!(c.lockstep());
     }
 

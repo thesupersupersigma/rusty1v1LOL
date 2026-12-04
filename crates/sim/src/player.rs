@@ -22,7 +22,10 @@ pub enum AvatarKind {
     Human,
     /// AimTrainer `BotController` with `_isStaticBot` (`docs/map/modes.md` §8.2): never moves or
     /// attacks; `respawn_delay` = `_shouldRespawn` delay; `die_in_one_hit` = `IsTargetMode`.
-    Dummy { respawn_delay: Option<f32>, die_in_one_hit: bool },
+    Dummy {
+        respawn_delay: Option<f32>,
+        die_in_one_hit: bool,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -116,8 +119,18 @@ impl Avatar {
         if !self.alive || self.immune_ticks > 0 {
             return None;
         }
-        let one_hit = matches!(self.kind, AvatarKind::Dummy { die_in_one_hit: true, .. });
-        let damage = if one_hit { self.health + self.armor } else { damage };
+        let one_hit = matches!(
+            self.kind,
+            AvatarKind::Dummy {
+                die_in_one_hit: true,
+                ..
+            }
+        );
+        let damage = if one_hit {
+            self.health + self.armor
+        } else {
+            damage
+        };
         let armor_lost = if pierce { 0 } else { damage.min(self.armor) };
         let health_lost = (damage - armor_lost).min(self.health);
         self.armor -= armor_lost;
@@ -135,7 +148,14 @@ impl Avatar {
     /// Eye/camera pivot: feet + `_initHeight` (crouched: minus the crouch drop), `player.md` §4.
     pub fn eye(&self, cfg: &Config) -> Vec3 {
         let a = &cfg.player.aim;
-        self.pos + Vec3::Y * (a.camera_height - if self.crouched { a.crouch_camera_drop } else { 0.0 })
+        self.pos
+            + Vec3::Y
+                * (a.camera_height
+                    - if self.crouched {
+                        a.crouch_camera_drop
+                    } else {
+                        0.0
+                    })
     }
 
     /// Hit volumes in world space: head sphere (centre, radius) and body capsule (a, b, radius).
@@ -148,7 +168,10 @@ impl Avatar {
         let top = s[2].y + r;
         let stand_top = body_spheres(cfg, false).0[2].y + r;
         let head_y = aim.head_center_y * scale - (stand_top - top);
-        ((self.pos + Vec3::Y * head_y, aim.head_radius * scale), (self.pos + s[0], self.pos + s[2], r))
+        (
+            (self.pos + Vec3::Y * head_y, aim.head_radius * scale),
+            (self.pos + s[0], self.pos + s[2], r),
+        )
     }
 
     /// Unit look direction from yaw and pitch.
@@ -186,7 +209,10 @@ impl Avatar {
         for w in &self.weapons {
             w.hash_into(h);
         }
-        h.u64(self.building.map_or(u64::MAX, |b| crate::building::kind_index(b) as u64));
+        h.u64(
+            self.building
+                .map_or(u64::MAX, |b| crate::building::kind_index(b) as u64),
+        );
         h.u64(self.ramp_turns as u64);
         h.f32(self.build_cooldown);
         h.u64(self.materials as u64);
@@ -198,11 +224,22 @@ impl Avatar {
 /// root scale 0.95.
 pub fn body_spheres(cfg: &Config, crouched: bool) -> ([Vec3; 3], f32) {
     let b = &cfg.player.body;
-    let c = if crouched { &b.legs_capsule } else { &b.capsule };
+    let c = if crouched {
+        &b.legs_capsule
+    } else {
+        &b.capsule
+    };
     let s = b.root_scale;
     let (r, half) = (c.radius * s, (c.height * s / 2.0 - c.radius * s).max(0.0));
     let y = c.center.y * s;
-    ([Vec3::new(0.0, y - half, 0.0), Vec3::new(0.0, y, 0.0), Vec3::new(0.0, y + half, 0.0)], r)
+    (
+        [
+            Vec3::new(0.0, y - half, 0.0),
+            Vec3::new(0.0, y, 0.0),
+            Vec3::new(0.0, y + half, 0.0),
+        ],
+        r,
+    )
 }
 
 /// Height of the capsule's lowest point above the feet (negative: below the transform).
@@ -213,21 +250,33 @@ fn foot_offset(cfg: &Config, crouched: bool) -> f32 {
 
 /// One movement step for a human avatar. Emits `Jumped`, `Landed` and `CrouchChanged`; returns
 /// the fall height when it just landed (fall damage is the caller's, it needs health).
-pub fn move_avatar(a: &mut Avatar, input: &PlayerInput, cfg: &Config, solids: &[Obb], events: &mut Vec<SimEvent>) -> Option<f32> {
+pub fn move_avatar(
+    a: &mut Avatar,
+    input: &PlayerInput,
+    cfg: &Config,
+    solids: &[Obb],
+    events: &mut Vec<SimEvent>,
+) -> Option<f32> {
     let m = &cfg.player.movement;
     let dt = cfg.dt;
 
     // Crouch is a toggle on the ground; jump while crouched only stands up (`player.md` §3.3).
     if input.crouch && (a.grounded || a.crouched) {
         a.crouched = !a.crouched;
-        events.push(SimEvent::CrouchChanged { player: a.id, crouched: a.crouched });
+        events.push(SimEvent::CrouchChanged {
+            player: a.id,
+            crouched: a.crouched,
+        });
     }
     let was_grounded = a.grounded;
     let start_y = a.pos.y;
     if input.jump && a.grounded {
         if a.crouched {
             a.crouched = false;
-            events.push(SimEvent::CrouchChanged { player: a.id, crouched: false });
+            events.push(SimEvent::CrouchChanged {
+                player: a.id,
+                crouched: false,
+            });
         } else {
             a.jump_ticks = ticks(m.jump_timer, dt);
             a.grounded = false;
@@ -245,7 +294,13 @@ pub fn move_avatar(a: &mut Avatar, input: &PlayerInput, cfg: &Config, solids: &[
         // Speed tier (`vThirdPersonAnimator.cs:130-160`): num = 1.5 * (crouch ? 0.5 : 1) * mult;
         // <= 0.5 walk, <= 1 run, else sprint; the chosen speed is scaled by the same mult.
         let mult = a.speed_mult;
-        let num = m.sprint_tier_factor * if a.crouched { m.crouch_tier_factor } else { 1.0 } * mult;
+        let num = m.sprint_tier_factor
+            * if a.crouched {
+                m.crouch_tier_factor
+            } else {
+                1.0
+            }
+            * mult;
         let base = if num <= m.walk_tier_max {
             m.strafe_walk_speed
         } else if num <= m.run_tier_max {
@@ -263,7 +318,10 @@ pub fn move_avatar(a: &mut Avatar, input: &PlayerInput, cfg: &Config, solids: &[
         a.air_time += dt;
         let c = inp.clamp_length_max(m.air_control_input_clamp);
         let target = (fwd * c.y + right * c.x) * m.jump_forward;
-        vh = vh.lerp(Vec2::new(target.x, target.z), (a.air_time * m.air_control_power).min(1.0));
+        vh = vh.lerp(
+            Vec2::new(target.x, target.z),
+            (a.air_time * m.air_control_power).min(1.0),
+        );
     }
 
     let ground_before = ground_distance(a, cfg, solids);
@@ -275,8 +333,18 @@ pub fn move_avatar(a: &mut Avatar, input: &PlayerInput, cfg: &Config, solids: &[
     } else if a.grounded {
         vy = 0.0;
     } else {
-        let near = ground_before.is_some_and(|g| g > m.fall_stop_distance && g < m.ground_min_distance);
-        let extra = if m.enable_extra_gravity { m.extra_gravity * if near { m.extra_gravity_near_ground_mult } else { 1.0 } } else { 0.0 };
+        let near =
+            ground_before.is_some_and(|g| g > m.fall_stop_distance && g < m.ground_min_distance);
+        let extra = if m.enable_extra_gravity {
+            m.extra_gravity
+                * if near {
+                    m.extra_gravity_near_ground_mult
+                } else {
+                    1.0
+                }
+        } else {
+            0.0
+        };
         vy += (cfg.player.time.gravity_y + extra) * dt;
     }
     a.vel = Vec3::new(vh.x, vy, vh.y);
@@ -286,12 +354,23 @@ pub fn move_avatar(a: &mut Avatar, input: &PlayerInput, cfg: &Config, solids: &[
     // Ground check with the original's hysteresis (`CheckGround`, `player.md` §3.2): grounded at
     // <= `_fallStopDistance`; once grounded, stays so until the gap reaches `groundMinDistance`
     // (`groundMaxDistance` when moving fast), and here the feet snap down onto the ground.
-    let gap = if a.jump_ticks > 0 { None } else { ground_distance(a, cfg, solids) };
+    let gap = if a.jump_ticks > 0 {
+        None
+    } else {
+        ground_distance(a, cfg, solids)
+    };
     let fast = vh.length_squared() > 1.0;
-    let keep = if fast { m.ground_max_distance } else { m.ground_min_distance };
+    let keep = if fast {
+        m.ground_max_distance
+    } else {
+        m.ground_min_distance
+    };
     // A grounded body pushed up a ramp keeps an upward residual velocity; it stays grounded.
     a.grounded = match gap {
-        Some(g) if (g <= m.fall_stop_distance && (a.vel.y <= 0.0 || was_grounded)) || (was_grounded && g < keep) => {
+        Some(g)
+            if (g <= m.fall_stop_distance && (a.vel.y <= 0.0 || was_grounded))
+                || (was_grounded && g < keep) =>
+        {
             a.pos.y -= g;
             true
         }
@@ -361,7 +440,12 @@ pub fn ground_distance(a: &Avatar, cfg: &Config, solids: &[Obb]) -> Option<f32> 
             n.y >= walkable
         })
         .collect();
-    let touches = |d: f32| below.iter().any(|b| b.sphere_contact(bottom - Vec3::Y * d, r).is_some_and(|(_, depth)| depth > 1e-5));
+    let touches = |d: f32| {
+        below.iter().any(|b| {
+            b.sphere_contact(bottom - Vec3::Y * d, r)
+                .is_some_and(|(_, depth)| depth > 1e-5)
+        })
+    };
     let max = m.ground_max_distance;
     if !touches(max) {
         return None;

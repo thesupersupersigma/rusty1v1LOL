@@ -25,7 +25,10 @@ const KILL: Color = Color::srgb(1.0, 0.2, 0.15);
 
 pub fn play(commands: &mut Commands, lib: &Library, name: &str) {
     if let Some((source, volume)) = lib.sound(name) {
-        commands.spawn((AudioPlayer::new(source), PlaybackSettings::DESPAWN.with_volume(Volume::Linear(volume))));
+        commands.spawn((
+            AudioPlayer::new(source),
+            PlaybackSettings::DESPAWN.with_volume(Volume::Linear(volume)),
+        ));
     }
 }
 
@@ -66,19 +69,44 @@ struct DamageNumber {
     age: f32,
 }
 
-fn setup(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<StandardMaterial>>) {
-    let glow = StandardMaterial { base_color: Color::srgb(1.0, 0.85, 0.35), unlit: true, ..default() };
-    commands.insert_resource(FlashAssets(meshes.add(Sphere::new(0.09)), materials.add(glow)));
+fn setup(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    let glow = StandardMaterial {
+        base_color: Color::srgb(1.0, 0.85, 0.35),
+        unlit: true,
+        ..default()
+    };
+    commands.insert_resource(FlashAssets(
+        meshes.add(Sphere::new(0.09)),
+        materials.add(glow),
+    ));
 }
 
 fn number(commands: &mut Commands, at: Vec3, damage: i32, color: Color, size: f32, nudge: f32) {
     commands.spawn((
-        DamageNumber { at, nudge, age: 0.0 },
+        DamageNumber {
+            at,
+            nudge,
+            age: 0.0,
+        },
         Text::new(damage.to_string()),
-        TextFont { font_size: bevy::text::FontSize::Px(size), ..default() },
+        TextFont {
+            font_size: bevy::text::FontSize::Px(size),
+            ..default()
+        },
         TextColor(color),
-        TextShadow { offset: Vec2::splat(1.5), ..default() },
-        Node { position_type: PositionType::Absolute, left: px(-1000), ..default() },
+        TextShadow {
+            offset: Vec2::splat(1.5),
+            ..default()
+        },
+        Node {
+            position_type: PositionType::Absolute,
+            left: px(-1000),
+            ..default()
+        },
     ));
 }
 
@@ -114,63 +142,161 @@ fn events(
     };
     for (i, event) in events.iter().enumerate() {
         match *event {
-            SimEvent::ShotFired { player, slot, origin, dir } => {
-                let Some(def) = weapon(player, slot) else { continue };
+            SimEvent::ShotFired {
+                player,
+                slot,
+                origin,
+                dir,
+            } => {
+                let Some(def) = weapon(player, slot) else {
+                    continue;
+                };
                 if combat::is_melee(def) {
-                    play(&mut commands, &lib, if tick % 2 == 0 { "audio/melee_swing_1" } else { "audio/melee_swing_2" });
+                    play(
+                        &mut commands,
+                        &lib,
+                        if tick % 2 == 0 {
+                            "audio/melee_swing_1"
+                        } else {
+                            "audio/melee_swing_2"
+                        },
+                    );
                     continue;
                 }
-                play(&mut commands, &lib, match def.weapon_type {
-                    WeaponType::Shotgun => "audio/shot_shotgun",
-                    WeaponType::SniperRifle => "audio/shot_sniper",
-                    WeaponType::Pistol => "audio/shot_pistol",
-                    _ => "audio/shot_ar",
-                });
-                let (yaw, pitch) = if player == me { (look.yaw, look.pitch) } else { ((-dir.x).atan2(-dir.z), dir.y.asin()) };
+                play(
+                    &mut commands,
+                    &lib,
+                    match def.weapon_type {
+                        WeaponType::Shotgun => "audio/shot_shotgun",
+                        WeaponType::SniperRifle => "audio/shot_sniper",
+                        WeaponType::Pistol => "audio/shot_pistol",
+                        _ => "audio/shot_ar",
+                    },
+                );
+                let (yaw, pitch) = if player == me {
+                    (look.yaw, look.pitch)
+                } else {
+                    ((-dir.x).atan2(-dir.z), dir.y.asin())
+                };
                 let from = muzzle(&sim, player, alpha.0, yaw, pitch);
-                commands.spawn((Mesh3d(flash.0.clone()), MeshMaterial3d(flash.1.clone()), Transform::from_translation(from), Expires(FLASH_TIME)));
+                commands.spawn((
+                    Mesh3d(flash.0.clone()),
+                    MeshMaterial3d(flash.1.clone()),
+                    Transform::from_translation(from),
+                    Expires(FLASH_TIME),
+                ));
                 // This shot's hits follow it in the event list; a miss flies on.
-                let hits = events[i + 1..].iter().take_while(|e| !matches!(e, SimEvent::ShotFired { .. })).filter_map(|e| match *e {
-                    SimEvent::Hit { shooter, point, .. } if shooter == player => Some(point),
-                    _ => None,
-                });
+                let hits = events[i + 1..]
+                    .iter()
+                    .take_while(|e| !matches!(e, SimEvent::ShotFired { .. }))
+                    .filter_map(|e| match *e {
+                        SimEvent::Hit { shooter, point, .. } if shooter == player => Some(point),
+                        _ => None,
+                    });
                 let mut ends: Vec<Vec3> = hits.collect();
                 if ends.is_empty() {
                     ends.push(origin + dir * def.range.min(TRACER_MAX));
                 }
-                tracers.0.extend(ends.into_iter().map(|to| (from, to, TRACER_TIME)));
+                tracers
+                    .0
+                    .extend(ends.into_iter().map(|to| (from, to, TRACER_TIME)));
             }
-            SimEvent::Hit { shooter, slot, target, point, headshots, damage, .. } if shooter == me => {
+            SimEvent::Hit {
+                shooter,
+                slot,
+                target,
+                point,
+                headshots,
+                damage,
+                ..
+            } if shooter == me => {
                 let melee = weapon(shooter, slot).is_some_and(combat::is_melee);
                 let nudge = ((tick % 5) as f32 - 2.0) * 14.0;
                 match target {
                     Target::Avatar(v) => {
                         let color = if headshots > 0 { HEADSHOT } else { BODY };
-                        *marker = HitMarker { left: MARKER_TIME, color };
-                        number(&mut commands, point, damage, color, if headshots > 0 { 34.0 } else { 28.0 }, nudge);
+                        *marker = HitMarker {
+                            left: MARKER_TIME,
+                            color,
+                        };
+                        number(
+                            &mut commands,
+                            point,
+                            damage,
+                            color,
+                            if headshots > 0 { 34.0 } else { 28.0 },
+                            nudge,
+                        );
                         if let Some(view) = avatars.views.get_mut(v as usize) {
                             view.flash = DUMMY_FLASH;
                         }
-                        play(&mut commands, &lib, if melee { "audio/melee_hit" } else if headshots > 0 { "audio/hit_head" } else { "audio/hit_body" });
+                        play(
+                            &mut commands,
+                            &lib,
+                            if melee {
+                                "audio/melee_hit"
+                            } else if headshots > 0 {
+                                "audio/hit_head"
+                            } else {
+                                "audio/hit_body"
+                            },
+                        );
                     }
                     Target::Piece(_) => {
-                        number(&mut commands, point, damage, Color::srgb(0.75, 0.75, 0.75), 20.0, nudge);
-                        play(&mut commands, &lib, if tick % 2 == 0 { "audio/hit_building_1" } else { "audio/hit_building_2" });
+                        number(
+                            &mut commands,
+                            point,
+                            damage,
+                            Color::srgb(0.75, 0.75, 0.75),
+                            20.0,
+                            nudge,
+                        );
+                        play(
+                            &mut commands,
+                            &lib,
+                            if tick % 2 == 0 {
+                                "audio/hit_building_1"
+                            } else {
+                                "audio/hit_building_2"
+                            },
+                        );
                     }
                     Target::World => {}
                 }
             }
-            SimEvent::Damaged { victim, .. } if victim == me => play(&mut commands, &lib, if tick % 2 == 0 { "audio/hit_me_1" } else { "audio/hit_me_2" }),
-            SimEvent::Killed { killer: Some(k), .. } if k == me => *marker = HitMarker { left: MARKER_TIME * 2.0, color: KILL },
+            SimEvent::Damaged { victim, .. } if victim == me => play(
+                &mut commands,
+                &lib,
+                if tick % 2 == 0 {
+                    "audio/hit_me_1"
+                } else {
+                    "audio/hit_me_2"
+                },
+            ),
+            SimEvent::Killed {
+                killer: Some(k), ..
+            } if k == me => {
+                *marker = HitMarker {
+                    left: MARKER_TIME * 2.0,
+                    color: KILL,
+                }
+            }
             SimEvent::PieceBuilt { .. } => play(&mut commands, &lib, "audio/build_place"),
             SimEvent::PieceRemoved { .. } => play(&mut commands, &lib, "audio/build_destroy"),
             SimEvent::PieceEdited { .. } => play(&mut commands, &lib, "audio/edit_finish"),
             // Holding the button over a filled slot is refused every tick; that needs no message.
-            SimEvent::BuildRejected { player, reason, .. } if player == me && reason != BuildReject::Occupied => toast.show(rejection(reason)),
+            SimEvent::BuildRejected { player, reason, .. }
+                if player == me && reason != BuildReject::Occupied =>
+            {
+                toast.show(rejection(reason))
+            }
             SimEvent::EditRejected { player, .. } if player == me => toast.show("Edit refused"),
             SimEvent::Respawned { player, .. } if player == me => {
                 if let Some(a) = sim.world.avatar(me) {
-                    *look = Look { yaw: a.yaw, pitch: a.pitch };
+                    *look = Look {
+                        yaw: a.yaw,
+                        pitch: a.pitch,
+                    };
                 }
             }
             _ => {}
@@ -233,6 +359,11 @@ impl Plugin for FxPlugin {
             .add_systems(Update, events.in_set(SceneSet::Frame))
             .add_systems(Update, (tracers, expire).in_set(SceneSet::Draw))
             // After the camera has moved this frame.
-            .add_systems(PostUpdate, numbers.before(bevy::ui::UiSystems::Prepare).run_if(resource_exists::<Avatars>));
+            .add_systems(
+                PostUpdate,
+                numbers
+                    .before(bevy::ui::UiSystems::Prepare)
+                    .run_if(resource_exists::<Avatars>),
+            );
     }
 }

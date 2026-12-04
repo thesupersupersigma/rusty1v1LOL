@@ -59,7 +59,11 @@ fn app(cli: cli::Cli, script: Option<Scenario>) -> App {
     let window = Window {
         title: "rusty1v1LOL".into(),
         resolution: (width, height).into(),
-        present_mode: if lockstep { PresentMode::AutoNoVsync } else { PresentMode::AutoVsync },
+        present_mode: if lockstep {
+            PresentMode::AutoNoVsync
+        } else {
+            PresentMode::AutoVsync
+        },
         // Web: draw into the page's canvas and keep the browser's shortcuts off the game keys.
         canvas: Some("#game".into()),
         fit_canvas_to_parent: true,
@@ -75,15 +79,38 @@ fn app(cli: cli::Cli, script: Option<Scenario>) -> App {
     app.register_asset_source("data", AssetSourceBuilder::platform_default(&data, None))
         .add_plugins(
             DefaultPlugins
-                .set(AssetPlugin { file_path: assets, meta_check: AssetMetaCheck::Never, ..default() })
-                .set(WindowPlugin { primary_window: Some(window), ..default() })
+                .set(AssetPlugin {
+                    file_path: assets,
+                    meta_check: AssetMetaCheck::Never,
+                    ..default()
+                })
+                .set(WindowPlugin {
+                    primary_window: Some(window),
+                    ..default()
+                })
                 // A screenshot must not catch pipelines that are still compiling.
-                .set(RenderPlugin { synchronous_pipeline_compilation: lockstep, ..default() }),
+                .set(RenderPlugin {
+                    synchronous_pipeline_compilation: lockstep,
+                    ..default()
+                }),
         )
-        .insert_resource(boot::MatchSetup { mode: cli.mode, seed: cli.seed, script })
+        .insert_resource(boot::MatchSetup {
+            mode: cli.mode,
+            seed: cli.seed,
+            script,
+        })
         .insert_resource(scene::Lockstep(lockstep))
         .insert_resource(capture::Capture::new(cli.screenshots, cli.exit_at))
-        .add_plugins((boot::BootPlugin, input::InputPlugin, scene::ScenePlugin, pieces::PiecesPlugin, edit::EditPlugin, fx::FxPlugin, hud::HudPlugin, capture::CapturePlugin))
+        .add_plugins((
+            boot::BootPlugin,
+            input::InputPlugin,
+            scene::ScenePlugin,
+            pieces::PiecesPlugin,
+            edit::EditPlugin,
+            fx::FxPlugin,
+            hud::HudPlugin,
+            capture::CapturePlugin,
+        ))
         .add_systems(FixedUpdate, tick.run_if(resource_exists::<sim::Sim>));
     if lockstep {
         app.insert_resource(TimeUpdateStrategy::FixedTimesteps(1));
@@ -92,7 +119,12 @@ fn app(cli: cli::Cli, script: Option<Scenario>) -> App {
 }
 
 /// One sim tick at the sim's fixed rate.
-fn tick(mut sim: ResMut<sim::Sim>, mut controls: ResMut<input::Controls>, look: Res<input::Look>, capture: Res<capture::Capture>) {
+fn tick(
+    mut sim: ResMut<sim::Sim>,
+    mut controls: ResMut<input::Controls>,
+    look: Res<input::Look>,
+    capture: Res<capture::Capture>,
+) {
     if !capture.finished(sim.world.tick) {
         let input = controls.take(look.yaw, look.pitch);
         sim.step(input);

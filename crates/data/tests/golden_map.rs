@@ -3,7 +3,10 @@ use glam::{Quat, Vec3};
 use rusty1v1_data::{coords, io, map::MapLayout};
 use std::path::Path;
 
-const FILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/original/maps/practice.ron");
+const FILE: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../data/original/maps/practice.ron"
+);
 
 fn load() -> (String, MapLayout) {
     let text = std::fs::read_to_string(FILE).expect("run `cargo run -p datagen` first");
@@ -26,12 +29,18 @@ fn round_trip_is_byte_identical() {
 fn practice_layout() {
     let (_, m) = load();
     // docs/map/modes.md §8.1: Practice = mode Practice on scene Maps/NormalMap.
-    assert_eq!((m.scene.as_str(), m.mode.as_str()), ("Maps/NormalMap", "Practice"));
+    assert_eq!(
+        (m.scene.as_str(), m.mode.as_str()),
+        ("Maps/NormalMap", "Practice")
+    );
 
     // docs/map/modes.md §8.1: single spawns Unity (40,5,50) / (60,5,50) -> Bevy z mirrored.
     let s = &m.spawns;
     assert_eq!(s.single.len(), 2);
-    assert!(close(s.single[0].position, coords::pos(Vec3::new(40.0, 5.0, 50.0))));
+    assert!(close(
+        s.single[0].position,
+        coords::pos(Vec3::new(40.0, 5.0, 50.0))
+    ));
     assert_eq!(s.single[0].position, Vec3::new(40.0, 5.0, -50.0));
     assert_eq!(s.single[1].position, Vec3::new(60.0, 5.0, -50.0));
 
@@ -54,7 +63,12 @@ fn practice_layout() {
     for t in &s.teams {
         for p in &t.points {
             let to_centre = (Vec3::new(50.0, p.position.y, -50.0) - p.position).normalize();
-            assert!((p.rotation * Vec3::NEG_Z).dot(to_centre) > 0.5, "{}/{}", t.name, p.name);
+            assert!(
+                (p.rotation * Vec3::NEG_Z).dot(to_centre) > 0.5,
+                "{}/{}",
+                t.name,
+                p.name
+            );
         }
     }
 
@@ -64,15 +78,24 @@ fn practice_layout() {
     assert_eq!(g.scale, Vec3::new(100.0, 1.0, 100.0));
     assert_eq!(g.position, Vec3::new(50.0, -0.5, -50.0));
     assert_eq!(g.collider.half_extents, Vec3::new(50.0, 0.0, 50.0));
-    assert_eq!((g.collider.layer.as_str(), g.collider.tag.as_str()), ("Ground", "Ground"));
+    assert_eq!(
+        (g.collider.layer.as_str(), g.collider.tag.as_str()),
+        ("Ground", "Ground")
+    );
     assert!((g.walkable_y - 0.09).abs() < 1e-6);
 
     // docs/map/building.md §3.1/§11: layer ids Ground 16, NonBuildable 29; docs/map/player.md §8: Player (8)
     // does not collide with Player, OurPlayer (19) collides with Player.
     let layer = |n: &str| m.layers.iter().find(|l| l.name == n).unwrap();
-    assert_eq!((layer("Ground").index, layer("NonBuildable").index), (16, 29));
+    assert_eq!(
+        (layer("Ground").index, layer("NonBuildable").index),
+        (16, 29)
+    );
     assert!(!layer("Player").collides_with.iter().any(|o| o == "Player"));
-    assert!(layer("OurPlayer").collides_with.iter().any(|o| o == "Player"));
+    assert!(layer("OurPlayer")
+        .collides_with
+        .iter()
+        .any(|o| o == "Player"));
 
     // docs/map/building.md §3.3: NormalMap has no NonBuildable volumes; modes.md §8.1: no props.
     assert!(m.non_buildable.is_empty() && m.colliders.is_empty());
@@ -82,7 +105,10 @@ fn practice_layout() {
     // ignored/re/modes/offline_scene_objects.csv, AimTrainer Moving Bots (2) row, Z mirrored
     assert_eq!(m.dummies[0].position, Vec3::new(67.68, 0.0, -50.0));
     // modes.md §8.2: AimTrainer dummies respawn after 5 s; the ring we borrow is not one-hit.
-    assert!(m.dummies.iter().all(|d| d.respawn_delay == Some(5.0) && !d.die_in_one_hit));
+    assert!(m
+        .dummies
+        .iter()
+        .all(|d| d.respawn_delay == Some(5.0) && !d.die_in_one_hit));
 }
 
 #[test]

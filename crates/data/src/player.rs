@@ -285,7 +285,10 @@ fn non_neg(table: &str, strict: bool, vals: &[(&str, f32)]) -> Result<(), DataEr
     for &(name, v) in vals {
         ensure_finite(v, || format!("player.{table}.{name}"))?;
         ensure(if strict { v > 0.0 } else { v >= 0.0 }, || {
-            format!("player.{table}.{name} = {v} must be {}", if strict { "> 0" } else { ">= 0" })
+            format!(
+                "player.{table}.{name} = {v} must be {}",
+                if strict { "> 0" } else { ">= 0" }
+            )
         })?;
     }
     Ok(())
@@ -293,21 +296,44 @@ fn non_neg(table: &str, strict: bool, vals: &[(&str, f32)]) -> Result<(), DataEr
 
 impl Capsule {
     fn validate(&self, name: &str) -> Result<(), DataError> {
-        non_neg(name, true, &[("radius", self.radius), ("height", self.height)])?;
-        ensure(self.center.is_finite(), || format!("player.body.{name}.center is not finite"))?;
-        ensure(!matches!(self.direction, Axis::Unknown(_)), || format!("player.body.{name}.direction {:?}", self.direction))
+        non_neg(
+            name,
+            true,
+            &[("radius", self.radius), ("height", self.height)],
+        )?;
+        ensure(self.center.is_finite(), || {
+            format!("player.body.{name}.center is not finite")
+        })?;
+        ensure(!matches!(self.direction, Axis::Unknown(_)), || {
+            format!("player.body.{name}.direction {:?}", self.direction)
+        })
     }
 }
 
 impl PlayerFile {
     pub fn validate(&self) -> Result<(), DataError> {
         let t = &self.time;
-        non_neg("time", true, &[("fixed_delta_time", t.fixed_delta_time), ("maximum_delta_time", t.maximum_delta_time)])?;
-        ensure(t.fixed_delta_time <= t.maximum_delta_time, || "player.time: fixed_delta_time > maximum_delta_time".into())?;
-        ensure(t.gravity_y < 0.0, || format!("player.time.gravity_y = {} must be < 0", t.gravity_y))?;
+        non_neg(
+            "time",
+            true,
+            &[
+                ("fixed_delta_time", t.fixed_delta_time),
+                ("maximum_delta_time", t.maximum_delta_time),
+            ],
+        )?;
+        ensure(t.fixed_delta_time <= t.maximum_delta_time, || {
+            "player.time: fixed_delta_time > maximum_delta_time".into()
+        })?;
+        ensure(t.gravity_y < 0.0, || {
+            format!("player.time.gravity_y = {} must be < 0", t.gravity_y)
+        })?;
 
         let b = &self.body;
-        non_neg("body", true, &[("root_scale", b.root_scale), ("mass", b.mass)])?;
+        non_neg(
+            "body",
+            true,
+            &[("root_scale", b.root_scale), ("mass", b.mass)],
+        )?;
         b.capsule.validate("capsule")?;
         b.legs_capsule.validate("legs_capsule")?;
         b.crawl_capsule.validate("crawl_capsule")?;
@@ -343,24 +369,47 @@ impl PlayerFile {
                 ("jump_forward", m.jump_forward),
                 ("air_control_power", m.air_control_power),
                 ("air_control_input_clamp", m.air_control_input_clamp),
-                ("custom_jump_air_control_power_timeout", m.custom_jump_air_control_power_timeout),
+                (
+                    "custom_jump_air_control_power_timeout",
+                    m.custom_jump_air_control_power_timeout,
+                ),
                 ("bounce_height", m.bounce_height),
                 ("bounce_timer", m.bounce_timer),
-                ("extra_gravity_near_ground_mult", m.extra_gravity_near_ground_mult),
+                (
+                    "extra_gravity_near_ground_mult",
+                    m.extra_gravity_near_ground_mult,
+                ),
             ],
         )?;
         ensure_finite(m.extra_gravity, || "player.movement.extra_gravity".into())?;
-        ensure(m.extra_gravity <= 0.0, || format!("player.movement.extra_gravity = {} must be <= 0", m.extra_gravity))?;
+        ensure(m.extra_gravity <= 0.0, || {
+            format!(
+                "player.movement.extra_gravity = {} must be <= 0",
+                m.extra_gravity
+            )
+        })?;
         ensure(
-            m.crawl_speed <= m.strafe_walk_speed && m.strafe_walk_speed <= m.strafe_running_speed && m.strafe_running_speed <= m.strafe_sprint_speed,
+            m.crawl_speed <= m.strafe_walk_speed
+                && m.strafe_walk_speed <= m.strafe_running_speed
+                && m.strafe_running_speed <= m.strafe_sprint_speed,
             || "player.movement: speeds must be crawl <= walk <= running <= sprint".into(),
         )?;
-        ensure(m.walk_tier_max < m.run_tier_max, || "player.movement: walk_tier_max must be < run_tier_max".into())?;
+        ensure(m.walk_tier_max < m.run_tier_max, || {
+            "player.movement: walk_tier_max must be < run_tier_max".into()
+        })?;
         ensure(
-            m.fall_stop_distance < m.ground_min_distance && m.ground_min_distance <= m.ground_max_distance,
-            || "player.movement: need fall_stop_distance < ground_min_distance <= ground_max_distance".into(),
+            m.fall_stop_distance < m.ground_min_distance
+                && m.ground_min_distance <= m.ground_max_distance,
+            || {
+                "player.movement: need fall_stop_distance < ground_min_distance <= ground_max_distance".into()
+            },
         )?;
-        ensure(m.slope_limit < 90.0, || format!("player.movement.slope_limit = {} must be < 90", m.slope_limit))?;
+        ensure(m.slope_limit < 90.0, || {
+            format!(
+                "player.movement.slope_limit = {} must be < 90",
+                m.slope_limit
+            )
+        })?;
 
         let d = &self.dive;
         non_neg(
@@ -373,13 +422,20 @@ impl PlayerFile {
                 ("horizontal_speed_multiplier", d.horizontal_speed_multiplier),
                 ("strength_control", d.strength_control),
                 ("glide_max_vertical_velocity", d.glide_max_vertical_velocity),
-                ("glide_horizontal_speed_multiplier", d.glide_horizontal_speed_multiplier),
+                (
+                    "glide_horizontal_speed_multiplier",
+                    d.glide_horizontal_speed_multiplier,
+                ),
                 ("dive_to_glide_ease_speed", d.dive_to_glide_ease_speed),
             ],
         )?;
         non_neg("dive", false, &[("min_camera_angle", d.min_camera_angle)])?;
-        ensure(d.min_camera_angle < d.max_camera_angle, || "player.dive: min_camera_angle >= max_camera_angle".into())?;
-        ensure(d.min_vertical_velocity <= d.max_vertical_velocity, || "player.dive: min_vertical_velocity > max_vertical_velocity".into())?;
+        ensure(d.min_camera_angle < d.max_camera_angle, || {
+            "player.dive: min_camera_angle >= max_camera_angle".into()
+        })?;
+        ensure(d.min_vertical_velocity <= d.max_vertical_velocity, || {
+            "player.dive: min_vertical_velocity > max_vertical_velocity".into()
+        })?;
 
         let k = &self.knockback;
         non_neg(
@@ -392,20 +448,36 @@ impl PlayerFile {
                 ("loss_of_control_mult", k.loss_of_control_mult),
             ],
         )?;
-        ensure(k.ground_velocity_keep <= 1.0 && k.air_velocity_keep <= 1.0, || "player.knockback: velocity keep factors must be <= 1".into())?;
+        ensure(
+            k.ground_velocity_keep <= 1.0 && k.air_velocity_keep <= 1.0,
+            || "player.knockback: velocity keep factors must be <= 1".into(),
+        )?;
 
         let h = &self.health;
-        ensure(h.max_health > 0, || format!("player.health.max_health = {} must be > 0", h.max_health))?;
-        ensure(h.max_armor >= 0 && h.shield_regen >= 0 && h.downed_bleed_per_second >= 0, || {
-            "player.health: max_armor, shield_regen, downed_bleed_per_second must be >= 0".into()
+        ensure(h.max_health > 0, || {
+            format!("player.health.max_health = {} must be > 0", h.max_health)
         })?;
+        ensure(
+            h.max_armor >= 0 && h.shield_regen >= 0 && h.downed_bleed_per_second >= 0,
+            || {
+                "player.health: max_armor, shield_regen, downed_bleed_per_second must be >= 0"
+                    .into()
+            },
+        )?;
         ensure((1..=100).contains(&h.revive_health_percent), || {
-            format!("player.health.revive_health_percent = {} must be 1..=100", h.revive_health_percent)
+            format!(
+                "player.health.revive_health_percent = {} must be 1..=100",
+                h.revive_health_percent
+            )
         })?;
         non_neg(
             "health",
             true,
-            &[("regen_interval", h.regen_interval), ("downed_bleed_interval", h.downed_bleed_interval), ("revive_radius", h.revive_radius)],
+            &[
+                ("regen_interval", h.regen_interval),
+                ("downed_bleed_interval", h.downed_bleed_interval),
+                ("revive_radius", h.revive_radius),
+            ],
         )?;
         non_neg(
             "health",
@@ -417,44 +489,91 @@ impl PlayerFile {
                 ("hit_attribution_window", h.hit_attribution_window),
             ],
         )?;
-        ensure(h.revive_center.is_finite(), || "player.health.revive_center is not finite".into())?;
+        ensure(h.revive_center.is_finite(), || {
+            "player.health.revive_center is not finite".into()
+        })?;
 
         let f = &self.fall_damage;
-        non_neg("fall_damage", true, &[("damage_distance", f.damage_distance), ("death_distance", f.death_distance)])?;
-        ensure(f.damage_distance < f.death_distance, || "player.fall_damage: damage_distance >= death_distance".into())?;
+        non_neg(
+            "fall_damage",
+            true,
+            &[
+                ("damage_distance", f.damage_distance),
+                ("death_distance", f.death_distance),
+            ],
+        )?;
+        ensure(f.damage_distance < f.death_distance, || {
+            "player.fall_damage: damage_distance >= death_distance".into()
+        })?;
 
         let l = &self.look_acceleration;
-        non_neg("look_acceleration", false, &[("delta_factor", l.delta_factor), ("acceleration_factor", l.acceleration_factor)])?;
+        non_neg(
+            "look_acceleration",
+            false,
+            &[
+                ("delta_factor", l.delta_factor),
+                ("acceleration_factor", l.acceleration_factor),
+            ],
+        )?;
 
         let am = &self.aim;
         non_neg(
             "aim",
             true,
-            &[("camera_height", am.camera_height), ("head_radius", am.head_radius), ("head_center_y", am.head_center_y)],
+            &[
+                ("camera_height", am.camera_height),
+                ("head_radius", am.head_radius),
+                ("head_center_y", am.head_center_y),
+            ],
         )?;
-        non_neg("aim", false, &[("crouch_camera_drop", am.crouch_camera_drop)])?;
-        ensure(am.crouch_camera_drop < am.camera_height, || "player.aim: crouch_camera_drop >= camera_height".into())?;
+        non_neg(
+            "aim",
+            false,
+            &[("crouch_camera_drop", am.crouch_camera_drop)],
+        )?;
+        ensure(am.crouch_camera_drop < am.camera_height, || {
+            "player.aim: crouch_camera_drop >= camera_height".into()
+        })?;
 
         let a = &self.aim_assist;
         non_neg(
             "aim_assist",
             false,
             &[
-                ("reticule_friction_lower_bound", a.reticule_friction_lower_bound),
-                ("reticule_friction_upper_bound", a.reticule_friction_upper_bound),
-                ("optimal_target_direction_derivative_upper_bound", a.optimal_target_direction_derivative_upper_bound),
-                ("assisting_displacement_multiplier_web", a.assisting_displacement_multiplier_web),
-                ("assisting_displacement_multiplier_mobile", a.assisting_displacement_multiplier_mobile),
+                (
+                    "reticule_friction_lower_bound",
+                    a.reticule_friction_lower_bound,
+                ),
+                (
+                    "reticule_friction_upper_bound",
+                    a.reticule_friction_upper_bound,
+                ),
+                (
+                    "optimal_target_direction_derivative_upper_bound",
+                    a.optimal_target_direction_derivative_upper_bound,
+                ),
+                (
+                    "assisting_displacement_multiplier_web",
+                    a.assisting_displacement_multiplier_web,
+                ),
+                (
+                    "assisting_displacement_multiplier_mobile",
+                    a.assisting_displacement_multiplier_mobile,
+                ),
             ],
         )?;
-        ensure(a.reticule_friction_lower_bound <= a.reticule_friction_upper_bound, || {
-            "player.aim_assist: reticule_friction_lower_bound > upper_bound".into()
-        })?;
+        ensure(
+            a.reticule_friction_lower_bound <= a.reticule_friction_upper_bound,
+            || "player.aim_assist: reticule_friction_lower_bound > upper_bound".into(),
+        )?;
 
         for (name, c) in [
             ("fall_damage.curve", &f.curve),
             ("look_acceleration.curve", &l.curve),
-            ("aim_assist.direction_assistance_curve", &a.direction_assistance_curve),
+            (
+                "aim_assist.direction_assistance_curve",
+                &a.direction_assistance_curve,
+            ),
         ] {
             ensure(!c.keys.is_empty(), || format!("player.{name} has no keys"))?;
             c.validate().map_err(|e| match e {

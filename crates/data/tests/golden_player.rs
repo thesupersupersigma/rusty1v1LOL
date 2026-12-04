@@ -10,13 +10,20 @@ use std::path::Path;
 fn load<T: DeserializeOwned + Serialize>(path: &str) -> T {
     let text = std::fs::read_to_string(path).unwrap();
     let v: T = io::from_ron(&text, Path::new(path)).unwrap();
-    assert_eq!(io::to_ron(&v).unwrap(), text, "{path}: round trip is not byte-identical");
+    assert_eq!(
+        io::to_ron(&v).unwrap(),
+        text,
+        "{path}: round trip is not byte-identical"
+    );
     v
 }
 
 #[test]
 fn player() {
-    let p: PlayerFile = load(concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/original/player.ron"));
+    let p: PlayerFile = load(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../data/original/player.ron"
+    ));
     p.validate().unwrap();
 
     // docs/map/player.md §0.5 / §3.2: standing 6.0, crouched 4.5, crawling 1.3 m/s.
@@ -58,29 +65,53 @@ fn player() {
     assert_eq!((p.aim.camera_height, p.aim.crouch_camera_drop), (1.5, 0.5));
     // HeadCollider radius 16 in centimetre bone units (inferred); head centre at the root capsule's top (inferred)
     assert_eq!(p.aim.head_radius, 0.16);
-    assert!((p.aim.head_center_y - (p.body.capsule.center.y + p.body.capsule.height / 2.0)).abs() < 1e-6);
+    assert!(
+        (p.aim.head_center_y - (p.body.capsule.center.y + p.body.capsule.height / 2.0)).abs()
+            < 1e-6
+    );
     // docs/map/player.md §3.4 (fall, 9 keys), §4 (look accel), §12 q5 (aim assist); key counts 9 / 13 / 3 from ignored/re/player/curves.json; all Clamp.
-    let curves = [&p.fall_damage.curve, &p.look_acceleration.curve, &p.aim_assist.direction_assistance_curve];
+    let curves = [
+        &p.fall_damage.curve,
+        &p.look_acceleration.curve,
+        &p.aim_assist.direction_assistance_curve,
+    ];
     assert_eq!(curves.map(|c| c.keys.len()), [9, 13, 3]);
-    assert!(curves.iter().all(|c| c.pre_wrap == WrapMode::Clamp && c.post_wrap == WrapMode::Clamp));
+    assert!(curves
+        .iter()
+        .all(|c| c.pre_wrap == WrapMode::Clamp && c.post_wrap == WrapMode::Clamp));
     // docs/map/player.md §4: look acceleration delta factor 4, acceleration factor 1.
-    assert_eq!((p.look_acceleration.delta_factor, p.look_acceleration.acceleration_factor), (4.0, 1.0));
+    assert_eq!(
+        (
+            p.look_acceleration.delta_factor,
+            p.look_acceleration.acceleration_factor
+        ),
+        (4.0, 1.0)
+    );
 }
 
 #[test]
 fn input_actions() {
-    let f: InputActionsFile = load(concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/original/input_actions.ron"));
+    let f: InputActionsFile = load(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../data/original/input_actions.ron"
+    ));
     f.validate().unwrap();
     // docs/map/player.md §5: 49 Rewired actions.
     assert_eq!(f.actions.len(), 49);
     // docs/map/player.md §5: Jump is action 0, Space on keyboard, A on gamepad.
     let jump = &f.actions[0];
-    assert_eq!((jump.id, jump.name.as_str(), jump.kind), (0, "Jump", ActionKind::Button));
+    assert_eq!(
+        (jump.id, jump.name.as_str(), jump.kind),
+        (0, "Jump", ActionKind::Button)
+    );
     assert_eq!(jump.bindings.keyboard, ["Space{pos}"]);
     assert_eq!(jump.bindings.gamepad_default, ["A/Cross"]);
     // docs/map/player.md §5: Crouch 26 on Left Shift; Move X/Y 14/15 are axes on A/D and W/S.
     let by_id = |id| f.actions.iter().find(|a| a.id == id).unwrap();
-    assert_eq!((by_id(26).name.as_str(), by_id(26).bindings.keyboard.clone()), ("Crouch", vec!["LeftShift{pos}".to_owned()]));
+    assert_eq!(
+        (by_id(26).name.as_str(), by_id(26).bindings.keyboard.clone()),
+        ("Crouch", vec!["LeftShift{pos}".to_owned()])
+    );
     assert_eq!(by_id(14).kind, ActionKind::Axis);
     assert_eq!(by_id(14).bindings.keyboard, ["A{neg}", "D{pos}"]);
     assert_eq!(by_id(15).bindings.keyboard, ["W{pos}", "S{neg}"]);

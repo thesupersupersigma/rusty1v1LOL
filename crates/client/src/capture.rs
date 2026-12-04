@@ -26,7 +26,11 @@ pub struct Capture {
 
 impl Capture {
     pub fn new(shots: Vec<(PathBuf, u64)>, exit_at: Option<u64>) -> Self {
-        Self { shots, exit_at, ..default() }
+        Self {
+            shots,
+            exit_at,
+            ..default()
+        }
     }
 
     /// The sim must not step past `--exit-at`.
@@ -36,7 +40,9 @@ impl Capture {
 
     /// Files whose tick has been reached, removed from the list.
     fn due(&mut self, tick: u64) -> Vec<PathBuf> {
-        let (due, later) = std::mem::take(&mut self.shots).into_iter().partition(|s| s.1 <= tick);
+        let (due, later) = std::mem::take(&mut self.shots)
+            .into_iter()
+            .partition(|s| s.1 <= tick);
         self.shots = later;
         let due: Vec<(PathBuf, u64)> = due;
         due.into_iter().map(|s| s.0).collect()
@@ -44,14 +50,21 @@ impl Capture {
 }
 
 fn summary(frames: &[f64]) -> Option<String> {
-    let mut f = frames.get(WARMUP.min(frames.len().saturating_sub(1))..)?.to_vec();
+    let mut f = frames
+        .get(WARMUP.min(frames.len().saturating_sub(1))..)?
+        .to_vec();
     f.sort_by(f64::total_cmp);
     let (first, last) = (*f.first()?, *f.last()?);
     let mean = f.iter().sum::<f64>() / f.len() as f64;
     Some(format!("frame time over {} frames: mean {mean:.1} ms, median {:.1} ms, min {first:.1} ms, max {last:.1} ms", f.len(), f[f.len() / 2]))
 }
 
-fn capture(mut commands: Commands, sim: Res<Sim>, mut c: ResMut<Capture>, mut exit: MessageWriter<AppExit>) {
+fn capture(
+    mut commands: Commands,
+    sim: Res<Sim>,
+    mut c: ResMut<Capture>,
+    mut exit: MessageWriter<AppExit>,
+) {
     let tick = sim.world.tick;
     if tick == 0 {
         return;
@@ -74,12 +87,14 @@ fn capture(mut commands: Commands, sim: Res<Sim>, mut c: ResMut<Capture>, mut ex
         c.requested += 1;
         // One observer, so that the file is written before it is counted.
         let (written, mut save) = (path.clone(), save_to_disk(path));
-        commands.spawn(Screenshot::primary_window()).observe(move |shot: On<ScreenshotCaptured>, mut c: ResMut<Capture>| {
-            save(shot);
-            if written.is_file() {
-                c.saved += 1;
-            }
-        });
+        commands.spawn(Screenshot::primary_window()).observe(
+            move |shot: On<ScreenshotCaptured>, mut c: ResMut<Capture>| {
+                save(shot);
+                if written.is_file() {
+                    c.saved += 1;
+                }
+            },
+        );
     }
     if !c.finished(tick) {
         return;
@@ -90,8 +105,15 @@ fn capture(mut commands: Commands, sim: Res<Sim>, mut c: ResMut<Capture>, mut ex
         if let Some(s) = summary(&c.frames) {
             info!("{s}");
         }
-        info!("exit at tick {tick}: {} of {} screenshots saved", c.saved, c.requested);
-        exit.write(if done { AppExit::Success } else { AppExit::error() });
+        info!(
+            "exit at tick {tick}: {} of {} screenshots saved",
+            c.saved, c.requested
+        );
+        exit.write(if done {
+            AppExit::Success
+        } else {
+            AppExit::error()
+        });
     }
 }
 
@@ -99,7 +121,8 @@ pub struct CapturePlugin;
 
 impl Plugin for CapturePlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Capture>().add_systems(Last, capture.run_if(resource_exists::<Sim>));
+        app.init_resource::<Capture>()
+            .add_systems(Last, capture.run_if(resource_exists::<Sim>));
     }
 }
 
@@ -122,7 +145,10 @@ mod tests {
         let mut f = vec![1000.0; WARMUP];
         f.extend([10.0, 30.0, 20.0]);
         let s = summary(&f).unwrap();
-        assert!(s.contains("over 3 frames: mean 20.0 ms, median 20.0 ms, min 10.0 ms, max 30.0 ms"), "{s}");
+        assert!(
+            s.contains("over 3 frames: mean 20.0 ms, median 20.0 ms, min 10.0 ms, max 30.0 ms"),
+            "{s}"
+        );
         assert!(summary(&[]).is_none());
     }
 }

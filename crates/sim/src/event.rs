@@ -64,31 +64,112 @@ pub enum PieceEnd {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub enum SimEvent {
     /// A player joined and appeared at `pos` (feet).
-    Spawned { player: EntityId, pos: Vec3 },
+    Spawned {
+        player: EntityId,
+        pos: Vec3,
+    },
     /// A dead player or dummy came back at `pos` with fresh health/armor.
-    Respawned { player: EntityId, pos: Vec3 },
-    Jumped { player: EntityId },
+    Respawned {
+        player: EntityId,
+        pos: Vec3,
+    },
+    Jumped {
+        player: EntityId,
+    },
     /// Touched ground again after falling `drop` metres from where it left the ground.
-    Landed { player: EntityId, drop: f32 },
-    CrouchChanged { player: EntityId, crouched: bool },
+    Landed {
+        player: EntityId,
+        drop: f32,
+    },
+    CrouchChanged {
+        player: EntityId,
+        crouched: bool,
+    },
     /// Spawn/respawn immunity is over.
-    ImmunityEnded { player: EntityId },
-    WeaponSwitched { player: EntityId, slot: u8 },
+    ImmunityEnded {
+        player: EntityId,
+    },
+    WeaponSwitched {
+        player: EntityId,
+        slot: u8,
+    },
     /// Trigger pulled: one event per shot (pellets are inside `Hit`s).
-    ShotFired { player: EntityId, slot: u8, origin: Vec3, dir: Vec3 },
+    ShotFired {
+        player: EntityId,
+        slot: u8,
+        origin: Vec3,
+        dir: Vec3,
+    },
     /// One target hit by one shot (pellets on the same target combined, `CombatHelper.CombineHits`).
-    Hit { shooter: EntityId, slot: u8, target: Target, point: Vec3, distance: f32, shots: u32, headshots: u32, damage: i32 },
-    Damaged { victim: EntityId, attacker: Option<EntityId>, cause: DamageCause, health_lost: i32, armor_lost: i32, health: i32, armor: i32 },
-    Killed { victim: EntityId, killer: Option<EntityId>, cause: DamageCause, headshot: bool },
-    ReloadStarted { player: EntityId, slot: u8 },
+    Hit {
+        shooter: EntityId,
+        slot: u8,
+        target: Target,
+        point: Vec3,
+        distance: f32,
+        shots: u32,
+        headshots: u32,
+        damage: i32,
+    },
+    Damaged {
+        victim: EntityId,
+        attacker: Option<EntityId>,
+        cause: DamageCause,
+        health_lost: i32,
+        armor_lost: i32,
+        health: i32,
+        armor: i32,
+    },
+    Killed {
+        victim: EntityId,
+        killer: Option<EntityId>,
+        cause: DamageCause,
+        headshot: bool,
+    },
+    ReloadStarted {
+        player: EntityId,
+        slot: u8,
+    },
     /// Magazine refilled (gradual reloads: one event per shell).
-    Reloaded { player: EntityId, slot: u8, magazine: i32 },
+    Reloaded {
+        player: EntityId,
+        slot: u8,
+        magazine: i32,
+    },
     /// Entered (`Some`) or left (`None`) the building state.
-    BuildModeChanged { player: EntityId, piece: Option<BuildingType> },
-    PieceBuilt { piece: PieceId, kind: BuildingType, pos: Vec3, yaw_deg: f32, creator: EntityId },
-    BuildRejected { player: EntityId, kind: BuildingType, reason: BuildReject },
-    PieceDamaged { piece: PieceId, attacker: EntityId, damage: i32, health: i32 },
-    PieceEdited { piece: PieceId, mask: u32, option: u8 },
-    EditRejected { player: EntityId, reason: EditReject },
-    PieceRemoved { piece: PieceId, why: PieceEnd },
+    BuildModeChanged {
+        player: EntityId,
+        piece: Option<BuildingType>,
+    },
+    PieceBuilt {
+        piece: PieceId,
+        kind: BuildingType,
+        pos: Vec3,
+        yaw_deg: f32,
+        creator: EntityId,
+    },
+    BuildRejected {
+        player: EntityId,
+        kind: BuildingType,
+        reason: BuildReject,
+    },
+    PieceDamaged {
+        piece: PieceId,
+        attacker: EntityId,
+        damage: i32,
+        health: i32,
+    },
+    PieceEdited {
+        piece: PieceId,
+        mask: u32,
+        option: u8,
+    },
+    EditRejected {
+        player: EntityId,
+        reason: EditReject,
+    },
+    PieceRemoved {
+        piece: PieceId,
+        why: PieceEnd,
+    },
 }

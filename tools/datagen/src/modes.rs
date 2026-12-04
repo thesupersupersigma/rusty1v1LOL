@@ -13,20 +13,44 @@ use std::path::Path;
 pub fn generate(re: &Path) -> Res<Vec<Output>> {
     let raw = read_csv(&re.join("modes.csv"))?;
     let dec = read_csv(&re.join("modes/modes_decoded.csv"))?;
-    let by_name: HashMap<&str, &Row> = dec.rows.iter().map(|r| Ok((r.str("ModeName")?, r))).collect::<Res<_>>()?;
+    let by_name: HashMap<&str, &Row> = dec
+        .rows
+        .iter()
+        .map(|r| Ok((r.str("ModeName")?, r)))
+        .collect::<Res<_>>()?;
     if by_name.len() != dec.rows.len() || raw.rows.len() != dec.rows.len() {
-        return Err(format!("modes: {} raw rows, {} decoded rows, {} unique names", raw.rows.len(), dec.rows.len(), by_name.len()).into());
+        return Err(format!(
+            "modes: {} raw rows, {} decoded rows, {} unique names",
+            raw.rows.len(),
+            dec.rows.len(),
+            by_name.len()
+        )
+        .into());
     }
     // modes.csv flattened the YAML lists SubModes/StartingWeapons to "[]"; the decoded file has them.
     cross_check(&raw, "ModeName", &by_name, &["SubModes", "StartingWeapons"])?;
-    cross_check(&read_csv(&re.join("player/mode_player_params.csv"))?, "ModeName", &by_name, &["source"])?;
-    cross_check(&read_csv(&re.join("building/mode_building_params.csv"))?, "mode", &by_name, &["source"])?;
+    cross_check(
+        &read_csv(&re.join("player/mode_player_params.csv"))?,
+        "ModeName",
+        &by_name,
+        &["source"],
+    )?;
+    cross_check(
+        &read_csv(&re.join("building/mode_building_params.csv"))?,
+        "mode",
+        &by_name,
+        &["source"],
+    )?;
 
-    let weapon_ids: HashSet<String> =
-        read_csv(&re.join("combat/weapons.csv"))?.rows.iter().map(|r| r.str("Id").map(str::to_owned)).collect::<Res<_>>()?;
+    let weapon_ids: HashSet<String> = read_csv(&re.join("combat/weapons.csv"))?
+        .rows
+        .iter()
+        .map(|r| r.str("Id").map(str::to_owned))
+        .collect::<Res<_>>()?;
 
     // Original YAML lives next to re/: <re>/../ripped/unity/<export>/ExportedProject/Assets.
-    let assets = re.join("../ripped/unity/AssetRipper_export_20261111_234728/ExportedProject/Assets");
+    let assets =
+        re.join("../ripped/unity/AssetRipper_export_20261111_234728/ExportedProject/Assets");
     let db = read_text(&assets.join("Resources/WeaponStatsDatabase.asset"))?;
     let loadout = LoadoutRule {
         loadouts_enabled: false, // decided: brainstorm.md §1.16 (classic kit)
@@ -41,16 +65,33 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
     for r in &raw.rows {
         let d = by_name[r.str("ModeName")?];
         let m = mode(d, r)?;
-        for w in m.starting_weapons.iter().chain([&loadout.loadout_melee_weapon]).chain(&loadout.default_loadout).chain(&loadout.default_kit) {
+        for w in m
+            .starting_weapons
+            .iter()
+            .chain([&loadout.loadout_melee_weapon])
+            .chain(&loadout.default_loadout)
+            .chain(&loadout.default_kit)
+        {
             if !weapon_ids.contains(w) {
-                return Err(format!("mode {}: weapon {w:?} is not an Id in combat/weapons.csv", m.mode_name).into());
+                return Err(format!(
+                    "mode {}: weapon {w:?} is not an Id in combat/weapons.csv",
+                    m.mode_name
+                )
+                .into());
             }
         }
         modes.push(m);
     }
-    let file = ModesFile { min_respawn_time, loadout, modes };
+    let file = ModesFile {
+        min_respawn_time,
+        loadout,
+        modes,
+    };
     file.validate()?;
-    Ok(vec![Output { rel: files::MODES, text: ron(&file)? }])
+    Ok(vec![Output {
+        rel: files::MODES,
+        text: ron(&file)?,
+    }])
 }
 
 /// `d` = modes_decoded.csv row, `r` = the same mode's modes.csv row (only `ScoreIcon` lives there).
@@ -58,29 +99,50 @@ fn mode(d: &Row, r: &Row) -> Res<ModeInfo> {
     let pools: Vec<&str> = list(d.str("ScenePool")?);
     let exists: Vec<&str> = list(d.str("ScenesExistInInstall")?);
     if pools.len() != exists.len() {
-        return Err(format!("{}:{}: ScenePool/ScenesExistInInstall length mismatch", dec_name(d), d.line).into());
+        return Err(format!(
+            "{}:{}: ScenePool/ScenesExistInInstall length mismatch",
+            dec_name(d),
+            d.line
+        )
+        .into());
     }
     let scene_pool = pools
         .iter()
         .zip(&exists)
         .map(|(p, e)| {
-            let (scene, w) = p.split_once(':').ok_or_else(|| format!("bad ScenePool entry {p:?}"))?;
+            let (scene, w) = p
+                .split_once(':')
+                .ok_or_else(|| format!("bad ScenePool entry {p:?}"))?;
             let ok = match e.strip_prefix(scene) {
                 Some("=yes") => true,
                 Some("=NO") => false,
-                _ => return Err(format!("ScenesExistInInstall {e:?} does not match {scene:?}").into()),
+                _ => {
+                    return Err(
+                        format!("ScenesExistInInstall {e:?} does not match {scene:?}").into(),
+                    )
+                }
             };
-            Ok(ScenePoolEntry { scene: scene.to_owned(), weight: w.parse()?, exists_in_install: ok })
+            Ok(ScenePoolEntry {
+                scene: scene.to_owned(),
+                weight: w.parse()?,
+                exists_in_install: ok,
+            })
         })
         .collect::<Res<_>>()?;
     let icon = r.str("ScoreIcon")?;
     let score_icon_guid = match icon {
         "{fileID: 0}" => None,
         _ => Some(
-            icon.split("guid: ").nth(1).and_then(|s| s.split(',').next()).ok_or_else(|| format!("bad ScoreIcon {icon:?}"))?.to_owned(),
+            icon.split("guid: ")
+                .nth(1)
+                .and_then(|s| s.split(',').next())
+                .ok_or_else(|| format!("bad ScoreIcon {icon:?}"))?
+                .to_owned(),
         ),
     };
-    let owned = |c: &str| -> Res<Vec<String>> { Ok(list(d.str(c)?).into_iter().map(str::to_owned).collect()) };
+    let owned = |c: &str| -> Res<Vec<String>> {
+        Ok(list(d.str(c)?).into_iter().map(str::to_owned).collect())
+    };
     let b = |c: &str| d.bool(c);
     Ok(ModeInfo {
         mode_name: d.str("ModeName")?.to_owned(),
@@ -100,7 +162,11 @@ fn mode(d: &Row, r: &Row) -> Res<ModeInfo> {
         dynamic_spawn_point_count: d.i32("DynamicSpawnPointCount")?,
         do_players_start_in_dive_state: b("DoPlayersStartInDiveState")?,
         can_players_move_while_waiting: b("CanPlayersMoveWhileWaiting")?,
-        game_start_transition_type: named(d, "GameStartTransitionType", "GameStartTransitionType_name")?,
+        game_start_transition_type: named(
+            d,
+            "GameStartTransitionType",
+            "GameStartTransitionType_name",
+        )?,
         custom_game_start_delay: d.f32("CustomGameStartDelay")?,
         starting_health: d.i32("StartingHealth")?,
         starting_armor: d.i32("StartingArmor")?,
@@ -202,7 +268,11 @@ fn named<E: From<i32> + Debug>(d: &Row, col: &str, name_col: &str) -> Res<E> {
     let dbg = format!("{v:?}");
     let name = d.str(name_col)?;
     if !dbg.starts_with("Unknown(") && dbg != name {
-        return Err(format!("mode {}: {col} decodes to {dbg} but {name_col} says {name:?}", dec_name(d)).into());
+        return Err(format!(
+            "mode {}: {col} decodes to {dbg} but {name_col} says {name:?}",
+            dec_name(d)
+        )
+        .into());
     }
     Ok(v)
 }
@@ -216,12 +286,27 @@ fn list(s: &str) -> Vec<&str> {
 fn cross_check(t: &Table, key: &str, dec: &HashMap<&str, &Row>, skip: &[&str]) -> Res<()> {
     for r in &t.rows {
         let name = r.str(key)?;
-        let d = dec.get(name).ok_or_else(|| format!("{}: mode {name:?} not in modes_decoded.csv", t.path.display()))?;
-        for c in t.headers.iter().filter(|c| *c != key && !skip.contains(&c.as_str())) {
+        let d = dec.get(name).ok_or_else(|| {
+            format!(
+                "{}: mode {name:?} not in modes_decoded.csv",
+                t.path.display()
+            )
+        })?;
+        for c in t
+            .headers
+            .iter()
+            .filter(|c| *c != key && !skip.contains(&c.as_str()))
+        {
             // Columns only in the subset file (raw-only names like `_scenes`) are not compared.
             let Ok(want) = d.str(c) else { continue };
             if r.str(c)? != want {
-                return Err(format!("{}:{}: {c} = {:?} but modes_decoded.csv has {want:?}", t.path.display(), r.line, r.str(c)?).into());
+                return Err(format!(
+                    "{}:{}: {c} = {:?} but modes_decoded.csv has {want:?}",
+                    t.path.display(),
+                    r.line,
+                    r.str(c)?
+                )
+                .into());
             }
         }
     }
@@ -235,7 +320,9 @@ fn read_text(p: &Path) -> Res<String> {
 /// The single `  key: value` line of a Unity YAML text.
 fn yaml_scalar(text: &str, key: &str) -> Res<String> {
     let pre = format!("{key}: ");
-    let mut hits = text.lines().filter_map(|l| l.trim_start().strip_prefix(pre.as_str()));
+    let mut hits = text
+        .lines()
+        .filter_map(|l| l.trim_start().strip_prefix(pre.as_str()));
     match (hits.next(), hits.next()) {
         (Some(v), None) => Ok(v.trim().to_owned()),
         _ => Err(format!("YAML key {key:?} must occur exactly once").into()),
@@ -246,8 +333,13 @@ fn yaml_scalar(text: &str, key: &str) -> Res<String> {
 fn yaml_list(text: &str, key: &str) -> Res<Vec<String>> {
     let head = format!("{key}:");
     let mut lines = text.lines().skip_while(|l| l.trim() != head);
-    lines.next().ok_or_else(|| format!("YAML key {key:?} not found"))?;
-    let items: Vec<String> = lines.map_while(|l| l.trim_start().strip_prefix("- ")).map(|s| s.trim().to_owned()).collect();
+    lines
+        .next()
+        .ok_or_else(|| format!("YAML key {key:?} not found"))?;
+    let items: Vec<String> = lines
+        .map_while(|l| l.trim_start().strip_prefix("- "))
+        .map(|s| s.trim().to_owned())
+        .collect();
     if items.is_empty() {
         return Err(format!("YAML list {key:?} is empty").into());
     }

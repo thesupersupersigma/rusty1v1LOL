@@ -43,17 +43,26 @@ fn problems(entries: &[Entry]) -> Vec<String> {
     let mut out = Vec::new();
     for w in entries.windows(2) {
         if w[0].name >= w[1].name {
-            out.push(format!("not sorted or duplicate: {:?} then {:?}", w[0].name, w[1].name));
+            out.push(format!(
+                "not sorted or duplicate: {:?} then {:?}",
+                w[0].name, w[1].name
+            ));
         }
     }
     for e in entries {
         let p = Path::new(&e.path);
         if e.source.is_empty() || p.components().any(|c| !matches!(c, Component::Normal(_))) {
-            out.push(format!("{}: path must be relative without '..' and source must be set", e.name));
+            out.push(format!(
+                "{}: path must be relative without '..' and source must be set",
+                e.name
+            ));
         }
         let gltf = matches!(p.extension().and_then(|x| x.to_str()), Some("glb" | "gltf"));
         if gltf != matches!(e.kind, Kind::Mesh | Kind::SkinnedMesh) {
-            out.push(format!("{}: kind {:?} does not match file {}", e.name, e.kind, e.path));
+            out.push(format!(
+                "{}: kind {:?} does not match file {}",
+                e.name, e.kind, e.path
+            ));
         }
     }
     out
@@ -70,26 +79,37 @@ fn main() -> ExitCode {
                 None => return fail("--dir needs a path"),
             },
             "--allow-missing" => allow_missing = true,
-            _ => return fail(&format!("unknown argument {a}; usage: assetcheck [--dir <path>] [--allow-missing]")),
+            _ => {
+                return fail(&format!(
+                    "unknown argument {a}; usage: assetcheck [--dir <path>] [--allow-missing]"
+                ))
+            }
         }
     }
 
     let manifest = dir.join("manifest.ron");
     if !manifest.is_file() {
-        let msg = format!("no asset manifest at {} (run ignored/assets/select_assets.py)", manifest.display());
+        let msg = format!(
+            "no asset manifest at {} (run ignored/assets/select_assets.py)",
+            manifest.display()
+        );
         if allow_missing {
             println!("warning: {msg}; skipping");
             return ExitCode::SUCCESS;
         }
         return fail(&msg);
     }
-    let entries = match std::fs::read_to_string(&manifest).map_err(|e| e.to_string()).and_then(|t| parse(&t)) {
+    let entries = match std::fs::read_to_string(&manifest)
+        .map_err(|e| e.to_string())
+        .and_then(|t| parse(&t))
+    {
         Ok(e) => e,
         Err(e) => return fail(&e),
     };
 
     let mut bad = problems(&entries);
-    let (mut missing, mut gltfs, mut meshes, mut skins, mut joints, mut anims, mut channels) = (0, 0, 0, 0, 0, 0, 0);
+    let (mut missing, mut gltfs, mut meshes, mut skins, mut joints, mut anims, mut channels) =
+        (0, 0, 0, 0, 0, 0, 0);
     for e in &entries {
         let file = dir.join(&e.path);
         if !file.is_file() {
@@ -104,10 +124,17 @@ fn main() -> ExitCode {
             Ok(g) => {
                 let (m, s) = (g.meshes().count(), g.skins().count());
                 let j: usize = g.skins().map(|s| s.joints().count()).sum();
-                let (a, c) = (g.animations().count(), g.animations().map(|a| a.channels().count()).sum::<usize>());
-                println!("{:<40} {:?}: meshes={m} skins={s} joints={j} animations={a} channels={c}", e.name, e.kind);
+                let (a, c) = (
+                    g.animations().count(),
+                    g.animations().map(|a| a.channels().count()).sum::<usize>(),
+                );
+                println!(
+                    "{:<40} {:?}: meshes={m} skins={s} joints={j} animations={a} channels={c}",
+                    e.name, e.kind
+                );
                 gltfs += 1;
-                (meshes, skins, joints, anims, channels) = (meshes + m, skins + s, joints + j, anims + a, channels + c);
+                (meshes, skins, joints, anims, channels) =
+                    (meshes + m, skins + s, joints + j, anims + a, channels + c);
             }
             Err(err) => bad.push(format!("{}: glTF parse failed: {err}", e.name)),
         }
@@ -120,7 +147,11 @@ fn main() -> ExitCode {
         entries.len(),
         bad.len()
     );
-    if missing + bad.len() > 0 { ExitCode::FAILURE } else { ExitCode::SUCCESS }
+    if missing + bad.len() > 0 {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
+    }
 }
 
 fn fail(msg: &str) -> ExitCode {
@@ -139,13 +170,27 @@ mod tests {
 
     #[test]
     fn parses_and_flags_mistakes() {
-        let ok = format!("[{}, {}]", row("a/mesh", "a/m.glb", "SkinnedMesh"), row("b/clip", "b/c.anim", "Animation"));
+        let ok = format!(
+            "[{}, {}]",
+            row("a/mesh", "a/m.glb", "SkinnedMesh"),
+            row("b/clip", "b/c.anim", "Animation")
+        );
         let e = parse(&ok).unwrap();
-        assert_eq!((e.len(), &e[0].kind, e[1].path.as_str()), (2, &Kind::SkinnedMesh, "b/c.anim"));
+        assert_eq!(
+            (e.len(), &e[0].kind, e[1].path.as_str()),
+            (2, &Kind::SkinnedMesh, "b/c.anim")
+        );
         assert!(problems(&e).is_empty());
 
-        let bad = format!("[{}, {}]", row("b", "../x.png", "Texture"), row("a", "a.png", "Mesh"));
+        let bad = format!(
+            "[{}, {}]",
+            row("b", "../x.png", "Texture"),
+            row("a", "a.png", "Mesh")
+        );
         assert_eq!(problems(&parse(&bad).unwrap()).len(), 3); // unsorted, '..' path, Mesh kind on .png
-        assert!(parse(r#"[(name: "a", path: "a", source: "s", kind: Mesh, note: "", extra: 1)]"#).is_err());
+        assert!(
+            parse(r#"[(name: "a", path: "a", source: "s", kind: Mesh, note: "", extra: 1)]"#)
+                .is_err()
+        );
     }
 }

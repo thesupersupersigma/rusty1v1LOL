@@ -138,26 +138,39 @@ fn quat_ok(q: Quat, what: impl Fn() -> String) -> Result<(), DataError> {
     for c in q.to_array() {
         ensure_finite(c, &what)?;
     }
-    ensure((q.length() - 1.0).abs() < 1e-3, || format!("{} is not a unit quaternion ({q})", what()))
+    ensure((q.length() - 1.0).abs() < 1e-3, || {
+        format!("{} is not a unit quaternion ({q})", what())
+    })
 }
 
 impl MapLayout {
     pub fn validate(&self) -> Result<(), DataError> {
         let t = "maps/practice.ron";
-        ensure(!self.scene.is_empty() && !self.mode.is_empty(), || format!("{t}: scene/mode empty"))?;
+        ensure(!self.scene.is_empty() && !self.mode.is_empty(), || {
+            format!("{t}: scene/mode empty")
+        })?;
 
         // Layers: unique, in range, matrix symmetric and closed over the table.
         let mut by_name = HashMap::new();
         let mut idx = HashSet::new();
         for l in &self.layers {
-            ensure(l.index < 32, || format!("{t}: layer {} index {} >= 32", l.name, l.index))?;
-            ensure(idx.insert(l.index), || format!("{t}: duplicate layer index {}", l.index))?;
-            ensure(by_name.insert(l.name.as_str(), l).is_none(), || format!("{t}: duplicate layer {}", l.name))?;
+            ensure(l.index < 32, || {
+                format!("{t}: layer {} index {} >= 32", l.name, l.index)
+            })?;
+            ensure(idx.insert(l.index), || {
+                format!("{t}: duplicate layer index {}", l.index)
+            })?;
+            ensure(by_name.insert(l.name.as_str(), l).is_none(), || {
+                format!("{t}: duplicate layer {}", l.name)
+            })?;
         }
         for l in &self.layers {
             for o in &l.collides_with {
                 let other = by_name.get(o.as_str()).ok_or_else(|| {
-                    DataError::Invalid(format!("{t}: layer {} collides_with unknown layer {o}", l.name))
+                    DataError::Invalid(format!(
+                        "{t}: layer {} collides_with unknown layer {o}",
+                        l.name
+                    ))
                 })?;
                 ensure(other.collides_with.contains(&l.name), || {
                     format!("{t}: collision matrix not symmetric ({} -> {o})", l.name)
@@ -165,19 +178,29 @@ impl MapLayout {
             }
         }
 
-        let boxes = std::iter::once(&self.ground.collider).chain(&self.non_buildable).chain(&self.colliders);
+        let boxes = std::iter::once(&self.ground.collider)
+            .chain(&self.non_buildable)
+            .chain(&self.colliders);
         let mut paths = HashSet::new();
         for b in boxes {
             let w = || format!("{t}: collider {}", b.path);
             vec_ok(b.center, w)?;
             vec_ok(b.half_extents, w)?;
             quat_ok(b.rotation, w)?;
-            ensure(b.half_extents.min_element() >= 0.0, || format!("{}: negative half extent", w()))?;
-            ensure(by_name.contains_key(b.layer.as_str()), || format!("{}: layer {} not in layers", w(), b.layer))?;
-            ensure(paths.insert(b.path.as_str()), || format!("{}: duplicate path", w()))?;
+            ensure(b.half_extents.min_element() >= 0.0, || {
+                format!("{}: negative half extent", w())
+            })?;
+            ensure(by_name.contains_key(b.layer.as_str()), || {
+                format!("{}: layer {} not in layers", w(), b.layer)
+            })?;
+            ensure(paths.insert(b.path.as_str()), || {
+                format!("{}: duplicate path", w())
+            })?;
         }
         for b in &self.non_buildable {
-            ensure(b.layer == "NonBuildable", || format!("{t}: non_buildable {} on layer {}", b.path, b.layer))?;
+            ensure(b.layer == "NonBuildable", || {
+                format!("{t}: non_buildable {} on layer {}", b.path, b.layer)
+            })?;
         }
 
         let g = &self.ground;
@@ -187,7 +210,10 @@ impl MapLayout {
         ensure_finite(g.walkable_y, || format!("{t}: ground walkable_y"))?;
         let top = g.collider.center.y + g.collider.half_extents.y;
         ensure((g.walkable_y - top).abs() < 1e-3, || {
-            format!("{t}: ground walkable_y {} != collider top {top}", g.walkable_y)
+            format!(
+                "{t}: ground walkable_y {} != collider top {top}",
+                g.walkable_y
+            )
         })?;
         // Footprint test in the ground collider's frame.
         let on_ground = |p: Vec3| {
@@ -196,31 +222,57 @@ impl MapLayout {
         };
 
         let s = &self.spawns;
-        ensure(!s.single.is_empty(), || format!("{t}: no single spawn points"))?;
-        let team_points = s.teams.iter().flat_map(|tm| tm.points.iter().map(move |p| (tm.name.as_str(), p)));
-        let all = s.single.iter().map(|p| ("single", p)).chain(s.ffa.iter().map(|p| ("ffa", p))).chain(team_points);
+        ensure(!s.single.is_empty(), || {
+            format!("{t}: no single spawn points")
+        })?;
+        let team_points = s
+            .teams
+            .iter()
+            .flat_map(|tm| tm.points.iter().map(move |p| (tm.name.as_str(), p)));
+        let all = s
+            .single
+            .iter()
+            .map(|p| ("single", p))
+            .chain(s.ffa.iter().map(|p| ("ffa", p)))
+            .chain(team_points);
         let mut names = HashSet::new();
         for (set, p) in all {
             let w = || format!("{t}: spawn {set}/{}", p.name);
             vec_ok(p.position, w)?;
             quat_ok(p.rotation, w)?;
-            ensure(names.insert((set, p.name.as_str())), || format!("{}: duplicate name", w()))?;
+            ensure(names.insert((set, p.name.as_str())), || {
+                format!("{}: duplicate name", w())
+            })?;
             ensure(on_ground(p.position) && p.position.y > g.walkable_y, || {
                 format!("{}: {} is not above the ground", w(), p.position)
             })?;
         }
         let mut teams = HashSet::new();
         for tm in &s.teams {
-            ensure(!tm.points.is_empty(), || format!("{t}: team {} has no points", tm.name))?;
-            ensure(teams.insert(tm.name.as_str()), || format!("{t}: duplicate team {}", tm.name))?;
+            ensure(!tm.points.is_empty(), || {
+                format!("{t}: team {} has no points", tm.name)
+            })?;
+            ensure(teams.insert(tm.name.as_str()), || {
+                format!("{t}: duplicate team {}", tm.name)
+            })?;
         }
 
         let mut src = HashSet::new();
         for d in &self.dummies {
             vec_ok(d.position, || format!("{t}: dummy {}", d.source))?;
-            ensure(src.insert(d.source.as_str()), || format!("{t}: duplicate dummy {}", d.source))?;
-            ensure(on_ground(d.position), || format!("{t}: dummy {} at {} is off the ground", d.source, d.position))?;
-            ensure(d.respawn_delay.is_none_or(|s| s.is_finite() && s >= 0.0), || format!("{t}: dummy {} respawn_delay", d.source))?;
+            ensure(src.insert(d.source.as_str()), || {
+                format!("{t}: duplicate dummy {}", d.source)
+            })?;
+            ensure(on_ground(d.position), || {
+                format!(
+                    "{t}: dummy {} at {} is off the ground",
+                    d.source, d.position
+                )
+            })?;
+            ensure(
+                d.respawn_delay.is_none_or(|s| s.is_finite() && s >= 0.0),
+                || format!("{t}: dummy {} respawn_delay", d.source),
+            )?;
         }
         Ok(())
     }

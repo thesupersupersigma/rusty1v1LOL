@@ -21,14 +21,23 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
     let input = input_file(re)?;
     input.validate()?;
     Ok(vec![
-        Output { rel: files::PLAYER, text: ron(&player)? },
-        Output { rel: files::INPUT_ACTIONS, text: ron(&input)? },
+        Output {
+            rel: files::PLAYER,
+            text: ron(&player)?,
+        },
+        Output {
+            rel: files::INPUT_ACTIONS,
+            text: ron(&input)?,
+        },
     ])
 }
 
 /// The one row with this (component, field).
 fn row<'a>(t: &'a Table, comp: &str, field: &str) -> Res<&'a Row> {
-    let mut it = t.rows.iter().filter(|r| r.str("component").ok() == Some(comp) && r.str("field").ok() == Some(field));
+    let mut it = t
+        .rows
+        .iter()
+        .filter(|r| r.str("component").ok() == Some(comp) && r.str("field").ok() == Some(field));
     match (it.next(), it.next()) {
         (Some(r), None) => Ok(r),
         (None, _) => Err(format!("{}: no row {comp},{field}", t.path.display()).into()),
@@ -47,7 +56,12 @@ fn code(t: &Table, comp: &str, field: &str, needle: &str, v: f32) -> Res<f32> {
     if s.contains(needle) {
         Ok(v)
     } else {
-        Err(format!("{}:{}: {comp},{field} = {s:?} no longer contains {needle:?}", t.path.display(), r.line).into())
+        Err(format!(
+            "{}:{}: {comp},{field} = {s:?} no longer contains {needle:?}",
+            t.path.display(),
+            r.line
+        )
+        .into())
     }
 }
 
@@ -83,19 +97,41 @@ fn player_file(re: &Path) -> Res<PlayerFile> {
     let la = "LookAccelerationSettings(New; used by Instance)";
     let aa = "LegacyMagneticAimAssist";
     let curves = curves(re)?;
-    let curve = |k: &str| curves.get(k).map(|c| c.0.clone()).ok_or_else(|| format!("curves.json: no curve {k}"));
+    let curve = |k: &str| {
+        curves
+            .get(k)
+            .map(|c| c.0.clone())
+            .ok_or_else(|| format!("curves.json: no curve {k}"))
+    };
 
     let gravity = nums(row(t, "Physics/Time", "gravity")?.str("value")?)?;
-    let &[0.0, gravity_y, 0.0] = &gravity[..] else { return Err(format!("gravity {gravity:?} is not (0, y, 0)").into()) };
-    let keep = nums(row(t, "vThirdPersonMotor.ApplyKnockback [code]", "velocity damping before impulse (grounded/air)")?.str("value")?)?;
-    let [ground_velocity_keep, air_velocity_keep] = keep[..] else { return Err(format!("knockback damping {keep:?}").into()) };
-    let look = curves.get("LookAccelerationSettings._animationCurve").ok_or("curves.json: no look acceleration curve")?;
+    let &[0.0, gravity_y, 0.0] = &gravity[..] else {
+        return Err(format!("gravity {gravity:?} is not (0, y, 0)").into());
+    };
+    let keep = nums(
+        row(
+            t,
+            "vThirdPersonMotor.ApplyKnockback [code]",
+            "velocity damping before impulse (grounded/air)",
+        )?
+        .str("value")?,
+    )?;
+    let [ground_velocity_keep, air_velocity_keep] = keep[..] else {
+        return Err(format!("knockback damping {keep:?}").into());
+    };
+    let look = curves
+        .get("LookAccelerationSettings._animationCurve")
+        .ok_or("curves.json: no look acceleration curve")?;
 
     let anim = "vThirdPersonAnimator.OnAnimatorMove [code]";
     let tiers = "speed tier thresholds";
     Ok(PlayerFile {
         time: TimeParams {
-            fixed_delta_time: f(t, "Physics/Time", "Fixed Timestep (s) => FixedUpdate = 20 Hz")?,
+            fixed_delta_time: f(
+                t,
+                "Physics/Time",
+                "Fixed Timestep (s) => FixedUpdate = 20 Hz",
+            )?,
             maximum_delta_time: f(t, "Physics/Time", "Maximum Allowed Timestep")?,
             gravity_y,
         },
@@ -117,19 +153,37 @@ fn player_file(re: &Path) -> Res<PlayerFile> {
             crouch_tier_factor: code(t, anim, tiers, "crouch?0.5", 0.5)?,
             walk_tier_max: code(t, anim, tiers, "num<=0.5 walk", 0.5)?,
             run_tier_max: code(t, anim, tiers, "<=1 run", 1.0)?,
-            ground_velocity_lerp_rate: code(t, "vThirdPersonMotor.ControlSpeed [code]", "ground velocity lerp (strafe)", "20*dt", 20.0)?,
+            ground_velocity_lerp_rate: code(
+                t,
+                "vThirdPersonMotor.ControlSpeed [code]",
+                "ground velocity lerp (strafe)",
+                "20*dt",
+                20.0,
+            )?,
             jump_height: f(t, vtc, "jumpHeight")?,
             jump_timer: f(t, vtc, "jumpTimer")?,
             jump_air_control: row(t, vtc, "jumpAirControl")?.bool("value")?,
             jump_forward: f(t, vtc, "jumpForward")?,
             air_control_power: f(t, vtc, "airControlPower")?,
-            air_control_input_clamp: code(t, "vThirdPersonMotor.AirControl [code]", "air steering (FixedUpdate)", "=1.5", 1.5)?,
+            air_control_input_clamp: code(
+                t,
+                "vThirdPersonMotor.AirControl [code]",
+                "air steering (FixedUpdate)",
+                "=1.5",
+                1.5,
+            )?,
             custom_jump_air_control_power_timeout: f(t, vtc, "_customJumpAirControlPowerTimeout")?,
             bounce_height: f(t, vtc, "BounceHeight")?,
             bounce_timer: f(t, vtc, "BounceTimer")?,
             enable_extra_gravity: row(t, vtc, "EnableExtraGravity")?.bool("value")?,
             extra_gravity: f(t, vtc, "extraGravity")?,
-            extra_gravity_near_ground_mult: code(t, "vThirdPersonMotor.CheckGround [code]", "extra gravity while airborne", "x2 in the near-ground band", 2.0)?,
+            extra_gravity_near_ground_mult: code(
+                t,
+                "vThirdPersonMotor.CheckGround [code]",
+                "extra gravity while airborne",
+                "x2 in the near-ground band",
+                2.0,
+            )?,
             fall_stop_distance: f(t, vtc, "_fallStopDistance")?,
             ground_min_distance: f(t, vtc, "groundMinDistance")?,
             ground_max_distance: f(t, vtc, "groundMaxDistance")?,
@@ -150,7 +204,11 @@ fn player_file(re: &Path) -> Res<PlayerFile> {
             multiplier: f(t, vtc, "KnockbackMultiplier")?,
             ground_velocity_keep,
             air_velocity_keep,
-            loss_of_control_mult: f(t, "vThirdPersonMotor [code]", "KNOCKBACK_LOSS_OF_CONTROL_MULT")?,
+            loss_of_control_mult: f(
+                t,
+                "vThirdPersonMotor [code]",
+                "KNOCKBACK_LOSS_OF_CONTROL_MULT",
+            )?,
         },
         health: HealthParams {
             max_health: row(t, ph, "_maxHealth")?.i32("value")?,
@@ -159,13 +217,25 @@ fn player_file(re: &Path) -> Res<PlayerFile> {
             regen_interval: f(t, ph, "_regenIntervalInSeconds")?,
             downed_immunity_duration: f(t, ph, "_downedImmunityDuration")?,
             downed_bleed_per_second: row(t, ph, "_downedBleedPerSecond")?.i32("value")?,
-            downed_bleed_interval: code(t, "PlayerHealth.HealthBleed [code]", "downed bleed", "every 1 s", 1.0)?,
+            downed_bleed_interval: code(
+                t,
+                "PlayerHealth.HealthBleed [code]",
+                "downed bleed",
+                "every 1 s",
+                1.0,
+            )?,
             revive_health_percent: row(t, ph, "_reviveHealthPercent")?.i32("value")?,
             time_to_revive: f(t, "PlayerRevive", "_timeToRevive")?,
             revive_radius: f(t, "SphereCollider(PolyPlayer/ReviveCollider)", "m_Radius")?,
             revive_center: vec3(t, "SphereCollider(PolyPlayer/ReviveCollider)", "m_Center")?,
             min_respawn_time: f(t, "PlayersManager [code]", "_minimumRespawnTime")?,
-            hit_attribution_window: code(t, "PlayerHealth [code]", "PlayerHitTimeRange (last-hit attribution window)", "5 s", 5.0)?,
+            hit_attribution_window: code(
+                t,
+                "PlayerHealth [code]",
+                "PlayerHitTimeRange (last-hit attribution window)",
+                "5 s",
+                5.0,
+            )?,
         },
         fall_damage: FallDamageParams {
             damage_distance: f(t, ph, "_fallDamageDistance")?,
@@ -174,24 +244,44 @@ fn player_file(re: &Path) -> Res<PlayerFile> {
         },
         look_acceleration: LookAccelerationParams {
             use_legacy: row(t, la, "_useLegacyLookAcceleration")?.bool("value")?,
-            delta_factor: look.1.ok_or("curves.json: look acceleration has no deltaFactor")?,
-            acceleration_factor: look.2.ok_or("curves.json: look acceleration has no accelerationFactor")?,
+            delta_factor: look
+                .1
+                .ok_or("curves.json: look acceleration has no deltaFactor")?,
+            acceleration_factor: look
+                .2
+                .ok_or("curves.json: look acceleration has no accelerationFactor")?,
             curve: look.0.clone(),
         },
         aim_assist: AimAssistParams {
-            direction_assistance_curve: curve("LegacyMagneticAimAssist._aimDirectionAssistanceCurve")?,
+            direction_assistance_curve: curve(
+                "LegacyMagneticAimAssist._aimDirectionAssistanceCurve",
+            )?,
             reticule_friction_lower_bound: f(t, aa, "_reticuleFrictionLowerBound")?,
             reticule_friction_upper_bound: f(t, aa, "_reticuleFrictionUpperBound")?,
-            optimal_target_direction_derivative_upper_bound: f(t, aa, "_optimalTargetDirectionDerivativeUpperBound")?,
+            optimal_target_direction_derivative_upper_bound: f(
+                t,
+                aa,
+                "_optimalTargetDirectionDerivativeUpperBound",
+            )?,
             assisting_displacement_multiplier_web: f(t, aa, "_assistingDisplacementMultiplierWeb")?,
-            assisting_displacement_multiplier_mobile: f(t, aa, "_assistingDisplacementMultiplierMobile")?,
+            assisting_displacement_multiplier_mobile: f(
+                t,
+                aa,
+                "_assistingDisplacementMultiplierMobile",
+            )?,
         },
         aim: {
             let body = capsule(t, "CapsuleCollider(PolyPlayer)")?;
             let head = "CapsuleCollider(Spine_01/Spine_02/Spine_03/Neck/Head/HeadCollider)";
             AimParams {
                 camera_height: f(t, "vThirdPersonCamera", "_initHeight")?,
-                crouch_camera_drop: code(t, "vThirdPersonController.Crouch [code]", "camera height crouch offset", "Height - 0.5", 0.5)?,
+                crouch_camera_drop: code(
+                    t,
+                    "vThirdPersonController.Crouch [code]",
+                    "camera height crouch offset",
+                    "Height - 0.5",
+                    0.5,
+                )?,
                 head_radius: f(t, head, "m_Radius")? * 0.01, // (inferred) centimetre bone units
                 head_center_y: body.center.y + body.height / 2.0, // (inferred) top of the root capsule
             }
@@ -242,11 +332,15 @@ type Curves = HashMap<String, (Curve, Option<f32>, Option<f32>)>;
 fn curves(re: &Path) -> Res<Curves> {
     let path = re.join("player/curves.json");
     let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let json: HashMap<String, JsonCurve> = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    let json: HashMap<String, JsonCurve> =
+        serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
     let export = re.join("../ripped/unity/AssetRipper_export_20261111_234728/ExportedProject");
     let mut out = HashMap::new();
     for (name, c) in json {
-        let field = name.split_once('.').ok_or_else(|| format!("curves.json: name {name:?} is not Class.field"))?.1;
+        let field = name
+            .split_once('.')
+            .ok_or_else(|| format!("curves.json: name {name:?} is not Class.field"))?
+            .1;
         let (pre, post) = wrap_modes(&export.join(&c.source), field)?;
         let keys = c
             .keys
@@ -262,7 +356,18 @@ fn curves(re: &Path) -> Res<Curves> {
                 tangent_mode: k.tangent_mode,
             })
             .collect();
-        out.insert(name, (Curve { keys, pre_wrap: pre, post_wrap: post }, c.delta_factor, c.acceleration_factor));
+        out.insert(
+            name,
+            (
+                Curve {
+                    keys,
+                    pre_wrap: pre,
+                    post_wrap: post,
+                },
+                c.delta_factor,
+                c.acceleration_factor,
+            ),
+        );
     }
     Ok(out)
 }
@@ -271,9 +376,19 @@ fn curves(re: &Path) -> Res<Curves> {
 fn wrap_modes(yaml: &Path, field: &str) -> Res<(WrapMode, WrapMode)> {
     let text = std::fs::read_to_string(yaml).map_err(|e| format!("{}: {e}", yaml.display()))?;
     let head = format!("{field}:");
-    let starts: Vec<usize> = text.lines().enumerate().filter(|(_, l)| l.trim() == head).map(|(i, _)| i).collect();
+    let starts: Vec<usize> = text
+        .lines()
+        .enumerate()
+        .filter(|(_, l)| l.trim() == head)
+        .map(|(i, _)| i)
+        .collect();
     let [start] = starts[..] else {
-        return Err(format!("{}: expected one {head:?}, found {}", yaml.display(), starts.len()).into());
+        return Err(format!(
+            "{}: expected one {head:?}, found {}",
+            yaml.display(),
+            starts.len()
+        )
+        .into());
     };
     let get = |key: &str| -> Res<WrapMode> {
         let l = text
@@ -281,7 +396,9 @@ fn wrap_modes(yaml: &Path, field: &str) -> Res<(WrapMode, WrapMode)> {
             .skip(start)
             .find_map(|l| l.trim().strip_prefix(key))
             .ok_or_else(|| format!("{}: no {key} after {head}", yaml.display()))?;
-        Ok(WrapMode::from(l.trim().parse::<i32>().map_err(|e| format!("{}: {key} {l:?}: {e}", yaml.display()))?))
+        Ok(WrapMode::from(l.trim().parse::<i32>().map_err(|e| {
+            format!("{}: {key} {l:?}: {e}", yaml.display())
+        })?))
     };
     Ok((get("m_PreInfinity:")?, get("m_PostInfinity:")?))
 }
@@ -289,14 +406,24 @@ fn wrap_modes(yaml: &Path, field: &str) -> Res<(WrapMode, WrapMode)> {
 fn input_file(re: &Path) -> Res<InputActionsFile> {
     let t = read_csv(&re.join("player/rewired_actions.csv"))?;
     let list = |r: &Row, col: &str| -> Res<Vec<String>> {
-        Ok(r.str(col)?.split(" | ").map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned).collect())
+        Ok(r.str(col)?
+            .split(" | ")
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+            .collect())
     };
     let mut actions = Vec::new();
     for r in &t.rows {
         let name = r.str("name")?.to_owned();
         // RewiredConsts_field duplicates `name` in every row; refuse to drop it if that ever changes.
         if r.str("RewiredConsts_field")? != name {
-            return Err(format!("{}:{}: RewiredConsts_field differs from name", t.path.display(), r.line).into());
+            return Err(format!(
+                "{}:{}: RewiredConsts_field differs from name",
+                t.path.display(),
+                r.line
+            )
+            .into());
         }
         let kind = match r.str("type")? {
             "Button" => ActionKind::Button,
