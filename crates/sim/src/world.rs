@@ -220,7 +220,19 @@ impl World {
     }
 
     fn act(&mut self, id: EntityId, input: &PlayerInput, events: &mut Vec<SimEvent>) {
-        let solids = self.solids();
+        // Only boxes within reach of this tick's motion matter to the controller: 3 m covers the
+        // capsule (1.43 m) and the ground probe (0.5 m) with margin.
+        let a = &self.avatars[id as usize];
+        let reach = 3.0 + a.vel.length() * self.cfg.dt;
+        let (lo, hi) = (a.pos - reach, a.pos + reach);
+        let solids: Vec<Obb> = self
+            .solids()
+            .into_iter()
+            .filter(|b| {
+                let (blo, bhi) = b.aabb();
+                lo.cmple(bhi).all() && hi.cmpge(blo).all()
+            })
+            .collect();
         let (cfg, a) = (&self.cfg, &mut self.avatars[id as usize]);
         a.yaw = input.yaw;
         a.pitch = input.pitch;
