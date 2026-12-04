@@ -83,6 +83,16 @@ pub struct World {
     pub next_piece: PieceId,
 }
 
+/// Where a placement would go right now ([`World::placement`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Placement {
+    /// Grid slot (piece pivot) and yaw the new piece would get.
+    pub pos: Vec3,
+    pub yaw_deg: f32,
+    /// Why the sim would refuse it, if it would.
+    pub reject: Option<BuildReject>,
+}
+
 /// One accumulated hit of a shot on one target (pellets combined, first pellet's distance and
 /// point kept, `CombatHelper.CombineHits`).
 #[derive(Debug, Clone, Copy)]
@@ -284,22 +294,15 @@ impl World {
         }
     }
 
-    /// Placement (`BuildingManager.StartPlaceBuilding` + `IsOk`, `building.md` §4), validated here
-    /// because the sim is the authority: mode, materials, range (and walls not behind the player),
-    /// free slot, no-build volumes, ground or neighbour support. One piece per tick at most; the
-    /// `timeBetweenBuilds` (0.01 s, (inferred) serialized value) is shorter than a tick.
-    fn place(&mut self, id: EntityId, kind: BuildingType, events: &mut Vec<SimEvent>) {
-        let (cfg, a) = (&self.cfg, &self.avatars[id as usize]);
+    /// Where a `kind` piece placed by `id` right now would go, and whether it would be refused
+    /// (`BuildingManager.StartPlaceBuilding` + `IsOk`, `building.md` §4), validated here because the
+    /// sim is the authority: mode, materials, range (and walls not behind the player), free slot,
+    /// no-build volumes, ground or neighbour support. Changes nothing; clients draw their preview
+    /// from it. `None` for an unknown player or piece type.
+    pub fn placement(&self, id: EntityId, kind: BuildingType) -> Option<Placement> {
+        let (cfg, a) = (&self.cfg, self.avatar(id)?);
         let c = &cfg.building.constants;
-        let Some(def) = cfg.piece(kind) else { return };
-        let reject = |reason| SimEvent::BuildRejected { player: id, kind, reason };
-        if cfg.mode.builds_disabled {
-            return events.push(reject(BuildReject::Disabled));
-        }
-        let unlimited = cfg.mode.is_building_ammo_unlimited;
-        if !unlimited && a.materials < def.cost {
-            return events.push(reject(BuildReject::NoMaterials));
-        }
+        let def = cfg.piece(kind)?;
         let (fwd, _) = a.basis();
         let (d, yaw) = bld::facing(fwd);
         let yaw = if kind == BuildingType::Ramp { (yaw - 90.0 * a.ramp_turns as f32).rem_euclid(360.0) + 0.0 } else { yaw };
@@ -315,24 +318,46 @@ impl World {
             Some(p) => p,
             None => bld::snap(c, def, bld::fallback_point(c, kind, a.pos, d), d),
         };
-        if !in_range(pos) {
-            return events.push(reject(BuildReject::OutOfRange));
+        let non_buildable = || {
+            let mut nb = cfg.map.non_buildable.iter().map(|b| Obb::new(b.center, b.half_extents, b.rotation));
+            nb.any(|b| b.sphere_contact(pos, c.non_buildable_overlap_radius).is_some())
+        };
+        let supported = || {
+            let bounds = bld::bounds(c, def, kind, pos, yaw);
+            self.on_ground(pos) || self.pieces.values().any(|p| self.piece_touches(p, bounds))
+        };
+        let reject = if cfg.mode.builds_disabled {
+            Some(BuildReject::Disabled)
+        } else if !cfg.mode.is_building_ammo_unlimited && a.materials < def.cost {
+            Some(BuildReject::NoMaterials)
+        } else if !in_range(pos) {
+            Some(BuildReject::OutOfRange)
+        } else if self.pieces.values().any(|p| bld::conflicts(c, (kind, pos), (p.kind, p.pos))) {
+            Some(BuildReject::Occupied)
+        } else if non_buildable() {
+            Some(BuildReject::NonBuildable)
+        } else if !supported() {
+            Some(BuildReject::Unsupported)
+        } else {
+            None
+        };
+        Some(Placement { pos, yaw_deg: yaw, reject })
+    }
+
+    /// Places a piece where [`World::placement`] says. One piece per tick at most; the
+    /// `timeBetweenBuilds` (0.01 s, (inferred) serialized value) is shorter than a tick.
+    fn place(&mut self, id: EntityId, kind: BuildingType, events: &mut Vec<SimEvent>) {
+        let Some(Placement { pos, yaw_deg: yaw, reject }) = self.placement(id, kind) else { return };
+        if let Some(reason) = reject {
+            return events.push(SimEvent::BuildRejected { player: id, kind, reason });
         }
-        if self.pieces.values().any(|p| bld::conflicts(c, (kind, pos), (p.kind, p.pos))) {
-            return events.push(reject(BuildReject::Occupied));
-        }
-        let nb = cfg.map.non_buildable.iter().map(|b| Obb::new(b.center, b.half_extents, b.rotation));
-        if nb.into_iter().any(|b| b.sphere_contact(pos, c.non_buildable_overlap_radius).is_some()) {
-            return events.push(reject(BuildReject::NonBuildable));
-        }
-        let bounds = bld::bounds(c, def, kind, pos, yaw);
-        if !self.on_ground(pos) && !self.pieces.values().any(|p| self.piece_touches(p, bounds)) {
-            return events.push(reject(BuildReject::Unsupported));
-        }
+        let c = &self.cfg.building.constants;
+        let Some(def) = self.cfg.piece(kind) else { return };
         let pid = self.next_piece;
-        self.next_piece += 1;
         let max_health = ((def.health_default as f32 * c.hp_multiplier).round() as i32).max(1);
         let health = ((max_health as f32 * c.initial_health_fraction).round() as i32).max(1);
+        let (cost, cooldown, mask) = (def.cost, c.time_between_builds(), bld::full_mask(def));
+        self.next_piece += 1;
         let piece = Piece {
             id: pid,
             kind,
@@ -341,17 +366,17 @@ impl World {
             creator: id,
             health,
             max_health,
-            mask: bld::full_mask(def),
+            mask,
             option: 0,
             created: self.tick,
             collapse_ticks: None,
         };
         self.pieces.insert(pid, piece);
         let a = &mut self.avatars[id as usize];
-        if !unlimited {
-            a.materials -= def.cost;
+        if !self.cfg.mode.is_building_ammo_unlimited {
+            a.materials -= cost;
         }
-        a.build_cooldown = c.time_between_builds();
+        a.build_cooldown = cooldown;
         events.push(SimEvent::PieceBuilt { piece: pid, kind, pos, yaw_deg: yaw, creator: id });
     }
 
@@ -368,28 +393,47 @@ impl World {
         bld::touching(bld::bounds(c, def, p.kind, p.pos, p.yaw_deg), bounds, 0.05, c.size_x / 4.0)
     }
 
-    /// Edit confirm (`BuildingShapeChangedRemote`, `building.md` §6): the piece under the crosshair
-    /// within the edit range, built by this player, and a mask from its edit table.
-    fn edit(&mut self, id: EntityId, mask: u32, events: &mut Vec<SimEvent>) {
-        let (cfg, a) = (&self.cfg, &self.avatars[id as usize]);
-        let c = &cfg.building.constants;
-        let (eye, look) = (a.eye(cfg), a.look_dir());
+    /// Is `pid` close enough for `id` to edit (`IsCloseToBuilding`, from the player's centre)?
+    pub fn in_edit_range(&self, id: EntityId, pid: PieceId) -> bool {
+        let cfg = &self.cfg;
+        let (Some(a), Some(p)) = (self.avatar(id), self.pieces.get(&pid)) else { return false };
         let centre = a.pos + cfg.player.body.capsule.center * cfg.player.body.root_scale;
+        cfg.piece(p.kind).is_some_and(|def| centre.distance(p.pos) <= def.edit_max_dist_factor * cfg.building.constants.size_xy)
+    }
+
+    /// The piece an edit confirmed by `id` right now would change: the one under the crosshair,
+    /// within the edit range and built by this player.
+    pub fn edit_target(&self, id: EntityId) -> Result<PieceId, EditReject> {
+        let cfg = &self.cfg;
+        let c = &cfg.building.constants;
+        let a = self.avatar(id).ok_or(EditReject::NoTarget)?;
+        let (eye, look) = (a.eye(cfg), a.look_dir());
         let hit = self
             .pieces
             .values()
+            .filter(|p| self.in_edit_range(id, p.id))
             .filter_map(|p| {
                 let def = cfg.piece(p.kind)?;
                 let t = bld::colliders(c, def, p).iter().filter_map(|b| b.ray(eye, look, c.ray_cast_max_distance)).fold(f32::INFINITY, f32::min);
-                (t.is_finite() && centre.distance(p.pos) <= def.edit_max_dist_factor * c.size_xy).then_some((t, p.id))
+                t.is_finite().then_some((t, p.id))
             })
             .min_by(|x, y| x.0.total_cmp(&y.0));
-        let Some((_, pid)) = hit else { return events.push(SimEvent::EditRejected { player: id, reason: EditReject::NoTarget }) };
-        let p = &self.pieces[&pid];
-        if p.creator != id {
-            return events.push(SimEvent::EditRejected { player: id, reason: EditReject::NotOwner });
+        let (_, pid) = hit.ok_or(EditReject::NoTarget)?;
+        if self.pieces[&pid].creator != id {
+            return Err(EditReject::NotOwner);
         }
-        let Some(pat) = cfg.piece(p.kind).and_then(|d| d.edit_patterns.iter().find(|e| e.mask == mask)) else {
+        Ok(pid)
+    }
+
+    /// Edit confirm (`BuildingShapeChangedRemote`, `building.md` §6): the [`World::edit_target`]
+    /// and a mask from its edit table.
+    fn edit(&mut self, id: EntityId, mask: u32, events: &mut Vec<SimEvent>) {
+        let pid = match self.edit_target(id) {
+            Ok(pid) => pid,
+            Err(reason) => return events.push(SimEvent::EditRejected { player: id, reason }),
+        };
+        let p = &self.pieces[&pid];
+        let Some(pat) = self.cfg.piece(p.kind).and_then(|d| d.edit_patterns.iter().find(|e| e.mask == mask)) else {
             return events.push(SimEvent::EditRejected { player: id, reason: EditReject::InvalidMask });
         };
         let option = pat.option;
@@ -594,6 +638,14 @@ impl World {
             };
             events.push(hit_event(id, slot, &h, damage));
         }
+    }
+
+    /// Where a shot of `id` without spread would end: the first thing on the look ray from the
+    /// eye, or the point at `range`. Clients put their crosshair on it.
+    pub fn aim_point(&self, id: EntityId, range: f32) -> Option<Vec3> {
+        let a = self.avatar(id)?;
+        let (eye, look) = (a.eye(&self.cfg), a.look_dir());
+        Some(eye + look * self.cast(id, eye, look, range).map_or(range, |h| h.1))
     }
 
     /// Nearest thing a ray hits: (target, distance, headshot). The shooter's own hitboxes are
