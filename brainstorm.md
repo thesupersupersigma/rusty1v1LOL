@@ -25,7 +25,7 @@ weapons, building and edit mode already in. Linux is smoke-tested headless; the 
 Windows builds (1.20) wait for Super's play test. Next task: **04.1**, GitHub Actions
 release builds.
 
-### Phase 1: first playable — Practice, offline (Tasks 01–07)
+### Phase 1: first playable — Practice, offline (Tasks 01–06)
 | Task | What you get | State |
 |---|---|---|
 | 01 | Map of the original game (`docs/map/`) | ✅ v0.1.0 |
@@ -34,17 +34,20 @@ release builds.
 | 03 | `rusty1v1-sim` core: movement, health/armor, fall damage, respawn, hitscan, building lattice; `simcli` | ✅ v0.3.0 |
 | 04 | Bevy client shell: Practice arena, controller, third-person camera, input, capsule player | ✅ v0.4.0 |
 | 04.1 | GitHub Actions release builds for every platform (patch release v0.4.1) | |
-| 05 | Weapons in the client: hitscan, falloff, headshots, ammo/reload, pickaxe, dummies | |
-| 06 | Building and edit mode in the client | |
-| 07 | Animation, models, HUD, audio | |
+| 05 | **Feel pass:** camera collision, shots from the camera, doors + real edit/roof/ramp collision, aim zoom, recoil, map bounds (1.21) | |
+| 06 | **Real character:** headless Unity bake → GLB with skeleton + clips; real character model and animations in the client (1.17) | |
+| ~~05~~ | Weapons in the client: hitscan, falloff, headshots, ammo/reload, pickaxe, dummies | → re-scoped 2026-12-04: Task 04 covered most of it; the rest is in the new 05 |
+| ~~06~~ | Building and edit mode in the client | → re-scoped 2026-12-04: Task 04 covered most of it; the rest is in the new 05 |
+| ~~07~~ | Animation, models, HUD, audio | → re-scoped 2026-12-04: character and animations are the new 06; Task 04 added a plain HUD and sounds |
 
-### Phase 2: online 1v1 (Tasks 08–09)
+### Phase 2: online 1v1 (Tasks 07+)
 | Task | What you get | State |
 |---|---|---|
-| 08 | Local server loopback + `rusty1v1-protocol` (online becomes a transport swap) | |
-| 09 | Dedicated server + rooms/matchmaking for 1v1 on tsss-server | |
+| 07+ | **Online:** local loopback + `rusty1v1-protocol`, then a dedicated server + rooms/matchmaking for 1v1 on tsss-server | |
+| ~~08~~ | Local server loopback + `rusty1v1-protocol` (online becomes a transport swap) | → re-scoped 2026-12-04: part of 07+ |
+| ~~09~~ | Dedicated server + rooms/matchmaking for 1v1 on tsss-server | → re-scoped 2026-12-04: part of 07+ |
 
-### Phase 3: everything else (Tasks 10+)
+### Phase 3: everything else (after online)
 Backend (profile/config stub, then Axum), more modes (Clash/BoxFight, zones and loot,
 bots, LOL Ball, Zombies), browser build. Order per `docs/map/README.md` §5.
 
@@ -211,6 +214,8 @@ sniper, the original client's default when no remote config arrives. Pickaxe + 9
 **Decision:** the 104 player clips are Unity humanoid muscle curves, not bone rotations.
 Plan: open the AssetRipper project in Unity 2022.3 and export baked GLB/FBX clips in
 Task 07; placeholders until then. Rejected: our own muscle→bone converter (see 3). Was in 2.
+- Update (2026-12-04): try the bake **headless on tsss-server** (Unity Editor for Linux in
+  batch mode, free Personal license) before needing the PC or Mac; moved earlier, to Task 06.
 
 ### 1.18 `r#None` in RON stays — 2026-11-12
 **Decision:** keep `r#None`, RON's spelling of enum variants named `None`. Cosmetic only.
@@ -234,6 +239,11 @@ Windows gets tested at the end. The Windows tool folders (`tools/AssetRipper_*`,
 - ARM (Linux arm64, macOS Apple Silicon, Windows arm64): via CI in Task 04.1.
 - The web build is never public: it ships the original game's assets.
 
+### 1.21 Match the original's feel where it differs today — 2026-12-04
+**Decision (answers to Task 04's open questions, Super agreed):** camera collision; shots
+fired from the camera like the original (changes one sim rule); real doors and real
+roof/ramp/edit collision. → Task 05. Today's differences: `docs/port/client.md`.
+
 ---
 
 ## 2. Under Consideration
@@ -246,6 +256,7 @@ Windows gets tested at the end. The Windows tool folders (`tools/AssetRipper_*`,
   recommendation `false`: pickaxe + shotgun + AR + sniper instead of pickaxe + 9mm + SCAR.)
 - **Browser build** → Decided 2026-12-04, moved to 1.20 (WebGL2, so the Chromebook can run it).
   (Was: wasm + WebGPU for the Chromebook; Bevy makes it possible; later.)
+- **Touch controls** for phones — not now (2026-12-04), maybe later.
 - **Hosting** — game server on tsss-server; friends over Tailscale (Cloudflare Tunnel
   doesn't suit raw UDP game traffic).
 - **Backend contract** — keep JustPlay's `v4720_*` form-encoded API shape or design a
@@ -303,4 +314,6 @@ Windows gets tested at the end. The Windows tool folders (`tools/AssetRipper_*`,
 - **2026-12-04**: Task 03 done (v0.3.0): authoritative, deterministic sim for Practice plus the
   `simcli` scenario runner; deliberate differences from Unity are in `docs/port/sim.md`.
   Task 04 (Bevy client) started, with Linux, Web (WebGL2) and Windows builds made on the
-  server (1.20) and CI for every platform moved to Task 04.1.
+  server (1.20) and CI for every platform moved to Task 04.1. Super answered Task 04's open
+  questions (feel pass 1.21, headless Unity bake 1.17, no touch controls for now) and the
+  roadmap was re-scoped: 05 feel pass, 06 real character, 07+ online.
