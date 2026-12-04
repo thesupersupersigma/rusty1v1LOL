@@ -23,6 +23,29 @@ pub struct PlayerFile {
     pub fall_damage: FallDamageParams,
     pub look_acceleration: LookAccelerationParams,
     pub aim_assist: AimAssistParams,
+    /// Where shots start and where they count as headshots (Task 03).
+    pub aim: AimParams,
+}
+
+/// Shot origin and hit volumes (`player.md` §4, §7, §8). Heights are local (multiply by
+/// `body.root_scale` for world metres), measured from the player's feet.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AimParams {
+    /// `vThirdPersonCamera._initHeight` (NormalMap scene): camera pivot above the feet; the sim
+    /// fires hitscan rays from here. csv `vThirdPersonCamera,_initHeight`. A world offset in the
+    /// original (not scaled by the root scale).
+    pub camera_height: f32,
+    /// Pivot drop while crouched: `vThirdPersonController.Crouch` `camera.Height - 0.5`
+    /// (csv `vThirdPersonController.Crouch [code]`).
+    pub crouch_camera_drop: f32,
+    /// Head hit sphere radius (local). `HeadCollider` `CapsuleCollider.m_Radius` (16) read in the
+    /// Head bone's centimetre units, x0.01. (inferred): the bone scale was not composed.
+    pub head_radius: f32,
+    /// Head hit sphere centre height (local): the top of the root `capsule` (centre.y + height/2),
+    /// so half the head sticks out above the body capsule. (inferred): the animated Head bone
+    /// position was not extracted; the root capsule (layer Player) is itself in the shot mask
+    /// (`WeaponsController._playersLayerMask`), so it serves as the body hitbox.
+    pub head_center_y: f32,
 }
 
 /// ProjectSettings (`player.md` §3.1).
@@ -402,6 +425,15 @@ impl PlayerFile {
 
         let l = &self.look_acceleration;
         non_neg("look_acceleration", false, &[("delta_factor", l.delta_factor), ("acceleration_factor", l.acceleration_factor)])?;
+
+        let am = &self.aim;
+        non_neg(
+            "aim",
+            true,
+            &[("camera_height", am.camera_height), ("head_radius", am.head_radius), ("head_center_y", am.head_center_y)],
+        )?;
+        non_neg("aim", false, &[("crouch_camera_drop", am.crouch_camera_drop)])?;
+        ensure(am.crouch_camera_drop < am.camera_height, || "player.aim: crouch_camera_drop >= camera_height".into())?;
 
         let a = &self.aim_assist;
         non_neg(

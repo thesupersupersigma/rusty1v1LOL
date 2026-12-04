@@ -29,7 +29,7 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
     let assets = re.join("../ripped/unity/AssetRipper_export_20261111_234728/ExportedProject/Assets");
     let db = read_text(&assets.join("Resources/WeaponStatsDatabase.asset"))?;
     let loadout = LoadoutRule {
-        loadouts_enabled: true, // (inferred), see LoadoutRule::loadouts_enabled
+        loadouts_enabled: false, // decided: brainstorm.md §1.16 (classic kit)
         loadout_melee_weapon: yaml_scalar(&db, "_loadoutMeleeWeapon")?,
         default_loadout: yaml_list(&db, "_defaultLoadout")?,
         default_kit: yaml_list(&db, "_startingWeapons")?,

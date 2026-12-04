@@ -70,21 +70,10 @@ fn practice() {
     assert_eq!(p.respawn_type, RespawnGameType::Unlimited);
     assert_eq!(f.min_respawn_time, 2.0);
     assert_eq!((p.respawn_delay as f32).max(f.min_respawn_time), 2.0);
-    // docs/map/README.md §4 / modes.md §8.1: `_usesLoadout`, default loadout 9mm + SCAR + loadout pickaxe
-    // (loadouts_enabled = true is (inferred))
+    // brainstorm.md §1.16 (decided 2026-11-12): loadouts_enabled = false, so Practice starts with the
+    // classic kit (docs/map/combat.md §3.2 starting weapons; fallback (inferred), modes.md §13.6)
     assert!(p.uses_loadout);
-    assert_eq!(
-        f.starting_weapons(p),
-        ["lol.1v1.weapons.melee.defaultpickaxe_loadout", "lol.1v1.weapons.9mmpistol", "lol.1v1.weapons.scar"]
-    );
-}
-
-#[test]
-fn loadout_off_falls_back_to_default_kit() {
-    let (_, mut f) = load();
-    // docs/map/combat.md starting weapons: classic kit when loadouts are off (fallback (inferred), modes.md §13.6)
-    f.loadout.loadouts_enabled = false;
-    let p = f.mode("Practice").unwrap();
+    assert!(!f.loadout.loadouts_enabled);
     assert_eq!(
         f.starting_weapons(p),
         [
@@ -93,6 +82,18 @@ fn loadout_off_falls_back_to_default_kit() {
             "lol.1v1.weapons.ar.default",
             "lol.1v1.weapons.sniper.default"
         ]
+    );
+}
+
+#[test]
+fn loadout_on_gives_9mm_and_scar() {
+    let (_, mut f) = load();
+    // docs/map/README.md §4 / modes.md §8.1: `_usesLoadout`, default loadout 9mm + SCAR + loadout pickaxe
+    f.loadout.loadouts_enabled = true;
+    let p = f.mode("Practice").unwrap();
+    assert_eq!(
+        f.starting_weapons(p),
+        ["lol.1v1.weapons.melee.defaultpickaxe_loadout", "lol.1v1.weapons.9mmpistol", "lol.1v1.weapons.scar"]
     );
     // docs/map/modes.md §1.2: GrandBattleRoyale has no loadout and starts with defaultpickaxe_br
     let g = f.mode("GrandBattleRoyale").unwrap();
