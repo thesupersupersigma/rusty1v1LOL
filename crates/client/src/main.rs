@@ -8,7 +8,11 @@ compile_error!("the `dev` feature (Bevy dynamic linking) is for native Linux onl
 mod boot;
 mod capture;
 mod cli;
+mod edit;
+mod fx;
+mod hud;
 mod input;
+mod pieces;
 mod scene;
 mod sim;
 
@@ -79,7 +83,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>) -> App {
         .insert_resource(boot::MatchSetup { mode: cli.mode, seed: cli.seed, script })
         .insert_resource(scene::Lockstep(lockstep))
         .insert_resource(capture::Capture::new(cli.screenshots, cli.exit_at))
-        .add_plugins((boot::BootPlugin, input::InputPlugin, scene::ScenePlugin, capture::CapturePlugin))
+        .add_plugins((boot::BootPlugin, input::InputPlugin, scene::ScenePlugin, pieces::PiecesPlugin, edit::EditPlugin, fx::FxPlugin, hud::HudPlugin, capture::CapturePlugin))
         .add_systems(FixedUpdate, tick.run_if(resource_exists::<sim::Sim>));
     if lockstep {
         app.insert_resource(TimeUpdateStrategy::FixedTimesteps(1));

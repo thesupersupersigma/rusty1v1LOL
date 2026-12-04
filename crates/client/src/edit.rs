@@ -1,0 +1,202 @@
+//! Edit mode: picking tiles on a piece and confirming the mask. This is only the UI; the sim says
+//! which piece is targeted, whether it is yours and in range, and whether the shape exists.
+use bevy::prelude::*;
+use rusty1v1_data::building::BuildPieceDef;
+use rusty1v1_sim::building as bld;
+use rusty1v1_sim::collide::Obb;
+use rusty1v1_sim::event::EditReject;
+use rusty1v1_sim::world::PieceId;
+
+use crate::boot::Library;
+use crate::fx::{play, Toast};
+use crate::input::{Action, Controls, Grab, Keymap, Look, BUILD_ORDER};
+use crate::scene::SceneSet;
+use crate::sim::Sim;
+
+pub struct Editing {
+    pub piece: PieceId,
+    pub mask: u32,
+    /// Tile under the crosshair.
+    pub hovered: Option<usize>,
+    /// While the mouse is held: whether the drag adds or removes tiles (set by the first one).
+    drag: Option<bool>,
+}
+
+#[derive(Resource, Default)]
+pub struct Editor(pub Option<Editing>);
+
+fn bit(def: &BuildPieceDef, slot: usize) -> u32 {
+    1 << (def.mask_slots.len() - 1 - slot)
+}
+
+/// `mask` with tile `slot` solid or removed (walls, floors, roofs: one bit per tile).
+fn set_tile(def: &BuildPieceDef, mask: u32, slot: usize, solid: bool) -> u32 {
+    if solid {
+        mask | bit(def, slot)
+    } else {
+        mask & !bit(def, slot)
+    }
+}
+
+/// The entry of the edit table after `mask`, wrapping. Ramps are edited by cycling it (shortcut:
+/// the original drags a path across arrow tiles; add that when ramp editing matters in play).
+fn next_pattern(def: &BuildPieceDef, mask: u32) -> u32 {
+    let after = def.edit_patterns.iter().map(|e| e.mask).find(|&m| m > mask);
+    after.or_else(|| def.edit_patterns.first().map(|e| e.mask)).unwrap_or(mask)
+}
+
+/// Nearest tile the ray enters.
+fn under_ray(tiles: &[Obb], eye: Vec3, dir: Vec3) -> Option<usize> {
+    let hits = tiles.iter().enumerate().filter_map(|(i, t)| Some((i, t.ray(eye, dir, 100.0)?)));
+    hits.min_by(|a, b| a.1.total_cmp(&b.1)).map(|h| h.0)
+}
+
+fn refusal(r: EditReject) -> &'static str {
+    match r {
+        EditReject::NoTarget => "Nothing to edit: look at your piece from close up",
+        EditReject::NotOwner => "That is not your piece",
+        EditReject::InvalidMask => "That shape does not exist",
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn edit_mode(
+    mut commands: Commands,
+    keys: Res<ButtonInput<KeyCode>>,
+    mouse: Res<ButtonInput<MouseButton>>,
+    keymap: Res<Keymap>,
+    grab: Res<Grab>,
+    look: Res<Look>,
+    lib: Res<Library>,
+    sim: Res<Sim>,
+    mut editor: ResMut<Editor>,
+    mut controls: ResMut<Controls>,
+    mut toast: ResMut<Toast>,
+) {
+    if sim.scripted() {
+        return;
+    }
+    let pressed = |a: Action| grab.captured && keymap.just_pressed(a, &keys, &mouse);
+    let Some(me) = sim.world.avatar(sim.me) else { return };
+    let Some(mut edit) = editor.0.take() else {
+        controls.editing = false;
+        if pressed(Action::Edit) && me.alive {
+            match sim.world.edit_target(sim.me) {
+                Ok(piece) => {
+                    editor.0 = Some(Editing { piece, mask: sim.world.pieces[&piece].mask, hovered: None, drag: None });
+                    controls.editing = true;
+                    play(&mut commands, &lib, "audio/edit_start");
+                }
+                Err(r) => toast.show(refusal(r)),
+            }
+        }
+        return;
+    };
+
+    let cancelled = BUILD_ORDER.iter().any(|&k| pressed(Action::Build(k))) || (0..6).any(|i| pressed(Action::Slot(i)));
+    // `in_edit_range` is also false once the piece is gone.
+    if cancelled || !me.alive || !sim.world.in_edit_range(sim.me, edit.piece) {
+        controls.editing = false;
+        toast.show("Edit cancelled");
+        return;
+    }
+    let cfg = &sim.world.cfg;
+    let piece = &sim.world.pieces[&edit.piece];
+    let Some(def) = cfg.piece(piece.kind) else { return };
+    let tiles = bld::tiles(&cfg.building.constants, def, piece);
+    edit.hovered = under_ray(&tiles, me.eye(cfg), look.rotation() * Vec3::NEG_Z);
+    let before = edit.mask;
+    if pressed(Action::ResetEdit) {
+        edit.mask = bld::full_mask(def);
+    }
+    if pressed(Action::Place) {
+        if tiles.is_empty() {
+            edit.mask = next_pattern(def, edit.mask);
+        } else {
+            edit.drag = edit.hovered.map(|h| edit.mask & bit(def, h) == 0);
+        }
+    }
+    if !(grab.captured && keymap.pressed(Action::Place, &keys, &mouse)) {
+        edit.drag = None;
+    }
+    if let (Some(solid), Some(h)) = (edit.drag, edit.hovered) {
+        edit.mask = set_tile(def, edit.mask, h, solid);
+    }
+    if edit.mask != before {
+        play(&mut commands, &lib, "audio/edit_tile");
+    }
+    if pressed(Action::Edit) {
+        // The sim applies an edit to whatever is under the crosshair, so confirm only on this piece.
+        if sim.world.edit_target(sim.me) == Ok(edit.piece) {
+            if edit.mask != piece.mask {
+                controls.edit = Some(edit.mask);
+            }
+            controls.editing = false;
+            return;
+        }
+        toast.show("Look at a solid part of the piece to confirm");
+    }
+    editor.0 = Some(edit);
+}
+
+pub struct EditPlugin;
+
+impl Plugin for EditPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Editor>().add_systems(Update, edit_mode.in_set(SceneSet::Frame));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tiles_toggle_into_the_sims_masks() {
+        let data = crate::sim::tests::data();
+        let wall = &data.building.pieces[0];
+        let full = bld::full_mask(wall);
+        // removing the middle and bottom middle tiles is the centre door
+        let door = set_tile(wall, set_tile(wall, full, 4, false), 7, false);
+        assert_eq!(door, 493);
+        assert_eq!(set_tile(wall, set_tile(wall, door, 4, true), 7, true), full);
+    }
+
+    #[test]
+    fn ramps_cycle_through_the_whole_table() {
+        let data = crate::sim::tests::data();
+        let ramp = data.building.pieces.iter().find(|p| p.bits_per_slot == 3).unwrap();
+        let mut mask = bld::full_mask(ramp);
+        let mut seen = std::collections::HashSet::new();
+        for _ in 0..ramp.edit_patterns.len() {
+            mask = next_pattern(ramp, mask);
+            assert!(ramp.edit_patterns.iter().any(|e| e.mask == mask));
+            seen.insert(mask);
+        }
+        assert_eq!(seen.len(), ramp.edit_patterns.len());
+    }
+
+    #[test]
+    fn the_ray_picks_the_nearest_tile() {
+        let data = crate::sim::tests::data();
+        let wall = &data.building.pieces[0];
+        let piece = bld::Piece {
+            id: 0,
+            kind: wall.building_type,
+            pos: Vec3::new(0.0, 1.75, -2.5),
+            yaw_deg: 0.0,
+            creator: 0,
+            health: 1,
+            max_health: 1,
+            mask: bld::full_mask(wall),
+            option: 0,
+            created: 0,
+            collapse_ticks: None,
+        };
+        let tiles = bld::tiles(&data.building.constants, wall, &piece);
+        assert_eq!(tiles.len(), 9);
+        assert_eq!(under_ray(&tiles, Vec3::new(0.0, 1.75, 0.0), Vec3::NEG_Z), Some(4));
+        assert_eq!(under_ray(&tiles, Vec3::new(-1.6, 3.0, 0.0), Vec3::NEG_Z), Some(0));
+        assert_eq!(under_ray(&tiles, Vec3::new(0.0, 9.0, 0.0), Vec3::NEG_Z), None);
+    }
+}
