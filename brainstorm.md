@@ -9,18 +9,18 @@
 > decisions get made, with a date. The change log stays brief: about 3 sentences per
 > day, no per-commit logging.
 
-Last updated: 2026-11-12
+Last updated: 2026-12-04
 
 ---
 
-## ROADMAP (read this first, updated 2026-11-12)
+## ROADMAP (read this first, updated 2026-12-04)
 
 A plan, not set in stone. Task numbers ahead are rough; each phase may take more
 tasks than listed. Versions: `v0.N.0` = after task N, side quests and fixes take the
 patch number (`v0.2.1`, `v0.5.2`...), `v1.0.0` = the revival is fully done (see 1.11).
 
-**Where we are (2026-11-12):** Tasks 01–02 done. Latest tag **v0.2.1**. Next task:
-**03, `rusty1v1-sim` core.**
+**Where we are (2026-12-04):** Tasks 01–02 done, latest tag **v0.2.1**. The project moved
+to tsss-server (see 1.19); **Task 03, `rusty1v1-sim` core, is in progress** there.
 
 ### Phase 1: first playable — Practice, offline (Tasks 01–07)
 | Task | What you get | State |
@@ -28,7 +28,7 @@ patch number (`v0.2.1`, `v0.5.2`...), `v1.0.0` = the revival is fully done (see 
 | 01 | Map of the original game (`docs/map/`) | ✅ v0.1.0 |
 | 02 | Cargo workspace, RON data pack, Practice map, assets copied to `ignored/assets/` | ✅ v0.2.0 |
 | 02.1 | This doc replaces CLAUDE.md, semver tags, LF line endings | ✅ v0.2.1 |
-| 03 | `rusty1v1-sim` core: movement, health/armor, fall damage, respawn, hitscan, building lattice | next |
+| 03 | `rusty1v1-sim` core: movement, health/armor, fall damage, respawn, hitscan, building lattice | in progress |
 | 04 | Bevy client shell: Practice arena, controller, third-person camera, input, capsule player | |
 | 05 | Weapons in the client: hitscan, falloff, headshots, ammo/reload, pickaxe, dummies | |
 | 06 | Building and edit mode in the client | |
@@ -79,6 +79,7 @@ online, capsule before real models).
 **Decision: private hobby revival; nothing published.** Game downloaded via Steam.
 Private GitHub repo `thesupersupersigma/rusty1v1LOL`. Project folder
 `C:\Users\thesupersupersigma\Desktop\project5\rusty1v1LOL`.
+- Update (2026-11-30): the project now lives at `~/rusty1v1LOL` on tsss-server; see 1.19.
 
 ### 1.2 Full rewrite in Rust, same as rustyAC — 2026-11-11
 **Decision: rewrite the game in Rust rather than patch or reuse the Unity client.**
@@ -169,6 +170,9 @@ only runs `git push --follow-tags`.**
 (`v0.2.1`); `v1.0.0` when the revival is fully done (definition: see 4).
 - `v0.1.0` and `v0.2.0` were retagged onto the existing Task 01/02 commits, so their
   `Cargo.toml` still says 0.1.0; the release-commit rule starts at `v0.2.1`.
+- Update (2026-11-12): **`v1.0.0` = the full game ported 1:1** (Super's answer): all 85
+  modes, bots, HUD/menus, online play and a backend for accounts/progression. "1:1" means
+  the same observable behaviour and numbers (see 0), not bit-exact Unity physics.
 
 ### 1.12 Identity and licensing — 2026-11-11
 **Decision:** never the user's real name anywhere; credit/author = `thesupersupersigma`
@@ -192,18 +196,38 @@ is **(inferred)**. Details: `docs/port/coordinates.md`.
 **Decision:** decompiling, exporting and Claude Code tasks on Super's Windows PC
 (space freed 2026-11-11). tsss-server is available for heavy builds (cross-compile to
 `x86_64-pc-windows-gnu`) and will host the game server later.
+- Update (2026-11-30): work moved to tsss-server, Linux-first; see 1.19.
+
+### 1.16 Starting loadout: the classic kit — 2026-11-12
+**Decision: `loadouts_enabled = false`.** Practice starts with pickaxe + shotgun + AR +
+sniper, the original client's default when no remote config arrives. Pickaxe + 9mm + SCAR
+(`loadouts_enabled = true`) stays one RON edit away (`data/original/modes.ron`). Was in 2.
+
+### 1.17 Animations come from the game's own clips, baked in Unity — 2026-11-12
+**Decision:** the 104 player clips are Unity humanoid muscle curves, not bone rotations.
+Plan: open the AssetRipper project in Unity 2022.3 and export baked GLB/FBX clips in
+Task 07; placeholders until then. Rejected: our own muscle→bone converter (see 3). Was in 2.
+
+### 1.18 `r#None` in RON stays — 2026-11-12
+**Decision:** keep `r#None`, RON's spelling of enum variants named `None`. Cosmetic only.
+
+### 1.19 Linux-first on tsss-server — 2026-11-30
+**Decision:** the project moved to `~/rusty1v1LOL` on tsss-server (Ubuntu 22.04, 2× Xeon
+E5620, no AVX, no GPU, no display). Sim, server and data tasks run headless there. The
+Bevy client needs a machine with a display and GPU: macOS on the MacBook works natively,
+Windows gets tested at the end. The Windows tool folders (`tools/AssetRipper_*`,
+`tools/ILSpy_*`) stay in `tools/`. No `target-cpu=native` or AVX-specific code.
 
 ---
 
 ## 2. Under Consideration
 
-- **Animations** — no GLB in the rip has skins or clips; the 104 player clips are Unity
-  humanoid muscle-curve YAML. Recommendation: placeholders through Task 06, then bake
-  real clips in the Unity 2022.3 editor from the AssetRipper project. A custom
-  muscle-curve converter is possible but a big job of its own.
-- **Starting loadout** (`loadouts_enabled`) — recommendation `false`: pickaxe + shotgun +
-  AR + sniper (the client's no-remote-config default and the classic kit) instead of
-  pickaxe + 9mm + SCAR. One RON edit either way.
+- **Animations** → Decided 2026-11-12, moved to 1.17. (Was: no GLB in the rip has skins
+  or clips; the 104 player clips are Unity humanoid muscle-curve YAML. Recommendation:
+  placeholders through Task 06, then bake real clips in the Unity 2022.3 editor from the
+  AssetRipper project. A custom muscle-curve converter is possible but a big job of its own.)
+- **Starting loadout** → Decided 2026-11-12, moved to 1.16. (Was: `loadouts_enabled`,
+  recommendation `false`: pickaxe + shotgun + AR + sniper instead of pickaxe + 9mm + SCAR.)
 - **Browser build** (wasm + WebGPU) for the Chromebook — Bevy makes it possible; later.
 - **Hosting** — game server on tsss-server; friends over Tailscale (Cloudflare Tunnel
   doesn't suit raw UDP game traffic).
@@ -228,18 +252,20 @@ is **(inferred)**. Details: `docs/port/coordinates.md`.
 - **`CLAUDE.md` for project rules (2026-11-12).** Replaced the same day by this doc at
   Super's request, matching rustyAC (1.10).
 - **`task-NN` tags (2026-11-12).** Replaced by semver tags (1.11).
+- **Our own muscle-curve → bone-rotation converter (2026-11-12).** A big job of its own;
+  baking the clips in the Unity editor is cheaper (1.17).
 
 ---
 
 ## 4. Open Questions
 
-- **Starting loadout:** `loadouts_enabled` true or false? (recommendation in 2)
-- **Animation route:** placeholders now, Unity bake later? (recommendation in 2)
-- **`docs/map/README.md` §4 says 36 team spawn points; the right number is 32.** Fix in
-  Task 03?
-- **`r#None` in RON** for enum variants named `None`: keep (recommended) or rename?
-- **What counts as `v1.0.0`?** E.g. online 1v1 + Box Fight + BR with bots on
-  tsss-server, or every one of the 85 modes?
+- ~~**Starting loadout:** `loadouts_enabled` true or false?~~ answered 2026-11-12, see 1.16.
+- ~~**Animation route:** placeholders now, Unity bake later?~~ answered 2026-11-12, see 1.17.
+- ~~**`docs/map/README.md` §4 says 36 team spawn points; the right number is 32.** Fix in
+  Task 03?~~ answered 2026-11-12: yes, fixed in Task 03.
+- ~~**`r#None` in RON** for enum variants named `None`: keep or rename?~~ answered
+  2026-11-12, see 1.18.
+- ~~**What counts as `v1.0.0`?**~~ answered 2026-11-12, see 1.11.
 - **License** for our own code if it ever goes public.
 - Everything else from Task 01 is collected in `docs/map/README.md` §6.
 
@@ -252,4 +278,8 @@ is **(inferred)**. Details: `docs/port/coordinates.md`.
 - **2026-11-12**: Task 01 (map) and Task 02 (workspace + data pack) done.
   Authoritative server adopted; git workflow settled: Claude Code commits and tags,
   Super pushes. This doc replaced CLAUDE.md, tags moved to semver (v0.1.0, v0.2.0,
-  v0.2.1), LF line endings pinned.
+  v0.2.1), LF line endings pinned. Super answered the open questions: classic kit
+  (1.16), animations baked in Unity (1.17), `r#None` stays (1.18), 32 team spawn points,
+  and `v1.0.0` = the full game ported 1:1 (1.11).
+- **2026-12-03**: The project moved to tsss-server and goes Linux-first (1.19); Task 03
+  (`rusty1v1-sim` core) started there.
