@@ -152,6 +152,31 @@ pub fn conflicts(c: &BuildingConstants, a: (BuildingType, Vec3), b: (BuildingTyp
     }
 }
 
+/// The edit tiles of a wall (3 x 3) or a floor/roof (2 x 2) as boxes, in `mask_slots` order,
+/// solid or not. Ramps have arrow tiles instead and return none.
+pub fn tiles(c: &BuildingConstants, def: &BuildPieceDef, p: &Piece) -> Vec<Obb> {
+    let rot = Quat::from_rotation_y(p.yaw_deg.to_radians());
+    let (s, h) = (c.size_x, c.size_y);
+    let slab = 0.05; // half of the 0.1 m floor slab (`Floor` box 5 x 0.1 x 5)
+    let side = match p.kind {
+        BuildingType::Wall => 3u32,
+        BuildingType::Floor | BuildingType::Roof => 2,
+        _ => return Vec::new(),
+    };
+    (0..side * side)
+        .map(|i| {
+            let (row, col) = ((i / side) as f32, (i % side) as f32);
+            if p.kind == BuildingType::Wall {
+                let local = Vec3::new((col - 1.0) * s / 3.0, (1.0 - row) * h / 3.0, 0.0);
+                Obb::new(p.pos + rot * local, Vec3::new(s / 6.0, h / 6.0, def.size.z / 2.0), rot)
+            } else {
+                let local = Vec3::new((col - 0.5) * s / 2.0, slab, (row - 0.5) * s / 2.0);
+                Obb::new(p.pos + rot * local, Vec3::new(s / 4.0, slab, s / 4.0), rot)
+            }
+        })
+        .collect()
+}
+
 /// Solid colliders of a piece in its current shape. Full shapes: wall = 5 x 3.5 x thickness slab;
 /// floor and roof = 5 x 0.1 x 5 slab on the pivot ((inferred) for the roof: the pyramid mesh
 /// collider is not in the pack); ramp = 0.2 m slab tilted 35 deg through the cell centre (its edit
@@ -161,29 +186,11 @@ pub fn conflicts(c: &BuildingConstants, a: (BuildingType, Vec3), b: (BuildingTyp
 pub fn colliders(c: &BuildingConstants, def: &BuildPieceDef, p: &Piece) -> Vec<Obb> {
     let rot = Quat::from_rotation_y(p.yaw_deg.to_radians());
     let (s, h) = (c.size_x, c.size_y);
-    let slab = 0.05; // half of the 0.1 m floor slab (`Floor` box 5 x 0.1 x 5)
+    let slab = 0.05;
     let n = def.mask_slots.len() as u32;
     let bit = |i: u32| p.mask >> (n - 1 - i) & 1 == 1;
     match p.kind {
-        BuildingType::Wall => {
-            let t = def.size.z / 2.0;
-            (0..9u32)
-                .filter(|&i| bit(i))
-                .map(|i| {
-                    let (row, col) = ((i / 3) as f32, (i % 3) as f32);
-                    let local = Vec3::new((col - 1.0) * s / 3.0, (1.0 - row) * h / 3.0, 0.0);
-                    Obb::new(p.pos + rot * local, Vec3::new(s / 6.0, h / 6.0, t), rot)
-                })
-                .collect()
-        }
-        BuildingType::Floor => (0..4u32)
-            .filter(|&i| bit(i))
-            .map(|i| {
-                let (row, col) = ((i / 2) as f32, (i % 2) as f32);
-                let local = Vec3::new((col - 0.5) * s / 2.0, slab, (row - 0.5) * s / 2.0);
-                Obb::new(p.pos + rot * local, Vec3::new(s / 4.0, slab, s / 4.0), rot)
-            })
-            .collect(),
+        BuildingType::Wall | BuildingType::Floor => tiles(c, def, p).into_iter().zip(0..).filter(|&(_, i)| bit(i)).map(|(b, _)| b).collect(),
         BuildingType::Ramp => {
             let tilt = Quat::from_rotation_x(h.atan2(s));
             vec![Obb::new(p.pos, Vec3::new(s / 2.0, 0.1, (s * s + h * h).sqrt() / 2.0), rot * tilt)]
