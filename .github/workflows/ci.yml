@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   test:
-    name: clippy, tests, assetcheck
+    name: fmt, clippy, tests, assetcheck
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -26,8 +26,9 @@ jobs:
       - name: Rust (version from rust-toolchain.toml)
         run: rustup toolchain install --no-self-update
       - uses: Swatinem/rust-cache@v2
-      # Left out: `cargo fmt --check` (the repository is not rustfmt-clean) and `datagen --check`
-      # (it reads ignored/re/, which CI does not have). `cargo test` validates data/original.
+      # Left out: `datagen --check` (it reads ignored/re/, which CI does not have). `cargo test`
+      # validates data/original.
+      - run: cargo fmt --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
       - run: cargo run -p assetcheck -- --allow-missing
