@@ -19,8 +19,9 @@ A plan, not set in stone. Task numbers ahead are rough; each phase may take more
 tasks than listed. Versions: `v0.N.0` = after task N, side quests and fixes take the
 patch number (`v0.2.1`, `v0.5.2`...), `v1.0.0` = the revival is fully done (see 1.11).
 
-**Where we are (2026-12-04):** Tasks 01–02 done, latest tag **v0.2.1**. The project moved
-to tsss-server (see 1.19); **Task 03, `rusty1v1-sim` core, is in progress** there.
+**Where we are (2026-12-04):** Tasks 01–03 done on tsss-server (1.19), latest tag
+**v0.3.0**: the headless sim plays Practice (movement, weapons, dummies, building) and
+`simcli` shows it. Next task: **04, Bevy client shell** (needs a machine with a display).
 
 ### Phase 1: first playable — Practice, offline (Tasks 01–07)
 | Task | What you get | State |
@@ -28,7 +29,7 @@ to tsss-server (see 1.19); **Task 03, `rusty1v1-sim` core, is in progress** ther
 | 01 | Map of the original game (`docs/map/`) | ✅ v0.1.0 |
 | 02 | Cargo workspace, RON data pack, Practice map, assets copied to `ignored/assets/` | ✅ v0.2.0 |
 | 02.1 | This doc replaces CLAUDE.md, semver tags, LF line endings | ✅ v0.2.1 |
-| 03 | `rusty1v1-sim` core: movement, health/armor, fall damage, respawn, hitscan, building lattice | in progress |
+| 03 | `rusty1v1-sim` core: movement, health/armor, fall damage, respawn, hitscan, building lattice; `simcli` | ✅ v0.3.0 |
 | 04 | Bevy client shell: Practice arena, controller, third-person camera, input, capsule player | |
 | 05 | Weapons in the client: hitscan, falloff, headshots, ammo/reload, pickaxe, dummies | |
 | 06 | Building and edit mode in the client | |
@@ -283,3 +284,5 @@ Windows gets tested at the end. The Windows tool folders (`tools/AssetRipper_*`,
   and `v1.0.0` = the full game ported 1:1 (1.11).
 - **2026-12-03**: The project moved to tsss-server and goes Linux-first (1.19); Task 03
   (`rusty1v1-sim` core) started there.
+- **2026-12-04**: Task 03 done (v0.3.0): authoritative, deterministic sim for Practice plus the
+  `simcli` scenario runner; deliberate differences from Unity are in `docs/port/sim.md`.
