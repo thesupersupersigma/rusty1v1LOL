@@ -28,7 +28,9 @@ if [ "$("$bindgen" --version 2>/dev/null || true)" != "wasm-bindgen $version" ];
   cargo install wasm-bindgen-cli --version "=$version" --locked --force --root "$TARGET_DIR/tools"
 fi
 
-cargo build --release -p rusty1v1-client --target wasm32-unknown-unknown
+# Full stripping would also remove the wasm `target_features` section wasm-bindgen reads; it drops
+# the names itself below.
+CARGO_PROFILE_RELEASE_STRIP=debuginfo cargo build --release -p rusty1v1-client --target wasm32-unknown-unknown
 mkdir -p dist/web
 rm -f dist/web/rusty1v1.js dist/web/rusty1v1_bg.wasm
 "$bindgen" --target web --no-typescript --remove-name-section --remove-producers-section --out-dir dist/web --out-name rusty1v1 \
