@@ -1,0 +1,7 @@
+# Local builds and CI use the same compiler. Bevy 0.20.1 needs 1.97.1 or later.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["clippy", "rustfmt"]
+# For tools/build-web.sh and tools/build-windows.sh; CI adds its other targets itself.
+targets = ["wasm32-unknown-unknown", "x86_64-pc-windows-gnu"]
