@@ -1,0 +1,215 @@
+//! The network protocol of rusty1v1LOL (`docs/port/netcode.md`): engine-free, shared by the
+//! server, the Bevy client and headless test clients.
+//!
+//! - [`ClientMsg`] / [`ServerMsg`]: every message, encoded with postcard ([`encode`], [`decode`]).
+//! - [`snapshot`]: world snapshots, full or as a delta against a state the client confirmed.
+//! - [`transport`]: the byte pipe a session runs over (in-memory with a network simulator here,
+//!   WebSocket in [`ws`] and in the web client).
+//! - [`room`]: the authoritative server side, one match; [`session`]: the client side, with
+//!   prediction, reconciliation and interpolation. Offline Practice runs both in one process.
+#![forbid(unsafe_code)]
+
+pub mod bot;
+pub mod room;
+pub mod session;
+pub mod snapshot;
+pub mod transport;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod ws;
+
+use rusty1v1_sim::{EntityId, PlayerInput};
+use serde::{Deserialize, Serialize};
+
+pub use snapshot::Snapshot;
+
+/// Bumped on every change to a message or to anything a message carries (sim state included).
+pub const PROTOCOL_VERSION: u16 = 1;
+/// Default server port (`rusty1v1-server --bind`).
+pub const DEFAULT_PORT: u16 = 9800;
+/// Most inputs one [`ClientMsg::Input`] carries (the oldest unconfirmed first).
+pub const MAX_INPUTS: usize = 32;
+/// Longest player name, in characters.
+pub const MAX_NAME: usize = 24;
+
+/// Client to server.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum ClientMsg {
+    /// First message. The server answers [`ServerMsg::Welcome`] or [`ServerMsg::Rejected`].
+    Hello { version: u16, name: String },
+    /// Commands for consecutive ticks starting at `first`: `inputs[i]` is for the step that
+    /// starts at world tick `first + i`. Every unconfirmed command is sent again each tick, so a
+    /// lost message costs nothing while the next one arrives in time. `PlayerInput::player` is
+    /// ignored: the server knows who is talking.
+    Input {
+        /// Newest snapshot tick the client holds: the server's delta baseline. `None` asks for a
+        /// full snapshot.
+        ack: Option<u64>,
+        first: u64,
+        inputs: Vec<PlayerInput>,
+    },
+    /// Leaving on purpose.
+    Bye,
+}
+
+/// Server to client.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum ServerMsg {
+    /// Joined. The client builds the same world (`World::new(data, mode, seed)`, the server's
+    /// data pack) and waits for the first snapshot.
+    Welcome {
+        version: u16,
+        player: EntityId,
+        mode: String,
+        seed: u64,
+        /// The server's tick when it said hello.
+        tick: u64,
+    },
+    /// Not joined (version, room full, bad name); the server closes the connection.
+    Rejected {
+        reason: String,
+    },
+    Snapshot(Box<Snapshot>),
+}
+
+/// One row of the scoreboard. Players stay listed after leaving (`connected` false).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RosterEntry {
+    pub player: EntityId,
+    pub name: String,
+    pub kills: u32,
+    pub deaths: u32,
+    pub connected: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum ProtocolError {
+    /// Bytes that are not a message of this protocol version.
+    Decode(String),
+    /// A delta against a state the client does not hold.
+    MissingBaseline(u64),
+}
+
+impl std::fmt::Display for ProtocolError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Decode(e) => write!(f, "bad message: {e}"),
+            Self::MissingBaseline(t) => write!(f, "delta against tick {t}, which is gone"),
+        }
+    }
+}
+
+impl std::error::Error for ProtocolError {}
+
+pub fn encode<T: Serialize>(msg: &T) -> Vec<u8> {
+    postcard::to_stdvec(msg).expect("protocol messages always serialize")
+}
+
+/// Decodes one whole message; trailing bytes are an error.
+pub fn decode<'a, T: Deserialize<'a>>(bytes: &'a [u8]) -> Result<T, ProtocolError> {
+    match postcard::take_from_bytes(bytes) {
+        Ok((msg, [])) => Ok(msg),
+        Ok((_, rest)) => Err(ProtocolError::Decode(format!(
+            "{} trailing bytes",
+            rest.len()
+        ))),
+        Err(e) => Err(ProtocolError::Decode(e.to_string())),
+    }
+}
+
+/// A name as the server keeps it: trimmed, control characters dropped, at most [`MAX_NAME`]
+/// characters; `None` if nothing is left.
+pub fn clean_name(name: &str) -> Option<String> {
+    let s: String = name
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(MAX_NAME)
+        .collect();
+    let s = s.trim();
+    (!s.is_empty()).then(|| s.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rusty1v1_sim::data::building::BuildingType;
+
+    #[test]
+    fn messages_round_trip() {
+        let input = PlayerInput {
+            player: 1,
+            move_x: -0.5,
+            move_y: 1.0,
+            yaw: 2.5,
+            pitch: -0.3,
+            jump: true,
+            build: Some(BuildingType::Ramp),
+            edit: Some(493),
+            slot: Some(3),
+            ..PlayerInput::default()
+        };
+        let msgs = [
+            ClientMsg::Hello {
+                version: PROTOCOL_VERSION,
+                name: "Super".into(),
+            },
+            ClientMsg::Input {
+                ack: Some(77),
+                first: 80,
+                inputs: vec![input; 3],
+            },
+            ClientMsg::Input {
+                ack: None,
+                first: 0,
+                inputs: vec![],
+            },
+            ClientMsg::Bye,
+        ];
+        for m in msgs {
+            assert_eq!(decode::<ClientMsg>(&encode(&m)).unwrap(), m);
+        }
+        let s = ServerMsg::Welcome {
+            version: PROTOCOL_VERSION,
+            player: 0,
+            mode: "1v1".into(),
+            seed: 9,
+            tick: 1234,
+        };
+        assert_eq!(decode::<ServerMsg>(&encode(&s)).unwrap(), s);
+    }
+
+    #[test]
+    fn garbage_is_an_error_not_a_panic() {
+        // Fuzz-ish: every prefix of real messages, and pseudo-random bytes.
+        let full = encode(&ClientMsg::Input {
+            ack: Some(5),
+            first: 6,
+            inputs: vec![PlayerInput::default(); 4],
+        });
+        for n in 0..full.len() {
+            assert!(decode::<ClientMsg>(&full[..n]).is_err(), "prefix {n}");
+        }
+        let mut extra = full.clone();
+        extra.push(0);
+        assert!(decode::<ClientMsg>(&extra).is_err());
+        let mut x = 0x2545_f491_4f6c_dd1du64;
+        for len in 0..400 {
+            let bytes: Vec<u8> = (0..len)
+                .map(|_| {
+                    x ^= x << 13;
+                    x ^= x >> 7;
+                    x ^= x << 17;
+                    x as u8
+                })
+                .collect();
+            let _ = decode::<ClientMsg>(&bytes);
+            let _ = decode::<ServerMsg>(&bytes);
+        }
+    }
+
+    #[test]
+    fn names_are_cleaned() {
+        assert_eq!(clean_name("  Su\u{7}per \n").as_deref(), Some("Super"));
+        assert_eq!(clean_name(" \t "), None);
+        assert_eq!(clean_name(&"x".repeat(100)).unwrap().len(), MAX_NAME);
+    }
+}

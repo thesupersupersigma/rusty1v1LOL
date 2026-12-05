@@ -1,0 +1,86 @@
+//! `rusty1v1-server [--bind <addr:port>] [--mode <name>] [--seed <n>] [--max-players <n>]
+//! [--tick-log] [--bots <n>] [--data <dir>]`
+#![forbid(unsafe_code)]
+
+use rusty1v1_data::DataPack;
+use rusty1v1_server::{serve, Options};
+use std::path::PathBuf;
+use std::process::ExitCode;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
+const USAGE: &str = "usage: rusty1v1-server [--bind <addr:port>] [--mode <name>] [--seed <n>]
+                       [--max-players <n>] [--tick-log] [--bots <n>] [--data <dir>]
+
+  --bind         address to listen on (default 127.0.0.1:9800; use the tailnet IP to play
+                 over Tailscale; never a public address)
+  --mode         mode from modes.ron (default Practice: Practice rules with 2 players; see
+                 docs/port/netcode.md for why not 1v1 yet)
+  --seed         sim seed (default 0)
+  --max-players  players allowed in the room (default 2)
+  --tick-log     one log line per tick (tick, players, bytes sent, step time)
+  --bots         scripted players that join like real clients (builder, shooter, ...)
+  --data         data folder with modes.ron etc. (default: data/ next to the binary, else
+                 data/original of the source tree)
+Stops cleanly on Ctrl-C.";
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("rusty1v1-server: {e}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+fn run() -> Result<(), String> {
+    let mut opts = Options {
+        bind: ([127, 0, 0, 1], rusty1v1_protocol::DEFAULT_PORT).into(),
+        mode: "Practice".into(),
+        seed: 0,
+        max_players: 2,
+        tick_log: false,
+        bots: 0,
+    };
+    let mut data_dir = None;
+    let mut args = std::env::args().skip(1);
+    while let Some(flag) = args.next() {
+        let mut value = || args.next().ok_or_else(|| format!("{flag} needs a value"));
+        let number = |v: String| v.parse::<u64>().map_err(|e| format!("{flag} {v:?}: {e}"));
+        match flag.as_str() {
+            "--help" | "-h" => {
+                println!("{USAGE}");
+                return Ok(());
+            }
+            "--bind" => {
+                let v = value()?;
+                opts.bind = v.parse().map_err(|e| format!("--bind {v:?}: {e}"))?;
+            }
+            "--mode" => opts.mode = value()?,
+            "--seed" => opts.seed = number(value()?)?,
+            "--max-players" => opts.max_players = number(value()?)?.max(1) as usize,
+            "--tick-log" => opts.tick_log = true,
+            "--bots" => opts.bots = number(value()?)? as usize,
+            "--data" => data_dir = Some(PathBuf::from(value()?)),
+            _ => return Err(format!("unknown argument {flag:?}\n{USAGE}")),
+        }
+    }
+    let dir = data_dir.unwrap_or_else(default_data);
+    let data = DataPack::load_dir(&dir).map_err(|e| e.to_string())?;
+    data.validate().map_err(|e| e.to_string())?;
+    let stop = Arc::new(AtomicBool::new(false));
+    let flag = stop.clone();
+    ctrlc::set_handler(move || flag.store(true, Ordering::Relaxed)).map_err(|e| e.to_string())?;
+    serve(&data, &opts, stop, None).map(drop)
+}
+
+/// `data/` next to the binary (a package), else the source tree's `data/original`.
+fn default_data() -> PathBuf {
+    let packaged = std::env::current_exe()
+        .ok()
+        .and_then(|p| Some(p.parent()?.join("data")));
+    packaged
+        .filter(|d| d.join("modes.ron").is_file())
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data/original"))
+}
