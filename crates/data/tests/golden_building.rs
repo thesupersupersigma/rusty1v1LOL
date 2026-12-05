@@ -1,5 +1,7 @@
 use glam::{Quat, Vec3};
-use rusty1v1_data::building::{BuildRateSource, BuildingFile, BuildingType, OptionKind};
+use rusty1v1_data::building::{
+    BuildRateSource, BuildingFile, BuildingType, ColliderShape, OptionKind,
+};
 use rusty1v1_data::io;
 use std::path::Path;
 
@@ -144,6 +146,82 @@ fn golden_values() {
     // q and -q are the same rotation, so compare by |dot|.
     let yaw180 = Quat::from_rotation_y(std::f32::consts::PI);
     assert!(wall.options[13].local_rot.dot(yaw180).abs() > 1.0 - 1e-6);
+}
+
+#[test]
+fn shape_colliders_match_the_prefabs() {
+    let (_, b) = load();
+    let [wall, floor, ramp, roof] = &b.pieces[..] else {
+        panic!("four pieces")
+    };
+    // BuildingPart.CheckDistanceUp: walls push a player back, the others lift
+    assert_eq!(
+        b.pieces.iter().map(|p| p.reposition_up).collect::<Vec<_>>(),
+        [false, true, true, true]
+    );
+    let option = |p: &rusty1v1_data::building::BuildPieceDef, name: &str| {
+        p.options.iter().find(|o| o.name == name).unwrap().clone()
+    };
+    // FullWall: the `Wall` collision mesh is a plain 5 x 3.5 x 0.099 box
+    let full = option(wall, "FullWall");
+    let [c] = &full.colliders[..] else {
+        panic!("{full:?}")
+    };
+    let ColliderShape::Cuboid(c) = &c.shape else {
+        panic!("{c:?}")
+    };
+    assert!(c
+        .half_extents
+        .abs_diff_eq(Vec3::new(2.5, 1.75, 0.0495), 1e-3));
+    // the five door options: solid frame boxes plus a swinging TouchDoor panel (90 degrees)
+    let doors: Vec<_> = wall
+        .options
+        .iter()
+        .filter_map(|o| Some((o.name.as_str(), o.door?, o.colliders.len())))
+        .collect();
+    assert_eq!(
+        doors.iter().map(|d| (d.0, d.2)).collect::<Vec<_>>(),
+        [
+            ("CenterDoor", 3),
+            ("RightDoor", 3),
+            ("CenterHalfFloorDoor", 3),
+            ("LeftHalfFloorDoor", 3),
+            ("LeftDoorRightWindow", 5),
+        ]
+    );
+    for (name, d, _) in &doors {
+        assert_eq!(d.swing_deg, 90.0, "{name}");
+        // about 1.66 x 2.33 x 0.1, hinged on one side
+        assert!((d.panel.half_extents.x * 2.0 - 1.66).abs() < 0.04, "{name}");
+        assert!((d.panel.half_extents.y * 2.0 - 2.34).abs() < 0.02, "{name}");
+        assert!((d.panel.center.x - d.pivot.x).abs() > 0.7, "{name}");
+    }
+    // the roof and the sloped shapes are the real meshes
+    let pyramid = option(roof, "Roof");
+    let [c] = &pyramid.colliders[..] else {
+        panic!("{pyramid:?}")
+    };
+    let ColliderShape::Mesh(m) = &c.shape else {
+        panic!("{c:?}")
+    };
+    assert_eq!((m.name.as_str(), m.triangles.len()), ("Pyramid", 16));
+    let top = m.vertices.iter().map(|v| v.y).fold(0.0, f32::max);
+    assert!((top - 1.8214).abs() < 1e-3);
+    // the full ramp also has a box on layer BuildingEdit that only players collide with
+    let r = option(ramp, "FullRamp");
+    assert_eq!(
+        r.colliders
+            .iter()
+            .map(|c| c.blocks_shots)
+            .collect::<Vec<_>>(),
+        [true, false]
+    );
+    // edited floors keep their rims: the right half floor has a floor box and a 1 m wall
+    let half = option(floor, "RightHalfFloor");
+    assert_eq!(half.colliders.len(), 2);
+    // the root edit boxes of wall and floor cover openings
+    assert!(wall.edit_box.is_some() && floor.edit_box.is_some());
+    assert!(ramp.edit_box.is_none() && roof.edit_box.is_none());
 }
 
 #[test]
