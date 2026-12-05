@@ -7,6 +7,8 @@ use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
 
 const FORMAT_VERSION: u32 = 1;
+/// Far past the game's longest clip (19 s); keeps a damaged file from asking for endless keys.
+const MAX_SECONDS: f32 = 600.0;
 
 #[derive(Deserialize)]
 struct BakeFile {
@@ -310,8 +312,12 @@ fn clip(dir: &Path, c: ClipInfo, nodes: usize) -> Result<Clip, String> {
     };
     let (times, rest) = data.split_at(c.frames);
     let (pose, root) = rest.split_at(c.frames * nodes * 10);
-    if times[0] < 0.0 || times.windows(2).any(|w| w[1] <= w[0]) {
-        return Err(format!("clip {}: key times do not increase", c.name));
+    if times[0] < 0.0 || times[c.frames - 1] > MAX_SECONDS || times.windows(2).any(|w| w[1] <= w[0])
+    {
+        return Err(format!(
+            "clip {}: key times must increase and stay within {MAX_SECONDS} s",
+            c.name
+        ));
     }
     let take = |p: &[f32; 10]| Pose {
         position: [p[0], p[1], p[2]],
@@ -360,7 +366,10 @@ pub fn load(dir: &Path, textures: bool) -> Result<Character, String> {
         || !ordered
         || !finite(&bake.player_scale)
         || nodes.iter().any(|n| {
-            !finite(&n.position) || !finite(&n.scale) || Quat::from_array(n.rotation).length() < 0.5
+            !finite(&n.position)
+                || !finite(&n.rotation)
+                || !finite(&n.scale)
+                || Quat::from_array(n.rotation).length() < 0.5
         })
     {
         return Err("character.json: bad node list".into());

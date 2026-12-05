@@ -182,7 +182,11 @@ fn mesh_data_follows_the_ripped_glbs() {
 
     let materials: Vec<_> = g.doc.materials().collect();
     let body = materials[0].pbr_metallic_roughness();
-    close(&body.base_color_factor(), &[1.0, 0.5, 0.25, 1.0]);
+    // Unity's colours are sRGB, glTF's factor is linear (alpha is linear in both).
+    close(
+        &body.base_color_factor(),
+        &[1.0, 0.214_041_1, 0.050_876_1, 1.0],
+    );
     assert!(body.base_color_texture().is_some() && body.metallic_factor() == 0.0);
     assert_eq!(materials[0].alpha_mode(), gltf::material::AlphaMode::Opaque);
     assert_eq!(materials[1].alpha_mode(), gltf::material::AlphaMode::Blend);
@@ -282,6 +286,7 @@ fn broken(name: &str, change: impl Fn(&Path)) -> String {
     }
     change(&dir);
     let out = scratch(&format!("{name}.glb"));
+    let _ = std::fs::remove_file(&out); // left by an earlier run
     let o = run(&dir, &out, &[]);
     assert!(!o.status.success() && !out.exists(), "{}", text(&o));
     text(&o)
@@ -325,4 +330,27 @@ fn broken_bakes_are_refused() {
         "{}",
         text(&o)
     );
+}
+
+#[test]
+fn an_infinite_rest_rotation_is_refused() {
+    let e = broken("infinite", |d| {
+        let file = d.join("character.json");
+        let mut bake: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        bake["nodes"][1]["rotation"][3] = 1e39.into(); // past the largest f32
+        std::fs::write(file, bake.to_string()).unwrap();
+    });
+    assert!(e.contains("bad node list"), "{e}");
+}
+
+#[test]
+fn an_endless_clip_is_refused() {
+    // Resampling such a clip would run out of memory.
+    let e = broken("endless", |d| {
+        let mut data = std::fs::read(d.join("clip000.bin")).unwrap();
+        data[8..12].copy_from_slice(&1e30f32.to_le_bytes()); // the last key time
+        std::fs::write(d.join("clip000.bin"), data).unwrap();
+    });
+    assert!(e.contains("key times"), "{e}");
 }
