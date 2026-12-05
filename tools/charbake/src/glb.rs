@@ -43,6 +43,16 @@ fn matrix(m: &[f32; 16]) -> [f32; 16] {
     })
 }
 
+/// Unity stores material colours as sRGB; glTF's colour factor is linear.
+fn linear(v: f32) -> f32 {
+    let v = v.clamp(0.0, 1.0);
+    if v <= 0.04045 {
+        v / 12.92
+    } else {
+        ((v + 0.055) / 1.055).powf(2.4)
+    }
+}
+
 /// Weights that sum to 1, and joint 0 wherever the weight is 0.
 fn influence(bones: [u16; 4], weights: [f32; 4]) -> ([u16; 4], [f32; 4]) {
     let sum: f32 = weights.iter().sum();
@@ -139,7 +149,8 @@ pub fn build(c: &Character) -> Result<Vec<u8>, String> {
     let (mut materials, mut images, mut textures) = (Vec::new(), Vec::new(), Vec::new());
     let mut files: Vec<&str> = Vec::new();
     for m in &c.materials {
-        let color = m.base_color.map(|v| v.clamp(0.0, 1.0));
+        let [r, g, b, a] = m.base_color;
+        let color = [linear(r), linear(g), linear(b), a.clamp(0.0, 1.0)];
         let mut pbr =
             json!({"baseColorFactor": color, "metallicFactor": 0.0, "roughnessFactor": 1.0});
         if let Some((file, bytes)) = &m.texture {
