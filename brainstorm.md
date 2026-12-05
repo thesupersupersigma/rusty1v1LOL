@@ -19,15 +19,16 @@ A plan, not set in stone. Task numbers ahead are rough; each phase may take more
 tasks than listed. Versions: `v0.N.0` = after task N, side quests and fixes take the
 patch number (`v0.2.1`, `v0.5.2`...), `v1.0.0` = the revival is fully done (see 1.11).
 
-**Where we are (2026-12-05):** Tasks 01–05 done on tsss-server (1.19), latest tag
-**v0.5.0**: Practice plays closer to the original — shots from the camera, camera
+**Where we are (2026-12-05):** Tasks 01–06a done on tsss-server (1.19), latest tag
+**v0.5.1**. Since **v0.5.0** Practice plays closer to the original — shots from the camera, camera
 collision, real piece collision and swinging doors, aim down sights with a sniper scope,
 recoil and map boundaries (`docs/port/sim.md`, `client.md`). Linux is smoke-tested
 headless; the Web and Windows builds (1.20) wait for Super's play test, including the
 original's mouse sensitivity, 2.8 × v0.4's. GitHub Actions builds every platform on a
-version tag (`docs/port/ci.md`). Next task: **06a**, the character bake kit, then
-Super's one-time bake in the Unity editor and **06b**, the real character in the client
-(1.17).
+version tag (`docs/port/ci.md`). The character bake kit and its converter are ready
+(v0.5.1). Next: **Super's one-time bake** in the Unity editor
+(`docs/port/character.md`, "Doing the bake"), then **06b**, the real character in the
+client (1.17).
 
 ### Phase 1: first playable — Practice, offline (Tasks 01–06)
 | Task | What you get | State |
@@ -40,7 +41,7 @@ Super's one-time bake in the Unity editor and **06b**, the real character in the
 | 04.1 | GitHub Actions release builds for every platform (patch release v0.4.1) | ✅ v0.4.1 |
 | 05 | **Feel pass:** camera collision, shots from the camera, doors + real edit/roof/ramp collision, aim zoom, recoil, map bounds (1.21) | ✅ v0.5.0 |
 | ~~06~~ | **Real character:** headless Unity bake → GLB with skeleton + clips; real character model and animations in the client (1.17) | → re-scoped 2026-12-04: headless bake ruled out; split into 06a and 06b |
-| 06a | **Bake kit:** Unity mini-project with a one-click bake script, bake output → GLB converter (1.17), planned as v0.5.1 | |
+| 06a | **Bake kit:** Unity mini-project with a one-click bake script, bake output → GLB converter (1.17), planned as v0.5.1 | ✅ v0.5.1 (the bake itself waits for Super) |
 | 06b | **Real character in the client:** the model and animations from the baked GLB, planned as v0.6.0 | |
 | ~~05~~ | Weapons in the client: hitscan, falloff, headshots, ammo/reload, pickaxe, dummies | → re-scoped 2026-12-04: Task 04 covered most of it; the rest is in the new 05 |
 | ~~06~~ | Building and edit mode in the client | → re-scoped 2026-12-04: Task 04 covered most of it; the rest is in the new 05 |
@@ -209,6 +210,9 @@ claiming they pass; final reports start with a plain-English summary.
 Y-up; mirror Z). Measured: AssetRipper's GLBs are mirrored along X, so the loader puts
 each GLB scene under `Quat::from_rotation_y(PI)`; whether that holds for skinned meshes
 is **(inferred)**. Details: `docs/port/coordinates.md`.
+- Update (2026-12-05): measured on the skinned player body and its skeleton (Task 06a):
+  the same X mirror, so the character GLB takes the same fix. Sampled animations stay
+  **(inferred)** until the bake has run.
 
 ### 1.15 Where things run — 2026-11-11
 **Decision:** decompiling, exporting and Claude Code tasks on Super's Windows PC
@@ -345,4 +349,5 @@ roof/ramp/edit collision. → Task 05. Today's differences: `docs/port/client.md
   doors, aiming zooms (sniper scope), recoil and shake, and map boundaries; default mouse
   sensitivity is now the original's 0.28. Task 06 is split into 06a, the bake kit
   (v0.5.1), and 06b, the character in the client (v0.6.0): the headless bake is ruled out
-  and the collision meshes stay in git (both decided 2026-12-04).
+  and the collision meshes stay in git (both decided 2026-12-04). 06a done (v0.5.1): a bake
+  kit on the share and `tools/charbake`; nothing has run in Unity yet.
