@@ -634,8 +634,10 @@ mod tests {
 
     #[test]
     fn manifest_rows_keep_name_and_path() {
-        let m = manifest(r#"[(name: "audio/shot_ar", path: "audio/Rifle_SingleShot.ogg", source: "x", kind: Audio, note: "n")]"#).unwrap();
+        let m = manifest(r#"[(name: "audio/shot_ar", path: "audio/Rifle_SingleShot.ogg", source: "x", kind: Audio, note: "n"),
+            (name: "player/character", path: "player/character.glb", source: "x", kind: SkinnedMesh, note: "n", optional: true)]"#).unwrap();
         assert_eq!(m["audio/shot_ar"], "audio/Rifle_SingleShot.ogg");
+        assert_eq!(m["player/character"], "player/character.glb");
     }
 
     #[test]

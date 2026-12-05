@@ -2,6 +2,8 @@
 //!
 //! `assetcheck [--dir <path>] [--allow-missing]`; default dir is `<workspace>/ignored/assets`.
 //! Checks every entry's file exists and prints mesh/skin/joint/animation counts for glTF/GLB files.
+//! An entry marked `optional: true` names a file built later: it may be missing, but is checked
+//! like any other once it is there.
 #![forbid(unsafe_code)]
 
 use serde::Deserialize;
@@ -21,6 +23,8 @@ struct Entry {
     kind: Kind,
     #[allow(dead_code)] // human-only; declared so deny_unknown_fields still checks the schema
     note: String,
+    #[serde(default)]
+    optional: bool,
 }
 
 #[derive(Debug, Deserialize, PartialEq)]
@@ -113,8 +117,12 @@ fn main() -> ExitCode {
     for e in &entries {
         let file = dir.join(&e.path);
         if !file.is_file() {
-            println!("MISSING {} ({})", e.name, e.path);
-            missing += 1;
+            if e.optional {
+                println!("optional {} ({}) is not built yet", e.name, e.path);
+            } else {
+                println!("MISSING {} ({})", e.name, e.path);
+                missing += 1;
+            }
             continue;
         }
         if !matches!(e.kind, Kind::Mesh | Kind::SkinnedMesh) {
