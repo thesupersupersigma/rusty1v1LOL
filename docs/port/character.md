@@ -585,3 +585,159 @@ and editor give the same files.
 `textures/` holds the copied texture files, `bake_log.txt` the counts, one line per clip (frames,
 moving nodes, root motion, how far the hips travel) and any warnings, ending in `BAKE OK` or
 `BAKE FAILED`.
+
+## 6. Converting to GLB (`tools/charbake`)
+
+```sh
+cd /home/thesupersupersigma/rusty1v1LOL && cargo run -p charbake --release -- ignored/unity-bake-output --out ignored/assets/player/character.glb --report
+```
+
+| Flag | Effect |
+|---|---|
+| `--out <file>` | required; written through a temporary file, so a failure leaves nothing half done |
+| `--clips <glob>` | only the clips whose name matches (`*`, `?`) |
+| `--fps <n>` | resample the clips (1–240; default: the baked 30) |
+| `--no-textures` | no images in the GLB |
+| `--report` | joint, node, mesh, clip and frame counts, one line per clip |
+| `--validate` | load the result back with the `gltf` crate and check weights, joints and keys before writing |
+
+Every file the bake names is checked first (size, indices, node order, finite numbers, paths inside
+the folder); an error names the file.
+
+What the GLB holds:
+
+* Node `PolyPlayer` with the prefab's 0.95 scale (do not apply it a second time) → `QUICK` →
+  `Root/Hips/…`, 105 bake nodes in all.
+* The body as a skinned mesh at the scene root: a skin of 65 joints, inverse bind matrices from the
+  bind poses. The face as a plain mesh on its node under `Head`.
+* Materials: base colour and texture, metallic 0, roughness 1; the face is `alphaMode: BLEND`. The
+  toon shading (ramp, rim, specular map) is not reproduced.
+* One animation per clip, named after the clip's file, linear keys, `extras.loop`. Every joint's
+  rotation is keyed in every clip, other node properties only if some clip moves them.
+* **Clips play in place,** as in the original (§2): the root track stays in the bake output and is
+  not applied.
+* **Coordinates:** the same convention as every ripped GLB (X mirrored), so it **needs the same
+  Y-180° loader fix**, `Quat::from_rotation_y(PI)` ([coordinates.md](coordinates.md)).
+
+`player/character` is an optional entry of `ignored/assets/manifest.ron`: until the GLB exists
+`assetcheck` only mentions it and the client keeps its capsule. Task 06b makes the client load it.
+
+## 7. Doing the bake
+
+Once, on a machine with a screen: a Unity Personal licence can only be activated by signing in to
+the Unity Hub window, so the server cannot do it.
+
+**You need** (estimates, **(inferred)**): about 12 GB free (the editor is a ~3 GB download and ~7 GB
+installed, the opened kit stays under 1 GB, the result is ~35 MB), 8 GB RAM, and 30–60 minutes,
+mostly download and install. The bake itself should take a few minutes.
+
+### macOS (the Intel MacBook)
+
+1. Install **Unity Hub** from <https://unity.com/download> and open it.
+2. Sign in with a free Unity account. If no licence appears: Hub settings (gear) → **Licenses** →
+   **Add** → **Get a free personal license**.
+3. Install the editor **2022.3.53f1** (the game's own build), Intel version, with **no extra
+   modules**. This opens it in the Hub:
+
+   ```sh
+   cd ~ && open "unityhub://2022.3.53f1/df4e529d20d3"
+   ```
+
+   (Or in the Hub: Installs → Install Editor → Archive → download archive → 2022.3.53f1.)
+4. Get the kit: Finder → Go → Connect to Server (⌘K) →
+   `smb://10.0.0.140/actuallyStorage/rusty1v1LOL-builds/`, copy `rusty1v1-unity-bake-kit.zip` into
+   Downloads, then:
+
+   ```sh
+   cd ~/Downloads && unzip -q -o rusty1v1-unity-bake-kit.zip
+   ```
+5. Hub → Projects → **Add** → **Add project from disk** → `Downloads/rusty1v1-unity-bake`, and open
+   it with 2022.3.53f1. The first import takes a while. "Missing script" warnings and pink
+   materials are expected. If Unity offers **Safe Mode**, our script did not compile: stop and keep
+   the first red line of the Console.
+6. Menu **Rusty1v1 → Bake character**. A dialog appears when it is done.
+
+   Without the window instead (sign in once in the Hub first, keep Unity closed):
+
+   ```sh
+   cd ~/Downloads/rusty1v1-unity-bake && /Applications/Unity/Hub/Editor/2022.3.53f1/Unity.app/Contents/MacOS/Unity -batchmode -projectPath "$PWD" -executeMethod Rusty1v1Bake.Run -quit -logFile unity_batch.log; echo "exit $?"; tail -n 1 BakeOutput/bake_log.txt
+   ```
+7. Check that `BakeOutput/bake_log.txt` ends with `BAKE OK`, then drag the whole **BakeOutput**
+   folder from `Downloads/rusty1v1-unity-bake` into the `rusty1v1LOL-builds` share window.
+
+### Windows PC
+
+1. Install **Unity Hub** from <https://unity.com/download> and open it.
+2. Sign in with a free Unity account; if no licence appears: **Licenses** → **Add** → **Get a free
+   personal license**.
+3. Install the editor **2022.3.53f1** with **no modules** (untick Visual Studio too). In PowerShell:
+
+   ```powershell
+   cd $HOME; Start-Process "unityhub://2022.3.53f1/df4e529d20d3"
+   ```
+4. Get and unpack the kit:
+
+   ```powershell
+   cd $HOME\Downloads; Copy-Item \\10.0.0.140\actuallyStorage\rusty1v1LOL-builds\rusty1v1-unity-bake-kit.zip .; Expand-Archive -Force rusty1v1-unity-bake-kit.zip .
+   ```
+5. Hub → Projects → **Add** → **Add project from disk** → `Downloads\rusty1v1-unity-bake`, open it
+   with 2022.3.53f1. "Missing script" warnings and pink materials are expected; **Safe Mode** means
+   our script did not compile.
+6. Menu **Rusty1v1 → Bake character**, or without the window (Unity closed):
+
+   ```powershell
+   cd $HOME\Downloads\rusty1v1-unity-bake; & "C:\Program Files\Unity\Hub\Editor\2022.3.53f1\Editor\Unity.exe" -batchmode -projectPath "$PWD" -executeMethod Rusty1v1Bake.Run -quit -logFile unity_batch.log | Out-Null; "exit $LASTEXITCODE"; Get-Content BakeOutput\bake_log.txt -Tail 1
+   ```
+7. Check that the log ends with `BAKE OK`, then copy the result to the share:
+
+   ```powershell
+   cd $HOME\Downloads\rusty1v1-unity-bake; New-Item -ItemType Directory -Force \\10.0.0.140\actuallyStorage\rusty1v1LOL-builds\BakeOutput | Out-Null; Copy-Item -Recurse -Force BakeOutput\* \\10.0.0.140\actuallyStorage\rusty1v1LOL-builds\BakeOutput\
+   ```
+
+### Then on the server
+
+```sh
+cd /home/thesupersupersigma/rusty1v1LOL && mkdir -p ignored/unity-bake-output && cp -r /storage/actuallyStorage/rusty1v1LOL-builds/BakeOutput/. ignored/unity-bake-output/
+cd /home/thesupersupersigma/rusty1v1LOL && cargo run -p charbake --release -- ignored/unity-bake-output --out ignored/assets/player/character.glb --report --validate
+cd /home/thesupersupersigma/rusty1v1LOL && cargo run -p assetcheck
+```
+
+### Did it work?
+
+A good `bake_log.txt` has: `nodes: 105, humanoid bones mapped: 52`, the body mesh with 3991
+vertices and 65 joints, the face with 68 vertices, `clips in Assets/AnimationClip: 104, referenced
+by the controller: 104`, one line per clip with many moving nodes, about 7300 frames in total, and
+`BAKE OK` last.
+
+| Sign | Meaning |
+|---|---|
+| Safe Mode, or no **Rusty1v1** menu | The script did not compile in the editor |
+| `BAKE FAILED: … not a valid humanoid avatar` or `missing asset …` | The export's files did not import |
+| `BAKE FAILED: … no clip moved the skeleton` | Humanoid retargeting did not work at all |
+| `WARNING: … does not report QuickAvatar bound` | Check that the clip lines still show moving nodes |
+| `WARNING: … moved no bone` / `not imported as a humanoid clip` | That clip did not retarget; the rest may be fine |
+| `WARNING: … moves the hips … without root motion` | The clip keeps its travel in the hips. Right for falls and some emotes, wrong for walk and run clips |
+| `WARNING: material … no base colour texture` | The character will be untextured |
+| `charbake: …` on the server | The message names the file; usually an incomplete copy |
+
+Either way, keep `bake_log.txt` (and `unity_batch.log` or the Editor log).
+
+### Removing Unity afterwards
+
+* **macOS:** Hub → Installs → ⋯ next to 2022.3.53f1 → Uninstall. Quit the Hub, move **Unity Hub**
+  from Applications to the Bin, and delete `~/Library/Application Support/UnityHub`,
+  `~/Library/Unity`, `Downloads/rusty1v1-unity-bake` and the zip.
+* **Windows:** Hub → Installs → Uninstall; Settings → Apps → uninstall **Unity Hub**; delete
+  `%APPDATA%\UnityHub`, `%LOCALAPPDATA%\Unity`, `Downloads\rusty1v1-unity-bake` and the zip.
+
+## 8. What was checked without Unity
+
+* The bake script type-checks (C# 9, .NET Standard 2.1) against the `UnityEngine` assemblies the
+  game ships (2022.3.53f1). The game ships no `UnityEditor.dll`, so the editor calls were checked
+  only against hand-written stand-ins. **It has never run in an editor.**
+* Not checkable before the bake: that the editor imports these exported assets, and that
+  `AnimationMode` retargets the humanoid clips onto `QuickAvatar` as the game does.
+* `charbake` on a rest-pose bake built from the real mesh, prefab and materials (a scratch script,
+  no Unity) gives a body identical in every vertex attribute to AssetRipper's
+  `SM_Chr_Quick_01.glb`, node transforms identical to its `PolyPlayer.glb`, and a skinned rest pose
+  where the Unity data puts it (1.79 m tall at 0.95 scale).

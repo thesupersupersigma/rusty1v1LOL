@@ -81,8 +81,22 @@ triangle is counter-clockwise when viewed from the side its stored normal points
 rotation, then apply the converted Unity transform from the data pack on top. It is a proper rotation, so the
 winding stays correct; no index swapping. Example: a ramp placed with Unity rotation `q_u` uses
 `Transform { rotation: coords::rot(q_u) * Quat::from_rotation_y(PI), .. }` for its mesh child.
-**(inferred)**: the same X-negation applies to skinned meshes, skeleton bind poses and animation clips in the
-rip (only static meshes were measured); verify on `PolyPlayer` before relying on it.
+## Skinned data (measured, Task 06a)
+
+The same X-negation holds for the rip's skinned data. Compared with the Unity YAML of the default
+player body:
+
+* `SM_Chr_Quick_01.glb`: position, normal `(-x, y, z)`; tangent `(-x, y, z, -w)`; UV `(u, 1 - v)`;
+  joint indices and weights unchanged; every triangle wound the other way round. All 9726 triangle
+  corners match exactly.
+* `PolyPlayer.glb`: node translation `(-x, y, z)`, rotation `(x, -y, -z, w)`, scale unchanged, for
+  all 105 nodes of the `QUICK` rig. The prefab root's own transform (and its 0.95 scale) is left out.
+
+`tools/charbake` writes `ignored/assets/player/character.glb` from the Unity bake in exactly this
+convention, so **it needs the same `Quat::from_rotation_y(PI)` as every ripped GLB**. The rip has
+no inverse bind matrices to compare, so those are converted as `S_x B S_x`; a rest-pose bake of the
+real data put the skinned body where the Unity data puts it. Its top node carries the 0.95 scale.
+**(inferred)** until the bake has run: nothing about sampled animations has been seen yet.
 
 ## Practice map specifics (`data/original/maps/practice.ron`)
 
