@@ -180,6 +180,13 @@ pub struct BuildPieceDef {
     /// Bits per mask slot: 1 = tile solid (1) / removed (0); 3 = ramp arrow value
     /// 0 off, 1 LEFT, 2 RIGHT, 3 UP, 4 DOWN (`RampBuilding.GetStateByToggled`).
     pub bits_per_slot: u8,
+    /// `BuildingPart.CheckDistanceUp`: a player the new shape overlaps is lifted out (floor,
+    /// ramp, roof) instead of pushed back (wall).
+    pub reposition_up: bool,
+    /// The root collider on layer `BuildingEdit` (wall `Collider`, floor `EditCollider`): a
+    /// trigger covering the whole piece, openings included, that the edit ray hits when it hits
+    /// no solid collider. Piece space (Bevy).
+    pub edit_box: Option<BoxShape>,
     /// Shapes, ordered by `BuildingShapeState.ChildIndex` (`piece_options.csv`).
     pub options: Vec<PieceOption>,
     /// Edit table `toggled_to_state` (`WallBuilding`/`FloorBuilding`/`RoofBuilding`/`RampBuilding`),
@@ -207,6 +214,60 @@ pub struct PieceOption {
     pub local_rot: Quat,
     /// `IntersectionPoints.Points` in order: support/overlap probes.
     pub intersection_points: Vec<IntersectionPoint>,
+    /// Solid colliders of this shape, in the option node's space (Bevy): those the placed piece
+    /// enables, without the zero-thickness `InsideCollider` stuck detectors. A door's panel is
+    /// in `door`.
+    pub colliders: Vec<Collider>,
+    /// `DoorOption` shapes only.
+    pub door: Option<DoorShape>,
+}
+
+/// One solid collider of a shape option (prefab YAML).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Collider {
+    /// GameObject path below the option node.
+    pub path: String,
+    /// `false`: on layer `BuildingEdit`, which players collide with but shots and the camera
+    /// pass through.
+    pub blocks_shots: bool,
+    pub shape: ColliderShape,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum ColliderShape {
+    /// `BoxCollider` (also a `MeshCollider` whose mesh is a plain box).
+    Cuboid(BoxShape),
+    /// `MeshCollider`.
+    Mesh(MeshShape),
+}
+
+/// An oriented box.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct BoxShape {
+    pub center: Vec3,
+    pub half_extents: Vec3,
+    pub rotation: Quat,
+}
+
+/// The triangles of a collision mesh (`Mesh/<name>.asset`), vertices welded.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MeshShape {
+    pub name: String,
+    pub vertices: Vec<Vec3>,
+    /// Counter-clockwise seen from outside.
+    pub triangles: Vec<[u16; 3]>,
+}
+
+/// A `DoorOption`'s door (`DoorOption.Interact`): the solid panel (`TouchDoor`), turned about
+/// the vertical through `Pivot`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct DoorShape {
+    /// Closed pose, option node space.
+    pub panel: BoxShape,
+    /// Option node space.
+    pub pivot: Vec3,
+    /// `DoorOption.rotateAngle`, degrees.
+    pub swing_deg: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -242,6 +303,43 @@ pub struct EditPattern {
 
 fn finite3(v: Vec3, what: impl Fn() -> String) -> Result<(), DataError> {
     ensure(v.is_finite(), || format!("{} is not finite ({v})", what()))
+}
+
+impl BoxShape {
+    fn validate(&self, what: impl Fn() -> String) -> Result<(), DataError> {
+        finite3(self.center, &what)?;
+        finite3(self.half_extents, &what)?;
+        ensure(self.half_extents.min_element() > 0.0, || {
+            format!("{}: empty box", what())
+        })?;
+        ensure(
+            self.rotation.is_finite() && self.rotation.is_normalized(),
+            || format!("{}: rotation is not a unit quaternion", what()),
+        )
+    }
+}
+
+impl ColliderShape {
+    fn validate(&self, what: impl Fn() -> String) -> Result<(), DataError> {
+        match self {
+            Self::Cuboid(b) => b.validate(what),
+            Self::Mesh(m) => {
+                ensure(!m.triangles.is_empty(), || {
+                    format!("{}: mesh without triangles", what())
+                })?;
+                for v in &m.vertices {
+                    finite3(*v, &what)?;
+                }
+                ensure(
+                    m.triangles
+                        .iter()
+                        .flatten()
+                        .all(|&i| usize::from(i) < m.vertices.len()),
+                    || format!("{}: triangle index out of range", what()),
+                )
+            }
+        }
+    }
 }
 
 impl BuildingFile {
@@ -388,6 +486,9 @@ impl BuildingFile {
                 || w("duplicate mask slot"),
             )?;
 
+            if let Some(b) = &p.edit_box {
+                b.validate(|| w("edit_box"))?;
+            }
             ensure(!p.options.is_empty(), || w("options is empty"))?;
             let mut opt_names = HashSet::new();
             for (i, o) in p.options.iter().enumerate() {
@@ -402,6 +503,18 @@ impl BuildingFile {
                 ensure(o.mesh_colliders + o.box_colliders > 0, || {
                     wo("no colliders")
                 })?;
+                ensure(!o.colliders.is_empty(), || wo("no solid colliders"))?;
+                for c in &o.colliders {
+                    c.shape.validate(|| wo(&format!("collider {}", c.path)))?;
+                }
+                ensure((o.kind == OptionKind::Door) == o.door.is_some(), || {
+                    wo("door data must match the option kind")
+                })?;
+                if let Some(d) = &o.door {
+                    d.panel.validate(|| wo("door panel"))?;
+                    finite3(d.pivot, || wo("door pivot"))?;
+                    ensure_finite(d.swing_deg, || wo("door swing"))?;
+                }
                 ensure(!o.intersection_points.is_empty(), || {
                     wo("no intersection points")
                 })?;

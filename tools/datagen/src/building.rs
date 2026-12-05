@@ -1,6 +1,7 @@
 //! building.ron from `ignored/re/building/` (pieces, piece_options, edit_patterns,
 //! intersection_points, constants CSVs + prefab_<piece>.json for option transforms).
-use crate::util::{read_csv, ron, Row, Table};
+use crate::prefab;
+use crate::util::{export, read_csv, ron, yaml_value, Row, Table};
 use crate::{Output, Res};
 use glam::{Quat, Vec3};
 use rusty1v1_data::building::*;
@@ -153,7 +154,16 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
             .ok_or_else(|| at("layer"))?
             .0
             .parse()?;
-        let piece_opts = piece_options(&dir, &name, &options, &points)?;
+        let nodes = prefab_nodes(&dir, &name)?;
+        let yaml = export(re).join(format!("Assets/Resources/{name}.prefab"));
+        let reposition_up = match yaml_value(&yaml, "CheckDistanceUp")?.as_str() {
+            "0" => false,
+            "1" => true,
+            v => return Err(at(&format!("CheckDistanceUp {v}")).into()),
+        };
+        // `re/../..`: the mesh paths in the dump are relative to the project root.
+        let project = re.join("../..");
+        let piece_opts = piece_options(&project, &yaml, &nodes, &name, &options, &points)?;
         let (mask_slots, bits_per_slot, edit_patterns) =
             edit_table(&name, r.parse("edit_tiles")?, &patterns, &piece_opts)?;
         let p = BuildPieceDef {
@@ -168,6 +178,8 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
             place_max_dist_factor: r.f32("place_max_dist_factor (x sizeXY=4.25)")?,
             edit_max_dist_factor: r.f32("edit_max_dist_factor (x sizeXY=4.25)")?,
             edit_tiles: r.parse("edit_tiles")?,
+            reposition_up,
+            edit_box: prefab::edit_box(&nodes)?,
             mask_slots,
             bits_per_slot,
             options: piece_opts,
@@ -225,27 +237,37 @@ fn tidy(v: f32) -> f32 {
     (v * 1e6).round() / 1e6 + 0.0
 }
 
+/// `prefab_<piece>.json`: the prefab's nodes in depth-first order.
+fn prefab_nodes(dir: &Path, piece: &str) -> Res<Vec<serde_json::Value>> {
+    let path = dir.join(format!("prefab_{piece}.json"));
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?)
+}
+
 fn piece_options(
-    dir: &Path,
+    project: &Path,
+    yaml: &Path,
+    nodes: &[serde_json::Value],
     piece: &str,
     options: &Table,
     points: &Table,
 ) -> Res<Vec<PieceOption>> {
-    // prefab_<piece>.json: flat node list; depth-1 nodes are the root's children in m_Children
-    // order, so an option's position among them is BuildingShapeState.ChildIndex.
-    let json_path = dir.join(format!("prefab_{piece}.json"));
-    let nodes: Vec<serde_json::Value> =
-        serde_json::from_str(&std::fs::read_to_string(&json_path)?)?;
-    let children: Vec<&serde_json::Value> = nodes.iter().filter(|n| n["depth"] == 1).collect();
+    // Depth-1 nodes are the root's children in m_Children order, so an option's position among
+    // them is BuildingShapeState.ChildIndex.
+    let children: Vec<(usize, &serde_json::Value)> = nodes
+        .iter()
+        .enumerate()
+        .filter(|(_, n)| n["depth"] == 1)
+        .collect();
     let vec3 = |v: &serde_json::Value, k: &str| -> Res<Vec3> {
         let a = v[k]
             .as_array()
             .filter(|a| a.len() == 3)
-            .ok_or_else(|| format!("{}: {k} not a 3-array", json_path.display()))?;
+            .ok_or_else(|| format!("prefab_{piece}.json: {k} not a 3-array"))?;
         let f = |i: usize| {
             a[i].as_f64()
                 .map(|x| x as f32)
-                .ok_or_else(|| format!("{}: {k}[{i}] not a number", json_path.display()))
+                .ok_or_else(|| format!("prefab_{piece}.json: {k}[{i}] not a number"))
         };
         Ok(Vec3::new(f(0)?, f(1)?, f(2)?))
     };
@@ -260,9 +282,9 @@ fn piece_options(
         let index: usize = r.parse("option_index (BuildingShapeState.ChildIndex)")?;
         check(index == out.len(), || at("option_index not sequential"))?;
         let name = r.str("option_name")?.to_owned();
-        let node = children
+        let &(start, node) = children
             .get(index)
-            .filter(|n| n["name"] == name.as_str())
+            .filter(|(_, n)| n["name"] == name.as_str())
             .ok_or_else(|| {
                 at(&format!(
                     "child {index} of prefab_{piece}.json is not {name:?}"
@@ -315,12 +337,27 @@ fn piece_options(
                 is_edge: p.bool("is_edge")?,
             }); // + 0 drops -0.0
         }
+        let kind = match r.str("kind")? {
+            "BuildingOption" => OptionKind::Building,
+            "DoorOption" => OptionKind::Door,
+            k => return Err(at(&format!("unknown option kind {k}")).into()),
+        };
+        let swing = match kind {
+            OptionKind::Door => Some(yaml_value(yaml, "rotateAngle")?.parse()?),
+            OptionKind::Building => None,
+        };
+        let solid = prefab::option_colliders(project, nodes, start, swing)?;
+        check(solid.counts == (mesh_colliders, box_colliders), || {
+            at(&format!(
+                "prefab has {:?} mesh/box colliders, piece_options.csv {:?}",
+                solid.counts,
+                (mesh_colliders, box_colliders)
+            ))
+        })?;
         out.push(PieceOption {
-            kind: match r.str("kind")? {
-                "BuildingOption" => OptionKind::Building,
-                "DoorOption" => OptionKind::Door,
-                k => return Err(at(&format!("unknown option kind {k}")).into()),
-            },
+            kind,
+            colliders: solid.colliders,
+            door: solid.door,
             mesh: r.str("mesh")?.to_owned(),
             mesh_size: Vec3::new(size[0], size[1], size[2]),
             mesh_colliders,

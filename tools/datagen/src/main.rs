@@ -10,6 +10,7 @@ mod combat;
 mod map;
 mod modes;
 mod player;
+mod prefab;
 mod scene;
 mod util;
 
