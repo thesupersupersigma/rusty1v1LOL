@@ -7,6 +7,7 @@
 //! Source of truth for every value: `docs/map/*` (Task 01).
 #![forbid(unsafe_code)]
 
+pub mod animator;
 pub mod building;
 pub mod combat;
 pub mod coords;
@@ -33,7 +34,9 @@ pub mod files {
     pub const PLAYER: &str = "player.ron";
     pub const INPUT_ACTIONS: &str = "input_actions.ron";
     pub const PRACTICE_MAP: &str = "maps/practice.ron";
-    /// Every file of a data directory.
+    /// Client-only (character animation), so not part of [`DataPack`](crate::DataPack).
+    pub const ANIMATOR: &str = "animator.ron";
+    /// Every file [`DataPack`](crate::DataPack) loads.
     pub const ALL: [&str; 8] = [
         MODES,
         WEAPONS,
