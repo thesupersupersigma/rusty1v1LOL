@@ -29,7 +29,7 @@ pub fn frames(dt: f32) -> u32 {
 }
 
 /// `CameraZoomSettings`: what a zoom changes about the camera.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Zoom {
     /// `defaultDistance`: distance from the pivot when nothing is in the way, metres.
     pub distance: f32,
@@ -93,7 +93,7 @@ pub fn kicked(yaw: f32, pitch: f32, recoil: Vec2) -> (f32, f32) {
 /// What shooting does to the camera. Recoil is an angle offset on the view, so it moves the aim
 /// (the shot rays come from the camera) and the body's heading with it; shake jitters the
 /// camera's position, and with it the shot origin.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Kick {
     /// Recoil offset, degrees: +x turns the view left, +y up.
     pub recoil: Vec2,
@@ -237,7 +237,7 @@ pub fn collide(
 }
 
 /// Aiming down sights: `WeaponsController._isAiming` and `CameraManager`'s zoom lerp.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Aim {
     /// `IsZoomIn` / `_isAiming`: aiming spread, the zoomed ray origin, zooming in.
     pub aiming: bool,

@@ -13,7 +13,7 @@ use rusty1v1_data::building::{
 use crate::collide::{Obb, Solid, TriMesh};
 use crate::world::{EntityId, Hasher, PieceId};
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Piece {
     pub id: PieceId,
     pub kind: BuildingType,

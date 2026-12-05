@@ -2,12 +2,12 @@
 //! Events are emitted in a fixed order inside a step, so equal inputs give equal event streams.
 use glam::Vec3;
 use rusty1v1_data::building::BuildingType;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::world::{EntityId, PieceId};
 
 /// What a shot or swing hit.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Target {
     Avatar(EntityId),
     Piece(PieceId),
@@ -16,7 +16,7 @@ pub enum Target {
 }
 
 /// Why health or armor went down.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DamageCause {
     /// A weapon (hotbar slot of the attacker).
     Weapon { slot: u8 },
@@ -25,7 +25,7 @@ pub enum DamageCause {
 }
 
 /// Why a placement was refused (`docs/map/building.md` §4 validity rules).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BuildReject {
     /// `ModeInfo.BuildsDisabled`.
     Disabled,
@@ -42,7 +42,7 @@ pub enum BuildReject {
 }
 
 /// Why an edit was refused.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EditReject {
     /// Nothing editable under the crosshair within the edit range.
     NoTarget,
@@ -53,7 +53,7 @@ pub enum EditReject {
 }
 
 /// Why a piece went away.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PieceEnd {
     /// Health reached 0.
     Destroyed,
@@ -61,7 +61,7 @@ pub enum PieceEnd {
     Collapsed,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum SimEvent {
     /// A player joined and appeared at `pos` (feet).
     Spawned {

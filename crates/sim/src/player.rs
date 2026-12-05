@@ -18,7 +18,7 @@ use crate::event::SimEvent;
 use crate::input::PlayerInput;
 use crate::world::{ticks, Config, EntityId, Hasher, PieceId};
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum AvatarKind {
     Human,
     /// AimTrainer `BotController` with `_isStaticBot` (`docs/map/modes.md` §8.2): never moves or
@@ -29,7 +29,7 @@ pub enum AvatarKind {
     },
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Avatar {
     pub id: EntityId,
     pub kind: AvatarKind,

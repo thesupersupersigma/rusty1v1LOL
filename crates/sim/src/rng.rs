@@ -3,7 +3,7 @@
 //! (combat.md §7); any deterministic generator gives the same observable behaviour.
 
 /// SplitMix64 (Steele, Lea, Flood 2014): tiny, fast, full 64-bit period.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Rng(u64);
 
 impl Rng {

@@ -20,7 +20,8 @@ Numbers come from the data pack (`data/original/*.ron`, [datapack.md](datapack.m
 
 | Piece | What |
 |---|---|
-| `World::new(&DataPack, mode, seed)` | Copies what it needs into `Config` (player and camera params, the `ModeInfo`, map layout, building file, the starting weapons), places the map's dummies. Players join with `add_player` (single spawn points in join order). |
+| `World::new(&DataPack, mode, seed)` | Copies what it needs into `Config` (player and camera params, the `ModeInfo`, map layout, building file, the starting weapons), places the map's dummies in offline modes only (they are AimTrainer targets borrowed for Practice, `brainstorm.md` §1.9; since Task 06). Players join with `add_player` (single spawn points in join order) and leave with `remove_player` (dead for good, id not reused). |
+| `World::state()` / `set_state()` | `WorldState`: every piece of mutable state (what `state_hash` covers), serde-serializable; what a server sends and a client restores (piece colliders are rebuilt). Restoring changes nothing: `tests/determinism.rs`. |
 | `World::step(&[PlayerInput]) -> Vec<SimEvent>` | One fixed step of `Config::dt` = **0.05 s** (Unity `Fixed Timestep`, `player.md` §2, §14). |
 | Queries for clients (Task 04) | `World::placement` (where a piece would go and why not), `World::edit_target`, `World::in_edit_range`, `World::camera` / `camera_at` (also for poses between ticks), `shot_ray`, `view_ray`, `aim_point`, `look_to`, `piece_shape`, `building::tiles`. Read-only; the rules run the same code. |
 | `script::{Scenario, Script}` | The scenario format and its driver, shared by `simcli` and the client's `--script`. `loadouts: true` starts with the loadout kit (pickaxe, 9mm Pistol, SCAR). |

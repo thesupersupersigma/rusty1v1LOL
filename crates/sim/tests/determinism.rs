@@ -6,8 +6,15 @@ use rusty1v1_sim::rng::Rng;
 use rusty1v1_sim::{PlayerInput, SimEvent, World};
 
 /// `ticks` of random but reproducible inputs (from `input_seed`) for every human, against a world
-/// seeded with `world_seed`. Returns every tick's events and the final hash.
-fn play(mode: &str, world_seed: u64, input_seed: u64, ticks: usize) -> (Vec<Vec<SimEvent>>, u64) {
+/// seeded with `world_seed`. Returns every tick's events and the final hash. Every `restore_every`
+/// ticks the world is swapped for a fresh one given its `state()`, as a client applies a snapshot.
+fn play_restoring(
+    mode: &str,
+    world_seed: u64,
+    input_seed: u64,
+    ticks: usize,
+    restore_every: Option<usize>,
+) -> (Vec<Vec<SimEvent>>, u64) {
     let mut w = World::new(data(), mode, world_seed).unwrap();
     let mut ev = Vec::new();
     let players = [w.add_player(&mut ev), w.add_player(&mut ev)];
@@ -26,7 +33,13 @@ fn play(mode: &str, world_seed: u64, input_seed: u64, ticks: usize) -> (Vec<Vec<
             ..Default::default()
         })
         .collect();
-    for _ in 0..ticks {
+    for t in 0..ticks {
+        if restore_every.is_some_and(|n| t % n == n - 1) {
+            let mut fresh = World::new(data(), mode, 12345).unwrap();
+            fresh.set_state(w.state());
+            assert_eq!(fresh.state_hash(), w.state_hash());
+            w = fresh;
+        }
         let inputs: Vec<PlayerInput> = held
             .iter_mut()
             .map(|h| {
@@ -57,6 +70,18 @@ fn play(mode: &str, world_seed: u64, input_seed: u64, ticks: usize) -> (Vec<Vec<
         out.push(w.step(&inputs));
     }
     (out, w.state_hash())
+}
+
+fn play(mode: &str, world_seed: u64, input_seed: u64, ticks: usize) -> (Vec<Vec<SimEvent>>, u64) {
+    play_restoring(mode, world_seed, input_seed, ticks, None)
+}
+
+#[test]
+fn restoring_the_state_changes_nothing() {
+    // A world rebuilt from `state()` (pieces' colliders included) plays on exactly the same.
+    let a = play("Practice", 42, 7, 1500);
+    let b = play_restoring("Practice", 42, 7, 1500, Some(37));
+    assert_eq!(a, b);
 }
 
 #[test]
