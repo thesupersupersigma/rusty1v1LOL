@@ -206,7 +206,7 @@
    "human": true,
    "frames": 3,
    "root_motion": false,
-   "moved_nodes": 0,
+   "animated_nodes": 0,
    "data": "clip000.bin"
   },
   {
@@ -218,7 +218,7 @@
    "human": true,
    "frames": 4,
    "root_motion": true,
-   "moved_nodes": 2,
+   "animated_nodes": 2,
    "data": "clip001.bin"
   }
  ]

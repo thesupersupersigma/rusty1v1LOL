@@ -55,7 +55,7 @@ def clip(name, file, length, loop, times, changes, root_z=lambda k: 0.0):
             pose += list(position) + list(rotation) + list(n["scale"])
     root = flat([[0.0, 0.0, root_z(k)] + IDENTITY for k in range(len(times))])
     return {"name": name, "clip_name": name, "length": length, "frame_rate": 30.0, "loop": loop, "human": True,
-            "frames": len(times), "root_motion": root_z(len(times) - 1) != 0.0, "moved_nodes": len(changes(0)),
+            "frames": len(times), "root_motion": root_z(len(times) - 1) != 0.0, "animated_nodes": len(changes(0)),
             "data": floats(file, times + pose + root)}
 
 
