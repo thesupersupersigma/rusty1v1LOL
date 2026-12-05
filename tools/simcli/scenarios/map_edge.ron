@@ -1,0 +1,13 @@
+// Run off the west edge of the Practice map (`Map` bounds x 0..100, y -1..500): below -1 the
+// player is put back where it spawned, keeping its speed, with no damage even where fall damage
+// is on (`PlayerBoundaries.cs`).
+(
+  name: "off the map and back",
+  mode: "Arena",
+  seed: 9,
+  steps: [
+    (ticks: 40, note: Some("AR out, spawn drop"), yaw: Some(90.0), input: (slot: Some(2))),
+    (ticks: 150, note: Some("run west off the edge, back at spawn, run on"), input: (move_y: 1.0)),
+    (ticks: 20, note: Some("stop")),
+  ],
+)

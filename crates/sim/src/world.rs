@@ -267,8 +267,34 @@ impl World {
             });
             self.act(eid, &input, &mut events);
         }
+        // `PlayerBoundaries.Update`, for every living player and bot.
+        for id in 0..self.avatars.len() as EntityId {
+            self.boundaries(id, &mut events);
+        }
         self.tick += 1;
         events
+    }
+
+    /// `PlayerBoundaries.GameBoundaries`: below or above the map box a body jumps back to where
+    /// it appeared, or, in team modes without score on death, to a random spawn point. Velocity and
+    /// the fall-damage start height are kept and nothing is damaged. Box modes' sideways clamp is
+    /// in `player::move_avatar`; parkour checkpoints are not ported.
+    fn boundaries(&mut self, id: EntityId, events: &mut Vec<SimEvent>) {
+        let (b, m) = (self.cfg.map.bounds, &self.cfg.mode);
+        let a = &mut self.avatars[id as usize];
+        if !a.alive || (b.min.y..=b.max.y).contains(&a.pos.y) {
+            return;
+        }
+        a.pos = if m.is_teams && !m.should_raise_score_on_death {
+            let points = &self.cfg.map.spawns.single;
+            points[self.rng.index(points.len())].position
+        } else {
+            a.spawn
+        };
+        events.push(SimEvent::LeftBoundaries {
+            player: id,
+            to: a.pos,
+        });
     }
 
     fn act(&mut self, id: EntityId, input: &PlayerInput, events: &mut Vec<SimEvent>) {

@@ -20,6 +20,7 @@ pub struct MapLayout {
     /// `ModeInfo` name that loads this layout (`Practice`; `RE/modes/modes_decoded.csv` `ScenePool` `NormalMap:1`).
     pub mode: String,
     pub ground: Ground,
+    pub bounds: Bounds,
     /// Children of the `Map` component's spawn parents (`Map.cs` `_singleSpawnPoints` /
     /// `_ffaSpawnPoints` / `_teamSpawnPoints`, iterated with `foreach (Transform item in parent)`).
     pub spawns: SpawnSets,
@@ -55,6 +56,14 @@ pub struct Ground {
     pub collider: BoxCollider,
     /// Height players stand on: collider centre y + half height (`docs/map/modes.md` §8.1: ~0.09).
     pub walkable_y: f32,
+}
+
+/// The `Map` component's boundary box (`_mapMin*` / `_mapMax*`, `Map.cs:95-96`
+/// `MinGroundSize` / `MaxGroundSize`, world space), used by `PlayerBoundaries`.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+pub struct Bounds {
+    pub min: Vec3,
+    pub max: Vec3,
 }
 
 /// A Unity `BoxCollider` in world space as an oriented box.
@@ -221,6 +230,13 @@ impl MapLayout {
             l.x.abs() <= g.collider.half_extents.x && l.z.abs() <= g.collider.half_extents.z
         };
 
+        let Bounds { min, max } = self.bounds;
+        vec_ok(min, || format!("{t}: bounds min"))?;
+        vec_ok(max, || format!("{t}: bounds max"))?;
+        ensure(min.cmplt(max).all(), || {
+            format!("{t}: bounds min {min} not below max {max}")
+        })?;
+
         let s = &self.spawns;
         ensure(!s.single.is_empty(), || {
             format!("{t}: no single spawn points")
@@ -238,6 +254,10 @@ impl MapLayout {
         let mut names = HashSet::new();
         for (set, p) in all {
             let w = || format!("{t}: spawn {set}/{}", p.name);
+            ensure(
+                p.position.cmpge(min).all() && p.position.cmple(max).all(),
+                || format!("{}: outside the map bounds", w()),
+            )?;
             vec_ok(p.position, w)?;
             quat_ok(p.rotation, w)?;
             ensure(names.insert((set, p.name.as_str())), || {
