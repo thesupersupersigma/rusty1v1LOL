@@ -40,6 +40,7 @@ struct Summary {
     jumps: u32,
     landings: Vec<f32>,
     fall_damage: i64,
+    left_boundaries: u32,
     weapons: BTreeMap<u8, WeaponStats>,
     pieces_built: u32,
     builds_rejected: u32,
@@ -267,6 +268,7 @@ fn tally(s: &mut Summary, ev: &[SimEvent], p: EntityId, w: &World) {
                 }
             }
             SimEvent::Respawned { player, .. } if is_dummy(player) => s.dummy_respawns += 1,
+            SimEvent::LeftBoundaries { player, .. } if player == p => s.left_boundaries += 1,
             SimEvent::PieceBuilt { .. } => s.pieces_built += 1,
             SimEvent::BuildRejected { .. } => s.builds_rejected += 1,
             SimEvent::PieceEdited { .. } => s.pieces_edited += 1,
@@ -294,6 +296,9 @@ fn fmt_event(e: &SimEvent, names: &[String]) -> String {
     match e {
         SimEvent::Spawned { player, pos } => format!("spawned #{player} at {}", v(*pos)),
         SimEvent::Respawned { player, pos } => format!("respawned #{player} at {}", v(*pos)),
+        SimEvent::LeftBoundaries { player, to } => {
+            format!("#{player} left the map, back to {}", v(*to))
+        }
         SimEvent::Jumped { player } => format!("#{player} jumped"),
         SimEvent::Landed { player, drop } => format!("#{player} landed (fell {drop:.2} m)"),
         SimEvent::CrouchChanged { player, crouched } => format!(
@@ -398,8 +403,8 @@ fn print_summary(s: &Summary) {
         s.player_deaths
     );
     println!(
-        "jumps {}, landings (drop m) {:?}, fall damage {}",
-        s.jumps, s.landings, s.fall_damage
+        "jumps {}, landings (drop m) {:?}, fall damage {}, left the map {}",
+        s.jumps, s.landings, s.fall_damage, s.left_boundaries
     );
     for w in s.weapons.values() {
         if w.shots > 0 {
@@ -446,6 +451,6 @@ mod tests {
                 n += 1;
             }
         }
-        assert_eq!(n, 5);
+        assert_eq!(n, 6);
     }
 }

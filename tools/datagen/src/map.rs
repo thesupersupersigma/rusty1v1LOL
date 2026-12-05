@@ -59,6 +59,25 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
             .and_then(|s| s.parse().ok())
             .ok_or_else(|| format!("{}: Map.{k} has no fileID", jsonl.display()).into())
     };
+    let num = |k: &str| -> Res<f32> {
+        map["fields"][k]
+            .as_str()
+            .and_then(|s| s.parse().ok())
+            .ok_or_else(|| format!("{}: Map.{k} is not a number", jsonl.display()).into())
+    };
+    // `Map.cs` boundary fields; mirroring Z swaps which end is the minimum.
+    let corner = |end: &str| -> Res<Vec3> {
+        Ok(coords::pos(Vec3::new(
+            num(&format!("_map{end}X"))?,
+            num(&format!("_map{end}Y"))?,
+            num(&format!("_map{end}Z"))?,
+        )))
+    };
+    let (a, b) = (corner("Min")?, corner("Max")?);
+    let bounds = Bounds {
+        min: clean_v(a.min(b)),
+        max: clean_v(a.max(b)),
+    };
     let scene_rel = map["scene"].as_str().ok_or("Map line has no scene")?;
     let s = Scene::read(&re.join("../..").join(scene_rel))?;
 
@@ -250,6 +269,7 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
             collider,
             walkable_y,
         },
+        bounds,
         spawns,
         non_buildable,
         layers,

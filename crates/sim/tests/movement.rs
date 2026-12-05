@@ -185,3 +185,78 @@ fn air_control_pulls_toward_jump_forward() {
     assert!(!w.avatar(p).unwrap().grounded);
     assert!(v.x < 6.0 && v.x > 4.0, "{v}");
 }
+
+/// Player of a `mode` world 2 m inside the west edge of the map, facing out of it, walking.
+fn walking_off(mode: &str) -> (World, u32, PlayerInput) {
+    let (mut w, p) = world_with_player(mode, 5);
+    place(&mut w, p, 2.0, -50.0);
+    let i = PlayerInput {
+        player: p,
+        yaw: std::f32::consts::FRAC_PI_2,
+        move_y: 1.0,
+        ..Default::default()
+    };
+    (w, p, i)
+}
+
+fn left_to(ev: &[SimEvent]) -> Option<Vec3> {
+    ev.iter().find_map(|e| match e {
+        SimEvent::LeftBoundaries { to, .. } => Some(*to),
+        _ => None,
+    })
+}
+
+#[test]
+fn falling_off_the_map_brings_the_player_back() {
+    // `PlayerBoundaries.cs`: below `_mapMinY` (-1) the player is put back where it appeared;
+    // velocity and the fall-damage start height stay, nothing is damaged
+    let (mut w, p, walk) = walking_off("Arena"); // fall damage on
+    let spawn = w.avatar(p).unwrap().spawn;
+    let health = w.avatar(p).unwrap().health;
+    let mut ev = Vec::new();
+    for _ in 0..60 {
+        ev = w.step(&[walk]);
+        if left_to(&ev).is_some() {
+            break;
+        }
+    }
+    assert_eq!(left_to(&ev), Some(spawn), "{ev:?}");
+    let a = w.avatar(p).unwrap();
+    assert_eq!(a.pos, spawn);
+    assert!(a.vel.y < -3.0, "{}", a.vel.y);
+    // it falls on from the spawn point, lands and takes no damage
+    let ev = run(
+        &mut w,
+        PlayerInput {
+            move_y: 0.0,
+            ..walk
+        },
+        60,
+    );
+    let drop = ev.iter().find_map(|e| match e {
+        SimEvent::Landed { drop, .. } => Some(*drop),
+        _ => None,
+    });
+    assert!(drop.is_some_and(|d| d.abs() < 0.1), "{drop:?}");
+    assert_eq!(w.avatar(p).unwrap().health, health);
+}
+
+#[test]
+fn box_modes_keep_players_inside_the_map() {
+    let (mut w, p, walk) = walking_off("BoxFight_1v1");
+    let ev = run(&mut w, walk, 60);
+    assert_eq!(left_to(&ev), None);
+    let a = w.avatar(p).unwrap();
+    assert_eq!(a.pos.x, w.cfg.map.bounds.min.x);
+    assert!(a.pos.y > 0.0, "{}", a.pos);
+}
+
+#[test]
+fn team_modes_without_score_on_death_use_a_random_spawn() {
+    // every such mode is a box mode, so only a drop below the map gets there
+    let (mut w, p, idle) = walking_off("2v2_Clash");
+    w.avatars[p as usize].pos.y = -3.0;
+    let ev = w.step(&[idle]);
+    let to = left_to(&ev).expect("left the map");
+    assert!(w.cfg.map.spawns.single.iter().any(|s| s.position == to));
+}

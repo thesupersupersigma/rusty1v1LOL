@@ -97,6 +97,11 @@ fn practice_layout() {
         .iter()
         .any(|o| o == "Player"));
 
+    // ignored/re/modes/scene_components/Maps__NormalMap.jsonl, Map: _mapMin (0, -1, 0),
+    // _mapMax (100, 500, 100); Z mirrored.
+    assert_eq!(m.bounds.min, Vec3::new(0.0, -1.0, -100.0));
+    assert_eq!(m.bounds.max, Vec3::new(100.0, 500.0, 0.0));
+
     // docs/map/building.md §3.3: NormalMap has no NonBuildable volumes; modes.md §8.1: no props.
     assert!(m.non_buildable.is_empty() && m.colliders.is_empty());
 
@@ -126,4 +131,6 @@ fn validate_rejects_broken_edits() {
     bad(|x| x.ground.collider.layer = "Gorund".into());
     bad(|x| x.layers[1].collides_with.push("Ground".into())); // asymmetric matrix
     bad(|x| x.dummies[0].position.z = 10.0);
+    bad(|x| x.bounds.min.y = 600.0);
+    bad(|x| x.bounds.max.x = 30.0); // a spawn point outside
 }

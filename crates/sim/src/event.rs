@@ -73,6 +73,11 @@ pub enum SimEvent {
         player: EntityId,
         pos: Vec3,
     },
+    /// Left the map's boundaries and was put back at `to` (`PlayerBoundaries`).
+    LeftBoundaries {
+        player: EntityId,
+        to: Vec3,
+    },
     Jumped {
         player: EntityId,
     },

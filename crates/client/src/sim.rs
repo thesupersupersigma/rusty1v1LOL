@@ -78,8 +78,12 @@ impl Sim {
         let events = self.world.step(&[input]);
         for e in &events {
             debug!("tick {}: {e:?}", self.world.tick);
-            // A (re)spawn is a jump, not a movement: do not draw the way there.
-            if let SimEvent::Spawned { player, pos } | SimEvent::Respawned { player, pos } = *e {
+            // A (re)spawn or a way back into the map is a jump, not a movement: do not draw the
+            // way there.
+            if let SimEvent::Spawned { player, pos }
+            | SimEvent::Respawned { player, pos }
+            | SimEvent::LeftBoundaries { player, to: pos } = *e
+            {
                 self.previous[player as usize] = pos;
                 if player == self.me {
                     let me = &self.world.avatars[player as usize];

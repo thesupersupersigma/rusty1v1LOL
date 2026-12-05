@@ -47,6 +47,8 @@ pub struct Avatar {
     pub air_time: f32,
     /// Y where the avatar left the ground (`PlayerController._lastGroundedYPosition`).
     pub fall_start_y: Option<f32>,
+    /// Where this body appeared (`PlayerBoundaries._initialPosition`; a respawn is a new one).
+    pub spawn: Vec3,
     /// `channelSpeedMultiplier`: `1 + BonusMoveSpeedMultiplier` of the held weapon
     /// (`WeaponsController.cs:1378`, `PlayerController.PlayerSpeedMultiplier`).
     pub speed_mult: f32,
@@ -101,6 +103,7 @@ impl Avatar {
             jump_ticks: 0,
             air_time: 0.0,
             fall_start_y: None,
+            spawn: pos,
             speed_mult: 1.0,
             health: 0,
             armor: 0,
@@ -246,6 +249,7 @@ impl Avatar {
         h.u64(self.jump_ticks as u64);
         h.f32(self.air_time);
         h.f32(self.fall_start_y.unwrap_or(f32::NAN));
+        h.vec3(self.spawn);
         h.f32(self.speed_mult);
         h.u64(self.health as u64);
         h.u64(self.armor as u64);
@@ -401,6 +405,14 @@ pub fn move_avatar(
     a.vel = Vec3::new(vh.x, vy, vh.y);
 
     sweep(a, cfg, solids);
+    // `PlayerBoundaries`, box modes: the body is held inside the map's box, before the ground
+    // check, as the original's frames (3 per 20 Hz physics step) test the clamped position.
+    // Above and below the box is `World::boundaries`.
+    if cfg.mode.is_box_mode {
+        let b = cfg.map.bounds;
+        a.pos.x = a.pos.x.clamp(b.min.x, b.max.x);
+        a.pos.z = a.pos.z.clamp(b.min.z, b.max.z);
+    }
 
     // Ground check with the original's hysteresis (`CheckGround`, `player.md` §3.2): grounded at
     // <= `_fallStopDistance`; once grounded, stays so until the gap reaches `groundMinDistance`
@@ -448,7 +460,8 @@ pub fn move_avatar(
 fn sweep(a: &mut Avatar, cfg: &Config, solids: &[&Solid]) {
     let (spheres, r) = body_spheres(cfg, a.crouched);
     let dist = a.vel.length() * cfg.dt;
-    // shortcut: at most 64 sub-steps (77 m/s); a body falling off the map is not handled (no map bounds in the pack yet)
+    // shortcut: at most 64 sub-steps (77 m/s; falls are cut off at the map bounds), raise it if
+    // anything moves faster
     let n = ((dist / (r * 0.5)).ceil() as usize).clamp(1, 64);
     let h = cfg.dt / n as f32;
     for _ in 0..n {
