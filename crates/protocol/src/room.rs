@@ -1,0 +1,397 @@
+//! The authoritative side of one match: owns the [`World`], takes each client's input commands,
+//! steps at the sim's fixed rate and answers every client with a snapshot. It never takes a
+//! client's word for anything but its own buttons and look: positions, hits, damage and builds
+//! all come out of the sim. Transport-agnostic (bytes in, bytes out), so the dedicated server
+//! and offline Practice (`LocalServer` in the client) share it.
+use glam::Vec3;
+use rusty1v1_data::DataPack;
+use rusty1v1_sim::world::WorldState;
+use rusty1v1_sim::{EntityId, PlayerInput, SimError, SimEvent, World};
+use std::collections::{BTreeMap, VecDeque};
+
+use crate::snapshot::Snapshot;
+use crate::transport::Transport;
+use crate::{clean_name, decode, encode, ClientMsg, RosterEntry, ServerMsg, PROTOCOL_VERSION};
+
+/// A connection, as the room numbers them.
+pub type ClientId = u64;
+
+/// States kept as delta baselines: 3.2 s at 20 Hz.
+pub const HISTORY: usize = 64;
+/// Ticks of events kept for clients that have not confirmed them: 10 s.
+const EVENT_LOG: u64 = 200;
+/// Commands further ahead than this are dropped (bounds memory per client).
+const MAX_AHEAD: u64 = 128;
+
+#[derive(Default)]
+struct Client {
+    /// `None` until a `Hello` was accepted.
+    player: Option<EntityId>,
+    joined: u64,
+    inputs: BTreeMap<u64, PlayerInput>,
+    newest: Option<u64>,
+    /// The command used last step: repeated (held buttons only) when the next one is late.
+    last: Option<PlayerInput>,
+    last_input: Option<u64>,
+    /// Presses of commands that came too late for their tick, applied with the next step.
+    late: Option<PlayerInput>,
+    /// Newest late command already merged into `late` (they are resent until confirmed).
+    late_upto: Option<u64>,
+    lead: i32,
+    ack: Option<u64>,
+    outbox: Vec<Vec<u8>>,
+    close: bool,
+}
+
+pub struct Room {
+    world: World,
+    mode: String,
+    seed: u64,
+    max_players: usize,
+    clients: BTreeMap<ClientId, Client>,
+    next_client: ClientId,
+    history: VecDeque<WorldState>,
+    log: VecDeque<(u64, SimEvent)>,
+    /// Events from between steps (joins), logged with the next step's.
+    between: Vec<SimEvent>,
+    roster: Vec<RosterEntry>,
+    roster_tick: u64,
+}
+
+/// The presses of `late` (a command that missed its tick) added to `now`, so a jump, build or
+/// weapon switch is late instead of lost.
+fn with_presses(now: PlayerInput, late: PlayerInput) -> PlayerInput {
+    PlayerInput {
+        jump: now.jump || late.jump,
+        crouch: now.crouch != late.crouch,
+        reload: now.reload || late.reload,
+        slot: now.slot.or(late.slot),
+        build: now.build.or(late.build),
+        rotate: now.rotate || late.rotate,
+        interact: now.interact || late.interact,
+        edit: now.edit.or(late.edit),
+        ..now
+    }
+}
+
+/// A late command's stand-in: the last one with only its held buttons (move, look, fire, aim,
+/// place); presses are not repeated.
+pub fn held(i: PlayerInput) -> PlayerInput {
+    PlayerInput {
+        jump: false,
+        crouch: false,
+        reload: false,
+        slot: None,
+        build: None,
+        rotate: false,
+        interact: false,
+        edit: None,
+        ..i
+    }
+}
+
+impl Room {
+    pub fn new(
+        data: &DataPack,
+        mode: &str,
+        seed: u64,
+        max_players: usize,
+    ) -> Result<Self, SimError> {
+        let world = World::new(data, mode, seed)?;
+        Ok(Self {
+            history: VecDeque::from([world.state()]),
+            world,
+            mode: mode.to_owned(),
+            seed,
+            max_players,
+            clients: BTreeMap::new(),
+            next_client: 0,
+            log: VecDeque::new(),
+            between: Vec::new(),
+            roster: Vec::new(),
+            roster_tick: 0,
+        })
+    }
+
+    pub fn world(&self) -> &World {
+        &self.world
+    }
+
+    /// The state after tick `tick`, while it is in the recent history.
+    pub fn state_at(&self, tick: u64) -> Option<&WorldState> {
+        self.history.iter().find(|s| s.tick == tick)
+    }
+
+    pub fn roster(&self) -> &[RosterEntry] {
+        &self.roster
+    }
+
+    /// Players in the match now.
+    pub fn players(&self) -> usize {
+        self.clients.values().filter(|c| c.player.is_some()).count()
+    }
+
+    pub fn connect(&mut self) -> ClientId {
+        let id = self.next_client;
+        self.next_client += 1;
+        self.clients.insert(id, Client::default());
+        id
+    }
+
+    /// The connection is gone: the player's body leaves the match.
+    pub fn disconnect(&mut self, c: ClientId) {
+        let Some(player) = self.clients.remove(&c).and_then(|c| c.player) else {
+            return;
+        };
+        self.world.remove_player(player);
+        if let Some(r) = self.roster.iter_mut().find(|r| r.player == player) {
+            r.connected = false;
+        }
+        self.roster_tick = self.world.tick + 1;
+    }
+
+    /// Messages for `c` since the last call, and whether to close its connection after them.
+    pub fn drain(&mut self, c: ClientId) -> (Vec<Vec<u8>>, bool) {
+        self.clients.get_mut(&c).map_or((Vec::new(), true), |c| {
+            (std::mem::take(&mut c.outbox), c.close)
+        })
+    }
+
+    /// One message from `c`. A message that breaks the protocol closes the connection.
+    pub fn receive(&mut self, c: ClientId, bytes: &[u8]) -> Result<(), String> {
+        let msg = decode::<ClientMsg>(bytes);
+        let joined = self
+            .clients
+            .get(&c)
+            .ok_or("unknown client")?
+            .player
+            .is_some();
+        let result = match (msg, joined) {
+            (Err(e), _) => Err(e.to_string()),
+            (Ok(ClientMsg::Hello { version, name }), false) => {
+                self.hello(c, version, &name);
+                Ok(())
+            }
+            (Ok(ClientMsg::Input { ack, first, inputs }), true) => {
+                self.input(c, ack, first, inputs);
+                Ok(())
+            }
+            (Ok(ClientMsg::Bye), _) => Err("left".into()),
+            (Ok(m), _) => Err(format!("unexpected {m:?}")),
+        };
+        if result.is_err() {
+            if let Some(cl) = self.clients.get_mut(&c) {
+                cl.close = true;
+            }
+        }
+        result
+    }
+
+    fn hello(&mut self, c: ClientId, version: u16, name: &str) {
+        let reject = if version != PROTOCOL_VERSION {
+            Some(format!(
+                "protocol version {version}, the server speaks {PROTOCOL_VERSION}"
+            ))
+        } else if self.players() >= self.max_players {
+            Some(format!("the match is full ({} players)", self.max_players))
+        } else {
+            clean_name(name).is_none().then(|| "empty name".into())
+        };
+        let cl = self.clients.get_mut(&c).expect("checked by receive");
+        if let Some(reason) = reject {
+            cl.outbox.push(encode(&ServerMsg::Rejected { reason }));
+            cl.close = true;
+            return;
+        }
+        let player = self.world.add_player(&mut self.between);
+        (cl.player, cl.joined) = (Some(player), self.world.tick);
+        cl.outbox.push(encode(&ServerMsg::Welcome {
+            version: PROTOCOL_VERSION,
+            player,
+            mode: self.mode.clone(),
+            seed: self.seed,
+            tick: self.world.tick,
+        }));
+        self.roster.push(RosterEntry {
+            player,
+            name: clean_name(name).expect("checked above"),
+            kills: 0,
+            deaths: 0,
+            connected: true,
+        });
+        self.roster_tick = self.world.tick + 1;
+    }
+
+    fn input(&mut self, c: ClientId, ack: Option<u64>, first: u64, inputs: Vec<PlayerInput>) {
+        let tick = self.world.tick;
+        let cl = self.clients.get_mut(&c).expect("checked by receive");
+        for (label, i) in (first..).zip(inputs) {
+            let used = cl.last_input.is_some_and(|u| label <= u);
+            if label < tick && !used && cl.late_upto.is_none_or(|u| label > u) {
+                cl.late = Some(cl.late.map_or(i, |l| with_presses(l, i)));
+                cl.late_upto = Some(label);
+            }
+            if label >= tick && label <= tick + MAX_AHEAD {
+                cl.inputs.entry(label).or_insert(i);
+                cl.newest = cl.newest.max(Some(label));
+            }
+        }
+        if let Some(a) = ack.filter(|&a| a <= tick) {
+            cl.ack = cl.ack.max(Some(a));
+        }
+    }
+
+    /// Moves a player's feet (offline scenario scripts only; no message asks for this).
+    pub fn teleport(&mut self, player: EntityId, to: Vec3) {
+        if let Some(a) = self.world.avatars.get_mut(player as usize) {
+            (a.pos, a.vel, a.grounded) = (to, Vec3::ZERO, false);
+        }
+    }
+
+    /// One fixed step with every joined client's command for this tick, then a snapshot each.
+    /// Returns the step's events (and joins since the last step).
+    pub fn step(&mut self) -> Vec<SimEvent> {
+        let tick = self.world.tick;
+        let mut inputs = Vec::new();
+        for cl in self.clients.values_mut() {
+            let Some(player) = cl.player else { continue };
+            let now = match cl.inputs.remove(&tick) {
+                Some(i) => {
+                    cl.last_input = Some(tick);
+                    Some(i)
+                }
+                None => cl.last.map(held),
+            };
+            cl.inputs.retain(|&k, _| k > tick);
+            cl.lead = cl
+                .newest
+                .map_or(-1, |n| (n as i64 - tick as i64).clamp(-1000, 1000) as i32);
+            let now = match (now, cl.late.take()) {
+                (Some(i), Some(late)) => Some(with_presses(i, late)),
+                (now, late) => now.or(late),
+            };
+            if let Some(i) = now {
+                cl.last = Some(i);
+                inputs.push(PlayerInput { player, ..i });
+            }
+        }
+        let events = self.world.step(&inputs);
+        let t = self.world.tick;
+        for e in self.between.drain(..).chain(events) {
+            // Only players count: dummies (Practice rules) are targets, not opponents.
+            let human = |id| self.roster.iter().any(|r| r.player == id);
+            if let SimEvent::Killed { victim, killer, .. } = e {
+                if human(victim) {
+                    for r in &mut self.roster {
+                        r.deaths += u32::from(r.player == victim);
+                        r.kills += u32::from(Some(r.player) == killer && killer != Some(victim));
+                    }
+                    self.roster_tick = t;
+                }
+            }
+            self.log.push_back((t, e));
+        }
+        while self.log.front().is_some_and(|e| e.0 + EVENT_LOG < t) {
+            self.log.pop_front();
+        }
+        let now = self.world.state();
+        for cl in self.clients.values_mut() {
+            if cl.player.is_none() || cl.close {
+                continue;
+            }
+            let base = cl
+                .ack
+                .and_then(|a| self.history.iter().find(|s| s.tick == a));
+            let since = cl.ack.unwrap_or(cl.joined);
+            let mut snap = Snapshot::of(&now, base);
+            snap.last_input = cl.last_input;
+            snap.lead = cl.lead;
+            snap.events = self.log.iter().filter(|e| e.0 > since).cloned().collect();
+            snap.roster =
+                (self.roster_tick > since || cl.ack.is_none()).then(|| self.roster.clone());
+            cl.outbox.push(encode(&ServerMsg::Snapshot(Box::new(snap))));
+        }
+        self.history.push_back(now);
+        if self.history.len() > HISTORY {
+            self.history.pop_front();
+        }
+        self.log
+            .iter()
+            .filter(|e| e.0 == t)
+            .map(|e| e.1.clone())
+            .collect()
+    }
+}
+
+/// A room with its connections: what the dedicated server runs, and offline play with one
+/// in-memory connection.
+pub struct Host {
+    pub room: Room,
+    conns: Vec<(ClientId, Box<dyn Transport>)>,
+    /// Bytes sent to clients since the start.
+    pub bytes_sent: u64,
+}
+
+/// What happened to connections during one [`Host::tick`].
+#[derive(Debug, Default)]
+pub struct TickReport {
+    pub events: Vec<SimEvent>,
+    /// (client, why) of connections closed this tick.
+    pub closed: Vec<(ClientId, String)>,
+}
+
+impl Host {
+    pub fn new(room: Room) -> Self {
+        Self {
+            room,
+            conns: Vec::new(),
+            bytes_sent: 0,
+        }
+    }
+
+    pub fn add(&mut self, t: Box<dyn Transport>) -> ClientId {
+        let id = self.room.connect();
+        self.conns.push((id, t));
+        id
+    }
+
+    pub fn connections(&self) -> usize {
+        self.conns.len()
+    }
+
+    /// Reads every connection, steps the room once and sends the answers.
+    pub fn tick(&mut self) -> TickReport {
+        let mut report = TickReport::default();
+        for (id, t) in &mut self.conns {
+            while let Some(m) = t.recv() {
+                if let Err(e) = self.room.receive(*id, &m) {
+                    report.closed.push((*id, e));
+                    break;
+                }
+            }
+            if let Some(why) = t.closed() {
+                report.closed.push((*id, why));
+            }
+        }
+        report.events = self.room.step();
+        let room = &mut self.room;
+        let sent = &mut self.bytes_sent;
+        self.conns.retain_mut(|(id, t)| {
+            let (msgs, close) = room.drain(*id);
+            for m in msgs {
+                *sent += m.len() as u64;
+                t.send(m);
+            }
+            let gone = close || t.closed().is_some();
+            if gone {
+                t.close();
+                room.disconnect(*id);
+                if !report.closed.iter().any(|c| c.0 == *id) {
+                    report.closed.push((*id, "closed by the server".into()));
+                }
+            }
+            !gone
+        });
+        report
+    }
+}

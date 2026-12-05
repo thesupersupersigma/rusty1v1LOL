@@ -1,0 +1,139 @@
+//! A scripted 1v1 between two in-process clients and a room over the in-memory pipe, with and
+//! without the network simulator: both clients must end up with the server's state.
+use rusty1v1_data::DataPack;
+use rusty1v1_protocol::bot::{Bot, Role};
+use rusty1v1_protocol::room::{Host, Room};
+use rusty1v1_protocol::session::{Session, Status};
+use rusty1v1_protocol::transport::{pair, NetSim};
+use rusty1v1_sim::SimEvent;
+use std::path::Path;
+use std::time::Duration;
+
+fn data() -> DataPack {
+    DataPack::load_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/original")).unwrap()
+}
+
+struct Outcome {
+    host: Host,
+    clients: Vec<Session>,
+    kills: usize,
+    built: usize,
+}
+
+/// `ticks` of the bots fighting, then `settle` ticks of nobody pressing anything.
+fn play(netsim: Option<NetSim>, period: Duration, ticks: u32, settle: u32) -> Outcome {
+    let data = data();
+    let mut host = Host::new(Room::new(&data, "Practice", 7, 2).unwrap());
+    let min_lead = if netsim.is_some() { 1 } else { 0 };
+    let mut clients: Vec<(Session, Bot)> = [Role::Builder, Role::Shooter]
+        .into_iter()
+        .enumerate()
+        .map(|(i, role)| {
+            let (server_end, client_end) = pair(netsim, i as u64 + 1);
+            host.add(Box::new(server_end));
+            let s = Session::connect(
+                Box::new(client_end),
+                data.clone(),
+                &format!("{role:?}"),
+                min_lead,
+            );
+            (s, Bot::new(role))
+        })
+        .collect();
+    let (mut kills, mut built) = (0, 0);
+    for t in 0..ticks + settle {
+        for (s, bot) in &mut clients {
+            s.update();
+            let players: Vec<_> = s.roster().iter().map(|r| r.player).collect();
+            for e in s.take_events() {
+                // Count on one client only; the other must agree through the roster.
+                if bot.role == Role::Builder {
+                    kills += usize::from(
+                        matches!(e, SimEvent::Killed { victim, .. } if players.contains(&victim)),
+                    );
+                    built += usize::from(matches!(e, SimEvent::PieceBuilt { .. }));
+                }
+            }
+            for _ in 0..s.commands_due() {
+                let (Some(w), Some(me)) = (s.world(), s.me()) else {
+                    break;
+                };
+                let input = if t < ticks {
+                    bot.input(w, me)
+                } else {
+                    Default::default()
+                };
+                s.send(input);
+            }
+        }
+        host.tick();
+        if !period.is_zero() {
+            std::thread::sleep(period);
+        }
+    }
+    // Let the last snapshots arrive.
+    std::thread::sleep(netsim.map_or(Duration::ZERO, |n| n.latency * 3));
+    for (s, _) in &mut clients {
+        s.update();
+    }
+    Outcome {
+        host,
+        clients: clients.into_iter().map(|c| c.0).collect(),
+        kills,
+        built,
+    }
+}
+
+fn assert_converged(o: &Outcome, tolerance: f32) {
+    let server = o.host.room.world();
+    for s in &o.clients {
+        assert_eq!(s.status(), &Status::Playing);
+        let auth = s.authoritative().unwrap();
+        // The newest snapshot the client holds is exactly the server's state of that tick.
+        assert_eq!(
+            Some(auth),
+            o.host.room.state_at(auth.tick),
+            "authoritative state differs"
+        );
+        // What the client draws: its own player where the server has it, same pieces.
+        let me = s.me().unwrap() as usize;
+        let drawn = s.world().unwrap();
+        let d = drawn.avatars[me].pos.distance(server.avatars[me].pos);
+        assert!(d < tolerance, "own player {d} m off");
+        let ids = |w: &rusty1v1_sim::World| -> Vec<_> {
+            w.pieces
+                .values()
+                .map(|p| (p.id, p.kind, p.pos, p.mask))
+                .collect()
+        };
+        assert_eq!(ids(drawn), ids(server), "piece sets differ");
+        assert_eq!(s.roster(), o.host.room.roster(), "scoreboards differ");
+    }
+}
+
+#[test]
+fn loopback_1v1_converges() {
+    let o = play(None, Duration::ZERO, 600, 60);
+    assert!(
+        o.built >= 3 && o.kills >= 1,
+        "built {}, kills {}",
+        o.built,
+        o.kills
+    );
+    assert!(o.host.room.roster().iter().map(|r| r.kills).sum::<u32>() as usize == o.kills);
+    assert_converged(&o, 1e-4);
+}
+
+#[test]
+fn netsim_1v1_converges() {
+    // 20 ms ticks, so 80 ms of latency is 4 ticks: harsher than the real 20 Hz (1.6 ticks).
+    let n = NetSim::parse("latency=80ms,jitter=20ms,loss=2%").unwrap();
+    let o = play(Some(n), Duration::from_millis(20), 600, 80);
+    assert!(
+        o.built >= 3 && o.kills >= 1,
+        "built {}, kills {}",
+        o.built,
+        o.kills
+    );
+    assert_converged(&o, 0.05);
+}
