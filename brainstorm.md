@@ -27,8 +27,9 @@ headless; the Web and Windows builds (1.20) wait for Super's play test, includin
 original's mouse sensitivity, 2.8 × v0.4's. GitHub Actions builds every platform on a
 version tag (`docs/port/ci.md`). The character bake kit and its converter are ready
 (v0.5.1). Next: **Super's one-time bake** in the Unity editor
-(`docs/port/character.md`, "Doing the bake"), then **06b**, the real character in the
-client (1.17).
+(`docs/port/character.md`, "Doing the bake", on his PC 2026-12-05), then **Task 07**, the
+real character in the client (1.17). In progress: **Task 06**, the animator masks and online
+step 1 (1.22).
 
 ### Phase 1: first playable — Practice, offline (Tasks 01–06)
 | Task | What you get | State |
@@ -42,15 +43,18 @@ client (1.17).
 | 05 | **Feel pass:** camera collision, shots from the camera, doors + real edit/roof/ramp collision, aim zoom, recoil, map bounds (1.21) | ✅ v0.5.0 |
 | ~~06~~ | **Real character:** headless Unity bake → GLB with skeleton + clips; real character model and animations in the client (1.17) | → re-scoped 2026-12-04: headless bake ruled out; split into 06a and 06b |
 | 06a | **Bake kit:** Unity mini-project with a one-click bake script, bake output → GLB converter (1.17), planned as v0.5.1 | ✅ v0.5.1 (the bake itself waits for Super) |
-| 06b | **Real character in the client:** the model and animations from the baked GLB, planned as v0.6.0 | |
+| ~~06b~~ | **Real character in the client:** the model and animations from the baked GLB, planned as v0.6.0 | → renumbered 2026-12-04: now Task 07 (v0.7.0) |
+| 06 | **Animator masks + online step 1:** the layer masks recovered from the build; `rusty1v1-protocol`, in-process loopback with prediction, a dedicated server two clients can join (1.22) | |
+| 07 | **Real character in the client:** the model and animations from the baked GLB, with the recovered masks (1.17) | |
 | ~~05~~ | Weapons in the client: hitscan, falloff, headshots, ammo/reload, pickaxe, dummies | → re-scoped 2026-12-04: Task 04 covered most of it; the rest is in the new 05 |
 | ~~06~~ | Building and edit mode in the client | → re-scoped 2026-12-04: Task 04 covered most of it; the rest is in the new 05 |
 | ~~07~~ | Animation, models, HUD, audio | → re-scoped 2026-12-04: character and animations are the new 06; Task 04 added a plain HUD and sounds |
 
-### Phase 2: online 1v1 (Tasks 07+)
+### Phase 2: online 1v1 (Tasks 06, 08+)
 | Task | What you get | State |
 |---|---|---|
-| 07+ | **Online:** local loopback + `rusty1v1-protocol`, then a dedicated server + rooms/matchmaking for 1v1 on tsss-server | |
+| ~~07+~~ | **Online:** local loopback + `rusty1v1-protocol`, then a dedicated server + rooms/matchmaking for 1v1 on tsss-server | → renumbered 2026-12-04: step 1 is Task 06, the rest 08+ |
+| 08+ | **Online, continued:** dedicated-server polish, rooms/matchmaking, more modes online | |
 | ~~08~~ | Local server loopback + `rusty1v1-protocol` (online becomes a transport swap) | → re-scoped 2026-12-04: part of 07+ |
 | ~~09~~ | Dedicated server + rooms/matchmaking for 1v1 on tsss-server | → re-scoped 2026-12-04: part of 07+ |
 
@@ -235,6 +239,9 @@ Task 07; placeholders until then. Rejected: our own muscle→bone converter (see
   activated by logging into the Unity Hub GUI. Instead the server prepares a bake kit,
   Super runs the bake once by hand in the Unity editor on the MacBook or the Windows PC,
   and the server converts the output (Task 06a).
+- Update (2026-12-05): Super bakes on his Windows PC on 2026-12-05; the server-side
+  remote-desktop route is not needed. The animator's per-layer body masks, which the rip
+  lost, are investigated in Task 06 (`docs/port/character.md`, "Animator masks").
 
 ### 1.18 `r#None` in RON stays — 2026-11-12
 **Decision:** keep `r#None`, RON's spelling of enum variants named `None`. Cosmetic only.
@@ -350,4 +357,6 @@ roof/ramp/edit collision. → Task 05. Today's differences: `docs/port/client.md
   sensitivity is now the original's 0.28. Task 06 is split into 06a, the bake kit
   (v0.5.1), and 06b, the character in the client (v0.6.0): the headless bake is ruled out
   and the collision meshes stay in git (both decided 2026-12-04). 06a done (v0.5.1): a bake
-  kit on the share and `tools/charbake`; nothing has run in Unity yet.
+  kit on the share and `tools/charbake`; nothing has run in Unity yet. Roadmap renumbered
+  (decided 2026-12-04): Task 06 = animator masks + online step 1 (v0.6.0), the character
+  in the client becomes Task 07 (v0.7.0), online polish 08+.
