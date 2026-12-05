@@ -19,17 +19,16 @@ A plan, not set in stone. Task numbers ahead are rough; each phase may take more
 tasks than listed. Versions: `v0.N.0` = after task N, side quests and fixes take the
 patch number (`v0.2.1`, `v0.5.2`...), `v1.0.0` = the revival is fully done (see 1.11).
 
-**Where we are (2026-12-05):** Tasks 01–06a done on tsss-server (1.19), latest tag
-**v0.5.1**. Since **v0.5.0** Practice plays closer to the original — shots from the camera, camera
-collision, real piece collision and swinging doors, aim down sights with a sniper scope,
-recoil and map boundaries (`docs/port/sim.md`, `client.md`). Linux is smoke-tested
-headless; the Web and Windows builds (1.20) wait for Super's play test, including the
-original's mouse sensitivity, 2.8 × v0.4's. GitHub Actions builds every platform on a
-version tag (`docs/port/ci.md`). The character bake kit and its converter are ready
-(v0.5.1). Next: **Super's one-time bake** in the Unity editor
-(`docs/port/character.md`, "Doing the bake", on his PC 2026-12-05), then **Task 07**, the
-real character in the client (1.17). In progress: **Task 06**, the animator masks and online
-step 1 (1.22).
+**Where we are (2026-12-05):** Tasks 01–06 done on tsss-server (1.19), latest tag **v0.6.0**.
+Two people can now play a 1v1 over Tailscale: `rusty1v1-server` runs the authoritative sim, the
+native and web clients join with `--connect` (Practice rules with 2 players for now; the
+original `1v1` mode needs the round flow), and offline Practice runs through the same
+client/server path in-process (`docs/port/netcode.md`, 1.22). The animator's layer masks were
+recovered from the build into `data/original/animator.ron` (`docs/port/character.md`, "Animator
+masks"). Still open: the Web and Windows builds wait for Super's play test (1.20), including the
+original's mouse sensitivity. Next: **Super's one-time bake** in the Unity editor on his PC
+(`docs/port/character.md`, "Doing the bake"), then **Task 07**, the real character in the client
+(1.17).
 
 ### Phase 1: first playable — Practice, offline (Tasks 01–06)
 | Task | What you get | State |
@@ -44,7 +43,7 @@ step 1 (1.22).
 | ~~06~~ | **Real character:** headless Unity bake → GLB with skeleton + clips; real character model and animations in the client (1.17) | → re-scoped 2026-12-04: headless bake ruled out; split into 06a and 06b |
 | 06a | **Bake kit:** Unity mini-project with a one-click bake script, bake output → GLB converter (1.17), planned as v0.5.1 | ✅ v0.5.1 (the bake itself waits for Super) |
 | ~~06b~~ | **Real character in the client:** the model and animations from the baked GLB, planned as v0.6.0 | → renumbered 2026-12-04: now Task 07 (v0.7.0) |
-| 06 | **Animator masks + online step 1:** the layer masks recovered from the build; `rusty1v1-protocol`, in-process loopback with prediction, a dedicated server two clients can join (1.22) | |
+| 06 | **Animator masks + online step 1:** the layer masks recovered from the build; `rusty1v1-protocol`, in-process loopback with prediction, a dedicated server two clients can join (1.22) | ✅ v0.6.0 |
 | 07 | **Real character in the client:** the model and animations from the baked GLB, with the recovered masks (1.17) | |
 | ~~05~~ | Weapons in the client: hitscan, falloff, headshots, ammo/reload, pickaxe, dummies | → re-scoped 2026-12-04: Task 04 covered most of it; the rest is in the new 05 |
 | ~~06~~ | Building and edit mode in the client | → re-scoped 2026-12-04: Task 04 covered most of it; the rest is in the new 05 |
@@ -379,4 +378,6 @@ commands.** Details: `docs/port/netcode.md`.
   and the collision meshes stay in git (both decided 2026-12-04). 06a done (v0.5.1): a bake
   kit on the share and `tools/charbake`; nothing has run in Unity yet. Roadmap renumbered
   (decided 2026-12-04): Task 06 = animator masks + online step 1 (v0.6.0), the character
-  in the client becomes Task 07 (v0.7.0), online polish 08+.
+  in the client becomes Task 07 (v0.7.0), online polish 08+. Task 06 done (v0.6.0): the
+  animator masks are in the build and now in `animator.ron` (AssetRipper drops them; its patch
+  waits for .NET 10); online step 1 works over WebSocket with prediction (1.22).
