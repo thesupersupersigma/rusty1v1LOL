@@ -205,6 +205,7 @@ impl Room {
         }
         let player = self.world.add_player(&mut self.between);
         (cl.player, cl.joined) = (Some(player), self.world.tick);
+        let cl = self.clients.get_mut(&c).expect("checked by receive");
         cl.outbox.push(encode(&ServerMsg::Welcome {
             version: PROTOCOL_VERSION,
             player,
@@ -220,6 +221,12 @@ impl Room {
             connected: true,
         });
         self.roster_tick = self.world.tick + 1;
+        // The world as it is now, so the client can draw (and offline Practice step) before
+        // the next tick. History keeps the tick's state from before the join: a delta against
+        // it always carries the new avatar, so it is right for this client and the others.
+        let mut snap = Snapshot::of(&self.world.state(), None);
+        snap.roster = Some(self.roster.clone());
+        cl.outbox.push(encode(&ServerMsg::Snapshot(Box::new(snap))));
     }
 
     fn input(&mut self, c: ClientId, ack: Option<u64>, first: u64, inputs: Vec<PlayerInput>) {
@@ -361,6 +368,15 @@ impl Host {
 
     /// Reads every connection, steps the room once and sends the answers.
     pub fn tick(&mut self) -> TickReport {
+        self.run(true)
+    }
+
+    /// Reads every connection and sends the answers, without a step (a join's welcome).
+    pub fn exchange(&mut self) -> TickReport {
+        self.run(false)
+    }
+
+    fn run(&mut self, step: bool) -> TickReport {
         let mut report = TickReport::default();
         for (id, t) in &mut self.conns {
             while let Some(m) = t.recv() {
@@ -373,7 +389,9 @@ impl Host {
                 report.closed.push((*id, why));
             }
         }
-        report.events = self.room.step();
+        if step {
+            report.events = self.room.step();
+        }
         let room = &mut self.room;
         let sent = &mut self.bytes_sent;
         self.conns.retain_mut(|(id, t)| {
