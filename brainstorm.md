@@ -25,7 +25,9 @@ collision, real piece collision and swinging doors, aim down sights with a snipe
 recoil and map boundaries (`docs/port/sim.md`, `client.md`). Linux is smoke-tested
 headless; the Web and Windows builds (1.20) wait for Super's play test, including the
 original's mouse sensitivity, 2.8 × v0.4's. GitHub Actions builds every platform on a
-version tag (`docs/port/ci.md`). Next task: **06**, the real character (1.17).
+version tag (`docs/port/ci.md`). Next task: **06a**, the character bake kit, then
+Super's one-time bake in the Unity editor and **06b**, the real character in the client
+(1.17).
 
 ### Phase 1: first playable — Practice, offline (Tasks 01–06)
 | Task | What you get | State |
@@ -37,7 +39,9 @@ version tag (`docs/port/ci.md`). Next task: **06**, the real character (1.17).
 | 04 | Bevy client shell: Practice arena, controller, third-person camera, input, capsule player | ✅ v0.4.0 |
 | 04.1 | GitHub Actions release builds for every platform (patch release v0.4.1) | ✅ v0.4.1 |
 | 05 | **Feel pass:** camera collision, shots from the camera, doors + real edit/roof/ramp collision, aim zoom, recoil, map bounds (1.21) | ✅ v0.5.0 |
-| 06 | **Real character:** headless Unity bake → GLB with skeleton + clips; real character model and animations in the client (1.17) | |
+| ~~06~~ | **Real character:** headless Unity bake → GLB with skeleton + clips; real character model and animations in the client (1.17) | → re-scoped 2026-12-04: headless bake ruled out; split into 06a and 06b |
+| 06a | **Bake kit:** Unity mini-project with a one-click bake script, bake output → GLB converter (1.17), planned as v0.5.1 | |
+| 06b | **Real character in the client:** the model and animations from the baked GLB, planned as v0.6.0 | |
 | ~~05~~ | Weapons in the client: hitscan, falloff, headshots, ammo/reload, pickaxe, dummies | → re-scoped 2026-12-04: Task 04 covered most of it; the rest is in the new 05 |
 | ~~06~~ | Building and edit mode in the client | → re-scoped 2026-12-04: Task 04 covered most of it; the rest is in the new 05 |
 | ~~07~~ | Animation, models, HUD, audio | → re-scoped 2026-12-04: character and animations are the new 06; Task 04 added a plain HUD and sounds |
@@ -138,6 +142,9 @@ numbers and hit rules, not its client-authoritative trust model.
 - `ignored/assets/` = art/audio/meshes, never committed.
 - No decompiled C# in committed files. If the repo ever goes public, dropping
   `data/original/` and swapping assets is the whole job.
+- Update (2026-12-04): collision meshes for build pieces are allowed in `data/original/`;
+  render meshes, textures, animation and audio still never go in git. (Super chose to keep
+  them.)
 
 ### 1.9 First playable: Practice — 2026-11-12
 **Decision: mode `Practice` (scene `Maps/NormalMap`), offline, one player, plus static
@@ -220,6 +227,10 @@ Plan: open the AssetRipper project in Unity 2022.3 and export baked GLB/FBX clip
 Task 07; placeholders until then. Rejected: our own muscle→bone converter (see 3). Was in 2.
 - Update (2026-12-04): try the bake **headless on tsss-server** (Unity Editor for Linux in
   batch mode, free Personal license) before needing the PC or Mac; moved earlier, to Task 06.
+- Update (2026-12-04): headless bake ruled out: a Unity Personal licence can only be
+  activated by logging into the Unity Hub GUI. Instead the server prepares a bake kit,
+  Super runs the bake once by hand in the Unity editor on the MacBook or the Windows PC,
+  and the server converts the output (Task 06a).
 
 ### 1.18 `r#None` in RON stays — 2026-11-12
 **Decision:** keep `r#None`, RON's spelling of enum variants named `None`. Cosmetic only.
@@ -303,10 +314,10 @@ roof/ramp/edit collision. → Task 05. Today's differences: `docs/port/client.md
   2026-11-12, see 1.18.
 - ~~**What counts as `v1.0.0`?**~~ answered 2026-11-12, see 1.11.
 - **License** for our own code if it ever goes public.
-- **Collision meshes in `data/original/`** (Task 05): roofs, ramps, arches and corners
+- ~~**Collision meshes in `data/original/`** (Task 05): roofs, ramps, arches and corners
   collide as the original's `MeshCollider`s, 13 low-poly meshes (644 triangles) in
   `building.ron`, some of them also the drawn mesh. Fine under 1.8's "numbers derived from
-  the game", or should they move out of git?
+  the game", or should they move out of git?~~ answered 2026-12-04: they stay, see 1.8.
 - Everything else from Task 01 is collected in `docs/map/README.md` §6.
 
 ---
@@ -332,4 +343,6 @@ roof/ramp/edit collision. → Task 05. Today's differences: `docs/port/client.md
 - **2026-12-05**: Task 05 (feel pass) done (v0.5.0): the sim owns the camera and aims every
   ray from it, pieces collide with the original's prefab colliders, door edits are swinging
   doors, aiming zooms (sniper scope), recoil and shake, and map boundaries; default mouse
-  sensitivity is now the original's 0.28.
+  sensitivity is now the original's 0.28. Task 06 is split into 06a, the bake kit
+  (v0.5.1), and 06b, the character in the client (v0.6.0): the headless bake is ruled out
+  and the collision meshes stay in git (both decided 2026-12-04).
