@@ -3,7 +3,8 @@
 Usage: python3 -I -B tools/unity-bake/make_kit.py [--zip <path>]
 Reads ignored/ripped/unity/ (read-only). Writes the mini project to ignored/unity-bake/ and zips it
 for the machine that runs the bake. The kit holds the default skin's assets and every PlayerAnimator
-clip, each with its .meta file, plus our editor script. No game script goes in.
+clip, each with its .meta file, plus our editor script and the "Doing the bake" steps as README.md.
+No game script goes in.
 """
 import argparse, re, shutil, sys, zipfile
 from pathlib import Path
@@ -101,6 +102,10 @@ def main():
     for name in ["ProjectVersion.txt", "TagManager.asset"]:  # the prefab uses the game's tags and layers
         copy(export / "ProjectSettings" / name, f"ProjectSettings/{name}")
     copy(ROOT / "tools/unity-bake/Rusty1v1Bake.cs", SCRIPT)
+    guide = re.search(r"^## \d+\. Doing the bake\n.*?(?=^## )", read(ROOT / "docs/port/character.md"), re.M | re.S)
+    if not guide:
+        die("docs/port/character.md has no 'Doing the bake' section")
+    (OUT / "README.md").write_bytes(guide.group(0).encode())
 
     files = sorted(p for p in OUT.rglob("*") if p.is_file())
     names = [p.relative_to(OUT).as_posix() for p in files]

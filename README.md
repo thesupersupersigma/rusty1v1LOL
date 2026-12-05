@@ -21,10 +21,12 @@ game; the first playable target is the offline Practice mode. Task 01's map of t
 | `tools/simcli` | Headless scenario runner |
 | `tools/datagen` | Regenerates `data/original/*.ron` from `ignored/re/` |
 | `tools/assetcheck` | Validates `ignored/assets/` against its manifest |
+| `tools/unity-bake/` | The Unity editor script that bakes the player character, and the builder of its kit |
+| `tools/charbake` | Turns that bake into `ignored/assets/player/character.glb` |
 | `tools/scripts/` | Python helpers (Task 01 extraction, curve test samples) |
 | `data/original/` | Generated game data (RON, numbers only) |
 | `docs/map/` | How the original game works (Task 01) |
-| `docs/port/` | Port notes: [client](docs/port/client.md) (how to play), [sim](docs/port/sim.md), [CI](docs/port/ci.md), [datapack](docs/port/datapack.md), [coordinates](docs/port/coordinates.md), [assets](docs/port/assets.md) |
+| `docs/port/` | Port notes: [client](docs/port/client.md) (how to play), [sim](docs/port/sim.md), [CI](docs/port/ci.md), [datapack](docs/port/datapack.md), [coordinates](docs/port/coordinates.md), [assets](docs/port/assets.md), [character](docs/port/character.md) (the bake) |
 | `ignored/` | Gitignored: RE tables, rips, selected assets (`ignored/assets/`) |
 
 ## Commands
@@ -35,6 +37,7 @@ cargo run -p datagen -- --check    # fail if data/original is stale
 cargo test --workspace             # golden values, round trips, curves, whole-pack validation
 cargo clippy --workspace --all-targets -- -D warnings
 cargo run -p assetcheck            # check ignored/assets; add --allow-missing on a clean clone
+cargo run -p charbake --release -- <BakeOutput> --out ignored/assets/player/character.glb  # after the bake
 cargo run -p rusty1v1-client --release   # play (needs ignored/assets and a display)
 ```
 

@@ -16,6 +16,7 @@ Game art/audio lives only in `ignored/assets/` (gitignored, never committed). Th
 | `source` | Relative to `ignored/ripped/primary/`. Unity-YAML files from the full export start with `../unity/AssetRipper_export_20261111_234728/ExportedProject/Assets/` |
 | `kind` | `Mesh`, `SkinnedMesh`, `Animation`, `Texture`, `Audio`, `UnityYaml` (YAML kept as input for a later conversion) |
 | `note` | Why this file was picked, which original asset uses it, and whether its AssetRipper `_0/_1` siblings are byte-identical |
+| `optional` | `true` for a file built later (default `false`): `assetcheck` lets it be missing and checks it like any other once it exists |
 
 `assetcheck` rejects a manifest with any of these mistakes:
 
@@ -24,17 +25,18 @@ Game art/audio lives only in `ignored/assets/` (gitignored, never committed). Th
 - a path that is absolute or contains `..`
 - an empty `source`
 - a `kind` that does not match the file extension (only `Mesh`/`SkinnedMesh` may be `.glb`/`.gltf`)
-- a missing file
+- a missing file, unless the entry is `optional`
 - a GLB that does not parse
 
 ## What was found
 
-The counts come from `assetcheck` (`gltf::Gltf::open`): 172 entries, 0 missing, 0 errors; 42 glTF files with meshes=137, skins=0, joints=0, animations=0, channels=0.
+The counts come from `assetcheck` (`gltf::Gltf::open`): 172 entries, 0 missing, 0 errors; 42 glTF files with meshes=137, skins=0, joints=0, animations=0, channels=0. Task 06a added a 173rd, optional entry (`player/character`), which does not exist until the Unity bake has been run.
 
 ### Player
 
 | Logical name | File | Source | Format | Counts / notes |
 |---|---|---|---|---|
+| `player/character` | `player/character.glb` | `../../unity-bake-output/character.json` | GLB | **Optional.** The default skin with skeleton and all clips, written by `tools/charbake` from the Unity bake ([character.md](character.md)) |
 | `player/polyplayer` | `player/PolyPlayer.glb` | `Assets/Resources/PolyPlayer.glb` | GLB | meshes=8, skins=0, anims=0. The `QUICK` skeleton (Root/Hips/...) is plain nodes. Also holds the face meshes, jetpack and immunity sphere. The 10 body SkinnedMeshRenderers were inactive in the prefab, so they are absent |
 | `player/body_quick` | `player/SM_Chr_Quick_01.glb` | `Assets/Mesh/SM_Chr_Quick_01.glb` | GLB | meshes=1, skins=0. Has `JOINTS_0`/`WEIGHTS_0` attributes but **no glTF skin**. Default body of the QUICK SkinPack; which part is the default is **(inferred)** (the plain "Quick" one) |
 | `player/body_quick_albedo`, `player/body_quick_specular` | `player/Quick_Albedo.png`, `player/Quick_Specular.png` | `Assets/Texture2D/` | PNG | `Quick.mat` `_BaseMap` / `_SpecularColor2` |
@@ -109,6 +111,8 @@ Weapon textures are embedded in the GLBs (one image each, the pickaxe has 13), s
 
 ## Missing / needs conversion
 
+Items 1 and 2 are settled by Task 06a ([character.md](character.md)): a one-time bake in the Unity editor and `tools/charbake` produce one skinned, animated GLB. The options below are kept as the record.
+
 1. **Player skin.** No GLB has a glTF skin. Bevy-side fix, nothing to install: load `SM_Chr_Quick_01.glb` (it has joints/weights) and the skeleton nodes of `PolyPlayer.glb`. Then build `SkinnedMesh { joints, inverse_bindposes }` yourself, using the bone order from the prefab's `m_Bones` (or match `m_BoneNameHashes`, CRC32 of the bone path **(inferred)**) and the matrices from `m_BindPose`. Convert the matrices to Bevy space with the rule in [coordinates.md](coordinates.md). A tiny offline step can do the same thing instead: a Rust tool with `gltf-json` that writes a skinned GLB into `ignored/assets/player/`.
 2. **Player animations.** Humanoid muscle curves cannot be played without Unity's HumanPose retargeting maths. Options, cheapest first:
    - a. Open `ignored/ripped/unity/.../ExportedProject` in a Unity 2022.3 editor, bake each clip onto the QUICK rig with FBX Exporter / `GameObjectRecorder`, then convert FBX → glTF (e.g. Blender). This needs software that is **not installed**; the user decides.
@@ -120,4 +124,4 @@ Weapon textures are embedded in the GLBs (one image each, the pickaxe has 13), s
 
 ## Handedness
 
-AssetRipper GLBs are glTF (right-handed, +Y up), but AssetRipper mirrors **X**, not Z: `p_glb = (-x, y, z)` of the Unity vertex (measured on four building meshes, see [coordinates.md](coordinates.md) "Meshes exported by AssetRipper"). Our data pack mirrors Z (`coords::pos`). So do not edit the vertex data or swap winding; spawn each GLB scene under `Quat::from_rotation_y(PI)` and put the converted Unity transform (`coords::pos`/`coords::rot`) on top. Unity-YAML data (bind poses, `m_LocalPosition`/`m_LocalRotation` in prefabs/scenes, animation root motion) is still in Unity's left-handed space; convert it with `rusty1v1_data::coords`. That the same X-mirror holds for the skinned body, skeleton nodes and bind poses is **(inferred)** (only static meshes were measured): check it the first time the YAML bind poses meet the GLB skeleton.
+AssetRipper GLBs are glTF (right-handed, +Y up), but AssetRipper mirrors **X**, not Z: `p_glb = (-x, y, z)` of the Unity vertex (measured on four building meshes, see [coordinates.md](coordinates.md) "Meshes exported by AssetRipper"). Our data pack mirrors Z (`coords::pos`). So do not edit the vertex data or swap winding; spawn each GLB scene under `Quat::from_rotation_y(PI)` and put the converted Unity transform (`coords::pos`/`coords::rot`) on top. Unity-YAML data (bind poses, `m_LocalPosition`/`m_LocalRotation` in prefabs/scenes, animation root motion) is still in Unity's left-handed space; convert it with `rusty1v1_data::coords`. Task 06a measured that the same X-mirror holds for the skinned body and the skeleton nodes ([coordinates.md](coordinates.md) "Skinned data").
