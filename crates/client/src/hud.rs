@@ -6,6 +6,7 @@ use bevy::diagnostic::{DiagnosticsStore, FrameTimeDiagnosticsPlugin};
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use bevy::text::FontSize;
+use bevy::window::PrimaryWindow;
 use rusty1v1_sim::combat;
 
 use crate::edit::Editor;
@@ -37,6 +38,27 @@ struct Crosshair;
 /// A line of the crosshair (the hit marker stays when the scope hides these).
 #[derive(Component)]
 struct CrosshairLine;
+
+/// A centred row near the bottom, at this height on wide windows.
+#[derive(Component)]
+struct BottomRow(f32);
+
+/// Window width below which the centred rows would run into the health bars and the ammo box.
+const NARROW: f32 = 1120.0;
+
+/// On narrow windows the rows sit above the bars and the ammo box.
+fn bottom_rows(
+    window: Single<&Window, With<PrimaryWindow>>,
+    mut rows: Query<(&BottomRow, &mut Node)>,
+) {
+    let lift = if window.width() < NARROW { 24.0 } else { 0.0 };
+    for (row, mut node) in &mut rows {
+        let bottom = px(row.0 + lift);
+        if node.bottom != bottom {
+            node.bottom = bottom;
+        }
+    }
+}
 
 /// The sniper scope overlay.
 #[derive(Component)]
@@ -275,7 +297,7 @@ fn setup(mut commands: Commands, sim: Res<Sim>, keymap: Res<Keymap>) {
     ));
 
     commands
-        .spawn(strip(None, Some(100.0)))
+        .spawn((strip(None, Some(100.0)), BottomRow(100.0)))
         .with_children(|row| {
             for (i, kind) in BUILD_ORDER.into_iter().enumerate() {
                 row.spawn(boxed(
@@ -286,7 +308,7 @@ fn setup(mut commands: Commands, sim: Res<Sim>, keymap: Res<Keymap>) {
         });
     let kit = &sim.world.cfg.kit;
     commands
-        .spawn(strip(None, Some(56.0)))
+        .spawn((strip(None, Some(56.0)), BottomRow(56.0)))
         .with_children(|row| {
             for (i, def) in kit.iter().enumerate() {
                 let name = def.asset.strip_prefix("Default ").unwrap_or(&def.asset);
@@ -552,6 +574,9 @@ impl Plugin for HudPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(FrameTimeDiagnosticsPlugin::default())
             .add_systems(Update, (setup, scope_setup).run_if(resource_added::<Sim>))
-            .add_systems(Update, (update, toggle_help, scope).in_set(SceneSet::Draw));
+            .add_systems(
+                Update,
+                (update, toggle_help, scope, bottom_rows).in_set(SceneSet::Draw),
+            );
     }
 }
