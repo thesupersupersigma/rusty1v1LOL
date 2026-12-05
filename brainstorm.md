@@ -270,6 +270,24 @@ Windows gets tested at the end. The Windows tool folders (`tools/AssetRipper_*`,
 fired from the camera like the original (changes one sim rule); real doors and real
 roof/ramp/edit collision. → Task 05. Today's differences: `docs/port/client.md`.
 
+### 1.22 Networking transport — 2026-12-05 (Task 06)
+**Decision: WebSocket first, behind a transport trait; the server runs the sim, clients send
+commands.** Details: `docs/port/netcode.md`.
+- WebSocket works for the native and the web client and through Super's Cloudflare Tunnel (HTTP/
+  WebSocket only, no raw UDP, no inbound ports). UDP over the tailnet or WebTransport can come
+  later behind the same `Transport` trait; the protocol already tolerates loss.
+- 20 Hz authoritative server; clients send labelled input commands with redundancy; the server
+  sends full or delta snapshots against the client's confirmed state, plus `SimEvent`s and the
+  scoreboard until confirmed. Client-side prediction with replay for the local player,
+  interpolation (100 ms) for the others; clock sync from the server's "lead" report.
+- Crates: `tungstenite` (sync, a thread per connection; no `tokio` for a 2-player room),
+  the browser's `WebSocket` via `web-sys`, `postcard` with a protocol version in the handshake.
+  No networking framework: no Bevy in the server, no gameplay in the network layer.
+- Offline Practice runs the same room in-process over an in-memory pipe (one code path), with a
+  `--netsim` option to try latency, jitter and loss locally.
+- Not the original's model: Photon relay with client-authoritative movement, damage and death
+  (`docs/map/network.md` §0); we keep its numbers, not its trust.
+
 ---
 
 ## 2. Under Consideration
@@ -284,7 +302,9 @@ roof/ramp/edit collision. → Task 05. Today's differences: `docs/port/client.md
   (Was: wasm + WebGPU for the Chromebook; Bevy makes it possible; later.)
 - **Touch controls** for phones — not now (2026-12-04), maybe later.
 - **Hosting** — game server on tsss-server; friends over Tailscale (Cloudflare Tunnel
-  doesn't suit raw UDP game traffic).
+  doesn't suit raw UDP game traffic). Update (2026-12-05): with WebSocket as the transport
+  (1.22) the tunnel works too, behind Cloudflare Access; not configured yet
+  (`docs/port/netcode.md` §10).
 - **Backend contract** — keep JustPlay's `v4720_*` form-encoded API shape or design a
   cleaner one. Leaning cleaner: we own the client, so compatibility buys nothing.
 - **`weapons.ron` size** (~2 MB, mostly per-level rows for 97 weapons) — fine as one

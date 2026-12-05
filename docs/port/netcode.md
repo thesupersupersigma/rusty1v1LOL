@@ -1,0 +1,213 @@
+# Netcode: online step 1 (Task 06)
+
+An authoritative server runs `rusty1v1-sim`; clients send their commands and draw the state the
+server sends back (`brainstorm.md` §1.6, §1.22). Offline Practice runs the same server room
+inside the client behind an in-memory pipe, so there is one code path. Crates:
+`rusty1v1-protocol` (engine-free: messages, snapshots, transports, the room and the client
+session), `rusty1v1-server` (the headless binary), and the Bevy client.
+
+## 1. What the original did, and why we don't
+
+The original is **client-authoritative on a Photon relay** (`docs/map/network.md` §0): each client
+owns and streams its own position (24 Hz, `UnreliableOnChange`, §5), the **shooter's client
+computes damage and broadcasts `TakeHit`**, the **victim's client** decides death, buildings are
+RPCs anyone can send, and a "master client" runs the match. Nothing is checked by a server (§10).
+We keep its numbers and rules (they live in the sim) but not that trust model: the server owns
+movement, hits, damage, builds, edits, deaths and the scoreboard, and a client can only say which
+buttons it pressed and where it looks (`PlayerInput`). Network §17 lists what a replacement
+server needs; this task covers 1 (connect, version gate, clock), 3 (one room), 6 (spawns), 8–11
+(movement, shooting, building, death) and 13 (leave). Matchmaking, the match controller (start
+countdown, game length, win, results) and the backend are later tasks.
+
+## 2. Transport
+
+**WebSocket is the baseline**: it works for the native and the web client alike and passes
+through Super's Cloudflare Tunnel (HTTP/WebSocket only, no raw UDP, no inbound ports). Messages
+are binary WebSocket frames, one protocol message each. TCP means a lost packet stalls the
+stream briefly instead of being dropped; the protocol is built for loss anyway (redundant inputs,
+deltas against confirmed states, events re-sent until confirmed), so a UDP or WebTransport
+transport can be added behind the same `Transport` trait (`send`, `recv`, `closed`, `close`;
+never blocking) without touching the room or the session.
+
+Crates, chosen for the fewest moving parts:
+
+| Where | Crate | Why |
+|---|---|---|
+| Server and native client | `tungstenite` 0.30 (sync, `handshake` feature only) | One thread per connection pumps frames to channels (`crates/protocol/src/ws.rs`). A 2-player room needs no async runtime, so no `tokio`; no TLS needed on the tailnet. |
+| Web client | the browser's `WebSocket` via `web-sys` + `js-sys` + `wasm-bindgen` (already in Bevy's tree), `send_wrapper` | `send_wrapper` lets the single-threaded browser socket live in a Bevy resource. |
+| Encoding | `postcard` 1 | Compact, serde-based, no schema files; varints keep ticks and ids small. |
+| Server shutdown | `ctrlc` 3 | Ctrl-C sets a flag; the loop closes every socket. |
+
+No game-networking framework: those pull Bevy into the server or the network layer into the
+gameplay. The sim stays engine-free; the server binary has no Bevy.
+
+## 3. The tick, inputs and the clock
+
+- The server steps at the sim's fixed rate, 20 Hz (`fixed_delta_time` 0.05 s).
+- **Labels:** command `k` is for the step that starts at world tick `k`. The client numbers its
+  commands; the server picks the one labelled with its current tick.
+- **Redundancy:** every `Input` message carries every command the server has not confirmed yet
+  (at most 32), so a lost message is covered by the next one if it arrives in time.
+- **Late commands:** if command `k` is missing when tick `k` is stepped, the last command is
+  repeated with only its held buttons (move, look, fire, aim, place). When `k` arrives later,
+  its presses (jump, crouch, reload, slot, build, rotate, interact, edit) are applied with the
+  next step: late, not lost.
+- **Clock sync:** each snapshot carries `lead` = newest command held minus the tick that needed
+  one. The session wants `lead >= min_lead` (0 in-process, 1 over a network, so one lost message
+  is covered): when behind it sends up to 5 extra commands at once, when more than 3 ahead it
+  skips one, then waits 10 ticks to see the effect. No ping/pong is needed.
+
+## 4. Snapshots and events
+
+- After every step each client gets a **snapshot**: the whole `WorldState` (tick, RNG, avatars,
+  pieces, next piece id) or, normally, a **delta** against the newest state the client confirmed
+  (`ack` in its `Input`): only avatars and pieces that differ, plus removed piece ids. The server
+  keeps 64 states (3.2 s) as baselines; older acks get a full snapshot. The client keeps the same
+  64 and drops a delta whose baseline it lacks (a newer one follows).
+- **Events** (`SimEvent`: shots, hits, damage, kills, builds, edits...) ride along: every event
+  newer than the client's confirmed tick, so a lost snapshot loses none. The server keeps 10 s.
+  The client takes each event once (by tick).
+- **Scoreboard** (`RosterEntry`: name, kills, deaths, connected) rides along when it changed
+  since the confirmed tick. Only players count: Practice's dummies are targets.
+
+## 5. Prediction, reconciliation, interpolation
+
+- **Prediction:** the client applies its own commands at once to a copy of the newest
+  authoritative state, with the same deterministic sim (`World::set_state` + `World::step`).
+- **Reconciliation:** every frame starts again from the newest snapshot and replays the commands
+  the server has not used (`label >= snapshot tick`); a wrong guess is gone within a round trip.
+- **Interpolation:** other players are drawn 2 ticks (100 ms) behind the newest snapshot,
+  between two snapshots, instead of being predicted.
+- **Events and scores come only from the server**, never from prediction: a shot's hit marker
+  and damage number appear when the server confirms the hit (in-process: the same tick).
+- **Offline:** `Joining::offline` puts the room in the client process (one in-memory
+  connection). Each tick the client sends its command, the room steps right away and answers, and
+  the client reads the snapshot: the same inputs on the same ticks as v0.5.0, so the same states
+  (checked: section 8).
+
+## 6. Joining and leaving
+
+1. Client → `Hello { version, name }`.
+2. Server checks the protocol version, the player limit and the name (trimmed, no control
+   characters, at most 24 characters; else `Rejected` and close), adds a player at the next
+   single spawn point, and answers `Welcome { version, player, mode, seed, tick }` and a full
+   `Snapshot` of the world right now. The client builds the same world (`World::new` with the
+   server's mode and seed and its own copy of the data pack; it must match the server's) and
+   starts sending commands.
+3. Leaving (closing the socket, or `Bye`): the player's body is removed for good
+   (`World::remove_player`: dead, never respawns, id not reused), the scoreboard marks it.
+
+## 7. Messages (`PROTOCOL_VERSION` 1)
+
+All messages are postcard-encoded enums; anything that does not decode exactly (trailing bytes
+included) closes the connection. The version is checked in `Hello`/`Welcome`.
+
+| Direction | Message | Fields |
+|---|---|---|
+| C → S | `Hello` | `version: u16`, `name: String` |
+| C → S | `Input` | `ack: Option<u64>` (newest snapshot tick held), `first: u64` (label of `inputs[0]`), `inputs: Vec<PlayerInput>` (≤ 32; `player` is ignored) |
+| C → S | `Bye` | |
+| S → C | `Welcome` | `version: u16`, `player: u32`, `mode: String`, `seed: u64`, `tick: u64` |
+| S → C | `Rejected` | `reason: String` (then the server closes) |
+| S → C | `Snapshot` | `tick`, `baseline: Option<u64>` (`None` = full), `last_input: Option<u64>`, `lead: i32`, `rng`, `next_piece`, `avatar_count`, `avatars` (changed), `pieces` (new or changed), `removed` (piece ids), `events: Vec<(u64, SimEvent)>`, `roster: Option<Vec<RosterEntry>>` |
+
+`PlayerInput`: `move_x`, `move_y`, `yaw`, `pitch` (f32), `jump`, `crouch`, `fire`, `aim`,
+`reload`, `place`, `rotate`, `interact` (bool), `slot: Option<u8>`, `build: Option<BuildingType>`,
+`edit: Option<u32>`.
+
+## 8. Modes
+
+Default: **Practice rules with 2 players** (`--mode Practice --max-players 2`), the fallback the
+task allows, because no original 1v1 mode fits today's sim. `1v1` and `1v1_Competitive`
+(`modes.ron`: NormalMap, 2 players, building and weapons, no zone or loot) have
+`respawn_on_death: false` and `win_condition_type: LastPlayersStanding`: a kill ends the round
+(`docs/map/network.md` §17.7, §17.11–12), and the round flow (countdown, rounds, results, the
+100 s game length) is not ported. With `--mode 1v1` the server runs, but the first kill leaves
+the loser dead until the server restarts. Practice rules: respawn after 2 s at a random single
+spawn, no fall damage, unlimited ammo and materials, and Practice's 5 static dummies (dummies
+only exist in offline modes, so online modes like `FFA_Normal` have none; `FFA_Normal` works
+too, with fall damage and 120 s rounds that are not enforced).
+
+## 9. Measured (tsss-server, 2× Xeon E5620)
+
+Release build, server bound to localhost, 2026-12-05.
+
+| What | Value |
+|---|---|
+| Bandwidth, server → client | 7.1–13.0 KB/s per client while two players play (`event=stats`, 10 s windows; about 350–650 B per snapshot at 20 Hz: both avatars move every tick, pieces only when they change). Client → server: one `Input` per tick, about 30–50 B per command, all unconfirmed ones resent |
+| Room step (sim step + snapshots + encoding) | 0.1–0.2 % of the tick budget (`busy_percent`; `--tick-log` `step_us` 9–100 µs) |
+| Server process CPU, two real clients | 5.3–5.5 % of one core (`/proc/<pid>/stat` utime + stime over 12–20 s of play): mostly the WebSocket threads, which poll every 1 ms |
+| Server process CPU, idle | 1.6 % of one core (619 s, no players) |
+| Clients under Xvfb + lavapipe | 1–5 fps (software GPU); they still keep up with the server's clock, catching up several ticks per frame |
+
+For comparison, the original streams about 2.4 KB/s per moving player **(inferred)**
+(`docs/map/network.md` §11), but it sends no world state at all: every client keeps its own.
+Deltas could shrink a lot (avatars are sent whole when anything in them changes); not needed at
+this size.
+
+Checked on this machine: the in-process loopback gives the same state hash as `simcli` and as
+v0.5.1 on `box_1x1`, `practice_basics` and `doors`; all 10 Practice scenarios hash the same in
+`simcli` before and after (the 2 Arena ones changed only because Arena no longer has dummies).
+`cargo test`: `crates/protocol/tests/loopback.rs` (two bots in-process, without and with
+`latency=80ms,jitter=20ms,loss=2%`) and `crates/server/tests/online.rs` (real server, two bots
+over localhost WebSockets, a third turned away) both end with every client holding the server's
+exact state, the same pieces and scoreboard, its own player within 5 cm.
+
+## 10. How to run
+
+```sh
+# Server on this machine (localhost only), two scripted bots, a log line per tick:
+cd ~/rusty1v1LOL && cargo run --release -p rusty1v1-server -- --bots 2 --tick-log
+# Offline Practice with a simulated network, to feel prediction:
+cd ~/rusty1v1LOL && dist/linux/rusty1v1 --netsim latency=80ms,jitter=20ms,loss=2%
+# Tests (in-process, real localhost WebSockets):
+cd ~/rusty1v1LOL && cargo test -p rusty1v1-protocol -p rusty1v1-server
+```
+
+Server flags: `--bind` (default `127.0.0.1:9800`), `--mode` (default `Practice`), `--seed`,
+`--max-players` (default 2), `--tick-log`, `--bots N`, `--data <dir>`. Logs are `key=value`
+lines on stderr (`event=listening|connect|join|kill|disconnect|stats|shutdown`); `stats` every
+10 s gives bytes per second and the share of time spent stepping.
+
+### Play a 1v1 (over Tailscale)
+
+Super's tsss-server is on the tailnet as `100.101.174.125`. Start the server bound to that
+address only (never `0.0.0.0` or a public address):
+
+```sh
+cd ~/rusty1v1LOL && cargo run --release -p rusty1v1-server -- --bind 100.101.174.125:9800
+```
+
+Each player, on a machine signed in to the same tailnet, with a client build (`tools/build-linux.sh`
+on Linux; Windows and macOS builds as in [client.md](client.md)):
+
+```sh
+cd ~/rusty1v1LOL && dist/linux/rusty1v1 --connect ws://100.101.174.125:9800 --name Super
+```
+
+```sh
+cd ~/rusty1v1LOL && dist/linux/rusty1v1 --connect ws://100.101.174.125:9800 --name Friend
+```
+
+Both clients must be the same version as the server (same protocol and data pack; a different
+protocol is refused with a message).
+
+Web client, served from tsss-server to the tailnet (it carries the game's assets: never forward
+the port to the internet):
+
+```sh
+cd ~/rusty1v1LOL && tools/build-web.sh && tools/serve-web.sh
+```
+
+then open `http://100.101.174.125:8787/?connect=ws://100.101.174.125:9800&name=Super`.
+Hold Tab for the scoreboard. A third player is turned away (`--max-players 2`). Stop the server
+with Ctrl-C.
+
+### Not done yet: playing from outside the tailnet
+
+Through Super's Cloudflare Tunnel: the tunnel would forward `wss://<host>/` (WebSocket over
+HTTPS) to `ws://127.0.0.1:9800` on tsss-server, behind a Cloudflare Access policy so only invited
+accounts reach it, and the server keeps binding to localhost. The web client can then connect to
+`wss://...` as is; the native client cannot yet (no TLS in its `tungstenite` build: add the
+`rustls-tls-webpki-roots` feature), and Access would need a service token or a browser login
+for native clients. Not configured in this task.
