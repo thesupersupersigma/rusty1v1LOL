@@ -140,6 +140,25 @@ pub fn serve(
         }
         players = roster.iter().map(|p| p.name.clone()).collect();
         for e in &r.events {
+            if let SimEvent::PieceBuilt {
+                piece,
+                kind,
+                pos,
+                creator,
+                ..
+            } = e
+            {
+                log!(
+                    start,
+                    "info",
+                    "build",
+                    tick = tick,
+                    piece = *piece,
+                    kind = *kind,
+                    pos = pos.to_array(),
+                    creator = *creator
+                );
+            }
             if let SimEvent::Killed { victim, killer, .. } = e {
                 let name = |id: u32| {
                     roster
