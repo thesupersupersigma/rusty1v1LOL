@@ -60,10 +60,10 @@ transitions, 47 parameters, 104 clips.
 | 4 | PickaxeLayer | override, 1 | Pickaxe swings |
 | 5 | FullBodyOverride | override, 1 | Emotes and the revive pose |
 
-* **Layer masks are missing (inferred).** Every layer has `m_Mask: {fileID: 0}` and the export has
-  no AvatarMask asset at all, yet every clip is a full-body humanoid clip. Unmasked, the weapon
-  poses of `UpperBody` would freeze the legs, so AssetRipper has most likely dropped the original
-  masks. Task 06b has to recreate them.
+* **Layer masks: recovered from the build** (Task 06; see "Animator masks" below). UpperBody
+  animates only the head, arms and hands; Shot and PickaxeLayer the root, spine, head, arms and
+  hands; the other layers are unmasked. AssetRipper lost them, the build has them:
+  `data/original/animator.ron`.
 * **Clips play in place.** The Animator applies root motion, but `OnAnimatorMove` only takes
   `animator.rootRotation` (`DEC/Invector/CharacterController/vThirdPersonAnimator.cs:114-129`;
   `useRootMotion = 0`).
@@ -79,7 +79,7 @@ transitions, 47 parameters, 104 clips.
   `HeadTrack` and `CustomAction`.
 * **On top of the clips,** `DEC/PlayerIK.cs` `LateUpdate` turns the right upper arm and hand toward
   the aim point, pulls the left hand to the weapon's grip with IK and adds a per-state weapon
-  rotation, steered by each weapon's `AnimationSettings` flags. Task 06b's job, not the bake's.
+  rotation, steered by each weapon's `AnimationSettings` flags. Task 07's job, not the bake's.
 
 ### Parameters and what drives them
 
@@ -406,6 +406,62 @@ Default state `Default` (no motion) → `Revive` if IsReviving [exit 0.75, 0.25 
 | Squat | Squat | Exit if StopEmote (0.25 s); Exit (exit 0.89, 0.25 s) |
 | Taunt | Taunt | Exit if StopEmote (0.25 s); Exit (exit 0.847, 0.25 s) |
 
+### Animator masks
+
+**Recovered (Task 06, 2026-12-05).** What is where:
+
+* **AssetRipper's export has no masks.** All six layers of every `PlayerAnimator*.controller`
+  carry `m_Mask: {fileID: 0}` and there is no `.mask` asset. AssetRipper 2.0.0 (the release we
+  used, compiled 2026-08-24 = tag `2.0.0`, commit `1ac666f4`) never fills the field:
+  `Source/AssetRipper.Processing/AnimatorControllers/AnimatorControllerProcessor.cs:122-123` is
+  `#warning TODO: animator` / `// animatorControllerLayer.Mask = new();`.
+* **The build has no `AvatarMask` objects either** (UnityPy scan of every serialized file in
+  `1v1_LOL_Data/`): Unity strips them from player builds. What it keeps is each layer's mask
+  compiled into the controller's `LayerConstant`: `m_BodyMask` (a `HumanPoseMask`, three u32
+  words) and `m_SkeletonMask` (transform path hashes + weights).
+* **`PlayerAnimator` = `resources.assets` path_id 741**, Unity 2022.3.53f1. Layer names come from
+  `m_Binding` through `m_TOS`. Every `m_SkeletonMask` is empty, so the masks are humanoid only.
+
+| # | Layer | `m_BodyMask` words | Body parts | Blending, weight, IK pass |
+|---|---|---|---|---|
+| 0 | Base Layer | ffffffff ffffffff 0007ffff | all (no mask) | override, (always 1; stored 0), yes |
+| 1 | UpperBody | 003ffc00 3cffffc0 0007f806 | Head, LeftArm, RightArm, LeftFingers, RightFingers, LeftHandIK, RightHandIK | override, 1, no |
+| 2 | Abilities | ffffffff ffffffff 0007ffff | all | override, 1, no |
+| 3 | Shot | 003fffff f0ffffc0 0007f807 | Root, Body, Head, LeftArm, RightArm, LeftFingers, RightFingers | additive, 1, no |
+| 4 | PickaxeLayer | same as Shot | same as Shot | override, 1, yes |
+| 5 | FullBodyOverride | ffffffff ffffffff 0007ffff | all | override, 1, no |
+
+So UpperBody's weapon poses leave the legs **and the spine** to the base layer (aiming the torso is
+`PlayerIK`'s job), while the shot kick and the pickaxe swing also move the spine and root.
+
+**Bit layout of a `HumanPoseMask`** (83 bits in Unity 2022.3; all set = 2^83-1, which is exactly
+the unmasked layers' words): bit 0 root; 1-55 the 55 body/head/leg/arm muscles in
+`HumanTrait.MuscleName` order (= AssetRipper `Enums/AnimationClip/Bones/MuscleType.cs`:
+Spine…UpperChest 1-9, Neck/Head/Eyes/Jaw 10-21, left leg 22-29, right leg 30-37, left arm 38-46,
+right arm 47-55); 56-59 IK goals in `AvatarIKGoal` order (LeftFoot, RightFoot, LeftHand,
+RightHand); 60, 61 left and right fingers; 62-82 the 21 translation DoFs in AssetRipper
+`TDoFBoneType.cs` order (Spine, Chest, UpperChest, Neck, Head, 4 left leg, 4 right leg, 4 left
+arm, 4 right arm). A body part (`AvatarMaskBodyPart`) owns its muscles and translation DoFs.
+The muscle and TDoF orders are AssetRipper's tables for clip bindings; that goals come before the
+finger bits is **(inferred)** from Unity's mecanim layout. Checks that it holds: every one of
+the 83 bits belongs to exactly one part, and every part in the three real masks is either fully
+set or fully clear (datagen refuses a part that is only partly set).
+
+**Data:** `tools/scripts/extract_avatar_masks.py` (UnityPy in `target/venv`) →
+`ignored/re/character/avatar_masks.json` → `cargo run -p datagen` → `data/original/animator.ron`
+(layers with named body parts, parameters with defaults, state names; tests:
+`crates/data/tests/golden_animator.rs`, `tools/datagen/src/animator.rs`). Nothing is inferred
+in the masks themselves.
+
+**AssetRipper patch: not done.** Tag `2.0.0` targets `net10.0`; tsss-server has only the
+.NET 8 SDK (`/usr/lib/dotnet`), so it could not be built (the task's rule: no system packages).
+The clone is at `ignored/third_party/AssetRipper` (checked out at `2.0.0`), and the change
+belongs in `InitializeLayer` above: build an `AvatarMask` from `layer.BodyMask` with the layout
+above (+ `m_SkeletonMask` paths via `m_TOS`), add it to the processed collection and set
+`animatorControllerLayer.Mask`. Our client reads `animator.ron`, so the patch only matters for
+re-exporting a Unity project; the bake kit does not need it. To build it later:
+`curl -sSL https://dot.net/v1/dotnet-install.sh -o ~/dotnet-install.sh && bash ~/dotnet-install.sh --channel 10.0 --install-dir ~/.dotnet`.
+
 ## 3. Clips
 
 All 104 are used by the graph above: 240 s in total, 50 loop. They are Unity humanoid muscle curves,
@@ -620,7 +676,7 @@ What the GLB holds:
   Y-180° loader fix**, `Quat::from_rotation_y(PI)` ([coordinates.md](coordinates.md)).
 
 `player/character` is an optional entry of `ignored/assets/manifest.ron`: until the GLB exists
-`assetcheck` only mentions it and the client keeps its capsule. Task 06b makes the client load it
+`assetcheck` only mentions it and the client keeps its capsule. Task 07 makes the client load it
 (the client's Bevy features will need `gltf_animation` for the clips).
 
 ## 7. Doing the bake

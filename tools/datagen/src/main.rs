@@ -5,6 +5,7 @@
 //! would change any file (and writes nothing).
 #![forbid(unsafe_code)]
 
+mod animator;
 mod building;
 mod combat;
 mod map;
@@ -61,6 +62,7 @@ fn run() -> Res<ExitCode> {
     outputs.extend(building::generate(&re)?);
     outputs.extend(player::generate(&re)?);
     outputs.extend(map::generate(&re)?);
+    outputs.extend(animator::generate(&re)?);
 
     let mut stale = 0;
     for o in &outputs {
