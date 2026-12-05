@@ -90,6 +90,17 @@ pub struct World {
     shapes: BTreeMap<PieceId, Shape>,
 }
 
+/// Every piece of mutable state (what [`World::state_hash`] covers): what a server sends and a
+/// client restores. Piece colliders are derived, so not part of it.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct WorldState {
+    pub tick: u64,
+    pub rng: Rng,
+    pub avatars: Vec<Avatar>,
+    pub pieces: BTreeMap<PieceId, Piece>,
+    pub next_piece: PieceId,
+}
+
 /// Where a placement would go right now ([`World::placement`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Placement {
@@ -159,7 +170,13 @@ impl World {
             next_piece: 0,
             shapes: BTreeMap::new(),
         };
-        for d in w.cfg.map.dummies.clone() {
+        // The dummies are AimTrainer targets borrowed for offline practice (brainstorm.md §1.9).
+        let dummies = if w.cfg.mode.is_offline {
+            w.cfg.map.dummies.clone()
+        } else {
+            Vec::new()
+        };
+        for d in dummies {
             let kind = AvatarKind::Dummy {
                 respawn_delay: d.respawn_delay,
                 die_in_one_hit: d.die_in_one_hit,
@@ -224,6 +241,41 @@ impl World {
                 })
                 .collect();
         }
+    }
+
+    /// A player left: the body goes away for good (dead, no respawn); its id is not reused.
+    pub fn remove_player(&mut self, id: EntityId) {
+        if let Some(a) = self.avatars.get_mut(id as usize) {
+            (a.alive, a.respawn_ticks, a.health) = (false, None, 0);
+        }
+    }
+
+    pub fn state(&self) -> WorldState {
+        WorldState {
+            tick: self.tick,
+            rng: self.rng.clone(),
+            avatars: self.avatars.clone(),
+            pieces: self.pieces.clone(),
+            next_piece: self.next_piece,
+        }
+    }
+
+    /// Replaces the mutable state (a snapshot from the server) and rebuilds the colliders of
+    /// pieces that changed. The world must come from the same data and mode.
+    pub fn set_state(&mut self, s: WorldState) {
+        let old = std::mem::replace(&mut self.pieces, s.pieces);
+        let changed: Vec<PieceId> = self
+            .pieces
+            .iter()
+            .filter(|(id, p)| old.get(id) != Some(p))
+            .map(|(id, _)| *id)
+            .collect();
+        self.shapes.retain(|id, _| self.pieces.contains_key(id));
+        for id in changed {
+            self.reshape(id);
+        }
+        (self.tick, self.rng, self.avatars, self.next_piece) =
+            (s.tick, s.rng, s.avatars, s.next_piece);
     }
 
     pub fn avatar(&self, id: EntityId) -> Option<&Avatar> {

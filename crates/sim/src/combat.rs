@@ -9,7 +9,7 @@ use crate::world::{ticks, Hasher};
 use glam::Vec3;
 
 /// One hotbar slot.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct WeaponState {
     /// Index into `Config::kit`.
     pub def: usize,
