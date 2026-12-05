@@ -520,3 +520,68 @@ names are the asset names; where the `m_Name` inside differs it is noted.
 | W | 0.67 | 30 | yes |
 | WalkForward | 1.00 | 30 | yes |
 | Win Victory | 4.50 | 30 |  |
+
+## 4. The bake kit
+
+`tools/unity-bake/make_kit.py` builds a minimal Unity 2022.3.53f1 project from the export into
+`ignored/unity-bake/` and zips it:
+
+```sh
+cd /home/thesupersupersigma/rusty1v1LOL && python3 -I -B tools/unity-bake/make_kit.py
+```
+
+It writes `/storage/actuallyStorage/rusty1v1LOL-builds/rusty1v1-unity-bake-kit.zip` (about 7 MB,
+140 MB unpacked, nearly all of it clips). Inside, under `rusty1v1-unity-bake/`:
+
+* `Assets/`: the prefab, body and face meshes, `QuickAvatar`, the two materials, three textures,
+  both animator controllers and the 104 clips, copied with their `.meta` files so GUIDs hold. The
+  only change to a copy: the two meshes get `m_IsReadable: 1` so the script may read them.
+* `Assets/Editor/Rusty1v1Bake.cs`: our editor script (source of truth
+  `tools/unity-bake/Rusty1v1Bake.cs`). **No game script**; the builder fails if any other code
+  file slips in. The prefab therefore shows "missing script" warnings in Unity, which is expected,
+  as are pink materials (the toon shaders are not copied).
+* `Packages/manifest.json` (the export's: built-in modules only, nothing to download) and
+  `ProjectSettings/` with the version file and the tags and layers the prefab uses.
+
+### What the script does
+
+Menu **Rusty1v1 → Bake character**, or `-batchmode -executeMethod Rusty1v1Bake.Run -quit`.
+
+1. Instantiates the prefab, takes the `QUICK` object as the rig (identity transform) and gives it an
+   Animator with `QuickAvatar` and root motion on.
+2. Writes the skeleton's rest pose, the skinned body and the face mesh, their materials and a copy
+   of every texture they reference.
+3. In `AnimationMode`, samples every clip with `AnimationMode.SampleAnimationClip` at 30 fps plus
+   its last instant, from the rest pose each time, and records every node's local transform. Root
+   motion lands on the rig and is recorded as a separate track.
+4. Writes `BakeOutput/` and `BakeOutput/bake_log.txt`. `character.json` is written last, so a
+   failed bake has none. In batch mode a failure exits with code 1.
+
+## 5. Bake output, `format_version` 1
+
+Everything is in raw Unity space (left-handed, Y up). Arrays are little-endian files named by
+`character.json`; an empty string means "none". Nothing carries a time stamp, so the same project
+and editor give the same files.
+
+| `character.json` field | Meaning |
+|---|---|
+| `format_version`, `unity_version`, `fps` | 1, the editor's version, 30 |
+| `character`, `player_scale` | `PolyPlayer` and the prefab root's scale (0.95) |
+| `nodes[]` | `name`, `parent` (index, -1 for node 0), local `position`, `rotation` (x, y, z, w), `scale` at rest. Node 0 is the rig, parents come before children |
+| `materials[]` | `name`, `base_color` (rgba), `base_texture` (file), `alpha_blend`, `textures[]` (`property`, `file`, `scale`, `offset`) |
+| `meshes[]` | `name`, `skinned`, `node` (static meshes; -1 when skinned), `vertex_count`, the files below, `joints` (node indices, the renderer's bone order), `submeshes[]` (`material`, `index_count`, `indices`) |
+| `clips[]` | `name` (asset file name, unique), `clip_name` (`m_Name`), `length` (s), `frame_rate` (authored), `loop`, `human`, `frames`, `root_motion`, `moved_nodes` (nodes that leave the rest pose), `data` |
+
+| File field | Contents, per vertex unless said otherwise |
+|---|---|
+| `positions`, `normals` | 3 × f32 |
+| `tangents` | 4 × f32 (w = handedness) |
+| `uvs` | 2 × f32, Unity convention (V up) |
+| `bone_indices`, `bone_weights` | 4 × u16 into `joints`, 4 × f32 |
+| `bind_poses` | per joint, 16 × f32, row-major `m00 m01 m02 m03 m10 …` (mesh space → bone space) |
+| `submeshes[].indices` | `index_count` × u32, triangles, Unity winding |
+| `clips[].data` | `frames` × f32 times (s); then `frames` × `nodes` × 10 × f32 (position, rotation, scale; node 0 stays at rest); then `frames` × 7 × f32 root track (the rig's position and rotation) |
+
+`textures/` holds the copied texture files, `bake_log.txt` the counts, one line per clip (frames,
+moving nodes, root motion, how far the hips travel) and any warnings, ending in `BAKE OK` or
+`BAKE FAILED`.
