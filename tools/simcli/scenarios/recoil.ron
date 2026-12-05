@@ -1,0 +1,15 @@
+// The loadout kit's SCAR (recoil force 0.3, `docs/map/combat.md` §3.4) held down without
+// correcting: the view climbs and takes the shots with it; it settles back afterwards.
+(
+  name: "recoil",
+  mode: "Practice",
+  seed: 6,
+  loadouts: true,
+  steps: [
+    (ticks: 30, note: Some("spawn drop, SCAR out"), yaw: Some(-90.0), input: (slot: Some(2))),
+    (ticks: 1, note: Some("aim at the middle dummy's legs"), look_at: Some((67.68, 0.5, -50.0))),
+    (ticks: 40, note: Some("hold the trigger"), input: (fire: true)),
+    (ticks: 60, note: Some("let go: the view comes back")),
+    (ticks: 1, note: Some("one more shot"), input: (fire: true)),
+  ],
+)

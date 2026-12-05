@@ -1,0 +1,19 @@
+// Door edits are real doors (`TouchDoor`): E (`interact`) opens and closes them, walking into a
+// shut one opens it (`AutoOpenDoors`).
+(
+  name: "doors",
+  mode: "Practice",
+  seed: 3,
+  steps: [
+    (ticks: 30, note: Some("spawn drop, AR out"), yaw: Some(-90.0), input: (slot: Some(2))),
+    (ticks: 1, note: Some("wall east at x 42.5"), pitch: Some(0.0), input: (build: Some(Wall), place: true)),
+    (ticks: 5, note: Some("AR out"), input: (slot: Some(2))),
+    (ticks: 1, note: Some("edit into a center door"), input: (edit: Some(493))),
+    (ticks: 1, note: Some("E opens it"), input: (interact: true)),
+    (ticks: 5),
+    (ticks: 1, note: Some("E closes it"), input: (interact: true)),
+    (ticks: 5),
+    (ticks: 20, note: Some("walk into the shut door: it opens, walk through"), input: (move_y: 1.0)),
+    (ticks: 10),
+  ],
+)

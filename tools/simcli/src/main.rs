@@ -34,6 +34,8 @@ struct Summary {
     ticks: u64,
     seconds: f32,
     player_pos: Vec3,
+    /// Eye pivot to camera: shorter than the rig's 2.57 m when zoomed in or pulled in.
+    camera_distance: f32,
     player_health: i32,
     player_armor: i32,
     player_deaths: u32,
@@ -190,6 +192,8 @@ fn run(o: &Opts) -> Result<(), String> {
     sum.ticks = w.tick;
     sum.seconds = w.tick as f32 * w.cfg.dt;
     sum.player_pos = a.pos;
+    let eye = a.eye(&w.cfg);
+    sum.camera_distance = w.camera(p).map_or(0.0, |c| c.position.distance(eye));
     sum.player_health = a.health;
     sum.player_armor = a.armor;
     sum.state_hash = format!("{:016x}", w.state_hash());
@@ -307,7 +311,13 @@ fn fmt_event(e: &SimEvent, names: &[String]) -> String {
         ),
         SimEvent::ImmunityEnded { player } => format!("#{player} spawn immunity over"),
         SimEvent::WeaponSwitched { player, slot } => format!("#{player} switched to {}", wn(*slot)),
-        SimEvent::ShotFired { player, slot, .. } => format!("#{player} fired {}", wn(*slot)),
+        SimEvent::ShotFired {
+            player, slot, dir, ..
+        } => format!(
+            "#{player} fired {} ({:+.2} deg up)",
+            wn(*slot),
+            dir.y.asin().to_degrees()
+        ),
         SimEvent::Hit {
             slot,
             target,
@@ -396,8 +406,9 @@ fn print_summary(s: &Summary) {
         s.ticks, s.seconds, s.state_hash
     );
     println!(
-        "player at {}, hp {} armor {}, deaths {}",
+        "player at {}, camera {:.2} m, hp {} armor {}, deaths {}",
         v(s.player_pos),
+        s.camera_distance,
         s.player_health,
         s.player_armor,
         s.player_deaths
@@ -451,6 +462,6 @@ mod tests {
                 n += 1;
             }
         }
-        assert_eq!(n, 6);
+        assert_eq!(n, 12);
     }
 }

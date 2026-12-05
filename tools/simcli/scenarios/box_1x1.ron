@@ -1,5 +1,5 @@
 // Build a 1x1 box (4 walls on the edges of the player's cell, building.md §4), walk into a wall,
-// edit it into a door (mask 493 = CenterDoor) and walk out through it.
+// edit it into a door (mask 493 = CenterDoor) and walk out: walking into the shut door opens it.
 (
   name: "1x1 box",
   mode: "Practice",
