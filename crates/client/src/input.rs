@@ -254,17 +254,22 @@ pub struct Look {
     pub pitch: f32,
 }
 
-/// Degrees per mouse count: Unity axis sensitivity 0.1 * 8.267501 * the default slider 0.1
-/// (`docs/map/player.md` §4; the slider default is (inferred)).
-const DEGREES_PER_COUNT: f32 = 0.1 * 8.267501 * 0.1;
+/// Degrees per mouse count: Unity axis sensitivity 0.1 * 8.267501 * the sensitivity slider
+/// (`InputCalculations.cs:19-75`), which the PC settings start at 0.28 (`SettingsPanel.cs:381-382`).
+const DEGREES_PER_COUNT: f32 = 0.1 * 8.267501 * 0.28;
+/// Extra factor while aiming: `ZoomedInMultiplier`, 1.0 by default (`SettingsPanel.cs:383`).
+const AIM_SENSITIVITY: f32 = 1.0;
+/// While aiming a scoped weapon: `SniperZoomedInMultiplier` (1.0, `:384`) * 0.25
+/// (`InputCalculations.cs:26`).
+const SCOPE_SENSITIVITY: f32 = 0.25;
 /// Camera limits `vThirdPersonCamera` `yMinLimit` -89 (up) / `yMaxLimit` 80 (down, Unity sign).
 const PITCH_UP_DEG: f32 = 89.0;
 const PITCH_DOWN_DEG: f32 = -80.0;
 
 impl Look {
     /// `delta` in mouse counts, +x right, +y down.
-    pub fn turn(&mut self, delta: Vec2) {
-        let k = DEGREES_PER_COUNT.to_radians();
+    pub fn turn(&mut self, delta: Vec2, sensitivity: f32) {
+        let k = DEGREES_PER_COUNT.to_radians() * sensitivity;
         self.yaw = (self.yaw - delta.x * k).rem_euclid(std::f32::consts::TAU);
         self.pitch = (self.pitch - delta.y * k)
             .clamp(PITCH_DOWN_DEG.to_radians(), PITCH_UP_DEG.to_radians());
@@ -334,6 +339,22 @@ fn grab_cursor(
     grab.captured = captured;
 }
 
+/// The look factor of the moment: lower while aiming through a scope.
+fn sensitivity(sim: &Sim) -> f32 {
+    let Some(a) = sim.world.avatar(sim.me).filter(|a| a.aim.aiming) else {
+        return 1.0;
+    };
+    let scoped = a
+        .weapons
+        .get(usize::from(a.slot))
+        .is_some_and(|w| sim.world.cfg.kit[w.def].zoom.has_scope);
+    if scoped {
+        SCOPE_SENSITIVITY
+    } else {
+        AIM_SENSITIVITY
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn collect(
     keys: Res<ButtonInput<KeyCode>>,
@@ -353,7 +374,7 @@ fn collect(
         controls.release_all();
         return;
     }
-    look.turn(motion.delta);
+    look.turn(motion.delta, sensitivity(&sim));
     controls.begin_frame();
     for &(action, b) in &keymap.0 {
         let (held, just) = match b {
@@ -480,16 +501,27 @@ mod tests {
     }
 
     #[test]
+    fn a_mouse_count_turns_as_far_as_the_original() {
+        // 0.1 (axis) * 8.267501 * 0.28 (default slider) = 0.2315 deg; a quarter through a scope
+        let mut l = Look::default();
+        l.turn(Vec2::new(-100.0, 0.0), 1.0);
+        assert!((l.yaw.to_degrees() - 23.149).abs() < 1e-2);
+        let mut s = Look::default();
+        s.turn(Vec2::new(-100.0, 0.0), SCOPE_SENSITIVITY);
+        assert!((s.yaw * 4.0 - l.yaw).abs() < 1e-5);
+    }
+
+    #[test]
     fn mouse_look_uses_the_sim_convention() {
         let mut l = Look::default();
-        l.turn(Vec2::new(100.0, 0.0)); // right: yaw goes negative (wrapped)
+        l.turn(Vec2::new(100.0, 0.0), 1.0); // right: yaw goes negative (wrapped)
         assert!((l.rotation() * Vec3::NEG_Z).x > 0.1);
         let mut l = Look::default();
-        l.turn(Vec2::new(0.0, 100.0)); // down
+        l.turn(Vec2::new(0.0, 100.0), 1.0); // down
         assert!(l.pitch < 0.0);
-        l.turn(Vec2::new(0.0, 1e6));
+        l.turn(Vec2::new(0.0, 1e6), 1.0);
         assert!((l.pitch - (-80f32).to_radians()).abs() < 1e-6);
-        l.turn(Vec2::new(0.0, -1e6));
+        l.turn(Vec2::new(0.0, -1e6), 1.0);
         assert!((l.pitch - 89f32.to_radians()).abs() < 1e-6);
     }
 }

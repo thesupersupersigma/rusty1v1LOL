@@ -2,7 +2,7 @@
 //! `PlayerInput` per tick (live or scripted) and keeps the previous positions for rendering
 //! between ticks. No rules live here.
 use bevy::prelude::*;
-use rusty1v1_sim::camera::{Camera as SimCamera, Zoom};
+use rusty1v1_sim::camera::{Camera as SimCamera, Eye, Zoom};
 use rusty1v1_sim::script::Script;
 use rusty1v1_sim::{EntityId, PlayerInput, SimEvent, World as SimWorld};
 
@@ -13,8 +13,9 @@ pub struct Sim {
     script: Option<Script>,
     /// Feet positions before the last tick, by avatar id.
     previous: Vec<Vec3>,
-    /// My camera zoom before the last tick.
+    /// My camera zoom and recoil before the last tick.
     previous_zoom: Zoom,
+    previous_recoil: Vec2,
     /// Events since the renderer last drained them.
     pub events: Vec<SimEvent>,
 }
@@ -31,6 +32,7 @@ impl Sim {
             me,
             previous,
             previous_zoom,
+            previous_recoil: Vec2::ZERO,
             events,
             script: script.map(|s| Script::new(s, yaw)),
             world,
@@ -45,7 +47,8 @@ impl Sim {
     /// leaves the player standing, looking where it last looked.
     pub fn step(&mut self, live: PlayerInput) {
         self.previous = self.world.avatars.iter().map(|a| a.pos).collect();
-        self.previous_zoom = self.world.avatars[self.me as usize].aim.zoom;
+        let me = &self.world.avatars[self.me as usize];
+        (self.previous_zoom, self.previous_recoil) = (me.aim.zoom, me.kick.recoil);
         let input = match &mut self.script {
             None => PlayerInput {
                 player: self.me,
@@ -79,19 +82,39 @@ impl Sim {
             if let SimEvent::Spawned { player, pos } | SimEvent::Respawned { player, pos } = *e {
                 self.previous[player as usize] = pos;
                 if player == self.me {
-                    self.previous_zoom = self.world.avatars[player as usize].aim.zoom;
+                    let me = &self.world.avatars[player as usize];
+                    (self.previous_zoom, self.previous_recoil) = (me.aim.zoom, me.kick.recoil);
                 }
             }
         }
         self.events.extend(events);
     }
 
-    /// My camera for this frame: the sim's rig (and collision) around `pivot` with this
-    /// frame's look and the zoom `alpha` of the way between the last two ticks.
+    /// My view for this frame: this frame's look with the recoil, the zoom `alpha` of the way
+    /// between the last two ticks, and the sim's rig and collision around `pivot`.
     pub fn camera(&self, pivot: Vec3, yaw: f32, pitch: f32, alpha: f32) -> SimCamera {
-        let now = self.world.avatars[self.me as usize].aim.zoom;
-        let zoom = self.previous_zoom.lerp(now, alpha);
-        self.world.camera_at(self.me, pivot, yaw, pitch, zoom)
+        let a = &self.world.avatars[self.me as usize];
+        let alpha = alpha.clamp(0.0, 1.0);
+        let eye = Eye {
+            pivot,
+            yaw,
+            pitch,
+            zoom: self.previous_zoom.lerp(a.aim.zoom, alpha),
+            recoil: self.previous_recoil.lerp(a.kick.recoil, alpha),
+            shake: a.kick.shake,
+        };
+        self.world.camera_at(self.me, &eye)
+    }
+
+    /// Is my scope overlay up (`WeaponsController.UpdateScopeState`)?
+    pub fn scoped(&self) -> bool {
+        let a = &self.world.avatars[self.me as usize];
+        let held = a
+            .weapons
+            .get(usize::from(a.slot))
+            .filter(|_| a.alive && a.building.is_none());
+        let cfg = &self.world.cfg;
+        held.is_some_and(|w| a.aim.scoped(&cfg.kit[w.def], &cfg.player.camera))
     }
 
     /// Feet position of an avatar `alpha` (0..=1) of the way from the previous tick to the last.

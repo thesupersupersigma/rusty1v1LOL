@@ -391,9 +391,12 @@ fn camera(
     let pivot = feet + Vec3::Y * *h;
     let view = sim.camera(pivot, look.yaw, look.pitch, alpha.0);
     let head = feet + (a.hitboxes(&sim.world.cfg).0 .0 - a.pos);
-    hidden.0 = head.distance(view.position) < BODY_HIDE_DISTANCE;
+    // The sniper scope fades the player too (`UpdateScopeState`).
+    hidden.0 = head.distance(view.position) < BODY_HIDE_DISTANCE || sim.scoped();
     let (mut transform, mut projection) = camera.into_inner();
-    *transform = Transform::from_translation(view.position).with_rotation(look.rotation());
+    let (yaw, pitch) = rusty1v1_sim::camera::angles(view.forward);
+    *transform =
+        Transform::from_translation(view.position).with_rotation(Look { yaw, pitch }.rotation());
     if let Projection::Perspective(p) = &mut *projection {
         p.fov = view.fov_deg.to_radians();
     }

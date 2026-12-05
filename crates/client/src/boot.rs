@@ -588,7 +588,11 @@ fn finish(
         .or_else(|| script.map(|s| s.mode.clone()))
         .unwrap_or_else(|| "Practice".into());
     let seed = setup.seed.or_else(|| script.map(|s| s.seed)).unwrap_or(0);
-    let world = match SimWorld::new(&art.data, &mode, seed) {
+    let mut data = art.data.clone();
+    if let Some(s) = script {
+        s.configure(&mut data);
+    }
+    let world = match SimWorld::new(&data, &mode, seed) {
         Ok(w) => w,
         Err(e) => {
             commands.remove_resource::<Loading>();

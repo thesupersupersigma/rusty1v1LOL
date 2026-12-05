@@ -371,3 +371,100 @@ fn ground_pulls_the_camera_in_when_looking_up() {
     let (y, near) = look(&mut w, 1.2);
     assert!(y > 0.09 && near < 2.0, "y {y}, distance {near}");
 }
+
+/// A world whose loadout kit is the pickaxe plus `weapons`, with `p` standing facing +X and the
+/// first of them in hand.
+fn armed(weapons: &[&str]) -> (World, u32) {
+    let mut d = data().clone();
+    d.modes.loadout.loadouts_enabled = true;
+    d.modes.loadout.default_loadout = weapons.iter().map(|w| w.to_string()).collect();
+    let mut w = World::new(&d, "Practice", 8).unwrap();
+    let p = w.add_player(&mut Vec::new());
+    place(&mut w, p, 40.0, -50.0);
+    let i = PlayerInput {
+        player: p,
+        yaw: EAST,
+        slot: Some(1),
+        ..Default::default()
+    };
+    w.step(&[i]);
+    run(&mut w, PlayerInput { slot: None, ..i }, 20);
+    (w, p)
+}
+
+fn shot_dirs(ev: &[SimEvent]) -> Vec<Vec3> {
+    ev.iter()
+        .filter_map(|e| match e {
+            SimEvent::ShotFired { dir, .. } => Some(*dir),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn recoil_moves_the_aim_and_returns() {
+    // combat.md §3.4: 9mm recoil force 0.7, duration 0.1 s, return 2.6; the shot rays come from
+    // the kicked camera (`vThirdPersonCamera.CameraMovement`, `UpdateAimPoint`)
+    let (mut w, p) = armed(&["lol.1v1.weapons.9mmpistol", "lol.1v1.weapons.scar"]);
+    let idle = PlayerInput {
+        player: p,
+        yaw: EAST,
+        ..Default::default()
+    };
+    let fire = PlayerInput { fire: true, ..idle };
+    let first = shot_dirs(&w.step(&[fire]));
+    assert!(first[0].y.abs() < 1e-5, "{first:?}");
+    // 250 RPM: the next shot comes 0.24 s later, aimed higher by the recoil still left
+    run(&mut w, idle, 4);
+    let second = shot_dirs(&w.step(&[fire]));
+    let up = second[0].y.asin().to_degrees();
+    assert!((0.2..0.7).contains(&up), "second shot {up} deg up");
+    assert_eq!(w.avatar(p).unwrap().pitch, 0.0); // the look itself does not move
+    run(&mut w, idle, 60);
+    assert!(w.avatar(p).unwrap().kick.recoil.length() < 0.02);
+    // the classic kit has no recoil
+    let (mut w, p) = standing(40.0, AR);
+    let ev = run(
+        &mut w,
+        PlayerInput {
+            player: p,
+            yaw: EAST,
+            fire: true,
+            ..Default::default()
+        },
+        10,
+    );
+    assert!(shot_dirs(&ev).iter().all(|d| d.y.abs() < 1e-6));
+}
+
+#[test]
+fn the_silver_bullet_hits_harder_while_aiming() {
+    // combat.md §3.1: `HybridHitscanWeaponModel`: aiming: 80 RPM, damage 15 x 2, 2 ammo per shot
+    let (mut w, p) = armed(&["lol.1v1.weapons.silver_bullet"]);
+    place(&mut w, p, 62.0, -50.0);
+    run(
+        &mut w,
+        PlayerInput {
+            player: p,
+            yaw: EAST,
+            ..Default::default()
+        },
+        5,
+    );
+    let to = w.avatar(DUMMY).unwrap().pos + Vec3::Y * 0.66;
+    let i = aim_at(&mut w, p, to);
+    let before = w.avatar(p).unwrap().weapons[1].magazine;
+    let ev = w.step(&[PlayerInput { fire: true, ..i }]);
+    assert!(
+        ev.iter().any(|e| matches!(
+            e,
+            SimEvent::Hit {
+                target: Target::Avatar(DUMMY),
+                damage: 30,
+                ..
+            }
+        )),
+        "{ev:?}"
+    );
+    assert_eq!(w.avatar(p).unwrap().weapons[1].magazine, before - 2);
+}

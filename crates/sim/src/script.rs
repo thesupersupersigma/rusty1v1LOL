@@ -2,6 +2,7 @@
 //! `tools/simcli/scenarios/*.ron`, shared by `simcli` and the client's `--script` so both play a
 //! file the same way. Parsing the text is the caller's job.
 use glam::Vec3;
+use rusty1v1_data::DataPack;
 use serde::Deserialize;
 
 use crate::input::PlayerInput;
@@ -15,7 +16,20 @@ pub struct Scenario {
     pub mode: String,
     #[serde(default)]
     pub seed: u64,
+    /// Start with the original's loadout kit (pickaxe, 9mm, SCAR; `loadouts_enabled`) instead of
+    /// the classic kit.
+    #[serde(default)]
+    pub loadouts: bool,
     pub steps: Vec<Step>,
+}
+
+impl Scenario {
+    /// Applies the scenario's choices to the data pack before the world is made.
+    pub fn configure(&self, data: &mut DataPack) {
+        if self.loadouts {
+            data.modes.loadout.loadouts_enabled = true;
+        }
+    }
 }
 
 fn practice() -> String {

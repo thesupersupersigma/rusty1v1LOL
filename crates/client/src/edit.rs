@@ -119,7 +119,7 @@ fn edit_mode(
         return;
     };
     let tiles = bld::tiles(&cfg.building.constants, def, piece);
-    // The sim's view ray (camera and all), with this frame's look.
+    // The sim's view ray (camera, recoil and all), with this frame's look.
     let view = sim.camera(me.eye(cfg), look.yaw, look.pitch, 1.0);
     let origin = view.on_axis(cfg.player.camera.build_ray_offset);
     edit.hovered = under_ray(&tiles, origin, view.forward);
