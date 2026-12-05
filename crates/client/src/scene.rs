@@ -18,6 +18,14 @@ const CROUCH_LERP_RATE: f32 = 20.0;
 /// Where the weapon sits on the capsule: right of the body, this far under the camera pivot.
 const GRIP: Vec3 = Vec3::new(0.34, -0.55, -0.15);
 
+/// `PlayerEffects._bodyDissappearDistance` (`PolyPlayer.prefab`): the own player and weapon are
+/// hidden while the camera is closer than this to the head.
+const BODY_HIDE_DISTANCE: f32 = 0.7;
+
+/// The own player is not drawn this frame (camera too close).
+#[derive(Resource, Default)]
+pub struct Hidden(pub bool);
+
 /// How far between the previous and the last tick this frame is.
 #[derive(Resource, Default)]
 pub struct Alpha(pub f32);
@@ -255,6 +263,7 @@ fn begin_frame(
 #[allow(clippy::too_many_arguments)]
 fn avatars(
     mut commands: Commands,
+    hidden: Res<Hidden>,
     sim: Res<Sim>,
     lib: Res<Library>,
     alpha: Res<Alpha>,
@@ -284,7 +293,7 @@ fn avatars(
             t.rotation = Quat::from_rotation_y(yaw);
         }
         if let Ok(mut v) = visibility.get_mut(view.root) {
-            v.set_if_neq(if a.alive {
+            v.set_if_neq(if a.alive && !(mine && hidden.0) {
                 Visibility::Inherited
             } else {
                 Visibility::Hidden
@@ -369,6 +378,7 @@ fn camera(
     look: Res<Look>,
     time: Res<Time>,
     mut height: Local<Option<f32>>,
+    mut hidden: ResMut<Hidden>,
     camera: Single<(&mut Transform, &mut Projection), With<MainCamera>>,
 ) {
     let Some(a) = sim.world.avatar(sim.me) else {
@@ -377,8 +387,11 @@ fn camera(
     let target = a.eye(&sim.world.cfg).y - a.pos.y;
     let h = height.get_or_insert(target);
     *h += (target - *h) * (CROUCH_LERP_RATE * time.delta_secs()).min(1.0);
-    let pivot = sim.feet(sim.me, alpha.0) + Vec3::Y * *h;
+    let feet = sim.feet(sim.me, alpha.0);
+    let pivot = feet + Vec3::Y * *h;
     let view = sim.camera(pivot, look.yaw, look.pitch, alpha.0);
+    let head = feet + (a.hitboxes(&sim.world.cfg).0 .0 - a.pos);
+    hidden.0 = head.distance(view.position) < BODY_HIDE_DISTANCE;
     let (mut transform, mut projection) = camera.into_inner();
     *transform = Transform::from_translation(view.position).with_rotation(look.rotation());
     if let Projection::Perspective(p) = &mut *projection {
@@ -399,6 +412,7 @@ pub struct ScenePlugin;
 impl Plugin for ScenePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Alpha>()
+            .init_resource::<Hidden>()
             .insert_resource(ClearColor(Color::srgb(0.46, 0.68, 0.92)))
             .insert_resource(GlobalAmbientLight {
                 color: Color::srgb(0.85, 0.9, 1.0),
@@ -413,7 +427,8 @@ impl Plugin for ScenePlugin {
             )
             .add_systems(Update, setup.run_if(resource_added::<Sim>))
             .add_systems(Update, begin_frame.in_set(SceneSet::Sync))
-            .add_systems(Update, (avatars, camera).in_set(SceneSet::Draw));
+            // The camera first: it decides whether the own player is drawn.
+            .add_systems(Update, (camera, avatars).chain().in_set(SceneSet::Draw));
     }
 }
 
