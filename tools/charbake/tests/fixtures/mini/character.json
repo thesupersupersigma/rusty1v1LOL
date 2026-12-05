@@ -1,0 +1,225 @@
+{
+ "format_version": 1,
+ "unity_version": "fixture",
+ "fps": 30,
+ "character": "Dummy",
+ "player_scale": [
+  0.95,
+  0.95,
+  0.95
+ ],
+ "nodes": [
+  {
+   "name": "Rig",
+   "parent": -1,
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "name": "Root",
+   "parent": 0,
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "name": "Hips",
+   "parent": 1,
+   "position": [
+    0.1,
+    1.0,
+    0.2
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "name": "Arm",
+   "parent": 2,
+   "position": [
+    0.5,
+    0.2,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "name": "Face",
+   "parent": 3,
+   "position": [
+    0.0,
+    0.1,
+    -0.3
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "scale": [
+    2.0,
+    2.0,
+    2.0
+   ]
+  }
+ ],
+ "materials": [
+  {
+   "name": "body",
+   "base_color": [
+    1.0,
+    0.5,
+    0.25,
+    1.0
+   ],
+   "base_texture": "textures/checker.png",
+   "alpha_blend": false,
+   "textures": [
+    {
+     "property": "_BaseMap",
+     "file": "textures/checker.png",
+     "scale": [
+      1,
+      1
+     ],
+     "offset": [
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "face",
+   "base_color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "base_texture": "",
+   "alpha_blend": true,
+   "textures": []
+  }
+ ],
+ "meshes": [
+  {
+   "name": "body",
+   "skinned": true,
+   "node": -1,
+   "vertex_count": 4,
+   "positions": "mesh0_positions.bin",
+   "normals": "mesh0_normals.bin",
+   "tangents": "mesh0_tangents.bin",
+   "uvs": "mesh0_uvs.bin",
+   "joints": [
+    2,
+    3
+   ],
+   "bind_poses": "mesh0_bindposes.bin",
+   "bone_indices": "mesh0_boneindices.bin",
+   "bone_weights": "mesh0_boneweights.bin",
+   "submeshes": [
+    {
+     "material": 0,
+     "index_count": 6,
+     "indices": "mesh0_sub0.bin"
+    }
+   ]
+  },
+  {
+   "name": "face",
+   "skinned": false,
+   "node": 4,
+   "vertex_count": 3,
+   "positions": "mesh1_positions.bin",
+   "normals": "mesh1_normals.bin",
+   "tangents": "",
+   "uvs": "mesh1_uvs.bin",
+   "joints": [],
+   "bind_poses": "",
+   "bone_indices": "",
+   "bone_weights": "",
+   "submeshes": [
+    {
+     "material": 1,
+     "index_count": 3,
+     "indices": "mesh1_sub0.bin"
+    }
+   ]
+  }
+ ],
+ "clips": [
+  {
+   "name": "idle",
+   "clip_name": "idle",
+   "length": 0.05,
+   "frame_rate": 30.0,
+   "loop": true,
+   "human": true,
+   "frames": 3,
+   "root_motion": false,
+   "moved_nodes": 0,
+   "data": "clip000.bin"
+  },
+  {
+   "name": "turn",
+   "clip_name": "turn",
+   "length": 0.1,
+   "frame_rate": 30.0,
+   "loop": false,
+   "human": true,
+   "frames": 4,
+   "root_motion": true,
+   "moved_nodes": 2,
+   "data": "clip001.bin"
+  }
+ ]
+}

@@ -1,0 +1,172 @@
+//! `charbake <BakeOutput dir> --out <file.glb>`: turns the Unity character bake
+//! (`docs/port/character.md`) into a skinned, animated glTF binary.
+#![forbid(unsafe_code)]
+
+mod bake;
+mod glb;
+
+use bake::Character;
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+const USAGE: &str = "usage: charbake <BakeOutput dir> --out <file.glb> [options]
+  --clips <glob>   only the clips whose name matches (* and ?)
+  --fps <n>        resample the clips (default: as baked)
+  --no-textures    leave the textures out
+  --report         print joint, clip and frame counts
+  --validate       load the result back and check it before writing";
+
+#[derive(Default)]
+struct Options {
+    input: PathBuf,
+    out: PathBuf,
+    clips: Option<String>,
+    fps: Option<f32>,
+    no_textures: bool,
+    report: bool,
+    validate: bool,
+}
+
+fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
+    let mut o = Options::default();
+    while let Some(a) = args.next() {
+        let mut value = || args.next().ok_or_else(|| format!("{a} needs a value"));
+        match a.as_str() {
+            "--out" => o.out = value()?.into(),
+            "--clips" => o.clips = Some(value()?),
+            "--fps" => {
+                let fps: Result<f32, _> = value()?.parse();
+                o.fps = Some(
+                    fps.ok()
+                        .filter(|f| (1.0..=240.0).contains(f))
+                        .ok_or("--fps takes a number from 1 to 240")?,
+                );
+            }
+            "--no-textures" => o.no_textures = true,
+            "--report" => o.report = true,
+            "--validate" => o.validate = true,
+            _ if !a.starts_with('-') && o.input.as_os_str().is_empty() => {
+                o.input = PathBuf::from(&a)
+            }
+            _ => return Err(format!("unknown argument {a}\n{USAGE}")),
+        }
+    }
+    if o.input.as_os_str().is_empty() || o.out.as_os_str().is_empty() {
+        return Err(USAGE.to_owned());
+    }
+    Ok(o)
+}
+
+/// `*` matches any run of characters, `?` any one of them.
+fn matches(pattern: &str, name: &str) -> bool {
+    let (p, n): (Vec<char>, Vec<char>) = (pattern.chars().collect(), name.chars().collect());
+    let (mut i, mut j, mut star) = (0, 0, None);
+    while j < n.len() {
+        if p.get(i) == Some(&'*') {
+            star = Some((i, j));
+            i += 1;
+        } else if p.get(i).is_some_and(|&c| c == '?' || c == n[j]) {
+            (i, j) = (i + 1, j + 1);
+        } else if let Some((s, from)) = star {
+            star = Some((s, from + 1));
+            (i, j) = (s + 1, from + 1);
+        } else {
+            return false;
+        }
+    }
+    p[i..].iter().all(|&c| c == '*')
+}
+
+fn report(c: &Character) -> String {
+    let skins = || c.meshes.iter().filter_map(|m| m.skin.as_ref());
+    let vertices: usize = c.meshes.iter().map(|m| m.positions.len()).sum();
+    let triangles: usize = c
+        .meshes
+        .iter()
+        .flat_map(|m| &m.submeshes)
+        .map(|s| s.1.len() / 3)
+        .sum();
+    let mut out = format!(
+        "{}: baked by Unity {} at {} fps\nnodes: {}, joints: {}\nmeshes: {} ({} skinned), vertices: {vertices}, triangles: {triangles}\nmaterials: {}, textured: {}\nclips: {}, frames: {}\n",
+        c.name,
+        c.unity_version,
+        c.fps,
+        c.nodes.len(),
+        skins().map(|s| s.joints.len()).sum::<usize>(),
+        c.meshes.len(),
+        skins().count(),
+        c.materials.len(),
+        c.materials.iter().filter(|m| m.texture.is_some()).count(),
+        c.clips.len(),
+        c.clips.iter().map(|k| k.times.len()).sum::<usize>(),
+    );
+    for k in &c.clips {
+        let length = k.times[k.times.len() - 1] - k.times[0];
+        out += &format!("  {}: {} frames, {length:.3} s", k.name, k.times.len());
+        if k.looping {
+            out += ", loops";
+        }
+        if k.root_distance() > 0.005 {
+            out += &format!(", root motion {:.2} m (not applied)", k.root_distance());
+        }
+        out += "\n";
+    }
+    out
+}
+
+fn run(o: Options) -> Result<(), String> {
+    let mut c = bake::load(&o.input, !o.no_textures)?;
+    if let Some(pattern) = &o.clips {
+        c.clips.retain(|k| matches(pattern, &k.name));
+        if c.clips.is_empty() {
+            return Err(format!("--clips {pattern:?} matches no clip"));
+        }
+    }
+    if let Some(fps) = o.fps {
+        c.clips.iter_mut().for_each(|k| k.resample(fps));
+    }
+    if o.report {
+        print!("{}", report(&c));
+    }
+    let glb = glb::build(&c)?;
+    if o.validate {
+        println!("{}", glb::check(&glb, c.clips.len())?);
+    }
+    // Through a temporary file, so a failed write never leaves half a GLB for the client.
+    let part = o.out.with_extension("glb.part");
+    o.out
+        .parent()
+        .map_or(Ok(()), std::fs::create_dir_all)
+        .and_then(|()| std::fs::write(&part, &glb))
+        .and_then(|()| std::fs::rename(&part, &o.out))
+        .map_err(|e| format!("{}: {e}", o.out.display()))?;
+    println!("wrote {} ({} bytes)", o.out.display(), glb.len());
+    Ok(())
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        println!("{USAGE}");
+        return ExitCode::SUCCESS;
+    }
+    match options(args.into_iter()).and_then(run) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("charbake: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::matches;
+
+    #[test]
+    fn clip_globs() {
+        assert!(matches("*", "swing left") && matches("Aim*@*", "Aiming@Rifle"));
+        assert!(matches("*Walk*", "AimedWalkBack") && matches("S?", "SE"));
+        assert!(!matches("S?", "S") && !matches("Walk", "WalkForward") && !matches("*x", "Idle"));
+    }
+}

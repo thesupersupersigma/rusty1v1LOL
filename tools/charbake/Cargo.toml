@@ -1,0 +1,13 @@
+[package]
+name = "charbake"
+description = "Converts the Unity character bake (docs/port/character.md) into a skinned, animated GLB."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+glam.workspace = true
+gltf.workspace = true
