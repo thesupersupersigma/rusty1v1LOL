@@ -12,6 +12,7 @@ mod edit;
 mod fx;
 mod hud;
 mod input;
+mod net;
 mod pieces;
 mod scene;
 mod sim;
@@ -26,7 +27,10 @@ use bevy::winit::WinitSettings;
 use rusty1v1_sim::script::Scenario;
 
 fn main() -> AppExit {
-    let cli = match cli::parse(std::env::args().skip(1)) {
+    let parsed = cli::parse(std::env::args().skip(1));
+    #[cfg(target_arch = "wasm32")]
+    let parsed = parsed.map(cli::from_page);
+    let cli = match parsed {
         Ok(c) => c,
         Err(e) => {
             eprintln!("rusty1v1: {e}\n{}", cli::USAGE);
@@ -54,12 +58,12 @@ fn read_script(path: &std::path::Path) -> Result<Scenario, String> {
 
 fn app(cli: cli::Cli, script: Option<Scenario>) -> App {
     let (assets, data) = boot::roots(cli.assets.as_deref());
-    let lockstep = cli.lockstep();
+    let (lockstep, capturing, online) = (cli.lockstep(), cli.capturing(), cli.connect.is_some());
     let (width, height) = cli.window.unwrap_or((1280, 720));
     let window = Window {
         title: "rusty1v1LOL".into(),
         resolution: (width, height).into(),
-        present_mode: if lockstep {
+        present_mode: if capturing {
             PresentMode::AutoNoVsync
         } else {
             PresentMode::AutoVsync
@@ -73,7 +77,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>) -> App {
 
     let mut app = App::new();
     // Unattended runs must not be throttled for lacking focus.
-    if lockstep || script.is_some() {
+    if capturing || script.is_some() {
         app.insert_resource(WinitSettings::continuous());
     }
     app.register_asset_source("data", AssetSourceBuilder::platform_default(&data, None))
@@ -90,7 +94,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>) -> App {
                 })
                 // A screenshot must not catch pipelines that are still compiling.
                 .set(RenderPlugin {
-                    synchronous_pipeline_compilation: lockstep,
+                    synchronous_pipeline_compilation: capturing,
                     ..default()
                 }),
         )
@@ -98,6 +102,9 @@ fn app(cli: cli::Cli, script: Option<Scenario>) -> App {
             mode: cli.mode,
             seed: cli.seed,
             script,
+            connect: cli.connect,
+            name: cli.name.unwrap_or_else(|| "Player".into()),
+            netsim: cli.netsim,
         })
         .insert_resource(scene::Lockstep(lockstep))
         .insert_resource(capture::Capture::new(cli.screenshots, cli.exit_at))
@@ -110,10 +117,18 @@ fn app(cli: cli::Cli, script: Option<Scenario>) -> App {
             fx::FxPlugin,
             hud::HudPlugin,
             capture::CapturePlugin,
+            net::NetPlugin,
         ))
         .add_systems(FixedUpdate, tick.run_if(resource_exists::<sim::Sim>));
     if lockstep {
         app.insert_resource(TimeUpdateStrategy::FixedTimesteps(1));
+    }
+    // Online the server keeps time: a slow frame must catch up on every tick, not lose game time
+    // to Bevy's default 250 ms cap.
+    if online {
+        app.add_systems(Startup, |mut t: ResMut<Time<Virtual>>| {
+            t.set_max_delta(std::time::Duration::from_secs(1));
+        });
     }
     app
 }
@@ -125,7 +140,7 @@ fn tick(
     look: Res<input::Look>,
     capture: Res<capture::Capture>,
 ) {
-    if !capture.finished(sim.world.tick) {
+    if !capture.finished(sim.played()) {
         let input = controls.take(look.yaw, look.pitch);
         sim.step(input);
     }

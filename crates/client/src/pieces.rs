@@ -249,7 +249,7 @@ fn placed(
     mut views: ResMut<PieceViews>,
     mut visibility: Query<&mut Visibility>,
 ) {
-    let pieces = &sim.world.pieces;
+    let pieces = &sim.world().pieces;
     let drawn = |p: &Piece| (p.mask, p.door_deg.to_bits());
     views.placed.retain(|id, (entity, key)| {
         let keep = pieces.get(id).is_some_and(|p| drawn(p) == *key);
@@ -260,7 +260,7 @@ fn placed(
     });
     for p in pieces.values() {
         if let Entry::Vacant(view) = views.placed.entry(p.id) {
-            let cfg = &sim.world.cfg;
+            let cfg = &sim.world().cfg;
             if let Some(e) = spawn_shape(&mut commands, &mut meshes, &lib, &mats, cfg, p, None) {
                 view.insert((e, drawn(p)));
             }
@@ -289,12 +289,12 @@ fn ghost(
     mut views: ResMut<PieceViews>,
 ) {
     let wanted = sim
-        .world
+        .world()
         .avatar(sim.me)
         .filter(|a| a.alive && editor.0.is_none())
         .and_then(|a| a.building)
         .and_then(|kind| {
-            let p = sim.world.placement(sim.me, kind)?;
+            let p = sim.world().placement(sim.me, kind)?;
             // A mode without building draws nothing.
             (p.reject != Some(BuildReject::Disabled)).then_some((kind, p))
         });
@@ -314,7 +314,7 @@ fn ghost(
     let (Some((kind, p)), Some(key)) = (wanted, key) else {
         return;
     };
-    let cfg = &sim.world.cfg;
+    let cfg = &sim.world().cfg;
     let Some(def) = cfg.piece(kind) else { return };
     let piece = imagined(def, kind, p.pos, p.yaw_deg, bld::full_mask(def));
     let paint = if p.reject.is_some() {
@@ -353,8 +353,8 @@ fn overlay(
     let Some(key @ (id, mask, hovered)) = key else {
         return;
     };
-    let cfg = &sim.world.cfg;
-    let Some(piece) = sim.world.pieces.get(&id) else {
+    let cfg = &sim.world().cfg;
+    let Some(piece) = sim.world().pieces.get(&id) else {
         return;
     };
     let Some(def) = cfg.piece(piece.kind) else {

@@ -82,17 +82,17 @@ fn edit_mode(
         return;
     }
     let pressed = |a: Action| grab.captured && keymap.just_pressed(a, &keys, &mouse);
-    let Some(me) = sim.world.avatar(sim.me) else {
+    let Some(me) = sim.world().avatar(sim.me) else {
         return;
     };
     let Some(mut edit) = editor.0.take() else {
         controls.editing = false;
         if pressed(Action::Edit) && me.alive {
-            match sim.world.edit_target(sim.me) {
+            match sim.world().edit_target(sim.me) {
                 Ok(piece) => {
                     editor.0 = Some(Editing {
                         piece,
-                        mask: sim.world.pieces[&piece].mask,
+                        mask: sim.world().pieces[&piece].mask,
                         hovered: None,
                         drag: None,
                     });
@@ -108,13 +108,13 @@ fn edit_mode(
     let cancelled = BUILD_ORDER.iter().any(|&k| pressed(Action::Build(k)))
         || (0..6).any(|i| pressed(Action::Slot(i)));
     // `in_edit_range` is also false once the piece is gone.
-    if cancelled || !me.alive || !sim.world.in_edit_range(sim.me, edit.piece) {
+    if cancelled || !me.alive || !sim.world().in_edit_range(sim.me, edit.piece) {
         controls.editing = false;
         toast.show("Edit cancelled");
         return;
     }
-    let cfg = &sim.world.cfg;
-    let piece = &sim.world.pieces[&edit.piece];
+    let cfg = &sim.world().cfg;
+    let piece = &sim.world().pieces[&edit.piece];
     let Some(def) = cfg.piece(piece.kind) else {
         return;
     };
@@ -145,7 +145,7 @@ fn edit_mode(
     }
     if pressed(Action::Edit) {
         // The sim applies an edit to whatever is under the crosshair, so confirm only on this piece.
-        if sim.world.edit_target(sim.me) == Ok(edit.piece) {
+        if sim.world().edit_target(sim.me) == Ok(edit.piece) {
             if edit.mask != piece.mask {
                 controls.edit = Some(edit.mask);
             }

@@ -1,15 +1,94 @@
-//! The client's hold on the authoritative sim: steps it at its fixed rate, feeds it one
-//! `PlayerInput` per tick (live or scripted) and keeps the previous positions for rendering
-//! between ticks. No rules live here.
+//! The client's hold on the match: a protocol [`Session`] that sends one `PlayerInput` per tick
+//! (live or scripted) and draws the world it predicts from the server's snapshots. Offline the
+//! server's room runs in this process behind an in-memory pipe ([`Host`]), so offline and online
+//! share one path (`docs/port/netcode.md`). Keeps the previous positions for rendering between
+//! ticks. No rules live here.
 use bevy::prelude::*;
+use rusty1v1_data::DataPack;
+use rusty1v1_protocol::room::{Host, Room};
+use rusty1v1_protocol::session::{Session, Status};
+use rusty1v1_protocol::transport::{pair, NetSim, Transport};
+use rusty1v1_protocol::RosterEntry;
 use rusty1v1_sim::camera::{Camera as SimCamera, Eye, Zoom};
-use rusty1v1_sim::script::Script;
+use rusty1v1_sim::script::{Script, Step};
 use rusty1v1_sim::{EntityId, PlayerInput, SimEvent, World as SimWorld};
+
+/// A match being joined: becomes a [`Sim`] once the first snapshot is in.
+#[derive(Resource)]
+pub struct Joining {
+    session: Session,
+    local: Option<Host>,
+    script: Option<Vec<Step>>,
+    /// Where the server is (online), for the screens.
+    pub server: Option<String>,
+}
+
+impl Joining {
+    /// Offline: the room in this process, one player. `netsim` delays and drops messages on the
+    /// in-memory pipe to try prediction locally.
+    pub fn offline(
+        data: &DataPack,
+        mode: &str,
+        seed: u64,
+        script: Option<Vec<Step>>,
+        netsim: Option<NetSim>,
+    ) -> Result<Self, String> {
+        let room = Room::new(data, mode, seed, 1).map_err(|e| e.to_string())?;
+        let mut local = Host::new(room);
+        let (server_end, client_end) = pair(netsim, seed);
+        local.add(Box::new(server_end));
+        let min_lead = i32::from(netsim.is_some());
+        let session = Session::connect(Box::new(client_end), data.clone(), "Player", min_lead);
+        Ok(Self {
+            session,
+            local: Some(local),
+            script,
+            server: None,
+        })
+    }
+
+    /// Online over `transport`, to the server at `url`.
+    pub fn online(
+        transport: Box<dyn Transport>,
+        data: &DataPack,
+        name: &str,
+        url: &str,
+        script: Option<Vec<Step>>,
+    ) -> Self {
+        Self {
+            session: Session::connect(transport, data.clone(), name, 1),
+            local: None,
+            script,
+            server: Some(url.to_owned()),
+        }
+    }
+
+    /// Exchanges messages; true once the world is there.
+    pub fn poll(&mut self) -> bool {
+        if let Some(h) = &mut self.local {
+            h.exchange();
+        }
+        self.session.update();
+        self.session.world().is_some()
+    }
+
+    pub fn status(&self) -> &Status {
+        self.session.status()
+    }
+
+    pub fn into_sim(self) -> Sim {
+        Sim::new(self.session, self.local, self.script, self.server)
+    }
+}
 
 #[derive(Resource)]
 pub struct Sim {
-    pub world: SimWorld,
+    session: Session,
+    /// Offline: the server's room, stepped right after each command is sent.
+    local: Option<Host>,
     pub me: EntityId,
+    /// Commands sent since joining.
+    sent: u64,
     script: Option<Script>,
     /// Feet positions before the last tick, by avatar id.
     previous: Vec<Vec3>,
@@ -18,25 +97,55 @@ pub struct Sim {
     previous_recoil: Vec2,
     /// Events since the renderer last drained them.
     pub events: Vec<SimEvent>,
+    /// Online: the server's address.
+    pub server: Option<String>,
 }
 
 impl Sim {
-    /// Joins one human to a fresh world. `script` replaces live input.
-    pub fn new(mut world: SimWorld, script: Option<Vec<rusty1v1_sim::script::Step>>) -> Self {
-        let mut events = Vec::new();
-        let me = world.add_player(&mut events);
+    fn new(
+        session: Session,
+        local: Option<Host>,
+        script: Option<Vec<Step>>,
+        server: Option<String>,
+    ) -> Self {
+        let world = session.world().expect("joined");
+        let me = session.me().expect("joined");
         let yaw = world.avatar(me).map_or(0.0, |a| a.yaw);
         let previous = world.avatars.iter().map(|a| a.pos).collect();
         let previous_zoom = world.avatar(me).map_or_else(Zoom::default, |a| a.aim.zoom);
-        Self {
+        let mut sim = Self {
             me,
+            sent: 0,
             previous,
             previous_zoom,
             previous_recoil: Vec2::ZERO,
-            events,
+            events: Vec::new(),
             script: script.map(|s| Script::new(s, yaw)),
-            world,
-        }
+            session,
+            local,
+            server,
+        };
+        sim.events = sim.session.take_events();
+        sim
+    }
+
+    /// The world to draw: the server's state with my own commands predicted on top.
+    pub fn world(&self) -> &SimWorld {
+        self.session.world().expect("a Sim exists only once joined")
+    }
+
+    pub fn status(&self) -> &Status {
+        self.session.status()
+    }
+
+    pub fn roster(&self) -> &[RosterEntry] {
+        self.session.roster()
+    }
+
+    /// Commands sent since joining: what `--screenshot-at` and `--exit-at` count. Offline that is
+    /// the world tick; online a slow client can skip ticks, and a script moves with the commands.
+    pub fn played(&self) -> u64 {
+        self.sent
     }
 
     pub fn scripted(&self) -> bool {
@@ -46,47 +155,39 @@ impl Sim {
     /// One fixed step. `live` is ignored when a script drives the player; a finished script
     /// leaves the player standing, looking where it last looked.
     pub fn step(&mut self, live: PlayerInput) {
-        self.previous = self.world.avatars.iter().map(|a| a.pos).collect();
-        let me = &self.world.avatars[self.me as usize];
+        let world = self.session.world().expect("joined");
+        let me = &world.avatars[self.me as usize];
         (self.previous_zoom, self.previous_recoil) = (me.aim.zoom, me.kick.recoil);
-        let input = match &mut self.script {
-            None => PlayerInput {
-                player: self.me,
-                ..live
-            },
-            Some(script) => match script.next_tick(&mut self.world, self.me) {
-                Some(t) => {
-                    for n in &t.notes {
-                        info!("script: {n}");
-                    }
-                    if t.teleported {
-                        self.previous[self.me as usize] = self.world.avatars[self.me as usize].pos;
-                    }
-                    t.input
-                }
-                None => {
-                    let (yaw, pitch) = script.look();
-                    PlayerInput {
-                        player: self.me,
-                        yaw,
-                        pitch,
-                        ..default()
-                    }
-                }
-            },
-        };
-        let events = self.world.step(&[input]);
+        self.previous = world.avatars.iter().map(|a| a.pos).collect();
+        for _ in 0..self.session.commands_due() {
+            let input = self.next_input(live);
+            self.session.send(input);
+            self.sent += 1;
+        }
+        if let Some(h) = &mut self.local {
+            h.tick();
+        }
+        self.session.update();
+        let events = self.session.take_events();
+        let world = self.session.world().expect("joined");
+        for (id, p) in self.previous.iter_mut().enumerate() {
+            if let Some(before) = self.session.remote_previous(id as EntityId) {
+                *p = before;
+            }
+        }
         for e in &events {
-            debug!("tick {}: {e:?}", self.world.tick);
+            debug!("tick {}: {e:?}", world.tick);
             // A (re)spawn or a way back into the map is a jump, not a movement: do not draw the
             // way there.
             if let SimEvent::Spawned { player, pos }
             | SimEvent::Respawned { player, pos }
             | SimEvent::LeftBoundaries { player, to: pos } = *e
             {
-                self.previous[player as usize] = pos;
+                if let Some(p) = self.previous.get_mut(player as usize) {
+                    *p = pos;
+                }
                 if player == self.me {
-                    let me = &self.world.avatars[player as usize];
+                    let me = &world.avatars[player as usize];
                     (self.previous_zoom, self.previous_recoil) = (me.aim.zoom, me.kick.recoil);
                 }
             }
@@ -94,10 +195,42 @@ impl Sim {
         self.events.extend(events);
     }
 
+    fn next_input(&mut self, live: PlayerInput) -> PlayerInput {
+        let me = self.me;
+        let Some(script) = &mut self.script else {
+            return live;
+        };
+        let world = self.session.world_mut().expect("joined");
+        match script.next_tick(world, me) {
+            Some(t) => {
+                for n in &t.notes {
+                    info!("script: {n}");
+                }
+                if t.teleported {
+                    let to = world.avatars[me as usize].pos;
+                    self.previous[me as usize] = to;
+                    match &mut self.local {
+                        Some(h) => h.room.teleport(me, to),
+                        None => warn!("script: teleports only work offline"),
+                    }
+                }
+                t.input
+            }
+            None => {
+                let (yaw, pitch) = script.look();
+                PlayerInput {
+                    yaw,
+                    pitch,
+                    ..default()
+                }
+            }
+        }
+    }
+
     /// My view for this frame: this frame's look with the recoil, the zoom `alpha` of the way
     /// between the last two ticks, and the sim's rig and collision around `pivot`.
     pub fn camera(&self, pivot: Vec3, yaw: f32, pitch: f32, alpha: f32) -> SimCamera {
-        let a = &self.world.avatars[self.me as usize];
+        let a = &self.world().avatars[self.me as usize];
         let alpha = alpha.clamp(0.0, 1.0);
         let eye = Eye {
             pivot,
@@ -107,23 +240,23 @@ impl Sim {
             recoil: self.previous_recoil.lerp(a.kick.recoil, alpha),
             shake: a.kick.shake,
         };
-        self.world.camera_at(self.me, &eye)
+        self.world().camera_at(self.me, &eye)
     }
 
     /// Is my scope overlay up (`WeaponsController.UpdateScopeState`)?
     pub fn scoped(&self) -> bool {
-        let a = &self.world.avatars[self.me as usize];
+        let a = &self.world().avatars[self.me as usize];
         let held = a
             .weapons
             .get(usize::from(a.slot))
             .filter(|_| a.alive && a.building.is_none());
-        let cfg = &self.world.cfg;
+        let cfg = &self.world().cfg;
         held.is_some_and(|w| a.aim.scoped(&cfg.kit[w.def], &cfg.player.camera))
     }
 
     /// Feet position of an avatar `alpha` (0..=1) of the way from the previous tick to the last.
     pub fn feet(&self, id: EntityId, alpha: f32) -> Vec3 {
-        let now = self.world.avatars[id as usize].pos;
+        let now = self.world().avatars[id as usize].pos;
         self.previous
             .get(id as usize)
             .map_or(now, |p| p.lerp(now, alpha.clamp(0.0, 1.0)))
@@ -142,8 +275,15 @@ pub(crate) mod tests {
             .unwrap()
     }
 
+    /// An offline Practice match, joined.
+    pub(crate) fn offline(seed: u64, script: Option<Vec<Step>>) -> Sim {
+        let mut j = Joining::offline(&data(), "Practice", seed, script, None).unwrap();
+        assert!(j.poll(), "offline join takes one exchange");
+        j.into_sim()
+    }
+
     fn sim(script: Option<Vec<Step>>) -> Sim {
-        let mut s = Sim::new(SimWorld::new(&data(), "Practice", 1).unwrap(), script);
+        let mut s = offline(1, script);
         for _ in 0..40 {
             s.step(PlayerInput::default()); // spawn drop
         }
@@ -153,12 +293,12 @@ pub(crate) mod tests {
     #[test]
     fn interpolates_between_the_last_two_ticks() {
         let mut s = sim(None);
-        let before = s.world.avatar(s.me).unwrap().pos;
+        let before = s.world().avatar(s.me).unwrap().pos;
         s.step(PlayerInput {
             move_y: 1.0,
             ..default()
         });
-        let after = s.world.avatar(s.me).unwrap().pos;
+        let after = s.world().avatar(s.me).unwrap().pos;
         assert!(before.distance(after) > 0.1, "did not move");
         assert_eq!(s.feet(s.me, 0.0), before);
         assert_eq!(s.feet(s.me, 1.0), after);
@@ -203,11 +343,11 @@ pub(crate) mod tests {
             s.step(default());
         }
         assert!(
-            s.world.avatar(s.me).unwrap().pos.x > to.x + 2.0,
+            s.world().avatar(s.me).unwrap().pos.x > to.x + 2.0,
             "did not walk east"
         );
         s.step(default()); // script over: still facing east
-        assert!((s.world.avatar(s.me).unwrap().yaw - (-90f32).to_radians()).abs() < 1e-6);
+        assert!((s.world().avatar(s.me).unwrap().yaw - (-90f32).to_radians()).abs() < 1e-6);
     }
 
     #[test]

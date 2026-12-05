@@ -65,7 +65,7 @@ fn capture(
     mut c: ResMut<Capture>,
     mut exit: MessageWriter<AppExit>,
 ) {
-    let tick = sim.world.tick;
+    let tick = sim.played();
     if tick == 0 {
         return;
     }
@@ -106,8 +106,10 @@ fn capture(
             info!("{s}");
         }
         info!(
-            "exit at tick {tick}: {} of {} screenshots saved",
-            c.saved, c.requested
+            "exit at tick {tick}: {} of {} screenshots saved, state hash {:016x}",
+            c.saved,
+            c.requested,
+            sim.world().state_hash()
         );
         exit.write(if done {
             AppExit::Success

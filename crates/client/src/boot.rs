@@ -10,15 +10,16 @@ use bevy::prelude::*;
 use rusty1v1_data::building::BuildingType;
 use rusty1v1_data::combat::{WeaponDef, WeaponType};
 use rusty1v1_data::{files, DataError, DataPack};
+use rusty1v1_protocol::session::Status;
+use rusty1v1_protocol::transport::NetSim;
 use rusty1v1_sim::script::Scenario;
-use rusty1v1_sim::World as SimWorld;
 use serde::Deserialize;
 use std::collections::HashMap;
 #[cfg(not(target_arch = "wasm32"))]
 use std::path::{Path, PathBuf};
 
 use crate::input::{Keymap, Look};
-use crate::sim::Sim;
+use crate::sim::Joining;
 
 /// Asset root and data folder: URLs next to `index.html` on the web.
 #[cfg(target_arch = "wasm32")]
@@ -89,6 +90,11 @@ pub struct MatchSetup {
     pub mode: Option<String>,
     pub seed: Option<u64>,
     pub script: Option<Scenario>,
+    /// Online: the server's `ws://` address; offline when `None`.
+    pub connect: Option<String>,
+    pub name: String,
+    /// Offline: simulated network on the in-process pipe.
+    pub netsim: Option<NetSim>,
 }
 
 #[derive(Deserialize)]
@@ -544,9 +550,7 @@ fn finish(
     setup: Res<MatchSetup>,
     mut models: Models,
     mut fixed: ResMut<Time<Fixed>>,
-    mut look: ResMut<Look>,
     mut text: Query<&mut Text, With<LoadingText>>,
-    screen: Query<Entity, With<LoadingText>>,
     mut exit: MessageWriter<AppExit>,
 ) {
     let Some(loading) = loading else { return };
@@ -582,38 +586,74 @@ fn finish(
     }
 
     let script = setup.script.as_ref();
-    let mode = setup
-        .mode
-        .clone()
-        .or_else(|| script.map(|s| s.mode.clone()))
-        .unwrap_or_else(|| "Practice".into());
-    let seed = setup.seed.or_else(|| script.map(|s| s.seed)).unwrap_or(0);
+    let steps = script.map(|s| s.steps.clone());
     let mut data = art.data.clone();
-    if let Some(s) = script {
-        s.configure(&mut data);
-    }
-    let world = match SimWorld::new(&data, &mode, seed) {
-        Ok(w) => w,
-        Err(e) => {
-            commands.remove_resource::<Loading>();
-            return fail(&e.to_string(), &mut text, &mut exit);
+    fixed.set_timestep_seconds(f64::from(data.player.time.fixed_delta_time));
+    let joining = if let Some(url) = &setup.connect {
+        info!("joining {url} as {:?}", setup.name);
+        Joining::online(crate::net::connect(url), &data, &setup.name, url, steps)
+    } else {
+        let mode = setup
+            .mode
+            .clone()
+            .or_else(|| script.map(|s| s.mode.clone()))
+            .unwrap_or_else(|| "Practice".into());
+        let seed = setup.seed.or_else(|| script.map(|s| s.seed)).unwrap_or(0);
+        if let Some(s) = script {
+            s.configure(&mut data);
+        }
+        match Joining::offline(&data, &mode, seed, steps, setup.netsim) {
+            Ok(j) => {
+                info!("match: mode {mode}, seed {seed}");
+                j
+            }
+            Err(e) => {
+                commands.remove_resource::<Loading>();
+                return fail(&e, &mut text, &mut exit);
+            }
         }
     };
-    fixed.set_timestep_seconds(f64::from(world.cfg.dt));
-    let sim = Sim::new(world, script.map(|s| s.steps.clone()));
-    if let Some(a) = sim.world.avatar(sim.me) {
-        *look = Look {
-            yaw: a.yaw,
-            pitch: a.pitch,
+    for mut t in &mut text {
+        t.0 = match &joining.server {
+            Some(url) => format!("Connecting to {url}..."),
+            None => "Starting...".into(),
         };
     }
-    info!("match: mode {mode}, seed {seed}");
+    commands.insert_resource(joining);
     commands.insert_resource(Keymap::from_actions(&art.data.input_actions));
     commands.insert_resource(lib);
-    commands.insert_resource(sim);
     commands.remove_resource::<Loading>();
-    for e in &screen {
-        commands.entity(e).despawn();
+}
+
+/// Waits for the match to be joined, then starts it; shows why if it cannot be.
+fn join(
+    mut commands: Commands,
+    joining: Option<ResMut<Joining>>,
+    mut text: Query<&mut Text, With<LoadingText>>,
+    screen: Query<Entity, With<LoadingText>>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    let Some(mut joining) = joining else { return };
+    if joining.poll() {
+        commands.queue(|world: &mut World| {
+            let Some(sim) = world.remove_resource::<Joining>().map(Joining::into_sim) else {
+                return;
+            };
+            if let Some(a) = sim.world().avatar(sim.me) {
+                *world.resource_mut::<Look>() = Look {
+                    yaw: a.yaw,
+                    pitch: a.pitch,
+                };
+            }
+            world.insert_resource(sim);
+        });
+        for e in &screen {
+            commands.entity(e).despawn();
+        }
+    } else if let Status::Closed(why) = joining.status() {
+        let why = format!("could not join: {why}");
+        commands.remove_resource::<Joining>();
+        fail(&why, &mut text, &mut exit);
     }
 }
 
@@ -624,13 +664,14 @@ impl Plugin for BootPlugin {
         app.init_asset::<TextFile>()
             .init_asset_loader::<TextLoader>()
             .add_systems(Startup, start)
-            .add_systems(Update, (texts_then_art, finish).chain());
+            .add_systems(Update, (texts_then_art, finish, join).chain());
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rusty1v1_sim::World as SimWorld;
 
     #[test]
     fn manifest_rows_keep_name_and_path() {

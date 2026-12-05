@@ -17,10 +17,14 @@ dev = ["bevy/dynamic_linking"]
 [dependencies]
 rusty1v1-data.workspace = true
 rusty1v1-sim.workspace = true
+rusty1v1-protocol.workspace = true
 bevy.workspace = true
 ron.workspace = true
 serde.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 bevy = { workspace = true, features = ["webgl2", "web"] }
-web-sys = { version = "0.3", features = ["Document", "Element", "Window"] }
+web-sys = { version = "0.3", features = ["Document", "Element", "Window", "Location", "WebSocket", "BinaryType", "MessageEvent", "CloseEvent"] }
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+send_wrapper = "0.6"

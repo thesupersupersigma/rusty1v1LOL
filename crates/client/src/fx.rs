@@ -135,10 +135,10 @@ fn events(
     flash: Res<FlashAssets>,
 ) {
     let events = std::mem::take(&mut sim.events);
-    let (me, tick) = (sim.me, sim.world.tick);
+    let (me, tick) = (sim.me, sim.world().tick);
     let weapon = |player: u32, slot: u8| {
-        let w = sim.world.avatar(player)?.weapons.get(usize::from(slot))?;
-        sim.world.cfg.kit.get(w.def)
+        let w = sim.world().avatar(player)?.weapons.get(usize::from(slot))?;
+        sim.world().cfg.kit.get(w.def)
     };
     for (i, event) in events.iter().enumerate() {
         match *event {
@@ -292,7 +292,7 @@ fn events(
             }
             SimEvent::EditRejected { player, .. } if player == me => toast.show("Edit refused"),
             SimEvent::Respawned { player, .. } if player == me => {
-                if let Some(a) = sim.world.avatar(me) {
+                if let Some(a) = sim.world().avatar(me) {
                     *look = Look {
                         yaw: a.yaw,
                         pitch: a.pitch,
