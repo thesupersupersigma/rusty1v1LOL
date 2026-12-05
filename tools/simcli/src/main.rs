@@ -44,6 +44,7 @@ struct Summary {
     pieces_built: u32,
     builds_rejected: u32,
     pieces_edited: u32,
+    doors_opened: u32,
     pieces_destroyed: u32,
     pieces_collapsed: u32,
     dummy_kills: u32,
@@ -268,6 +269,7 @@ fn tally(s: &mut Summary, ev: &[SimEvent], p: EntityId, w: &World) {
             SimEvent::PieceBuilt { .. } => s.pieces_built += 1,
             SimEvent::BuildRejected { .. } => s.builds_rejected += 1,
             SimEvent::PieceEdited { .. } => s.pieces_edited += 1,
+            SimEvent::DoorToggled { angle_deg, .. } if angle_deg != 0.0 => s.doors_opened += 1,
             SimEvent::PieceRemoved { why, .. } => match why {
                 rusty1v1_sim::event::PieceEnd::Destroyed => s.pieces_destroyed += 1,
                 rusty1v1_sim::event::PieceEnd::Collapsed => s.pieces_collapsed += 1,
@@ -356,6 +358,18 @@ fn fmt_event(e: &SimEvent, names: &[String]) -> String {
             health,
             ..
         } => format!("  piece {piece} -{damage} -> {health} hp"),
+        SimEvent::DoorToggled {
+            piece,
+            player,
+            angle_deg,
+        } => format!(
+            "#{player} {} the door of piece {piece}",
+            if *angle_deg == 0.0 {
+                "closed"
+            } else {
+                "opened"
+            }
+        ),
         SimEvent::PieceEdited {
             piece,
             mask,
@@ -399,8 +413,13 @@ fn print_summary(s: &Summary) {
         s.dummy_kills, s.dummy_respawns
     );
     println!(
-        "pieces built {}, refused {}, edited {}, destroyed {}, collapsed {}",
-        s.pieces_built, s.builds_rejected, s.pieces_edited, s.pieces_destroyed, s.pieces_collapsed
+        "pieces built {}, refused {}, edited {}, destroyed {}, collapsed {}, doors opened {}",
+        s.pieces_built,
+        s.builds_rejected,
+        s.pieces_edited,
+        s.pieces_destroyed,
+        s.pieces_collapsed,
+        s.doors_opened
     );
 }
 

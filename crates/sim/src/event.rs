@@ -159,6 +159,12 @@ pub enum SimEvent {
         damage: i32,
         health: i32,
     },
+    /// A door swung (`DoorOption.Interact`), by `player`; `angle_deg` 0 is closed.
+    DoorToggled {
+        piece: PieceId,
+        player: EntityId,
+        angle_deg: f32,
+    },
     PieceEdited {
         piece: PieceId,
         mask: u32,

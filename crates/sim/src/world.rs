@@ -9,9 +9,9 @@ use rusty1v1_data::player::PlayerFile;
 use rusty1v1_data::DataPack;
 use std::collections::BTreeMap;
 
-use crate::building::{self as bld, Piece};
+use crate::building::{self as bld, Piece, Shape};
 use crate::camera::{self, Aim, Camera, Zoom};
-use crate::collide::{self, Obb};
+use crate::collide::{self, Obb, Solid};
 use crate::combat::{self, WeaponState};
 use crate::event::{BuildReject, DamageCause, EditReject, PieceEnd, SimEvent, Target};
 use crate::input::PlayerInput;
@@ -56,7 +56,7 @@ pub struct Config {
     pub min_respawn_time: f32,
     pub map: MapLayout,
     /// Static solid map colliders: the ground box and every non-trigger map box.
-    pub static_solids: Vec<Obb>,
+    pub static_solids: Vec<Solid>,
     /// The starting weapons, one per hotbar slot (slot 0 = pickaxe).
     pub kit: Vec<WeaponDef>,
     pub building: BuildingFile,
@@ -85,6 +85,9 @@ pub struct World {
     /// Placed pieces by id (id order = creation order).
     pub pieces: BTreeMap<PieceId, Piece>,
     pub next_piece: PieceId,
+    /// Colliders of every piece, rebuilt when it is placed, edited or its door moves (derived
+    /// from `pieces`, so not hashed).
+    shapes: BTreeMap<PieceId, Shape>,
 }
 
 /// Where a placement would go right now ([`World::placement`]).
@@ -142,7 +145,7 @@ impl World {
             static_solids: std::iter::once(&data.practice_map.ground.collider)
                 .chain(&data.practice_map.colliders)
                 .filter(|b| !b.is_trigger)
-                .map(|b| Obb::new(b.center, b.half_extents, b.rotation))
+                .map(|b| Solid::Box(Obb::new(b.center, b.half_extents, b.rotation)))
                 .collect(),
             kit,
             building: data.building.clone(),
@@ -154,6 +157,7 @@ impl World {
             avatars: Vec::new(),
             pieces: BTreeMap::new(),
             next_piece: 0,
+            shapes: BTreeMap::new(),
         };
         for d in w.cfg.map.dummies.clone() {
             let kind = AvatarKind::Dummy {
@@ -268,18 +272,23 @@ impl World {
     }
 
     fn act(&mut self, id: EntityId, input: &PlayerInput, events: &mut Vec<SimEvent>) {
-        // Only boxes within reach of this tick's motion matter to the controller: 3 m covers the
+        // Only solids within reach of this tick's motion matter to the controller: 3 m covers the
         // capsule (1.43 m) and the ground probe (0.5 m) with margin.
         let a = &self.avatars[id as usize];
         let reach = 3.0 + a.vel.length() * self.cfg.dt;
         let (lo, hi) = (a.pos - reach, a.pos + reach);
-        let solids: Vec<Obb> = self
-            .solids()
-            .into_iter()
-            .filter(|b| {
-                let (blo, bhi) = b.aabb();
-                lo.cmple(bhi).all() && hi.cmpge(blo).all()
-            })
+        let near = |(blo, bhi): (Vec3, Vec3)| lo.cmple(bhi).all() && hi.cmpge(blo).all();
+        let pieces = self
+            .shapes
+            .values()
+            .filter(|s| near(s.aabb))
+            .flat_map(|s| s.solids.iter().map(|s| &s.solid));
+        let solids: Vec<&Solid> = self
+            .cfg
+            .static_solids
+            .iter()
+            .chain(pieces)
+            .filter(|s| near(s.aabb()))
             .collect();
         let (cfg, a) = (&self.cfg, &mut self.avatars[id as usize]);
         a.yaw = input.yaw;
@@ -328,11 +337,17 @@ impl World {
             .get(a.slot as usize)
             .filter(|_| a.building.is_none());
         a.speed_mult = 1.0 + held.map_or(0.0, |w| cfg.kit[w.def].bonus_move_speed_multiplier);
-        if let Some(drop) = player::move_avatar(a, input, cfg, &solids, events) {
+        let velocity = a.vel;
+        let landed = player::move_avatar(a, input, cfg, &solids, events);
+        self.auto_open_doors(id, velocity, events);
+        if let Some(drop) = landed {
             self.fall_damage(id, drop, events);
         }
         if !self.avatars[id as usize].alive {
             return;
+        }
+        if input.interact {
+            self.interact(id, events);
         }
         if let Some(mask) = input.edit {
             self.edit(id, mask, events);
@@ -408,7 +423,7 @@ impl World {
             })
         };
         let supported = || {
-            let bounds = bld::bounds(c, def, kind, pos, yaw);
+            let bounds = bld::bounds(def, kind, pos, yaw);
             self.on_ground(pos) || self.pieces.values().any(|p| self.piece_touches(p, bounds))
         };
         let reject = if cfg.mode.builds_disabled {
@@ -476,6 +491,7 @@ impl World {
             option: 0,
             created: self.tick,
             collapse_ticks: None,
+            door_deg: 0.0,
         };
         self.pieces.insert(pid, piece);
         let a = &mut self.avatars[id as usize];
@@ -490,6 +506,155 @@ impl World {
             yaw_deg: yaw,
             creator: id,
         });
+        self.reshape(pid);
+        self.reposition(pid);
+    }
+
+    /// The colliders of piece `pid` as they are now (`None` once it is gone).
+    pub fn piece_shape(&self, pid: PieceId) -> Option<&Shape> {
+        self.shapes.get(&pid)
+    }
+
+    fn reshape(&mut self, pid: PieceId) {
+        let shape = self
+            .pieces
+            .get(&pid)
+            .and_then(|p| Some(bld::shape(self.cfg.piece(p.kind)?, p)));
+        match shape {
+            Some(s) => self.shapes.insert(pid, s),
+            None => self.shapes.remove(&pid),
+        };
+    }
+
+    /// `BuildingPart`: a new or edited shape that overlaps a player's legs moves the player out of
+    /// the builds (`RepositionPlayer`): up in steps for floors, ramps and roofs (`CheckDistanceUp`),
+    /// back from walls, at most 8 steps.
+    fn reposition(&mut self, pid: PieceId) {
+        let (Some(piece), Some(shape)) = (self.pieces.get(&pid), self.shapes.get(&pid)) else {
+            return;
+        };
+        let Some(def) = self.cfg.piece(piece.kind) else {
+            return;
+        };
+        let back = Quat::from_rotation_y(piece.yaw_deg.to_radians()) * Vec3::NEG_Z;
+        let body = &self.cfg.player.body;
+        let (legs, legs_r) = player::body_spheres(&self.cfg, true);
+        // `mainCollider.bounds.extents - 0.1` of the standing capsule.
+        let scale = body.root_scale;
+        let centre = body.capsule.center * scale;
+        let half = Vec3::new(
+            body.capsule.radius,
+            body.capsule.height / 2.0,
+            body.capsule.radius,
+        ) * scale
+            - 0.1;
+        let builds = || {
+            self.shapes
+                .values()
+                .flat_map(|s| s.solids.iter())
+                .filter(|s| s.blocks_shots)
+        };
+        for a in self.avatars.iter_mut() {
+            let touches = a.kind == AvatarKind::Human
+                && a.alive
+                && shape.solids.iter().any(|s| {
+                    legs.iter()
+                        .any(|c| s.solid.sphere_contact(a.pos + *c, legs_r).is_some())
+                });
+            if !touches {
+                continue;
+            }
+            for step in 0..8 {
+                if !builds().any(|s| s.solid.overlaps_aabb(a.pos + centre, half)) {
+                    break;
+                }
+                if def.reposition_up {
+                    // `CheckDistanceToStandOn`: first step by the surface found below the head.
+                    let rise = if step == 0 {
+                        let height = body.capsule.height;
+                        let from = a.pos + Vec3::Y * height;
+                        let t = shape
+                            .solids
+                            .iter()
+                            .filter(|s| s.blocks_shots)
+                            .filter_map(|s| s.solid.ray(from, Vec3::NEG_Y, height + 2.0))
+                            .min_by(f32::total_cmp);
+                        let d = t.map_or(0.2, |t| height - t);
+                        (d * 100.0).round() / 100.0
+                    } else {
+                        half.y
+                    };
+                    a.pos.y += rise / 4.0;
+                } else {
+                    a.pos -= back * 0.3;
+                }
+            }
+        }
+    }
+
+    /// `DoorOption.Interact`: close an open door, or swing a closed one 90 degrees away from
+    /// `player` (`GetRotationAngle`).
+    fn toggle_door(&mut self, pid: PieceId, player: EntityId, events: &mut Vec<SimEvent>) {
+        let Some(feet) = self.avatar(player).map(|a| a.pos) else {
+            return;
+        };
+        let Some(p) = self.pieces.get_mut(&pid) else {
+            return;
+        };
+        let Some(def) = self.cfg.piece(p.kind) else {
+            return;
+        };
+        let Some(node) = bld::OptionNode::of(def, p) else {
+            return;
+        };
+        let Some(door) = def.options.get(node.option).and_then(|o| o.door) else {
+            return;
+        };
+        p.door_deg = if p.door_deg != 0.0 {
+            0.0
+        } else if (node.rot.inverse() * (feet - node.origin())).z > 0.0 {
+            door.swing_deg
+        } else {
+            -door.swing_deg
+        };
+        let angle_deg = p.door_deg;
+        events.push(SimEvent::DoorToggled {
+            piece: pid,
+            player,
+            angle_deg,
+        });
+        self.reshape(pid);
+    }
+
+    /// `Interact` on the looked-at door, within the edit range; anyone may (`EditingManager.
+    /// HandleEditRay`).
+    fn interact(&mut self, id: EntityId, events: &mut Vec<SimEvent>) {
+        if let Some(pid) = self.looked_at(id).filter(|&p| self.in_edit_range(id, p)) {
+            self.toggle_door(pid, id, events);
+        }
+    }
+
+    /// Walking into a closed door opens it (`Door.OnCollisionEnter` with the `AutoOpenDoors`
+    /// setting, on by default) and keeps the velocity (`ResetToPreviousVelocity`).
+    fn auto_open_doors(&mut self, id: EntityId, velocity: Vec3, events: &mut Vec<SimEvent>) {
+        let a = &self.avatars[id as usize];
+        let (spheres, r) = player::body_spheres(&self.cfg, a.crouched);
+        // Unity's default contact offset 0.01 (`DynamicsManager`).
+        let touched = self.shapes.iter().find_map(|(&pid, shape)| {
+            let hit = shape.solids.iter().filter(|s| s.door).any(|s| {
+                spheres
+                    .iter()
+                    .any(|c| s.solid.sphere_contact(a.pos + *c, r + 0.01).is_some())
+            });
+            hit.then_some(pid)
+        });
+        let entered = touched.filter(|&p| a.door_touch != Some(p));
+        self.avatars[id as usize].door_touch = touched;
+        if let Some(pid) = entered.filter(|p| self.pieces[p].door_deg == 0.0) {
+            self.toggle_door(pid, id, events);
+            let a = &mut self.avatars[id as usize];
+            (a.vel.x, a.vel.z) = (velocity.x, velocity.z);
+        }
     }
 
     /// `IsTouchingGround`-style test: map ground within `sizeXY/2` of the slot (`building.md` §4:
@@ -508,7 +673,7 @@ impl World {
         };
         let c = &self.cfg.building.constants;
         bld::touching(
-            bld::bounds(c, def, p.kind, p.pos, p.yaw_deg),
+            bld::bounds(def, p.kind, p.pos, p.yaw_deg),
             bounds,
             0.05,
             c.size_x / 4.0,
@@ -527,23 +692,31 @@ impl World {
         })
     }
 
-    /// The first piece on `id`'s view ray (`EditingManager.CheckInitiated`: a ray from the
-    /// camera against the building layers only, so the ground does not block it).
+    /// The piece under `id`'s crosshair (`EditingManager.CheckInitiated`): the view ray against
+    /// the building layers only (the ground does not block it); if that misses, against the layer
+    /// `BuildingEdit` (the whole-wall and floor boxes cover openings).
     fn looked_at(&self, id: EntityId) -> Option<PieceId> {
-        let c = &self.cfg.building.constants;
+        let max = self.cfg.building.constants.ray_cast_max_distance;
         let (origin, look) = self.view_ray(id)?;
-        self.pieces
-            .values()
-            .filter_map(|p| {
-                let def = self.cfg.piece(p.kind)?;
-                let t = bld::colliders(c, def, p)
-                    .iter()
-                    .filter_map(|b| b.ray(origin, look, c.ray_cast_max_distance))
-                    .fold(f32::INFINITY, f32::min);
-                t.is_finite().then_some((t, p.id))
-            })
-            .min_by(|x, y| x.0.total_cmp(&y.0))
-            .map(|h| h.1)
+        let first = |edit_layer: bool| {
+            self.shapes
+                .iter()
+                .filter_map(|(&pid, s)| {
+                    let solid = s
+                        .solids
+                        .iter()
+                        .filter(|s| s.blocks_shots != edit_layer)
+                        .filter_map(|s| s.solid.ray(origin, look, max));
+                    let boxed = s
+                        .edit_box
+                        .filter(|_| edit_layer)
+                        .and_then(|b| b.ray(origin, look, max));
+                    Some((solid.chain(boxed).min_by(f32::total_cmp)?, pid))
+                })
+                .min_by(|x, y| x.0.total_cmp(&y.0))
+                .map(|h| h.1)
+        };
+        first(false).or_else(|| first(true))
     }
 
     /// The piece an edit confirmed by `id` right now would change: the one under the crosshair,
@@ -577,16 +750,34 @@ impl World {
                 reason: EditReject::InvalidMask,
             });
         };
-        let option = pat.option;
+        let (option, mirrored) = (pat.option, pat.scale.x < 0.0);
+        let old = self.cfg.piece(p.kind).and_then(|d| {
+            let n = bld::OptionNode::of(d, p)?;
+            Some((n.option, n.scale.x < 0.0))
+        });
         let p = self.pieces.get_mut(&pid).expect("piece exists");
         p.mask = mask;
         p.option = option;
+        // Another shape resets the door (`SetShapeState`: `ActiveOption.Reset()`); the same one
+        // mirrored takes its open panel with it.
+        p.door_deg = match old {
+            Some((o, m)) if o == usize::from(option) => {
+                if m == mirrored {
+                    p.door_deg
+                } else {
+                    0.0 - p.door_deg
+                }
+            }
+            _ => 0.0,
+        };
         events.push(SimEvent::PieceEdited {
             piece: pid,
             mask,
             option,
         });
+        self.reshape(pid);
         self.check_support();
+        self.reposition(pid);
     }
 
     /// Weapon damage on a piece (`Building.TakeHit`); 0 health removes it and re-checks support.
@@ -618,6 +809,7 @@ impl World {
         }
         if health <= 0 {
             self.pieces.remove(&pid);
+            self.shapes.remove(&pid);
             events.push(SimEvent::PieceRemoved {
                 piece: pid,
                 why: PieceEnd::Destroyed,
@@ -635,9 +827,9 @@ impl World {
             .iter()
             .map(|i| {
                 let p = &self.pieces[i];
-                self.cfg.piece(p.kind).map_or((p.pos, p.pos), |d| {
-                    bld::bounds(&c, d, p.kind, p.pos, p.yaw_deg)
-                })
+                self.cfg
+                    .piece(p.kind)
+                    .map_or((p.pos, p.pos), |d| bld::bounds(d, p.kind, p.pos, p.yaw_deg))
             })
             .collect();
         let mut supported: Vec<bool> = ids
@@ -677,6 +869,7 @@ impl World {
             .collect();
         for pid in due {
             self.pieces.remove(&pid);
+            self.shapes.remove(&pid);
             events.push(SimEvent::PieceRemoved {
                 piece: pid,
                 why: PieceEnd::Collapsed,
@@ -833,14 +1026,7 @@ impl World {
             .static_solids
             .iter()
             .filter_map(|b| b.ray(o, d, max));
-        let pieces = self.pieces.values().flat_map(|p| {
-            let c = &self.cfg.building.constants;
-            let solids = self.cfg.piece(p.kind).map(|def| bld::colliders(c, def, p));
-            solids
-                .into_iter()
-                .flatten()
-                .filter_map(|b| b.ray(o, d, max))
-        });
+        let pieces = self.piece_hits(o, d, max).map(|h| h.0);
         others.chain(map).chain(pieces).min_by(f32::total_cmp)
     }
 
@@ -1054,6 +1240,19 @@ impl World {
         }
     }
 
+    /// Hits of a ray on the pieces' shot colliders: (distance, piece).
+    fn piece_hits(&self, o: Vec3, d: Vec3, max: f32) -> impl Iterator<Item = (f32, PieceId)> + '_ {
+        self.shapes
+            .iter()
+            .filter(move |(_, s)| collide::ray_near(o, d, max, s.aabb))
+            .flat_map(move |(&pid, s)| {
+                s.solids
+                    .iter()
+                    .filter(|s| s.blocks_shots)
+                    .filter_map(move |s| Some((s.solid.ray(o, d, max)?, pid)))
+            })
+    }
+
     /// Nearest thing a ray hits: (target, distance, headshot). The shooter's own hitboxes are
     /// skipped (`HitscanWeaponModel.ShouldIgnoreHit`); a ray starting inside a solid ignores it.
     fn cast(&self, shooter: EntityId, o: Vec3, d: Vec3, range: f32) -> Option<(Target, f32, bool)> {
@@ -1080,15 +1279,8 @@ impl World {
                 take(t, Target::World, false);
             }
         }
-        for p in self.pieces.values() {
-            let Some(def) = self.cfg.piece(p.kind) else {
-                continue;
-            };
-            for b in bld::colliders(&self.cfg.building.constants, def, p) {
-                if let Some(t) = b.ray(o, d, range) {
-                    take(t, Target::Piece(p.id), false);
-                }
-            }
+        for (t, pid) in self.piece_hits(o, d, range) {
+            take(t, Target::Piece(pid), false);
         }
         best
     }
@@ -1174,22 +1366,6 @@ impl World {
         };
         self.reset_avatar(id, pos, yaw, true);
         events.push(SimEvent::Respawned { player: id, pos });
-    }
-
-    /// Everything a body collides with this tick.
-    pub fn solids(&self) -> Vec<Obb> {
-        let c = &self.cfg.building.constants;
-        let pieces = self
-            .pieces
-            .values()
-            .filter_map(|p| Some(bld::colliders(c, self.cfg.piece(p.kind)?, p)))
-            .flatten();
-        self.cfg
-            .static_solids
-            .iter()
-            .copied()
-            .chain(pieces)
-            .collect()
     }
 
     /// The input of a player who sent nothing: no buttons, same look direction.

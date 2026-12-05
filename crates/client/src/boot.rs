@@ -167,6 +167,7 @@ pub struct Part {
 pub struct Library {
     pub ground: Option<Handle<Image>>,
     pieces: HashMap<(BuildingType, usize), Vec<Part>>,
+    doors: HashMap<(BuildingType, usize), Vec<Part>>,
     weapons: HashMap<&'static str, Vec<Part>>,
     sounds: HashMap<&'static str, Handle<AudioSource>>,
 }
@@ -175,6 +176,11 @@ impl Library {
     /// Meshes of a piece shape (option index in `building.ron`), relative to the option node.
     pub fn piece(&self, kind: BuildingType, option: usize) -> &[Part] {
         self.pieces.get(&(kind, option)).map_or(&[], Vec::as_slice)
+    }
+
+    /// Meshes of a door shape's swinging panel, relative to the option node.
+    pub fn door(&self, kind: BuildingType, option: usize) -> &[Part] {
+        self.doors.get(&(kind, option)).map_or(&[], Vec::as_slice)
     }
 
     pub fn weapon(&self, def: &WeaponDef) -> &[Part] {
@@ -470,27 +476,32 @@ impl Models<'_> {
                     continue;
                 };
                 for (i, option) in def.options.iter().enumerate() {
-                    let mut raw = Vec::new();
+                    let (mut raw, mut door) = (Vec::new(), Vec::new());
                     if let Some(node) = root
                         .iter()
                         .filter_map(|h| self.nodes.get(h))
                         .find(|n| n.name == option.name)
                     {
                         // The option node's own transform comes from `building.ron` instead.
-                        // Door panels are left out: the sim has no doors, so the doorway is open.
                         if let Some(mesh) = node.mesh.as_ref().and_then(|h| self.meshes.get(h)) {
                             raw.extend(mesh.primitives.iter().map(|p| {
                                 (p.mesh.clone(), p.material.clone(), Transform::IDENTITY)
                             }));
                         }
-                        for child in node
-                            .children
-                            .iter()
-                            .filter_map(|h| self.nodes.get(h))
-                            .filter(|c| c.name != "Door")
-                        {
-                            self.gather(child, child.transform, &mut raw);
+                        for child in node.children.iter().filter_map(|h| self.nodes.get(h)) {
+                            // The door panel swings: it is kept apart.
+                            let into = if child.name == "Door" {
+                                &mut door
+                            } else {
+                                &mut raw
+                            };
+                            self.gather(child, child.transform, into);
                         }
+                    }
+                    door.retain(|p| p.1 == brick);
+                    if !door.is_empty() {
+                        let parts = self.finish(door, true, &mut cache);
+                        lib.doors.insert((kind, i), parts);
                     }
                     raw.retain(|p| p.1 == brick);
                     if raw.is_empty() {

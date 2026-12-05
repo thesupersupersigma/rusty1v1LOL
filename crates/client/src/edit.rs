@@ -216,6 +216,7 @@ mod tests {
             option: 0,
             created: 0,
             collapse_ticks: None,
+            door_deg: 0.0,
         };
         let tiles = bld::tiles(&data.building.constants, wall, &piece);
         assert_eq!(tiles.len(), 9);

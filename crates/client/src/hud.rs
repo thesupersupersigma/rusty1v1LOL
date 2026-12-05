@@ -91,7 +91,7 @@ fn help(keymap: &Keymap) -> String {
     let k = |a| keymap.label(a);
     let all = |a: [Action; 4]| a.map(|a| keymap.label(a)).join("/");
     format!(
-        "{} move, {} jump, {} crouch\n{} shoot / place, {} aim / reset edit\n{} pickaxe, {} shotgun, {} rifle, {} sniper\n{} reload / rotate ramp\n{} wall/floor/ramp/roof, wheel cycles\n{} edit: drag over tiles, again to confirm\nclick captures the mouse, {} releases it\nF1 hides this",
+        "{} move, {} jump, {} crouch\n{} shoot / place, {} aim / reset edit\n{} pickaxe, {} shotgun, {} rifle, {} sniper\n{} reload / rotate ramp\n{} wall/floor/ramp/roof, wheel cycles\n{} edit: drag over tiles, again to confirm\n{} open / close a door (walking in opens it)\nclick captures the mouse, {} releases it\nF1 hides this",
         all([Action::Forward, Action::Left, Action::Back, Action::Right]),
         k(Action::Jump),
         k(Action::Crouch),
@@ -104,6 +104,7 @@ fn help(keymap: &Keymap) -> String {
         k(Action::Reload),
         all(BUILD_ORDER.map(Action::Build)),
         k(Action::Edit),
+        k(Action::Interact),
         k(Action::Release),
     )
 }

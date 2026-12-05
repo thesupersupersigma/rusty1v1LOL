@@ -41,6 +41,8 @@ pub struct PlayerInput {
     pub place: bool,
     /// `Rotate` (10) pressed: ramps turn 90 deg.
     pub rotate: bool,
+    /// `Interact` (9) pressed: opens or closes the door under the crosshair.
+    pub interact: bool,
     /// Confirm an edit of the piece under the crosshair to this toggled-tile mask (the tile drag of
     /// `Edit` 7 / `Place` / `ResetEdit` 8 is client UX; the server validates the final mask against
     /// the piece's edit table, `building.md` §5.1). The full mask resets the piece.
@@ -64,6 +66,7 @@ impl Default for PlayerInput {
             build: None,
             place: false,
             rotate: false,
+            interact: false,
             edit: None,
         }
     }
