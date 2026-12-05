@@ -13,10 +13,11 @@
 //!
 //! The original moves the camera once per rendered frame. Its frame-rate dependent lerps run
 //! here in 60 Hz sub-steps of the tick, (inferred) a typical frame rate.
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 use rusty1v1_data::combat::{WeaponDef, ZoomSettings};
 use rusty1v1_data::player::CameraParams;
 
+use crate::rng::Rng;
 use crate::world::{ticks, Hasher};
 
 /// The camera sub-step, seconds.
@@ -63,6 +64,99 @@ impl Zoom {
             distance: l(self.distance, to.distance),
             right_offset: l(self.right_offset, to.right_offset),
             fov_deg: l(self.fov_deg, to.fov_deg),
+        }
+    }
+}
+
+/// Everything a camera pose is computed from.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Eye {
+    pub pivot: Vec3,
+    /// The player's look, radians, without recoil.
+    pub yaw: f32,
+    pub pitch: f32,
+    pub zoom: Zoom,
+    /// [`Kick::recoil`] and [`Kick::shake`].
+    pub recoil: Vec2,
+    pub shake: Vec2,
+}
+
+/// The view of a look with a recoil offset in degrees (`CameraMovement`: pitch within 89.9).
+pub fn kicked(yaw: f32, pitch: f32, recoil: Vec2) -> (f32, f32) {
+    let limit = 89.9f32.to_radians();
+    (
+        yaw + recoil.x.to_radians(),
+        (pitch + recoil.y.to_radians()).clamp(-limit, limit),
+    )
+}
+
+/// What shooting does to the camera. Recoil is an angle offset on the view, so it moves the aim
+/// (the shot rays come from the camera) and the body's heading with it; shake jitters the
+/// camera's position, and with it the shot origin.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Kick {
+    /// Recoil offset, degrees: +x turns the view left, +y up.
+    pub recoil: Vec2,
+    target: Vec2,
+    /// `_recoilTimeLeft`, `_currentRecoilDuration`, `_currentReturnForce`.
+    left: f32,
+    duration: f32,
+    back: f32,
+    /// Shake offset, metres along the camera's right and up.
+    pub shake: Vec2,
+    intensity: f32,
+    shake_duration: f32,
+    shake_elapsed: f32,
+}
+
+impl Kick {
+    /// `WeaponModel.ExecuteAttack`: `AddRecoil(normalize(rand(-0.5, 0.5), 1) * force, ..)`.
+    pub fn recoil(&mut self, force: f32, duration: f32, back: f32, rng: &mut Rng) {
+        self.target = self.recoil + Vec2::new(rng.range(0.5), 1.0).normalize() * force;
+        self.left = duration;
+        self.duration = duration;
+        self.back = back;
+    }
+
+    /// `CameraShake(intensity, duration)`.
+    pub fn shake(&mut self, intensity: f32, duration: f32) {
+        self.intensity = intensity;
+        self.shake_duration = duration;
+        self.shake_elapsed = 0.0;
+    }
+
+    /// One tick: the recoil frame by frame (`CameraMovement`: towards the kicked offset while
+    /// the recoil lasts, then back to zero at `returnForce`); the shake once a tick.
+    pub fn advance(&mut self, dt: f32, rng: &mut Rng) {
+        for _ in 0..frames(dt) {
+            if self.left > 0.0 {
+                let t = (self.duration - self.left) / self.duration;
+                self.recoil = self.recoil.lerp(self.target, t.clamp(0.0, 1.0));
+                self.left -= FRAME;
+            } else if self.back != 0.0 {
+                self.recoil = self.recoil.lerp(Vec2::ZERO, (FRAME * self.back).min(1.0));
+            }
+        }
+        self.shake = Vec2::ZERO;
+        if self.shake_elapsed < self.shake_duration {
+            // `HandleCameraShake`: a random offset, faded out over the duration.
+            let i = self.intensity;
+            let to = Vec2::new(rng.range(i), rng.range(i));
+            self.shake = to.lerp(Vec2::ZERO, self.shake_elapsed / self.shake_duration);
+            self.shake_elapsed += dt;
+        }
+    }
+
+    pub fn hash_into(&self, h: &mut Hasher) {
+        for v in [self.recoil, self.target, self.shake] {
+            h.f32(v.x);
+            h.f32(v.y);
+        }
+        for v in [self.left, self.duration, self.back] {
+            h.f32(v);
+        }
+        for v in [self.intensity, self.shake_duration, self.shake_elapsed] {
+            h.f32(v);
         }
     }
 }
@@ -272,6 +366,30 @@ mod tests {
         let c = rig(Vec3::ZERO, 0.0, -0.5, zoom);
         assert!(c.position.y > 1.0 && (c.forward.y + 0.5f32.sin()).abs() < 1e-6);
         assert!(c.right.dot(c.forward).abs() < 1e-6 && c.up.dot(c.forward).abs() < 1e-6);
+    }
+
+    #[test]
+    fn recoil_kicks_up_and_returns() {
+        let (mut k, mut rng) = (Kick::default(), Rng::new(1));
+        k.recoil(0.7, 0.1, 2.6, &mut rng); // 9mm Pistol
+        assert_eq!(k.recoil, Vec2::ZERO);
+        k.advance(0.05, &mut rng);
+        k.advance(0.05, &mut rng);
+        let peak = k.recoil;
+        // up by most of 0.7 * 1/sqrt(1 + x^2) with x in +-0.5, sideways by at most a third
+        assert!((0.55..=0.7).contains(&peak.y), "{peak}");
+        assert!(peak.x.abs() < 0.35, "{peak}");
+        for _ in 0..40 {
+            k.advance(0.05, &mut rng);
+        }
+        assert!(k.recoil.length() < 0.01, "{}", k.recoil);
+        // the Railgun's shake stays within its intensity and ends
+        k.shake(0.06, 0.5);
+        for i in 0..12 {
+            k.advance(0.05, &mut rng);
+            assert!(k.shake.abs().max_element() <= 0.06);
+            assert!(i < 10 || k.shake == Vec2::ZERO);
+        }
     }
 
     #[test]

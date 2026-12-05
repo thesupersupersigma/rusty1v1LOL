@@ -10,7 +10,7 @@ use rusty1v1_data::DataPack;
 use std::collections::BTreeMap;
 
 use crate::building::{self as bld, Piece, Shape};
-use crate::camera::{self, Aim, Camera, Zoom};
+use crate::camera::{self, Aim, Camera, Eye};
 use crate::collide::{self, Obb, Solid};
 use crate::combat::{self, WeaponState};
 use crate::event::{BuildReject, DamageCause, EditReject, PieceEnd, SimEvent, Target};
@@ -295,6 +295,7 @@ impl World {
         a.pitch = input.pitch;
         let cam = &cfg.player.camera;
         a.aim.advance(cfg.dt);
+        a.kick.advance(cfg.dt, &mut self.rng);
         // States (`PlayerBuildingManager`, `building.md` §2): a build hotkey enters BUILDING with
         // that piece; a hotbar key goes back to combat.
         if let Some(kind) = input.build.filter(|_| !cfg.mode.builds_disabled) {
@@ -943,6 +944,9 @@ impl World {
         let zoomable = Some(def).filter(|d| d.can_zoom && w.reload_ticks.is_none());
         a.aim
             .update(input.aim, zoomable, &self.cfg.player.camera, dt);
+        // A hybrid fires with its zoomed stats while aiming.
+        let def = &combat::firing(def, a.aim.aiming);
+        let ammo = &combat::level(def).ammo;
 
         let pressed = input.fire && (def.can_hold_to_fire || pressed_edge);
         let loaded = !def.uses_ammo || w.magazine >= ammo.ammo_per_shot;
@@ -992,21 +996,24 @@ impl World {
 
     /// The camera of avatar `id` as it is now.
     pub fn camera(&self, id: EntityId) -> Option<Camera> {
-        let a = self.avatar(id)?;
-        Some(self.camera_at(id, a.eye(&self.cfg), a.yaw, a.pitch, a.aim.zoom))
+        let eye = self.avatar(id)?.camera_eye(&self.cfg);
+        Some(self.camera_at(id, &eye))
     }
 
-    /// The camera of `id` for a pivot, look and zoom that need not be the sim's current ones
-    /// (renderers move between ticks), pulled in by whatever is behind it.
-    pub fn camera_at(&self, id: EntityId, pivot: Vec3, yaw: f32, pitch: f32, zoom: Zoom) -> Camera {
-        let mut cam = camera::rig(pivot, yaw, pitch, zoom);
+    /// The camera of `id` for an [`Eye`] that need not be the sim's current one (renderers move
+    /// between ticks): the rig around the pivot with the recoil, pulled in by whatever is behind
+    /// it, then shaken.
+    pub fn camera_at(&self, id: EntityId, eye: &Eye) -> Camera {
+        let (yaw, pitch) = camera::kicked(eye.yaw, eye.pitch, eye.recoil);
+        let mut cam = camera::rig(eye.pivot, yaw, pitch, eye.zoom);
         camera::collide(
             &mut cam,
-            pivot,
-            zoom,
+            eye.pivot,
+            eye.zoom,
             &self.cfg.player.camera,
             |o, d, max| self.camera_obstacle(id, o, d, max),
         );
+        cam.position += cam.right * eye.shake.x + cam.up * eye.shake.y;
         cam
     }
 
@@ -1061,21 +1068,25 @@ impl World {
     }
 
     /// The look (yaw, pitch) that puts `point` in the screen centre of `id` from where it stands
-    /// now. The camera moves with the look, so this is solved by iteration.
+    /// now (with its current zoom and recoil). The camera moves with the look, so this is solved
+    /// by iteration.
     pub fn look_to(&self, id: EntityId, point: Vec3) -> Option<(f32, f32)> {
-        let a = self.avatar(id)?;
-        let pivot = a.eye(&self.cfg);
-        let (mut yaw, mut pitch) = camera::angles(point - pivot);
+        let mut eye = self.avatar(id)?.camera_eye(&self.cfg);
+        let recoil = (eye.recoil.x.to_radians(), eye.recoil.y.to_radians());
+        let aim = |from: Vec3| {
+            let (yaw, pitch) = camera::angles(point - from);
+            (yaw - recoil.0, pitch - recoil.1)
+        };
+        (eye.yaw, eye.pitch) = aim(eye.pivot);
         for _ in 0..64 {
-            let cam = self.camera_at(id, pivot, yaw, pitch, a.aim.zoom);
-            let next = camera::angles(point - cam.position);
-            let done = (next.0 - yaw).abs() + (next.1 - pitch).abs() < 1e-6;
-            (yaw, pitch) = next;
+            let next = aim(self.camera_at(id, &eye).position);
+            let done = (next.0 - eye.yaw).abs() + (next.1 - eye.pitch).abs() < 1e-6;
+            (eye.yaw, eye.pitch) = next;
             if done {
                 break;
             }
         }
-        Some((yaw, pitch))
+        Some((eye.yaw, eye.pitch))
     }
 
     /// `RangedWeaponModel.GetSpreadShotRay`: the pellet leaves along the camera ray, unless the
@@ -1121,7 +1132,7 @@ impl World {
         let Some((origin, forward)) = self.shot_ray(id) else {
             return;
         };
-        let def = self.cfg.kit[def_i].clone();
+        let def = combat::firing(&self.cfg.kit[def_i], aiming).into_owned();
         // `AimPointHit`: where the screen centre ray ends, without spread.
         let Some(aim) = self.aim_point(id, def.range) else {
             return;
@@ -1160,6 +1171,21 @@ impl World {
         }
         for h in hits {
             self.apply_hit(id, slot, &def, h, events);
+        }
+        // The camera kicks after the shot (`WeaponModel.ExecuteAttack`).
+        let stats = combat::level(&def);
+        let a = &mut self.avatars[id as usize];
+        if stats.recoil_force > 0.0 {
+            a.kick.recoil(
+                stats.recoil_force,
+                stats.recoil_duration,
+                stats.recoil_return_force,
+                &mut self.rng,
+            );
+        }
+        if def.camera_shake_intensity > 0.0 {
+            a.kick
+                .shake(def.camera_shake_intensity, def.camera_shake_duration);
         }
     }
 

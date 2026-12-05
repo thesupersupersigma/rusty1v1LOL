@@ -109,8 +109,9 @@ fn run(o: &Opts) -> Result<(), String> {
     let text =
         std::fs::read_to_string(&o.file).map_err(|e| format!("{}: {e}", o.file.display()))?;
     let sc: Scenario = ron::from_str(&text).map_err(|e| format!("{}: {e}", o.file.display()))?;
-    let data = DataPack::load_dir(&data_dir()).map_err(|e| e.to_string())?;
+    let mut data = DataPack::load_dir(&data_dir()).map_err(|e| e.to_string())?;
     data.validate().map_err(|e| e.to_string())?;
+    sc.configure(&mut data);
     let seed = o.seed.unwrap_or(sc.seed);
     let mut w = World::new(&data, &sc.mode, seed).map_err(|e| e.to_string())?;
     let mut spawn_ev = Vec::new();

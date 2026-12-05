@@ -1,8 +1,10 @@
 //! A plain HUD: health and armour, ammo, the hotbar, the build pieces, a crosshair in the screen
 //! centre (the sim's aim rays run along the camera's view axis), FPS and tick, messages and the
 //! controls help.
+use bevy::asset::RenderAssetUsages;
 use bevy::diagnostic::{DiagnosticsStore, FrameTimeDiagnosticsPlugin};
 use bevy::prelude::*;
+use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use bevy::text::FontSize;
 use rusty1v1_sim::combat;
 
@@ -31,6 +33,115 @@ struct Fill(Label);
 
 #[derive(Component)]
 struct Crosshair;
+
+/// A line of the crosshair (the hit marker stays when the scope hides these).
+#[derive(Component)]
+struct CrosshairLine;
+
+/// The sniper scope overlay.
+#[derive(Component)]
+struct Scope;
+
+/// A square, black outside a circle: the view through the scope.
+fn scope_mask() -> Image {
+    const N: u32 = 512;
+    let data = (0..N * N)
+        .flat_map(|i| {
+            let p = Vec2::new((i % N) as f32, (i / N) as f32) + 0.5;
+            let d = p.distance(Vec2::splat(N as f32 / 2.0));
+            let alpha = (d - (N as f32 / 2.0 - 4.0)).clamp(0.0, 1.0);
+            [0, 0, 0, (alpha * 255.0) as u8]
+        })
+        .collect();
+    let size = Extent3d {
+        width: N,
+        height: N,
+        depth_or_array_layers: 1,
+    };
+    Image::new(
+        size,
+        TextureDimension::D2,
+        data,
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::default(),
+    )
+}
+
+/// The overlay under the rest of the HUD: the masked square in the middle, black beside it, and a
+/// thin reticle. A plain stand-in for the original's scope art.
+fn scope_setup(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
+    let mask = images.add(scope_mask());
+    let full = Node {
+        position_type: PositionType::Absolute,
+        width: percent(100),
+        height: percent(100),
+        justify_content: JustifyContent::Center,
+        ..default()
+    };
+    let side = || {
+        (
+            Node {
+                flex_grow: 1.0,
+                height: percent(100),
+                ..default()
+            },
+            BackgroundColor(Color::BLACK),
+        )
+    };
+    commands
+        .spawn((Scope, full, Visibility::Hidden, GlobalZIndex(-1)))
+        .with_children(|root| {
+            root.spawn(side());
+            root.spawn((
+                ImageNode::new(mask),
+                Node {
+                    height: percent(100),
+                    aspect_ratio: Some(1.0),
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+            ));
+            root.spawn(side());
+            for (left, top, width, height) in [
+                (percent(0), percent(50), percent(100), px(1)),
+                (percent(50), percent(0), px(1), percent(100)),
+            ] {
+                root.spawn((
+                    Node {
+                        position_type: PositionType::Absolute,
+                        left,
+                        top,
+                        width,
+                        height,
+                        ..default()
+                    },
+                    BackgroundColor(Color::BLACK),
+                ));
+            }
+        });
+}
+
+/// The scope replaces the crosshair while it is up.
+fn scope(
+    sim: Res<Sim>,
+    mut overlay: Query<&mut Visibility, (With<Scope>, Without<CrosshairLine>)>,
+    mut lines: Query<&mut Visibility, (With<CrosshairLine>, Without<Scope>)>,
+) {
+    let up = sim.scoped();
+    let show = |on: bool| {
+        if on {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        }
+    };
+    for mut v in &mut overlay {
+        v.set_if_neq(show(up));
+    }
+    for mut v in &mut lines {
+        v.set_if_neq(show(!up));
+    }
+}
 
 const PANEL: Color = Color::srgba(0.04, 0.05, 0.08, 0.62);
 const SELECTED: Color = Color::srgb(1.0, 0.85, 0.2);
@@ -232,6 +343,7 @@ fn setup(mut commands: Commands, sim: Res<Sim>, keymap: Res<Keymap>) {
                 (2.0, 2.0, -1.0, -1.0),
             ] {
                 c.spawn((
+                    CrosshairLine,
                     Node {
                         position_type: PositionType::Absolute,
                         left: px(x),
@@ -439,7 +551,7 @@ pub struct HudPlugin;
 impl Plugin for HudPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(FrameTimeDiagnosticsPlugin::default())
-            .add_systems(Update, setup.run_if(resource_added::<Sim>))
-            .add_systems(Update, (update, toggle_help).in_set(SceneSet::Draw));
+            .add_systems(Update, (setup, scope_setup).run_if(resource_added::<Sim>))
+            .add_systems(Update, (update, toggle_help, scope).in_set(SceneSet::Draw));
     }
 }

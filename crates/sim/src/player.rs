@@ -11,7 +11,7 @@
 use glam::{Quat, Vec2, Vec3};
 use rusty1v1_data::building::BuildingType;
 
-use crate::camera::{self, Aim};
+use crate::camera::{self, Aim, Eye, Kick};
 use crate::collide::Solid;
 use crate::combat::WeaponState;
 use crate::event::SimEvent;
@@ -71,6 +71,8 @@ pub struct Avatar {
     pub fire_held: bool,
     /// Aiming down sights and the camera zoom.
     pub aim: Aim,
+    /// Recoil and camera shake.
+    pub kick: Kick,
     /// The door panel the body touched last tick (auto-open happens on first contact).
     pub door_touch: Option<PieceId>,
 
@@ -111,6 +113,7 @@ impl Avatar {
             slot: 0,
             fire_held: false,
             aim: Aim::default(),
+            kick: Kick::default(),
             door_touch: None,
             building: None,
             ramp_turns: 0,
@@ -181,15 +184,33 @@ impl Avatar {
         )
     }
 
-    /// Unit look direction from yaw and pitch.
-    pub fn look_dir(&self) -> Vec3 {
-        camera::axes(self.yaw, self.pitch).0
+    /// Where the avatar views: its look plus the recoil offset (the body follows the camera).
+    pub fn view(&self) -> (f32, f32) {
+        camera::kicked(self.yaw, self.pitch, self.kick.recoil)
     }
 
-    /// A point of the body given in local units (Bevy space), turned with the look yaw
+    /// What this avatar's camera is computed from.
+    pub fn camera_eye(&self, cfg: &Config) -> Eye {
+        Eye {
+            pivot: self.eye(cfg),
+            yaw: self.yaw,
+            pitch: self.pitch,
+            zoom: self.aim.zoom,
+            recoil: self.kick.recoil,
+            shake: self.kick.shake,
+        }
+    }
+
+    /// Unit view direction.
+    pub fn look_dir(&self) -> Vec3 {
+        let (yaw, pitch) = self.view();
+        camera::axes(yaw, pitch).0
+    }
+
+    /// A point of the body given in local units (Bevy space), turned with the view yaw
     /// (the body follows the camera).
     fn body_point(&self, cfg: &Config, local: Vec3) -> Vec3 {
-        self.pos + Quat::from_rotation_y(self.yaw) * (local * cfg.player.body.root_scale)
+        self.pos + Quat::from_rotation_y(self.view().0) * (local * cfg.player.body.root_scale)
     }
 
     /// Where melee casts start (`WeaponsController.MeleeHitOrigin`).
@@ -210,7 +231,7 @@ impl Avatar {
 
     /// Horizontal forward and right (body yaw = camera yaw).
     pub fn basis(&self) -> (Vec3, Vec3) {
-        let (s, c) = self.yaw.sin_cos();
+        let (s, c) = self.view().0.sin_cos();
         (Vec3::new(-s, 0.0, -c), Vec3::new(c, 0.0, -s))
     }
 
@@ -234,6 +255,7 @@ impl Avatar {
         h.u64(self.slot as u64);
         h.bool(self.fire_held);
         self.aim.hash_into(h);
+        self.kick.hash_into(h);
         h.u64(self.door_touch.map_or(u64::MAX, |p| p as u64));
         for w in &self.weapons {
             w.hash_into(h);

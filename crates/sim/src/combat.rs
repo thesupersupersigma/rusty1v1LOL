@@ -2,6 +2,7 @@
 //! `CombatHelper` (`docs/map/combat.md` §3.4, `ignored/decompiled/1v1/CombatHelper.cs:249-306`).
 //! Hit detection against the world lives in `world.rs` (it needs every entity).
 use rusty1v1_data::combat::{AttackType, WeaponDef, WeaponLevel};
+use std::borrow::Cow;
 
 use crate::rng::Rng;
 use crate::world::{ticks, Hasher};
@@ -52,6 +53,24 @@ impl WeaponState {
 /// levels are a loadout feature).
 pub fn level(def: &WeaponDef) -> &WeaponLevel {
     &def.levels[0]
+}
+
+/// The weapon as it fires: a hybrid (`HybridHitscanWeaponModel`, the Silver Bullet) swaps in its
+/// zoomed stats while aiming, with the base magazine and `ZoomedInDamageMultiplier` times the base
+/// damage.
+pub fn firing(def: &WeaponDef, aiming: bool) -> Cow<'_, WeaponDef> {
+    match (&def.zoomed_in_stats, def.zoomed_in_damage_multiplier) {
+        (Some(zoomed), Some(mult)) if aiming => {
+            let base = level(def);
+            let mut stats = zoomed.clone();
+            stats.ammo.magazine_size = base.ammo.magazine_size;
+            stats.damage.damage_to_players = base.damage.damage_to_players * mult;
+            let mut aimed = def.clone();
+            aimed.levels = vec![stats];
+            Cow::Owned(aimed)
+        }
+        _ => Cow::Borrowed(def),
+    }
 }
 
 pub fn is_melee(def: &WeaponDef) -> bool {
