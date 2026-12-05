@@ -1,4 +1,4 @@
-# `rusty1v1-client`: the Bevy client (Task 04)
+# `rusty1v1-client`: the Bevy client (Task 04, feel pass Task 05)
 
 The playable Practice arena (`crates/client`, binary `rusty1v1`) on Bevy 0.20.1: Linux x86_64,
 Web (wasm + WebGL2) and Windows x86_64 from one codebase (`brainstorm.md` §1.20). It runs the
@@ -13,30 +13,36 @@ authoritative sim ([sim.md](sim.md)) in-process. Guesses are marked **(inferred)
 | `sim.rs` | Owns the `World`: one `PlayerInput` per fixed tick (live or scripted), previous positions for interpolation, collected `SimEvent`s |
 | `input.rs` | Keymap from `input_actions.ron`, per-tick input collection, mouse look, cursor grab / pointer lock |
 | `scene.rs` | Ground, lights, avatar capsules, held weapons, third-person camera |
-| `pieces.rs` | Placed pieces, placement ghost, edit tile overlay |
+| `pieces.rs` | Placed pieces (with swinging door panels), placement ghost, edit tile overlay |
 | `edit.rs` | Edit mode UI |
 | `fx.rs` | Events to muzzle flashes, tracers, damage numbers, hit markers, dummy flash, messages, sounds |
-| `hud.rs` | Health/armor, ammo, hotbar, build row, crosshair, FPS + tick, help (F1) |
+| `hud.rs` | Health/armor, ammo, hotbar, build row, crosshair, sniper scope, FPS + tick, help (F1) |
 | `capture.rs` | `--screenshot`, `--exit-at`, frame timing |
 
 ## Sim and rendering
 
 * The client **decides no gameplay**. It turns devices into `PlayerInput` and draws `World` +
-  `SimEvent`s. Where it needs an answer about the rules it asks the sim: `World::placement` (ghost
-  position and refusal), `World::edit_target` / `in_edit_range` (edit mode), `World::aim_point`
-  (crosshair), `building::tiles` (edit grid). These are read-only and were added in Task 04;
-  scenario output is unchanged.
+  `SimEvent`s. Where it needs an answer about the rules it asks the sim: `World::camera_at` (the
+  view, for this frame's look), `World::placement` (ghost position and refusal),
+  `World::edit_target` / `in_edit_range` (edit mode), `building::shape` / `tiles` (placeholders,
+  edit grid). These are read-only.
 * The sim steps in `FixedUpdate` at its own `dt` (0.05 s, 20 Hz). Rendering interpolates feet
-  positions between the previous and the last tick by the fixed clock's overstep. (Re)spawns and
-  scripted teleports snap. The local player's look is applied every frame; the sim gets it per tick.
+  positions, camera zoom and recoil between the previous and the last tick by the fixed clock's
+  overstep. (Re)spawns, leaving the map and scripted teleports snap. The local player's look is
+  applied every frame; the sim gets it per tick.
 * Input is collected in `PreUpdate`, so it reaches the same frame's ticks. Edge actions (jump,
   crouch, reload, rotate, slot, build hotkey, edit confirm) go out on exactly one tick; a tap between
   two ticks is not lost. Held actions (move, fire, aim, place) go out every tick.
 * Look: radians, yaw 0 faces -Z and grows to the left, pitch positive up, clamped to -80..+89 deg
-  (`vThirdPersonCamera` limits). 0.083 deg per mouse count (`player.md` §4 at the slider value 0.1,
-  **(inferred)** default).
-* Camera (`player.md` §4): vertical FOV 50.534 deg, 2.57 m behind and 0.2 m right of a pivot 1.5 m
-  above the feet (1.0 m crouched, lerp 20/s). **No camera collision yet.**
+  (`vThirdPersonCamera` limits). 0.2315 deg per mouse count: the original's PC default slider 0.28
+  (`SettingsPanel.cs:381-382`) × 8.267501 × the Unity mouse axis 0.1 (`InputCalculations.cs:66-69`);
+  Task 04 used 0.1. Aiming multiplies it by 1.0, aiming through a scope by 0.25
+  (`InputCalculations.cs:26`).
+* Camera: the sim's ([sim.md](sim.md)): 2.52 m behind and 0.50 m right of a pivot 1.5 m above the
+  feet (1.0 m crouched), FOV 50.534 deg, pulled in by walls, zoomed while aiming, with recoil and
+  shake. Shots go where the crosshair (screen centre) is. The own avatar is hidden when the camera
+  is within 0.7 m of its head (`PlayerEffects`, `_bodyDissappearDistance` of `PolyPlayer.prefab`)
+  or a scope is up.
 * **Lockstep:** with `--screenshot` or `--exit-at` the app advances exactly one tick per frame and
   draws that tick, compiles pipelines synchronously and ignores real time, so tick numbers name
   exact pictures even at a few frames per second.
@@ -57,15 +63,16 @@ Bindings are read from `data/original/input_actions.ron` (the original's Rewired
 | 1 / 2 / 3 | Slot2/3/4 (21, 22, 27) | `slot` 1 shotgun, 2 assault rifle, 3 sniper |
 | 4 / 5 | Slot5/6 (34, 35) | `slot` 4, 5 (empty in the classic kit) |
 | LMB | Shoot (18), Place (16) | `fire`, `place` |
-| RMB | Aim (19), ResetEdit (8) | `aim`; in edit mode: restore all tiles |
+| RMB | Aim (19), ResetEdit (8) | `aim` (hold; sniper: scope); in edit mode: restore all tiles |
 | R | Reload (20), Rotate (10) | `reload`, `rotate` (ramps) |
 | Z / X / C / V | Wall / Floor / Ramp / Roof (2-5) | `build` |
 | G | Edit (7) | enter edit mode; again to confirm (`edit`) |
+| E | Interact (9) | `interact` (open / close the looked-at door) |
 | Escape | Pause (17) | release the mouse (click captures it again) |
 | Mouse wheel | **(inferred)** | next build piece while building, else next weapon |
 | F1 | (client only) | show / hide the controls help |
 
-Not mapped: Trap (Y), Interact (E), abilities (Q, T), emote wheel (B), free cursor (Left Alt),
+Not mapped: Trap (Y), abilities (Q, T), emote wheel (B), free cursor (Left Alt),
 gamepad and touch. A phone can load the web build but cannot play it.
 
 **Edit mode:** look at your own piece from close up and press G. Hold LMB and drag over tiles to
@@ -90,13 +97,13 @@ with `simcli` (`rusty1v1_sim::script`).
   second Bevy asset source (`data://`), so native and web share the code. A missing or invalid data
   pack is fatal.
 * Everything goes through `manifest.ron`. A missing manifest, entry or file means a placeholder and a
-  warning: flat green ground, the sim's colliders as brick boxes, a box for a weapon, silence.
+  warning: flat green ground, the sim's colliders drawn in brick, a box for a weapon, silence.
 * Used entries: `textures/ground` (tiled 10x10, offset 0.25, `Ground08.mat`), the four
   `building/*_prefab` GLBs, `weapons/*`, `audio/*` (volumes from `AudioClipsMapping`).
 * Building prefabs: one child node per shape option (matched by `building.ron` option name); only
   `Builds_Brick` meshes are drawn. The option node's transform comes from `building.ron` and the edit
-  pattern; each mesh set sits under the 180 deg Y turn of [coordinates.md](coordinates.md). The ramp
-  mesh was checked to rise the same way as the sim's collider.
+  pattern; each mesh set sits under the 180 deg Y turn of [coordinates.md](coordinates.md). A
+  `Door` child is kept apart and turns about the sim's hinge by the piece's door angle.
 * glTF materials are made matte (AssetRipper leaves metalness at the glTF default 1).
 
 ## Builds
@@ -172,47 +179,46 @@ selected, no HTTP errors (`web*.png`). The wasm is 56 MB (about 12 MB if the hos
 
 **Windows**: cross-compiled and zipped; imports only system DLLs. Not run.
 
+## Feel pass (tsss-server, 2026-12-05, v0.5.0)
+
+Screenshots (gitignored) in `ignored/screenshots/task05/`, taken in lockstep under Xvfb at
+1280x720: hits under the crosshair from 50, 5 and 1 m, inside a 1x1 (before and after), a center
+door shut and open, standing on a pyramid roof, a floor edit, the sniper scope and the shot after
+it, falling off the map and back, and the HUD at 800x600 (before and after).
+
 ## Differences from the original
 
 1. Capsules (with the sim's head sphere) instead of `PolyPlayer`; no animation; weapons sit at a
    fixed offset.
-2. No camera collision, aim-down-sights zoom (aiming only tightens spread), recoil, shake or kill cam.
-3. The sim's shots start at the camera pivot, 0.2 m left of the camera (sim.md difference 4). The
-   crosshair is drawn where that ray goes, so up close it sits slightly left of the screen centre.
-4. Doors are open doorways: the door panel is not drawn, matching the sim (no door objects).
+2. No kill cam. The sniper scope is a plain circle with two lines, not the original's art.
+3. Camera, shots, collision and aiming differences are the sim's ([sim.md](sim.md), differences 4
+   and 7). Camera zoom and recoil are drawn between two 20 Hz ticks.
+4. Doors swing at once to open or shut (as the original's `DoorOption` sets the angle); no sounds.
 5. Edit mode: tiles are boxes; ramps are edited by cycling shapes, not by dragging arrows; roofs show
    their 2x2 grid flat; no confirm-on-release setting.
 6. Effects are placeholders (flash sphere, line tracer, plain numbers); no particles, piece health
    fade, dissolve or placement slide.
 7. Lighting is one directional light (all WebGL2 allows) and ambient: no shadows, skybox or URP post effects. The toon
    brick shader is replaced by its highlight colour as a flat tint **(inferred)**. The small
-   see-through gaps in walls are in the original `Wall_New` mesh; the sim's colliders are solid.
+   see-through gaps in walls are in the original `Wall_New` mesh; walls collide as the original's
+   solid boxes.
 8. The ground collider floats 9 cm above the ground mesh, as in the original, so feet do too.
-9. Plain HUD; no menus, settings or rebinding UI; no gamepad or touch.
+9. Plain HUD; no menus, settings (mouse sensitivity is fixed at the default) or rebinding UI; no
+   gamepad or touch.
 10. Web: WebGL2 without multisampling; Escape belongs to the browser; sound starts after the first
     click.
-11. Collision follows the sim, not the mesh (sim.md difference 7): roofs and their edit shapes are
-    drawn as the original slopes but collide as a flat slab, the raised rim of edited floors is not
-    solid, edited ramps collide as the full ramp, and the open corners of the arch edits are solid.
-    Players and shots pass through what is only drawn.
-
-## Known issues
-
-* In windows around 800 px wide the hotbar overlaps the health and armor bars.
 
 ## (inferred) list
 
-Mouse sensitivity default; wheel cycling; the default pickaxe skin (`Pickaxe_Default`); weapon model
+Wheel cycling; the scope overlay's look; the default pickaxe skin (`Pickaxe_Default`); weapon model
 chosen by `WeaponType`; grip offset, light setup and colours; brick tint; which of two sound variants
 plays (by tick parity, the original picks at random); damage number style.
 
 ## Open questions
 
-1. Camera collision: the camera clips into walls, and inside a 1x1 it often sits outside the box.
-2. Should shots come from the camera ray, as in the original, instead of the pivot? That is a sim rule.
-3. Doors (open/close with E) need sim support.
-4. Touch controls for the phone.
-5. Real shaders for bricks, and shadows, once there is a GPU to judge them on.
+1. Is the original's 0.28 default sensitivity right on a real mouse (it is 2.8 × Task 04's)?
+2. Touch controls for the phone.
+3. Real shaders for bricks, and shadows, once there is a GPU to judge them on.
 
 ## Notes for Task 04.1 (CI)
 
