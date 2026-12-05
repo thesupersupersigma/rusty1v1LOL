@@ -26,7 +26,7 @@ game; the first playable target is the offline Practice mode. Task 01's map of t
 | `tools/scripts/` | Python helpers (Task 01 extraction, curve test samples) |
 | `data/original/` | Generated game data (RON, numbers only) |
 | `docs/map/` | How the original game works (Task 01) |
-| `docs/port/` | Port notes: [client](docs/port/client.md) (how to play), [sim](docs/port/sim.md), [CI](docs/port/ci.md), [datapack](docs/port/datapack.md), [coordinates](docs/port/coordinates.md), [assets](docs/port/assets.md), [character](docs/port/character.md) (the bake) |
+| `docs/port/` | Port notes: [client](docs/port/client.md) (how to play), [netcode](docs/port/netcode.md) (online, the server), [sim](docs/port/sim.md), [CI](docs/port/ci.md), [datapack](docs/port/datapack.md), [coordinates](docs/port/coordinates.md), [assets](docs/port/assets.md), [character](docs/port/character.md) (the bake) |
 | `ignored/` | Gitignored: RE tables, rips, selected assets (`ignored/assets/`) |
 
 ## Commands

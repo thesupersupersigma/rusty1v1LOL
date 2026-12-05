@@ -2,7 +2,9 @@
 
 The playable Practice arena (`crates/client`, binary `rusty1v1`) on Bevy 0.20.1: Linux x86_64,
 Web (wasm + WebGL2) and Windows x86_64 from one codebase (`brainstorm.md` §1.20). It runs the
-authoritative sim ([sim.md](sim.md)) in-process. Guesses are marked **(inferred)**.
+authoritative sim ([sim.md](sim.md)) through the protocol's session: offline the server's room
+runs in-process, online it is a `rusty1v1-server` (Task 06, [netcode.md](netcode.md)). Guesses
+are marked **(inferred)**.
 
 ## Architecture
 
@@ -10,7 +12,8 @@ authoritative sim ([sim.md](sim.md)) in-process. Guesses are marked **(inferred)
 |---|---|
 | `main.rs`, `cli.rs` | App assembly, command line |
 | `boot.rs` | Finds the asset and data folders, loads the data pack and `manifest.ron`, pulls meshes out of the GLBs, creates the match |
-| `sim.rs` | Owns the `World`: one `PlayerInput` per fixed tick (live or scripted), previous positions for interpolation, collected `SimEvent`s |
+| `sim.rs` | `Joining` (offline: the room in-process; online: a server) until the first snapshot, then `Sim`: one `PlayerInput` per fixed tick (live or scripted) to the session, the predicted `World` it draws, previous positions for interpolation, the server's `SimEvent`s |
+| `net.rs` | WebSocket transport (native: the protocol's; web: the browser's), name tags over other players, scoreboard (hold Tab) |
 | `input.rs` | Keymap from `input_actions.ron`, per-tick input collection, mouse look, cursor grab / pointer lock |
 | `scene.rs` | Ground, lights, avatar capsules, held weapons, third-person camera |
 | `pieces.rs` | Placed pieces (with swinging door panels), placement ghost, edit tile overlay |
@@ -86,8 +89,13 @@ A weapon or build key cancels.
 `--mode <name>` (default `Practice`), `--seed <n>`, `--assets <dir>`, `--windowed <W>x<H>` (default
 1280x720, resizable), `--script <simcli scenario.ron>` (drives the player; its mode and seed apply
 unless overridden), `--screenshot <file.png> --screenshot-at <tick>` (repeatable),
-`--exit-at <tick>`. The web build takes no arguments. The scenario format and driver are shared
-with `simcli` (`rusty1v1_sim::script`).
+`--exit-at <tick>` (the exit line also prints the state hash), `--connect ws://<host>:<port>`
+with `--name <name>` (online; see [netcode.md](netcode.md)), `--netsim
+latency=80ms,jitter=20ms,loss=2%` (offline only: a simulated network between the game and its
+in-process server). The web build takes no arguments; online it reads
+`?connect=ws://...&name=...` from the page URL. The scenario format and driver are shared with
+`simcli` (`rusty1v1_sim::script`); online, a script's teleports are ignored (only the server
+moves players).
 
 ## Asset loading
 
