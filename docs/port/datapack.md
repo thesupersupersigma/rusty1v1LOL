@@ -17,10 +17,10 @@ Art/audio is not in the pack; see [assets.md](assets.md).
 | `weapons.ron` | `combat::WeaponsFile { starting_weapons, default_loadout, loadout_melee_weapon, weapons: Vec<WeaponDef> }` | `RE/combat/weapons.csv`, `RE/combat/weapon_levels.csv` (cross-checked against `RE/building/weapon_building_damage.csv`); `YAML/Resources/WeaponStatsDatabase.asset` | `weapons.csv` row order (asset name); `levels[i]` = level i+1 |
 | `armor.ron` | `combat::ArmorFile` (10 `ArmorDef` × 50 levels) | `RE/combat/armor.csv`, `RE/combat/armor_levels.csv` (cross-checked against `RE/player/armor_levels.csv`) | CSV order; `levels[i]` = level i+1 |
 | `abilities.ron` | `combat::AbilitiesFile` (26 `AbilityDef`) | `RE/combat/abilities.csv`, `RE/combat/ability_levels.csv`; `YAML/Resources/Abilities.asset` + ability `.meta` guids | CSV order; maps are `BTreeMap` (key order); `levels[i]` = champion level i |
-| `building.ron` | `building::BuildingFile { constants, layers, pieces: Vec<BuildPieceDef> }` | `RE/building/{constants,pieces,piece_options,edit_patterns,intersection_points}.csv` (+ prefab json named by them) | pieces by `BuildingType`, options by child index, points by point index, edit patterns by mask, layers by index |
-| `player.ron` | `player::PlayerFile` (time, body, movement, dive, knockback, health, fall_damage, look_acceleration, aim_assist, aim; curves are `curve::Curve`) | `RE/player/player_params.csv`, `RE/player/PolyPlayer_components.txt`, `RE/player/curves.json`; curve wrap modes from the curve's source YAML | fixed struct order |
+| `building.ron` | `building::BuildingFile { constants, layers, pieces: Vec<BuildPieceDef> }` | `RE/building/{constants,pieces,piece_options,edit_patterns,intersection_points}.csv` (+ prefab json named by them); every option's colliders, door panel and hinge, and edit box from `RE/building/prefab_<piece>.json` and the collision `Mesh` assets they name; `YAML/Resources/<Piece>.prefab` (`CheckDistanceUp`, `rotateAngle`) | pieces by `BuildingType`, options by child index, points by point index, edit patterns by mask, layers by index |
+| `player.ron` | `player::PlayerFile` (time, body, movement, dive, knockback, health, fall_damage, look_acceleration, aim_assist, aim, camera; curves are `curve::Curve`) | `RE/player/player_params.csv`, `RE/player/PolyPlayer_components.txt`, `RE/player/curves.json`; curve wrap modes from the curve's source YAML; aim-ray offsets, melee origin and box, short press from `NormalMap.unity`, `PolyPlayer.prefab`, melee and input prefabs; two constants only in decompiled code, checked against its text | fixed struct order |
 | `input_actions.ron` | `input::InputActionsFile { actions: Vec<InputAction> }` (49 Rewired actions) | `RE/player/rewired_actions.csv` | CSV order (ascending id) |
-| `maps/practice.ron` | `map::MapLayout` (ground, spawns single/FFA/team, non_buildable, layers, colliders, dummies) | `RE/modes/scene_components/Maps__NormalMap.jsonl` → the `NormalMap.unity` scene it names; `RE/player/layers.csv`; `RE/building/nonbuildable_boxes.csv`; `RE/modes/offline_scene_objects.csv` (AimTrainer dummies); `RE/modes/modes_decoded.csv` | spawn lists in Unity sibling order (`Map.cs` iteration order), layers by index |
+| `maps/practice.ron` | `map::MapLayout` (ground, bounds, spawns single/FFA/team, non_buildable, layers, colliders, dummies) | `RE/modes/scene_components/Maps__NormalMap.jsonl` (`Map` refs and `_mapMin*`/`_mapMax*`) → the `NormalMap.unity` scene it names; `RE/player/layers.csv`; `RE/building/nonbuildable_boxes.csv`; `RE/modes/offline_scene_objects.csv` (AimTrainer dummies); `RE/modes/modes_decoded.csv` | spawn lists in Unity sibling order (`Map.cs` iteration order), layers by index |
 
 All files are written by `rusty1v1_data::io::to_ron` (2-space indent, `\n`, trailing newline, f32 shortest
 round-trip floats), so load → save is byte-identical. Unknown C# enum ints are kept as `Unknown(i32)`.
@@ -73,6 +73,8 @@ Python reference), `pack.rs` (whole pack loads, validates, every file round-trip
 - `maps/practice.ron` layer set ("relevant" layers) and leaving out colliders inactive at scene load.
 - `player.aim.head_radius` (0.16 = `HeadCollider` radius 16 read as centimetres) and `player.aim.head_center_y` (top of
   the root capsule): the Head bone transform was not composed (Task 03).
+- `player.camera.aspect` 16:9 (near-plane corners of the camera collision) and `player.aim.muzzle` (a fixed
+  stand-in for the animated gun's muzzle) (Task 05).
 - `maps/practice.ron` dummies' `respawn_delay`/`die_in_one_hit` are read from the AimTrainer flags (`respawn=1/5s`,
   `oneHit=0`); only their use in Practice is our choice.
 
@@ -81,9 +83,8 @@ Python reference), `pack.rs` (whole pack loads, validates, every file round-trip
 - Exact bone hit colliders (Spine_01/Spine_02/limb capsules on layer 24 PlayerHitCollider, in animated bone space); Task 03
   uses the root capsule as the body and an (inferred) head sphere (`player.aim`). `WeaponsController._autoShootDelay` 0.2 /
   `_autoShootGracePeriod` 0.1 (`player_params.csv`).
-- Melee `_hitBoxCastExtends` (0.4, 0.3, 1.2) (melee weapon prefabs): the sim casts a ray of the weapon's `range` instead.
 - `DashPhysicMaterial` (Dash, Slice abilities) friction/bounce: an asset reference, not decoded.
 - Dummy facing in `maps/practice.ron` (AimTrainer bots face Unity yaw -90): only positions (+ respawn flags) are stored.
 - `MapLayout.colliders` holds boxes only; NormalMap's 320 sphere/capsule colliders all sit on inactive PolyPlayer preview rigs, so the list is empty.
 - `(inferred)` markers live on the Rust field docs and in this file, not as comments inside the RON (serde output carries no comments, and the round-trip test is byte-exact).
-- Zone phases, loot tables, champions, `WeaponModifier` values, camera rig params, `weapon_camera_move.csv`.
+- Zone phases, loot tables, champions, `WeaponModifier` values, `weapon_camera_move.csv`.

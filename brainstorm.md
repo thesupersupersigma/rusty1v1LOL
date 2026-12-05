@@ -9,22 +9,23 @@
 > decisions get made, with a date. The change log stays brief: about 3 sentences per
 > day, no per-commit logging.
 
-Last updated: 2026-12-04
+Last updated: 2026-12-05
 
 ---
 
-## ROADMAP (read this first, updated 2026-12-04)
+## ROADMAP (read this first, updated 2026-12-05)
 
 A plan, not set in stone. Task numbers ahead are rough; each phase may take more
 tasks than listed. Versions: `v0.N.0` = after task N, side quests and fixes take the
 patch number (`v0.2.1`, `v0.5.2`...), `v1.0.0` = the revival is fully done (see 1.11).
 
-**Where we are (2026-12-04):** Tasks 01–04.1 done on tsss-server (1.19), latest tag
-**v0.4.1**: Practice is playable in the Bevy client (`docs/port/client.md`), with basic
-weapons, building and edit mode already in. Linux is smoke-tested headless; the Web and
-Windows builds (1.20) wait for Super's play test. GitHub Actions builds every platform on
-a version tag (`docs/port/ci.md`); its first real run is the push of v0.4.1. Next task:
-**05**, the feel pass (1.21).
+**Where we are (2026-12-05):** Tasks 01–05 done on tsss-server (1.19), latest tag
+**v0.5.0**: Practice plays closer to the original — shots from the camera, camera
+collision, real piece collision and swinging doors, aim down sights with a sniper scope,
+recoil and map boundaries (`docs/port/sim.md`, `client.md`). Linux is smoke-tested
+headless; the Web and Windows builds (1.20) wait for Super's play test, including the
+original's mouse sensitivity, 2.8 × v0.4's. GitHub Actions builds every platform on a
+version tag (`docs/port/ci.md`). Next task: **06**, the real character (1.17).
 
 ### Phase 1: first playable — Practice, offline (Tasks 01–06)
 | Task | What you get | State |
@@ -35,7 +36,7 @@ a version tag (`docs/port/ci.md`); its first real run is the push of v0.4.1. Nex
 | 03 | `rusty1v1-sim` core: movement, health/armor, fall damage, respawn, hitscan, building lattice; `simcli` | ✅ v0.3.0 |
 | 04 | Bevy client shell: Practice arena, controller, third-person camera, input, capsule player | ✅ v0.4.0 |
 | 04.1 | GitHub Actions release builds for every platform (patch release v0.4.1) | ✅ v0.4.1 |
-| 05 | **Feel pass:** camera collision, shots from the camera, doors + real edit/roof/ramp collision, aim zoom, recoil, map bounds (1.21) | 🔨 in progress |
+| 05 | **Feel pass:** camera collision, shots from the camera, doors + real edit/roof/ramp collision, aim zoom, recoil, map bounds (1.21) | ✅ v0.5.0 |
 | 06 | **Real character:** headless Unity bake → GLB with skeleton + clips; real character model and animations in the client (1.17) | |
 | ~~05~~ | Weapons in the client: hitscan, falloff, headshots, ammo/reload, pickaxe, dummies | → re-scoped 2026-12-04: Task 04 covered most of it; the rest is in the new 05 |
 | ~~06~~ | Building and edit mode in the client | → re-scoped 2026-12-04: Task 04 covered most of it; the rest is in the new 05 |
@@ -302,6 +303,10 @@ roof/ramp/edit collision. → Task 05. Today's differences: `docs/port/client.md
   2026-11-12, see 1.18.
 - ~~**What counts as `v1.0.0`?**~~ answered 2026-11-12, see 1.11.
 - **License** for our own code if it ever goes public.
+- **Collision meshes in `data/original/`** (Task 05): roofs, ramps, arches and corners
+  collide as the original's `MeshCollider`s, 13 low-poly meshes (644 triangles) in
+  `building.ron`, some of them also the drawn mesh. Fine under 1.8's "numbers derived from
+  the game", or should they move out of git?
 - Everything else from Task 01 is collected in `docs/map/README.md` §6.
 
 ---
@@ -324,3 +329,7 @@ roof/ramp/edit collision. → Task 05. Today's differences: `docs/port/client.md
   server (1.20) and CI for every platform moved to Task 04.1. Super answered Task 04's open
   questions (feel pass 1.21, headless Unity bake 1.17, no touch controls for now) and the
   roadmap was re-scoped: 05 feel pass, 06 real character, 07+ online. Task 05 started.
+- **2026-12-05**: Task 05 (feel pass) done (v0.5.0): the sim owns the camera and aims every
+  ray from it, pieces collide with the original's prefab colliders, door edits are swinging
+  doors, aiming zooms (sniper scope), recoil and shake, and map boundaries; default mouse
+  sensitivity is now the original's 0.28.
