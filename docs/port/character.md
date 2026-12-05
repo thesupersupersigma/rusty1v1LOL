@@ -1,0 +1,522 @@
+# The player character: `PolyPlayer`
+
+What the real character is made of, how the original animates it, and how it gets from the
+Unity export into a GLB for the client (bake kit → one bake in the Unity editor →
+`tools/charbake`). Short paths: `EXP/` =
+`ignored/ripped/unity/AssetRipper_export_20261111_234728/ExportedProject/`, `DEC/` =
+`ignored/decompiled/1v1/`. Anything not read from code or data is marked **(inferred)**.
+
+## 1. Assets
+
+### Which skin Practice uses
+
+`EXP/Assets/Resources/GameProperties.asset` has one starting skin,
+`lol.1v1.playerskins.pack.quick.default`. In `Resources/LocalProductsData.asset` that skin has body
+`SM_Chr_Quick_01`, no head and the default label `Quick`, so nothing is loaded from Addressables:
+the `QUICK` `SkinPack` built into the prefab is used (`DEC/PlayerSkinManager.cs` `ChangeSkin`).
+The body's `PlayerSkinPart` lists two renderers: the skinned body and the face, a plain mesh on the
+`Head` bone. When the skin is applied the Animator gets the pack's avatar
+(`DEC/PlayerSkinManager.cs:424`) and controller.
+
+### Asset list (paths under `EXP/Assets/`)
+
+| What | Path | GUID | Notes |
+|---|---|---|---|
+| Prefab | `Resources/PolyPlayer.prefab` | `c59e8e91…` | Spawned by `PhotonNetwork.Instantiate("PolyPlayer")` (`docs/map/player.md` §6.2); root scale 0.95. `GameObject/PolyPlayer.prefab` is another bundle's copy with other asset references, used by `InfluencerPreviewPopup` |
+| Skinned body | `Mesh/SM_Chr_Quick_01.asset` | `82c66894…` | 3991 vertices, 3242 triangles, 65 bones, 4 weights per vertex, bind poses; `m_IsReadable: 0` |
+| Face | `Mesh/SM_Chr_QuickFace_01.asset` | `c1f6d5c0…` | 68 vertices, 88 triangles, static, child of `Head` at scale 2.54 |
+| Avatar | `Avatar/QuickAvatar.asset` | `1345097a…` | Humanoid. Its bone paths start at `Root/`, so they are relative to the `QUICK` object. The prefab's `Avatar/CharactersAvatar_2.asset` is replaced at start |
+| Materials | `Material/Quick.mat`, `Material/Quick face.mat` | `c1dc7cfa…`, `66954884…` | Toon shaders. The face is alpha blended (render queue 3000) |
+| Textures | `Texture2D/Quick_Albedo.png`, `Quick_Specular.png`, `Quick_Face_Albedo.png` | | `_BaseMap` and `_SpecularColor2` of the body, `_BaseMap` of the face |
+| Controller | `AnimatorController/PlayerAnimator.controller` | `f61835f4…` | On the prefab's Animator |
+| Override | `AnimatorOverrideController/QuickAnimator.overrideController` | `dee398ef…` | The `QUICK` pack's controller; overrides no clip. `QuickMenu.overrideController` is menu only |
+| Clips | `AnimationClip/*.anim` ×104 | | Every motion `PlayerAnimator` references (§3) |
+
+### Skeleton and attach points
+
+The skeleton is `QUICK/Root/Hips/…`: 104 transforms from `Root` down, 65 of them skin bones.
+Positions and rotations below are local, in Unity space.
+
+| Anchor | Path under `QUICK/Root/Hips/Spine_01/Spine_02/Spine_03/` | Local position; rotation (x, y, z, w) | Used by |
+|---|---|---|---|
+| Weapon hand | `Clavicle_R/Shoulder_R/Elbow_R/Hand_R/defaultHandler` | (0.035, 0.043, -0.019); (-0.4735, 0.4720, -0.4911, 0.5585) | Every weapon, parented with an identity local transform (`DEC/WeaponModel.cs:206`) |
+| Off hand | `Clavicle_L/Shoulder_L/Elbow_L/Hand_L/LHandHolder` | (-0.065, -0.065, 0.041); (-0.6255, 0.6099, 0.2535, -0.4154) | The pickaxe changes hands between swings (`DEC/MeleeWeaponModel.cs:48-49`) |
+| Back | `Spine_03` itself (`SkinPack.BackPos`) | | Jetpack (`DEC/PlayerJetpack.cs:78-80`) |
+| Head collider | `Neck/Head/HeadCollider` | | Headshots |
+
+Weapon models are separate assets ([assets.md](assets.md)).
+
+## 2. Animator graph
+
+`PlayerAnimator.controller`: 6 layers, 12 state machines, 81 states, 12 blend trees, 140
+transitions, 47 parameters, 104 clips.
+
+| # | Layer | Blending, weight | What it does |
+|---|---|---|---|
+| 0 | Base Layer | base (always 1) | Locomotion, airborne, downed |
+| 1 | UpperBody | override, 1 | Weapon idle, aim and reload poses; drinking |
+| 2 | Abilities | override, 1 | Champion abilities |
+| 3 | Shot | additive, 1 | Shot kick per `WeaponId` |
+| 4 | PickaxeLayer | override, 1 | Pickaxe swings |
+| 5 | FullBodyOverride | override, 1 | Emotes and the revive pose |
+
+* **Layer masks are missing (inferred).** Every layer has `m_Mask: {fileID: 0}` and the export has
+  no AvatarMask asset at all, yet every clip is a full-body humanoid clip. Unmasked, the weapon
+  poses of `UpperBody` would freeze the legs, so AssetRipper has most likely dropped the original
+  masks. Task 06b has to recreate them.
+* **Clips play in place.** The Animator applies root motion, but `OnAnimatorMove` only takes
+  `animator.rootRotation` (`DEC/Invector/CharacterController/vThirdPersonAnimator.cs:114-129`;
+  `useRootMotion = 0`).
+* **Jumps are started from code,** not by a transition:
+  `CrossFadeInFixedTime("Jump", 0.1)` below 1 m/s, else `("JumpMove", 0.2)`
+  (`DEC/Invector/CharacterController/vThirdPersonController.cs:194-204`).
+* **Emotes are started from code:** `animator.Play(MainAnimationName, 5, 0)`
+  (`DEC/Justplay/Utils/EmoteUtils.cs:14`; layer from `Resources/EmotesData.asset`).
+* **State behaviour:** both pickaxe swing states carry `MeleeSwingBehaviour`, which tells
+  `WeaponsController` when a swing starts, passes 0.3 of its length and ends
+  (`DEC/MeleeSwingBehaviour.cs:17-62`).
+* **State tags:** `Crawling` is read by `DEC/PlayerRevive.cs:182`; no reader found for
+  `HeadTrack` and `CustomAction`.
+* **On top of the clips,** `DEC/PlayerIK.cs` `LateUpdate` turns the right upper arm and hand toward
+  the aim point, pulls the left hand to the weapon's grip with IK and adds a per-state weapon
+  rotation, steered by each weapon's `AnimationSettings` flags. Task 06b's job, not the bake's.
+
+### Parameters and what drives them
+
+Locomotion, pushed every frame by `vThirdPersonAnimator.UpdateAnimator` (lines below without a file
+name are in `DEC/Invector/CharacterController/vThirdPersonAnimator.cs`; `Motor.cs` and
+`Controller.cs` are its neighbours). Remote players run the same method on networked values
+(`DEC/PlayerController.cs:885-893`; `docs/map/player.md` §2, §9).
+
+| Parameter | Type (default) | Driven by |
+|---|---|---|
+| `InputVertical` | float | `:93`, motor `speed`, damp time 0.1 s. `speed` = forward input; +0.5 above 0.5 while sprinting, which is always on, so running forward is 1.5 (`Motor.cs:468-477`, `vThirdPersonInput.cs:124-127`); × channel and general multipliers (`Motor.cs:494-495`), ×1.5 gliding, ×1.2 diving (`:496-505`) |
+| `InputHorizontal` | float | `:86-89`, only when strafing, damp time 0.1 s; motor `direction` = sideways input, same multipliers |
+| `InputMagnitude` | float | `:90-92`, length of (`direction`, `speed`) clamped to 1.5 when sprinting, else 1; no damping |
+| `IsStrafing` | bool | `:71`; the prefab's strafe-only locomotion keeps it true (`Motor.cs:329-331`) |
+| `IsGrounded` | bool (1) | `:72`; ground check, `Motor.cs:746-760` |
+| `IsCrouching` | bool | `:73`; toggled on the ground (`Controller.cs:105-117`) |
+| `GroundDistance` | float | `:74`; sphere cast down, rounded to 1 cm (`Motor.cs:791-805`) |
+| `VerticalVelocity` | float | `:82-84`, airborne only (`Motor.cs:755`). The controller never reads it |
+| `IsDiving`, `IsGliding` | bool | `:77-78`, controllers with the dive parameters only (`:168-176`); `Motor.cs:767-789`. Diving only happens in drop volumes (`docs/map/player.md` §3.3) |
+| `DivingStrength` | float | `:79`; follows the camera pitch (`Motor.cs:655`) |
+| `IsCrawling` | bool | `:80`; set when downed (`Controller.cs:119-123`) |
+| `RunSpeedMultiplier` | float (1) | `DEC/Justplay/Gameplay/Abilities/OnTheRunBehaviour.cs:73,84` (parameter name from the On The Run UX asset). Scales the Strafing Movement state's speed |
+| `IsReviving` | bool | `DEC/PlayerRevive.cs:136-140` (RPC), which also hides the weapon |
+
+Weapons, all in `DEC/WeaponsController.cs`. Trigger names come from each weapon asset's
+`AnimationSettings`; unequipping resets all of them (`:1392-1396`).
+
+| Parameter | Type | Driven by |
+|---|---|---|
+| `MovesetId` | float | `:445-453` (`FixedUpdate`): the weapon's `PlayerMovesetID` while the aim pose is on, else 0; damp time 0.1 s |
+| `WeaponId` | float | `:1341` on equip, `ShootAnimationType`: 0 melee, 1 rifle, 2 shotgun; the Shot layer also has 3 (RPG) and 4 (kunai) **(inferred)** |
+| `IdlePickaxe`, `IdlePistol`, `IdleRifle`, `IdleShotgun`, `IdleRPG`, `IdleKunai` | trigger | `:1340` on equip; `:425-436` when the aim pose ends, 1 s after the last shot or aim (`:34`); `:1203` after a channelled item |
+| `AimingPistol`, `AimingRifle`, `AimingShotgun`, `AimingRPG` | trigger | `:2104` aim button (RPC); `:1247-1253` when firing from the hip |
+| `ReloadPistol`, `ReloadRifle`, `ReloadShotgun`, `ReloadRPG` | trigger | `:2287-2288` |
+| `Shoot` | trigger | `:1245-1246`, every shot (`ShootAnimationTrigger`) |
+| `PickaxeHitTrigger` | trigger | Same lines: it is the pickaxes' `ShootAnimationTrigger` |
+| `Drinking` | trigger | Potions' `ChannelAnimationTrigger`: `:1083` → `TriggerChannelAnimation` `:2262-2276` |
+| `Unarmed` | trigger | `:1329` all weapons removed; `:1414` 0.1 s after unequipping with nothing else |
+| `IsPickaxeHit` | bool | No setter found |
+
+Emotes and champion abilities (`DEC/` paths; abilities are not in classic Practice):
+
+| Parameter | Type | Driven by |
+|---|---|---|
+| `StopEmote` | trigger | `EmoteManager.cs:246`, after `StopEmote()`: moving (`Invector/CharacterController/vThirdPersonInput.cs:116`) or using a weapon (`WeaponsController.cs:1076`). Name from `EmotesData.asset`. `EmoteManager.cs:173` also sets a `LoopEmote` bool this controller does not have |
+| `PowerUp` | bool | `Justplay/Gameplay/Abilities/PlayerAbilities.cs:243,257` while channelling |
+| `Dash`, `Slice` | bool | `Justplay/Gameplay/Abilities/DashBehaviour.cs:73` sets the name in its UX asset; the only such asset in the export leaves it empty, and no other setter was found **(inferred unused)** |
+| `DragonsGrasp`, `FireOrb`, `Charge`, `Combust`, `Visor`, `BarrierAppear` | trigger | `Justplay/Gameplay/Abilities/`: `DragonsGraspBehaviour.cs:102`, `ElectroOrbAbility.cs:76`, `RoyalDecreeBehaviour.cs:46`, `CombustBehaviour.cs:84`, `LockOnVisorUltimate.cs:27`, `BarrierShockwaveBehaviour.cs:108` |
+| `AquaCannon` | bool | `Justplay/Gameplay/Abilities/AquaCannonBehaviour.cs:136,190` |
+| `ThrowBall` | trigger | `Justplay/Gameplay/LOLBall/LOLBallHandBall.cs:37` |
+
+### The Practice weapons
+
+From `EXP/Assets/MonoBehaviour/<weapon>.asset` `AnimationSettings`.
+
+| Weapon | `PlayerMovesetID` | `ShootAnimationType` | Idle / aim / reload triggers | Shoot trigger | Arm IK |
+|---|---:|---:|---|---|---|
+| Pickaxe | 0 | 0 | `IdlePickaxe` / – / – | `PickaxeHitTrigger` | no |
+| Shotgun | 1 | 2 | `IdleShotgun` / `AimingShotgun` / `ReloadShotgun` | `Shoot` | yes |
+| Assault rifle (and SCAR) | 1 | 1 | `IdleRifle` / `AimingRifle` / `ReloadRifle` | `Shoot` | yes |
+| Sniper | 1 | 1 | `IdleShotgun` / `AimingShotgun` / `ReloadShotgun` | `Shoot` | yes |
+| 9mm (loadout kit) | 1 | 2 | `IdlePistol` / `AimingPistol` / `ReloadPistol` | `Shoot` | yes |
+
+### Layers, states and transitions
+
+Notation: `→ State if conditions [exit time, duration]`; `exit` is in normalised clip time,
+`s` is a fixed duration. `×2` is a blend-tree child's speed, `×-1` plays it backwards.
+
+#### Layer 0: Base Layer (override, IK pass)
+
+```
+default state: Free Movement
+Any state → Falling if !IsGrounded & GroundDistance > -0.2 & !IsDiving & !IsCrawling [0.1 s, not to self]
+Any state → Diving if !IsGrounded & GroundDistance > -0.2 & IsDiving & !IsGliding [0.5 s, not to self]
+Any state → Gliding if !IsGrounded & GroundDistance > -0.2 & !IsDiving & IsGliding [0.1 s]
+On exit of Airborne → Locomotion (machine)
+On exit of Locomotion → Airborne (machine)
+[Airborne]  default: LandLow
+  On exit of Landing → Exit
+  [Landing]  default: LandLow
+    LandLow (default, foot IK): Landed
+        → Exit [exit 0.2, 0.25 s]
+  [Jump]  default: JumpMove
+    JumpMove (default): JumpMove
+        → Falling [exit 0.6, 0.1 s]
+    Jump: Jump
+        → Falling [exit 0.6, 0.15 s]
+  [Falling]  default: Falling
+    Falling (default, tag CustomAction): Falling_0
+        → LandLow if IsGrounded [0.1 s]
+    Diving (tag CustomAction): 1D(DivingStrength)
+        0: Falling
+        1: DiveFast
+        → LandLow if IsGrounded [0.1 s]
+        → DiveToGlide if IsGliding [0.025 normalized]
+    Gliding (tag CustomAction): Gliding
+        → LandLow if IsGrounded [0.1 s]
+    DiveToGlide: DiveToGlide
+        → Gliding [exit 0.8, 0.2 normalized]
+[Locomotion]  default: Free Movement
+  Entry → Strafing Movement if IsStrafing & !IsCrouching
+  On exit of Crawling → Strafing Movement
+  Free Movement (default, tag HeadTrack, foot IK): 1D(InputVertical)
+      0: IdleUnarmed
+      0.5: WalkForward
+      1: RunningUnarmed
+      1.5: SprintUnarmed
+      → Strafing Movement if IsStrafing [0.25 s]
+  Strafing Movement (tag HeadTrack, speed × RunSpeedMultiplier, foot IK): 1D(MovesetId)
+      0: 2D freeform(InputHorizontal, InputVertical)
+        (0, 0): IdleUnarmed
+        (0, 1): SprintUnarmed
+        (-0.707, 0.707): NW2
+        (0.707, 0.707): NE
+        (1, 0): E
+        (-1, 0): W
+        (0, -1): S
+        (0.707, -0.707): SE
+        (-0.707, -0.707): SW
+      1: 1D(InputMagnitude)
+        0: AimedIdle
+        0.5: 2D freeform(InputHorizontal, InputVertical)
+          (0, 0.5): AimedWalk
+          (0, -0.5): AimedWalkBack
+          (-0.5, 0): AimedWalkLeft
+          (0.5, 0): AimedWalkRight
+        1: 2D freeform(InputHorizontal, InputVertical)
+          (0, 1): AimedRunForward_Back
+          (0, -1): AimedRunForward_Back ×-1
+          (-1, 0): AimedRunRight_Left ×-1
+          (1, 0): AimedRunRight_Left
+      → Free Movement if !IsStrafing [0.25 s]
+      → Strafing Crouch if IsCrouching [0.25 s]
+      → Falling if IsCrawling [0.25 s]
+  Strafing Crouch (tag HeadTrack, foot IK): 1D(MovesetId)
+      0: 2D freeform(InputHorizontal, InputVertical)
+        (0, 0): Crouch_Idle
+        (0, 0.5): Crouch_Walk ×2
+        (0, -0.5): Crouch_WalkBack ×2
+        (0.5, -0.5): Crouch_WalkBackRight ×2
+        (-0.5, 0): Crouch_WalkRight ×2
+        (-0.5, 0.5): Crouch_WalkLeftForward ×2
+        (0.5, 0): Crouch_WalkLeft ×2 mirrored offset 0.5
+        (0.5, 0.5): Crouch_WalkLeftForward ×2 mirrored offset 0.5
+        (-0.5, -0.5): Crouch_WalkBackRight ×2 mirrored offset 0.5
+      1: 2D freeform(InputHorizontal, InputVertical)
+        (0, 0): AimedCrouchIdle
+        (0, 0.5): AimedCrouchWalk
+        (0, -0.5): AimedCrouchWalkBack
+        (-0.5, 0): AimedCrouchWalkLeft
+        (0.5, 0): AimedCrouchWalkRight
+      → Crawling if IsCrawling [0.25 s]
+      → Strafing Movement if !IsCrouching [0.25 s]
+  [Crawling]  default: Crawling
+    Crawling (default, tag Crawling, foot IK): 2D freeform(InputHorizontal, InputVertical)
+        (0, 0): crawling_idle
+        (0, 1): Crawling
+        (0, -1): Crawling_Backwards ×-1
+        (-1, 0): crawling_left
+        (1, 0): crawling_right
+        (-0.707, 0.707): Crawling_FL
+        (0.707, 0.707): Crawling _FB
+        (0.707, -0.707): Crawling_FL ×-1
+        (-0.707, -0.707): Crawling _FB ×-1
+        → Standing if !IsCrawling [0.25 s]
+    Falling (tag Crawling, speed 1.2): KO
+        → Crawling [exit 0.61, 0.25 s]
+    Standing (tag Crawling, speed 1.25, foot IK): Standing Up
+        → Exit [exit 0.69, 0.2 s]
+```
+
+#### Layer 1: UpperBody (override)
+
+```
+default state: New State
+Any state → IdleRifle if IdleRifle [0.25 s, interruptible]
+Any state → IdleShotgun if IdleShotgun [0.25 s, interruptible]
+Any state → IdlePistol if IdlePistol [0.25 s, interruptible]
+Any state → IdleRPG if IdleRPG [0.25 s]
+Any state → IdleKunai if IdleKunai [0.25 s]
+Any state → AimingRifle if AimingRifle [0.25 s]
+Any state → AimingShotgun if AimingShotgun [0.25 s]
+Any state → AimingPistol if AimingPistol [0.25 s]
+Any state → AimingRPG if AimingRPG [0.25 s]
+Any state → ReloadShotgun if ReloadShotgun [0.25 s]
+Any state → ReloadRifle if ReloadRifle [0.25 s]
+Any state → ReloadPistol if ReloadPistol [0.25 s]
+Any state → ReloadRPG if ReloadRPG [0.25 s]
+Any state → IdlePickaxe if IdlePickaxe [0.25 s, interruptible]
+Any state → Drinking if Drinking [0.25 s, interruptible]
+Any state → New State if Unarmed [0.25 s, interruptible]
+New State (default): —
+IdleShotgun: Idle@Shotgun
+AimingRifle: Aiming@Rifle
+AimingShotgun: Aiming@Shotgun
+IdleRifle: Idle@Rifle
+ReloadRifle: Reload_Rifle
+ReloadShotgun: Reload_Rifle
+IdlePickaxe: idle_0
+IdlePistol: pistol_idle_animation
+AimingPistol: Aiming@Pistol
+ReloadPistol: Reload_Pistol
+    → IdlePistol [exit 0.903, 0.25 s]
+Drinking: mixamo.com_0
+IdleRPG: RocketLauncher@Idle
+AimingRPG: RocketLauncher@Aiming
+ReloadRPG: RocketLauncher@Reload
+    → IdleRPG [exit 0.936, 0.25 s]
+IdleKunai: Crouch_Idle
+```
+
+#### Layer 2: Abilities (override)
+
+```
+default state: New State
+Any state → PowerUp if PowerUp [0.1 s, not to self]
+Any state → Slice if Slice [0.05 s, not to self]
+Any state → Dash if Dash [0.2 s]
+Any state → DragonsGrasp if DragonsGrasp [0.25 s]
+Any state → FireOrb if FireOrb [0.1 s]
+Any state → Charge if Charge [0.25 s]
+Any state → Combust if Combust [0.25 s]
+Any state → Visor if Visor [0.35 s, not to self]
+Any state → BarrierAppear if BarrierAppear [0.1 s]
+Any state → ThrowBall if ThrowBall [0.1 s]
+Any state → AquaCannon if AquaCannon [0.25 s, not to self]
+New State (default): —
+PowerUp (speed 2): PowerUp
+    → Exit if !PowerUp [0.25 s]
+Slice: Slice
+    → Exit if !Slice [exit 0, 0.25 s]
+Dash: Slice
+    → Exit if !Dash [0.2 s]
+DragonsGrasp (speed 2): Stabbing
+    → Exit [exit 0.732, 0.25 s]
+Charge: Charge
+    → Exit [exit 0.4, 0.25 s]
+FireOrb (speed 1.5, no write defaults): FireOrb
+    → Exit [exit 0.7, 0.25 s]
+Combust: CombustAppear
+    → Exit [exit 0.786, 0.25 s]
+Visor: HeadVisor
+    → Exit [exit 0.5, 0.35 s]
+BarrierAppear: BarrierAppear
+    → Exit [exit 1.25, 0.5 s]
+ThrowBall (speed 1.5): Grenade_throw
+    → Exit [exit 0.5, 0.25 s]
+AquaCannon: FireOrb
+    → Exit if !AquaCannon [0.25 s]
+```
+
+#### Layer 3: Shot (additive)
+
+```
+default state: Default
+Any state → Default [0.25 s]
+Any state → KunaiShot1 if Shoot & WeaponId > 3 & WeaponId < 5 [0 s]
+Any state → ShotOccured if Shoot [0 s]
+Default (default): —
+ShotOccured: 1D(WeaponId)
+    1: Shot_Rifle
+    2: Shot_Shotgun
+    3: Shot_RPG
+    → Exit [exit 0.9, 0.1 s]
+KunaiShot1: Grenade_throw
+    → Exit [exit 0.9, 0.1 s]
+    → KunaiShot2 if Shoot & WeaponId > 3 & WeaponId < 5 [0 s]
+KunaiShot2: Grenade_throw
+    → Exit [exit 0.9, 0.1 s]
+    → KunaiShot1 if Shoot & WeaponId > 3 & WeaponId < 5 [exit 0.674, 0.25 s]
+```
+
+#### Layer 4: PickaxeLayer (override, IK pass)
+
+```
+default state: Default
+Any state → SwingLeft if PickaxeHitTrigger [0.019 s, not to self]
+Any state → Default [0.25 s]
+Default (default): —
+SwingLeft (MeleeSwingBehaviour): swing left
+    → Exit [exit 0.722, 0.25 s]
+    → SwingRight if PickaxeHitTrigger [0.0133 s, offset 0.0022]
+SwingRight (MeleeSwingBehaviour): swing right
+    → Exit [exit 0.722, 0.25 s]
+    → SwingLeft if PickaxeHitTrigger [0.0133 s, offset 0.0022]
+```
+
+#### Layer 5: FullBodyOverride (override): emotes and the revive pose
+
+Default state `Default` (no motion) → `Revive` if IsReviving [exit 0.75, 0.25 s]. Every other state is entered with `Animator.Play`; "Exit" returns to `Default`.
+
+| State | Clip | Leaves |
+|---|---|---|
+| Chicken Dance | Chicken Dance | Exit if StopEmote (0.25 s); Exit (exit 0.948, 0.25 s) |
+| Jump Dance | Dancing | Exit if StopEmote (0.25 s); Exit (exit 0.98, 0.25 s) |
+| Hip Hop Dance Legs | Hip Hop Dancing Legs | Exit if StopEmote (0.25 s); Exit (exit 0.959, 0.25 s) |
+| Macarena Dance | Macarena Dance | Exit if StopEmote (0.25 s); Exit (exit 0.97, 0.25 s) |
+| Sticker (speed 1.7) | Unarmed Equip Torch 01 | StickerIdle (exit 0.779, 0.25 s); Exit if StopEmote (0.25 s) |
+| StickerIdle | Standing Torch Idle 01 | Exit if StopEmote (0.1 s) |
+| Silly Dancing | Silly Dancing | Exit if StopEmote (0.25 s); Exit (exit 0.935, 0.25 s) |
+| Hip Hop Dance Wave | Hip Hop Dancing Wave | Exit if StopEmote (0.25 s); Exit (exit 0.952, 0.25 s) |
+| Creepy Waving | Creepy Waving | Exit (exit 0.808, 0.25 s); Exit if StopEmote (0.25 s) |
+| Angry Chick | Angry | Exit if StopEmote (0.25 s); Exit (exit 0.987, 0.25 s) |
+| Flair | Flair | Flair2 (exit 0.85, 0.262 s); Exit if StopEmote (0.25 s) |
+| Flair2 | Flair 2 | Exit if StopEmote (0.25 s); Exit (exit 0.899, 0.25 s) |
+| Victory | Victory | Exit (exit 0.971, 0.25 s); Exit if StopEmote (0.25 s) |
+| Salute | Salute | Exit (exit 0.912, 0.25 s); Exit if StopEmote (0.25 s) |
+| Clapping | Clapping | Exit (exit 0.786, 0.25 s); Exit if StopEmote (0.25 s) |
+| Pointing Forward | Pointing Forward | Exit (exit 0.947, 0.25 s); Exit if StopEmote (0.25 s) |
+| Defeated | Defeated | Exit (exit 0.936, 0.25 s); Exit if StopEmote (0.25 s) |
+| Hip Hop Dancing | Hip Hop Dancing | Exit if StopEmote (0.25 s); Exit (exit 0.939, 0.25 s) |
+| Robot Hip Hop Dance | Robot Hip Hop Dance | Exit if StopEmote (0.25 s); Exit (exit 0.975, 0.25 s) |
+| Victory Idle | Victory Idle | Exit if StopEmote (0.25 s); Exit (exit 0.792, 0.25 s) |
+| Victory 2 | Victory | Exit if StopEmote (0.25 s); Exit (exit 0.951, 0.25 s) |
+| Kicking | Kicking | Exit (exit 0.951, 0.25 s); Exit if StopEmote (0.25 s) |
+| Flying Kick | Flying Kick | Exit if StopEmote (0.25 s); Exit (exit 0.833, 0.25 s) |
+| Shooting Arrow | Shooting Arrow | Exit if StopEmote (0.25 s); Exit (exit 0.95, 0.25 s) |
+| Twist Dance | Twist Dance | Exit if StopEmote (0.25 s); Exit (exit 0.973, 0.25 s) |
+| Breakdance Freeze Var 3 | Breakdance Freeze Var 3 | Exit if StopEmote (0.25 s); Exit (exit 0.959, 0.25 s) |
+| Win Victory | Win Victory | Exit if StopEmote (0.25 s); Exit (exit 0.944, 0.25 s) |
+| Revive | Revive | Default if !IsReviving (exit 0.956, 0.25 s) |
+| Victory 2 0 | Victory | — |
+| Soccer Head | Soccer Head | Exit if StopEmote (0.25 s); Exit (exit 0.894, 0.25 s) |
+| Squat | Squat | Exit if StopEmote (0.25 s); Exit (exit 0.89, 0.25 s) |
+| Taunt | Taunt | Exit if StopEmote (0.25 s); Exit (exit 0.847, 0.25 s) |
+
+## 3. Clips
+
+All 104 are used by the graph above: 240 s in total, 50 loop. They are Unity humanoid muscle curves,
+and their per-clip import settings ("Bake Into Pose" and the like) are applied by the editor during
+the bake. `Falling_0`, `JumpMove` and `SprintUnarmed` also carry transform curves on paths this
+rig does not have (AssetRipper could not resolve them: `path_0x…`); those bind to nothing. File
+names are the asset names; where the `m_Name` inside differs it is noted.
+
+| Clip (file name) | s | Hz | loops |
+|---|---:|---:|---|
+| AimedCrouchIdle | 1.30 | 30 | yes |
+| AimedCrouchWalk | 1.30 | 30 | yes |
+| AimedCrouchWalkBack | 1.27 | 30 | yes |
+| AimedCrouchWalkLeft | 1.27 | 30 | yes |
+| AimedCrouchWalkRight | 1.27 | 30 | yes |
+| AimedIdle | 1.33 | 30 | yes |
+| AimedRunForward_Back (`m_Name` AimedRunForward/Back) | 0.83 | 30 | yes |
+| AimedRunRight_Left (`m_Name` AimedRunRight/Left) | 0.83 | 30 | yes |
+| AimedWalk | 1.07 | 30 | yes |
+| AimedWalkBack | 1.07 | 30 | yes |
+| AimedWalkLeft | 1.07 | 30 | yes |
+| AimedWalkRight | 1.07 | 30 | yes |
+| Aiming@Pistol | 0.03 | 30 | yes |
+| Aiming@Rifle | 0.03 | 30 | yes |
+| Aiming@Shotgun | 0.03 | 30 | yes |
+| Angry | 19.17 | 30 |  |
+| BarrierAppear | 0.30 | 30 |  |
+| Breakdance Freeze Var 3 | 6.17 | 30 |  |
+| Charge | 1.93 | 30 |  |
+| Chicken Dance | 4.77 | 30 |  |
+| Clapping | 1.17 | 30 |  |
+| CombustAppear | 1.17 | 30 |  |
+| Crawling | 1.17 | 30 | yes |
+| Crawling _FB | 1.17 | 30 | yes |
+| Crawling_Backwards | 1.20 | 30 | yes |
+| Crawling_FL | 1.17 | 30 | yes |
+| crawling_idle | 4.00 | 30 | yes |
+| crawling_left | 0.67 | 30 | yes |
+| crawling_right | 0.67 | 30 | yes |
+| Creepy Waving | 1.30 | 30 |  |
+| Crouch_Idle | 2.00 | 30 | yes |
+| Crouch_Walk | 1.93 | 30 | yes |
+| Crouch_WalkBack | 1.70 | 30 | yes |
+| Crouch_WalkBackRight | 1.70 | 30 | yes |
+| Crouch_WalkLeft | 1.70 | 30 | yes |
+| Crouch_WalkLeftForward | 1.70 | 30 | yes |
+| Crouch_WalkRight | 1.70 | 30 | yes |
+| Dancing | 12.37 | 30 |  |
+| Defeated | 3.93 | 30 |  |
+| DiveFast | 2.63 | 30 | yes |
+| DiveToGlide | 0.83 | 30 |  |
+| E | 0.67 | 30 | yes |
+| Falling | 4.50 | 30 | yes |
+| Falling_0 (`m_Name` Falling) | 0.59 | 30 |  |
+| FireOrb | 1.13 | 30 |  |
+| Flair | 1.67 | 30 |  |
+| Flair 2 | 2.47 | 30 |  |
+| Flying Kick | 1.50 | 30 |  |
+| Gliding | 8.27 | 30 |  |
+| Grenade_throw | 0.93 | 30 |  |
+| HeadVisor | 0.03 | 30 |  |
+| Hip Hop Dancing | 4.10 | 30 |  |
+| Hip Hop Dancing Legs | 6.10 | 30 |  |
+| Hip Hop Dancing Wave | 5.20 | 30 |  |
+| Idle@Rifle | 0.03 | 30 | yes |
+| Idle@Shotgun | 0.03 | 30 | yes |
+| idle_0 (`m_Name` idle) | 1.97 | 60 | yes |
+| IdleUnarmed | 1.60 | 30 | yes |
+| Jump | 0.58 | 24 |  |
+| JumpMove | 0.55 | 30 |  |
+| Kicking | 1.93 | 30 |  |
+| KO | 1.20 | 30 |  |
+| Landed | 0.03 | 30 | yes |
+| Macarena Dance | 8.23 | 30 |  |
+| mixamo.com_0 (`m_Name` mixamo.com) | 4.00 | 30 |  |
+| NE | 0.67 | 30 | yes |
+| NW2 | 0.67 | 30 | yes |
+| pistol_idle_animation | 0.03 | 30 | yes |
+| Pointing Forward | 4.70 | 30 |  |
+| PowerUp | 0.83 | 30 |  |
+| Reload_Pistol | 2.57 | 30 |  |
+| Reload_Rifle | 2.80 | 30 |  |
+| Revive | 5.67 | 30 |  |
+| Robot Hip Hop Dance | 9.83 | 30 |  |
+| RocketLauncher@Aiming | 0.07 | 30 | yes |
+| RocketLauncher@Idle | 0.13 | 30 | yes |
+| RocketLauncher@Reload | 3.93 | 30 |  |
+| RunningUnarmed | 0.71 | 24 | yes |
+| S | 0.67 | 30 | yes |
+| Salute | 2.83 | 30 |  |
+| SE | 0.67 | 30 | yes |
+| Shooting Arrow | 5.00 | 30 |  |
+| Shot_Rifle | 0.13 | 30 |  |
+| Shot_RPG | 0.60 | 30 |  |
+| Shot_Shotgun | 0.60 | 30 |  |
+| Silly Dancing | 3.83 | 30 |  |
+| Slice | 0.03 | 30 |  |
+| Soccer Head | 2.37 | 30 |  |
+| SprintUnarmed | 1.08 | 24 | yes |
+| Squat | 2.27 | 30 |  |
+| Stabbing | 2.13 | 30 |  |
+| Standing Torch Idle 01 | 6.33 | 30 | yes |
+| Standing Up | 1.97 | 30 |  |
+| SW | 0.67 | 30 | yes |
+| swing left | 0.88 | 60 |  |
+| swing right | 0.90 | 60 |  |
+| Taunt | 1.63 | 30 |  |
+| Twist Dance | 9.43 | 30 |  |
+| Unarmed Equip Torch 01 | 1.13 | 30 |  |
+| Victory | 5.07 | 30 |  |
+| Victory Idle | 1.67 | 30 |  |
+| W | 0.67 | 30 | yes |
+| WalkForward | 1.00 | 30 | yes |
+| Win Victory | 4.50 | 30 |  |
