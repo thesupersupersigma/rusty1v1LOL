@@ -43,10 +43,10 @@ fn grip(cfg: &Config, a: &Avatar) -> Vec3 {
 
 /// Tip of the held weapon, for muzzle flashes and tracers.
 pub fn muzzle(sim: &Sim, id: EntityId, alpha: f32, yaw: f32, pitch: f32) -> Vec3 {
-    let a = &sim.world.avatars[id as usize];
+    let a = &sim.world().avatars[id as usize];
     let turn = Quat::from_rotation_y(yaw);
     sim.feet(id, alpha)
-        + turn * grip(&sim.world.cfg, a)
+        + turn * grip(&sim.world().cfg, a)
         + turn * Quat::from_rotation_x(pitch) * Vec3::new(0.0, 0.08, -0.7)
 }
 
@@ -69,10 +69,14 @@ pub struct Avatars {
     pub views: Vec<AvatarView>,
     /// Standing and crouched capsules, with their centre height above the feet.
     capsules: [(Handle<Mesh>, f32); 2],
+    head: Handle<Mesh>,
+    visor: (Handle<Mesh>, Handle<StandardMaterial>),
     placeholder_weapon: (Handle<Mesh>, Handle<StandardMaterial>),
 }
 
 const PLAYER_COLOR: Color = Color::srgb(0.16, 0.38, 0.85);
+/// The other players online.
+const OTHER_PLAYER_COLOR: Color = Color::srgb(0.95, 0.78, 0.12);
 const DUMMY_COLORS: [Color; 5] = [
     Color::srgb(0.85, 0.2, 0.18),
     Color::srgb(0.92, 0.52, 0.12),
@@ -97,7 +101,7 @@ fn setup(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    let cfg = &sim.world.cfg;
+    let cfg = &sim.world().cfg;
     commands.spawn((
         MainCamera,
         Camera3d::default(),
@@ -170,70 +174,73 @@ fn setup(
         meshes.add(Cuboid::new(0.22, 0.07, 0.08)),
         materials.add(matte(Color::srgb(0.05, 0.05, 0.08))),
     );
-    let mut dummies = 0;
-    let views = sim
-        .world
-        .avatars
-        .iter()
-        .map(|a| {
-            let color = if a.kind == AvatarKind::Human {
-                PLAYER_COLOR
-            } else {
-                dummies += 1;
-                DUMMY_COLORS[(dummies - 1) % DUMMY_COLORS.len()]
-            };
-            let material = materials.add(matte(color));
-            let root = commands
-                .spawn((Transform::from_translation(a.pos), Visibility::default()))
-                .id();
-            let body = commands
-                .spawn((
-                    Mesh3d(capsules[0].0.clone()),
-                    MeshMaterial3d(material.clone()),
-                    Transform::from_xyz(0.0, capsules[0].1, 0.0),
-                    ChildOf(root),
-                ))
-                .id();
-            // The head hit sphere is drawn so that headshots can be aimed.
-            let head = commands
-                .spawn((
-                    Mesh3d(head.clone()),
-                    MeshMaterial3d(material.clone()),
-                    Transform::default(),
-                    ChildOf(root),
-                ))
-                .id();
-            commands.spawn((
-                Mesh3d(visor.0.clone()),
-                MeshMaterial3d(visor.1.clone()),
-                Transform::from_xyz(0.0, 0.02, -0.13),
-                ChildOf(head),
-            ));
-            let holder = commands
-                .spawn((Transform::default(), Visibility::default(), ChildOf(root)))
-                .id();
-            AvatarView {
-                root,
-                body,
-                head,
-                holder,
-                material,
-                color,
-                flash: 0.0,
-                crouched: false,
-                weapon: None,
-            }
-        })
-        .collect();
     let placeholder_weapon = (
         meshes.add(Cuboid::new(0.08, 0.14, 0.8)),
         materials.add(matte(Color::srgb(0.2, 0.2, 0.22))),
     );
     commands.insert_resource(Avatars {
-        views,
+        views: Vec::new(),
         capsules,
+        head,
+        visor,
         placeholder_weapon,
     });
+}
+
+/// A capsule with a head and a weapon holder for avatar `a` (players join during a match).
+fn spawn_view(
+    commands: &mut Commands,
+    materials: &mut Assets<StandardMaterial>,
+    state: &Avatars,
+    a: &Avatar,
+    me: EntityId,
+) -> AvatarView {
+    let color = match a.kind {
+        AvatarKind::Human if a.id == me => PLAYER_COLOR,
+        AvatarKind::Human => OTHER_PLAYER_COLOR,
+        AvatarKind::Dummy { .. } => DUMMY_COLORS[a.id as usize % DUMMY_COLORS.len()],
+    };
+    let material = materials.add(matte(color));
+    let root = commands
+        .spawn((Transform::from_translation(a.pos), Visibility::default()))
+        .id();
+    let body = commands
+        .spawn((
+            Mesh3d(state.capsules[0].0.clone()),
+            MeshMaterial3d(material.clone()),
+            Transform::from_xyz(0.0, state.capsules[0].1, 0.0),
+            ChildOf(root),
+        ))
+        .id();
+    // The head hit sphere is drawn so that headshots can be aimed.
+    let head = commands
+        .spawn((
+            Mesh3d(state.head.clone()),
+            MeshMaterial3d(material.clone()),
+            Transform::default(),
+            ChildOf(root),
+        ))
+        .id();
+    commands.spawn((
+        Mesh3d(state.visor.0.clone()),
+        MeshMaterial3d(state.visor.1.clone()),
+        Transform::from_xyz(0.0, 0.02, -0.13),
+        ChildOf(head),
+    ));
+    let holder = commands
+        .spawn((Transform::default(), Visibility::default(), ChildOf(root)))
+        .id();
+    AvatarView {
+        root,
+        body,
+        head,
+        holder,
+        material,
+        color,
+        flash: 0.0,
+        crouched: false,
+        weapon: None,
+    }
 }
 
 /// Frame bookkeeping before anything is drawn.
@@ -251,7 +258,7 @@ fn begin_frame(
     };
     // A script owns the look; show the camera what it shows the sim.
     if sim.scripted() {
-        if let Some(a) = sim.world.avatar(sim.me) {
+        if let Some(a) = sim.world().avatar(sim.me) {
             *look = Look {
                 yaw: a.yaw,
                 pitch: a.pitch,
@@ -275,13 +282,18 @@ fn avatars(
     mut meshes: Query<&mut Mesh3d>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    let cfg = &sim.world.cfg;
+    let cfg = &sim.world().cfg;
+    for a in sim.world().avatars.iter().skip(state.views.len()) {
+        let view = spawn_view(&mut commands, &mut materials, &state, a, sim.me);
+        state.views.push(view);
+    }
     let Avatars {
         views,
         capsules,
         placeholder_weapon,
+        ..
     } = &mut *state;
-    for (a, view) in sim.world.avatars.iter().zip(views.iter_mut()) {
+    for (a, view) in sim.world().avatars.iter().zip(views.iter_mut()) {
         let mine = a.id == sim.me;
         let (yaw, pitch) = if mine {
             (look.yaw, look.pitch)
@@ -381,16 +393,16 @@ fn camera(
     mut hidden: ResMut<Hidden>,
     camera: Single<(&mut Transform, &mut Projection), With<MainCamera>>,
 ) {
-    let Some(a) = sim.world.avatar(sim.me) else {
+    let Some(a) = sim.world().avatar(sim.me) else {
         return;
     };
-    let target = a.eye(&sim.world.cfg).y - a.pos.y;
+    let target = a.eye(&sim.world().cfg).y - a.pos.y;
     let h = height.get_or_insert(target);
     *h += (target - *h) * (CROUCH_LERP_RATE * time.delta_secs()).min(1.0);
     let feet = sim.feet(sim.me, alpha.0);
     let pivot = feet + Vec3::Y * *h;
     let view = sim.camera(pivot, look.yaw, look.pitch, alpha.0);
-    let head = feet + (a.hitboxes(&sim.world.cfg).0 .0 - a.pos);
+    let head = feet + (a.hitboxes(&sim.world().cfg).0 .0 - a.pos);
     // The sniper scope fades the player too (`UpdateScopeState`).
     hidden.0 = head.distance(view.position) < BODY_HIDE_DISTANCE || sim.scoped();
     let (mut transform, mut projection) = camera.into_inner();
@@ -441,17 +453,14 @@ mod tests {
 
     #[test]
     fn frame_camera_is_the_sims() {
-        let mut sim = Sim::new(
-            rusty1v1_sim::World::new(&crate::sim::tests::data(), "Practice", 1).unwrap(),
-            None,
-        );
+        let mut sim = crate::sim::tests::offline(1, None);
         for _ in 0..40 {
             sim.step(default()); // spawn drop
         }
-        let a = sim.world.avatar(sim.me).unwrap();
-        let (yaw, pitch, pivot) = (a.yaw, a.pitch, a.eye(&sim.world.cfg));
+        let a = sim.world().avatar(sim.me).unwrap();
+        let (yaw, pitch, pivot) = (a.yaw, a.pitch, a.eye(&sim.world().cfg));
         let view = sim.camera(pivot, yaw, pitch, 1.0);
-        assert_eq!(Some(view), sim.world.camera(sim.me));
+        assert_eq!(Some(view), sim.world().camera(sim.me));
         // the Bevy rotation of the look is the sim's view axis
         let rotation = Look { yaw, pitch }.rotation();
         assert!((rotation * Vec3::NEG_Z).abs_diff_eq(view.forward, 1e-5));

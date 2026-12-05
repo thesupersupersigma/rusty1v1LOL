@@ -4691,10 +4691,14 @@ name = "rusty1v1-client"
 version = "0.5.1"
 dependencies = [
  "bevy",
+ "js-sys",
  "ron 0.10.1",
  "rusty1v1-data",
+ "rusty1v1-protocol",
  "rusty1v1-sim",
+ "send_wrapper",
  "serde",
+ "wasm-bindgen",
  "web-sys",
 ]
 

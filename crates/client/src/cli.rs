@@ -1,10 +1,12 @@
 //! Command line of the native client. The web build gets no arguments and takes the defaults.
+use rusty1v1_protocol::transport::NetSim;
 use std::path::PathBuf;
 
 pub const USAGE: &str =
     "usage: rusty1v1 [--mode <name>] [--seed <n>] [--assets <dir>] [--windowed <W>x<H>]
                 [--script <scenario.ron>] [--screenshot <file.png> --screenshot-at <tick>]...
-                [--exit-at <tick>]
+                [--exit-at <tick>] [--connect ws://<host>:<port> [--name <name>]]
+                [--netsim latency=80ms,jitter=20ms,loss=2%]
 
   --mode            mode from modes.ron (default: Practice, or the script's)
   --seed            sim seed (default: 0, or the script's)
@@ -14,7 +16,12 @@ pub const USAGE: &str =
   --script          drive the player from a simcli scenario instead of keyboard and mouse
   --screenshot      save the frame of the tick given by the following --screenshot-at; repeatable
   --exit-at         quit after this tick (once screenshots are saved)
-With --screenshot or --exit-at the sim runs in lockstep: one tick per frame.";
+  --connect         play online on a rusty1v1-server (web build: ?connect=ws://... in the URL)
+  --name            your name online (default Player; web: &name=...)
+  --netsim          offline only: delay and drop messages between the game and its in-process
+                    server, to try the online prediction locally
+With --screenshot or --exit-at the sim runs in lockstep, one tick per frame (offline only: online
+the server keeps time, and their ticks count the commands sent since joining).";
 
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Cli {
@@ -26,12 +33,20 @@ pub struct Cli {
     /// (file, tick) pairs.
     pub screenshots: Vec<(PathBuf, u64)>,
     pub exit_at: Option<u64>,
+    pub connect: Option<String>,
+    pub name: Option<String>,
+    pub netsim: Option<NetSim>,
     pub help: bool,
 }
 
 impl Cli {
     /// Automated capture: one sim tick per rendered frame, so tick numbers name exact pictures.
     pub fn lockstep(&self) -> bool {
+        self.capturing() && self.connect.is_none()
+    }
+
+    /// An unattended run that takes screenshots or quits by itself.
+    pub fn capturing(&self) -> bool {
         !self.screenshots.is_empty() || self.exit_at.is_some()
     }
 }
@@ -55,6 +70,9 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, String> {
                 | "--screenshot"
                 | "--screenshot-at"
                 | "--exit-at"
+                | "--connect"
+                | "--name"
+                | "--netsim"
         ) {
             return Err(format!("unknown argument {flag:?}"));
         }
@@ -77,6 +95,14 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, String> {
             "--script" => cli.script = Some(value.into()),
             "--screenshot" => files.push(PathBuf::from(value)),
             "--screenshot-at" => ticks.push(number()?),
+            "--connect" => {
+                if !value.starts_with("ws://") && !value.starts_with("wss://") {
+                    return Err(format!("--connect {value:?}: expected ws://host:port"));
+                }
+                cli.connect = Some(value)
+            }
+            "--name" => cli.name = Some(value),
+            "--netsim" => cli.netsim = Some(NetSim::parse(&value)?),
             _ => cli.exit_at = Some(number()?),
         }
     }
@@ -95,6 +121,9 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, String> {
                 f.display()
             ));
         }
+    }
+    if cli.connect.is_some() && cli.netsim.is_some() {
+        return Err("--netsim is for offline play; online, the network is real".into());
     }
     if cli.screenshots.iter().any(|s| s.1 == 0) || cli.exit_at == Some(0) {
         return Err("ticks start at 1".into());
@@ -131,6 +160,13 @@ mod tests {
             vec![("a.png".into(), 5), ("b.png".into(), 9)]
         );
         assert!(c.lockstep());
+        let c = p("--connect ws://100.101.174.125:9800 --name Super").unwrap();
+        assert_eq!(c.connect.as_deref(), Some("ws://100.101.174.125:9800"));
+        assert_eq!(c.name.as_deref(), Some("Super"));
+        assert!(p("--netsim latency=80ms,jitter=20ms,loss=2%")
+            .unwrap()
+            .netsim
+            .is_some());
     }
 
     #[test]
@@ -145,8 +181,34 @@ mod tests {
             "--screenshot-at 3",
             "--screenshot a.png --screenshot-at 0",
             "--screenshot a.png --screenshot-at 10 --exit-at 9",
+            "--connect localhost:9800",
+            "--netsim latency=80",
+            "--connect ws://h:1 --netsim latency=80ms",
         ] {
             assert!(p(bad).is_err(), "{bad} was accepted");
         }
     }
+}
+
+/// Web build: `?connect=ws://host:port&name=Super` in the page's URL.
+#[cfg(target_arch = "wasm32")]
+pub fn from_page(mut cli: Cli) -> Cli {
+    let search = web_sys::window()
+        .and_then(|w| w.location().search().ok())
+        .unwrap_or_default();
+    for pair in search.trim_start_matches('?').split('&') {
+        let Some((k, v)) = pair.split_once('=') else {
+            continue;
+        };
+        let v = js_sys::decode_uri_component(v)
+            .ok()
+            .and_then(|v| v.as_string())
+            .unwrap_or_else(|| v.to_owned());
+        match k {
+            "connect" => cli.connect = Some(v),
+            "name" => cli.name = Some(v),
+            _ => {}
+        }
+    }
+    cli
 }

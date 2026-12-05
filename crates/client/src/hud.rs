@@ -14,6 +14,7 @@ use crate::fx::{HitMarker, Toast};
 use crate::input::{Action, Grab, Keymap, BUILD_ORDER};
 use crate::scene::{Lockstep, SceneSet};
 use crate::sim::Sim;
+use rusty1v1_protocol::session::Status;
 
 #[derive(Component, Clone, Copy, PartialEq)]
 enum Label {
@@ -306,7 +307,7 @@ fn setup(mut commands: Commands, sim: Res<Sim>, keymap: Res<Keymap>) {
                 ));
             }
         });
-    let kit = &sim.world.cfg.kit;
+    let kit = &sim.world().cfg.kit;
     commands
         .spawn((strip(None, Some(56.0)), BottomRow(56.0)))
         .with_children(|row| {
@@ -399,13 +400,19 @@ fn content(
     grab: &Grab,
     fps: Option<f64>,
 ) -> Option<String> {
-    let a = sim.world.avatar(sim.me)?;
-    let cfg = &sim.world.cfg;
+    let a = sim.world().avatar(sim.me)?;
+    let cfg = &sim.world().cfg;
     Some(match label {
         Label::Stats => match fps {
-            Some(fps) => format!("FPS {fps:.0}   tick {}", sim.world.tick),
+            Some(fps) => format!(
+                "FPS {fps:.0}   tick {}{}",
+                sim.world().tick,
+                sim.server
+                    .as_deref()
+                    .map_or(String::new(), |s| format!("   {s}   Tab: scores"))
+            ),
             // Game time is faked in lockstep, and with it Bevy's frame rate.
-            None => format!("lockstep   tick {}", sim.world.tick),
+            None => format!("lockstep   tick {}", sim.world().tick),
         },
         Label::Health => format!("HP {} / {}", a.health, a.max_health),
         Label::Armor => format!("Armor {} / {}", a.armor, a.max_armor),
@@ -437,7 +444,7 @@ fn content(
         }
         Label::Message => {
             if let Some(e) = &editor.0 {
-                let p = sim.world.pieces.get(&e.piece)?;
+                let p = sim.world().pieces.get(&e.piece)?;
                 let def = cfg.piece(p.kind)?;
                 let shape = def
                     .edit_patterns
@@ -457,7 +464,12 @@ fn content(
             }
         }
         Label::Banner => {
-            if !a.alive {
+            if let Status::Closed(why) = sim.status() {
+                format!(
+                    "Disconnected from {}: {why}",
+                    sim.server.as_deref().unwrap_or("the game")
+                )
+            } else if !a.alive {
                 "You died. Respawning...".into()
             } else if !grab.captured && !sim.scripted() {
                 "Click to capture the mouse".into()
@@ -494,7 +506,7 @@ fn update(
             .and_then(|d| d.smoothed())
             .unwrap_or(0.0)
     });
-    let Some(a) = sim.world.avatar(sim.me) else {
+    let Some(a) = sim.world().avatar(sim.me) else {
         return;
     };
     for (label, mut text, mut color, mut visible, border) in &mut labels {

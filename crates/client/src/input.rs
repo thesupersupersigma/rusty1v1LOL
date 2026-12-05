@@ -341,13 +341,13 @@ fn grab_cursor(
 
 /// The look factor of the moment: lower while aiming through a scope.
 fn sensitivity(sim: &Sim) -> f32 {
-    let Some(a) = sim.world.avatar(sim.me).filter(|a| a.aim.aiming) else {
+    let Some(a) = sim.world().avatar(sim.me).filter(|a| a.aim.aiming) else {
         return 1.0;
     };
     let scoped = a
         .weapons
         .get(usize::from(a.slot))
-        .is_some_and(|w| sim.world.cfg.kit[w.def].zoom.has_scope);
+        .is_some_and(|w| sim.world().cfg.kit[w.def].zoom.has_scope);
     if scoped {
         SCOPE_SENSITIVITY
     } else {
@@ -387,7 +387,7 @@ fn collect(
     // Mouse wheel (inferred, `player.md` §5): cycles build pieces while building, else weapons.
     if wheel.delta.y != 0.0 {
         let step: usize = if wheel.delta.y < 0.0 { 1 } else { 3 };
-        if let Some(a) = sim.world.avatar(sim.me) {
+        if let Some(a) = sim.world().avatar(sim.me) {
             let next = match a.building {
                 Some(kind) => {
                     let i = BUILD_ORDER.iter().position(|&k| k == kind).unwrap_or(0);
