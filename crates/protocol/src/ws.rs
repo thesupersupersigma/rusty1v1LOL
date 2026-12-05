@@ -140,3 +140,82 @@ impl Transport for WsTransport {
         self.out = dead;
     }
 }
+
+/// [`connect`] on a background thread: usable at once; messages sent before the connection is
+/// up wait for it, and a failure shows up as [`Transport::closed`].
+pub fn connect_in_background(url: &str) -> Pending {
+    let (tx, rx) = channel();
+    let url = url.to_owned();
+    thread::spawn(move || {
+        let _ = tx.send(connect(&url));
+    });
+    Pending {
+        rx: Mutex::new(rx),
+        state: State::Waiting(Vec::new()),
+    }
+}
+
+pub struct Pending {
+    rx: Mutex<Receiver<Result<WsTransport, String>>>,
+    state: State,
+}
+
+enum State {
+    /// With the messages sent meanwhile.
+    Waiting(Vec<Vec<u8>>),
+    Ready(WsTransport),
+    Failed(String),
+}
+
+impl Pending {
+    fn settle(&mut self) {
+        let State::Waiting(queued) = &mut self.state else {
+            return;
+        };
+        let got = self.rx.lock().unwrap_or_else(|e| e.into_inner()).try_recv();
+        self.state = match got {
+            Ok(Ok(mut t)) => {
+                for m in queued.drain(..) {
+                    t.send(m);
+                }
+                State::Ready(t)
+            }
+            Ok(Err(e)) => State::Failed(e),
+            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Disconnected) => State::Failed("connection failed".into()),
+        };
+    }
+}
+
+impl Transport for Pending {
+    fn send(&mut self, msg: Vec<u8>) {
+        match &mut self.state {
+            State::Ready(t) => t.send(msg),
+            State::Waiting(q) => q.push(msg),
+            State::Failed(_) => {}
+        }
+    }
+
+    fn recv(&mut self) -> Option<Vec<u8>> {
+        self.settle();
+        match &mut self.state {
+            State::Ready(t) => t.recv(),
+            _ => None,
+        }
+    }
+
+    fn closed(&self) -> Option<String> {
+        match &self.state {
+            State::Ready(t) => t.closed(),
+            State::Failed(e) => Some(e.clone()),
+            State::Waiting(_) => None,
+        }
+    }
+
+    fn close(&mut self) {
+        match &mut self.state {
+            State::Ready(t) => t.close(),
+            _ => self.state = State::Failed("closed".into()),
+        }
+    }
+}
