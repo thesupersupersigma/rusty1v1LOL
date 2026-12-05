@@ -570,7 +570,7 @@ and editor give the same files.
 | `nodes[]` | `name`, `parent` (index, -1 for node 0), local `position`, `rotation` (x, y, z, w), `scale` at rest. Node 0 is the rig, parents come before children |
 | `materials[]` | `name`, `base_color` (rgba), `base_texture` (file), `alpha_blend`, `textures[]` (`property`, `file`, `scale`, `offset`) |
 | `meshes[]` | `name`, `skinned`, `node` (static meshes; -1 when skinned), `vertex_count`, the files below, `joints` (node indices, the renderer's bone order), `submeshes[]` (`material`, `index_count`, `indices`) |
-| `clips[]` | `name` (asset file name, unique), `clip_name` (`m_Name`), `length` (s), `frame_rate` (authored), `loop`, `human`, `frames`, `root_motion`, `moved_nodes` (nodes that leave the rest pose), `data` |
+| `clips[]` | `name` (asset file name, unique), `clip_name` (`m_Name`), `length` (s), `frame_rate` (authored), `loop`, `human`, `frames`, `root_motion`, `animated_nodes` (nodes other than the hips whose rotation changes over the clip), `data` |
 
 | File field | Contents, per vertex unless said otherwise |
 |---|---|
@@ -583,8 +583,8 @@ and editor give the same files.
 | `clips[].data` | `frames` × f32 times (s); then `frames` × `nodes` × 10 × f32 (position, rotation, scale; node 0 stays at rest); then `frames` × 7 × f32 root track (the rig's position and rotation) |
 
 `textures/` holds the copied texture files, `bake_log.txt` the counts, one line per clip (frames,
-moving nodes, root motion, how far the hips travel) and any warnings, ending in `BAKE OK` or
-`BAKE FAILED`.
+animating nodes, root motion, how far the hips travel) and any warnings, ending in `BAKE OK` or
+`BAKE FAILED: <reason>` (the full error is above it).
 
 ## 6. Converting to GLB (`tools/charbake`)
 
@@ -610,8 +610,8 @@ What the GLB holds:
   `Root/Hips/…`, 105 bake nodes in all.
 * The body as a skinned mesh at the scene root: a skin of 65 joints, inverse bind matrices from the
   bind poses. The face as a plain mesh on its node under `Head`.
-* Materials: base colour and texture, metallic 0, roughness 1; the face is `alphaMode: BLEND`. The
-  toon shading (ramp, rim, specular map) is not reproduced.
+* Materials: base colour (converted from sRGB to linear) and texture, metallic 0, roughness 1; the
+  face is `alphaMode: BLEND`. The toon shading (ramp, rim, specular map) is not reproduced.
 * One animation per clip, named after the clip's file, linear keys, `extras.loop`. Every joint's
   rotation is keyed in every clip, other node properties only if some clip moves them.
 * **Clips play in place,** as in the original (§2): the root track stays in the bake output and is
@@ -620,7 +620,8 @@ What the GLB holds:
   Y-180° loader fix**, `Quat::from_rotation_y(PI)` ([coordinates.md](coordinates.md)).
 
 `player/character` is an optional entry of `ignored/assets/manifest.ron`: until the GLB exists
-`assetcheck` only mentions it and the client keeps its capsule. Task 06b makes the client load it.
+`assetcheck` only mentions it and the client keeps its capsule. Task 06b makes the client load it
+(the client's Bevy features will need `gltf_animation` for the clips).
 
 ## 7. Doing the bake
 
@@ -645,8 +646,8 @@ mostly download and install. The bake itself should take a few minutes.
 
    (Or in the Hub: Installs → Install Editor → Archive → download archive → 2022.3.53f1.)
 4. Get the kit: Finder → Go → Connect to Server (⌘K) →
-   `smb://10.0.0.140/actuallyStorage/rusty1v1LOL-builds/`, copy `rusty1v1-unity-bake-kit.zip` into
-   Downloads, then:
+   `smb://10.0.0.140/actuallyStorage/rusty1v1LOL-builds/` (sign in as `thesupersupersigma` if
+   asked), copy `rusty1v1-unity-bake-kit.zip` into Downloads, then:
 
    ```sh
    cd ~/Downloads && unzip -q -o rusty1v1-unity-bake-kit.zip
@@ -660,10 +661,11 @@ mostly download and install. The bake itself should take a few minutes.
    Without the window instead (sign in once in the Hub first, keep Unity closed):
 
    ```sh
-   cd ~/Downloads/rusty1v1-unity-bake && /Applications/Unity/Hub/Editor/2022.3.53f1/Unity.app/Contents/MacOS/Unity -batchmode -projectPath "$PWD" -executeMethod Rusty1v1Bake.Run -quit -logFile unity_batch.log; echo "exit $?"; tail -n 1 BakeOutput/bake_log.txt
+   cd ~/Downloads/rusty1v1-unity-bake && rm -rf BakeOutput && /Applications/Unity/Hub/Editor/2022.3.53f1/Unity.app/Contents/MacOS/Unity -batchmode -projectPath "$PWD" -executeMethod Rusty1v1Bake.Run -quit -logFile unity_batch.log; echo "exit $?"; tail -n 1 BakeOutput/bake_log.txt
    ```
 7. Check that `BakeOutput/bake_log.txt` ends with `BAKE OK`, then drag the whole **BakeOutput**
-   folder from `Downloads/rusty1v1-unity-bake` into the `rusty1v1LOL-builds` share window.
+   folder from `Downloads/rusty1v1-unity-bake` into the `rusty1v1LOL-builds` share window (choose
+   **Replace** if one is there).
 
 ### Windows PC
 
@@ -675,7 +677,9 @@ mostly download and install. The bake itself should take a few minutes.
    ```powershell
    cd $HOME; Start-Process "unityhub://2022.3.53f1/df4e529d20d3"
    ```
-4. Get and unpack the kit:
+4. Sign in to the share once: in Explorer open `\\10.0.0.140\actuallyStorage`, enter the user
+   `thesupersupersigma` and its password, and tick "Remember my credentials". Then get and unpack
+   the kit:
 
    ```powershell
    cd $HOME\Downloads; Copy-Item \\10.0.0.140\actuallyStorage\rusty1v1LOL-builds\rusty1v1-unity-bake-kit.zip .; Expand-Archive -Force rusty1v1-unity-bake-kit.zip .
@@ -686,18 +690,20 @@ mostly download and install. The bake itself should take a few minutes.
 6. Menu **Rusty1v1 → Bake character**, or without the window (Unity closed):
 
    ```powershell
-   cd $HOME\Downloads\rusty1v1-unity-bake; & "C:\Program Files\Unity\Hub\Editor\2022.3.53f1\Editor\Unity.exe" -batchmode -projectPath "$PWD" -executeMethod Rusty1v1Bake.Run -quit -logFile unity_batch.log | Out-Null; "exit $LASTEXITCODE"; Get-Content BakeOutput\bake_log.txt -Tail 1
+   cd $HOME\Downloads\rusty1v1-unity-bake; Remove-Item -Recurse -Force BakeOutput -ErrorAction SilentlyContinue; & "C:\Program Files\Unity\Hub\Editor\2022.3.53f1\Editor\Unity.exe" -batchmode -projectPath "$PWD" -executeMethod Rusty1v1Bake.Run -quit -logFile unity_batch.log | Out-Null; "exit $LASTEXITCODE"; Get-Content BakeOutput\bake_log.txt -Tail 1
    ```
-7. Check that the log ends with `BAKE OK`, then copy the result to the share:
+7. Check that the log ends with `BAKE OK`, then make the share's `BakeOutput` an exact copy (the
+   summary's FAILED column should be 0):
 
    ```powershell
-   cd $HOME\Downloads\rusty1v1-unity-bake; New-Item -ItemType Directory -Force \\10.0.0.140\actuallyStorage\rusty1v1LOL-builds\BakeOutput | Out-Null; Copy-Item -Recurse -Force BakeOutput\* \\10.0.0.140\actuallyStorage\rusty1v1LOL-builds\BakeOutput\
+   cd $HOME\Downloads\rusty1v1-unity-bake; robocopy BakeOutput \\10.0.0.140\actuallyStorage\rusty1v1LOL-builds\BakeOutput /MIR
    ```
 
 ### Then on the server
 
 ```sh
-cd /home/thesupersupersigma/rusty1v1LOL && mkdir -p ignored/unity-bake-output && cp -r /storage/actuallyStorage/rusty1v1LOL-builds/BakeOutput/. ignored/unity-bake-output/
+cd /home/thesupersupersigma/rusty1v1LOL && tail -n 1 /storage/actuallyStorage/rusty1v1LOL-builds/BakeOutput/bake_log.txt
+cd /home/thesupersupersigma/rusty1v1LOL && rsync -a --delete /storage/actuallyStorage/rusty1v1LOL-builds/BakeOutput/ ignored/unity-bake-output/
 cd /home/thesupersupersigma/rusty1v1LOL && cargo run -p charbake --release -- ignored/unity-bake-output --out ignored/assets/player/character.glb --report --validate
 cd /home/thesupersupersigma/rusty1v1LOL && cargo run -p assetcheck
 ```
@@ -706,16 +712,18 @@ cd /home/thesupersupersigma/rusty1v1LOL && cargo run -p assetcheck
 
 A good `bake_log.txt` has: `nodes: 105, humanoid bones mapped: 52`, the body mesh with 3991
 vertices and 65 joints, the face with 68 vertices, `clips in Assets/AnimationClip: 104, referenced
-by the controller: 104`, one line per clip with many moving nodes, about 7300 frames in total, and
-`BAKE OK` last.
+by the controller: 104`, one line per clip, about 7300 frames in total, about 90 or more `clips that
+animate the skeleton`, and `BAKE OK` last. Ten clips are static poses by their own data and show
+`0 nodes animate`: `Aiming@Pistol`, `Aiming@Rifle`, `Aiming@Shotgun`, `HeadVisor`, `Idle@Rifle`,
+`Idle@Shotgun`, `pistol_idle_animation`, `RocketLauncher@Aiming`, `RocketLauncher@Idle`, `Slice`.
 
 | Sign | Meaning |
 |---|---|
 | Safe Mode, or no **Rusty1v1** menu | The script did not compile in the editor |
 | `BAKE FAILED: … not a valid humanoid avatar` or `missing asset …` | The export's files did not import |
-| `BAKE FAILED: … no clip moved the skeleton` | Humanoid retargeting did not work at all |
-| `WARNING: … does not report QuickAvatar bound` | Check that the clip lines still show moving nodes |
-| `WARNING: … moved no bone` / `not imported as a humanoid clip` | That clip did not retarget; the rest may be fine |
+| `BAKE FAILED: no clip animates the skeleton…` | Humanoid retargeting did not work at all |
+| `WARNING: … does not report QuickAvatar bound` | Check that the clip lines still show animating nodes |
+| `WARNING: … does not change over its length` / `not imported as a humanoid clip` | That clip did not retarget; the rest may be fine |
 | `WARNING: … moves the hips … without root motion` | The clip keeps its travel in the hips. Right for falls and some emotes, wrong for walk and run clips |
 | `WARNING: material … no base colour texture` | The character will be untextured |
 | `charbake: …` on the server | The message names the file; usually an incomplete copy |

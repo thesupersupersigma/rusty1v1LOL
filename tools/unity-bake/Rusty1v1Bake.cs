@@ -110,7 +110,7 @@ public static class Rusty1v1Bake
         public bool human;
         public int frames;
         public bool root_motion;
-        public int moved_nodes;
+        public int animated_nodes;
         public string data;
     }
 
@@ -148,7 +148,8 @@ public static class Rusty1v1Bake
         }
         catch (Exception e)
         {
-            log.Line("BAKE FAILED: " + e);
+            log.Line("ERROR: " + e);
+            log.Line("BAKE FAILED: " + e.Message.Replace('\n', ' ')); // kept last: the one line to check
             Debug.LogException(e);
         }
         Directory.CreateDirectory(output);
@@ -450,7 +451,7 @@ public static class Rusty1v1Bake
         };
 
         int totalFrames = 0;
-        int movingClips = 0;
+        int animatingClips = 0;
         AnimationMode.StartAnimationMode();
         try
         {
@@ -461,10 +462,14 @@ public static class Rusty1v1Bake
                 float[] times = SampleTimes(clip.length);
                 var pose = new List<float>(times.Length * nodes.Count * 10);
                 var root = new List<float>(times.Length * 7);
-                var moved = new HashSet<int>();
+                // The prefab's rest pose is not the avatar's, so only change within the clip shows that
+                // it animates. The hips do not count: the body can travel without any muscle moving.
+                var first = new Quaternion[nodes.Count];
+                var animated = new HashSet<int>();
                 float rootDistance = 0f;
                 bool rootMoves = false;
-                Vector3 hipsStart = Vector3.zero, hipsEnd = Vector3.zero;
+                Vector3 hipsStart = Vector3.zero;
+                float drift = 0f;
                 for (int f = 0; f < times.Length; f++)
                 {
                     rest();
@@ -480,7 +485,8 @@ public static class Rusty1v1Bake
                         rootMoves = true;
                     Vector3 hipsInRig = r.InverseTransformPoint(hips.position);
                     if (f == 0) hipsStart = hipsInRig;
-                    hipsEnd = hipsInRig;
+                    // The furthest point: a looping clip may end where it began.
+                    drift = Mathf.Max(drift, new Vector2(hipsInRig.x - hipsStart.x, hipsInRig.z - hipsStart.z).magnitude);
 
                     for (int i = 0; i < nodes.Count; i++)
                     {
@@ -491,11 +497,10 @@ public static class Rusty1v1Bake
                         pose.AddRange(Floats(p));
                         pose.AddRange(Floats(q));
                         pose.AddRange(Floats(s));
-                        if (i > 0 && (Quaternion.Angle(q, restRotations[i]) > 0.5f || (p - restPositions[i]).magnitude > 0.001f))
-                            moved.Add(i);
+                        if (f == 0) first[i] = q;
+                        else if (i > 0 && nodes[i] != hips && Quaternion.Angle(q, first[i]) > 0.5f) animated.Add(i);
                     }
                 }
-                float drift = new Vector2(hipsEnd.x - hipsStart.x, hipsEnd.z - hipsStart.z).magnitude;
                 string file = "clip" + c.ToString("D3", CultureInfo.InvariantCulture) + ".bin";
                 WriteFloats(output, file, times.Concat(pose).Concat(root));
                 bool loop = AnimationUtility.GetAnimationClipSettings(clip).loopTime;
@@ -509,16 +514,17 @@ public static class Rusty1v1Bake
                     human = clip.humanMotion,
                     frames = times.Length,
                     root_motion = rootMoves,
-                    moved_nodes = moved.Count,
+                    animated_nodes = animated.Count,
                     data = file,
                 });
                 totalFrames += times.Length;
-                if (moved.Count > 0) movingClips++;
+                if (animated.Count > 0) animatingClips++;
                 log.Line(string.Format(CultureInfo.InvariantCulture,
-                    "clip {0:D3} {1}: {2} frames, {3:F3} s{4}, {5} nodes move, root motion {6:F2} m, hips drift {7:F2} m",
-                    c, name, times.Length, clip.length, loop ? ", loops" : "", moved.Count, rootDistance, drift));
+                    "clip {0:D3} {1}: {2} frames, {3:F3} s{4}, {5} nodes animate, root motion {6:F2} m, hips travel {7:F2} m",
+                    c, name, times.Length, clip.length, loop ? ", loops" : "", animated.Count, rootDistance, drift));
                 if (!clip.humanMotion) log.Warn(name + " was not imported as a humanoid clip");
-                if (moved.Count == 0) log.Warn(name + " moved no bone from the rest pose");
+                // The game's static poses are all shorter than this.
+                if (animated.Count == 0 && clip.length > 0.2f) log.Warn(name + " does not change over its length");
                 if (!rootMoves && drift > 0.5f) log.Warn(name + " moves the hips " + drift.ToString("F2", CultureInfo.InvariantCulture) + " m without root motion");
             }
         }
@@ -527,8 +533,8 @@ public static class Rusty1v1Bake
             AnimationMode.StopAnimationMode();
             rest();
         }
-        log.Line("clips: " + bake.clips.Count + ", frames: " + totalFrames + " at " + Fps + " fps, clips that move the skeleton: " + movingClips);
-        Require(movingClips > 0, "no clip moved the skeleton: the humanoid retargeting did not work");
+        log.Line("clips: " + bake.clips.Count + ", frames: " + totalFrames + " at " + Fps + " fps, clips that animate the skeleton: " + animatingClips);
+        Require(animatingClips > 0, "no clip animates the skeleton: the humanoid retargeting did not work");
     }
 
     // Every 1/30 s from 0, plus the clip's last instant.
