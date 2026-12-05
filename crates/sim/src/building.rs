@@ -1,14 +1,16 @@
 //! Build pieces on the 5 m x 3.5 m lattice (`docs/map/building.md`): facing quantisation, snap
-//! formulas, slot identity, colliders (also for edited shapes), support and collapse.
+//! formulas, slot identity, the colliders of every shape (with doors), support and collapse.
 //!
 //! The original aims every preview with Unity raycasts against "virtual plane" helpers and falls
 //! back through a cascade of alternatives (`building.md` §4). The sim keeps the planes and the snap
 //! formulas exactly, and replaces the cascade with one fallback slot in front of the player
 //! (`docs/port/sim.md` "Building").
-use glam::{Quat, Vec3};
-use rusty1v1_data::building::{BuildPieceDef, BuildingConstants, BuildingType};
+use glam::{Mat3, Quat, Vec3};
+use rusty1v1_data::building::{
+    BoxShape, BuildPieceDef, BuildingConstants, BuildingType, ColliderShape,
+};
 
-use crate::collide::Obb;
+use crate::collide::{Obb, Solid, TriMesh};
 use crate::world::{EntityId, Hasher, PieceId};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -29,6 +31,8 @@ pub struct Piece {
     pub created: u64,
     /// Ticks until an unsupported piece collapses (`neighborsTimeToDie`).
     pub collapse_ticks: Option<u32>,
+    /// Door options: the panel's swing about its hinge, degrees about +Y; 0 is closed.
+    pub door_deg: f32,
 }
 
 impl Piece {
@@ -43,6 +47,7 @@ impl Piece {
         h.u64(self.option as u64);
         h.u64(self.created);
         h.u64(self.collapse_ticks.map_or(u64::MAX, |t| t as u64));
+        h.f32(self.door_deg);
     }
 }
 
@@ -214,50 +219,150 @@ pub fn tiles(c: &BuildingConstants, def: &BuildPieceDef, p: &Piece) -> Vec<Obb> 
         .collect()
 }
 
-/// Solid colliders of a piece in its current shape. Full shapes: wall = 5 x 3.5 x thickness slab;
-/// floor and roof = 5 x 0.1 x 5 slab on the pivot ((inferred) for the roof: the pyramid mesh
-/// collider is not in the pack); ramp = 0.2 m slab tilted 35 deg through the cell centre (its edit
-/// box, `building.md` §3.1). Edited walls and floors keep one box per solid tile of the mask
-/// (3 x 3 / 2 x 2), which approximates each option's mesh; edited ramps and roofs keep the full
-/// collider (inferred).
-pub fn colliders(c: &BuildingConstants, def: &BuildPieceDef, p: &Piece) -> Vec<Obb> {
-    let rot = Quat::from_rotation_y(p.yaw_deg.to_radians());
-    let (s, h) = (c.size_x, c.size_y);
-    let slab = 0.05;
-    let n = def.mask_slots.len() as u32;
-    let bit = |i: u32| p.mask >> (n - 1 - i) & 1 == 1;
-    match p.kind {
-        BuildingType::Wall | BuildingType::Floor => tiles(c, def, p)
-            .into_iter()
-            .zip(0..)
-            .filter(|&(_, i)| bit(i))
-            .map(|(b, _)| b)
-            .collect(),
-        BuildingType::Ramp => {
-            let tilt = Quat::from_rotation_x(h.atan2(s));
-            vec![Obb::new(
-                p.pos,
-                Vec3::new(s / 2.0, 0.1, (s * s + h * h).sqrt() / 2.0),
-                rot * tilt,
-            )]
+/// One solid collider of a placed piece.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PieceSolid {
+    pub solid: Solid,
+    /// `false`: on layer `BuildingEdit`, which only players collide with.
+    pub blocks_shots: bool,
+    /// The door panel (`TouchDoor`).
+    pub door: bool,
+}
+
+/// The colliders of a piece in its current shape and door state, world space.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Shape {
+    pub solids: Vec<PieceSolid>,
+    /// Bounds of all solids.
+    pub aabb: (Vec3, Vec3),
+    /// The box on layer `BuildingEdit` covering the whole piece (walls, floors): a trigger the
+    /// edit ray hits when it passes every solid collider.
+    pub edit_box: Option<Obb>,
+}
+
+/// The option node of a shape: where its local space is in the world. `SetShapeState` replaces
+/// the authored rotation and scale with the edit pattern's.
+#[derive(Debug, Clone, Copy)]
+pub struct OptionNode {
+    pub option: usize,
+    origin: Vec3,
+    /// World rotation of the node (yaw only).
+    pub rot: Quat,
+    pub scale: Vec3,
+}
+
+impl OptionNode {
+    pub fn of(def: &BuildPieceDef, p: &Piece) -> Option<Self> {
+        let pattern = def.edit_patterns.iter().find(|e| e.mask == p.mask);
+        let option = pattern.map_or(0, |e| usize::from(e.option));
+        let o = def.options.get(option)?;
+        let piece = Quat::from_rotation_y(p.yaw_deg.to_radians());
+        let local = pattern.map_or(o.local_rot, |e| {
+            Quat::from_rotation_y(e.rotation_y_deg.to_radians())
+        });
+        Some(Self {
+            option,
+            origin: p.pos + piece * o.local_pos,
+            rot: piece * local,
+            scale: pattern.map_or(Vec3::ONE, |e| e.scale),
+        })
+    }
+
+    pub fn origin(&self) -> Vec3 {
+        self.origin
+    }
+
+    /// A point of the node's local space in the world.
+    pub fn point(&self, v: Vec3) -> Vec3 {
+        self.origin + self.rot * (self.scale * v)
+    }
+
+    /// A box of the node's local space in the world. Mirrored and axis-aligned scales keep it a
+    /// box (every scaled prefab collider is aligned with its node).
+    fn cuboid(&self, b: &BoxShape) -> Obb {
+        let axes = [
+            Vec3::X * b.half_extents.x,
+            Vec3::Y * b.half_extents.y,
+            Vec3::Z * b.half_extents.z,
+        ]
+        .map(|a| self.rot * (self.scale * (b.rotation * a)));
+        let half = Vec3::new(axes[0].length(), axes[1].length(), axes[2].length());
+        let [x, y, mut z] = axes.map(Vec3::normalize);
+        if x.cross(y).dot(z) < 0.0 {
+            z = -z; // a box is symmetric
         }
-        _ => vec![Obb::new(
-            p.pos + Vec3::Y * slab,
-            Vec3::new(s / 2.0, slab, s / 2.0),
-            Quat::IDENTITY,
-        )],
+        let rot = Quat::from_mat3(&Mat3::from_cols(x, y, z)).normalize();
+        Obb::new(self.point(b.center), half, rot)
+    }
+
+    fn solid(&self, shape: &ColliderShape) -> Solid {
+        match shape {
+            ColliderShape::Cuboid(b) => Solid::Box(self.cuboid(b)),
+            ColliderShape::Mesh(m) => {
+                let flip = self.scale.x * self.scale.y * self.scale.z < 0.0;
+                Solid::Mesh(TriMesh::new(
+                    m.triangles
+                        .iter()
+                        .map(|t| {
+                            let [a, b, c] = t.map(|i| self.point(m.vertices[usize::from(i)]));
+                            if flip {
+                                [a, c, b]
+                            } else {
+                                [a, b, c]
+                            }
+                        })
+                        .collect(),
+                ))
+            }
+        }
+    }
+}
+
+/// The colliders of a piece: those of its shape option (`building.md` §3.1, prefab colliders),
+/// plus the door panel, turned about its hinge by `door_deg`.
+pub fn shape(def: &BuildPieceDef, p: &Piece) -> Shape {
+    let piece = Quat::from_rotation_y(p.yaw_deg.to_radians());
+    let edit_box = def
+        .edit_box
+        .map(|b| Obb::new(p.pos + piece * b.center, b.half_extents, piece * b.rotation));
+    let mut solids = Vec::new();
+    if let Some((node, o)) = OptionNode::of(def, p).map(|n| (n, &def.options[n.option])) {
+        solids.extend(o.colliders.iter().map(|c| PieceSolid {
+            solid: node.solid(&c.shape),
+            blocks_shots: c.blocks_shots,
+            door: false,
+        }));
+        if let Some(d) = &o.door {
+            let mut panel = node.cuboid(&d.panel);
+            if p.door_deg != 0.0 {
+                let turn = Quat::from_rotation_y(p.door_deg.to_radians());
+                let hinge = node.point(d.pivot);
+                panel.center = hinge + turn * (panel.center - hinge);
+                panel.rot = turn * panel.rot;
+            }
+            solids.push(PieceSolid {
+                solid: Solid::Box(panel),
+                blocks_shots: true,
+                door: true,
+            });
+        }
+    }
+    let aabb = solids
+        .iter()
+        .map(|s| s.solid.aabb())
+        .fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(lo, hi), (a, b)| {
+            (lo.min(a), hi.max(b))
+        });
+    Shape {
+        solids,
+        aabb,
+        edit_box,
     }
 }
 
 /// World bounds of the full shape (support/adjacency tests use the full piece, like the
 /// prefab-level intersection points mostly do).
-pub fn bounds(
-    c: &BuildingConstants,
-    def: &BuildPieceDef,
-    kind: BuildingType,
-    pos: Vec3,
-    yaw_deg: f32,
-) -> (Vec3, Vec3) {
+pub fn bounds(def: &BuildPieceDef, kind: BuildingType, pos: Vec3, yaw_deg: f32) -> (Vec3, Vec3) {
     let full = Piece {
         id: 0,
         kind,
@@ -270,13 +375,9 @@ pub fn bounds(
         option: 0,
         created: 0,
         collapse_ticks: None,
+        door_deg: 0.0,
     };
-    colliders(c, def, &full)
-        .iter()
-        .map(Obb::aabb)
-        .fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(lo, hi), (a, b)| {
-            (lo.min(a), hi.max(b))
-        })
+    shape(def, &full).aabb
 }
 
 /// Two bounds share an edge or face: they touch within `eps` and the contact is at least

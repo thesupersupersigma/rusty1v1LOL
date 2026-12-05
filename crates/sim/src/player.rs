@@ -12,11 +12,11 @@ use glam::{Quat, Vec2, Vec3};
 use rusty1v1_data::building::BuildingType;
 
 use crate::camera::{self, Aim};
-use crate::collide::Obb;
+use crate::collide::Solid;
 use crate::combat::WeaponState;
 use crate::event::SimEvent;
 use crate::input::PlayerInput;
-use crate::world::{ticks, Config, EntityId, Hasher};
+use crate::world::{ticks, Config, EntityId, Hasher, PieceId};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum AvatarKind {
@@ -71,6 +71,8 @@ pub struct Avatar {
     pub fire_held: bool,
     /// Aiming down sights and the camera zoom.
     pub aim: Aim,
+    /// The door panel the body touched last tick (auto-open happens on first contact).
+    pub door_touch: Option<PieceId>,
 
     // Building (`PlayerBuildingManager`).
     /// Piece selected while in the building state; `None` = combat state.
@@ -109,6 +111,7 @@ impl Avatar {
             slot: 0,
             fire_held: false,
             aim: Aim::default(),
+            door_touch: None,
             building: None,
             ramp_turns: 0,
             build_cooldown: 0.0,
@@ -231,6 +234,7 @@ impl Avatar {
         h.u64(self.slot as u64);
         h.bool(self.fire_held);
         self.aim.hash_into(h);
+        h.u64(self.door_touch.map_or(u64::MAX, |p| p as u64));
         for w in &self.weapons {
             w.hash_into(h);
         }
@@ -279,7 +283,7 @@ pub fn move_avatar(
     a: &mut Avatar,
     input: &PlayerInput,
     cfg: &Config,
-    solids: &[Obb],
+    solids: &[&Solid],
     events: &mut Vec<SimEvent>,
 ) -> Option<f32> {
     let m = &cfg.player.movement;
@@ -418,8 +422,8 @@ pub fn move_avatar(
 }
 
 /// Moves by `vel * dt` in sub-steps no longer than half the capsule radius, pushing out of every
-/// box after each one and removing the velocity into the contact (slide).
-fn sweep(a: &mut Avatar, cfg: &Config, solids: &[Obb]) {
+/// solid after each one and removing the velocity into the contact (slide).
+fn sweep(a: &mut Avatar, cfg: &Config, solids: &[&Solid]) {
     let (spheres, r) = body_spheres(cfg, a.crouched);
     let dist = a.vel.length() * cfg.dt;
     // shortcut: at most 64 sub-steps (77 m/s); a body falling off the map is not handled (no map bounds in the pack yet)
@@ -451,20 +455,17 @@ fn sweep(a: &mut Avatar, cfg: &Config, solids: &[Obb]) {
 /// Gap between the capsule bottom and walkable ground below it, up to the largest grounded
 /// threshold (`groundMaxDistance`); `None` if nothing is that close. The original sphere-casts
 /// down from the capsule (`CheckGround`); here the bottom sphere is lowered and bisected.
-pub fn ground_distance(a: &Avatar, cfg: &Config, solids: &[Obb]) -> Option<f32> {
+pub fn ground_distance(a: &Avatar, cfg: &Config, solids: &[&Solid]) -> Option<f32> {
     let m = &cfg.player.movement;
     let walkable = m.slope_limit.to_radians().cos();
     let (spheres, r) = body_spheres(cfg, a.crouched);
     let bottom = a.pos + spheres[0];
-    // Only boxes whose nearest surface lies below the unlowered sphere count as ground, so a
-    // probe sinking through a thin collider keeps seeing it as ground.
-    let below: Vec<&Obb> = solids
-        .iter()
-        .filter(|b| {
-            let n = (bottom - b.closest_point(bottom)).normalize_or_zero();
-            n.y >= walkable
-        })
-        .collect();
+    // Only surfaces below the unlowered sphere count as ground, so a probe sinking through a
+    // thin collider keeps seeing it as ground.
+    let mut below = Vec::new();
+    for s in solids {
+        s.ground_parts(bottom, walkable, &mut below);
+    }
     let touches = |d: f32| {
         below.iter().any(|b| {
             b.sphere_contact(bottom - Vec3::Y * d, r)

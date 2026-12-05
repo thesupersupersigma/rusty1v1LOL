@@ -3,7 +3,7 @@
 mod common;
 use common::*;
 use glam::{Quat, Vec3};
-use rusty1v1_sim::collide::Obb;
+use rusty1v1_sim::collide::{Obb, Solid};
 use rusty1v1_sim::data::building::BuildingType;
 use rusty1v1_sim::event::Target;
 use rusty1v1_sim::{PlayerInput, SimEvent, World};
@@ -139,9 +139,8 @@ fn something_close_to_the_muzzle_stops_the_shot() {
         let (low, high) = (on_line(muzzle), on_line(cam.position));
         assert!(high.y - low.y > 0.05, "view {high} muzzle {low}");
         let half = Vec3::new(0.02, (high.y - low.y) / 2.0 - 0.01, 1.0);
-        w.cfg
-            .static_solids
-            .push(Obb::new(Vec3::new(x, low.y, low.z), half, Quat::IDENTITY));
+        let bar = Obb::new(Vec3::new(x, low.y, low.z), half, Quat::IDENTITY);
+        w.cfg.static_solids.push(Solid::Box(bar));
         let ev = w.step(&[PlayerInput { fire: true, ..i }]);
         let target = ev.iter().find_map(|e| match e {
             SimEvent::Hit { target, .. } => Some(*target),

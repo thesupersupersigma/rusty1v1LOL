@@ -1,16 +1,18 @@
 //! Build pieces: the placed ones, the placement ghost and the edit overlay. Shapes, positions and
 //! refusals all come from the sim.
+use bevy::asset::RenderAssetUsages;
+use bevy::mesh::PrimitiveTopology;
 use bevy::prelude::*;
 use rusty1v1_data::building::{BuildPieceDef, BuildingType};
 use rusty1v1_sim::building::{self as bld, Piece};
-use rusty1v1_sim::collide::Obb;
+use rusty1v1_sim::collide::{Obb, Solid, TriMesh};
 use rusty1v1_sim::event::BuildReject;
 use rusty1v1_sim::world::Config;
 use rusty1v1_sim::world::PieceId;
 use std::collections::hash_map::{Entry, HashMap};
 use std::f32::consts::PI;
 
-use crate::boot::Library;
+use crate::boot::{Library, Part};
 use crate::edit::Editor;
 use crate::scene::SceneSet;
 use crate::sim::Sim;
@@ -102,38 +104,32 @@ fn boxed(
         .id()
 }
 
-/// Spawns the model of `piece` in its current shape; `paint` overrides the materials. Without a
-/// model, the sim's colliders are drawn as boxes. Returns the root entity.
-fn spawn_shape(
+/// A flat-shaded mesh of a collision mesh, for the placeholder.
+fn triangles(mesh: &TriMesh) -> Mesh {
+    let positions: Vec<[f32; 3]> = mesh
+        .triangles()
+        .iter()
+        .flatten()
+        .map(|v| v.to_array())
+        .collect();
+    Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
+    .with_computed_flat_normals()
+}
+
+/// Spawns the meshes of `parts` under the option node `local`, below `parent`.
+fn spawn_parts(
     commands: &mut Commands,
-    lib: &Library,
-    mats: &PieceMats,
-    cfg: &Config,
-    piece: &Piece,
+    parent: Entity,
+    local: Transform,
+    parts: &[Part],
     paint: Option<&Handle<StandardMaterial>>,
-) -> Option<Entity> {
-    let def = cfg.piece(piece.kind)?;
-    let (option, local) = shape(def, piece.mask);
-    let parts = lib.piece(piece.kind, option);
-    if parts.is_empty() {
-        let root = commands
-            .spawn((Transform::default(), Visibility::default()))
-            .id();
-        for b in bld::colliders(&cfg.building.constants, def, piece) {
-            let child = boxed(commands, mats, &b, paint.unwrap_or(&mats.brick));
-            commands.entity(root).add_child(child);
-        }
-        return Some(root);
-    }
-    let turn = Quat::from_rotation_y(piece.yaw_deg.to_radians());
-    let root = commands
-        .spawn((
-            Transform::from_translation(piece.pos).with_rotation(turn),
-            Visibility::default(),
-        ))
-        .id();
+) {
     let node = commands
-        .spawn((local, Visibility::default(), ChildOf(root)))
+        .spawn((local, Visibility::default(), ChildOf(parent)))
         .id();
     // GLB models are mirrored: turn them half round (`docs/port/coordinates.md`).
     let fix = commands
@@ -150,6 +146,62 @@ fn spawn_shape(
             p.transform,
             ChildOf(fix),
         ));
+    }
+}
+
+/// Spawns the model of `piece` in its current shape and door state; `paint` overrides the
+/// materials. Without a model, the sim's colliders are drawn. Returns the root entity.
+fn spawn_shape(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    lib: &Library,
+    mats: &PieceMats,
+    cfg: &Config,
+    piece: &Piece,
+    paint: Option<&Handle<StandardMaterial>>,
+) -> Option<Entity> {
+    let def = cfg.piece(piece.kind)?;
+    let (option, local) = shape(def, piece.mask);
+    let parts = lib.piece(piece.kind, option);
+    if parts.is_empty() {
+        let root = commands
+            .spawn((Transform::default(), Visibility::default()))
+            .id();
+        let material = paint.unwrap_or(&mats.brick);
+        for s in bld::shape(def, piece).solids {
+            let child = match &s.solid {
+                Solid::Box(b) => boxed(commands, mats, b, material),
+                Solid::Mesh(m) => commands
+                    .spawn((
+                        Mesh3d(meshes.add(triangles(m))),
+                        MeshMaterial3d(material.clone()),
+                    ))
+                    .id(),
+            };
+            commands.entity(root).add_child(child);
+        }
+        return Some(root);
+    }
+    let turn = Quat::from_rotation_y(piece.yaw_deg.to_radians());
+    let root = commands
+        .spawn((
+            Transform::from_translation(piece.pos).with_rotation(turn),
+            Visibility::default(),
+        ))
+        .id();
+    spawn_parts(commands, root, local, parts, paint);
+    if let Some(door) = def.options.get(option).and_then(|o| o.door) {
+        // The panel turns about the vertical through its hinge, like the sim's collider.
+        let pivot = local.transform_point(door.pivot);
+        let rotation = Quat::from_rotation_y(piece.door_deg.to_radians());
+        let hinge = commands
+            .spawn((
+                Transform::from_translation(pivot - rotation * pivot).with_rotation(rotation),
+                Visibility::default(),
+                ChildOf(root),
+            ))
+            .id();
+        spawn_parts(commands, hinge, local, lib.door(piece.kind, option), paint);
     }
     Some(root)
 }
@@ -169,22 +221,27 @@ fn imagined(def: &BuildPieceDef, kind: BuildingType, pos: Vec3, yaw_deg: f32, ma
         option,
         created: 0,
         collapse_ticks: None,
+        door_deg: 0.0,
     }
 }
 
 #[derive(Resource, Default)]
 struct PieceViews {
-    /// Entity and the mask it was drawn with.
-    placed: HashMap<PieceId, (Entity, u32)>,
+    /// Entity and the shape it was drawn with.
+    placed: HashMap<PieceId, (Entity, PlacedKey)>,
     ghost: Option<(Entity, GhostKey)>,
     overlay: Option<(Vec<Entity>, OverlayKey)>,
 }
 
+/// Edit mask and door swing.
+type PlacedKey = (u32, u32);
 type GhostKey = (BuildingType, bool, [u32; 4]);
 type OverlayKey = (PieceId, u32, Option<usize>);
 
+#[allow(clippy::too_many_arguments)]
 fn placed(
     mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
     sim: Res<Sim>,
     lib: Res<Library>,
     mats: Res<PieceMats>,
@@ -193,8 +250,9 @@ fn placed(
     mut visibility: Query<&mut Visibility>,
 ) {
     let pieces = &sim.world.pieces;
-    views.placed.retain(|id, (entity, mask)| {
-        let keep = pieces.get(id).is_some_and(|p| p.mask == *mask);
+    let drawn = |p: &Piece| (p.mask, p.door_deg.to_bits());
+    views.placed.retain(|id, (entity, key)| {
+        let keep = pieces.get(id).is_some_and(|p| drawn(p) == *key);
         if !keep {
             commands.entity(*entity).despawn();
         }
@@ -202,8 +260,9 @@ fn placed(
     });
     for p in pieces.values() {
         if let Entry::Vacant(view) = views.placed.entry(p.id) {
-            if let Some(e) = spawn_shape(&mut commands, &lib, &mats, &sim.world.cfg, p, None) {
-                view.insert((e, p.mask));
+            let cfg = &sim.world.cfg;
+            if let Some(e) = spawn_shape(&mut commands, &mut meshes, &lib, &mats, cfg, p, None) {
+                view.insert((e, drawn(p)));
             }
         }
     }
@@ -222,6 +281,7 @@ fn placed(
 
 fn ghost(
     mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
     sim: Res<Sim>,
     lib: Res<Library>,
     mats: Res<PieceMats>,
@@ -262,12 +322,21 @@ fn ghost(
     } else {
         &mats.ghost_ok
     };
-    views.ghost =
-        spawn_shape(&mut commands, &lib, &mats, cfg, &piece, Some(paint)).map(|e| (e, key));
+    views.ghost = spawn_shape(
+        &mut commands,
+        &mut meshes,
+        &lib,
+        &mats,
+        cfg,
+        &piece,
+        Some(paint),
+    )
+    .map(|e| (e, key));
 }
 
 fn overlay(
     mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
     sim: Res<Sim>,
     lib: Res<Library>,
     mats: Res<PieceMats>,
@@ -299,6 +368,7 @@ fn overlay(
         let preview = imagined(def, piece.kind, piece.pos, piece.yaw_deg, mask);
         spawned.extend(spawn_shape(
             &mut commands,
+            &mut meshes,
             &lib,
             &mats,
             cfg,

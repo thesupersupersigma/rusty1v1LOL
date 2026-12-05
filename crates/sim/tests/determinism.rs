@@ -46,6 +46,7 @@ fn play(mode: &str, world_seed: u64, input_seed: u64, ticks: usize) -> (Vec<Vec<
                     crouch: press(&mut r, 0.02),
                     reload: press(&mut r, 0.02),
                     rotate: press(&mut r, 0.02),
+                    interact: press(&mut r, 0.03),
                     slot: press(&mut r, 0.03).then(|| r.index(4) as u8),
                     build: press(&mut r, 0.03).then(|| pieces[r.index(4)]),
                     edit: press(&mut r, 0.02).then(|| [511, 493, 15, 216, 3][r.index(5)]),

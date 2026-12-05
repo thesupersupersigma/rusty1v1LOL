@@ -28,6 +28,7 @@ pub enum Action {
     Place,
     Edit,
     ResetEdit,
+    Interact,
     Release,
 }
 
@@ -39,7 +40,7 @@ pub const BUILD_ORDER: [BuildingType; 4] = [
 ];
 
 /// Rewired action id (and axis direction) to client action. Ids without a client meaning
-/// (traps, interact, abilities, emotes, spectate, UI navigation) are `None`.
+/// (traps, abilities, emotes, spectate, UI navigation) are `None`.
 fn action(id: i32, negative: bool) -> Option<Action> {
     Some(match id {
         0 => Action::Jump,
@@ -50,6 +51,7 @@ fn action(id: i32, negative: bool) -> Option<Action> {
         5 => Action::Build(BuildingType::Roof),
         7 => Action::Edit,
         8 => Action::ResetEdit,
+        9 => Action::Interact,
         10 => Action::Rotate,
         14 if negative => Action::Left,
         14 => Action::Right,
@@ -237,6 +239,7 @@ impl Controls {
             build: BUILD_ORDER.into_iter().find(|&k| hit(Action::Build(k))),
             place: mouse && down(Action::Place),
             rotate: hit(Action::Rotate),
+            interact: hit(Action::Interact),
             edit: self.edit.take(),
         };
         self.latched.clear();
@@ -433,6 +436,7 @@ mod tests {
             (Action::Reload, "R"),
             (Action::Rotate, "R"),
             (Action::Edit, "G"),
+            (Action::Interact, "E"),
             (Action::Release, "Escape"),
         ];
         for (a, key) in expect {

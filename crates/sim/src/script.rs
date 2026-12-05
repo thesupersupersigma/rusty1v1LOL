@@ -23,7 +23,8 @@ fn practice() -> String {
 }
 
 /// `ticks` steps with the same input. Held: move, fire, aim, place. Pressed on the step's first
-/// tick only: jump, crouch, reload, slot, build, rotate, edit. Look carries over between steps.
+/// tick only: jump, crouch, reload, slot, build, rotate, interact, edit. Look carries over
+/// between steps.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct Step {
@@ -118,6 +119,7 @@ impl Script {
                     slot: None,
                     build: None,
                     rotate: false,
+                    interact: false,
                     edit: None,
                     ..input
                 };
