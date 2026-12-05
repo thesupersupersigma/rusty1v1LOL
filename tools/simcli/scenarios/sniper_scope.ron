@@ -1,0 +1,14 @@
+// Aiming down the sniper: the camera zooms in, the aimed shot has no spread; firing reloads,
+// which drops the aim until the reload is done (`WeaponsController.UpdateZoomState`).
+(
+  name: "sniper scope",
+  mode: "Practice",
+  seed: 5,
+  steps: [
+    (ticks: 30, note: Some("spawn drop, sniper out"), yaw: Some(-90.0), input: (slot: Some(3))),
+    (ticks: 20, note: Some("scope in on the middle dummy"), look_at: Some((67.68, 0.9, -50.0)), input: (aim: true)),
+    (ticks: 1, note: Some("aimed shot"), look_at: Some((67.68, 0.9, -50.0)), input: (aim: true, fire: true)),
+    (ticks: 15, note: Some("reloading: the camera zooms out"), input: (aim: true)),
+    (ticks: 60, note: Some("still held: back in once the 3 s reload is done"), input: (aim: true)),
+  ],
+)

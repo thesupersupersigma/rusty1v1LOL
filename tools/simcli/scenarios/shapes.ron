@@ -1,0 +1,23 @@
+// Pieces collide with their real shapes: walk over a pyramid roof (its prefab mesh), then shoot
+// through a window edit.
+(
+  name: "roof walk and window shot",
+  mode: "Practice",
+  seed: 7,
+  steps: [
+    (ticks: 30, note: Some("spawn drop, AR out"), yaw: Some(-90.0), input: (slot: Some(2))),
+    (ticks: 1, note: Some("pyramid roof in the next cell"), pitch: Some(0.0), input: (build: Some(Roof), place: true)),
+    (ticks: 5, note: Some("AR out"), input: (slot: Some(2))),
+    (ticks: 16, note: Some("walk up the slope"), input: (move_y: 1.0)),
+    (ticks: 1, note: Some("on the roof")),
+    (ticks: 18, note: Some("and down the other side"), input: (move_y: 1.0)),
+    (ticks: 10),
+    (ticks: 1, note: Some("wall ahead"), input: (build: Some(Wall), place: true)),
+    (ticks: 5, note: Some("AR out"), input: (slot: Some(2))),
+    (ticks: 1, note: Some("edit a window into it"), input: (edit: Some(495))),
+    (ticks: 5, note: Some("sniper out"), input: (slot: Some(3))),
+    (ticks: 15, note: Some("scope in on the middle dummy through the window"), look_at: Some((67.68, 0.9, -50.0)), input: (aim: true)),
+    (ticks: 1, note: Some("shot through the window"), look_at: Some((67.68, 0.9, -50.0)), input: (aim: true, fire: true)),
+    (ticks: 5),
+  ],
+)

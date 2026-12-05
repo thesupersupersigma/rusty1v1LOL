@@ -1,0 +1,20 @@
+// Inside a 1x1 box the camera is pulled in front of the walls (`vThirdPersonCamera.CameraMovement`
+// culling rays), so shots from it hit the walls ahead; the summary's camera distance is shorter
+// than the open rig's 2.57 m.
+(
+  name: "camera inside a 1x1",
+  mode: "Practice",
+  seed: 2,
+  steps: [
+    (ticks: 30, note: Some("spawn drop"), yaw: Some(-90.0), input: (slot: Some(2))),
+    (ticks: 1, note: Some("wall east"), pitch: Some(0.0), input: (build: Some(Wall), place: true)),
+    (ticks: 1, note: Some("wall north"), yaw: Some(0.0), input: (place: true)),
+    (ticks: 1, note: Some("wall west"), yaw: Some(90.0), input: (place: true)),
+    (ticks: 1, note: Some("wall south"), yaw: Some(180.0), input: (place: true)),
+    (ticks: 10, note: Some("AR out, facing east"), yaw: Some(-90.0), input: (slot: Some(2))),
+    (ticks: 1, note: Some("shot east"), input: (fire: true)),
+    (ticks: 10, note: Some("turn west"), yaw: Some(90.0)),
+    (ticks: 1, note: Some("shot west"), input: (fire: true)),
+    (ticks: 5),
+  ],
+)

@@ -1,0 +1,19 @@
+// Shots start on the camera's axis and end under the crosshair at any distance
+// (`RangedWeaponModel.GetSpreadShotRay`, `vThirdPersonCamera.UpdateAimPoint`): the middle dummy
+// at 50 m through the sniper scope, then a wall from 5 m and from 1 m.
+(
+  name: "shots from the camera",
+  mode: "Practice",
+  seed: 4,
+  steps: [
+    (ticks: 30, note: Some("sniper out, 50 m from the middle dummy"), teleport: Some((17.7, 0.2, -50.0)), yaw: Some(-90.0), input: (slot: Some(3))),
+    (ticks: 20, note: Some("scope in"), look_at: Some((67.68, 0.9, -50.0)), input: (aim: true)),
+    (ticks: 1, note: Some("shot at 50 m"), look_at: Some((67.68, 0.9, -50.0)), input: (aim: true, fire: true)),
+    (ticks: 1, note: Some("back at the spawn cell, wall east at x 42.5"), teleport: Some((40.0, 0.2, -50.0)), yaw: Some(-90.0), pitch: Some(0.0), input: (build: Some(Wall), place: true)),
+    (ticks: 20, note: Some("AR out, 5 m from the wall"), teleport: Some((37.5, 0.2, -50.0)), input: (slot: Some(2))),
+    (ticks: 1, note: Some("shot at 5 m"), look_at: Some((42.4, 1.5, -49.0)), input: (fire: true)),
+    (ticks: 10, note: Some("1 m from the wall"), teleport: Some((41.4, 0.2, -50.0))),
+    (ticks: 1, note: Some("shot at 1 m"), look_at: Some((42.4, 1.0, -50.6)), input: (fire: true)),
+    (ticks: 5),
+  ],
+)
