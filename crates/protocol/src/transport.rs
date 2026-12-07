@@ -75,7 +75,8 @@ struct Pipe {
     queues: [Vec<(Option<Duration>, Vec<u8>)>; 2],
     closed: Option<String>,
     netsim: Option<(NetSim, Rng)>,
-    start: Instant,
+    /// Only with a network simulator: `Instant::now` panics in the browser (no clock in std there).
+    start: Option<Instant>,
     clock: Option<VirtualClock>,
 }
 
@@ -83,7 +84,7 @@ impl Pipe {
     fn now(&self) -> Duration {
         match &self.clock {
             Some(c) => Duration::from_micros(c.load(Ordering::Relaxed)),
-            None => self.start.elapsed(),
+            None => self.start.map_or(Duration::ZERO, |s| s.elapsed()),
         }
     }
 }
@@ -110,7 +111,7 @@ pub fn pair_with_clock(
         queues: [Vec::new(), Vec::new()],
         closed: None,
         netsim: netsim.map(|n| (n, Rng::new(seed))),
-        start: Instant::now(),
+        start: netsim.is_some().then(Instant::now),
         clock,
     }));
     (
@@ -134,10 +135,9 @@ impl Transport for MemEnd {
         if p.closed.is_some() {
             return;
         }
-        let now = p.now();
-        let at = match &mut p.netsim {
-            None => None,
-            Some((n, rng)) => {
+        let now = p.netsim.is_some().then(|| p.now());
+        let at = match (&mut p.netsim, now) {
+            (Some((n, rng)), Some(now)) => {
                 if rng.next_f32() < n.loss {
                     return;
                 }
@@ -145,6 +145,7 @@ impl Transport for MemEnd {
                 let j = rng.range(n.jitter.as_secs_f32());
                 Some(now + Duration::from_secs_f32(n.latency.as_secs_f32() + j))
             }
+            _ => None,
         };
         p.queues[1 - self.side].push((at, msg));
     }
