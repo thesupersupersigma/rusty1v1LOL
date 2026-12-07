@@ -286,7 +286,11 @@ Serves `dist/web` on 127.0.0.1, starts a server, and in headless Chromium (softw
 the page without and with `?connect=`, presses *Click to play*, waits for the game's `playing` log
 line, holds W for 2 s and fails on any panic, page error or shader error (`--only offline|online` for one).
 Since v0.9.0 the online page wears a skin (`&skin=quick.cyber`), so the toon material and the skin loading
-are exercised in the browser too.
+are exercised in the browser too. Since v0.10.0 the offline page goes through the menus (name, mode select's
+Free Build, Play) and a third run, `flow`, opens two pages against a lobby server and plays the menus' online
+flow twice: Matchmaking 1/2, the match (scripted players, `&auto=`), the result screen, Play Again, matched
+again (`--only flow`; [ui.md](ui.md) §9). 2026-12-07: offline, online and flow all `ok` (screenshots in
+`ignored/screenshots/task10/web/`).
 
 **Why the offline page did not load (playtest 2):** the in-memory pipe between the game and its
 in-process server read the system clock (`Instant::now`) even without a network simulator, and the

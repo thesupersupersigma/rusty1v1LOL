@@ -89,8 +89,8 @@ from the converted layout, works), **disabled** (shown as the original shows it 
 |---|---|---|---|---|---|
 | Lobby | `PlayScreen` #52 | 0 1 1 1 1 | Profile panel (name, rank bar), mode button (selected mode, its art), Play button, top-left FPS/ping, right side lootboxes, battle pass, quit button | nickname, rank XP, selected mode (`LastUsedModeV2` pref), lootboxes | done: profile name, mode button, Play, quit (native), settings, locker; rank bar, lootboxes, battle pass, news: hidden (backend) |
 | ChooseMode | `ChangeModesScreen` #130 | 1 1 1 0 0 | "Change Mode", tabs Comp / Casual / Practice / Custom, a scrolling row of mode cards, an info popup | remote config `GameModesV5` (the rotations; **not on disk**), offline modes from `ModesMenuSettings` | done: Practice tab = the offline list (Free Build = `Practice`, Zombies, Aim Trainer, Showdown Practice); `1v1` in Custom (it is a custom mode, `is_custom_game`); the others listed disabled |
-| Settings | `Settings` #183 / page #57748 | 1 1 1 0 0 | Tabs General / Keyboard / Controller; mouse sensitivity X/Y, aim and sniper-aim multipliers, invert Y, auto-open doors, edit on release, reset edit without confirm, scroll-wheel reset, FPS limit, show FPS, quality, SFX / music volume, colour, streamer mode; key bindings (Rewired control mapper) | `PlayerPrefs` (`SettingsPanel.cs`), Rewired | done (see §6) |
-| Locker | `LockerScreen` #79492 | 1 1 1 0 0 | Categories (Skins [off in this build], Pickaxes, Emotes, Stickers), item grid, 3D preview of the character (drag to rotate), equip | owned items (`ServerUser.Skins`), products | done: the Skins category with the 27 skins, preview on the animated character, equip → profile; Pickaxes/Emotes/Stickers disabled (not ported) |
+| Settings | `Settings` #183 / page #57748 | 1 1 1 0 0 | Tabs General / Keyboard / Controller; mouse sensitivity X/Y, aim and sniper-aim multipliers, invert Y, auto-open doors, edit on release, reset edit without confirm, scroll-wheel reset, FPS limit, show FPS, quality, SFX / music volume, colour, streamer mode; key bindings (Rewired control mapper) | `PlayerPrefs` (`SettingsPanel.cs`), Rewired | done: General and Keyboard, applied live (§6); Controller hidden (no gamepad); region / language / links disabled or left out; Server field added (B5) |
+| Locker | `LockerScreen` #79492 | 1 1 1 0 0 | Categories (Skins [off in this build], Pickaxes, Emotes, Stickers), item grid, 3D preview of the character (drag to rotate), equip | owned items (`ServerUser.Skins`), products | done: the Skins category with the 27 skins, preview on the animated character, equip → profile (§8.3); Pickaxes/Emotes/Stickers disabled (not ported); champion tabs hidden (backend) |
 | Profile | `ProfileScreen` #147 | 1 1 1 0 0 | Name, stats (victories, win %, K/D, kills), rank | `ServerUser.GeneralData.Stats` | hidden: no account screen yet; the stats it would read are kept by `Profile` (§7) |
 | EnterName | `EnterNameScreen` #60753 | 0 1 1 0 0 | Name entry | — | done as the first-launch name entry (inferred: on PC the name came from Steam; we have no account) |
 | ChooseDefaultSkin | `ChooseDefaultSkin` #32723 | 0 1 1 0 0 | Four characters, Select | — | hidden: mobile-only first launch in the original; the 4 skins (61–64) are not among the 27 we have |
@@ -105,14 +105,24 @@ Overlays and match screens:
 
 | Screen | Object | What it shows / does | Port |
 |---|---|---|---|
-| Matchmaking / loading | `LoaderCanvas` #11445 | Three spinning circles, "Loading..." / "Matchmaking..." / "Get ready! Starting game...", `n/max` or a timer, Cancel, "Autostarts in N" | done |
-| HUD | `Hud` #5114, PC layout `WebProV1` #2152 | Weapon and building hotbars (grid layouts), ammo, building materials, health/shield bars (`WebStatBars`), crosshair per weapon (`CrosshairDefinition`s) and hit marker, sniper / red-dot scope images, kill feed, player counters (alive / killed / spectating), minimap (off in `1v1`: `is_minimap_visible: false`), "Hold ALT to free mouse cursor", "Hold B to use emotes & stickers", pause icon (off on PC), HUD effects (vignette, speed lines...) | done (see §8) |
+| Boot loading | `InitialScene` / `LoadingScreen` #39 | `Preloader-Sentinel` art, the step ("Downloading Assets", "Starting Game", …) and a bar with a percentage | done: "Downloading Assets" with the bar following the art that has loaded, then "Starting Game"; the percentage (a legacy `Text`) is not drawn; the gates' other steps (signing in, server list) have no counterpart |
+| Matchmaking / loading | `LoaderCanvas` #11445 | Three spinning circles, "Loading..." / "Matchmaking..." / "Get ready! Starting game...", `n/max` or a timer, Cancel, "Autostarts in N" | done ("Autostarts" never: no auto-start without a backend) |
+| HUD | `Hud` #5114, PC layout `WebProV1` #2152 | Weapon and building hotbars (grid layouts), ammo, building materials, health/shield bars (`WebStatBars`), crosshair per weapon (`CrosshairDefinition`s) and hit marker, sniper / red-dot scope images, kill feed, player counters (alive / killed / spectating), minimap (off in `1v1`: `is_minimap_visible: false`), "Hold ALT to free mouse cursor", "Hold B to use emotes & stickers", pause icon (off on PC), HUD effects (vignette, speed lines...) | done (§8.4); not ported: crosshair spread, the cooldown ring, kill-feed animations, HUD effects |
 | Pause | `Pause Menu` #4843 | Darkened background, "click to resume" area, Settings, Exit; party settings (party only) | done |
 | Waiting | `ResultsScreens/Container/Waiting` #11314 | "Waiting for players (1/2)" | done |
 | Eliminated | `.../Eliminated` #2136 | "Eliminated by <name>" in the killer's colour | done |
-| Win / defeat transition | `WinFxHolder` / `DefeatFxHolder` | `panel-victory` / `panel-defeat` with electricity | done as a static frame (the animation curves are not converted) |
+| Win / defeat transition | `WinFxHolder` / `DefeatFxHolder` | `panel-victory` / `panel-defeat` with electricity | done as a static frame (the animation curves and the slow motion are not converted) |
 | 1v1 result | `1v1LeaderboardResults` #1552 | Background, "Victory!" / "Defeat" / "Time's Up!", the mode's name, trophies (rank gain, only with `ShouldUpdateRank`: off for `1v1`), two rows (rank icon, name, `(kills/deaths)`, Winner! / Tie), Continue, Play Again | done |
 | Report player | `ReportHolder` | Report button (online, logged in) | hidden: no backend to report to |
+
+**Hats and masks** (`brainstorm.md` §1.24): no screen of the original equips a head part. The locker's
+categories are skins, pickaxes, emotes and stickers; `PlayerSkinManager.ChangeHeadSkin` only takes the head part
+a skin entry names, and none of the 27 names one (`docs/port/skins.md` §1). So the 39 hats and masks stay out.
+
+**Mode select** shows the original's categories and cards; which modes the online categories list is the
+original's remote config (not on disk), so they list a set of the original's modes (inferred), locked with
+"To be unlocked" except `1v1`; the cards sit up to 40 px closer than in the original where small and medium cards
+meet (the negative spacing of the category's layout group and empty grids add up differently here).
 
 ## 4. Result screen counting (what the original counts and keeps)
 
@@ -147,11 +157,39 @@ guest without those features; their buttons are left out of the lobby rather tha
 
 ## 6. Settings (PC page)
 
+`OverlayCanvas/Settings/SettingsScreen/SettingsWeb` #114, port `crates/client/src/settings.rs`. Tabs
+(`BottomTabsHelper` #104670): **General** = `ContentGame` #440 (sound sliders, Show FPS, FPS limit [Steam only,
+`SettingsPanel.cs:372`], quality ◀▶ Low/Medium/High, streamer mode; region, language and links), **Keyboard** =
+`ContentWeb` #267 (the key grid of 27 `ActionDisplay`s, edit on release, scroll wheel reset, Reset keybinds;
+sensitivity X/Y, invert Y, targeting and sniper sensitivity, auto-open doors, reset edit choice), **Controller**
+#271 hidden (no gamepad). The mouse settings sit on the Keyboard tab, as in the original.
+
 Defaults from `SettingsPanel.InitSettingsInputs` (`DEC/SettingsPanel.cs:360-390`): sensitivity X and Y
 **0.28**, aim multiplier **1**, sniper-aim multiplier **1**, invert Y off, auto-open doors on, edit on
 release on, reset edit without confirm on, scroll-wheel reset off, show FPS off, streamer mode off, SFX
-volume 1, music 0.5, colour slider 0.6, quality 2 (Steam), FPS limit (Steam). The sensitivity maths is the
-original's (`docs/port/client.md` "Sim and rendering": 0.28 × 8.267501 × 0.1 degrees per count).
+volume 1, music 0.5, colour slider 0.6 (no colour slider on the PC page), quality 2 (Steam), FPS limit 144
+(Steam, `Utils.CheckDefaultFPS`). Percent fields show value × 100 with one decimal; typed numbers above 1 are
+percentages, clamped 0..10 (`SettingsInputPercents.cs:97-122`).
+
+Applied live: look = 0.1 × 8.267501 × slider degrees per count per axis, × the aim multiplier while aiming, ×
+the sniper multiplier × 0.25 through a scope instead, y negated with invert Y (`InputCalculations.cs:229-296`;
+`input::degrees_per_count`); edit on release / reset edit choice confirm on button-up, scroll-wheel reset resets
+the edit and stops wheel cycling (`EditingManager.cs:257-273, 409-431`, `PlayerBuildingManager.cs:400`,
+`WeaponsController.cs:1661`); SFX volume = Bevy's `GlobalVolume` (`MasterAudio.MasterVolumeLevel`,
+`AudioManager.cs:27-30`); Show FPS = the lobby's `FpsCounter` #130071 (the match HUD's #4147 is not converted).
+Kept, not applied: music (no music), FPS limit, quality, streamer mode, auto-open doors (the sim always
+auto-opens), colour.
+
+Key bindings (`RebindManager`): click a key, "..." until the next key or button (3 s timeout); Escape and the left
+mouse button are protected; a key taken from another action is removed there, except the right button and the
+wheel (`allowedMultipleKeys`); "Reset keybinds" = `RestoreDefaults`. Stored in the profile and applied to the
+`Keymap`. Inferred: one element per action direction, text names instead of mouse glyphs, the FPS dropdown steps
+on click.
+
+**B5 (our addition):** a "Server:" field in place of the region dropdown (`Region` #42197), with the sensitivity
+field's look; host:port or a `ws://` URL into `Profile.server`; empty = the page's host on port 9800
+(`menu::server_url`), shown as such. The pause menu's Settings opens the same screen over the match; Back closes
+it.
 
 ## 7. Profile (local for now)
 
@@ -235,4 +273,59 @@ and Play again:
 cd ~/rusty1v1LOL && target/release/rusty1v1-server --bind 127.0.0.1:9800 &
 cd ~/rusty1v1LOL && target/release/rusty1v1 --server 127.0.0.1:9800 --auto "type:Alpha;click:enter_name/Ok (Button);click:lobby/BottomPanel/PlayButtonParent/PlayButton;until:match;bot:shooter;until:results/Container/ResultScreensContainer/1v1LeaderboardResults/BottomPanel/BarContainer/Continue;shot:a.png;click:results/Container/ResultScreensContainer/1v1LeaderboardResults/BottomPanel/BarContainer/PlayAgain;until:match;quit"
 ```
+
+### 8.3 The Locker (`crates/client/src/locker.rs`)
+
+`LockerScreen` #79492 with its list filled from three converted prefabs (`locker_row` = `Row`, `locker_item` =
+`ScrollerItem`, `locker_placeholder` = `LockerRowPlaceHolder`; `SCREENS` in `tools/datagen/src/ui.rs`), spawned
+with `Ui::spawn_copy` (a copy of a converted subtree under a parent, as its own `Tree`).
+
+* **Decision: the Skins category is on.** In the build its button is off and the screen opens on `Special` (the
+  Pickaxes button): skins moved to the champion screens, which need the backend. Here it opens on Skins with the
+  27 skins of `skins.ron`, all owned; Pickaxes, Emotes and Stickers are shown disabled (not ported). The champion
+  tabs (`BottomAnchor`) and the new-item counters are hidden.
+* List order (`CategoryController.GetScrollerItemsOfCategory`): the locker's default skin (`_lockerDefaultSkins` =
+  Quick) first, then by rarity (stable); skins without a rarity count as Common (inferred). Rows of 4
+  (`_itemsPerRow`); cells shrink to fit as the `HorizontalLayoutGroup` does, height from the `AspectRatioFitter`
+  (0.8). Filters show for the rarities present (All, Mythic).
+* Item: rarity colour (`LocalProductsData._rarityDefinitions`), thumbnail (`skins.ron` `thumbnail`, cut by
+  `ui_assets.py` into `ui/skins/`), tick when equipped; selected: frame, plus "Equip", or "Equipped" for the
+  equipped one. A click selects (details and preview follow); a click on the selected item equips (`EquipSkin` →
+  `Profile.skin`, saved, sent when joining) and refills the list. Details: name and "{0} Skin" with the rarity's
+  name, in the rarity's colour.
+* Preview (`SkinPreviewPresenter`): a camera on its own render layer draws the skin's model with the game's idle
+  (the menu's `new_idle_animation` is not baked) into a 1028×1028 texture shown in `PlayerTexture`; a drag over it
+  turns the player 1° per pixel (`DragToRotate`, 350 px raycast padding each side). Camera placement inferred (FOV
+  30° from #110493).
+* Not ported: the player's shadow sprite, the skin-loading spinner, drag-to-scroll on items, the locked-items
+  separator (everything is owned), hover tint on items. The lobby's avatar picture stays the default one.
+
+### 8.4 The HUD (`crates/client/src/hud.rs`)
+
+`hud.rs` spawns the converted `hud` screen (`Hud` #5114) under its own root, once per match, and turns on the PC
+layout `WebProV1` #2152 (`HudManager.InitializeHUDLayoutMode`, `HUDMode.WebPro`). Set up once:
+`PlatformVisibility` nodes show on PC exactly when their name ends in `Web` (inferred from the 70 in NormalMap);
+`ControllerKeyImage`s, HUD effects, the kill indicator, the minimap (`IsMinimapVisible`), abilities
+(`_hideIfEmpty`), the stat-bar avatar (`ShowTeammateHud`) and level texts (`LevelCap` 1) are hidden; key hints
+are the first keyboard binding (`ActionDisplay`). Each frame it reads the sim: slots (`InitWeaponSlot`,
+`HotbarSlot`; icon = the weapon graphics' `HotbarIcon`, selected outline), the ammo box (`SetWeaponAmmo`,
+`_hideRedundantButtons`), the building bar and materials (`SelectBuilding`, `ToggleBuildingButtonsVisibility`),
+health and armor (`UIBar`: horizontal fill from the left, the red `DecreaseEffect` eases with `(t/5)²`), the
+crosshair (`HudManager.Crosshairs`: Melee in build mode, the weapon's `CrosshairType`, none while dead or scoped),
+the scopes (`ActivateScope`, scale = `GetZoomPercentage`), the hit marker (`HitMarkerController`: my non-melee
+hits on players, white 0.5 s / red 0.8 s on headshots), the kill feed (`KillFeed`, 3 items × 5 s, `KillFeedIcon`
+turned by `KillFeedIconAngle`; fall and default icons without a killer; off in offline modes, as in the original),
+the player counters (only without `CanSeePlayerList`) and the tips (emotes until the game starts; free cursor only
+with `IsWeaponHotbarAdjustable`). It hides while the pause menu or the result screen is up
+(`MainCanvasManager.SetVisibility`). Not ported: crosshair spread, the gradual-reload cooldown ring (radial fill),
+the kill-feed animations, the kill indicator and HUD effects. The F1 help (hidden at start), the build/edit
+messages and banners are the port's own overlays at the end of `hud.rs`.
+
+## 10. Screenshots (`ignored/screenshots/task10/`)
+
+`00_toon_*` (Step 0), `01_boot_loading`, `02_enter_name`, `03_lobby`, `04_choose_mode`, `05_lobby_practice`,
+`07_pause`, `08_back_lobby`, `09_match_again`, `10_queue_alone` (Matchmaking 1/2), `11_match_B`, `12_result_win`,
+`13_result_loss`, `14_play_again_loader`, `15/16_matched_again_*`, `17_hud_1v1_A`, `18_lobby_after_wins` (Wins:
+2), `19_settings_over_match`, `20_pause_again`; `settings/`, `locker/`, `hud/` (the agents' sets); `web/` (headless
+Chromium).
 
