@@ -702,6 +702,13 @@ fn camera(mut commands: Commands) {
             ..default()
         },
         bevy::ui::IsDefaultUiCamera,
+        // The same multisampling as the game's camera (`scene.rs`): cameras that differ do not share
+        // the window's image, and the UI camera, which does not clear during a match, would show its own.
+        if cfg!(target_arch = "wasm32") {
+            Msaa::Off
+        } else {
+            Msaa::Sample4
+        },
     ));
 }
 
