@@ -121,7 +121,7 @@ fn spawn(
     // The original locks the mouse when the match loads; a browser only lets a click do that, so
     // there the pause menu's "click to resume" comes first.
     *state = MatchUi {
-        grab: true,
+        grab: cfg!(not(target_arch = "wasm32")),
         ..MatchUi::default()
     };
     // Roots of their own: the match's entities, gone with it (`menu::leave`).
