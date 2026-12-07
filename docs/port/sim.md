@@ -1,4 +1,4 @@
-# `rusty1v1-sim`: the authoritative rules (Task 03, feel pass Task 05, match flow Task 08)
+# `rusty1v1-sim`: the authoritative rules (Task 03, feel pass Task 05, match flow Task 08 and 10)
 
 Engine-free Rust crate (`crates/sim`) holding every rule Practice needs: movement and collision,
 the camera and aiming, health/armor/respawn, the classic-kit weapons (and the loadout kit),
@@ -31,7 +31,7 @@ Numbers come from the data pack (`data/original/*.ron`, [datapack.md](datapack.m
 | `script::{Scenario, Script}` | The scenario format and its driver, shared by `simcli` and the client's `--script`. `loadouts: true` starts with the loadout kit (pickaxe, 9mm Pistol, SCAR). |
 | `EntityId` (`u32`) | Avatar index: dummies first, then players. `PieceId` (`u32`) increases, never reused. No ECS. |
 | `PlayerInput` | Per player, per tick: move x/y, look yaw/pitch (radians; Bevy convention, 0 faces -Z), jump, crouch (toggle), fire (held), aim (held), reload, hotbar slot, build-piece hotkey, place (held), rotate (ramps), interact (doors), edit (final tile mask). No sprint/walk key: sprint is always on (`player.md` §0.5). Missing input = stand still, same look. |
-| `SimEvent` | Spawned, Respawned, LeftBoundaries{to}, Jumped, Landed{drop}, CrouchChanged, ImmunityEnded, WeaponSwitched, ShotFired{origin, dir}, Hit{target, distance, shots, headshots, damage}, Damaged{health/armor lost, cause}, Killed{killer, headshot}, ReloadStarted, Reloaded, BuildModeChanged, PieceBuilt, BuildRejected{reason}, PieceDamaged, PieceEdited, EditRejected, DoorToggled{angle}, PieceRemoved{Destroyed/Collapsed}; the match flow's WaitingForPlayers, RoundCountdown, RoundStarted, RoundEnded, ResultScreen, RematchAsked (Task 08). Emitted in a fixed order. |
+| `SimEvent` | Spawned, Respawned, LeftBoundaries{to}, Jumped, Landed{drop}, CrouchChanged, ImmunityEnded, WeaponSwitched, ShotFired{origin, dir}, Hit{target, distance, shots, headshots, damage}, Damaged{health/armor lost, cause}, Killed{killer, headshot}, ReloadStarted, Reloaded, BuildModeChanged, PieceBuilt, BuildRejected{reason}, PieceDamaged, PieceEdited, EditRejected, DoorToggled{angle}, PieceRemoved{Destroyed/Collapsed}; the match flow's WaitingForPlayers, RoundCountdown, RoundStarted, RoundEnded, ResultScreen (Task 08; RematchAsked until v0.9.0). Emitted in a fixed order. |
 | `game::Match` | The match flow of online last-player-standing modes ("Match flow" below); `World::game`, `None` in other modes. |
 | Order inside a step | Collapse timers; then each avatar in id order: respawn countdown if dead; immunity countdown; (players) look → camera zoom, recoil and shake → build/combat state → slot → movement (+ doors walked into, fall damage) → interact → edit → place or weapons (reload progress, aim, trigger). Then the map boundaries for every living avatar. |
 | Timers | Respawn, immunity, reload, jump hold and collapse run on whole ticks (`ticks(s) = round(s / dt)`); the fire-rate cooldown is f32 seconds with the remainder carried, so the average rate equals the RPM. |
@@ -149,18 +149,21 @@ Practice's hashes are the same as v0.7.0.
 | `Starting { ticks }` | reset done (builds removed, players at their single spawn points in join order with the starting health, armor, weapons, ammo and materials) | look only | 60 ticks (3 s): `InProgress` |
 | `InProgress { ticks }` | `RoundStarted` | act | a death or a leave with ≤ 1 player alive, or 2000 ticks (100 s): `Ending` |
 | `Ending { ticks }` | `RoundEnded { winners, tie, timed_out }` | act | 50 ticks (1.5 + 1 s): `Ended` |
-| `Ended` | `ResultScreen` | look only | every player present pressed rematch (`PlayerInput::rematch`, Enter) → reset, `Starting`; or a new player joins after a leave |
+| `Ended` | `ResultScreen` | look only | never: a room plays one match (since v0.10.0); "Play again" queues for a new room (`docs/port/netcode.md` §11) |
 
 Events: `WaitingForPlayers`, `RoundCountdown { round, ticks }`, `RoundStarted`, `RoundEnded`,
-`ResultScreen`, `RematchAsked`. "Round" counts matches in the room.
+`ResultScreen`. "Round" is 1 for the match of the room.
 
-**Our additions (not the original's):** the rematch in place instead of a new matchmaking room, the
-match number, and `wins` per player across matches in the room (shown as the score). The start
-countdown is shown on screen although the original shows none for `StartInstantly`.
+**Since v0.10.0 this is the original's flow**: one match per room, the result screen, "Play again" through
+matchmaking (`docs/port/ui.md` §2, §4). v0.8.0–v0.9.0 had our additions instead: a rematch in place when
+both pressed Enter, a match number and `wins` per player across matches in the room (`brainstorm.md`
+§1.23); they are gone. The start countdown is no longer shown (the original shows none for
+`StartInstantly`); the 3 s in which nobody can act stay.
 
-Tests: `crates/sim/src/game.rs` (unit), `crates/sim/tests/game.rs` (countdown with frozen input, a
-kill, the result screen, rematch reset, leaver, time-out tie, a new opponent after a leaver),
-`crates/protocol/tests/loopback.rs` (several matches through the in-process server, a leaver).
+Tests: `crates/sim/src/game.rs` (unit), `crates/sim/tests/game.rs` (countdown with frozen input, a kill
+and the result screen with nothing restarting, leaver, time-out tie, a decided match staying decided),
+`crates/protocol/tests/loopback.rs` (one match through the in-process server, a leaver),
+`crates/protocol/src/lobby.rs` (matchmaking, Play again).
 
 ## (inferred) list
 

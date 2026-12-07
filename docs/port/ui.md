@@ -182,12 +182,57 @@ Pipeline (no Unity needed):
    `UiNode`s: rect, image (sprite name, colour, simple / sliced / tiled / filled), text (string-table key or
    the node's id, TMP font, size, auto-size range, colour, alignment, style, wrap), layout group, content size
    fitter, layout element, button look (`ButtonBehaviourOnAction`), clip, scroll, input field, aspect fitter,
-   and the game's own scripts on the node (so the client can bind to it by name). Plus the sprites' texel
-   sizes and 9-slice borders and the Canvas scaler. Ids and numbers only (6.1 MB; the mode-select screen's
-   pre-built cards are cut to 2 per grid).
-3. `target/venv/bin/python -I tools/scripts/ui_assets.py` → `ignored/assets/ui/`: the 295 sprites the layouts
+   the game's own scripts on the node (so the client can bind to it by name) and the sorting order of
+   canvases that sort on their own. Plus the sprites' texel sizes and 9-slice borders, the Canvas scaler and
+   the mode cards of `ModesMenuSettings` (mode, card sprite, layout, offline). Ids and numbers only (6.1 MB;
+   the mode-select screen's pre-built cards are cut to 2 per grid).
+3. `target/venv/bin/python -I tools/scripts/ui_assets.py` → `ignored/assets/ui/`: the sprites the layouts
    draw cut out of their atlas textures, the TMP fonts' source fonts (`Blinker-Bold`, `Blinker-Black`; the
    export has no source for `LiberationSans SDF`, used by 14 texts, so it falls back to Blinker-Bold), the
    English string tables (75 tables, 733 strings; every one of the 134 keys the layouts use resolves) and the
-   authored text of every TMP node, and a `manifest.ron`. The build also has Spanish and Hebrew tables (not
-   extracted).
+   authored text of every TMP node, the mode cards' names, and a `manifest.ron`. The build also has Spanish
+   and Hebrew tables (not extracted). The build scripts copy the folder into `dist/*/assets/ui/`.
+
+### 8.2 Drawing them (`crates/client/src/ui/`)
+
+* `ui/layout.rs` (pure, tested): a RectTransform outside a layout group becomes an absolutely placed Bevy node
+  (each axis stretched between its anchors and inset by the offsets, or pinned to its anchor at
+  `anchoredPosition` with the pivot moved there by a `UiTransform` translation of a fraction of the node's own
+  size, so a node sized by its content still lands right); a child of a layout group becomes a flex item
+  (horizontal / vertical groups) or a wrapping item (grids) with the group's padding, spacing, child alignment,
+  control and expand flags; content size fitters size to content. `CanvasScaler` (Expand) is `UiScale`.
+* `ui/mod.rs`: loads `ui.ron` (data pack) and `texts_en.ron` (assets), spawns a screen's tree (names, images
+  with 9-slices (`max_corner_scale` carries Unity's pixels-per-unit), TMP texts as Bevy text aligned in their
+  box, clipping for `Mask` / `RectMask2D` / `SoftMask`, canvas sorting as `GlobalZIndex`), finds nodes by path,
+  and provides the widgets: buttons (hover tint and press scale of `ButtonBehaviourOnAction`, disabled tint),
+  text fields (`TMP_InputField`: typing, placeholder), scroll areas (mouse wheel). A scene's root canvas is
+  saved with no size and scale 0; it is sized to the window. Gamepad key hints (`ControllerDependantImage`)
+  stay hidden (no gamepad support).
+* `ui/nav.rs` (pure, tested): `ScreenSwitchHandler`'s history (section 2).
+* `ui/text.rs`: string-table lookup, TMP rich-text tags dropped (colours and sizes inside a text are not drawn),
+  `{0}` arguments.
+* `menu.rs`: the flow (section 2): the menu screens, Play (offline room, or the server's queue with the
+  loader), the hand-off to the match and back (Continue, Exit, Play again after 1 s), failed joins shown under
+  the Play button (`ShowPlayErrorText`). The menu hides the lobby's backend parts (section 3).
+* `choose_mode.rs`: the mode select screen (section 3). `matchui.rs`: waiting, eliminated, the win / defeat
+  transition, the 1v1 result screen, the pause menu, the stats (section 4). `profile.rs`: section 7.
+
+The web page no longer takes the pointer lock with its "Click to play" button: the menus need the mouse; a
+match takes it with a click (the pause menu's "click to resume", which is also what shows when a match starts
+in a browser, since pointer lock needs a click).
+
+## 9. Testing the UI: `--auto`
+
+`--auto "<steps>"` (web: `&auto=`) drives the menus and matches unattended (`crates/client/src/autopilot.rs`):
+`click:<screen>/<path>`, `type:<text>`, `until:<screen>/<path>` / `until:match`, `wait:<s>`, `shot:<file>`,
+`bot:shooter|builder` (a scripted player from `rusty1v1_protocol::bot` plays the match), `release` (lets go of the
+mouse: the pause menu), `dump:<screen>/<path>` (logs a node and its parents), `quit`. It keeps the player's
+profile out of it (memory only). Natively `shot:` writes the file; in a browser it logs `--auto: mark <file>` and
+`tools/web-smoke.mjs` takes the picture. Example: two clients against a server play a 1v1, get the result screen
+and Play again:
+
+```sh
+cd ~/rusty1v1LOL && target/release/rusty1v1-server --bind 127.0.0.1:9800 &
+cd ~/rusty1v1LOL && target/release/rusty1v1 --server 127.0.0.1:9800 --auto "type:Alpha;click:enter_name/Ok (Button);click:lobby/BottomPanel/PlayButtonParent/PlayButton;until:match;bot:shooter;until:results/Container/ResultScreensContainer/1v1LeaderboardResults/BottomPanel/BarContainer/Continue;shot:a.png;click:results/Container/ResultScreensContainer/1v1LeaderboardResults/BottomPanel/BarContainer/PlayAgain;until:match;quit"
+```
+

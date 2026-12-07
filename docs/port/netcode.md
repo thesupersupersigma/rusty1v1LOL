@@ -1,4 +1,4 @@
-# Netcode: online step 1 (Task 06)
+# Netcode: online play (Task 06), the lobby and rooms (Task 10)
 
 An authoritative server runs `rusty1v1-sim`; clients send their commands and draw the state the
 server sends back (`brainstorm.md` §1.6, §1.22). Offline Practice runs the same server room
@@ -16,8 +16,9 @@ We keep its numbers and rules (they live in the sim) but not that trust model: t
 movement, hits, damage, builds, edits, deaths and the scoreboard, and a client can only say which
 buttons it pressed and where it looks (`PlayerInput`). Network §17 lists what a replacement
 server needs; this task covers 1 (connect, version gate, clock), 3 (one room), 6 (spawns), 8–11
-(movement, shooting, building, death) and 13 (leave). Matchmaking and the backend are later
-tasks; the match controller (start, game length, win, results) came in Task 08 (section 8).
+(movement, shooting, building, death) and 13 (leave). The match controller (start, game length, win,
+results) came in Task 08 (section 8), matchmaking and rooms in Task 10 (section 11); the backend is
+later.
 
 ## 2. Transport
 
@@ -107,57 +108,65 @@ gameplay. The sim stays engine-free; the server binary has no Bevy.
 
 ## 6. Joining and leaving
 
-1. Client → `Hello { version, name, skin }`.
-2. Server checks the protocol version, the player limit and the name (trimmed, no control
-   characters, at most 24 characters; else `Rejected` and close), resolves the skin (an id of
-   `skins.ron`; anything else becomes the default skin, the player is not
-   rejected), adds a player at the next
-   single spawn point, and answers `Welcome { version, player, mode, seed, tick }` and a full
-   `Snapshot` of the world right now. The client builds the same world (`World::new` with the
-   server's mode and seed and its own copy of the data pack; it must match the server's) and
-   starts sending commands.
-3. Leaving (closing the socket, or `Bye`): the player's body is removed for good
-   (`World::remove_player_with`: dead, never respawns, id not reused), the scoreboard marks it. In a
-   `1v1` the match goes to the other player (section 8).
+1. Client → `Hello { version, name, skin, mode }`: the mode the player picked in the menu (empty: the
+   server's default mode, which is what `--connect` and the bots send).
+2. The **lobby** (section 11) checks the protocol version, the name (trimmed, no control characters, at
+   most 24 characters) and the mode (it must exist and be played online; else `Rejected` and close) and
+   puts the connection in that mode's queue, answering `Queued { players, max }` whenever the queue
+   changes.
+3. When `max` connections wait for the same mode, they get a room of their own: the room resolves each
+   skin (an id of `skins.ron`; anything else becomes the default skin, the player is not rejected), adds
+   the players at the next single spawn points and answers `Welcome { version, player, mode, seed, tick }`
+   and a full `Snapshot` of the world right then. The client builds the same world (`World::new` with the
+   server's mode and seed and its own copy of the data pack; it must match the server's) and starts
+   sending commands.
+4. Leaving (closing the socket, or `Bye`): from the queue, the queue shrinks; from a room, the player's
+   body is removed for good (`World::remove_player_with`: dead, never respawns, id not reused) and the
+   scoreboard marks it. In a `1v1` the match goes to the other player (section 8). A room whose last
+   player left closes.
 
-## 7. Messages (`PROTOCOL_VERSION` 3)
+## 7. Messages (`PROTOCOL_VERSION` 4)
 
 All messages are postcard-encoded enums; anything that does not decode exactly (trailing bytes
 included) closes the connection. The version is checked in `Hello`/`Welcome`.
 
 | Direction | Message | Fields |
 |---|---|---|
-| C → S | `Hello` | `version: u16`, `name: String`, `skin: String` (the string the original sends in `ChangeSkinsRPC`, `PlayerSkinManager.cs:361-364`) |
+| C → S | `Hello` | `version: u16`, `name: String`, `skin: String` (the string the original sends in `ChangeSkinsRPC`, `PlayerSkinManager.cs:361-364`), `mode: String` (since 4) |
 | C → S | `Input` | `ack: Option<u64>` (newest snapshot tick held), `first: u64` (label of `inputs[0]`), `inputs: Vec<PlayerInput>` (≤ 32; `player` is ignored) |
 | C → S | `Bye` | |
+| S → C | `Queued` | `players: u32`, `max: u32` (since 4: the original's matchmaking screen shows them as `players/max`, `LoaderUI.UpdateRoomInfo`) |
 | S → C | `Welcome` | `version: u16`, `player: u32`, `mode: String`, `seed: u64`, `tick: u64` |
 | S → C | `Rejected` | `reason: String` (then the server closes) |
 | S → C | `Snapshot` | `tick`, `baseline: Option<u64>` (`None` = full), `last_input: Option<u64>`, `lead: i32`, `rng`, `next_piece`, `avatar_count`, `avatars` (changed), `pieces` (new or changed), `removed` (piece ids), `events: Vec<(u64, SimEvent)>`, `roster: Option<Vec<RosterEntry>>`, `game: Option<Match>` (the match flow's state, whole every time: about 20 bytes) |
 
 `PlayerInput`: `move_x`, `move_y`, `yaw`, `pitch` (f32), `jump`, `crouch`, `fire`, `aim`,
-`reload`, `place`, `rotate`, `interact`, `rematch` (bool), `slot: Option<u8>`,
-`build: Option<BuildingType>`, `edit: Option<u32>`.
+`reload`, `place`, `rotate`, `interact` (bool), `slot: Option<u8>`, `build: Option<BuildingType>`,
+`edit: Option<u32>`.
 
-Version 2 (Task 08): `Snapshot::game` and `PlayerInput::rematch`, and the match events in
-`SimEvent`. `rematch` is a press: a late command's press is applied with the next step, like a jump.
+Version 2 (Task 08): `Snapshot::game` and `PlayerInput::rematch`, and the match events in `SimEvent`.
+Version 4 (Task 10): `Hello::mode`, `Queued`; `PlayerInput::rematch`, `Match::rematch`, `Match::wins` and
+`SimEvent::RematchAsked` are gone (one match per room, section 11).
 
 ## 8. Modes
 
-Default since Task 08: **`1v1`**, the original's match (`modes.ron`: NormalMap, 2 players,
-building and weapons, no zone or loot, `respawn_on_death: false`, `LastPlayersStanding`, 100 s).
-The match flow runs in the sim ([sim.md](sim.md), "Match flow"), so the server only steps it and
-the clients see it through snapshots and events: waiting for the second player, 3 s with nobody
-able to act, then a kill, a leaver or the 100 s limit (a tie) ends the match, the result screen
-follows 2.5 s later, and when both players press **Enter** the next match starts in place (builds
-removed, both back at their spawns with fresh health, armor and weapons; our addition: the original
-requeues). A player leaving hands the match to the other; a new player joining a waiting room or a
-finished match starts a fresh one. The server logs `event=match_waiting|match_starting|
-match_started|match_ended` (`winners`, `tie`, `timed_out`); `--bots` press rematch by themselves.
+Default: **`1v1`**, the original's match (`modes.ron`: NormalMap, 2 players, building and weapons, no
+zone or loot, `respawn_on_death: false`, `LastPlayersStanding`, 100 s). The match flow runs in the sim
+([sim.md](sim.md), "Match flow"), so the room only steps it and the clients see it through snapshots and
+events: the 3 s start with nobody able to act (both players are there from the start: the lobby opens a
+room only when it is full), then a kill, a leaver or the 100 s limit (a tie) ends the match, and the
+result screen follows 2.5 s later. **The room plays one match**: "Play again" on the result screen closes
+the connection and queues again (section 11), as the original leaves its room and matchmakes again
+(`MatchResultScreen.PlayAgainPressed`, `Connector.cs:404-414`, `docs/port/ui.md` §2). Until v0.9.0 both
+players stayed and pressed Enter for a rematch in place, and the room counted wins (`brainstorm.md`
+§1.23). The server logs `event=match_waiting|match_starting|match_started|match_ended` (`winners`, `tie`,
+`timed_out`) with the room's number.
 
-`--mode Practice` keeps the old Practice rules with 2 players: respawn after 2 s at a random
-single spawn, no fall damage, unlimited ammo and materials, and Practice's 5 static dummies only
-offline. Other online modes without a last-player-standing solo win condition (`FFA_Normal`, team
-modes, Clash) run without a match flow, as before.
+`--mode Practice` keeps the old Practice rules with 2 players: respawn after 2 s at a random single spawn,
+no fall damage, unlimited ammo and materials, and Practice's 5 static dummies only offline. It is an
+offline mode, so the lobby only accepts it when it is the server's default (`--mode`), for testing. Other
+online modes without a last-player-standing solo win condition (`FFA_Normal`, team modes, Clash) run
+without a match flow, as before; the menus offer only `1v1` online.
 
 ## 9. Measured (tsss-server, 2× Xeon E5620)
 
@@ -218,7 +227,7 @@ cd ~/rusty1v1LOL && cargo test -p rusty1v1-protocol -p rusty1v1-server
 ```
 
 Server flags: `--bind` (default `127.0.0.1:9800`), `--mode` (default `1v1`), `--seed`,
-`--max-players` (default 2), `--tick-log`, `--bots N`, `--data <dir>`. Logs are `key=value`
+`--max-players` (players a room starts with, default 2), `--tick-log`, `--bots N`, `--data <dir>`. Logs are `key=value`
 lines on stderr (`event=listening|connect|join|match_waiting|match_starting|match_started|build|
 kill|match_ended|disconnect|stats|shutdown`); `stats` every
 10 s gives bytes per second and the share of time spent stepping.
@@ -254,7 +263,7 @@ cd ~/rusty1v1LOL && tools/build-web.sh && tools/serve-web.sh
 ```
 
 then open `http://100.101.174.125:8787/?connect=ws://100.101.174.125:9800&name=Super`.
-Hold Tab for the scoreboard. A third player is turned away (`--max-players 2`). Stop the server
+Hold Tab for the scoreboard. A third player waits in the queue for an opponent. Stop the server
 with Ctrl-C.
 
 ### Not done yet: playing from outside the tailnet
@@ -265,3 +274,31 @@ accounts reach it, and the server keeps binding to localhost. The web client can
 `wss://...` as is; the native client cannot yet (no TLS in its `tungstenite` build: add the
 `rustls-tls-webpki-roots` feature), and Access would need a service token or a browser login
 for native clients. Not configured in this task.
+
+## 11. Lobby, matchmaking and rooms (Task 10)
+
+The original matchmakes through Photon (join or create a room of the selected mode, wait until it is
+full, `GameModeConnector`, `GameStarter`) or the Unity Matchmaker for some modes (`docs/map/backend.md`
+§10); "Play again" leaves the room, goes back to the main menu and matchmakes again. The server here does
+the same job itself (`crates/protocol/src/lobby.rs`, run by `rusty1v1-server`):
+
+* **One connection per match.** A client connects, says `Hello` with its mode and waits in that mode's
+  queue (`Queued { players, max }`, the loader's `1/2`). Cancel closes the connection.
+* **Matching.** Whenever a queue holds `--max-players` connections (2), the oldest ones get a new room
+  (seed = `--seed` + the room's number) and are welcomed into it at once. There is no skill rating: the
+  original's (Elo, OpenSkill) lives on its backend.
+* **Rooms side by side.** Every room steps at 20 Hz in the server's loop; a room whose players have all
+  left closes (the last 8 closed rooms are kept for the log and the tests). Logs: `event=connect`,
+  `queued` (`mode`, `waiting`), `room_opened` (`room`, `mode`, `players`), `join`, `match_*`, `kill`,
+  `build`, `left_room`, `room_closed`, `disconnect`, `stats` (`rooms`, `connections`).
+* **Leaving.** From the queue: the queue shrinks. From a room before or during the match: the other player
+  wins (section 8). After the match: the room just loses the player; empty, it closes.
+* **Play again** is a new connection in the queue a second after the result screen
+  (`Connector.WaitAndPlayAgain`), so two players who both press it are matched again (into a new room) if
+  nobody else is waiting; Continue goes back to the menu without queueing.
+* Tests (`cargo test -p rusty1v1-protocol lobby`): two in the queue get a room and a third waits; four
+  get two rooms that both step, and an emptied room closes while the other plays on; a leaver loses in a
+  room and leaves the queue before one; Play again is a new connection matched again into a fresh room;
+  bad hellos (unknown mode, an offline mode, an empty name) are turned away. `crates/server/tests/online.rs`
+  plays a 1v1 through the lobby over real WebSockets, a third client waiting in the queue.
+
