@@ -193,17 +193,24 @@ pub const SOUNDS: [(&str, f32); 18] = [
     ("audio/edit_finish", 0.15),
 ];
 
-/// Manifest name of the model of a held weapon; `None` draws a placeholder.
-pub fn weapon_model(def: &WeaponDef) -> Option<&'static str> {
-    let i = match def.weapon_type {
+/// The prefab each of [`WEAPON_MODELS`] comes from (`Assets/GameObject/<prefab>.prefab`, the keys of
+/// `animator.ron`'s grips).
+const WEAPON_PREFABS: [&str; 5] = ["Pickaxe_0", "ShotgunPoly", "ARPoly", "Sniper", "9mmPistol"];
+
+fn weapon_index(def: &WeaponDef) -> Option<usize> {
+    Some(match def.weapon_type {
         WeaponType::Melee => 0,
         WeaponType::Shotgun => 1,
         WeaponType::AssaultRifle => 2,
         WeaponType::SniperRifle => 3,
         WeaponType::Pistol => 4,
         _ => return None,
-    };
-    Some(WEAPON_MODELS[i])
+    })
+}
+
+/// Manifest name of the model of a held weapon; `None` draws a placeholder.
+pub fn weapon_model(def: &WeaponDef) -> Option<&'static str> {
+    weapon_index(def).map(|i| WEAPON_MODELS[i])
 }
 
 /// One mesh of a model, placed relative to the model's (glTF space) origin.
@@ -235,6 +242,12 @@ impl Library {
     /// Meshes of a door shape's swinging panel, relative to the option node.
     pub fn door(&self, kind: BuildingType, option: usize) -> &[Part] {
         self.doors.get(&(kind, option)).map_or(&[], Vec::as_slice)
+    }
+
+    /// How the weapon's model sits in the hand and what the IK aims with.
+    pub fn grip(&self, def: &WeaponDef) -> Option<&rusty1v1_data::animator::WeaponGrip> {
+        let prefab = WEAPON_PREFABS[weapon_index(def)?];
+        self.animator.grips.iter().find(|g| g.prefab == prefab)
     }
 
     pub fn weapon(&self, def: &WeaponDef) -> &[Part] {
@@ -482,14 +495,26 @@ impl Models<'_> {
             .collect()
     }
 
-    fn find(&self, from: &[Handle<GltfNode>], name: &str) -> Option<&GltfNode> {
-        from.iter().filter_map(|h| self.nodes.get(h)).find_map(|n| {
-            if n.name == name {
-                Some(n)
-            } else {
-                self.find(&n.children, name)
-            }
-        })
+    /// The node called `name` below `root`, and its transform inside `root` (the root's own left out).
+    fn find_in(&self, root: &GltfNode, name: &str) -> Option<(&GltfNode, Transform)> {
+        root.children
+            .iter()
+            .filter_map(|h| self.nodes.get(h))
+            .find_map(|c| {
+                if c.name == name {
+                    Some((c, c.transform))
+                } else {
+                    let (n, at) = self.find_in(c, name)?;
+                    Some((n, c.transform.mul_transform(at)))
+                }
+            })
+    }
+
+    /// Everything below `root`, in `root`'s space (its own transform and mesh left out).
+    fn gather_children(&self, root: &GltfNode, out: &mut Vec<RawPart>) {
+        for child in root.children.iter().filter_map(|h| self.nodes.get(h)) {
+            self.gather(child, child.transform, out);
+        }
     }
 
     fn gather(&self, node: &GltfNode, at: Transform, out: &mut Vec<RawPart>) {
@@ -625,14 +650,18 @@ impl Models<'_> {
                 }
             } else {
                 let mut raw = Vec::new();
+                // The weapon is placed with the prefab root's own transform dropped
+                // (`WeaponModel.AddToPlayerLoadout` zeroes it), so parts start at the root's children.
                 // Every pickaxe skin is a node of the pickaxe prefab; the default one is (inferred).
                 if name == "weapons/pickaxe" {
-                    if let Some(node) = self.find(&roots, "Pickaxe_Default") {
-                        self.gather(node, node.transform, &mut raw);
+                    for root in roots.iter().filter_map(|h| self.nodes.get(h)) {
+                        if let Some((node, at)) = self.find_in(root, "Pickaxe_Default") {
+                            self.gather(node, at, &mut raw);
+                        }
                     }
                 } else {
                     for node in roots.iter().filter_map(|h| self.nodes.get(h)) {
-                        self.gather(node, node.transform, &mut raw);
+                        self.gather_children(node, &mut raw);
                     }
                 }
                 let parts = self.finish(raw, false, &mut cache);

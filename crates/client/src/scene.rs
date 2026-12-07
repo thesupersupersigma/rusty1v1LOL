@@ -62,6 +62,9 @@ pub struct AvatarView {
     holder: Entity,
     /// The holder sits in the character's hand.
     in_hand: bool,
+    /// The hand socket the holder is in, and the held weapon's transform under it (its grip).
+    socket: Option<Entity>,
+    hold: Transform,
     material: Handle<StandardMaterial>,
     color: Color,
     /// Seconds of hit flash left.
@@ -224,6 +227,8 @@ fn spawn_view(
             head: None,
             holder,
             in_hand: false,
+            socket: None,
+            hold: Transform::IDENTITY,
             material,
             color,
             flash: 0.0,
@@ -260,6 +265,8 @@ fn spawn_view(
         head: Some(head),
         holder,
         in_hand: false,
+        socket: None,
+        hold: Transform::IDENTITY,
         material,
         color,
         flash: 0.0,
@@ -375,14 +382,23 @@ fn avatars(
         let respawn_weapon = match rig {
             Some(r) if !view.in_hand => {
                 view.in_hand = true;
+                view.socket = Some(r.hand);
                 commands.entity(view.holder).insert(ChildOf(r.hand));
                 true
             }
             _ => false,
         };
+        // The pickaxe is in the left hand during its left swing.
+        if let (Some(r), Some(art)) = (rig, art.as_deref()) {
+            let socket = r.socket(art);
+            if view.socket.is_some_and(|s| s != socket) {
+                view.socket = Some(socket);
+                commands.entity(view.holder).insert(ChildOf(socket));
+            }
+        }
         if let Ok(mut t) = transforms.get_mut(view.holder) {
             *t = if view.in_hand {
-                Transform::IDENTITY
+                view.hold
             } else {
                 Transform::from_translation(grip(cfg, a))
                     .with_rotation(Quat::from_rotation_x(pitch))
@@ -396,6 +412,9 @@ fn avatars(
             .map(|w| w.def);
         if held != view.weapon || respawn_weapon {
             view.weapon = held;
+            view.hold = held
+                .and_then(|i| lib.grip(&cfg.kit[i]))
+                .map_or(Transform::IDENTITY, character::hold);
             commands.entity(view.holder).despawn_related::<Children>();
             if let Some(def) = held.map(|i| &cfg.kit[i]) {
                 let parts = lib.weapon(def);
