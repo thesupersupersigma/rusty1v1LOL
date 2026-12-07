@@ -15,6 +15,7 @@ mod edit;
 mod fx;
 mod hud;
 mod input;
+mod matchhud;
 mod net;
 mod pieces;
 mod scene;
@@ -121,6 +122,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>) -> App {
             edit::EditPlugin,
             fx::FxPlugin,
             hud::HudPlugin,
+            matchhud::MatchHudPlugin,
             capture::CapturePlugin,
             character::CharacterPlugin,
             net::NetPlugin,
