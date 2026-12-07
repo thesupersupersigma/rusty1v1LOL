@@ -34,6 +34,15 @@ bevy = { version = "=0.20.1", default-features = false, features = [
 [profile.release]
 strip = true
 
+# The browser build (tools/build-web.sh): whole-program optimisation, slower to build, faster and
+# smaller to run. Only the debug info goes: wasm-bindgen reads the `target_features` section.
+[profile.web]
+inherits = "release"
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = "debuginfo"
+
 # The slow server CPU needs optimised dependencies to run a dev build at all.
 [profile.dev]
 opt-level = 1
