@@ -44,6 +44,16 @@ const SCREENS: &[(&str, &str, i64, &[i64])] = &[
         11318,
         &[1589, 11451, 9589, 5134, 6690, 7488, 7672, 8970],
     ),
+    // The locker's list (`LockerScrollerController._scrollerRow`): a row prefab (`ScrollerRow`), its item
+    // (`ScrollerViewItem`) and the placeholder that fills a short row. Prefabs, read like scenes.
+    ("locker_row", "Row", 1709254077376921, &[]),
+    ("locker_item", "ScrollerItem", 1709254077376921, &[]),
+    (
+        "locker_placeholder",
+        "LockerRowPlaceHolder",
+        1709254077376921,
+        &[],
+    ),
 ];
 
 /// Containers of pre-built copies (the mode cards of every category): only this many of their children

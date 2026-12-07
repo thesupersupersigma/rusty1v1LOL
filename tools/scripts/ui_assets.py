@@ -8,6 +8,8 @@ export (sprite assets and their atlas textures, TMP font assets and their source
 tools/scripts/ui_tree.py (ignored/re/ui/*.nodes.jsonl: the static TMP texts) and the game's localization
 bundles (the string tables). Writes, all under ignored/assets/ui/ (never git):
   sprites/<name>.png   each sprite cut out of its texture (Unity's texture rect, y from the bottom)
+  skins/<name>.png     the locker thumbnail of each skin (skins.ron `thumbnail`, the sprite asset of that
+                       name anywhere in the export), cut out the same way
   fonts/<TMP font asset>.<ttf|otf>   the source font of each TMP font asset the layouts name
   texts_en.ron         (tables: {<table GUID>: {<key id>: text}}, table_names: {<GUID>: name},
                         nodes: {"<scene>#<GameObject>": the TMP text as authored},
@@ -49,8 +51,8 @@ def ron_str(s):
     return json.dumps(s, ensure_ascii=False)
 
 
-def sprite_png(name, paths, manifest):
-    src = os.path.join(EXP, "Sprite", name + ".asset")
+def sprite_png(name, paths, manifest, src=None, folder="sprites"):
+    src = src or os.path.join(EXP, "Sprite", name + ".asset")
     text = open(src, encoding="utf-8").read()
     rd = text[text.index("  m_RD:"):]
     guid = re.search(r"texture: \{fileID: \d+, guid: (\w+)", rd).group(1)
@@ -63,9 +65,28 @@ def sprite_png(name, paths, manifest):
     img = Image.open(tex)
     H = img.height
     box = (round(x), round(H - y - h), round(x + w), round(H - y))
-    img.crop(box).save(os.path.join(OUT, "sprites", name + ".png"))
-    manifest.append(("sprites/" + name + ".png", os.path.relpath(tex, ROOT) + f" rect {box}", "Sprite"))
+    img.crop(box).save(os.path.join(OUT, folder, name + ".png"))
+    manifest.append((folder + "/" + name + ".png", os.path.relpath(tex, ROOT) + f" rect {box}", "Sprite"))
     return True
+
+
+def skin_thumbnails(paths, manifest):
+    """The locker items' pictures (`ProductData.ThumbnailPath`, `ScrollerViewItem.SetProductImage`): the
+    sprite named by each skin's `thumbnail` in skins.ron; most sit under Graphics/00_MainUI/Store/."""
+    ron = open(os.path.join(ROOT, "data/original/skins.ron"), encoding="utf-8").read()
+    names = sorted(set(re.findall(r'thumbnail: "([^"]+)"', ron)))
+    found = {}
+    for d, _, files in os.walk(EXP):
+        for f in files:
+            if f.endswith(".asset") and f[:-6] in names:
+                found.setdefault(f[:-6], os.path.join(d, f))
+    ok = 0
+    for n in names:
+        if n not in found:
+            print(f"skin thumbnail {n}: no sprite asset", file=sys.stderr)
+            continue
+        ok += sprite_png(n, paths, manifest, found[n], "skins")
+    return ok, len(names)
 
 
 def fonts(names, paths, manifest):
@@ -149,10 +170,11 @@ def main():
     ui = open(os.path.join(ROOT, "data/original/ui.ron"), encoding="utf-8").read()
     sprite_names = re.findall(r'\(\s*name: "([^"]+)",\s*size:', ui[ui.index("sprites: ["):])
     font_names = set(re.findall(r'font: "([^"]+)"', ui)) - {""}
-    for d in ("sprites", "fonts"):
+    for d in ("sprites", "fonts", "skins"):
         os.makedirs(os.path.join(OUT, d), exist_ok=True)
     paths, manifest = guid_paths(), []
     ok = sum(sprite_png(n, paths, manifest) for n in sprite_names)
+    thumbs = skin_thumbnails(paths, manifest)
     fonts(font_names, paths, manifest)
     shared, strings, keys = tables(manifest)
     nodes = node_texts()
@@ -184,7 +206,7 @@ def main():
             seen.add((path, source))
             fh.write(f"  (path: {ron_str(path)}, source: {ron_str(source)}, kind: {kind}),\n")
         fh.write("]\n")
-    print(f"{ok}/{len(sprite_names)} sprites, {len(font_names)} fonts, {len(strings)} tables "
+    print(f"{ok}/{len(sprite_names)} sprites, {thumbs[0]}/{thumbs[1]} skin thumbnails, {len(font_names)} fonts, {len(strings)} tables "
           f"({sum(map(len, strings.values()))} strings), {len(nodes)} node texts -> {OUT}")
 
 
