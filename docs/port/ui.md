@@ -162,4 +162,32 @@ and the stats of §4. Natively a RON file in the user's config folder, on the we
 
 ## 8. Port notes
 
-Filled in by Part B (framework, converter, screens).
+### 8.1 Converting the layouts (A2): a tool, not hand-built screens
+
+**Decision: convert the original layouts with a tool.** The screens are deep uGUI trees (the lobby alone is
+1,234 RectTransforms, the settings page 936, the HUD 1,087), built from anchors, pivots, nested layout groups
+and content size fitters; rebuilding them by hand would mean copying tens of thousands of numbers and getting
+many of them wrong, and the result could not be checked against the original. A converter keeps every number
+the original's, is re-runnable when a screen is added, and `datagen --check` proves the committed file is what
+the export says.
+
+Pipeline (no Unity needed):
+
+1. `python3 -I tools/scripts/ui_tree.py EXP/Scenes/MainMenu.unity EXP/Scenes/Maps/NormalMap.unity` → `RE/ui/
+   <scene>.nodes.jsonl` (every GameObject: rect, components with their fields) and `<scene>.tree.txt`
+   (readable). MainMenu (734 MB of YAML) takes about 3 minutes.
+2. `cargo run -p datagen` (module `tools/datagen/src/ui.rs`) → `data/original/ui.ron`: the chosen subtrees
+   (`SCREENS`: lobby, its background, the top panel, mode select, settings (PC page), locker, name entry,
+   loader, HUD (without the touch controls), pause, results (the 1v1 screen and what leads to it)) as
+   `UiNode`s: rect, image (sprite name, colour, simple / sliced / tiled / filled), text (string-table key or
+   the node's id, TMP font, size, auto-size range, colour, alignment, style, wrap), layout group, content size
+   fitter, layout element, button look (`ButtonBehaviourOnAction`), clip, scroll, input field, aspect fitter,
+   and the game's own scripts on the node (so the client can bind to it by name). Plus the sprites' texel
+   sizes and 9-slice borders and the Canvas scaler. Ids and numbers only (6.1 MB; the mode-select screen's
+   pre-built cards are cut to 2 per grid).
+3. `target/venv/bin/python -I tools/scripts/ui_assets.py` → `ignored/assets/ui/`: the 295 sprites the layouts
+   draw cut out of their atlas textures, the TMP fonts' source fonts (`Blinker-Bold`, `Blinker-Black`; the
+   export has no source for `LiberationSans SDF`, used by 14 texts, so it falls back to Blinker-Bold), the
+   English string tables (75 tables, 733 strings; every one of the 134 keys the layouts use resolves) and the
+   authored text of every TMP node, and a `manifest.ron`. The build also has Spanish and Hebrew tables (not
+   extracted).
