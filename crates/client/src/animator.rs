@@ -264,10 +264,14 @@ impl Graph {
         self.params[p].1 == ParameterValue::Trigger
     }
 
-    /// Path of a layer's state, for tests.
-    #[cfg(test)]
+    /// Path of a layer's state.
     pub fn state_path(&self, layer: usize, state: usize) -> &str {
         &self.layers[layer].states[state].path
+    }
+
+    /// The index of the layer called `name`.
+    pub fn layer(&self, name: &str) -> Option<usize> {
+        self.layers.iter().position(|l| l.name == name)
     }
 }
 
@@ -360,6 +364,19 @@ impl Animator {
     pub fn state(&self, layer: usize) -> usize {
         let l = &self.layers[layer];
         l.fade.map_or(l.now.state, |f| f.to.state)
+    }
+
+    /// Normalised time of the state a layer is in (`AnimatorStateInfo.normalizedTime` of the current
+    /// state: the one being left while a transition runs); not wrapped, loops count up.
+    pub fn time(&self, layer: usize) -> f32 {
+        self.layers[layer].now.time
+    }
+
+    /// The state a layer is leaving and, while it fades, the one it is entering: `OnStateEnter` of the
+    /// second and `OnStateExit` of the first are what `MeleeSwingBehaviour` reports.
+    pub fn running(&self, layer: usize) -> (usize, Option<usize>) {
+        let l = &self.layers[layer];
+        (l.now.state, l.fade.map(|f| f.to.state))
     }
 
     /// `Animator.CrossFadeInFixedTime(state, duration)` on a layer: started from code, like the
@@ -661,6 +678,13 @@ pub struct Driver {
     /// `WeaponsController.cs:34, 425-436`).
     pose_left: f32,
     posed: bool,
+}
+
+impl Driver {
+    /// `IsAiming || IsAimingPoseActive`: the aim pose is on (`PlayerIK` runs only then).
+    pub fn aim_pose(&self) -> bool {
+        self.posed
+    }
 }
 
 /// `SetFloat(name, value, dampTime, dt)`: moves towards the value with time constant `damp`

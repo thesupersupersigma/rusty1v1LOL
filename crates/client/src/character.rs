@@ -28,6 +28,7 @@ use std::f32::consts::PI;
 
 use crate::animator::{self, Animator, Body, Cue, Driver, Graph, Params};
 use crate::boot::{GlbBytes, Library};
+use crate::ik;
 use crate::input::Look;
 use crate::scene::{Avatars, SceneSet};
 use crate::sim::Sim;
@@ -35,6 +36,19 @@ use crate::sim::Sim;
 /// The weapon socket: every weapon is parented here with an identity transform
 /// (`DEC/WeaponModel.cs:206`; character.md "Skeleton and attach points").
 const HAND: &str = "defaultHandler";
+/// The other hand's socket: the pickaxe changes hands between swings (`DEC/MeleeWeaponModel.cs:48-49,
+/// 132-136`).
+const OFF_HAND: &str = "LHandHolder";
+/// The arm bones `PlayerIK` turns: the humanoid's upper arm, lower arm and hand are `Shoulder_*`,
+/// `Elbow_*` and `Hand_*` in this rig.
+const ARM_BONES: [&str; 6] = [
+    "Shoulder_R",
+    "Elbow_R",
+    "Hand_R",
+    "Shoulder_L",
+    "Elbow_L",
+    "Hand_L",
+];
 
 /// Mask groups: Unity's humanoid body parts (bit = `BodyPart` order), and one for the rig's other
 /// nodes, which no mask removes.
@@ -54,12 +68,27 @@ pub struct CharacterArt {
 pub struct Rig {
     player: Entity,
     pub hand: Entity,
+    pub off_hand: Entity,
+    ik: IkRig,
     /// Its own copies of the materials, for the hit flash.
     pub materials: Vec<Handle<StandardMaterial>>,
     animator: Animator,
     params: Params,
     driver: Driver,
     playing: Vec<AnimationNodeIndex>,
+}
+
+/// What `PlayerIK` works on for one avatar: the entities from its root down to each arm, the indices of
+/// the (upper arm, forearm, hand) bones in them, what it remembers, and this frame's input.
+struct IkRig {
+    right: Vec<Entity>,
+    right_arm: [usize; 3],
+    left: Vec<Entity>,
+    left_arm: [usize; 3],
+    state: ik::State,
+    /// The aim point another player's weapon follows (`_aimPosition`, lerped).
+    point: Option<Vec3>,
+    aim: Option<ik::Aim>,
 }
 
 /// Rigs by avatar id.
@@ -316,6 +345,7 @@ fn ready(
     children: Query<&Children>,
     names: Query<&Name>,
     players: Query<(), With<AnimationPlayer>>,
+    parents: Query<&ChildOf>,
     mats: Query<&MeshMaterial3d<StandardMaterial>>,
     art: Option<Res<CharacterArt>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
@@ -325,13 +355,22 @@ fn ready(
     let (Ok(model), Some(art)) = (models.get(on.entity), art) else {
         return;
     };
-    let (mut player, mut hand, mut copies) = (None, None, Vec::new());
+    let (mut player, mut hand, mut off_hand, mut copies) = (None, None, None, Vec::new());
+    let mut arm_bones = HashMap::new();
     for e in children.iter_descendants(on.entity) {
         if players.contains(e) {
             player = Some(e);
         }
         if names.get(e).is_ok_and(|n| n.as_str() == HAND) {
             hand = Some(e);
+        }
+        if names.get(e).is_ok_and(|n| n.as_str() == OFF_HAND) {
+            off_hand = Some(e);
+        }
+        if let Ok(n) = names.get(e) {
+            if ARM_BONES.contains(&n.as_str()) {
+                arm_bones.insert(n.to_string(), e);
+            }
         }
         if let Ok(m) = mats.get(e) {
             if let Some(mut copy) = materials.get(&m.0).cloned() {
@@ -344,8 +383,31 @@ fn ready(
             }
         }
     }
-    let (Some(player), Some(hand)) = (player, hand) else {
-        warn!("character: no animation player or {HAND} in the model");
+    let (Some(player), Some(hand), Some(off_hand)) = (player, hand, off_hand) else {
+        warn!("character: no animation player, {HAND} or {OFF_HAND} in the model");
+        return;
+    };
+    // The chains from the avatar's root down to each arm, for `PlayerIK`.
+    let chain = |last: Entity| {
+        let mut up = vec![last];
+        while let Ok(p) = parents.get(*up.last().expect("not empty")) {
+            up.push(p.parent());
+        }
+        up.reverse();
+        up
+    };
+    let arm = |chain: &[Entity], names: [&str; 3]| -> Option<[usize; 3]> {
+        let at = |n: &str| chain.iter().position(|e| arm_bones.get(n) == Some(e));
+        Some([at(names[0])?, at(names[1])?, at(names[2])?])
+    };
+    let (right, left) = (chain(hand), arm_bones.get("Hand_L").map(|&e| chain(e)));
+    let (Some(right_arm), Some(left), Some(left_arm)) = (
+        arm(&right, ["Shoulder_R", "Elbow_R", "Hand_R"]),
+        left.clone(),
+        left.as_deref()
+            .and_then(|l| arm(l, ["Shoulder_L", "Elbow_L", "Hand_L"])),
+    ) else {
+        warn!("character: the model lacks an arm for the aim IK");
         return;
     };
     commands
@@ -356,6 +418,16 @@ fn ready(
         Rig {
             player,
             hand,
+            off_hand,
+            ik: IkRig {
+                right,
+                right_arm,
+                left,
+                left_arm,
+                state: ik::State::default(),
+                point: None,
+                aim: None,
+            },
             materials: copies,
             animator: Animator::new(&art.anim),
             params: art.anim.defaults(),
@@ -363,6 +435,43 @@ fn ready(
             playing: Vec::new(),
         },
     );
+}
+
+/// The prefab root's scale, 0.95 (on the model's top node). A weapon keeps world scale 1 in the hand:
+/// it is created unparented and `SetParent` keeps the world scale (`WeaponModel.cs:204`) **(inferred)**.
+const PLAYER_SCALE: f32 = 0.95;
+
+/// Where a weapon's root sits under the hand socket for `grip`: its transform converted into the
+/// character's mirrored GLB space, and the scale that undoes the model's 0.95.
+pub fn hold(grip: &rusty1v1_data::animator::WeaponGrip) -> Transform {
+    let turn = Quat::from_rotation_y(PI);
+    let p = &grip.in_hand;
+    Transform {
+        translation: turn * Vec3::from_array(p.position),
+        rotation: turn * Quat::from_array(p.rotation) * turn.inverse(),
+        scale: Vec3::splat(1.0 / PLAYER_SCALE),
+    }
+}
+
+impl Rig {
+    /// The socket the held weapon is in: the left hand during the pickaxe's left swing. The swing state
+    /// is entered when its transition starts and left when the transition out of it ends
+    /// (`MeleeSwingBehaviour` with `_isAlternativeHandHolding` on `SwingLeft`, not on `SwingRight`).
+    pub fn socket(&self, art: &CharacterArt) -> Entity {
+        let g = &art.anim;
+        let left = g.layer("PickaxeLayer").is_some_and(|l| {
+            let (now, to) = self.animator.running(l);
+            [Some(now), to]
+                .into_iter()
+                .flatten()
+                .any(|s| g.state_path(l, s) == "SwingLeft")
+        });
+        if left {
+            self.off_hand
+        } else {
+            self.hand
+        }
+    }
 }
 
 /// The model of one avatar: a skin's scene (or the character's own), under the mirrored-GLB fix
@@ -414,6 +523,7 @@ fn animate(
     sim: Res<Sim>,
     look: Res<Look>,
     art: Option<Res<CharacterArt>>,
+    lib: Res<Library>,
     cues: Res<Cues>,
     mut rigs: ResMut<Rigs>,
     mut players: Query<&mut AnimationPlayer>,
@@ -460,6 +570,24 @@ fn animate(
         let speed = Vec2::new(a.vel.x, a.vel.z).length();
         let rate = animator::locomotion_rate(speed, rig.animator.ground_speed(g, &rig.params));
         rig.animator.step(g, &mut rig.params, dt, rate);
+        rig.ik.aim = aim_input(
+            &mut rig.ik.point,
+            &rig.animator,
+            g,
+            rig.driver.aim_pose(),
+            held.map(|h| h.0),
+            &AimContext {
+                sim: &sim,
+                lib: &lib,
+                id,
+                look: if id == sim.me {
+                    (look.yaw, look.pitch)
+                } else {
+                    sim.look_of(id)
+                },
+                dt,
+            },
+        );
 
         let Ok(mut player) = players.get_mut(rig.player) else {
             continue;
@@ -495,6 +623,126 @@ fn animate(
     }
 }
 
+/// What [`aim_input`] needs to know about the frame.
+struct AimContext<'a> {
+    sim: &'a Sim,
+    lib: &'a Library,
+    id: EntityId,
+    look: (f32, f32),
+    dt: f32,
+}
+
+/// The weapon and the aim of avatar `c.id` for the IK, `None` when the held weapon has no IK. The aim
+/// point is a long way along the camera's forward (`PlayerIK.Update`); another player's follows its
+/// received one at `_aimPositionLerpSpeed`.
+fn aim_input(
+    smoothed: &mut Option<Vec3>,
+    animator: &Animator,
+    g: &Graph,
+    posed: bool,
+    held: Option<usize>,
+    c: &AimContext,
+) -> Option<ik::Aim> {
+    let w = c.sim.world();
+    let a = w.avatar(c.id)?;
+    let def = &w.cfg.kit[held?];
+    let grip = c.lib.grip(def)?;
+    let anim = &def.animation;
+    if !(anim.align_right_hand_to_aim || anim.align_right_upper_arm_to_aim || anim.use_ik_on_aiming)
+    {
+        return None;
+    }
+    let eye = rusty1v1_sim::camera::Eye {
+        pivot: a.pos + Vec3::Y * (a.eye(&w.cfg).y - a.pos.y),
+        yaw: c.look.0,
+        pitch: c.look.1,
+        zoom: a.aim.zoom,
+        recoil: a.kick.recoil,
+        shake: a.kick.shake,
+    };
+    let view = w.camera_at(c.id, &eye);
+    let target = view.position + view.forward * ik::AIM_DISTANCE;
+    let point = if c.id == c.sim.me {
+        target
+    } else {
+        let p = smoothed.unwrap_or(target);
+        p.lerp(
+            target,
+            (c.lib.animator.ik.aim_position_lerp_speed * c.dt).min(1.0),
+        )
+    };
+    *smoothed = Some(point);
+    let pose = |p: &rusty1v1_data::animator::Pose| {
+        let turn = Quat::from_rotation_y(PI);
+        Transform {
+            translation: turn * Vec3::from_array(p.position),
+            rotation: turn * Quat::from_array(p.rotation) * turn.inverse(),
+            scale: Vec3::ONE,
+        }
+    };
+    Some(ik::Aim {
+        point,
+        posed,
+        hold: hold(grip),
+        aim_reference: pose(&grip.aim_reference),
+        hand_ik_target: pose(&grip.hand_ik_target),
+        align_hand: anim.align_right_hand_to_aim,
+        align_arm: anim.align_right_upper_arm_to_aim,
+        support: anim.use_ik_on_aiming && !anim.disable_ik_on_shot,
+        forward: Quat::from_rotation_y(c.look.0) * Vec3::NEG_Z,
+        upper_time: g
+            .layer("UpperBody")
+            .map_or(1.0, |l| animator.time(l))
+            .clamp(0.0, 1.0),
+        dt: c.dt,
+    })
+}
+
+/// `PlayerIK.LateUpdate`: after the animation has posed the bones and before their transforms are
+/// propagated, the right arm is turned to the aim and the left hand put on the weapon.
+fn aim_ik(lib: Res<Library>, mut rigs: ResMut<Rigs>, mut transforms: Query<&mut Transform>) {
+    let ik = &lib.animator.ik;
+    let settings = ik::Settings {
+        max_aim_angle: ik.max_aim_angle,
+        smooth_arm_ik_rotation: ik.smooth_arm_ik_rotation,
+        smooth_arm_align_weight: ik.smooth_arm_align_weight,
+    };
+    for rig in rigs.0.values_mut() {
+        let Some(aim) = rig.ik.aim else { continue };
+        let read = |chain: &[Entity]| -> Option<ik::Chain> {
+            let local = chain
+                .iter()
+                .map(|&e| transforms.get(e).ok().copied())
+                .collect::<Option<Vec<_>>>()?;
+            Some(ik::Chain::new(local))
+        };
+        let (Some(mut right), Some(mut left)) = (read(&rig.ik.right), read(&rig.ik.left)) else {
+            continue;
+        };
+        let (ra, la) = (rig.ik.right_arm, rig.ik.left_arm);
+        ik::step(
+            &mut rig.ik.state,
+            &aim,
+            &settings,
+            &mut right,
+            ra,
+            &mut left,
+            la,
+        );
+        // Only these bones' rotations change.
+        for (chain, entities, bones) in [
+            (&right, &rig.ik.right, [ra[0], ra[2]].as_slice()),
+            (&left, &rig.ik.left, la.as_slice()),
+        ] {
+            for &i in bones {
+                if let Ok(mut t) = transforms.get_mut(entities[i]) {
+                    t.rotation = chain.local[i].rotation;
+                }
+            }
+        }
+    }
+}
+
 /// Avatars that are gone from the world lose their rigs.
 fn forget(sim: Res<Sim>, mut rigs: ResMut<Rigs>, avatars: Option<Res<Avatars>>) {
     if avatars.is_none() {
@@ -518,7 +766,14 @@ impl Plugin for CharacterPlugin {
                     .run_if(not(resource_exists::<CharacterArt>)),
             )
             .add_systems(Update, (cues, forget).chain().in_set(SceneSet::Sync))
-            .add_systems(Update, animate.in_set(SceneSet::Draw));
+            .add_systems(Update, animate.in_set(SceneSet::Draw))
+            .add_systems(
+                PostUpdate,
+                aim_ik
+                    .run_if(resource_exists::<Library>)
+                    .after(bevy::app::AnimationSystems)
+                    .before(bevy::transform::TransformSystems::Propagate),
+            );
     }
 }
 

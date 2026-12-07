@@ -14,6 +14,7 @@ mod debug;
 mod edit;
 mod fx;
 mod hud;
+mod ik;
 mod input;
 mod matchhud;
 mod net;
