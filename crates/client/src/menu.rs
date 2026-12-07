@@ -1,0 +1,712 @@
+//! The flow around matches, as the original's `MainMenu` scene runs it (`docs/port/ui.md` §2): the lobby
+//! and its screens, Play into an offline room or the server's matchmaking queue with the loader on top,
+//! the match, and back: Continue to the lobby, Play again into the queue once more. Gameplay is the
+//! sim's and the server's; this only shows screens and sends intents.
+use bevy::prelude::*;
+use rusty1v1_protocol::session::Status;
+use rusty1v1_sim::data::modes::ModeInfo;
+
+use crate::boot::{Game, JoinFailed, MatchSetup};
+use crate::profile::Profile;
+use crate::sim::{Joining, Sim};
+use crate::ui::nav::{Nav, Screen};
+use crate::ui::{Canvas, Clicked, Label, TextField, Tree, Ui};
+
+/// Where the flow is.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Phase {
+    /// Loading the game (or a developer override plays without menus).
+    Boot,
+    Menu,
+    /// Waiting for the server: in its queue, or joining a room (`LoaderUI`).
+    Queue,
+    Match,
+}
+
+#[derive(Resource)]
+pub struct Flow {
+    pub phase: Phase,
+    pub nav: Nav,
+    /// The mode of the match being played or queued for.
+    pub mode: String,
+    /// "Play again": press Play once the lobby is back, after this many seconds
+    /// (`Connector.WaitAndPlayAgain`, 1 s).
+    play_again: Option<f32>,
+    /// Entities that existed before the match (everything else is the match's).
+    before_match: Vec<Entity>,
+    /// Shown screens changed: re-apply visibility.
+    dirty: bool,
+    /// The settings are open over the match (from the pause menu).
+    over_match: bool,
+}
+
+impl Flow {
+    /// The pause menu's Settings: the menu's settings screen over the match, Back closes it.
+    pub fn show_settings_over_match(&mut self, open: bool) {
+        self.over_match = open;
+        if open {
+            self.nav.switch(Screen::Settings);
+        } else {
+            self.nav.home();
+        }
+        self.dirty = true;
+    }
+}
+
+impl Default for Flow {
+    fn default() -> Self {
+        Self {
+            phase: Phase::Boot,
+            nav: Nav::new(Screen::Lobby),
+            mode: String::new(),
+            play_again: None,
+            before_match: Vec::new(),
+            dirty: true,
+            over_match: false,
+        }
+    }
+}
+
+/// The menu's screen roots, by `ui.ron` name.
+#[derive(Resource, Default)]
+pub struct Screens(pub Vec<(String, Entity)>);
+
+impl Screens {
+    pub fn get(&self, name: &str) -> Option<Entity> {
+        self.0.iter().find(|s| s.0 == name).map(|s| s.1)
+    }
+}
+
+/// Every converted screen of the menu scene, and which `Screen` shows it (`None`: always there, or
+/// shown by other code).
+const MENU_SCREENS: &[(&str, Option<Screen>)] = &[
+    ("lobby_background", Some(Screen::Lobby)),
+    ("lobby", Some(Screen::Lobby)),
+    ("choose_mode_background", Some(Screen::ChooseMode)),
+    ("choose_mode", Some(Screen::ChooseMode)),
+    ("settings_background", Some(Screen::Settings)),
+    ("settings", Some(Screen::Settings)),
+    ("locker_background", Some(Screen::Locker)),
+    ("locker", Some(Screen::Locker)),
+    ("enter_name", Some(Screen::EnterName)),
+    ("top_panel", None),
+    ("loader", None),
+];
+
+/// Lobby parts that need the original's backend (`docs/port/ui.md` §3, §5): left out.
+const LOBBY_HIDDEN: &[&str] = &[
+    "TopLeftLayout/RankBar",
+    "TopLeftLayout/NewsButton",
+    "TopLeftLayout/RetryConnection",
+    "LeftLayoutHolder",
+    "RightSidePanel/LayoutHolder",
+    "RightSidePanel/FriendlyBattleLayout",
+    "RightSidePanel/MenuLootBoxes",
+    "BottomPanel/BattlePassButton",
+    "BottomPanel/RvBoosterLobbyButton",
+    "BottomPanel/PlayButtonParent/BattlePassXPBankUI",
+    "PartyUpButton",
+    "TopInfoLayout/OnlinePlayers",
+];
+
+/// "Wins: {0}" of the `Change mode` table (`ChangeModeButton._winCountString`).
+const WINS: u64 = 12801669228294144;
+
+/// Top-panel parts for the backend (currencies, friends).
+const TOP_HIDDEN: &[&str] = &["CurrenicesHolder", "FriendsButton"];
+
+/// Modes this port can start (`docs/port/ui.md` §3): offline Practice, online 1v1.
+pub fn playable(mode: &str) -> bool {
+    matches!(mode, "Practice" | "1v1")
+}
+
+/// The game server: the command line's (`--connect`), else the one set in the settings, else this page's
+/// host on the default port (web) or this machine (native).
+pub fn server_url(setup: &MatchSetup, profile: &Profile) -> String {
+    if let Some(c) = &setup.connect {
+        return c.clone();
+    }
+    let set = profile.server.trim();
+    if !set.is_empty() {
+        return if set.contains("://") {
+            set.to_owned()
+        } else {
+            format!("ws://{set}")
+        };
+    }
+    format!("ws://{}:{}", page_host(), rusty1v1_protocol::DEFAULT_PORT)
+}
+
+#[cfg(target_arch = "wasm32")]
+fn page_host() -> String {
+    web_sys::window()
+        .and_then(|w| w.location().hostname().ok())
+        .filter(|h| !h.is_empty())
+        .unwrap_or_else(|| "127.0.0.1".into())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn page_host() -> String {
+    "127.0.0.1".into()
+}
+
+/// Shows or hides a whole screen: `MenuScreen.SetScreenActive` (the root GameObject of most screens is
+/// inactive in the scene until then).
+pub fn set_shown(commands: &mut Commands, nodes: &mut Query<&mut Node>, e: Entity, shown: bool) {
+    commands.entity(e).insert(if shown {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    });
+    set_display(nodes, Some(e), shown);
+}
+
+/// Shows or hides a node of a tree (its `Display`).
+pub fn set_display(nodes: &mut Query<&mut Node>, e: Option<Entity>, shown: bool) {
+    let Some(mut n) = e.and_then(|e| nodes.get_mut(e).ok()) else {
+        return;
+    };
+    let want = if shown { Display::Flex } else { Display::None };
+    if n.display != want {
+        n.display = want;
+    }
+}
+
+/// Sets the text of a node with text.
+pub fn set_text(texts: &mut Query<&mut Text>, labels: &Query<&Label>, e: Option<Entity>, s: &str) {
+    let Some(label) = e.and_then(|e| labels.get(e).ok()) else {
+        return;
+    };
+    if let Ok(mut t) = texts.get_mut(label.0) {
+        if t.0 != s {
+            t.0 = s.to_owned();
+        }
+    }
+}
+
+/// The menu comes up once the game and the layouts are loaded.
+#[allow(clippy::too_many_arguments)]
+fn open(
+    mut commands: Commands,
+    mut flow: ResMut<Flow>,
+    setup: Res<MatchSetup>,
+    ui: Option<Res<Ui>>,
+    game: Option<Res<Game>>,
+    server: Res<AssetServer>,
+    canvas: Single<Entity, With<Canvas>>,
+    profile: Res<Profile>,
+) {
+    if flow.phase != Phase::Boot || !setup.menus {
+        return;
+    }
+    let (Some(ui), Some(_)) = (ui, game) else {
+        return;
+    };
+    let mut screens = Screens::default();
+    for &(name, _) in MENU_SCREENS {
+        if let Some(e) = ui.spawn(&mut commands, &server, name, *canvas, false) {
+            screens.0.push((name.to_owned(), e));
+        }
+    }
+    commands.insert_resource(screens);
+    flow.phase = Phase::Menu;
+    // A first launch asks for a name (inferred: the PC original takes the Steam nickname).
+    if profile.name.is_none() {
+        flow.nav.switch(Screen::EnterName);
+    }
+    flow.dirty = true;
+    info!("menu");
+}
+
+/// Applies what the navigation says: which screens show, the top panel's buttons, the hidden parts.
+#[allow(clippy::too_many_arguments)]
+fn show(
+    mut commands: Commands,
+    mut flow: ResMut<Flow>,
+    screens: Res<Screens>,
+    trees: Query<&Tree>,
+    mut nodes: Query<&mut Node>,
+    mut texts: Query<&mut Text>,
+    labels: Query<&Label>,
+    profile: Res<Profile>,
+    ui: Res<Ui>,
+    game: Res<Game>,
+) {
+    if !flow.dirty && !profile.is_changed() {
+        return;
+    }
+    let in_menu = matches!(flow.phase, Phase::Menu | Phase::Queue);
+    let over = flow.over_match && flow.phase == Phase::Match;
+    let current = flow.nav.current();
+    for &(name, screen) in MENU_SCREENS {
+        let Some(e) = screens.get(name) else { continue };
+        let shown = match screen {
+            Some(Screen::Settings) if over => true,
+            Some(s) => in_menu && s == current,
+            None if name == "top_panel" => (in_menu && current != Screen::EnterName) || over,
+            None => true,
+        };
+        set_shown(&mut commands, &mut nodes, e, shown);
+    }
+    let tree = |name: &str| screens.get(name).and_then(|e| trees.get(e).ok());
+    if let Some(top) = tree("top_panel") {
+        let f = current.flags();
+        set_display(&mut nodes, top.get("Navigation"), f.navigation);
+        set_display(&mut nodes, top.get("Navigation/BackButton"), f.back);
+        set_display(&mut nodes, top.get("Navigation/HomeButton"), f.home);
+        set_display(&mut nodes, top.get("SettingsButton"), f.settings);
+        for p in TOP_HIDDEN {
+            set_display(&mut nodes, top.get(p), false);
+        }
+    }
+    if let Some(lobby) = tree("lobby") {
+        for p in LOBBY_HIDDEN {
+            set_display(&mut nodes, lobby.get(p), false);
+        }
+        // The locker button is switched off in this build (skins moved to the champion screens,
+        // which need the backend); it is the way to the locker here (inferred).
+        set_display(&mut nodes, lobby.get("LockerButton"), true);
+        // `ProfilePanelHandler`: the nickname, else "Click to change name"; the avatar is the default
+        // one (the original shows the equipped skin's portrait, inferred), not the loading spinner.
+        let avatar = "TopLeftLayout/ProfilePanel/ProfileContainer/ProfileBg/AvatarBg";
+        let at = |p: &str| lobby.get(&format!("{avatar}/{p}"));
+        let named = profile.name.is_some();
+        set_display(&mut nodes, at("NameText (TMP)"), named);
+        set_display(&mut nodes, at("PlaceholderNameText (TMP)"), !named);
+        set_text(
+            &mut texts,
+            &labels,
+            at("NameText (TMP)"),
+            profile.name.as_deref().unwrap_or(""),
+        );
+        set_display(&mut nodes, at("Avatar"), false);
+        set_display(&mut nodes, at("AvatarDefault"), true);
+        // The selected mode on the mode button (`ChangeModeButton.UpdateButton`), with its wins
+        // (`ShowWinCount`: "Wins: {0}", for modes that count, `matchui::counts`).
+        let button = "BottomPanel/ChangeModeButtonChapter2/Button";
+        let counted = game
+            .data
+            .modes
+            .mode(&profile.mode)
+            .is_some_and(crate::matchui::counts);
+        set_display(&mut nodes, lobby.get(&format!("{button}/WinsCount")), counted);
+        if counted {
+            let wins = profile.stats.victories_in(&[profile.mode.as_str()]);
+            let template = ui
+                .texts
+                .entry("Change mode", WINS)
+                .unwrap_or("Wins: {0}");
+            set_text(
+                &mut texts,
+                &labels,
+                lobby.get(&format!("{button}/WinsCount/WinsText (TMP)")),
+                &crate::ui::text::format(template, &[&wins.to_string()]),
+            );
+        }
+        let mode_name = mode_display(&ui, &profile.mode);
+        set_text(
+            &mut texts,
+            &labels,
+            lobby.get("BottomPanel/ChangeModeButtonChapter2/Button/TitleStripe/ModeText (TMP)"),
+            &mode_name,
+        );
+    }
+    flow.dirty = false;
+}
+
+/// A mode's name as the mode button shows it (`ModesMenuSettings`' display names, `docs/port/ui.md` §3).
+pub fn mode_display(_ui: &Ui, mode: &str) -> String {
+    match mode {
+        "Practice" => "Free Build".into(),
+        "AimTrainer" => "Aim Trainer".into(),
+        "Showdown_Offline" => "Showdown Practice".into(),
+        other => other.to_owned(),
+    }
+}
+
+/// Starts the selected mode: offline at once, online through the server's queue.
+fn play(
+    commands: &mut Commands,
+    flow: &mut Flow,
+    game: &Game,
+    setup: &MatchSetup,
+    profile: &Profile,
+    mode: &ModeInfo,
+) {
+    let name = profile.name.clone().unwrap_or_else(|| setup.name.clone());
+    let skin = setup
+        .skin
+        .as_deref()
+        .and_then(|k| game.data.skins.find(k))
+        .or_else(|| profile.skin.as_deref().and_then(|k| game.data.skins.find(k)))
+        .map_or_else(|| game.data.skins.default.clone(), |s| s.id.clone());
+    flow.mode = mode.mode_name.clone();
+    let joining = if mode.is_offline {
+        match Joining::offline(
+            &game.data,
+            &mode.mode_name,
+            setup.seed.unwrap_or(0),
+            None,
+            setup.netsim,
+            &name,
+            &skin,
+        ) {
+            Ok(j) => j,
+            Err(e) => {
+                commands.insert_resource(JoinFailed(e));
+                return;
+            }
+        }
+    } else {
+        let url = server_url(setup, profile);
+        info!("queueing for {} at {url} as {name:?}", mode.mode_name);
+        Joining::online(
+            crate::net::connect(&url),
+            &game.data,
+            &name,
+            &skin,
+            &url,
+            &mode.mode_name,
+            None,
+        )
+    };
+    commands.insert_resource(joining);
+    flow.phase = Phase::Queue;
+    flow.dirty = true;
+}
+
+#[allow(clippy::too_many_arguments)]
+fn clicks(
+    mut commands: Commands,
+    mut clicked: MessageReader<Clicked>,
+    mut flow: ResMut<Flow>,
+    mut profile: ResMut<Profile>,
+    game: Res<Game>,
+    setup: Res<MatchSetup>,
+    fields: Query<&TextField>,
+    screens: Res<Screens>,
+    trees: Query<&Tree>,
+    joining: Option<ResMut<Joining>>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    let mut joining = joining;
+    for c in clicked.read() {
+        let before = flow.nav.current();
+        match (c.screen.as_str(), c.name()) {
+            ("top_panel", "BackButton") => {
+                flow.nav.back();
+            }
+            ("top_panel", "HomeButton") => {
+                flow.nav.home();
+            }
+            ("top_panel", "SettingsButton") => {
+                flow.nav.switch(Screen::Settings);
+            }
+            ("lobby", "PlayButton") if flow.phase == Phase::Menu => {
+                let mode = profile.mode.clone();
+                match game.data.modes.mode(&mode).filter(|_| playable(&mode)) {
+                    Some(m) => play(&mut commands, &mut flow, &game, &setup, &profile, m),
+                    None => commands.insert_resource(JoinFailed(format!(
+                        "{mode} is not playable in this version"
+                    ))),
+                }
+            }
+            ("lobby", "ChangeModeButtonChapter2") => {
+                flow.nav.switch(Screen::ChooseMode);
+            }
+            ("lobby", "Button") if c.path.starts_with("LockerButton") => {
+                flow.nav.switch(Screen::Locker);
+            }
+            ("lobby", "ProfilePanel") => {
+                // The PC original renames in place; here the name screen does it.
+                flow.nav.switch(Screen::EnterName);
+            }
+            ("lobby", "QuitButton") => {
+                exit.write(AppExit::Success);
+            }
+            ("enter_name", "Ok (Button)") => {
+                let typed = screens
+                    .get("enter_name")
+                    .and_then(|e| trees.get(e).ok())
+                    .and_then(|t| t.get("InputField (TMP)"))
+                    .and_then(|e| fields.get(e).ok())
+                    .map(|f| f.value.trim().to_owned())
+                    .unwrap_or_default();
+                if let Some(name) = rusty1v1_protocol::clean_name(&typed) {
+                    profile.name = Some(name);
+                    flow.nav.switch(Screen::Lobby);
+                }
+            }
+            ("enter_name", "Skip (Button)") => {
+                flow.nav.switch(Screen::Lobby);
+            }
+            ("loader", "CancelButton") => {
+                if let Some(j) = joining.as_mut() {
+                    j.leave();
+                }
+                commands.remove_resource::<Joining>();
+                flow.phase = Phase::Menu;
+                flow.play_again = None;
+            }
+            _ => {}
+        }
+        if flow.nav.current() != before {
+            flow.dirty = true;
+        }
+    }
+}
+
+/// The loader over everything while queueing or joining: "Matchmaking..." with `players/max` and
+/// Cancel for an online queue, "Loading..." otherwise (`LoaderUI`).
+#[allow(clippy::too_many_arguments)]
+fn loader(
+    flow: Res<Flow>,
+    joining: Option<Res<Joining>>,
+    screens: Res<Screens>,
+    trees: Query<&Tree>,
+    mut nodes: Query<&mut Node>,
+    mut texts: Query<&mut Text>,
+    labels: Query<&Label>,
+    ui: Res<Ui>,
+) {
+    let Some(tree) = screens.get("loader").and_then(|e| trees.get(e).ok()) else {
+        return;
+    };
+    let waiting = flow.phase == Phase::Queue || flow.play_again.is_some();
+    set_display(&mut nodes, tree.get("Loader"), waiting);
+    if !waiting {
+        return;
+    }
+    let status = joining.as_ref().map(|j| j.status().clone());
+    let (text, counter, cancel) = match &status {
+        Some(Status::Queued { players, max }) => (
+            "Matchmaking...".to_owned(),
+            format!("{players}/{max}"),
+            true,
+        ),
+        Some(Status::Playing) => ("Get ready! Starting game...".to_owned(), String::new(), false),
+        _ => ("Loading...".to_owned(), String::new(), joining.is_some()),
+    };
+    let at = |p: &str| tree.get(&format!("Loader/Content/{p}"));
+    let _ = &ui;
+    set_text(&mut texts, &labels, at("LoadingText (TMP)"), &text);
+    set_text(&mut texts, &labels, at("ConnectionObjects/CounterText (TMP)"), &counter);
+    set_display(&mut nodes, at("ConnectionObjects/CancelButton"), cancel);
+    set_display(&mut nodes, at("AutostartText (TMP)"), false);
+}
+
+/// The three loader circles turn (`loader-p-1..3`).
+fn spin(time: Res<Time>, screens: Res<Screens>, trees: Query<&Tree>, mut t: Query<&mut bevy::ui::UiTransform>) {
+    let Some(tree) = screens.get("loader").and_then(|e| trees.get(e).ok()) else {
+        return;
+    };
+    for (name, speed) in [("Circle1", 1.0), ("Circle2", -1.5), ("Circle3", 2.0)] {
+        if let Some(mut x) = tree.get(&format!("Loader/Content/{name}")).and_then(|e| t.get_mut(e).ok()) {
+            x.rotation = Rot2::radians(time.elapsed_secs() * speed * 3.0);
+        }
+    }
+}
+
+/// A failed join or queue goes back to the lobby with the reason under the Play button
+/// (`UiManager.ShowPlayErrorText`).
+#[allow(clippy::too_many_arguments)]
+fn failed(
+    mut commands: Commands,
+    failed: Option<Res<JoinFailed>>,
+    mut flow: ResMut<Flow>,
+    screens: Res<Screens>,
+    trees: Query<&Tree>,
+    mut nodes: Query<&mut Node>,
+    mut texts: Query<&mut Text>,
+    labels: Query<&Label>,
+    clicked: MessageReader<Clicked>,
+) {
+    let Some(lobby) = screens.get("lobby").and_then(|e| trees.get(e).ok()) else {
+        return;
+    };
+    let label = lobby.get("BottomPanel/PlayButtonParent/PlayButton/ErrorLabel");
+    if let Some(f) = failed {
+        flow.phase = Phase::Menu;
+        flow.play_again = None;
+        flow.dirty = true;
+        set_display(&mut nodes, label, true);
+        set_text(
+            &mut texts,
+            &labels,
+            lobby.get("BottomPanel/PlayButtonParent/PlayButton/ErrorLabel/ErrorText (TMP)"),
+            &f.0,
+        );
+        commands.remove_resource::<JoinFailed>();
+    } else if !clicked.is_empty() {
+        set_display(&mut nodes, label, false);
+    }
+}
+
+/// Joined: the match takes the screen.
+fn started(world: &mut World) {
+    let queued = world
+        .get_resource::<Flow>()
+        .is_some_and(|f| f.phase == Phase::Queue);
+    if !queued || !world.contains_resource::<Sim>() {
+        return;
+    }
+    let before: Vec<Entity> = world.query::<Entity>().iter(world).collect();
+    let mut flow = world.resource_mut::<Flow>();
+    flow.phase = Phase::Match;
+    flow.dirty = true;
+    flow.before_match = before;
+    info!("match: {}", flow.mode);
+}
+
+/// Leaves the match for the lobby (Continue, Exit) or for the queue again (Play again).
+#[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Leave {
+    ToLobby,
+    PlayAgain,
+}
+
+/// Tears the match down: the server hears we left, the match's entities and state go.
+fn leave(world: &mut World) {
+    let Some(how) = world
+        .resource_mut::<Messages<Leave>>()
+        .drain()
+        .last()
+    else {
+        return;
+    };
+    if let Some(mut sim) = world.remove_resource::<Sim>() {
+        sim.leave();
+    }
+    world.remove_resource::<crate::scene::Avatars>();
+    // The per-match state of the drawing modules starts over (they set up again on the next `Sim`).
+    world.insert_resource(crate::pieces::PieceViews::default());
+    world.insert_resource(crate::net::Tags::default());
+    world.insert_resource(crate::edit::Editor::default());
+    world.insert_resource(crate::fx::Toast::default());
+    world.insert_resource(crate::fx::HitMarker::default());
+    world.insert_resource(crate::fx::Tracers::default());
+    world.insert_resource(crate::character::Cues::default());
+    world.insert_resource(crate::character::Rigs::default());
+    world.insert_resource(crate::scene::Hidden::default());
+    world.insert_resource(crate::input::Controls::default());
+    let keep: std::collections::HashSet<Entity> =
+        world.resource::<Flow>().before_match.iter().copied().collect();
+    let roots: Vec<Entity> = world
+        .query_filtered::<Entity, Without<ChildOf>>()
+        .iter(world)
+        .filter(|e| !keep.contains(e))
+        .collect();
+    for e in roots {
+        if let Ok(em) = world.get_entity_mut(e) {
+            em.despawn();
+        }
+    }
+    let mut flow = world.resource_mut::<Flow>();
+    flow.phase = Phase::Menu;
+    flow.over_match = false;
+    flow.nav.home();
+    flow.dirty = true;
+    flow.before_match.clear();
+    if how == Leave::PlayAgain {
+        flow.play_again = Some(1.0);
+    }
+    info!("back to the lobby{}", if how == Leave::PlayAgain { ", playing again" } else { "" });
+}
+
+/// "Play again": the lobby with the loader on, then Play after 1 s (`Connector.WaitAndPlayAgain`).
+fn play_again(
+    mut commands: Commands,
+    time: Res<Time>,
+    mut flow: ResMut<Flow>,
+    game: Res<Game>,
+    setup: Res<MatchSetup>,
+    profile: Res<Profile>,
+) {
+    let Some(left) = flow.play_again else { return };
+    let left = left - time.delta_secs();
+    if left > 0.0 {
+        flow.play_again = Some(left);
+        return;
+    }
+    flow.play_again = None;
+    let mode = flow.mode.clone();
+    if let Some(m) = game.data.modes.mode(&mode) {
+        play(&mut commands, &mut flow, &game, &setup, &profile, m);
+    }
+}
+
+/// The menu's systems (the test driver clicks before them).
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub struct MenuSet;
+
+/// Draws every screen of the UI over the game, or over black when there is no game.
+#[derive(Component)]
+struct UiCamera;
+
+fn camera(mut commands: Commands) {
+    commands.spawn((
+        UiCamera,
+        Camera2d,
+        Camera {
+            order: 1,
+            ..default()
+        },
+        bevy::ui::IsDefaultUiCamera,
+    ));
+}
+
+/// The UI camera clears the window when no match draws it.
+fn clear(mut cam: Query<&mut Camera, With<UiCamera>>, sim: Option<Res<Sim>>) {
+    for mut c in &mut cam {
+        let clears = !matches!(c.clear_color, ClearColorConfig::None);
+        if clears == sim.is_some() {
+            c.clear_color = if sim.is_some() {
+                ClearColorConfig::None
+            } else {
+                ClearColorConfig::Custom(Color::BLACK)
+            };
+        }
+    }
+}
+
+pub struct MenuPlugin;
+
+impl Plugin for MenuPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Flow>()
+            .add_message::<Leave>()
+            .add_systems(Startup, camera)
+            .add_systems(Update, (open, clear).in_set(MenuSet))
+            .add_systems(
+                Update,
+                (clicks, failed, loader, spin, play_again, show)
+                    .chain()
+                    .in_set(MenuSet)
+                    .run_if(resource_exists::<Screens>),
+            )
+            .add_systems(Update, started)
+            .add_systems(Last, leave);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_server_is_the_flag_else_the_setting_else_this_host() {
+        let setup = MatchSetup::default();
+        let mut p = Profile::default();
+        assert_eq!(server_url(&setup, &p), "ws://127.0.0.1:9800");
+        p.server = "10.0.0.140:9800".into();
+        assert_eq!(server_url(&setup, &p), "ws://10.0.0.140:9800");
+        p.server = "wss://example.test/game".into();
+        assert_eq!(server_url(&setup, &p), "wss://example.test/game");
+        let flag = MatchSetup {
+            connect: Some("ws://h:1".into()),
+            ..MatchSetup::default()
+        };
+        assert_eq!(server_url(&flag, &p), "ws://h:1");
+        assert!(playable("1v1") && playable("Practice") && !playable("BoxFight_1v1"));
+    }
+}

@@ -1,0 +1,259 @@
+//! `--auto <steps>` (web: `&auto=`): a test driver for the menus and the match flow, so that screenshots
+//! and the two-client online flow can run unattended (`docs/port/ui.md` §9). Steps, separated by `;`:
+//!
+//! * `click:<screen>/<path>` waits until that node of a converted screen is shown and enabled, then clicks
+//!   it (`<path>` relative to the screen's root; `click:<screen>/` + a bare name finds it anywhere below)
+//! * `type:<text>` types into the text field that is shown
+//! * `until:<screen>/<path>` waits until the node is shown; `until:match` until a match runs
+//! * `wait:<seconds>`, `shot:<file.png>` (waits for the frame to be written), `quit`
+//! * `bot:shooter` / `bot:builder` lets a scripted player (`rusty1v1_protocol::bot`) play the match
+//! * `release` lets go of the mouse (the pause menu comes up)
+//!
+//! A step that waits more than 180 s fails the run.
+use bevy::prelude::*;
+use bevy::render::view::screenshot::{save_to_disk, Screenshot, ScreenshotCaptured};
+use bevy::window::{CursorGrabMode, CursorOptions};
+use rusty1v1_protocol::bot::{Bot, Role};
+use std::time::Duration;
+
+use crate::sim::Sim;
+use crate::ui::{shown, Clicked, Disabled, TextField, Tree, UiPart};
+
+const PATIENCE: Duration = Duration::from_secs(180);
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Step {
+    Click(String, String),
+    Type(String),
+    Until(String, String),
+    UntilMatch,
+    Wait(f32),
+    Shot(String),
+    Bot(Role),
+    Release,
+    Quit,
+}
+
+pub fn parse(s: &str) -> Result<Vec<Step>, String> {
+    s.split(';')
+        .map(str::trim)
+        .filter(|x| !x.is_empty())
+        .map(|x| {
+            let (k, v) = x.split_once(':').unwrap_or((x, ""));
+            let node = || {
+                v.split_once('/')
+                    .map(|(a, b)| (a.to_owned(), b.to_owned()))
+                    .ok_or_else(|| format!("--auto {x:?}: expected <screen>/<path>"))
+            };
+            Ok(match k {
+                "click" => {
+                    let (a, b) = node()?;
+                    Step::Click(a, b)
+                }
+                "until" if v == "match" => Step::UntilMatch,
+                "until" => {
+                    let (a, b) = node()?;
+                    Step::Until(a, b)
+                }
+                "type" => Step::Type(v.to_owned()),
+                "wait" => Step::Wait(v.parse().map_err(|e| format!("--auto {x:?}: {e}"))?),
+                "shot" => Step::Shot(v.to_owned()),
+                "bot" => Step::Bot(match v {
+                    "shooter" => Role::Shooter,
+                    "builder" => Role::Builder,
+                    _ => return Err(format!("--auto {x:?}: bot:shooter or bot:builder")),
+                }),
+                "release" => Step::Release,
+                "quit" => Step::Quit,
+                _ => return Err(format!("--auto: unknown step {x:?}")),
+            })
+        })
+        .collect()
+}
+
+#[derive(Resource)]
+pub struct Autopilot {
+    steps: Vec<Step>,
+    at: usize,
+    /// Time spent on the current step.
+    waited: Duration,
+    shot_pending: bool,
+    shot_done: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    bot: Option<Role>,
+}
+
+impl Autopilot {
+    pub fn new(steps: Vec<Step>) -> Self {
+        Self {
+            steps,
+            at: 0,
+            waited: Duration::ZERO,
+            shot_pending: false,
+            shot_done: Default::default(),
+            bot: None,
+        }
+    }
+}
+
+/// The shown node at `screen`/`path` (a path without `/` matches a node of that name anywhere).
+fn find(
+    trees: &Query<(Entity, &Tree)>,
+    nodes: &Query<(&Node, Option<&Visibility>, Option<&ChildOf>)>,
+    screen: &str,
+    path: &str,
+) -> Option<Entity> {
+    trees
+        .iter()
+        .filter(|(_, t)| t.screen == screen)
+        .flat_map(|(_, t)| {
+            t.get(path)
+                .into_iter()
+                .chain(if path.contains('/') { None } else { Some(t.named(path)) }.into_iter().flatten().map(|x| x.1))
+                .collect::<Vec<_>>()
+        })
+        .find(|&e| shown(e, nodes))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn drive(
+    mut commands: Commands,
+    mut pilot: ResMut<Autopilot>,
+    time: Res<Time<Real>>,
+    trees: Query<(Entity, &Tree)>,
+    nodes: Query<(&Node, Option<&Visibility>, Option<&ChildOf>)>,
+    parts: Query<(&UiPart, Has<Disabled>)>,
+    mut fields: Query<(Entity, &mut TextField)>,
+    sim: Option<ResMut<Sim>>,
+    mut cursor: Query<&mut CursorOptions>,
+    mut clicked: MessageWriter<Clicked>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    let mut sim = sim;
+    if let (Some(role), Some(s)) = (pilot.bot, sim.as_mut()) {
+        if s.bot.is_none() {
+            s.bot = Some(Bot::new(role));
+        }
+    }
+    let Some(step) = pilot.steps.get(pilot.at).cloned() else {
+        return;
+    };
+    pilot.waited += time.delta();
+    if pilot.waited > PATIENCE {
+        error!("--auto: step {} ({step:?}) did not happen in {PATIENCE:?}", pilot.at + 1);
+        exit.write(AppExit::error());
+        pilot.at = usize::MAX;
+        return;
+    }
+    let done = match &step {
+        Step::Click(screen, path) => {
+            match find(&trees, &nodes, screen, path).filter(|e| !parts.get(*e).is_ok_and(|p| p.1)) {
+                Some(e) => {
+                    let part = parts.get(e).map(|p| p.0.path.clone()).unwrap_or_default();
+                    info!("--auto: click {screen}/{part}");
+                    clicked.write(Clicked {
+                        screen: screen.clone(),
+                        path: part,
+                    });
+                    true
+                }
+                None => false,
+            }
+        }
+        Step::Until(screen, path) => find(&trees, &nodes, screen, path).is_some(),
+        Step::UntilMatch => sim.is_some(),
+        Step::Type(text) => {
+            let target = fields.iter().map(|f| f.0).find(|&e| shown(e, &nodes));
+            if let Some((_, mut f)) = target.and_then(|e| fields.get_mut(e).ok()) {
+                f.value = text.clone();
+                true
+            } else {
+                false
+            }
+        }
+        Step::Wait(s) => pilot.waited.as_secs_f32() >= *s,
+        Step::Shot(file) => {
+            if !pilot.shot_pending {
+                // Let the screen settle (layout, images, the frame after a click) first.
+                if pilot.waited < Duration::from_millis(1500) {
+                    return;
+                }
+                let path = std::path::PathBuf::from(file);
+                if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
+                    let _ = std::fs::create_dir_all(dir);
+                }
+                let _ = std::fs::remove_file(&path);
+                let done = pilot.shot_done.clone();
+                done.store(false, std::sync::atomic::Ordering::Relaxed);
+                let mut save = save_to_disk(path);
+                commands
+                    .spawn(Screenshot::primary_window())
+                    .observe(move |shot: On<ScreenshotCaptured>| {
+                        save(shot);
+                        done.store(true, std::sync::atomic::Ordering::Relaxed);
+                    });
+                info!("--auto: screenshot {file}");
+                pilot.shot_pending = true;
+                false
+            } else if pilot.shot_done.load(std::sync::atomic::Ordering::Relaxed) {
+                pilot.shot_pending = false;
+                true
+            } else {
+                false
+            }
+        }
+        Step::Bot(role) => {
+            pilot.bot = Some(*role);
+            if let Some(s) = sim.as_mut() {
+                s.bot = Some(Bot::new(*role));
+            }
+            true
+        }
+        Step::Release => {
+            for mut c in &mut cursor {
+                c.grab_mode = CursorGrabMode::None;
+                c.visible = true;
+            }
+            true
+        }
+        Step::Quit => {
+            info!("--auto: done");
+            exit.write(AppExit::Success);
+            true
+        }
+    };
+    if done {
+        pilot.at += 1;
+        pilot.waited = Duration::ZERO;
+    }
+}
+
+pub struct AutopilotPlugin;
+
+impl Plugin for AutopilotPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(
+            Update,
+            drive
+                .run_if(resource_exists::<Autopilot>)
+                .before(crate::menu::MenuSet),
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn steps_parse() {
+        let s = parse("click:lobby/BottomPanel/PlayButtonParent/PlayButton; type:Super;wait:1.5;until:match;bot:shooter;shot:a/b.png;release;quit").unwrap();
+        assert_eq!(s.len(), 8);
+        assert_eq!(
+            s[0],
+            Step::Click("lobby".into(), "BottomPanel/PlayButtonParent/PlayButton".into())
+        );
+        assert_eq!(s[3], Step::UntilMatch);
+        assert_eq!(s[4], Step::Bot(Role::Shooter));
+        assert!(parse("click:nopath").is_err() && parse("fly:1").is_err());
+    }
+}
