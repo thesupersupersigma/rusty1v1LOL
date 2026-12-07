@@ -1,0 +1,165 @@
+# UI and menus (Task 10)
+
+The original's screens, how they connect, what each shows and does, and how this port draws them.
+Paths: `DEC/` = `ignored/decompiled/1v1/`, `EXP/` = the AssetRipper export's `Assets/`, `RE/ui/` =
+`ignored/re/ui/` (scene trees made by `tools/scripts/ui_tree.py`; `#<n>` is a GameObject's fileID in
+those trees). Guesses are marked **(inferred)**.
+
+## 1. Where the UI lives in the original
+
+| Scene / object | What it holds |
+|---|---|
+| `InitialScene` / `LoadingScreen` (`LoadingScreenManager`) | The boot screen: `Preloader-Sentinel` art, "Finding best server" (`RE/ui/InitialScene.tree.txt` #21), a bar with a percentage, popups for age gate and privacy |
+| `MainMenu` / `OverlayCanvas` #173 (`UiManager`, `ScreenSwitchHandler`) | Every menu screen, one child each (`SafeContent/PlayScreen` #52 is the lobby). 38 screens are listed in `ScreenSwitchHandler._menuScreens` (table in §3) |
+| `MainMenu` / `LoaderCanvas` #11445 (`LoaderUI`) | The matchmaking and loading overlay over every screen |
+| `MainMenu` / `Popups` #4707 (`MenuPopupHandler`) | Popups (rewards, offers, news, age) |
+| `MainMenu` / `LockerScreenHolder` #34796 | The locker (`LockerScreen` #79492, with its 3D presenters) |
+| `Maps/NormalMap` / `MainCanvas` #784 (`MainCanvasManager`) | The in-match HUD (`HudCanvas/Hud` #5114, `HudManager`) |
+| `Maps/NormalMap` / `PauseCanvas` #10986 | The pause menu (`Pause Menu` #4843, `PausePanel`) and the result screens (`ResultsScreens` #11318, `ResultScreenManager`) |
+
+Every canvas uses the same `CanvasScaler`: **Scale With Screen Size, reference 1920 × 1080, screen
+match mode Expand** (`m_ScreenMatchMode: 1`), i.e. scale = min(width / 1920, height / 1080), so the
+whole 1920 × 1080 layout always fits and the extra space goes to the longer side.
+Texts are TextMeshPro (`Blinker-Bold SDF` in 19,081 of 19,373 texts of the two scenes, `Blinker-Black SDF`
+278, `LiberationSans SDF` 14) with a `LocalizedTextMeshPro` naming a string table entry (Unity
+Localization: a table collection GUID and a key id; 76 English tables in the
+`localization-string-tables-english(en)` bundle, plus Spanish and Hebrew).
+
+## 2. Flow (the PC/Steam build, `PlatformManager.IsSteam`)
+
+```mermaid
+flowchart TD
+  Boot[InitialScene loading<br/>LoadingScreenManager] -->|gates passed| Lobby
+  Boot -.->|mobile only, first launch| ChooseDefaultSkin -.-> Tutorial[(tutorial match)]
+  Lobby[Lobby / PlayScreen] -->|mode button| ChooseMode -->|pick a mode| Lobby
+  Lobby -->|Settings button| Settings
+  Lobby -->|Locker| Locker
+  Lobby -->|profile, shop, pass, party, friends...| Other[backend screens, §5]
+  Settings & Locker & ChooseMode -->|Back / Home| Lobby
+  Lobby -->|Play| Queue[LoaderUI: Matchmaking... n/max, Cancel]
+  Queue -->|Cancel| Lobby
+  Queue -->|room full| Starting[LoaderUI: Get ready! Starting game...] --> Match
+  Lobby -->|Play, offline mode| Match
+  Match[NormalMap: HUD] -->|Escape / pointer unlocked| Pause[Pause menu] -->|resume| Match
+  Pause -->|Exit| Lobby
+  Match -->|match ends| Transition[Victory / Defeat transition] --> Result[1v1 result screen]
+  Result -->|Continue| Lobby
+  Result -->|Play Again| Requeue[Lobby + loader, 1 s] --> Queue
+```
+
+* **Boot.** `LoadingScreenManager` (`DEC/LoadingScreenManager.cs`) waits for its gates (backend map
+  `docs/map/backend.md` §4), then loads `MainMenu`. On mobile only, a first launch shows
+  **ChooseDefaultSkin** (4 skins, `lol.1v1.playerskins.pack.61`–`64`, `RE/ui` #32723) and then the
+  tutorial (`LoadingScreenManager.cs:383-401`); on PC the lobby comes straight away.
+* **EnterName** (#60753: "Welcome to [logo]!", "What's your name?", a name field, OK, Skip) exists, but no
+  code in this build opens it (`DEC/EnterNameScreen.cs`; the only references are the screen list and the
+  music controller). On Steam the nickname comes from the account (`player/login`).
+* **Navigation** is `ScreenSwitchHandler.SwitchScreen` (`DEC/ScreenSwitchHandler.cs:60-120`): a list of
+  visited screens; switching to the default screen (Lobby) clears it, a new screen is appended, going
+  to the screen before the current one removes the current one; Back (`LoadLastScreen`) goes to the
+  second-to-last entry or the Lobby; switching to the current screen does nothing. Each screen says
+  whether the navigation bar, Back, Home, Settings and the currency bar show (§3).
+* **Play** (`GameModesHandler.OnPlayPressed`, `DEC/GameModesHandler.cs:50-85`) starts the selected
+  mode's connector. Photon modes join or create a room and show `LoaderUI.UpdateRoomInfo`:
+  "Matchmaking..." with `players/max` and a Cancel button (`GameModeConnector.cs:296-357`,
+  `DEC/LoaderUI.cs`); a full room shows "Get ready! Starting game..." (`GameStarter._localizedStartingGameText`)
+  and loads the map (`SceneMoveHandler.LoadLevel`). Offline modes load the map at once.
+* **In the match:** unlocking the pointer (Escape) pauses (`PausePanel.OnCursorUnlocked` →
+  `PauseGame`, `DEC/PausePanel.cs:64-90`): cursor shown, HUD hidden, pause items shown. Not during the
+  result screen.
+* **End of a match** (`ResultScreenManager.ShowEndgameScreen`, `DEC/ResultScreenManager.cs`): a
+  2-player mode uses `1v1LeaderboardResults` (#1552, `FFALeaderboardManager`). The win or defeat jingle
+  and a 1.5 s slow motion, the `MatchWinTransition` / `MatchDefeatTransition` animation (1.5 s), then
+  `ModeInfo.DelayBeforeResultScreenDisplay` (1 s for `1v1`), then the result screen. Being killed shows
+  "Eliminated by <name>" first (`ShowEliminatedNotification`). Escape on the result screen = Continue.
+* **Continue** = `ExitGameSession` → back to `MainMenu` (Lobby). **Play Again**
+  (`MatchResultScreen.PlayAgainPressed`, `DEC/MatchResultScreen.cs:30-37`) sets
+  `Connector.IsPlayingAgain` and exits the same way; `MainMenu` then shows the loader and, once connected,
+  waits 1 s and presses Play again with the same mode (`DEC/Assets/Scripts/Network/Connector.cs:86-89,
+  404-414, 528-532`): **back into matchmaking, not a rematch in place**. Play Again is hidden in a party,
+  when the mode has `DisablePlayAgain`, or when remote config turns it off (`ShouldShowPlayAgainButton`).
+
+## 3. The screens (`ScreenSwitchHandler._menuScreens`, `RE/ui/MainMenu.tree.txt` #173)
+
+Nav = navigation bar, B/H = Back/Home, S = settings button, $ = currency bar. Port: **done** (drawn
+from the converted layout, works), **disabled** (shown as the original shows it without its servers),
+**hidden** (not reachable, as the original without its backend), with the reason.
+
+| Screen | Object | Nav B H S $ | What it shows / does | Data it reads | Port |
+|---|---|---|---|---|---|
+| Lobby | `PlayScreen` #52 | 0 1 1 1 1 | Profile panel (name, rank bar), mode button (selected mode, its art), Play button, top-left FPS/ping, right side lootboxes, battle pass, quit button | nickname, rank XP, selected mode (`LastUsedModeV2` pref), lootboxes | done: profile name, mode button, Play, quit (native), settings, locker; rank bar, lootboxes, battle pass, news: hidden (backend) |
+| ChooseMode | `ChangeModesScreen` #130 | 1 1 1 0 0 | "Change Mode", tabs Comp / Casual / Practice / Custom, a scrolling row of mode cards, an info popup | remote config `GameModesV5` (the rotations; **not on disk**), offline modes from `ModesMenuSettings` | done: Practice tab = the offline list (Free Build = `Practice`, Zombies, Aim Trainer, Showdown Practice); `1v1` in Custom (it is a custom mode, `is_custom_game`); the others listed disabled |
+| Settings | `Settings` #183 / page #57748 | 1 1 1 0 0 | Tabs General / Keyboard / Controller; mouse sensitivity X/Y, aim and sniper-aim multipliers, invert Y, auto-open doors, edit on release, reset edit without confirm, scroll-wheel reset, FPS limit, show FPS, quality, SFX / music volume, colour, streamer mode; key bindings (Rewired control mapper) | `PlayerPrefs` (`SettingsPanel.cs`), Rewired | done (see §6) |
+| Locker | `LockerScreen` #79492 | 1 1 1 0 0 | Categories (Skins [off in this build], Pickaxes, Emotes, Stickers), item grid, 3D preview of the character (drag to rotate), equip | owned items (`ServerUser.Skins`), products | done: the Skins category with the 27 skins, preview on the animated character, equip → profile; Pickaxes/Emotes/Stickers disabled (not ported) |
+| Profile | `ProfileScreen` #147 | 1 1 1 0 0 | Name, stats (victories, win %, K/D, kills), rank | `ServerUser.GeneralData.Stats` | hidden: no account screen yet; the stats it would read are kept by `Profile` (§7) |
+| EnterName | `EnterNameScreen` #60753 | 0 1 1 0 0 | Name entry | — | done as the first-launch name entry (inferred: on PC the name came from Steam; we have no account) |
+| ChooseDefaultSkin | `ChooseDefaultSkin` #32723 | 0 1 1 0 0 | Four characters, Select | — | hidden: mobile-only first launch in the original; the 4 skins (61–64) are not among the 27 we have |
+| Shop, BuyItemPreview, GeneralItemPreview, PurchaseSuccess, CoinPurchaseSuccess, PremiumPurchaseSuccess, OpenLootbox, LootboxPurchaseSuccess, LootboxItemPreview, GachaSkinsResults, ProductReceived, RewardClaim, SubscriptionRewards | | | Store, purchases, gacha | `ProductsV9`, `StoreSettingsV13`, `product/*`, `lootBox/*` | hidden: economy (backend.md §9); the original without its servers never reaches the menu at all (backend.md §0.6) |
+| BattlePass, Quests, TrophyRoad, Leaderboards, ProgressionEvent, AlbumScreen, SetScreen | | | Progression | `battlePass/*`, `challenges/*`, `rankRoad/*`, `trophyRoad/*`, `leaderboards/*` | hidden: backend |
+| Party, Friends, GuardianEmail | | | Social, age gate | Photon Chat, `friends/*`, `ageGate/*` | hidden: backend |
+| Loadout, EquipmentEquipSelection, Armory, ChampionsOverview, ChampionSelection, ChampionAbilitiesDetails | | | Loadouts and champions (abilities) | `EquipmentV2`, `ChampionsConfig`, `equipment/*`, `champions/*` | hidden: backend (loadouts are off, `brainstorm.md` §1.16; abilities are not ported) |
+| PracticeBattle | (no object) | | | | hidden: no object in the scene |
+| News | `NewsScreen` #110326 | | PSF carousel | Playtika gateway | hidden |
+
+Overlays and match screens:
+
+| Screen | Object | What it shows / does | Port |
+|---|---|---|---|
+| Matchmaking / loading | `LoaderCanvas` #11445 | Three spinning circles, "Loading..." / "Matchmaking..." / "Get ready! Starting game...", `n/max` or a timer, Cancel, "Autostarts in N" | done |
+| HUD | `Hud` #5114, PC layout `WebProV1` #2152 | Weapon and building hotbars (grid layouts), ammo, building materials, health/shield bars (`WebStatBars`), crosshair per weapon (`CrosshairDefinition`s) and hit marker, sniper / red-dot scope images, kill feed, player counters (alive / killed / spectating), minimap (off in `1v1`: `is_minimap_visible: false`), "Hold ALT to free mouse cursor", "Hold B to use emotes & stickers", pause icon (off on PC), HUD effects (vignette, speed lines...) | done (see §8) |
+| Pause | `Pause Menu` #4843 | Darkened background, "click to resume" area, Settings, Exit; party settings (party only) | done |
+| Waiting | `ResultsScreens/Container/Waiting` #11314 | "Waiting for players (1/2)" | done |
+| Eliminated | `.../Eliminated` #2136 | "Eliminated by <name>" in the killer's colour | done |
+| Win / defeat transition | `WinFxHolder` / `DefeatFxHolder` | `panel-victory` / `panel-defeat` with electricity | done as a static frame (the animation curves are not converted) |
+| 1v1 result | `1v1LeaderboardResults` #1552 | Background, "Victory!" / "Defeat" / "Time's Up!", the mode's name, trophies (rank gain, only with `ShouldUpdateRank`: off for `1v1`), two rows (rank icon, name, `(kills/deaths)`, Winner! / Tie), Continue, Play Again | done |
+| Report player | `ReportHolder` | Report button (online, logged in) | hidden: no backend to report to |
+
+## 4. Result screen counting (what the original counts and keeps)
+
+* **Result of a player** (`MatchResultInfo.GetMatchResult`, `DEC/MatchResultInfo.cs`): win condition
+  `Undefined` → none; left mid-game or not among the winners → **Loss**; else **Tie** if the match was a
+  tie, otherwise **Win**. Text: "Victory!" (`leaderboard_victory`), "Defeat" (`leaderboard_defeat`),
+  "Time's Up!" (`leaderboard_time_up`) for a tie or none.
+* **Rows** (`FFALeaderboardManager.DisplayResults`, `PlayerLeaderboardItem.InitLeaderboardItem`): players
+  sorted by death time (the survivor first) for a non-score mode; each row shows the rank icon (from rank
+  XP; none for us), the name, `(<score>/<deaths>)` where the score is `GameScoreManager`'s (kills in `1v1`),
+  "Winner!" for a win and "Tie" for a tie, in the player's UI colour.
+* **Stats kept** (`GeneralDataModel.UpdateLocalStats`, `DEC/GeneralDataModel.cs:154-179`, called from
+  `GameManager.PostGameUpdates`, `DEC/Assets/Scripts/GameManager.cs:850-899`): a win adds one to
+  `Victories[mode]` and to the win streak (`ConsecutiveWins`); a loss adds one to `Defeats[mode]` and resets
+  the streak; a tie or none resets the streak; always `TotalKills += kills`, `TotalDeaths += deaths`,
+  `TotalGamesPlayed += 1`. The profile shows victories (sum over a list of modes), win % = victories /
+  (victories + defeats) with one decimal (`0.0 %` when none), K/D with one decimal (`0.0` with no kills,
+  `<kills>.0` with no deaths), total kills (`VictoriesAmountItemHandler`, `VictoriesPercentageItemHandler`,
+  `KDItemHandler`, `TotalKillsItemHandler`). The server keeps them (`player/updateProgressAndStats`).
+  **Only modes with `ShouldUpdateProgressAndStats`** count: offline modes, **custom games** (the `1v1`
+  mode is one), Zombies, Race and `Undefined` win conditions skip it (`ModeInfo.cs:447`).
+
+## 5. Backend screens without their servers
+
+The unmodified original does not reach the menu at all without its servers (`docs/map/backend.md` §0.6:
+remote config, login, Photon and the catalog check are hard gates). Once in the menu, a screen whose
+`ScreenFeatureRequirements` (internet, login, remote config) fail is refused by
+`LimitedFeaturesManager.ValidateFeature` (`ScreenSwitchHandler.ValidateCanMoveToScreen`), and buttons
+with `NetworkDependableButton` / `LimitedFeatureButton` are disabled or hidden. So the port **hides**
+the economy, progression and social screens (§3) and their buttons, as the original's lobby does for a
+guest without those features; their buttons are left out of the lobby rather than drawn inert.
+
+## 6. Settings (PC page)
+
+Defaults from `SettingsPanel.InitSettingsInputs` (`DEC/SettingsPanel.cs:360-390`): sensitivity X and Y
+**0.28**, aim multiplier **1**, sniper-aim multiplier **1**, invert Y off, auto-open doors on, edit on
+release on, reset edit without confirm on, scroll-wheel reset off, show FPS off, streamer mode off, SFX
+volume 1, music 0.5, colour slider 0.6, quality 2 (Steam), FPS limit (Steam). The sensitivity maths is the
+original's (`docs/port/client.md` "Sim and rendering": 0.28 × 8.267501 × 0.1 degrees per count).
+
+## 7. Profile (local for now)
+
+What the original keeps on its servers and this port keeps locally until there is a backend
+(`brainstorm.md` §1.24 / Task 10 decisions): nickname, equipped skin, selected mode, the settings of §6,
+and the stats of §4. Natively a RON file in the user's config folder, on the web `localStorage`, behind a
+`Profile` interface a backend can replace.
+
+## 8. Port notes
+
+Filled in by Part B (framework, converter, screens).
