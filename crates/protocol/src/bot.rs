@@ -33,15 +33,9 @@ impl Bot {
     }
 
     pub fn input(&mut self, world: &World, me: EntityId) -> PlayerInput {
-        // The match flow (`sim::game`): ask for the next match on the result screen; before a
-        // match starts nobody can act, so the settling time starts over.
+        // The match flow (`sim::game`): before a match starts and on the result screen nobody can
+        // act, so the settling time starts over.
         if let Some(g) = &world.game {
-            if g.phase == rusty1v1_sim::game::Phase::Ended {
-                return PlayerInput {
-                    rematch: true,
-                    ..PlayerInput::default()
-                };
-            }
             if !g.can_act() {
                 self.tick = 0;
                 return PlayerInput::default();

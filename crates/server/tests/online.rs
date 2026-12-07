@@ -1,7 +1,9 @@
-//! The dedicated server and two headless clients over real localhost WebSockets: a scripted
-//! 1v1 (one builds, one shoots), after which both clients hold the server's state.
+//! The dedicated server and headless clients over real localhost WebSockets: two are matched into a
+//! room and play a scripted 1v1 (one builds, one shoots), after which both hold the server's state; a
+//! third waits in the queue for an opponent.
 use rusty1v1_data::DataPack;
 use rusty1v1_protocol::bot::Role;
+use rusty1v1_protocol::session::Status;
 use rusty1v1_server::{serve, spawn_bot, Options};
 use rusty1v1_sim::World;
 use std::path::Path;
@@ -33,18 +35,18 @@ fn two_clients_over_websocket_converge() {
     let builder = spawn_bot(url.clone(), data.clone(), Role::Builder, "builder".into());
     let shooter = spawn_bot(url.clone(), data.clone(), Role::Shooter, "shooter".into());
     std::thread::sleep(Duration::from_secs(12));
-    // A third player is turned away: the room is full.
+    // A third player waits in the queue: the room is full and nobody else is looking.
     let third = spawn_bot(url, data, Role::Shooter, "third".into());
     builder.idle();
     shooter.idle();
     std::thread::sleep(Duration::from_secs(2));
-    let third = third.stop().map(|_| ()).expect_err("room was full");
-    assert!(third.contains("full"), "{third}");
+    let third = third.stop().unwrap();
+    assert_eq!(third.status(), &Status::Queued { players: 1, max: 2 });
     let clients = [builder.stop().unwrap(), shooter.stop().unwrap()];
     stop.store(true, Ordering::Relaxed);
-    let host = server.join().unwrap().unwrap();
-
-    let room = &host.room;
+    let lobby = server.join().unwrap().unwrap();
+    assert_eq!(lobby.rooms().len(), 1);
+    let room = &lobby.rooms()[0].host.room;
     let roster = room.roster();
     assert_eq!(roster.len(), 2);
     let shooter_row = roster.iter().find(|r| r.name == "shooter").unwrap();

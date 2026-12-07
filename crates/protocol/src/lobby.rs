@@ -1,0 +1,475 @@
+//! The server's lobby and rooms (`docs/port/netcode.md` §11): connections say hello with the mode
+//! they want, wait in that mode's queue, and when enough are waiting they get a [`Room`] of their own.
+//! Every room runs one match; players leave it (closing their connection) for the menu, and "Play
+//! again" is a new connection in the queue, as the original leaves its Photon room and matchmakes
+//! again (`MatchResultScreen.PlayAgainPressed`, `Connector.cs:404-414`). Rooms run side by side and
+//! close when their last player has left. Transport-agnostic, like the room.
+use rusty1v1_data::DataPack;
+use rusty1v1_sim::SimEvent;
+use std::collections::VecDeque;
+
+use crate::room::{ClientId, Host, Room, TickReport};
+use crate::transport::Transport;
+use crate::{clean_name, decode, encode, ClientMsg, ServerMsg, PROTOCOL_VERSION};
+
+/// A connection as the lobby numbers it (rooms number their own).
+pub type ConnId = u64;
+pub type RoomId = u64;
+
+/// Rooms kept after they closed, for logs and tests.
+const KEEP_CLOSED: usize = 8;
+
+struct Waiting {
+    id: ConnId,
+    transport: Box<dyn Transport>,
+    /// The accepted `Hello` (as sent, the room reads it again) and the mode it queues for.
+    hello: Option<(Vec<u8>, String, String)>,
+}
+
+pub struct Slot {
+    pub id: RoomId,
+    pub mode: String,
+    pub host: Host,
+}
+
+/// What happened in one [`Lobby::tick`].
+#[derive(Debug, Default)]
+pub struct LobbyReport {
+    /// Each room's step: its events and closed connections.
+    pub rooms: Vec<(RoomId, TickReport)>,
+    /// (room, mode, player names) of rooms opened this tick.
+    pub opened: Vec<(RoomId, String, Vec<String>)>,
+    pub closed_rooms: Vec<RoomId>,
+    /// (connection, mode, queue length) for every queue change.
+    pub queued: Vec<(ConnId, String, usize)>,
+    /// (connection, why) of connections that left before a room.
+    pub left: Vec<(ConnId, String)>,
+}
+
+pub struct Lobby {
+    data: DataPack,
+    default_mode: String,
+    room_size: usize,
+    seed: u64,
+    waiting: Vec<Waiting>,
+    next_conn: ConnId,
+    rooms: Vec<Slot>,
+    next_room: RoomId,
+    closed: VecDeque<Slot>,
+    pub bytes_sent: u64,
+}
+
+impl Lobby {
+    /// `room_size` players start a room (`--max-players`, 2 for the 1v1); room `n` gets seed
+    /// `seed + n`.
+    pub fn new(data: &DataPack, default_mode: &str, seed: u64, room_size: usize) -> Self {
+        Self {
+            data: data.clone(),
+            default_mode: default_mode.to_owned(),
+            room_size: room_size.max(1),
+            seed,
+            waiting: Vec::new(),
+            next_conn: 0,
+            rooms: Vec::new(),
+            next_room: 0,
+            closed: VecDeque::new(),
+            bytes_sent: 0,
+        }
+    }
+
+    pub fn add(&mut self, transport: Box<dyn Transport>) -> ConnId {
+        let id = self.next_conn;
+        self.next_conn += 1;
+        self.waiting.push(Waiting {
+            id,
+            transport,
+            hello: None,
+        });
+        id
+    }
+
+    pub fn rooms(&self) -> &[Slot] {
+        &self.rooms
+    }
+
+    /// Rooms that closed, newest last (the last few).
+    pub fn closed_rooms(&self) -> impl Iterator<Item = &Slot> {
+        self.closed.iter()
+    }
+
+    /// Connections in the queue of `mode`.
+    pub fn queued(&self, mode: &str) -> usize {
+        self.waiting
+            .iter()
+            .filter(|w| w.hello.as_ref().is_some_and(|h| h.1 == mode))
+            .count()
+    }
+
+    pub fn connections(&self) -> usize {
+        self.waiting.len()
+            + self
+                .rooms
+                .iter()
+                .map(|r| r.host.connections())
+                .sum::<usize>()
+    }
+
+    /// Why a hello is turned away, or the mode it queues for.
+    fn check(
+        data: &DataPack,
+        default_mode: &str,
+        version: u16,
+        name: &str,
+        mode: &str,
+    ) -> Result<String, String> {
+        if version != PROTOCOL_VERSION {
+            return Err(format!(
+                "protocol version {version}, the server speaks {PROTOCOL_VERSION}"
+            ));
+        }
+        if clean_name(name).is_none() {
+            return Err("empty name".into());
+        }
+        let mode = if mode.is_empty() { default_mode } else { mode };
+        match data.modes.mode(mode) {
+            None => Err(format!("no mode {mode:?}")),
+            // An offline mode only if the server was started with it (`--mode Practice`, testing).
+            Some(m) if m.is_offline && mode != default_mode => {
+                Err(format!("{mode} is played offline"))
+            }
+            Some(_) => Ok(mode.to_owned()),
+        }
+    }
+
+    /// Reads the queue, opens the rooms that are full, steps every room once and closes empty ones.
+    pub fn tick(&mut self) -> LobbyReport {
+        let mut report = LobbyReport::default();
+        let mut changed: Vec<String> = Vec::new();
+        // The queue: hellos, leavers.
+        let mut i = 0;
+        while i < self.waiting.len() {
+            let mut gone = None;
+            {
+                let w = &mut self.waiting[i];
+                while let Some(bytes) = w.transport.recv() {
+                    match decode::<ClientMsg>(&bytes) {
+                        Ok(ClientMsg::Hello {
+                            version,
+                            name,
+                            skin: _,
+                            mode,
+                        }) if w.hello.is_none() => {
+                            match Self::check(&self.data, &self.default_mode, version, &name, &mode)
+                            {
+                                Ok(mode) => {
+                                    changed.push(mode.clone());
+                                    w.hello = Some((bytes, mode, name));
+                                }
+                                Err(reason) => {
+                                    let m = encode(&ServerMsg::Rejected {
+                                        reason: reason.clone(),
+                                    });
+                                    self.bytes_sent += m.len() as u64;
+                                    w.transport.send(m);
+                                    gone = Some(format!("rejected: {reason}"));
+                                    break;
+                                }
+                            }
+                        }
+                        // Commands before a room are not possible with a real client; drop them.
+                        Ok(ClientMsg::Input { .. }) => {}
+                        Ok(ClientMsg::Bye) => {
+                            gone = Some("left the queue".into());
+                            break;
+                        }
+                        Ok(m) => {
+                            gone = Some(format!("unexpected {m:?}"));
+                            break;
+                        }
+                        Err(e) => {
+                            gone = Some(e.to_string());
+                            break;
+                        }
+                    }
+                }
+                if gone.is_none() {
+                    gone = w.transport.closed();
+                }
+            }
+            if let Some(why) = gone {
+                let mut w = self.waiting.remove(i);
+                w.transport.close();
+                if let Some((_, mode, _)) = w.hello {
+                    changed.push(mode);
+                }
+                report.left.push((w.id, why));
+            } else {
+                i += 1;
+            }
+        }
+        // Full queues become rooms, oldest first.
+        changed.sort();
+        changed.dedup();
+        for mode in &changed {
+            while self.queued(mode) >= self.room_size {
+                self.open(mode, &mut report);
+            }
+            let n = self.queued(mode);
+            let msg = encode(&ServerMsg::Queued {
+                players: n as u32,
+                max: self.room_size as u32,
+            });
+            for w in self
+                .waiting
+                .iter_mut()
+                .filter(|w| w.hello.as_ref().is_some_and(|h| &h.1 == mode))
+            {
+                self.bytes_sent += msg.len() as u64;
+                w.transport.send(msg.clone());
+                report.queued.push((w.id, mode.clone(), n));
+            }
+        }
+        // The rooms.
+        for slot in &mut self.rooms {
+            let before = slot.host.bytes_sent;
+            let r = slot.host.tick();
+            self.bytes_sent += slot.host.bytes_sent - before;
+            report.rooms.push((slot.id, r));
+        }
+        let mut k = 0;
+        while k < self.rooms.len() {
+            if self.rooms[k].host.connections() == 0 {
+                let slot = self.rooms.remove(k);
+                report.closed_rooms.push(slot.id);
+                self.closed.push_back(slot);
+                if self.closed.len() > KEEP_CLOSED {
+                    self.closed.pop_front();
+                }
+            } else {
+                k += 1;
+            }
+        }
+        report
+    }
+
+    /// A room for the first `room_size` connections queued for `mode`.
+    fn open(&mut self, mode: &str, report: &mut LobbyReport) {
+        let id = self.next_room;
+        self.next_room += 1;
+        let room = match Room::new(&self.data, mode, self.seed + id, self.room_size) {
+            Ok(r) => r,
+            Err(e) => {
+                // Checked in `check`; a mode the sim cannot build turns its queue away.
+                for w in self
+                    .waiting
+                    .iter_mut()
+                    .filter(|w| w.hello.as_ref().is_some_and(|h| h.1 == mode))
+                {
+                    w.transport.send(encode(&ServerMsg::Rejected {
+                        reason: e.to_string(),
+                    }));
+                    w.transport.close();
+                }
+                self.waiting
+                    .retain(|w| !w.hello.as_ref().is_some_and(|h| h.1 == mode));
+                return;
+            }
+        };
+        let mut host = Host::new(room);
+        let mut names = Vec::new();
+        let mut taken = 0;
+        let mut i = 0;
+        while i < self.waiting.len() && taken < self.room_size {
+            if self.waiting[i].hello.as_ref().is_some_and(|h| h.1 == mode) {
+                let w = self.waiting.remove(i);
+                let (hello, _, name) = w.hello.expect("checked");
+                host.join(w.transport, &hello);
+                names.push(name);
+                taken += 1;
+            } else {
+                i += 1;
+            }
+        }
+        // Welcome and the first snapshot go out now, not with the next step.
+        let before = host.bytes_sent;
+        host.exchange();
+        self.bytes_sent += host.bytes_sent - before;
+        report.opened.push((id, mode.to_owned(), names));
+        self.rooms.push(Slot {
+            id,
+            mode: mode.to_owned(),
+            host,
+        });
+    }
+}
+
+impl Host {
+    /// Adds a connection whose `Hello` the lobby already read.
+    pub fn join(&mut self, t: Box<dyn Transport>, hello: &[u8]) -> ClientId {
+        let id = self.add(t);
+        // A hello the lobby accepted is one the room accepts (the room is new and not full).
+        let _ = self.room.receive(id, hello);
+        id
+    }
+}
+
+/// The events of a room's step that concern the lobby's log.
+pub fn match_events(r: &TickReport) -> impl Iterator<Item = &SimEvent> {
+    r.events.iter().filter(|e| {
+        matches!(
+            e,
+            SimEvent::RoundCountdown { .. }
+                | SimEvent::RoundStarted { .. }
+                | SimEvent::RoundEnded { .. }
+                | SimEvent::WaitingForPlayers
+        )
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::session::{Session, Status};
+    use crate::transport::pair;
+
+    fn data() -> DataPack {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/original");
+        DataPack::load_dir(std::path::Path::new(dir)).unwrap()
+    }
+
+    /// A client of `lobby` over an in-memory pipe, queueing for `mode`.
+    fn join(lobby: &mut Lobby, data: &DataPack, name: &str, mode: &str) -> Session {
+        let (client, server) = pair(None, 0);
+        lobby.add(Box::new(server));
+        Session::queue(
+            Box::new(client),
+            data.clone(),
+            name,
+            &data.skins.default,
+            mode,
+            0,
+        )
+    }
+
+    fn run(lobby: &mut Lobby, clients: &mut [&mut Session], ticks: usize) {
+        for _ in 0..ticks {
+            for c in clients.iter_mut() {
+                c.update();
+                for _ in 0..c.commands_due() {
+                    c.send(Default::default());
+                }
+            }
+            lobby.tick();
+        }
+        for c in clients.iter_mut() {
+            c.update();
+        }
+    }
+
+    #[test]
+    fn two_in_the_queue_get_a_room_and_a_third_waits() {
+        let d = data();
+        let mut lobby = Lobby::new(&d, "1v1", 0, 2);
+        let mut a = join(&mut lobby, &d, "a", "1v1");
+        run(&mut lobby, &mut [&mut a], 2);
+        assert_eq!(a.status(), &Status::Queued { players: 1, max: 2 });
+        let mut b = join(&mut lobby, &d, "b", "");
+        run(&mut lobby, &mut [&mut a, &mut b], 3);
+        assert_eq!(
+            (a.status(), b.status()),
+            (&Status::Playing, &Status::Playing)
+        );
+        assert_eq!(lobby.rooms().len(), 1);
+        assert_eq!(lobby.rooms()[0].mode, "1v1", "an empty mode is the default");
+        let mut c = join(&mut lobby, &d, "c", "1v1");
+        run(&mut lobby, &mut [&mut a, &mut b, &mut c], 3);
+        assert_eq!(c.status(), &Status::Queued { players: 1, max: 2 });
+        assert_eq!(lobby.queued("1v1"), 1);
+    }
+
+    #[test]
+    fn rooms_run_side_by_side_and_close_when_empty() {
+        let d = data();
+        let mut lobby = Lobby::new(&d, "1v1", 0, 2);
+        let mut s: Vec<Session> = (0..4)
+            .map(|i| join(&mut lobby, &d, &format!("p{i}"), "1v1"))
+            .collect();
+        let mut refs: Vec<&mut Session> = s.iter_mut().collect();
+        run(&mut lobby, &mut refs, 80);
+        assert_eq!(lobby.rooms().len(), 2);
+        let ticks: Vec<u64> = lobby
+            .rooms()
+            .iter()
+            .map(|r| r.host.room.world().tick)
+            .collect();
+        assert!(ticks.iter().all(|&t| t > 60), "both rooms step: {ticks:?}");
+        assert_ne!(lobby.rooms()[0].host.room.world().state_hash(), 0);
+        // The first room's players leave: it closes, the other one plays on.
+        let (first, rest) = s.split_at_mut(2);
+        for c in first.iter_mut() {
+            c.leave();
+        }
+        let mut refs: Vec<&mut Session> = rest.iter_mut().collect();
+        run(&mut lobby, &mut refs, 3);
+        assert_eq!(lobby.rooms().len(), 1);
+        assert_eq!(lobby.closed_rooms().count(), 1);
+    }
+
+    #[test]
+    fn a_leaver_loses_in_a_room_and_leaves_the_queue_before_one() {
+        let d = data();
+        let mut lobby = Lobby::new(&d, "1v1", 0, 2);
+        let mut a = join(&mut lobby, &d, "a", "1v1");
+        run(&mut lobby, &mut [&mut a], 2);
+        a.leave();
+        run(&mut lobby, &mut [], 2);
+        assert_eq!(lobby.queued("1v1"), 0, "left the queue");
+        let mut b = join(&mut lobby, &d, "b", "1v1");
+        let mut c = join(&mut lobby, &d, "c", "1v1");
+        run(&mut lobby, &mut [&mut b, &mut c], 80); // past the 3 s start
+        c.leave();
+        run(&mut lobby, &mut [&mut b], 3);
+        let room = &lobby.rooms()[0].host.room;
+        let g = room.world().game.as_ref().unwrap();
+        let o = g.outcome.as_ref().expect("decided");
+        assert_eq!(o.winners, [b.me().unwrap()]);
+    }
+
+    #[test]
+    fn play_again_is_a_new_connection_matched_again() {
+        let d = data();
+        let mut lobby = Lobby::new(&d, "1v1", 0, 2);
+        let mut a = join(&mut lobby, &d, "a", "1v1");
+        let mut b = join(&mut lobby, &d, "b", "1v1");
+        run(&mut lobby, &mut [&mut a, &mut b], 5);
+        assert_eq!(lobby.rooms().len(), 1);
+        // Both leave the result screen with "Play again": a new hello each, a new room.
+        a.leave();
+        b.leave();
+        let mut a2 = join(&mut lobby, &d, "a", "1v1");
+        let mut b2 = join(&mut lobby, &d, "b", "1v1");
+        run(&mut lobby, &mut [&mut a2, &mut b2], 5);
+        assert_eq!(lobby.rooms().len(), 1);
+        assert_eq!(lobby.rooms()[0].id, 1, "a fresh room");
+        assert_eq!(a2.status(), &Status::Playing);
+        assert_eq!(lobby.closed_rooms().count(), 1);
+    }
+
+    #[test]
+    fn bad_hellos_are_turned_away() {
+        let d = data();
+        let mut lobby = Lobby::new(&d, "1v1", 0, 2);
+        let mut x = join(&mut lobby, &d, "x", "NoSuchMode");
+        let mut p = join(&mut lobby, &d, "p", "Practice");
+        let mut e = join(&mut lobby, &d, "  ", "1v1");
+        run(&mut lobby, &mut [&mut x, &mut p, &mut e], 2);
+        for (s, what) in [(&x, "no mode"), (&p, "offline"), (&e, "empty name")] {
+            assert!(
+                matches!(s.status(), Status::Closed(why) if why.contains(what)),
+                "{:?}",
+                s.status()
+            );
+        }
+        assert_eq!(lobby.connections(), 0);
+    }
+}

@@ -14,10 +14,11 @@ const USAGE: &str = "usage: rusty1v1-server [--bind <addr:port>] [--mode <name>]
 
   --bind         address to listen on (default 127.0.0.1:9800; use the tailnet IP to play
                  over Tailscale; never a public address)
-  --mode         mode from modes.ron (default 1v1: the original's match, rematch with
-                 Enter; Practice: respawns and no end, docs/port/netcode.md)
-  --seed         sim seed (default 0)
-  --max-players  players allowed in the room (default 2)
+  --mode         the mode a client that names none queues for (default 1v1: the original's
+                 match; Practice: respawns and no end, docs/port/netcode.md); clients pick
+                 their mode in the menu and are matched per mode
+  --seed         sim seed of the first room (room n gets seed + n; default 0)
+  --max-players  players a room starts with (default 2)
   --tick-log     one log line per tick (tick, players, bytes sent, step time)
   --bots         scripted players that join like real clients (builder, shooter, ...)
   --data         data folder with modes.ron etc. (default: data/ next to the binary, else
