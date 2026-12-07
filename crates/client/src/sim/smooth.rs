@@ -302,3 +302,77 @@ fn print_smoothness() {
         eprintln!("{fname:8} {:22} {r:?}", "LAN, nudged 0.3 m");
     }
 }
+
+/// Per-frame speed spread (std / mean) allowed for a walking player, own or other: 2 %. Steering
+/// the clock (98-109 % speed for a while) and fitting the remote delay stay under 1 %; v0.6.0
+/// had 9 % (own, 80 ms) and 35-110 % (other player, with jitter).
+const MAX_SPREAD: f32 = 0.02;
+
+fn lossy() -> NetSim {
+    NetSim {
+        latency: Duration::from_millis(80),
+        jitter: Duration::from_millis(20),
+        loss: 0.02,
+    }
+}
+
+const FRAMES: [Frames; 3] = [Frames::Hz(60.0), Frames::Hz(144.0), Frames::Uneven];
+
+fn assert_smooth(net: Net, mispredictions: usize) {
+    for f in FRAMES {
+        let r = run(f, net);
+        let at = format!("{f:?} {net:?}: {r:?}");
+        assert!(r.frames > 200, "{at}");
+        assert_eq!((r.local_backwards, r.local_still), (0, 0), "{at}");
+        assert!(r.local_speed_cv < MAX_SPREAD, "{at}");
+        assert_eq!(r.camera_unturned, 0, "camera missed mouse input: {at}");
+        assert!(r.corrections <= mispredictions, "{at}");
+        if let Net::Loopback(_) = net {
+            assert!(r.snapshots > 100, "{at}");
+            assert_eq!((r.remote_backwards, r.remote_pops), (0, 0), "{at}");
+            assert!(r.remote_speed_cv < MAX_SPREAD, "{at}");
+        }
+    }
+}
+
+#[test]
+fn offline_is_smooth() {
+    assert_smooth(Net::Offline, 0);
+}
+
+#[test]
+fn loopback_is_smooth_and_predicted_exactly() {
+    assert_smooth(Net::Loopback(None), 0);
+}
+
+#[test]
+fn loopback_with_latency_jitter_and_loss_is_smooth() {
+    assert_smooth(Net::Loopback(Some(lossy())), 2);
+}
+
+#[test]
+fn a_correction_fades_instead_of_jumping() {
+    let lan = Net::Loopback(Some(NetSim {
+        latency: Duration::from_millis(3),
+        jitter: Duration::from_millis(2),
+        loss: 0.0,
+    }));
+    let nudge = 0.3;
+    for f in FRAMES {
+        let calm = run(f, lan);
+        let r = run_nudged(f, lan, Some(Vec3::new(nudge, 0.0, 0.0)));
+        assert!(r.corrections > 0, "the nudge was predicted? {r:?}");
+        // No frame moves the own player further than a normal frame's walk plus 1.5 times its
+        // share of a 100 ms fade of the correction (a snap would add all 0.3 m to one frame).
+        let longest = match f {
+            Frames::Hz(hz) => 1.0 / hz,
+            Frames::Uneven => 1.0 / 30.0,
+        } as f32;
+        let allowed = calm.local_max_step + 1.5 * nudge * longest / 0.1;
+        assert!(
+            r.local_max_step < allowed,
+            "{f:?}: {} m in one frame, allowed {allowed} m",
+            r.local_max_step
+        );
+    }
+}
