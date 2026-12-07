@@ -108,7 +108,16 @@ fn find(
         .flat_map(|(_, t)| {
             t.get(path)
                 .into_iter()
-                .chain(if path.contains('/') { None } else { Some(t.named(path)) }.into_iter().flatten().map(|x| x.1))
+                .chain(
+                    if path.contains('/') {
+                        None
+                    } else {
+                        Some(t.named(path))
+                    }
+                    .into_iter()
+                    .flatten()
+                    .map(|x| x.1),
+                )
                 .collect::<Vec<_>>()
         })
         .find(|&e| shown(e, nodes))
@@ -139,7 +148,10 @@ fn drive(
     };
     pilot.waited += time.delta();
     if pilot.waited > PATIENCE {
-        error!("--auto: step {} ({step:?}) did not happen in {PATIENCE:?}", pilot.at + 1);
+        error!(
+            "--auto: step {} ({step:?}) did not happen in {PATIENCE:?}",
+            pilot.at + 1
+        );
         exit.write(AppExit::error());
         pilot.at = usize::MAX;
         return;
@@ -185,12 +197,12 @@ fn drive(
                 let done = pilot.shot_done.clone();
                 done.store(false, std::sync::atomic::Ordering::Relaxed);
                 let mut save = save_to_disk(path);
-                commands
-                    .spawn(Screenshot::primary_window())
-                    .observe(move |shot: On<ScreenshotCaptured>| {
+                commands.spawn(Screenshot::primary_window()).observe(
+                    move |shot: On<ScreenshotCaptured>| {
                         save(shot);
                         done.store(true, std::sync::atomic::Ordering::Relaxed);
-                    });
+                    },
+                );
                 info!("--auto: screenshot {file}");
                 pilot.shot_pending = true;
                 false
@@ -250,7 +262,10 @@ mod tests {
         assert_eq!(s.len(), 8);
         assert_eq!(
             s[0],
-            Step::Click("lobby".into(), "BottomPanel/PlayButtonParent/PlayButton".into())
+            Step::Click(
+                "lobby".into(),
+                "BottomPanel/PlayButtonParent/PlayButton".into()
+            )
         );
         assert_eq!(s[3], Step::UntilMatch);
         assert_eq!(s[4], Step::Bot(Role::Shooter));
