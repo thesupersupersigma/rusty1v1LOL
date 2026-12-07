@@ -42,6 +42,9 @@ pub fn place(n: &UiNode, parent: Option<&UiLayout>) -> (Node, UiTransform) {
         node.position_type = PositionType::Absolute;
         let (tx, ty) = absolute(r, &mut node);
         transform.translation = Val2::new(tx, ty);
+        if let (Val::Px(w), Val::Px(h), None) = (node.width, node.height, n.fit) {
+            transform.translation = pivot_rotation(r, w, h);
+        }
     }
     // A content size fitter sizes the node to what is in it.
     if let Some(fit) = n.fit {
@@ -59,6 +62,16 @@ pub fn place(n: &UiNode, parent: Option<&UiLayout>) -> (Node, UiTransform) {
         node.overflow = Overflow::clip();
     }
     (node, transform)
+}
+
+/// The translation of a node pinned on both axes (`w` × `h` px): its pivot onto the anchor point, and,
+/// as Unity turns a node about its pivot and Bevy about its centre, the centre moved to where Unity's
+/// turn puts it (the crosshair and hit marker strokes). y points down here.
+fn pivot_rotation(r: &Rect, w: f32, h: f32) -> Val2 {
+    let (dx, dy) = ((r.pivot[0] - 0.5) * w, (0.5 - r.pivot[1]) * h);
+    let (sin, cos) = r.rotation.to_radians().sin_cos();
+    let (rx, ry) = (cos * dx + sin * dy, -sin * dx + cos * dy);
+    Val2::px(-r.pivot[0] * w + dx - rx, -(1.0 - r.pivot[1]) * h + dy - ry)
 }
 
 /// One axis of an absolutely placed node, in Unity's terms: returns (start inset, end inset, start
@@ -233,6 +246,12 @@ fn container(l: &UiLayout, node: &mut Node) {
                 let n = n.max(1) as f32;
                 node.width = px(left + right + n * cell[0] + (n - 1.0) * l.spacing[0]);
             }
+            // A single fixed row (the HUD's hotbars) never wraps; it overflows its rect from the
+            // aligned side.
+            if l.constraint == Some((2, 1)) {
+                node.flex_wrap = FlexWrap::NoWrap;
+                node.align_items = start_mid_end(row).1;
+            }
         }
     }
 }
@@ -398,6 +417,26 @@ mod tests {
         assert_eq!(
             (p.justify_content, p.align_items),
             (JustifyContent::Center, AlignItems::Center)
+        );
+    }
+
+    #[test]
+    fn a_turned_node_turns_about_its_pivot() {
+        // DefaultCrosshair's RightWeb #7790: pivot top left at the crosshair's bottom-right corner,
+        // turned 180 degrees, so it ends up inside the crosshair, left of and above that corner.
+        let mut n = node([1.0, 0.0], [1.0, 0.0], [0.0, 0.0], [6.5, 20.0], [0.0, 1.0]);
+        n.rect.rotation = 180.0;
+        let (x, y, w, h) = resolve(&n, 26.0, 20.0);
+        // Bevy turns the box about its centre, which must sit where Unity's turn leaves it.
+        let centre = (x + w / 2.0, y + h / 2.0);
+        assert!((centre.0 - (26.0 - 3.25)).abs() < 1e-3, "{centre:?}");
+        assert!((centre.1 - (20.0 - 10.0)).abs() < 1e-3, "{centre:?}");
+        // Not turned: the pivot sits on the anchor as before.
+        n.rect.rotation = 0.0;
+        let (x, y, ..) = resolve(&n, 26.0, 20.0);
+        assert!(
+            (x - 26.0).abs() < 1e-3 && (y - 20.0).abs() < 1e-3,
+            "{x} {y}"
         );
     }
 
