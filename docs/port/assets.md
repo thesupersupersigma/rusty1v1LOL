@@ -30,13 +30,14 @@ Game art/audio lives only in `ignored/assets/` (gitignored, never committed). Th
 
 ## What was found
 
-The counts come from `assetcheck` (`gltf::Gltf::open`): 172 entries, 0 missing, 0 errors; 42 glTF files with meshes=137, skins=0, joints=0, animations=0, channels=0. Task 06a added a 173rd, optional entry (`player/character`), which does not exist until the Unity bake has been run.
+The counts come from `assetcheck` (`gltf::Gltf::open`): 172 entries, 0 missing, 0 errors; 42 glTF files with meshes=137, skins=0, joints=0, animations=0, channels=0. Task 06a added a 173rd, optional entry (`player/character`), which does not exist until the Unity bake has been run. Task 09 added 27 more optional entries, `player/skin/<id>` (below): 200 entries, 0 missing, 0 errors; 70 glTF files with meshes=184, skins=28, joints=1593, animations=134, channels=7199, and a lineup of the skins.
 
 ### Player
 
 | Logical name | File | Source | Format | Counts / notes |
 |---|---|---|---|---|
 | `player/character` | `player/character.glb` | `../../unity-bake-output/character.json` | GLB | **Optional.** The default skin with skeleton and all clips, written by `tools/charbake` from the Unity bake ([character.md](character.md)) |
+| `player/skin/<id>` ×27 | `player/skins/<id>.glb` | `ignored/re/skins/<id>/` ([skins.md](skins.md)) | GLB | **Optional.** One per skin of `skins.ron`, bound to the shared skeleton by `charbake skin --all`: 23.3 MB in all, 0.3-1.1 MB each; copied by the build scripts with the character, never in releases |
 | `player/polyplayer` | `player/PolyPlayer.glb` | `Assets/Resources/PolyPlayer.glb` | GLB | meshes=8, skins=0, anims=0. The `QUICK` skeleton (Root/Hips/...) is plain nodes. Also holds the face meshes, jetpack and immunity sphere. The 10 body SkinnedMeshRenderers were inactive in the prefab, so they are absent |
 | `player/body_quick` | `player/SM_Chr_Quick_01.glb` | `Assets/Mesh/SM_Chr_Quick_01.glb` | GLB | meshes=1, skins=0. Has `JOINTS_0`/`WEIGHTS_0` attributes but **no glTF skin**. Default body of the QUICK SkinPack; which part is the default is **(inferred)** (the plain "Quick" one) |
 | `player/body_quick_albedo`, `player/body_quick_specular` | `player/Quick_Albedo.png`, `player/Quick_Specular.png` | `Assets/Texture2D/` | PNG | `Quick.mat` `_BaseMap` / `_SpecularColor2` |
@@ -120,7 +121,7 @@ Items 1 and 2 are settled by Task 06a ([character.md](character.md)): a one-time
    - c. Use a placeholder capsule or your own clips for the first playable (README §5 puts animation at step 6 anyway).
 3. **Ground mesh:** none; it is a built-in cube. Spawn a 100 × 1 × 100 box with `textures/ground` tiled 10 × 10.
 4. **9mm shot sound:** no mapping entry; the name-based pick is **(inferred)**.
-5. Not copied (outside this step): weapon reload/swap/empty-clip sounds, scope sounds, footsteps, VFX prefabs, the other 9 player skins, BR weapon variants.
+5. Not copied (outside this step): weapon reload/swap/empty-clip sounds, scope sounds, footsteps, VFX prefabs, BR weapon variants. (The other 26 player skins: Task 09, [skins.md](skins.md).)
 
 ## Handedness
 
