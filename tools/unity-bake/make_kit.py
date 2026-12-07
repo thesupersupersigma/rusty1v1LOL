@@ -3,8 +3,9 @@
 Usage: python3 -I -B tools/unity-bake/make_kit.py [--zip <path>]
 Reads ignored/ripped/unity/ (read-only). Writes the mini project to ignored/unity-bake/ and zips it
 for the machine that runs the bake. The kit holds the default skin's assets and every PlayerAnimator
-clip, each with its .meta file, plus our editor script and the "Doing the bake" steps as README.md.
-No game script goes in.
+clip, each with its .meta file, plus the Violet skin pack's (its prefab, avatar, two meshes, materials,
+textures and the three clips its animator overrides, docs/port/skins.md), our editor script and the
+"Doing the bake" steps as README.md. No game script goes in.
 """
 import argparse, re, shutil, sys, zipfile
 from pathlib import Path
@@ -18,6 +19,12 @@ CONTROLLER = "AnimatorController/PlayerAnimator.controller"
 MESHES = ["Mesh/SM_Chr_Quick_01.asset", "Mesh/SM_Chr_QuickFace_01.asset"]
 MATERIALS = ["Material/Quick.mat", "Material/Quick face.mat"]
 OTHERS = ["Avatar/QuickAvatar.asset", "AnimatorOverrideController/QuickAnimator.overrideController"]
+# The Violet pack has its own avatar and plays three clips of its own (VioletAnimator.overrideController).
+VIOLET_PREFAB = "Prefabs/SkinPacks/VIOLET.prefab"
+VIOLET_OVERRIDES = "AnimatorOverrideController/VioletAnimator.overrideController"
+VIOLET_MESHES = ["Mesh/SM_Chr_Violet_01.asset", "Mesh/SM_Chr_VioletFace_01.asset"]
+VIOLET_MATERIALS = ["Material/Violet.mat", "Material/Violet face.mat"]
+VIOLET_OTHERS = ["Avatar/VioletAvatar.asset"]
 
 
 def die(message):
@@ -65,9 +72,17 @@ def main():
     for material in MATERIALS:
         textures |= set(re.findall(r"m_Texture: \{fileID: \d+, guid: ([0-9a-f]{32})", read(assets / material)))
     clips = set(re.findall(r"m_Motion: \{fileID: \d+, guid: ([0-9a-f]{32})", read(assets / CONTROLLER)))
+    violet = read(assets / VIOLET_PREFAB)
+    for path in VIOLET_MESHES + VIOLET_MATERIALS:
+        if guid_of(assets / path) not in violet:
+            die(f"{VIOLET_PREFAB} does not use {path}")
+    for material in VIOLET_MATERIALS:
+        textures |= set(re.findall(r"m_Texture: \{fileID: \d+, guid: ([0-9a-f]{32})", read(assets / material)))
+    clips |= set(re.findall(r"m_OverrideClip: \{fileID: \d+, guid: ([0-9a-f]{32})", read(assets / VIOLET_OVERRIDES)))
     texture_files = resolve(assets, "Texture2D", textures)
     clip_files = resolve(assets, "AnimationClip", clips)
-    wanted = [PREFAB, CONTROLLER] + MESHES + MATERIALS + OTHERS + texture_files + clip_files
+    wanted = ([PREFAB, CONTROLLER, VIOLET_PREFAB] + MESHES + MATERIALS + OTHERS + VIOLET_MESHES + VIOLET_MATERIALS
+              + VIOLET_OTHERS + texture_files + clip_files)
 
     if OUT.exists():
         if not (OUT / SCRIPT).is_file():
@@ -87,7 +102,7 @@ def main():
         if folder_meta.is_file():
             copy(folder_meta, f"Assets/{Path(path).parent}.meta")
     # The only edit to a copied asset: the export marks meshes unreadable, the bake script reads them.
-    for path in MESHES:
+    for path in MESHES + VIOLET_MESHES:
         copy_path = OUT / "Assets" / path
         text = read(copy_path)
         if text.count("m_IsReadable: 0") != 1:
