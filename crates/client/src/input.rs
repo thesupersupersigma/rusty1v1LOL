@@ -30,6 +30,9 @@ pub enum Action {
     ResetEdit,
     Interact,
     Release,
+    /// Play again on the result screen: a client key (Enter), not a Rewired action; the original
+    /// has a result-screen button (`ResultScreenManager.OnPlayAgainPressed`).
+    Rematch,
 }
 
 pub const BUILD_ORDER: [BuildingType; 4] = [
@@ -134,6 +137,7 @@ impl Keymap {
                 }
             }
         }
+        map.push((Action::Rematch, Binding::Key(KeyCode::Enter)));
         Self(map)
     }
 
@@ -241,6 +245,7 @@ impl Controls {
             rotate: hit(Action::Rotate),
             interact: hit(Action::Interact),
             edit: self.edit.take(),
+            rematch: hit(Action::Rematch),
         };
         self.latched.clear();
         input
@@ -372,6 +377,10 @@ fn collect(
     }
     if !grab.captured {
         controls.release_all();
+        // The rematch key also works with the mouse free (the result screen).
+        if keymap.just_pressed(Action::Rematch, &keys, &mouse) {
+            controls.observe(Action::Rematch, false, true);
+        }
         return;
     }
     look.turn(motion.delta, sensitivity(&sim));

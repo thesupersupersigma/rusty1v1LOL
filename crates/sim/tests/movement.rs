@@ -189,6 +189,8 @@ fn air_control_pulls_toward_jump_forward() {
 /// Player of a `mode` world 2 m inside the west edge of the map, facing out of it, walking.
 fn walking_off(mode: &str) -> (World, u32, PlayerInput) {
     let (mut w, p) = world_with_player(mode, 5);
+    // A lone player in an online mode waits for an opponent (`game.rs`); these are movement rules.
+    w.game = None;
     place(&mut w, p, 2.0, -50.0);
     let i = PlayerInput {
         player: p,

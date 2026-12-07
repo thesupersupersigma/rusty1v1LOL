@@ -183,4 +183,30 @@ pub enum SimEvent {
         piece: PieceId,
         why: PieceEnd,
     },
+    /// Match flow ([`crate::game`]): fewer players than the mode needs; nobody can act.
+    WaitingForPlayers,
+    /// A match was set up (builds cleared, players back at their spawns with fresh health, armor,
+    /// weapons and materials) and starts in `ticks` (`Starting`).
+    RoundCountdown {
+        round: u32,
+        ticks: u32,
+    },
+    /// `StartGame`: players can act.
+    RoundStarted {
+        round: u32,
+    },
+    /// `EndGame`: the players still in play won; a tie names everyone in the room.
+    RoundEnded {
+        round: u32,
+        winners: Vec<EntityId>,
+        tie: bool,
+        timed_out: bool,
+    },
+    /// The result screen: nobody can act; players can ask for a rematch.
+    ResultScreen {
+        round: u32,
+    },
+    RematchAsked {
+        player: EntityId,
+    },
 }
