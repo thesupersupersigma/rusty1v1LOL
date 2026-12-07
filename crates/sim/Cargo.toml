@@ -10,3 +10,4 @@ publish.workspace = true
 rusty1v1-data.workspace = true
 glam.workspace = true
 serde.workspace = true
+libm = "0.2"

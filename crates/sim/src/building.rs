@@ -71,7 +71,7 @@ fn round(x: f32) -> f32 {
 /// directions. Returns (unit direction, Bevy yaw degrees). The Unity rule is applied to the
 /// Unity-space yaw (Z mirrored, `docs/port/coordinates.md`) so the boundary cases match.
 pub fn facing(forward: Vec3) -> (Vec3, f32) {
-    let a = forward.x.atan2(-forward.z).to_degrees().rem_euclid(360.0); // Unity yaw, clockwise from +Z
+    let a = crate::math::atan2(forward.x, -forward.z).to_degrees().rem_euclid(360.0); // Unity yaw, clockwise from +Z
     let unity_yaw = if a > 315.0 || a <= 45.0 {
         0.0
     } else if a <= 135.0 {
@@ -82,7 +82,8 @@ pub fn facing(forward: Vec3) -> (Vec3, f32) {
         270.0
     };
     let r = (unity_yaw as f32).to_radians();
-    let d = Vec3::new(r.sin(), 0.0, -r.cos()); // Unity (sin, 0, cos) mirrored in Z
+    let (s, c) = crate::math::sin_cos(r);
+    let d = Vec3::new(s, 0.0, -c); // Unity (sin, 0, cos) mirrored in Z
     let d = Vec3::new(round(d.x), 0.0, round(d.z));
     (d, (-unity_yaw as f32).rem_euclid(360.0) + 0.0)
 }

@@ -17,8 +17,9 @@ ron = "0.10"
 csv = "1"
 serde_json = "1"
 thiserror = "2"
-# Must be the glam that Bevy uses, so sim vectors are Bevy vectors.
-glam = { version = "0.33", features = ["serde"] }
+# Must be the glam that Bevy uses, so sim vectors are Bevy vectors. `libm`: the same trig results
+# natively and in the browser, so a web client predicts exactly what a native server computes.
+glam = { version = "0.33", features = ["serde", "libm"] }
 gltf = "1"
 bevy = { version = "=0.20.1", default-features = false, features = [
   "std", "async_executor", "multi_threaded", "bevy_log", "reflect_auto_register",
