@@ -173,7 +173,7 @@ fn tick(
             screen.iter().for_each(|e| commands.entity(e).despawn());
         }
         // The clock stands still; the network is read.
-        sim.advance(std::time::Duration::ZERO, Some(0), || default());
+        sim.advance(std::time::Duration::ZERO, Some(0), default);
         return;
     }
     sim.advance(time.delta(), capture.exit_at(), || {

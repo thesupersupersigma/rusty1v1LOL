@@ -163,6 +163,8 @@ pub struct Sim {
     remote_at: f64,
     delay: Option<f64>,
     lags: VecDeque<f64>,
+    /// This frame's moment on the local clock (ticks): what snapshot arrivals are timed by.
+    frame_time: f64,
     /// Added to the own player's drawn position: what is left of recent corrections.
     error: Vec3,
 }
@@ -204,6 +206,7 @@ impl Sim {
             remote_at: 0.0,
             delay: None,
             lags: VecDeque::new(),
+            frame_time: 0.0,
             error: Vec3::ZERO,
         };
         sim.events = sim.session.take_events();
@@ -313,8 +316,7 @@ impl Sim {
     /// After the session read the network: measures a new snapshot and notes the prediction.
     /// `moved`: how far that moved the drawn own player.
     fn observe(&mut self, moved: f32) {
-        let (now, me) = (self.now, self.me);
-        let local = self.local_time();
+        let (now, me, local) = (self.now, self.me, self.frame_time);
         let p = &mut self.probe;
         let arrivals = self.session.take_arrivals();
         if moved > 0.0 {
@@ -381,6 +383,8 @@ impl Sim {
         self.error *= (-dt.as_secs_f64() / CORRECTION_FADE).exp() as f32;
         let scale = self.session.time_scale();
         self.owed += if scale == 1.0 { dt } else { dt.mul_f64(scale) };
+        // Where the local clock will be once the ticks due have run.
+        self.frame_time = self.local_time();
         while self.owed >= self.tick_len {
             self.owed -= self.tick_len;
             if stop_at.is_some_and(|s| self.sent >= s) {
