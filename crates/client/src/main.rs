@@ -140,14 +140,42 @@ fn app(cli: cli::Cli, script: Option<Scenario>) -> App {
     app
 }
 
+/// Frames in a row under [`WARM_FRAME`] since the match started; the game clock starts after
+/// [`WARM_FRAMES`]. The first frames draw the arena for the first time (uploads, shader
+/// compilation: seconds on a software GPU); that hitch stays behind the "Starting..." text instead
+/// of freezing the game and making it catch up.
+#[derive(Resource, Default)]
+struct Warm(u32);
+const WARM_FRAMES: u32 = 5;
+const WARM_FRAME: std::time::Duration = std::time::Duration::from_millis(100);
+
 /// The sim ticks due this frame, at the sim's fixed rate (`Sim::advance`).
+#[allow(clippy::too_many_arguments)]
 fn tick(
+    mut commands: Commands,
     time: Res<Time<Virtual>>,
+    real: Res<Time<Real>>,
+    lockstep: Res<scene::Lockstep>,
+    mut warm: Local<Warm>,
+    screen: Query<Entity, With<boot::LoadingText>>,
     mut sim: ResMut<sim::Sim>,
     mut controls: ResMut<input::Controls>,
     look: Res<input::Look>,
     capture: Res<capture::Capture>,
 ) {
+    if !lockstep.0 && warm.0 < WARM_FRAMES {
+        warm.0 = if real.delta() < WARM_FRAME {
+            warm.0 + 1
+        } else {
+            0
+        };
+        if warm.0 == WARM_FRAMES {
+            screen.iter().for_each(|e| commands.entity(e).despawn());
+        }
+        // The clock stands still; the network is read.
+        sim.advance(std::time::Duration::ZERO, Some(0), || default());
+        return;
+    }
     sim.advance(time.delta(), capture.exit_at(), || {
         controls.take(look.yaw, look.pitch)
     });
