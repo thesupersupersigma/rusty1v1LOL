@@ -24,7 +24,7 @@ struct Row {
     thumbnail: String,
     rarity: Option<String>,
     rig: String,
-    hips_scale: f32,
+    ground_offset: f32,
     extras: Vec<String>,
 }
 
@@ -55,7 +55,7 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
             thumbnail: r.thumbnail,
             rarity,
             rig,
-            hips_scale: r.hips_scale,
+            ground_offset: r.ground_offset,
             extras: r.extras,
         });
     }

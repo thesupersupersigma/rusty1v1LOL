@@ -502,7 +502,7 @@ def main():
         print(f"{s['id']}: {report['joints']} joints, {report['vertices']} vertices, extras {report['extras']}")
     quick = next(x for x in inventory["skins"] if x["id"] == prop["starting"][0])["hips_height"]
     for x in inventory["skins"]:
-        x["hips_scale"] = round(x["hips_height"] / quick, 3)
+        x["ground_offset"] = round(x["hips_height"] - quick, 3)
         # The bind pose (not the prefab's rest pose) is what the baked clips fit, see docs/port/skins.md
         b = x["bind"]
         x["rig"] = "exact" if b["max_position_m"] <= 0.01 and b["max_rotation_deg"] <= 1 else "proportions"

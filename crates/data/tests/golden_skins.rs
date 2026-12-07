@@ -47,7 +47,7 @@ fn the_skins_of_the_build() {
         (q.body.as_str(), q.pack.as_str()),
         ("SM_Chr_Quick_01", "QUICK")
     );
-    assert_eq!((q.rig, q.hips_scale), (Rig::Exact, 1.0));
+    assert_eq!((q.rig, q.ground_offset), (Rig::Exact, 0.0));
     assert_eq!(q.extras, ["SM_Chr_QuickFace_01"]);
 
     // The plain one: the `Default` product, body `DefaultSkin` of the `DEFAULT` pack (label `Props`),

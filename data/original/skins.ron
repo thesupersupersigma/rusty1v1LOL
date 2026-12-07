@@ -10,7 +10,7 @@
       thumbnail: "flat-select-BasicBlue",
       rarity: None,
       rig: Proportions,
-      hips_scale: 0.933,
+      ground_offset: -0.063,
       extras: [],
     ),
     (
@@ -22,7 +22,7 @@
       thumbnail: "flat-select-LuchadorMask-clean",
       rarity: None,
       rig: Proportions,
-      hips_scale: 0.933,
+      ground_offset: -0.064,
       extras: [],
     ),
     (
@@ -34,7 +34,7 @@
       thumbnail: "flat-select-LuchadorMask-clean",
       rarity: None,
       rig: Proportions,
-      hips_scale: 0.933,
+      ground_offset: -0.063,
       extras: [],
     ),
     (
@@ -46,7 +46,7 @@
       thumbnail: "Export_SM_Chr_Leader_Male_Mythic_01",
       rarity: Some(Mythic),
       rig: Proportions,
-      hips_scale: 0.929,
+      ground_offset: -0.067,
       extras: [],
     ),
     (
@@ -58,7 +58,7 @@
       thumbnail: "Export_Character_CyborgNinja_Mythic_01",
       rarity: Some(Mythic),
       rig: Proportions,
-      hips_scale: 0.933,
+      ground_offset: -0.063,
       extras: [],
     ),
     (
@@ -70,7 +70,7 @@
       thumbnail: "Export_Character_Rock_Golem_Mythic",
       rarity: Some(Mythic),
       rig: Proportions,
-      hips_scale: 0.938,
+      ground_offset: -0.058,
       extras: [],
     ),
     (
@@ -82,7 +82,7 @@
       thumbnail: "Export_Character_Samurai_Warrior_Mythic",
       rarity: Some(Mythic),
       rig: Proportions,
-      hips_scale: 0.929,
+      ground_offset: -0.067,
       extras: [],
     ),
     (
@@ -94,7 +94,7 @@
       thumbnail: "Export_Character_Ninja_Mythic",
       rarity: Some(Mythic),
       rig: Proportions,
-      hips_scale: 0.929,
+      ground_offset: -0.067,
       extras: [],
     ),
     (
@@ -106,7 +106,7 @@
       thumbnail: "Export_Character_Snowman_Mythic",
       rarity: Some(Mythic),
       rig: Proportions,
-      hips_scale: 0.938,
+      ground_offset: -0.058,
       extras: [],
     ),
     (
@@ -118,7 +118,7 @@
       thumbnail: "Quick_Beauty",
       rarity: None,
       rig: Exact,
-      hips_scale: 1.0,
+      ground_offset: 0.0,
       extras: [
         "SM_Chr_QuickFace_01",
       ],
@@ -132,7 +132,7 @@
       thumbnail: "Cyber_Quick_Beauty",
       rarity: None,
       rig: Exact,
-      hips_scale: 1.0,
+      ground_offset: 0.0,
       extras: [
         "SM_Chr_QuickFace_01",
       ],
@@ -146,7 +146,7 @@
       thumbnail: "Golden_Quick_Beauty",
       rarity: None,
       rig: Exact,
-      hips_scale: 1.0,
+      ground_offset: 0.0,
       extras: [
         "SM_Chr_QuickFace_01",
       ],
@@ -160,7 +160,7 @@
       thumbnail: "Pink_Quick_Beauty",
       rarity: None,
       rig: Exact,
-      hips_scale: 1.0,
+      ground_offset: 0.0,
       extras: [
         "SM_Chr_QuickFace_01",
       ],
@@ -174,7 +174,7 @@
       thumbnail: "Red_Quick_Beauty",
       rarity: None,
       rig: Exact,
-      hips_scale: 1.0,
+      ground_offset: 0.0,
       extras: [
         "SM_Chr_QuickFace_01",
       ],
@@ -188,7 +188,7 @@
       thumbnail: "Unspeakable_Quick_Beauty",
       rarity: None,
       rig: Exact,
-      hips_scale: 1.0,
+      ground_offset: 0.0,
       extras: [
         "SM_Chr_Quick_UnspeakableFace_01",
       ],
@@ -202,7 +202,7 @@
       thumbnail: "Rug_Quick_Beauty",
       rarity: None,
       rig: Exact,
-      hips_scale: 1.0,
+      ground_offset: 0.0,
       extras: [
         "SM_Chr_Quick_RugFace_01",
       ],
@@ -216,7 +216,7 @@
       thumbnail: "Lazar_Quick_Beauty",
       rarity: None,
       rig: Exact,
-      hips_scale: 1.0,
+      ground_offset: 0.0,
       extras: [
         "SM_Chr_Quick_LazarFace_01",
       ],
@@ -230,7 +230,7 @@
       thumbnail: "Clix_Quick_Beauty",
       rarity: None,
       rig: Exact,
-      hips_scale: 1.0,
+      ground_offset: 0.0,
       extras: [
         "SM_Chr_ClixFace_01",
       ],
@@ -244,7 +244,7 @@
       thumbnail: "Slogo_Quick_Beauty",
       rarity: None,
       rig: Exact,
-      hips_scale: 1.0,
+      ground_offset: -0.0,
       extras: [
         "SM_Chr_SlogoFace_01",
       ],
@@ -258,7 +258,7 @@
       thumbnail: "Violet_Beauty",
       rarity: None,
       rig: Proportions,
-      hips_scale: 1.112,
+      ground_offset: 0.106,
       extras: [
         "SM_Chr_VioletFace_01",
       ],
@@ -272,7 +272,7 @@
       thumbnail: "Violet_Rainbow_Beauty",
       rarity: None,
       rig: Proportions,
-      hips_scale: 1.112,
+      ground_offset: 0.106,
       extras: [
         "SM_Chr_Raibow_Violet_Face_01",
       ],
@@ -286,7 +286,7 @@
       thumbnail: "Violet_Dark_Beauty",
       rarity: None,
       rig: Proportions,
-      hips_scale: 1.112,
+      ground_offset: 0.106,
       extras: [
         "SM_Chr_DarkVioletFace_01",
       ],
@@ -300,7 +300,7 @@
       thumbnail: "Sentinel_Beauty",
       rarity: None,
       rig: Proportions,
-      hips_scale: 0.999,
+      ground_offset: -0.001,
       extras: [
         "SM_Chr_Sentinel_Hologram_01",
       ],
@@ -314,7 +314,7 @@
       thumbnail: "Fang_Beauty",
       rarity: None,
       rig: Exact,
-      hips_scale: 0.998,
+      ground_offset: -0.002,
       extras: [
         "SM_Chr_FangFace_01",
       ],
@@ -328,7 +328,7 @@
       thumbnail: "Fang_Dark_Beauty",
       rarity: None,
       rig: Exact,
-      hips_scale: 0.998,
+      ground_offset: -0.002,
       extras: [
         "SM_Chr_DarkFangFace_01",
       ],
@@ -342,7 +342,7 @@
       thumbnail: "Poseidon_Beauty",
       rarity: None,
       rig: Proportions,
-      hips_scale: 0.998,
+      ground_offset: -0.002,
       extras: [
         "SM_Chr_PoseidonFace_01",
       ],
@@ -356,7 +356,7 @@
       thumbnail: "Aqua_Poseidon_Beauty",
       rarity: None,
       rig: Proportions,
-      hips_scale: 0.998,
+      ground_offset: -0.002,
       extras: [
         "SM_Chr_PoseidonFace_01",
       ],
