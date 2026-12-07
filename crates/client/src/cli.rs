@@ -6,7 +6,7 @@ pub const USAGE: &str =
     "usage: rusty1v1 [--mode <name>] [--seed <n>] [--assets <dir>] [--windowed <W>x<H>]
                 [--script <scenario.ron>] [--screenshot <file.png> --screenshot-at <tick>]...
                 [--exit-at <tick>] [--connect ws://<host>:<port> [--name <name>]]
-                [--netsim latency=80ms,jitter=20ms,loss=2%]
+                [--netsim latency=80ms,jitter=20ms,loss=2%] [--record <file.jsonl>]
 
   --mode            mode from modes.ron (default: Practice, or the script's)
   --seed            sim seed (default: 0, or the script's)
@@ -20,6 +20,7 @@ pub const USAGE: &str =
   --name            your name online (default Player; web: &name=...)
   --netsim          offline only: delay and drop messages between the game and its in-process
                     server, to try the online prediction locally
+  --record          write a session recording for tools/session-report (web build: F4)
 With --screenshot or --exit-at the sim runs in lockstep, one tick per frame (offline only: online
 the server keeps time, and their ticks count the commands sent since joining).";
 
@@ -36,6 +37,7 @@ pub struct Cli {
     pub connect: Option<String>,
     pub name: Option<String>,
     pub netsim: Option<NetSim>,
+    pub record: Option<PathBuf>,
     pub help: bool,
 }
 
@@ -73,6 +75,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, String> {
                 | "--connect"
                 | "--name"
                 | "--netsim"
+                | "--record"
         ) {
             return Err(format!("unknown argument {flag:?}"));
         }
@@ -103,6 +106,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, String> {
             }
             "--name" => cli.name = Some(value),
             "--netsim" => cli.netsim = Some(NetSim::parse(&value)?),
+            "--record" => cli.record = Some(value.into()),
             _ => cli.exit_at = Some(number()?),
         }
     }
@@ -163,6 +167,10 @@ mod tests {
         let c = p("--connect ws://100.101.174.125:9800 --name Super").unwrap();
         assert_eq!(c.connect.as_deref(), Some("ws://100.101.174.125:9800"));
         assert_eq!(c.name.as_deref(), Some("Super"));
+        assert_eq!(
+            p("--record s.jsonl").unwrap().record,
+            Some(PathBuf::from("s.jsonl"))
+        );
         assert!(p("--netsim latency=80ms,jitter=20ms,loss=2%")
             .unwrap()
             .netsim

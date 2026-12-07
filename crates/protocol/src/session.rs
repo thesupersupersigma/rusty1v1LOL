@@ -29,6 +29,17 @@ const STEER_COOLDOWN: u32 = 10;
 /// Commands kept for replay at most (6.4 s): beyond that the server is not listening anyway.
 const MAX_PENDING: usize = 128;
 
+/// Traffic counters, for the debug overlay.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Counters {
+    pub bytes_in: u64,
+    pub bytes_out: u64,
+    /// Snapshots taken (not counting ones overtaken or without their baseline).
+    pub snapshots: u64,
+    /// The newest snapshot's `lead`.
+    pub lead: i32,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Status {
     Connecting,
@@ -57,6 +68,9 @@ pub struct Session {
     cooldown: u32,
     /// Remote players' feet one tick before the drawn one, by id.
     remote_previous: Vec<Option<Vec3>>,
+    counters: Counters,
+    /// (tick, lead) of snapshots taken since the last [`Session::take_arrivals`].
+    arrivals: Vec<(u64, i32)>,
 }
 
 impl Session {
@@ -67,11 +81,17 @@ impl Session {
         name: &str,
         min_lead: i32,
     ) -> Self {
-        transport.send(encode(&ClientMsg::Hello {
+        let hello = encode(&ClientMsg::Hello {
             version: PROTOCOL_VERSION,
             name: name.to_owned(),
-        }));
+        });
+        let counters = Counters {
+            bytes_out: hello.len() as u64,
+            ..Counters::default()
+        };
+        transport.send(hello);
         Self {
+            counters,
             transport,
             data,
             status: Status::Connecting,
@@ -87,11 +107,21 @@ impl Session {
             min_lead,
             cooldown: 0,
             remote_previous: Vec::new(),
+            arrivals: Vec::new(),
         }
     }
 
     pub fn status(&self) -> &Status {
         &self.status
+    }
+
+    pub fn counters(&self) -> Counters {
+        self.counters
+    }
+
+    /// The label of the next command to send: the tick the predicted world shows.
+    pub fn next_label(&self) -> u64 {
+        self.next_label
     }
 
     /// The local player, once welcomed.
@@ -117,6 +147,17 @@ impl Session {
 
     pub fn roster(&self) -> &[RosterEntry] {
         &self.roster
+    }
+
+    /// (tick, lead) of every snapshot taken since the last call, oldest first; its state is
+    /// [`Session::state_at`] while in the history.
+    pub fn take_arrivals(&mut self) -> Vec<(u64, i32)> {
+        std::mem::take(&mut self.arrivals)
+    }
+
+    /// The authoritative state of `tick`, while it is in the history.
+    pub fn state_at(&self, tick: u64) -> Option<&WorldState> {
+        self.history.iter().rev().find(|s| s.tick == tick)
     }
 
     /// New server events since the last call, in order.
@@ -172,16 +213,19 @@ impl Session {
         let Some(&(first, _)) = self.pending.get(skip) else {
             return;
         };
-        self.transport.send(encode(&ClientMsg::Input {
+        let msg = encode(&ClientMsg::Input {
             ack: self.history.back().map(|s| s.tick),
             first,
             inputs: self.pending.iter().skip(skip).map(|p| p.1).collect(),
-        }));
+        });
+        self.counters.bytes_out += msg.len() as u64;
+        self.transport.send(msg);
     }
 
     /// Reads every message that has arrived, then rebuilds the predicted world.
     pub fn update(&mut self) {
         while let Some(bytes) = self.transport.recv() {
+            self.counters.bytes_in += bytes.len() as u64;
             match decode::<ServerMsg>(&bytes) {
                 Ok(m) => self.handle(m),
                 Err(e) => self.close(format!("server sent garbage: {e}")),
@@ -250,6 +294,12 @@ impl Session {
                     self.roster = r;
                 }
                 self.lead = s.lead;
+                (self.counters.lead, self.counters.snapshots) =
+                    (s.lead, self.counters.snapshots + 1);
+                self.arrivals.push((state.tick, s.lead));
+                if self.arrivals.len() > HISTORY {
+                    self.arrivals.remove(0);
+                }
                 self.pending.retain(|p| p.0 >= state.tick);
                 // A server far ahead (we were paused): jump to its tick.
                 self.next_label = self.next_label.max(state.tick);

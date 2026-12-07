@@ -21,6 +21,7 @@ are marked **(inferred)**.
 | `fx.rs` | Events to muzzle flashes, tracers, damage numbers, hit markers, dummy flash, messages, sounds |
 | `hud.rs` | Health/armor, ammo, hotbar, build row, crosshair, sniper scope, FPS + tick, help (F1) |
 | `capture.rs` | `--screenshot`, `--exit-at`, frame timing |
+| `debug.rs` | F3 debug overlay, session recorder (`--record`, F4 on the web) |
 
 ## Sim and rendering
 
@@ -74,6 +75,8 @@ Bindings are read from `data/original/input_actions.ron` (the original's Rewired
 | Escape | Pause (17) | release the mouse (click captures it again) |
 | Mouse wheel | **(inferred)** | next build piece while building, else next weapon |
 | F1 | (client only) | show / hide the controls help |
+| F3 | (client only) | show / hide the debug overlay |
+| F4 | (client only, web) | start / stop a session recording (stopping downloads it) |
 
 Not mapped: Trap (Y), abilities (Q, T), emote wheel (B), free cursor (Left Alt),
 gamepad and touch. A phone can load the web build but cannot play it.
@@ -95,7 +98,42 @@ latency=80ms,jitter=20ms,loss=2%` (offline only: a simulated network between the
 in-process server). The web build takes no arguments; online it reads
 `?connect=ws://...&name=...` from the page URL. The scenario format and driver are shared with
 `simcli` (`rusty1v1_sim::script`); online, a script's teleports are ignored (only the server
-moves players).
+moves players). `--record <file.jsonl>` writes a session recording (below).
+
+## Debug overlay and session recordings (Task 07)
+
+Nobody can feel the game on tsss-server, so the client measures itself.
+
+**F3** shows the overlay (top left), native and web:
+
+| Line | What it says |
+|---|---|
+| fps, frame avg / p99 / worst | frame time over the last 5 s; a worst far above the average is a hitch |
+| tick, ticks this frame | the newest predicted tick; sim ticks run in this frame (20 Hz, so 0 or 1 at 60 fps) |
+| ping, input lead | round trip (lowest in 5 s: command sent → the server holding it, seen in a snapshot); how many ticks early the server holds my commands (below 0: late, the server guessed) |
+| snapshots, newest | snapshots per second (20 expected) and how old the newest one is |
+| interpolation delay | how far in the past the other players are drawn |
+| prediction error, corrections | the server's own player against what this client predicted for that tick (should be 0.000 on a LAN); corrections per second that moved the drawn own player, and their mean size |
+| traffic | bytes per second in and out |
+| window focused | a background tab or unfocused window is throttled by the system |
+
+**Recording:** natively `--record <file.jsonl>` records the whole session; in the web build **F4**
+starts a recording and F4 again stops it and downloads `rusty1v1-<date>.jsonl`. The file is JSON
+lines, one record each (format and example in `crates/protocol/src/record.rs`): a `start` line, then
+per frame (`frame`: real time, frame time, render alpha, ticks run, camera position and look, where
+the own and the other players were drawn, focus), per command (`input`: label and buttons), per
+snapshot (`snapshot`: arrival time, server tick, lead, the own player on the server against the
+prediction for that tick, the correction applied). About 1 MB per minute.
+
+**Report:** `cargo run --release -p session-report -- <file.jsonl>` prints frame-time spikes, how
+often and how far the own player and the camera jumped, prediction errors and corrections,
+snapshot gaps, input lead and clock drift, the other players' jitter, and which of the causes
+below the numbers point to.
+
+**How to send me a recording:** if something feels wrong, press F4, play the bad part for about
+60 s, press F4 again, and copy the downloaded file to
+`\\10.0.0.140\actuallyStorage\rusty1v1LOL-builds\recordings\` (on tsss-server:
+`/storage/actuallyStorage/rusty1v1LOL-builds/recordings/`). Say what you did and when it felt bad.
 
 ## Asset loading
 

@@ -8,6 +8,7 @@ compile_error!("the `dev` feature (Bevy dynamic linking) is for native Linux onl
 mod boot;
 mod capture;
 mod cli;
+mod debug;
 mod edit;
 mod fx;
 mod hud;
@@ -108,6 +109,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>) -> App {
         })
         .insert_resource(scene::Lockstep(lockstep))
         .insert_resource(capture::Capture::new(cli.screenshots, cli.exit_at))
+        .insert_resource(debug::Recorder::new(cli.record))
         .add_plugins((
             boot::BootPlugin,
             input::InputPlugin,
@@ -118,6 +120,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>) -> App {
             hud::HudPlugin,
             capture::CapturePlugin,
             net::NetPlugin,
+            debug::DebugPlugin,
         ))
         .add_systems(FixedUpdate, tick.run_if(resource_exists::<sim::Sim>));
     if lockstep {

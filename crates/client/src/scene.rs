@@ -384,7 +384,7 @@ fn avatars(
 }
 
 /// The sim's camera at this frame's interpolated position and look (`Sim::camera`).
-fn camera(
+pub fn camera(
     sim: Res<Sim>,
     alpha: Res<Alpha>,
     look: Res<Look>,

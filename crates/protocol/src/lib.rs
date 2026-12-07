@@ -10,6 +10,7 @@
 #![forbid(unsafe_code)]
 
 pub mod bot;
+pub mod record;
 pub mod room;
 pub mod session;
 pub mod snapshot;

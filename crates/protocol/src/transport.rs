@@ -2,8 +2,12 @@
 //! baseline (`ws`, and the web client's own); UDP or WebTransport can be added behind the same
 //! trait. [`pair`] is the in-memory pipe of offline play, with an optional network simulator.
 use rusty1v1_sim::rng::Rng;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+
+/// A clock for the network simulator that tests move by hand: microseconds since the start.
+pub type VirtualClock = Arc<AtomicU64>;
 
 pub trait Transport: Send + Sync {
     /// Queues one message; never blocks. Sending on a closed transport does nothing.
@@ -68,9 +72,20 @@ impl NetSim {
 
 struct Pipe {
     /// Per direction: (deliver at, message). `None`: no network simulator, deliver now.
-    queues: [Vec<(Option<Instant>, Vec<u8>)>; 2],
+    queues: [Vec<(Option<Duration>, Vec<u8>)>; 2],
     closed: Option<String>,
     netsim: Option<(NetSim, Rng)>,
+    start: Instant,
+    clock: Option<VirtualClock>,
+}
+
+impl Pipe {
+    fn now(&self) -> Duration {
+        match &self.clock {
+            Some(c) => Duration::from_micros(c.load(Ordering::Relaxed)),
+            None => self.start.elapsed(),
+        }
+    }
 }
 
 /// One end of an in-memory pipe ([`pair`]).
@@ -82,10 +97,21 @@ pub struct MemEnd {
 
 /// Two connected ends. With `netsim`, delays are measured on the wall clock (native only).
 pub fn pair(netsim: Option<NetSim>, seed: u64) -> (MemEnd, MemEnd) {
+    pair_with_clock(netsim, seed, None)
+}
+
+/// [`pair`] whose network simulator reads `clock` instead of the wall clock (tests).
+pub fn pair_with_clock(
+    netsim: Option<NetSim>,
+    seed: u64,
+    clock: Option<VirtualClock>,
+) -> (MemEnd, MemEnd) {
     let pipe = Arc::new(Mutex::new(Pipe {
         queues: [Vec::new(), Vec::new()],
         closed: None,
         netsim: netsim.map(|n| (n, Rng::new(seed))),
+        start: Instant::now(),
+        clock,
     }));
     (
         MemEnd {
@@ -108,6 +134,7 @@ impl Transport for MemEnd {
         if p.closed.is_some() {
             return;
         }
+        let now = p.now();
         let at = match &mut p.netsim {
             None => None,
             Some((n, rng)) => {
@@ -116,7 +143,7 @@ impl Transport for MemEnd {
                 }
                 // parse() keeps jitter <= latency, so the delay is never negative.
                 let j = rng.range(n.jitter.as_secs_f32());
-                Some(Instant::now() + Duration::from_secs_f32(n.latency.as_secs_f32() + j))
+                Some(now + Duration::from_secs_f32(n.latency.as_secs_f32() + j))
             }
         };
         p.queues[1 - self.side].push((at, msg));
@@ -124,8 +151,8 @@ impl Transport for MemEnd {
 
     fn recv(&mut self) -> Option<Vec<u8>> {
         let mut p = self.pipe();
+        let now = p.netsim.is_some().then(|| p.now());
         let q = &mut p.queues[self.side];
-        let now = q.iter().any(|m| m.0.is_some()).then(Instant::now);
         let i = q
             .iter()
             .enumerate()
