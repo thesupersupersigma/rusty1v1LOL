@@ -11,6 +11,7 @@ use rusty1v1_protocol::session::{Counters, Session, Status};
 use rusty1v1_protocol::transport::{pair, NetSim, Transport};
 use rusty1v1_protocol::RosterEntry;
 use rusty1v1_sim::camera::{Camera as SimCamera, Eye, Zoom};
+use rusty1v1_sim::player::AvatarKind;
 use rusty1v1_sim::script::{Script, Step};
 use rusty1v1_sim::{EntityId, PlayerInput, SimEvent, World as SimWorld};
 use std::collections::VecDeque;
@@ -18,6 +19,10 @@ use std::time::Duration;
 
 /// Seconds of history the probe keeps for the overlay.
 const PROBE_WINDOW: f64 = 5.0;
+/// Snapshot arrivals the interpolation delay is fitted to (2 s).
+const LAG_WINDOW: usize = 40;
+/// Ticks of slack on top of the latest arrival seen, so frame timing does not catch up.
+const LAG_MARGIN: f64 = 0.25;
 
 /// Measurements for the debug overlay (F3) and the session recorder, taken as the sim runs.
 #[derive(Debug, Default)]
@@ -149,6 +154,11 @@ pub struct Sim {
     owed: Duration,
     tick_len: Duration,
     alpha: f32,
+    /// Other players are drawn at `remote_at` (fractional tick), `delay` ticks behind the local
+    /// clock; `lags`: how far behind the local clock recent snapshots arrived.
+    remote_at: f64,
+    delay: Option<f64>,
+    lags: VecDeque<f64>,
 }
 
 impl Sim {
@@ -185,6 +195,9 @@ impl Sim {
             owed: Duration::ZERO,
             tick_len,
             alpha: 0.0,
+            remote_at: 0.0,
+            delay: None,
+            lags: VecDeque::new(),
         };
         sim.events = sim.session.take_events();
         sim
@@ -207,9 +220,44 @@ impl Sim {
         self.session.counters()
     }
 
-    /// How far behind the newest snapshot other players are drawn, in ticks.
+    /// How far behind the own player's clock other players are drawn, in ticks.
     pub fn interp_delay(&self) -> f64 {
-        rusty1v1_protocol::session::INTERP_DELAY as f64
+        self.delay.unwrap_or(0.0)
+    }
+
+    /// The tick the own player is drawn at (fractional: between the last two).
+    fn local_time(&self) -> f64 {
+        self.session.next_label() as f64 - 1.0
+            + self.owed.as_secs_f64() / self.tick_len.as_secs_f64()
+    }
+
+    /// Reads the network between ticks, so a snapshot is drawn the frame it arrives, then moves
+    /// the other players' clock: `delay` behind ours, just enough that the snapshots they are
+    /// drawn between have arrived. It grows quickly when snapshots come later than before
+    /// (they slow down for a moment) and shrinks slowly (they speed up a little); never ahead of
+    /// the newest snapshot, so nothing is guessed.
+    fn poll(&mut self, dt: Duration) {
+        self.session.show_remote_at(self.remote_at.max(0.0) as u64);
+        self.session.update();
+        self.absorb();
+        let Some(&worst) = self.lags.iter().max_by(|a, b| a.total_cmp(b)) else {
+            return;
+        };
+        // Until the next snapshot comes in, the clock moves on one tick more than the lag it had.
+        let target = worst + 1.0 + LAG_MARGIN;
+        let ticks = dt.as_secs_f64() / self.tick_len.as_secs_f64();
+        self.delay = Some(match self.delay {
+            None => target,
+            Some(d) if d < target => (d + 0.1 * ticks).min(target),
+            Some(d) => (d - 0.02 * ticks).max(target),
+        });
+        // Out of snapshots: wait for the next one where we are, and go on from there when it
+        // comes (a longer delay) instead of jumping ahead to catch up.
+        let newest = self.session.newest_tick().unwrap_or(0) as f64;
+        let local = self.local_time();
+        let delay = self.delay.unwrap_or(target).max(local - newest);
+        self.delay = Some(delay);
+        self.remote_at = local - delay;
     }
 
     pub fn online(&self) -> bool {
@@ -236,8 +284,13 @@ impl Sim {
     /// After the session read the network: measures a new snapshot and notes the prediction.
     fn observe(&mut self) {
         let (now, me) = (self.now, self.me);
+        let local = self.local_time();
         let p = &mut self.probe;
         for (tick, lead) in self.session.take_arrivals() {
+            self.lags.push_back(local - tick as f64);
+            if self.lags.len() > LAG_WINDOW {
+                self.lags.pop_front();
+            }
             p.arrivals.push_back(now);
             let Some(auth) = self.session.state_at(tick) else {
                 continue;
@@ -305,6 +358,7 @@ impl Sim {
             self.step(input());
         }
         self.alpha = (self.owed.as_secs_f64() / self.tick_len.as_secs_f64()) as f32;
+        self.poll(dt);
     }
 
     /// How far between the last two ticks this frame is (0..1).
@@ -339,15 +393,16 @@ impl Sim {
         if let Some(h) = &mut self.local {
             h.tick();
         }
+        self.session.show_remote_at(self.remote_at.max(0.0) as u64);
         self.session.update();
+        self.absorb();
+    }
+
+    /// After the session read the network: measures, and takes the server's events.
+    fn absorb(&mut self) {
         self.observe();
         let events = self.session.take_events();
         let world = self.session.world().expect("joined");
-        for (id, p) in self.previous.iter_mut().enumerate() {
-            if let Some(before) = self.session.remote_previous(id as EntityId) {
-                *p = before;
-            }
-        }
         for e in &events {
             debug!("tick {}: {e:?}", world.tick);
             // A (re)spawn or a way back into the map is a jump, not a movement: do not draw the
@@ -427,8 +482,26 @@ impl Sim {
         held.is_some_and(|w| a.aim.scoped(&cfg.kit[w.def], &cfg.player.camera))
     }
 
-    /// Feet position of an avatar `alpha` (0..=1) of the way from the previous tick to the last.
+    /// Another human player, drawn from the snapshots (`None`: me, or not a player).
+    fn remote(&self, id: EntityId) -> Option<(Vec3, f32, f32)> {
+        let a = self.world().avatars.get(id as usize)?;
+        (id != self.me && a.kind == AvatarKind::Human)
+            .then(|| self.session.remote_pose(id, self.remote_at))
+            .flatten()
+    }
+
+    /// Where an avatar looks this frame: my look is the caller's; others' between snapshots.
+    pub fn look_of(&self, id: EntityId) -> (f32, f32) {
+        let a = &self.world().avatars[id as usize];
+        self.remote(id).map_or((a.yaw, a.pitch), |r| (r.1, r.2))
+    }
+
+    /// Feet position of an avatar this frame: mine and the dummies' `alpha` (0..=1) of the way
+    /// from the previous tick to the last, other players' between their snapshots.
     pub fn feet(&self, id: EntityId, alpha: f32) -> Vec3 {
+        if let Some((pos, ..)) = self.remote(id) {
+            return pos;
+        }
         let now = self.world().avatars[id as usize].pos;
         self.previous
             .get(id as usize)

@@ -5,10 +5,12 @@
 //!   authoritative state ([`Session::world`]), with the same deterministic sim the server runs.
 //! - **Reconciliation:** each new snapshot replaces that state; the commands the server has not
 //!   used yet are replayed on top, so a wrong guess is corrected within one round trip.
-//! - **Interpolation:** other players are drawn [`INTERP_DELAY`] ticks in the past, between two
-//!   snapshots, instead of being guessed.
+//! - **Interpolation:** other players are drawn in the past, between two snapshots, instead of
+//!   being guessed: at a tick the caller picks ([`Session::show_remote_at`],
+//!   [`Session::remote_pose`]), else [`INTERP_DELAY`] ticks behind the newest snapshot.
 //! - **Clock:** the server reports how early each command arrived (`Snapshot::lead`); the
-//!   session sends extra commands when they are late and skips one when they are far ahead.
+//!   caller runs its clock a little faster or slower ([`Session::time_scale`]), and the session
+//!   sends extra commands when they are late and skips one when they are far ahead.
 //!
 //! Events and the scoreboard come only from the server, never from prediction.
 use glam::Vec3;
@@ -22,8 +24,12 @@ use crate::room::HISTORY;
 use crate::transport::Transport;
 use crate::{decode, encode, ClientMsg, RosterEntry, ServerMsg, MAX_INPUTS, PROTOCOL_VERSION};
 
-/// Other players are shown this many ticks (100 ms) behind the newest snapshot.
+/// Other players are shown this many ticks (100 ms) behind the newest snapshot, unless the caller
+/// picks the tick ([`Session::show_remote_at`]).
 pub const INTERP_DELAY: u64 = 2;
+/// A remote player that moved further than this between two snapshots was put there (spawn,
+/// respawn, back into the map): it is not drawn sliding there.
+const TELEPORT: f32 = 5.0;
 /// Ticks between two clock corrections (longer than a round trip, so one is seen before the next).
 const STEER_COOLDOWN: u32 = 10;
 /// Lead reports the smooth clock looks at: the last second.
@@ -68,8 +74,8 @@ pub struct Session {
     /// (in-process), 1 over a network so one lost message is covered by the next.
     min_lead: i32,
     cooldown: u32,
-    /// Remote players' feet one tick before the drawn one, by id.
-    remote_previous: Vec<Option<Vec3>>,
+    /// The tick other players are shown at in [`Session::world`]; `None`: INTERP_DELAY behind.
+    remote_tick: Option<u64>,
     counters: Counters,
     /// (tick, lead) of snapshots taken since the last [`Session::take_arrivals`].
     arrivals: Vec<(u64, i32)>,
@@ -112,7 +118,7 @@ impl Session {
             lead: min_lead,
             min_lead,
             cooldown: 0,
-            remote_previous: Vec::new(),
+            remote_tick: None,
             arrivals: Vec::new(),
             smooth_clock: false,
             leads: VecDeque::new(),
@@ -197,9 +203,44 @@ impl Session {
         std::mem::take(&mut self.events)
     }
 
-    /// Where a remote player's feet were one tick before the drawn state (`None`: not remote).
-    pub fn remote_previous(&self, id: EntityId) -> Option<Vec3> {
-        self.remote_previous.get(id as usize).copied().flatten()
+    /// Other players are shown at the newest snapshot not after `tick` from the next update on.
+    pub fn show_remote_at(&mut self, tick: u64) {
+        self.remote_tick = Some(tick);
+    }
+
+    /// The tick of the newest snapshot.
+    pub fn newest_tick(&self) -> Option<u64> {
+        self.history.back().map(|s| s.tick)
+    }
+
+    /// Feet, yaw and pitch of player `id` at the fractional tick `at`, between the snapshots
+    /// around it; never guessed past the newest snapshot or before the oldest one kept.
+    pub fn remote_pose(&self, id: EntityId, at: f64) -> Option<(Vec3, f32, f32)> {
+        let (first, last) = (self.history.front()?, self.history.back()?);
+        let at = at.clamp(first.tick as f64, last.tick as f64);
+        let a = self.history.iter().rev().find(|h| h.tick as f64 <= at)?;
+        let pa = a.avatars.get(id as usize)?;
+        let Some((b, pb)) = self
+            .history
+            .iter()
+            .find(|h| h.tick > a.tick)
+            .and_then(|h| Some((h, h.avatars.get(id as usize)?)))
+        else {
+            return Some((pa.pos, pa.yaw, pa.pitch));
+        };
+        // Lost snapshots: across the gap.
+        let f = ((at - a.tick as f64) / (b.tick - a.tick) as f64) as f32;
+        if pa.alive != pb.alive || pa.pos.distance(pb.pos) > TELEPORT {
+            let p = if f < 0.5 { pa } else { pb };
+            return Some((p.pos, p.yaw, p.pitch));
+        }
+        let turn = (pb.yaw - pa.yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
+            - std::f32::consts::PI;
+        Some((
+            pa.pos.lerp(pb.pos, f),
+            pa.yaw + turn * f,
+            pa.pitch + (pb.pitch - pa.pitch) * f,
+        ))
     }
 
     /// How many commands to send this tick: 1, or 0..=6 while the clock is being corrected.
@@ -359,21 +400,25 @@ impl Session {
         for (_, input) in self.pending.iter().filter(|p| p.0 >= auth.tick) {
             world.step(&[*input]);
         }
-        // Other humans: between the two snapshots INTERP_DELAY ticks back.
-        let at = auth.tick.saturating_sub(INTERP_DELAY);
-        let state_at = |t: u64| self.history.iter().rev().find(|h| h.tick <= t);
-        self.remote_previous.clear();
-        self.remote_previous.resize(world.avatars.len(), None);
-        let (Some(now), Some(before)) = (state_at(at), state_at(at.saturating_sub(1))) else {
+        // Other humans: as they were at the tick they are shown at.
+        let at = self
+            .remote_tick
+            .unwrap_or_else(|| auth.tick.saturating_sub(INTERP_DELAY));
+        let Some(then) = self
+            .history
+            .iter()
+            .rev()
+            .find(|h| h.tick <= at)
+            .or(self.history.front())
+        else {
             return;
         };
         for (id, a) in world.avatars.iter_mut().enumerate() {
             if a.kind != AvatarKind::Human || id as EntityId == me {
                 continue;
             }
-            if let Some(n) = now.avatars.get(id) {
+            if let Some(n) = then.avatars.get(id) {
                 *a = n.clone();
-                self.remote_previous[id] = Some(before.avatars.get(id).map_or(n.pos, |b| b.pos));
             }
         }
     }
