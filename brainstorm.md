@@ -9,27 +9,29 @@
 > decisions get made, with a date. The change log stays brief: about 3 sentences per
 > day, no per-commit logging.
 
-Last updated: 2026-12-06
+Last updated: 2026-12-07
 
 ---
 
-## ROADMAP (read this first, updated 2026-12-06)
+## ROADMAP (read this first, updated 2026-12-07)
 
 A plan, not set in stone. Task numbers ahead are rough; each phase may take more
 tasks than listed. Versions: `v0.N.0` = after task N, side quests and fixes take the
 patch number (`v0.2.1`, `v0.5.2`...), `v1.0.0` = the revival is fully done (see 1.11).
 
-**Where we are (2026-12-05):** Tasks 01–06 done on tsss-server (1.19), latest tag **v0.6.0**.
-Two people can now play a 1v1 over Tailscale: `rusty1v1-server` runs the authoritative sim, the
-native and web clients join with `--connect` (Practice rules with 2 players for now; the
+**Where we are (2026-12-07):** Tasks 01–07 done on tsss-server (1.19), latest tag **v0.7.0**.
+Two people can play a 1v1 on the LAN or over Tailscale: `rusty1v1-server` runs the authoritative
+sim, the native and web clients join with `--connect` (Practice rules with 2 players for now; the
 original `1v1` mode needs the round flow), and offline Practice runs through the same
-client/server path in-process (`docs/port/netcode.md`, 1.22). The animator's layer masks were
-recovered from the build into `data/original/animator.ron` (`docs/port/character.md`, "Animator
-masks"). Still open: the Web and Windows builds wait for Super's play test (1.20), including the
-original's mouse sensitivity. Next: **Super's one-time bake** in the Unity editor on his PC
-(`docs/port/character.md`, "Doing the bake"). Renumbered 2026-12-06 after the first play test: **Task 07** is
-a smoothness pass (v0.7.0), **Task 08** the round flow, **Task 09** the real character in the client
-(1.17).
+client/server path in-process (`docs/port/netcode.md`, 1.22). The first play test (2026-12-06)
+stuttered and rubber-banded; Task 07 measured why and fixed it (other players drawn on a steady
+clock, a smoothly steered client clock, faded corrections, exact prediction in the browser,
+silent clients stop): `docs/port/client.md`, "Smoothness pass", with the F3 overlay, F4
+recordings and `tools/session-report` for the next play test ("Playtest checklist" there). The
+animator's layer masks are in `data/original/animator.ron`. Still open: Super's second play test
+(two windows or two devices), the Windows build and the original's mouse sensitivity (1.20).
+Next: **Task 08**, the round flow; **Task 09**, the real character, after **Super's one-time
+bake** in the Unity editor on his PC (`docs/port/character.md`, "Doing the bake").
 
 ### Phase 1: first playable — Practice, offline (Tasks 01–06)
 | Task | What you get | State |
@@ -46,7 +48,7 @@ a smoothness pass (v0.7.0), **Task 08** the round flow, **Task 09** the real cha
 | ~~06b~~ | **Real character in the client:** the model and animations from the baked GLB, planned as v0.6.0 | → renumbered 2026-12-04: now Task 07 (v0.7.0) |
 | 06 | **Animator masks + online step 1:** the layer masks recovered from the build; `rusty1v1-protocol`, in-process loopback with prediction, a dedicated server two clients can join (1.22) | ✅ v0.6.0 |
 | ~~07~~ | **Real character in the client:** the model and animations from the baked GLB, with the recovered masks (1.17) | → renumbered 2026-12-06: now Task 09 |
-| 07 | **Smoothness pass:** F3 debug overlay, session recorder and `session-report`, then the causes of the jerky first play test fixed and measured | |
+| 07 | **Smoothness pass:** F3 debug overlay, session recorder and `session-report`, then the causes of the jerky first play test fixed and measured | ✅ v0.7.0 |
 | 08 | **Round flow:** the real `1v1` mode with rounds, score and restart | |
 | 09 | **Real character in the client:** the model and animations from the baked GLB, with the recovered masks (1.17); after Super's Unity bake | |
 | ~~05~~ | Weapons in the client: hitscan, falloff, headshots, ammo/reload, pickaxe, dummies | → re-scoped 2026-12-04: Task 04 covered most of it; the rest is in the new 05 |
@@ -389,3 +391,8 @@ commands.** Details: `docs/port/netcode.md`.
   animator masks are in the build and now in `animator.ron` (AssetRipper drops them; its patch
   waits for .NET 10); online step 1 works over WebSocket with prediction (1.22).
 - **2026-12-06**: First play test (web, two tabs of one browser, home LAN): online works, but movement and camera stutter and rubber-band; roadmap renumbered (07 smoothness, 08 round flow, 09 character).
+- **2026-12-07**: Task 07 done (v0.7.0): the client measures itself (F3, F4 recordings,
+  `session-report`) and the stutter's causes were fixed and measured: other players drawn on a
+  steady clock with an adaptive delay (the rubber-banding), the client clock steered smoothly,
+  corrections faded, `libm` trigonometry so the browser predicts a native server exactly, silent
+  clients stop after 250 ms, smaller web build, no polling in the server.

@@ -12,7 +12,7 @@ are marked **(inferred)**.
 |---|---|
 | `main.rs`, `cli.rs` | App assembly, command line |
 | `boot.rs` | Finds the asset and data folders, loads the data pack and `manifest.ron`, pulls meshes out of the GLBs, creates the match |
-| `sim.rs` | `Joining` (offline: the room in-process; online: a server) until the first snapshot, then `Sim`: one `PlayerInput` per fixed tick (live or scripted) to the session, the predicted `World` it draws, previous positions for interpolation, the server's `SimEvent`s |
+| `sim.rs` | `Joining` (offline: the room in-process; online: a server) until the first snapshot, then `Sim`: the fixed-step clock (`Sim::advance`, steered online), one `PlayerInput` per tick (live or scripted) to the session, the network read every frame, the predicted `World` it draws, previous positions and correction fading for the own player, the other players' interpolation clock, the server's `SimEvent`s, the `Probe` behind the overlay and recorder; `sim/smooth.rs`: the smoothness harness and tests |
 | `net.rs` | WebSocket transport (native: the protocol's; web: the browser's), name tags over other players, scoreboard (hold Tab) |
 | `input.rs` | Keymap from `input_actions.ron`, per-tick input collection, mouse look, cursor grab / pointer lock |
 | `scene.rs` | Ground, lights, avatar capsules, held weapons, third-person camera |
@@ -30,10 +30,21 @@ are marked **(inferred)**.
   view, for this frame's look), `World::placement` (ghost position and refusal),
   `World::edit_target` / `in_edit_range` (edit mode), `building::shape` / `tiles` (placeholders,
   edit grid). These are read-only.
-* The sim steps in `FixedUpdate` at its own `dt` (0.05 s, 20 Hz). Rendering interpolates feet
-  positions, camera zoom and recoil between the previous and the last tick by the fixed clock's
-  overstep. (Re)spawns, leaving the map and scripted teleports snap. The local player's look is
-  applied every frame; the sim gets it per tick.
+* The sim steps at its own `dt` (0.05 s, 20 Hz) in `Sim::advance`, called once per frame in
+  `Update` with Bevy's virtual frame time (capped at 250 ms offline, 1 s online): it runs the
+  ticks that are due and reads the network. Online its clock runs a few percent faster or slower
+  to stay just ahead of the server's (`Session::time_scale`, [netcode.md](netcode.md) §3); until
+  v0.6.0 it was Bevy's `FixedUpdate`, and the clock was kept in step by sending extra commands or
+  skipping one, which jumped the own player. Until 5 frames in a row took under 100 ms after
+  joining, the clock stands still and "Starting..." stays up (the first frames upload the arena and
+  compile its shaders).
+* Rendering interpolates the own player's feet, camera zoom and recoil between the previous and
+  the last tick by `Sim::alpha`; a server correction of the own player fades out over about
+  100 ms (over 2 m: at once). Other players are drawn between their snapshots on their own clock
+  ([netcode.md](netcode.md) §5), look included. (Re)spawns, leaving the map and scripted teleports
+  snap. The local player's look is applied every frame; the sim gets it per tick, and the camera
+  is the sim's `World::camera_at` around the drawn position with this frame's look, so the
+  crosshair is where the server aims.
 * Input is collected in `PreUpdate`, so it reaches the same frame's ticks. Edge actions (jump,
   crouch, reload, rotate, slot, build hotkey, edit confirm) go out on exactly one tick; a tap between
   two ticks is not lost. Held actions (move, fire, aim, place) go out every tick.
@@ -135,6 +146,69 @@ below the numbers point to.
 `\\10.0.0.140\actuallyStorage\rusty1v1LOL-builds\recordings\` (on tsss-server:
 `/storage/actuallyStorage/rusty1v1LOL-builds/recordings/`). Say what you did and when it felt bad.
 
+## Smoothness pass (Task 07, v0.7.0)
+
+The first play test (2026-12-06: web build in ungoogled-chromium, server and web on tsss-server,
+two players in two tabs of one browser, home LAN) connected and worked, but movement and camera
+stuttered and rubber-banded. Measured with the headless harness (`crates/client/src/sim/smooth.rs`:
+the client's frame logic with simulated frame timings, walking straight and then turning with the
+mouse, offline and through the in-process server with a second, scripted player; "before" is
+v0.6.0's frame logic) and with a real server and two Linux clients under Xvfb (`--record`,
+`session-report`; 16 fps on the software GPU). The causes, as `session-report` numbers them:
+
+| # | Cause | Real? | Evidence | Fix | Before → after |
+|---|---|---|---|---|---|
+| 1 | Mouse look at tick rate | No | Look was already applied every frame (v0.5.0); the camera is the sim's `World::camera_at`, the same function the server aims with, around the drawn position | none | harness: 0 frames with mouse input and no turn, before and after |
+| 2 | Own player drawn at tick positions / snapping | Partly: it was interpolated, but a correction mid-tick moved it at once | Server nudging the player 0.3 m | correction fades over ~100 ms, snaps over 2 m | largest step in one frame 0.31 → 0.13 m at 60 Hz, 0.45 → 0.25 m at 30–90 Hz (a normal step: 0.125 / 0.25 m) |
+| 3 | Reconciliation churn | Only browser against native server | No mispredictions natively, even with 80±20 ms and 2 % loss; but glibc and wasm `sin`/`cos` differ in the last bit for 2.5 % of angles | `libm` for all sim trigonometry (changes 2 of 12 `simcli` hashes, events the same to the centimetre) | real run: 0 of 1191 snapshots mispredicted |
+| 4 | Other players | **Yes: the rubber-banding** | Drawn between two snapshots picked per client tick: a tick without a new snapshot stepped them back | own clock with an adaptive delay, rotation interpolated, no extrapolation | harness 80±20 ms, 2 %, 60 Hz: 58 steps back and 35 pops in 6 s → 0 and 0; uneven frames without latency: 10 → 0; real run: speed spread 43 % → 2 % |
+| 5 | Frame pacing / fixed step | Yes | Bursts of up to 6 commands and skipped ones to keep the clock; the first frame after joining (3 s on the software GPU) made it catch up 20 ticks at once | own fixed-step clock steered by time scale; clock still while "Starting..." | own player speed spread at 80 ms: 9 % → 0.02 % (harness), 15 % → 3 % (real run); input lead −57..+23 → +1..+3; 20 ticks in the first frame → 0 |
+| 6 | Background tabs | **Yes, in that setup** | A hidden tab draws no frames and sends nothing; the server repeated the last held keys for ever, so that player kept running for the other one | server lets go of the keys after 250 ms; F3 shows when frames stopped; play in two windows | test: a silent player stops after 5 ticks |
+| 7 | Web build speed | Size, yes | 56.5 MB wasm | `web` profile (fat LTO, one codegen unit), `wasm-opt -O` | 56.5 → 42.1 MB (10.4 MB gzipped); build 10 → 22 min |
+| 8 | Server polling | Not for smoothness (ticks 50 ms apart within 1 ms before too), CPU yes | WebSocket threads woke every 1 ms | blocking reader, waiting writer, loop sleeps to the tick | CPU idle 1.25 → 0.27 %, two bots 8.9 → 1.5 %, two clients 4.8 → 0.8 % of a core |
+
+Not measurable here: how a real browser paces frames, WebGL shader compilation, and how the web
+client feels. That is what the checklist below is for.
+
+## Playtest checklist
+
+1. **Offline first.** Open the web build without `?connect=` and walk, turn, build and shoot. Press
+   **F3**: fps around your screen's rate, "ticks this frame" 0 or 1, "prediction error 0.000".
+   If it is already jerky offline, it is not the network.
+2. **Online in two separate windows or two devices, never two tabs of one browser**: a background
+   tab draws no frames and sends nothing (since v0.7.0 its player stops after 250 ms, but you
+   cannot play it). Put the windows side by side, or use the PC and the Chromebook.
+3. In each window: F3. Online you want snapshots about 20/s, input lead 1–3, prediction error 0.000,
+   corrections 0/s, and "window focused".
+4. **If anything feels wrong:** press **F4**, play the bad part for about 60 s, press **F4** again
+   (the browser downloads `rusty1v1-<date>.jsonl`), and copy the file to
+   `\\10.0.0.140\actuallyStorage\rusty1v1LOL-builds\recordings\`. Say what you did and when it felt
+   bad. Natively: `--record session.jsonl`.
+
+Rebuilding the web build (about 25 minutes on tsss-server):
+
+```sh
+cd ~/rusty1v1LOL && tools/build-web.sh
+```
+
+Restarting both servers (Ctrl-C the old ones in their terminals first). The game server, bound to
+tsss-server's LAN address as in the first play test **(inferred)** (or its tailnet address
+`100.101.174.125`; never `0.0.0.0` or a public address):
+
+```sh
+cd ~/rusty1v1LOL && cargo build --release -p rusty1v1-server && target/release/rusty1v1-server --bind 10.0.0.140:9800
+```
+
+The web server for `dist/web/` (port 8787; LAN and tailnet only, never forwarded):
+
+```sh
+cd ~/rusty1v1LOL && tools/serve-web.sh
+```
+
+Then open `http://10.0.0.140:8787/?connect=ws://10.0.0.140:9800&name=Super` in one window and
+`...&name=Friend` in another (or the tailnet addresses, see [netcode.md](netcode.md) §10). Reload
+with the cache bypassed (Ctrl+Shift+R) after a rebuild.
+
 ## Asset loading
 
 * **Asset folder:** `--assets`, else `assets/` next to the binary (`dist/` builds), else
@@ -160,7 +234,7 @@ Each script has `--help`. All output goes to `dist/` (gitignored: it contains ga
 | Script | Output |
 |---|---|
 | `tools/build-linux.sh` | `dist/linux/` (`rusty1v1`, `assets/`, `data/`) |
-| `tools/build-web.sh` | `dist/web/` (`index.html`, `rusty1v1.js`, `rusty1v1_bg.wasm`, `assets/`, `data/`); installs the `wasm-bindgen-cli` version of `Cargo.lock` into `target/tools/`; runs `wasm-opt` if installed |
+| `tools/build-web.sh` | `dist/web/` (`index.html`, `rusty1v1.js`, `rusty1v1_bg.wasm`, `assets/`, `data/`); installs the `wasm-bindgen-cli` version of `Cargo.lock` into `target/tools/`; builds with the `web` profile (fat LTO, one codegen unit) and runs `wasm-opt -O` if installed (`cargo install wasm-opt --locked --root target/tools`, done on tsss-server): 42 MB, about 22 min |
 | `tools/build-windows.sh` | `dist/windows/`, `dist/rusty1v1-windows-x86_64.zip`, copied to `/storage/actuallyStorage/rusty1v1LOL-builds/` |
 | `tools/serve-web.sh [--port 8787]` | serves `dist/web/` on `0.0.0.0` with the right MIME types |
 
