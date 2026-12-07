@@ -22,6 +22,8 @@ struct Frames {
     times: VecDeque<(f64, f32)>,
     /// (real time, bytes in, bytes out) once a second, for the rates.
     traffic: VecDeque<(f64, u64, u64)>,
+    /// (when it ended, seconds) of the last frame over half a second: a hidden tab draws nothing.
+    pause: Option<(f64, f32)>,
 }
 
 /// Where recordings go.
@@ -94,6 +96,9 @@ fn begin(time: Res<Time<Real>>, mut sim: ResMut<Sim>, mut frames: ResMut<Frames>
     sim.set_now(now);
     sim.probe.ticks = 0;
     frames.times.push_back((now, time.delta_secs()));
+    if time.delta_secs() > 0.5 {
+        frames.pause = Some((now, time.delta_secs()));
+    }
     while frames.times.front().is_some_and(|f| f.0 < now - WINDOW) {
         frames.times.pop_front();
     }
@@ -154,7 +159,7 @@ fn text(sim: &Sim, frames: &Frames, now: f64, focused: bool, recording: &str) ->
          prediction error {last_error:.3} m (max {max_error:.3})\n\
          corrections {:.1}/s, mean {mean:.3} m\n\
          traffic in {bin:.1} KB/s, out {bout:.1} KB/s\n\
-         {}   recording {recording}",
+         {}{}   recording {recording}",
         if avg > 0.0 { 1000.0 / avg } else { 0.0 }.round(),
         sim.world().tick,
         p.ticks,
@@ -167,6 +172,10 @@ fn text(sim: &Sim, frames: &Frames, now: f64, focused: bool, recording: &str) ->
         } else {
             "WINDOW NOT FOCUSED (tab inactive?)"
         },
+        frames.pause.map_or(String::new(), |(at, secs)| format!(
+            "\nTAB WAS INACTIVE: no frames for {secs:.1} s, {:.0} s ago",
+            now - at
+        )),
     )
 }
 
@@ -348,7 +357,11 @@ mod tests {
         let mut sim = crate::sim::tests::offline(1, None);
         sim.set_now(1.0);
         sim.step(default());
-        let t = text(&sim, &Frames::default(), 1.0, false, "off");
+        let frames = Frames {
+            pause: Some((0.5, 3.0)),
+            ..default()
+        };
+        let t = text(&sim, &frames, 1.0, false, "off");
         for want in [
             "fps",
             "p99",
@@ -362,6 +375,7 @@ mod tests {
             "corrections",
             "traffic in",
             "NOT FOCUSED",
+            "no frames for 3.0 s",
             "recording off",
         ] {
             assert!(t.contains(want), "{want} missing:\n{t}");

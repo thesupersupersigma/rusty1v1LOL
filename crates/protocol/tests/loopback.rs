@@ -159,3 +159,47 @@ fn remote_players_are_drawn_between_snapshots_never_past_them() {
     // Never guessed past the newest snapshot.
     assert_eq!(pose(newest as f64 + 3.0).0, state(newest).pos);
 }
+
+#[test]
+fn a_silent_client_stops_after_a_moment() {
+    use rusty1v1_protocol::room::HOLD_MISSING;
+    use rusty1v1_sim::PlayerInput;
+    let data = data();
+    let mut host = Host::new(Room::new(&data, "Practice", 3, 2).unwrap());
+    let (server_end, client_end) = pair(None, 1);
+    host.add(Box::new(server_end));
+    let mut s = Session::connect(Box::new(client_end), data, "tab", 0);
+    let walk = PlayerInput {
+        move_y: 1.0,
+        ..Default::default()
+    };
+    for _ in 0..60 {
+        s.update();
+        if s.me().is_some() {
+            s.send(walk);
+        }
+        host.tick();
+    }
+    let me = s.me().unwrap() as usize;
+    let pos = |h: &Host| h.room.world().avatars[me].pos;
+    // The tab goes to the background: no more commands.
+    let mut trail = vec![pos(&host)];
+    for _ in 0..HOLD_MISSING + 4 {
+        host.tick();
+        trail.push(pos(&host));
+    }
+    let moved = |a: usize, b: usize| {
+        let d = trail[b] - trail[a];
+        (d.x * d.x + d.z * d.z).sqrt()
+    };
+    assert!(
+        moved(0, 1) > 0.2,
+        "a late command is covered: still walking"
+    );
+    let n = HOLD_MISSING as usize;
+    assert!(
+        moved(n + 2, n + 4) < 1e-3,
+        "still walking after {} ticks",
+        n + 2
+    );
+}

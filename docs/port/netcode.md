@@ -49,7 +49,9 @@ gameplay. The sim stays engine-free; the server binary has no Bevy.
 - **Redundancy:** every `Input` message carries every command the server has not confirmed yet
   (at most 32), so a lost message is covered by the next one if it arrives in time.
 - **Late commands:** if command `k` is missing when tick `k` is stepped, the last command is
-  repeated with only its held buttons (move, look, fire, aim, place). When `k` arrives later,
+  repeated with only its held buttons (move, look, fire, aim, place); after 5 missing ticks in a
+  row (250 ms: a hidden browser tab draws no frames and sends nothing, a frozen client neither)
+  the player lets go of everything and only keeps its look (`HOLD_MISSING`, since v0.7.0). When `k` arrives later,
   its presses (jump, crouch, reload, slot, build, rotate, interact, edit) are applied with the
   next step: late, not lost.
 - **Clock sync:** each snapshot carries `lead` = newest command held minus the tick that needed

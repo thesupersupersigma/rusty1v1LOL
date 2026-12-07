@@ -22,6 +22,9 @@ pub const HISTORY: usize = 64;
 const EVENT_LOG: u64 = 200;
 /// Commands further ahead than this are dropped (bounds memory per client).
 const MAX_AHEAD: u64 = 128;
+/// After this many ticks without a command (250 ms) the player lets go of everything: a hidden
+/// browser tab or a frozen client sends nothing, and must not keep running for the others.
+pub const HOLD_MISSING: u32 = 5;
 
 #[derive(Default)]
 struct Client {
@@ -32,6 +35,8 @@ struct Client {
     newest: Option<u64>,
     /// The command used last step: repeated (held buttons only) when the next one is late.
     last: Option<PlayerInput>,
+    /// Ticks in a row without the client's command.
+    missed: u32,
     last_input: Option<u64>,
     /// Presses of commands that came too late for their tick, applied with the next step.
     late: Option<PlayerInput>,
@@ -87,6 +92,16 @@ pub fn held(i: PlayerInput) -> PlayerInput {
         interact: false,
         edit: None,
         ..i
+    }
+}
+
+/// A silent client's stand-in once [`HOLD_MISSING`] ticks have passed: looking where it looked,
+/// pressing and holding nothing.
+pub fn neutral(i: PlayerInput) -> PlayerInput {
+    PlayerInput {
+        yaw: i.yaw,
+        pitch: i.pitch,
+        ..PlayerInput::default()
     }
 }
 
@@ -265,9 +280,19 @@ impl Room {
             let now = match cl.inputs.remove(&tick) {
                 Some(i) => {
                     cl.last_input = Some(tick);
+                    cl.missed = 0;
                     Some(i)
                 }
-                None => cl.last.map(held),
+                None => {
+                    cl.missed += 1;
+                    cl.last.map(|l| {
+                        if cl.missed > HOLD_MISSING {
+                            neutral(l)
+                        } else {
+                            held(l)
+                        }
+                    })
+                }
             };
             cl.inputs.retain(|&k, _| k > tick);
             cl.lead = cl
