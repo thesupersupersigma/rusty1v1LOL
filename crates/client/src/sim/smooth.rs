@@ -45,6 +45,8 @@ const TURN_FROM: f64 = 5.0;
 const END: f64 = 9.0;
 /// Mouse turn while turning, radians per second.
 const TURN_RATE: f32 = 1.5;
+/// When the server moves the own player by itself (`run_nudged`).
+const NUDGE_AT: f64 = 4.0;
 
 #[derive(Debug, Default)]
 pub struct Report {
@@ -54,6 +56,8 @@ pub struct Report {
     pub local_speed_cv: f32,
     pub local_backwards: usize,
     pub local_still: usize,
+    /// The largest horizontal step of the drawn own player in one frame (m).
+    pub local_max_step: f32,
     /// Camera: frames with mouse input where the view did not turn.
     pub camera_unturned: usize,
     /// Snapshots whose state of the own player differed from what was predicted for that tick.
@@ -92,8 +96,15 @@ fn walk(yaw: f32) -> PlayerInput {
     }
 }
 
-/// The client as v0.6.0 drove it: Bevy's fixed clock, `Sim::step` per tick, `Sim::feet` drawn.
+/// The client's frame logic (`Sim::advance`, then `Sim::feet` and `Sim::camera` drawn) with
+/// simulated frame timings, the own player walking straight and then turning with the mouse.
 pub fn run(frames: Frames, net: Net) -> Report {
+    run_nudged(frames, net, None)
+}
+
+/// [`run`], and at [`NUDGE_AT`] the server moves the own player by `nudge` (loopback only): a
+/// correction the client could not predict.
+pub fn run_nudged(frames: Frames, net: Net, mut nudge: Option<Vec3>) -> Report {
     let data = tests::data();
     let clock: VirtualClock = Default::default();
     let mut host = None;
@@ -155,6 +166,11 @@ pub fn run(frames: Frames, net: Net) -> Report {
                 for _ in 0..r.commands_due() {
                     r.send(walk(remote_yaw));
                 }
+                if let Some(n) = nudge.filter(|_| server_next >= NUDGE_AT) {
+                    let at = h.room.world().avatars[me as usize].pos;
+                    h.room.teleport(me, at + n);
+                    nudge = None;
+                }
                 h.tick();
                 server_next += dt_tick * 1.0005;
             }
@@ -215,6 +231,7 @@ fn measure(drawn: &[Drawn], r: &mut Report) {
         let flat = |v: Vec3| Vec3::new(v.x, 0.0, v.z);
         let step = flat(b.local - a.local);
         local.push(step.length() / b.dt as f32);
+        r.local_max_step = r.local_max_step.max(step.length());
         r.local_still += usize::from(step.length() < 1e-5);
         if b.turning && (b.camera_yaw - a.camera_yaw).abs() < 1e-6 {
             r.camera_unturned += 1;
@@ -276,5 +293,12 @@ fn print_smoothness() {
         for (nname, n) in nets {
             eprintln!("{fname:8} {nname:22} {:?}", run(f, n));
         }
+        let lan = Net::Loopback(Some(NetSim {
+            latency: Duration::from_millis(3),
+            jitter: Duration::from_millis(2),
+            loss: 0.0,
+        }));
+        let r = run_nudged(f, lan, Some(Vec3::new(0.3, 0.0, 0.0)));
+        eprintln!("{fname:8} {:22} {r:?}", "LAN, nudged 0.3 m");
     }
 }
