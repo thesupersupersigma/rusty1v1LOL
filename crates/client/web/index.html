@@ -45,8 +45,7 @@
   play.addEventListener('click', () => {
     overlay.hidden = true;
     canvas.focus();
-    // Pointer lock needs this click. Browsers that refuse it let the player click the game again.
-    Promise.resolve(canvas.requestPointerLock?.()).catch(() => {});
+    // The menus need the mouse; a match takes it with a click (the pause menu's "click to resume").
   });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 

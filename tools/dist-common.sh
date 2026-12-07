@@ -63,8 +63,8 @@ copy_data() {
 
 # Puts assets/ and data/ into the dist folder $1. For local builds only: releases never carry assets.
 # From the asset folder only what the client can use is copied (meshes, textures, sounds named in
-# manifest.ron, the character GLB when the Unity bake has made one and the skin GLBs); other skinned
-# meshes and the Unity YAML stay out.
+# manifest.ron, the character GLB when the Unity bake has made one, the skin GLBs and the UI folder);
+# other skinned meshes and the Unity YAML stay out.
 copy_payload() {
   local dest=$1 assets=$ROOT/ignored/assets path name kind count=0
   [ -f "$assets/manifest.ron" ] || die "no $assets/manifest.ron (see docs/port/assets.md)"
@@ -89,6 +89,14 @@ copy_payload() {
                 /^ *kind: (Mesh|Texture|Audio),?$/ { print "asset", n, p }
                 /^ *kind: SkinnedMesh,?$/ && (n == "player/character" || n ~ /^player\/skin\//) { print "skinned", n, p }' "$assets/manifest.ron")
   [ "$count" -gt 0 ] || die "no assets found in manifest.ron"
+  # The original's UI art and English texts (tools/scripts/ui_assets.py, docs/port/ui.md); without them
+  # the menus draw plain shapes and no texts.
+  if [ -d "$assets/ui" ]; then
+    cp -r "$assets/ui" "$dest/assets/ui"
+    echo "copied the UI art and texts ($(find "$dest/assets/ui" -type f | wc -l) files)"
+  else
+    echo "no $assets/ui: the menus will have no art or texts (run tools/scripts/ui_assets.py)"
+  fi
   copy_data "$dest"
   echo "copied $count asset files and the data pack into ${dest#"$ROOT"/}"
 }
