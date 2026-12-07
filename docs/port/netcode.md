@@ -74,8 +74,9 @@ gameplay. The sim stays engine-free; the server binary has no Bevy.
 - **Events** (`SimEvent`: shots, hits, damage, kills, builds, edits...) ride along: every event
   newer than the client's confirmed tick, so a lost snapshot loses none. The server keeps 10 s.
   The client takes each event once (by tick).
-- **Scoreboard** (`RosterEntry`: name, kills, deaths, connected) rides along when it changed
-  since the confirmed tick. Only players count: Practice's dummies are targets.
+- **Scoreboard** (`RosterEntry`: name, skin, kills, deaths, connected) rides along when it changed
+  since the confirmed tick. Only players count: Practice's dummies are targets. The skin is the
+  one id the room accepted for the player ([skins.md](skins.md) §5); it is not sim state and is in no hash.
 
 ## 5. Prediction, reconciliation, interpolation
 
@@ -106,9 +107,11 @@ gameplay. The sim stays engine-free; the server binary has no Bevy.
 
 ## 6. Joining and leaving
 
-1. Client → `Hello { version, name }`.
+1. Client → `Hello { version, name, skin }`.
 2. Server checks the protocol version, the player limit and the name (trimmed, no control
-   characters, at most 24 characters; else `Rejected` and close), adds a player at the next
+   characters, at most 24 characters; else `Rejected` and close), resolves the skin (an id of
+   `skins.ron`; anything else becomes the default skin, the player is not
+   rejected), adds a player at the next
    single spawn point, and answers `Welcome { version, player, mode, seed, tick }` and a full
    `Snapshot` of the world right now. The client builds the same world (`World::new` with the
    server's mode and seed and its own copy of the data pack; it must match the server's) and
@@ -117,14 +120,14 @@ gameplay. The sim stays engine-free; the server binary has no Bevy.
    (`World::remove_player_with`: dead, never respawns, id not reused), the scoreboard marks it. In a
    `1v1` the match goes to the other player (section 8).
 
-## 7. Messages (`PROTOCOL_VERSION` 2)
+## 7. Messages (`PROTOCOL_VERSION` 3)
 
 All messages are postcard-encoded enums; anything that does not decode exactly (trailing bytes
 included) closes the connection. The version is checked in `Hello`/`Welcome`.
 
 | Direction | Message | Fields |
 |---|---|---|
-| C → S | `Hello` | `version: u16`, `name: String` |
+| C → S | `Hello` | `version: u16`, `name: String`, `skin: String` (the string the original sends in `ChangeSkinsRPC`, `PlayerSkinManager.cs:361-364`) |
 | C → S | `Input` | `ack: Option<u64>` (newest snapshot tick held), `first: u64` (label of `inputs[0]`), `inputs: Vec<PlayerInput>` (≤ 32; `player` is ignored) |
 | C → S | `Bye` | |
 | S → C | `Welcome` | `version: u16`, `player: u32`, `mode: String`, `seed: u64`, `tick: u64` |

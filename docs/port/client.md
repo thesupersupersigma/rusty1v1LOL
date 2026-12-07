@@ -108,13 +108,32 @@ A weapon or build key cancels.
 1280x720, resizable), `--script <simcli scenario.ron>` (drives the player; its mode and seed apply
 unless overridden), `--screenshot <file.png> --screenshot-at <tick>` (repeatable),
 `--exit-at <tick>` (the exit line also prints the state hash), `--connect ws://<host>:<port>`
-with `--name <name>` (online; see [netcode.md](netcode.md)), `--netsim
-latency=80ms,jitter=20ms,loss=2%` (offline only: a simulated network between the game and its
-in-process server). The web build takes no arguments; online it reads
-`?connect=ws://...&name=...` from the page URL. The scenario format and driver are shared with
+with `--name <name>` (online; see [netcode.md](netcode.md)), `--skin <skin>` (the skin you wear, below),
+`--netsim latency=80ms,jitter=20ms,loss=2%` (offline only: a simulated network between the game and its
+in-process server), `--camera <x,y,z,yaw,pitch>` (holds the camera in place, for screenshots). The web
+build takes no arguments; online it reads `?connect=ws://...&name=...&skin=...` from the page URL. The scenario format and driver are shared with
 `simcli` (`rusty1v1_sim::script`); online, a script's teleports are ignored (only the server
 moves players). `--record <file.jsonl>` writes a session recording (below). `--capsules` draws
 capsules instead of the character (debugging).
+
+### Choosing a skin (Task 09)
+
+`--skin <skin>` (web: `&skin=<skin>`) names one of the 27 skins of `data/original/skins.ron`
+([skins.md](skins.md)) by its id (`lol.1v1.playerskins.pack.quick.cyber`), by the id without its
+`lol.1v1.playerskins.pack.` start (`quick.cyber`, `68`; the plain mannequin is `Default`) or by its name
+(`"Cyber Quick"`, any case, whole). Nothing given: the
+original's default for new players, `Quick`. A value that matches no skin stops the start and lists the
+ids. The skin goes to the server in the join message and comes back to everyone in the roster, so every
+player is drawn in the skin they chose. The skin cannot change during a session: restart to change it.
+
+```sh
+cd /home/thesupersupersigma/rusty1v1LOL && cargo run --release -p rusty1v1-client -- --skin quick.cyber
+cd /home/thesupersupersigma/rusty1v1LOL && cargo run --release -p rusty1v1-client -- --connect ws://100.101.174.125:9800 --name Super --skin 68
+```
+
+Web: `http://10.0.0.140:8787/?connect=ws://10.0.0.140:9800&name=Super&skin=quick.cyber`. A skin with no
+file (CI packages, or a file that does not load) is drawn as the default skin, then as the character's
+own body, then as a capsule ([skins.md](skins.md) §5).
 
 ## Debug overlay and session recordings (Task 07)
 
@@ -225,7 +244,8 @@ with the cache bypassed (Ctrl+Shift+R) after a rebuild.
   warning: flat green ground, the sim's colliders drawn in brick, a box for a weapon, silence.
 * Used entries: `textures/ground` (tiled 10x10, offset 0.25, `Ground08.mat`), the four
   `building/*_prefab` GLBs, `weapons/*`, `audio/*` (volumes from `AudioClipsMapping`), and
-  `player/character` when present (the build scripts copy it only if it exists).
+  `player/character` and the `player/skin/<id>` skins when present (the build scripts copy them only if
+  they exist; skins load when the match shows them, your own and the default during the loading screen).
 * Building prefabs: one child node per shape option (matched by `building.ron` option name); only
   `Builds_Brick` meshes are drawn. The option node's transform comes from `building.ron` and the edit
   pattern; each mesh set sits under the 180 deg Y turn of [coordinates.md](coordinates.md). A
@@ -235,7 +255,8 @@ with the cache bypassed (Ctrl+Shift+R) after a rebuild.
 ## Builds
 
 Each script has `--help`. All output goes to `dist/` (gitignored: it contains game assets). Only
-`Mesh`, `Texture` and `Audio` manifest entries are copied.
+`Mesh`, `Texture` and `Audio` manifest entries are copied, and the skinned `player/character` and
+`player/skin/<id>` GLBs (the 27 skins add 23 MB; releases carry no assets at all).
 
 | Script | Output |
 |---|---|
@@ -343,9 +364,10 @@ it, falling off the map and back, and the HUD at 800x600 (before and after).
 
 ## Differences from the original
 
-1. The character is the default skin with the original animator, without `PlayerIK` and foot IK,
-   mirrored crouch clips and toon shading ([character.md](character.md) §9 "Gaps"). Every avatar,
-   dummies too, looks the same.
+1. The character is any of the original's 27 skins with the original animator, `PlayerIK` for the arms,
+   mirrored crouch clips and a reproduction of its toon shader, without foot IK, the skins' effects and
+   Violet's three own clips ([character.md](character.md) §9 "Gaps", [skins.md](skins.md) §6). Dummies
+   wear the default skin. The map and the building pieces are not toon-shaded (they use another shader).
 2. No kill cam. The sniper scope is a plain circle with two lines, not the original's art.
 3. Camera, shots, collision and aiming differences are the sim's ([sim.md](sim.md), differences 4
    and 7). Camera zoom and recoil are drawn between two 20 Hz ticks.
@@ -367,14 +389,19 @@ it, falling off the map and back, and the HUD at 800x600 (before and after).
 ## (inferred) list
 
 Wheel cycling; the scope overlay's look; the default pickaxe skin (`Pickaxe_Default`); weapon model
-chosen by `WeaponType`; grip offset, light setup and colours; brick tint; which of two sound variants
+chosen by `WeaponType`; light setup and colours; brick tint; skin names and rarity, the toon model and its
+0.6 brightness, the weapon's world scale in the hand, the remote players' aim point and the head-forward
+limit of the IK ([character.md](character.md) §9); which of two sound variants
 plays (by tick parity, the original picks at random); damage number style.
 
 ## Open questions
 
 1. Is the original's 0.28 default sensitivity right on a real mouse (it is 2.8 × Task 04's)?
 2. Touch controls for the phone.
-3. Real shaders for bricks, and shadows, once there is a GPU to judge them on.
+3. Real shaders for bricks, and shadows, once there is a GPU to judge them on. The character's toon
+   shader is reproduced; the map and building pieces use its sibling `FadeToonShader` (same ramp and
+   specular model, `Builds_Brick.mat` numbers in [character.md](character.md) §9): the same material could
+   draw them if wanted.
 
 ## Notes for Task 04.1 (CI)
 

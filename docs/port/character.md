@@ -4,7 +4,8 @@ What the real character is made of, how the original animates it, and how it get
 Unity export into a GLB for the client (bake kit → one bake in the Unity editor →
 `tools/charbake`). Short paths: `EXP/` =
 `ignored/ripped/unity/AssetRipper_export_20261111_234728/ExportedProject/`, `DEC/` =
-`ignored/decompiled/1v1/`. Anything not read from code or data is marked **(inferred)**.
+`ignored/decompiled/1v1/`. Anything not read from code or data is marked **(inferred)**. The other 26
+skins, which share this skeleton, are in [skins.md](skins.md).
 
 ## 1. Assets
 
@@ -16,7 +17,8 @@ Unity export into a GLB for the client (bake kit → one bake in the Unity edito
 the `QUICK` `SkinPack` built into the prefab is used (`DEC/PlayerSkinManager.cs` `ChangeSkin`).
 The body's `PlayerSkinPart` lists two renderers: the skinned body and the face, a plain mesh on the
 `Head` bone. When the skin is applied the Animator gets the pack's avatar
-(`DEC/PlayerSkinManager.cs:424`) and controller.
+(`DEC/PlayerSkinManager.cs:424`) and controller. This `QUICK` skin is the default one of the 27
+([skins.md](skins.md)).
 
 ### Asset list (paths under `EXP/Assets/`)
 
@@ -587,12 +589,15 @@ names are the asset names; where the `m_Name` inside differs it is noted.
 cd /home/thesupersupersigma/rusty1v1LOL && python3 -I -B tools/unity-bake/make_kit.py
 ```
 
-It writes `/storage/actuallyStorage/rusty1v1LOL-builds/rusty1v1-unity-bake-kit.zip` (about 7 MB,
-140 MB unpacked, nearly all of it clips). Inside, under `rusty1v1-unity-bake/`:
+It writes `/storage/actuallyStorage/rusty1v1LOL-builds/rusty1v1-unity-bake-kit.zip` (about 8 MB,
+144 MB unpacked, nearly all of it clips). Inside, under `rusty1v1-unity-bake/`:
 
 * `Assets/`: the prefab, body and face meshes, `QuickAvatar`, the two materials, three textures,
   both animator controllers and the 104 clips, copied with their `.meta` files so GUIDs hold. The
-  only change to a copy: the two meshes get `m_IsReadable: 1` so the script may read them.
+  only change to a copy: the two meshes get `m_IsReadable: 1` so the script may read them. Since
+  Task 09 it also holds the `VIOLET` skin pack (prefab, avatar, two meshes and materials, the
+  textures, and the three clips its animator overrides, [skins.md](skins.md) §7), for the optional
+  second bake below.
 * `Assets/Editor/Rusty1v1Bake.cs`: our editor script (source of truth
   `tools/unity-bake/Rusty1v1Bake.cs`). **No game script**; the builder fails if any other code
   file slips in. The prefab therefore shows "missing script" warnings in Unity, which is expected,
@@ -613,6 +618,11 @@ Menu **Rusty1v1 → Bake character**, or `-batchmode -executeMethod Rusty1v1Bake
    motion lands on the rig and is recorded as a separate track.
 4. Writes `BakeOutput/` and `BakeOutput/bake_log.txt`. `character.json` is written last, so a
    failed bake has none. In batch mode a failure exits with code 1.
+
+A second menu item, **Rusty1v1 → Bake Violet skins** (`-executeMethod Rusty1v1Bake.RunViolet`), does
+the same for the VIOLET pack (its own prefab, its own avatar, the 104 clips plus its three override
+clips) into `BakeOutputViolet/`. It is optional and nothing reads its output yet ([skins.md](skins.md)
+§7).
 
 ## 5. Bake output, `format_version` 1
 
@@ -653,6 +663,7 @@ cd /home/thesupersupersigma/rusty1v1LOL && cargo run -p charbake --release -- ig
 |---|---|
 | `--out <file>` | required; written through a temporary file, so a failure leaves nothing half done |
 | `--clips <glob>` | only the clips whose name matches (`*`, `?`) |
+| `--mirror <glob>` | also write each matching clip as its mirror image, named `<clip>@mirror` (repeatable; fails if a pattern matches no clip) |
 | `--fps <n>` | resample the clips (1–240; default: the baked 30) |
 | `--no-textures` | no images in the GLB |
 | `--report` | joint, node, mesh, clip and frame counts, one line per clip |
@@ -661,6 +672,15 @@ cd /home/thesupersupersigma/rusty1v1LOL && cargo run -p charbake --release -- ig
 Every file the bake names is checked first (size, indices, node order, finite numbers, paths inside
 the folder); an error names the file.
 
+`character.glb` is built with the three mirrored copies the animator uses (§9 "Mirrored crouch
+walks"):
+
+```sh
+cd /home/thesupersupersigma/rusty1v1LOL && cargo run -p charbake --release -- ignored/unity-bake-output --out ignored/assets/player/character.glb --mirror Crouch_WalkLeft --mirror Crouch_WalkLeftForward --mirror Crouch_WalkBackRight --report --validate
+```
+
+`charbake skin <id>` and `charbake skin --all` build the other skins ([skins.md](skins.md) §4).
+
 What the GLB holds:
 
 * Node `PolyPlayer` with the prefab's 0.95 scale (do not apply it a second time) → `QUICK` →
@@ -668,9 +688,14 @@ What the GLB holds:
 * The body as a skinned mesh at the scene root: a skin of 65 joints, inverse bind matrices from the
   bind poses. The face as a plain mesh on its node under `Head`.
 * Materials: base colour (converted from sRGB to linear) and texture, metallic 0, roughness 1; the
-  face is `alphaMode: BLEND`. The toon shading (ramp, rim, specular map) is not reproduced.
-* One animation per clip, named after the clip's file, linear keys, `extras.loop`. Every joint's
-  rotation is keyed in every clip, other node properties only if some clip moves them.
+  face is `alphaMode: BLEND`. Since Task 09 each material also keeps the Unity material's numbers in
+  its glTF `extras` (`{"shader": …, "props": {…}}`) and its emission texture, which the client's toon
+  material reads (§9 "Toon shading"); the standard material is only what other viewers see.
+* One animation per clip, named after the clip's file, linear keys, `extras.loop`. **Which node
+  properties are keyed** (`glb.rs` `channels`): a translation only where it varies within some clip
+  (in practice the hips: every other bone's position is the avatar's bone length, the same in every
+  clip, so a skin keeps its own proportions), a rotation only where some clip moves it away from
+  the rest pose, never a scale. This made the GLB smaller (16.4 → 8.7 MB with three more clips).
 * **Clips play in place,** as in the original (§2): the root track stays in the bake output and is
   not applied.
 * **Coordinates:** the same convention as every ripped GLB (X mirrored), so it **needs the same
@@ -756,6 +781,13 @@ mostly download and install. The bake itself should take a few minutes.
    cd $HOME\Downloads\rusty1v1-unity-bake; robocopy BakeOutput \\10.0.0.140\actuallyStorage\rusty1v1LOL-builds\BakeOutput /MIR
    ```
 
+### Optional: the Violet skins
+
+Only if [skins.md](skins.md) §7 says so. In the same project: menu **Rusty1v1 → Bake Violet skins**
+(or `-executeMethod Rusty1v1Bake.RunViolet` instead of `Rusty1v1Bake.Run` in the batch commands
+above), check that `BakeOutputViolet/bake_log.txt` ends with `BAKE OK`, and copy the folder next to
+`BakeOutput` on the share. It uses the same Unity, the same kit and about the same time.
+
 ### Then on the server
 
 ```sh
@@ -810,7 +842,8 @@ Either way, keep `bake_log.txt` (and `unity_batch.log` or the Editor log).
 ## 9. The character in the client (Task 08)
 
 The bake ran on 2026-12-06 (Super's Windows PC) and `charbake` made `player/character.glb` (16.4 MB:
-2 meshes, 1 skin, 65 joints, 104 animations, 7,387 frames; `--validate` OK). Code:
+2 meshes, 1 skin, 65 joints, 104 animations, 7,387 frames; `--validate` OK). Task 09 rebuilt it with the
+smaller channel rule and the three mirrored clips (§6): 8.7 MB, 107 animations. Code:
 `crates/client/src/character.rs` (model, Bevy graph), `crates/client/src/animator.rs` (the animator,
 no Bevy). Drawing only: nothing here changes hitboxes, movement or aim.
 
@@ -824,8 +857,9 @@ no Bevy). Drawing only: nothing here changes hitboxes, movement or aim.
   (§6, [coordinates.md](coordinates.md)); the 0.95 scale is already on its top node. Materials: the
   body texture, the face alpha-blended, made matte like the other models; each avatar gets its own
   copies for the hit flash.
-* The held weapon sits in `defaultHandler` with an identity transform (`DEC/WeaponModel.cs:206`);
-  both GLBs are in the same mirrored space, so the weapon needs no turn of its own there.
+* The held weapon sits in `defaultHandler` (§9 "Weapon grips"); both GLBs are in the same mirrored
+  space, so the weapon needs no turn of its own there.
+* The model is the scene of the player's skin, not always `character.glb`'s body (§9 "Skins").
 * Hidden when the camera is within 0.7 m of the head, and dead bodies are hidden, as before.
   Name tags float 2.1 m above the feet (the character is 1.79 m).
 
@@ -919,14 +953,186 @@ Sprint forward: `SprintUnarmed` 5.92 m/s against the sim's 6 m/s, rate 1.01 (tes
 `locomotion_follows_the_sim`). The original plays at rate 1 (× `RunSpeedMultiplier`), so its feet
 slide where its clips are slower than the motor.
 
+### Skins (Task 09)
+
+Every avatar draws the skin its roster entry names (dummies and anyone without one wear the default);
+the 27 skins and how they were built are in [skins.md](skins.md). A skin is a GLB with its own skeleton
+under the same joint names, so what is described above runs unchanged: the clips of `character.glb`
+find the skin's joints by name path (the skin carries a two-frame `rest` clip, because Bevy's glTF
+loader only makes a skeleton an animation root, with a target on every joint, if some clip moves it),
+and the masks, layers and IK use the joint names. The model is the skin's scene under the same 180° Y
+turn, lifted by the skin's `ground_offset` ([skins.md](skins.md) §3: a skin with longer legs would
+otherwise sink). The weapon and off-hand sockets are the skin's own `defaultHandler` and
+`LHandHolder`. A clip channel for a joint the skin lacks (fingers on the six older packs) does
+nothing. The fallback while a skin has no file is in [skins.md](skins.md) §5.
+
+### Weapon grips
+
+**Original.** `WeaponModel.AddToPlayerLoadout` parents the weapon to the skin pack's `DefaultHandler`
+and sets its local position to zero and rotation to identity (`DEC/WeaponModel.cs:201-212`), so the
+prefab root's own transform is dropped and the weapon's parts keep their place relative to the root.
+Two transforms inside the prefab matter to the animation: `_aimReference` (its forward is where the
+barrel points) and `_handIKTarget` (where the off hand goes); both are read in §9 "Aim IK". The
+pickaxe is the exception: `MeleeWeaponModel.AddToPlayerLoadout` puts it at the local transform of its
+`_handIKTarget` (`DEC/MeleeWeaponModel.cs:44-52`), and `SwitchAxeHand` re-parents it to the off-hand
+anchor `LHandHolder` during the swing states that have `_isAlternativeHandHolding`
+(`DEC/MeleeSwingBehaviour.cs:5-8`, `DEC/MeleeWeaponModel.cs:112-136`): `SwingLeft` has it set,
+`SwingRight` does not, and the pickaxe goes back to the main hand when the swing ends.
+
+**Here.** `tools/scripts/extract_weapon_grips.py` reads the five prefabs (`ARPoly`, `ShotgunPoly`,
+`Sniper`, `9mmPistol`, `Pickaxe_0`) and `PlayerIK`'s numbers into `animator.ron` (`grips`, `player_ik`);
+`WeaponDef.animation` (in `weapons.ron`) carries the align and IK flags. In the client
+(`character.rs`, `Library::grip`, `hold`) each weapon's parts are placed relative to the prefab's
+root, the root is put at the socket with identity, and the pickaxe takes `Pickaxe_0`'s `_handIKTarget`
+transform (-0.021, -0.364, -0.101 m) and changes to `LHandHolder` for `SwingLeft`. **(inferred)**: the
+weapon's world scale stays 1, so inside the 0.95-scaled character it is 1/0.95 locally: `SetParent`
+with one argument keeps the world scale and the code only zeroes the position and rotation.
+
+| Weapon | Prefab | Held at | `_aimReference` position (m) | `_handIKTarget` position (m) |
+|---|---|---|---|---|
+| Pickaxe | `Pickaxe_0` | its `_handIKTarget` | (-0.009, 0.241, -0.059) | (-0.021, -0.364, -0.101) |
+| Shotgun | `ShotgunPoly` | socket, identity | (-0.008, 0.050, 0.277) | (-0.085, 0.039, -0.331) |
+| Assault rifle | `ARPoly` | socket, identity | (0.101, 0.074, 0.345) | (-0.074, 0.040, -0.234) |
+| Sniper | `Sniper` | socket, identity | (-0.005, 0.062, 0.427) | (-0.035, -0.004, -0.167) |
+| 9mm pistol | `9mmPistol` | socket, identity | (0.101, 0.074, 0.345) | (-0.026, -0.081, 0.017) |
+
+(Unity space, inside the prefab root; the client mirrors them like every ripped transform.)
+
+### Aim IK (`PlayerIK`)
+
+**Original** (`DEC/PlayerIK.cs`). The clips hold one aim pose; what makes the arms follow the look is
+`PlayerIK`, which runs in `LateUpdate`, after the animation:
+
+* The **aim point** is the camera's position plus its forward × 100 m for the player's own character
+  (`Update`, `:130`); every other player's character lerps towards the aim point its owner sends in the
+  PhotonView stream (`OnPhotonSerializeView`, `:306-316`) at `_aimPositionLerpSpeed` (`:135`).
+* Only while `IsAiming || IsAimingPoseActive` (`LateUpdate`, `:139-152`): `RotateAimArm`,
+  `RotateAimHand`, `UpdateArmsIK`.
+* `RotateAimArm` / `RotateAimHand` (`:173-228`): an alignment weight rises to 1 at
+  `_smoothArmAlignWeight` per second (4) and is 0 otherwise; with the weapon's `AlignRightUpperArmToAim`
+  / `AlignRightHandToAim` and a weight above 0.1, the bone gets `FromToRotation(bone.InverseTransformDirection(aimReference.forward),
+  bone.InverseTransformDirection(aimPoint − aimReference.position))`, smoothed with
+  `Lerp(previous, target, _smoothArmIKRotation × (0.001 + dt))` (30), only while the aim point is within
+  `_maxAimAngle` of the head's forward; the bone's local rotation is then multiplied by
+  `Quaternion.Euler(NormalizeAngle(smoothed.eulerAngles) × weight × clamp01(UpperBody normalizedTime))`.
+  Upper arm first, then the hand.
+* `UpdateArmsIK` (`:230-304`): the off (left) hand is put on the weapon's `_handIKTarget` with
+  `vIKSolver` (`DEC/Invector/IK/vIKSolver.cs`) when the weapon's `UseIKOn*` flag for the situation holds
+  (`UseIKOnAiming` while the aim pose is on) and the player is grounded or aiming; its weight goes to 1
+  at 10 per second and back to 0 at 25; `DisableIKOnShot` turns it off.
+* `UpdateWeaponAnimationRotation` (`:318-337`): the weapon model's rotation eases (10 per second) to the
+  weapon's idle, aiming or reload rotation of its `AnimationSettings`, or back to its original rotation
+  when that is zero.
+* **Spine, chest and head: nothing.** No code of the original turns them towards the look:
+  `IKOffsetSpine` (spine and head offsets of `IKAdjust`) is a data class only `_weaponIKAdjustList`
+  could feed, and that is unset on the prefab; the controller's `HeadTrack` is a state tag no script
+  reads. Aiming up and down shows in the right arm, the hand, the weapon and the off hand, as here.
+* The numbers on the `PolyPlayer` prefab (not the field defaults 10 and 60): `_aimPositionLerpSpeed`
+  12, `_maxAimAngle` 90, `_smoothArmIKRotation` 30, `_smoothArmAlignWeight` 4,
+  `_rotateWeaponByAnimationSpeed` 10; no `_weaponIKAdjustList`. All five weapons of the Practice kit
+  have both align flags and `UseIKOnAiming` set and every rotation zero (`weapons.ron`).
+
+**Here** (`crates/client/src/ik.rs`: no Bevy types except math, 7 tests; `character.rs`: `aim_input`,
+`aim_ik`). The same recipe on the same bones, per avatar with a weapon that has IK, after Bevy's
+animation systems and before transforms propagate, while the animator's aim pose is on (the same
+condition as `IsAiming || IsAimingPoseActive`, §"Parameters"): the aim point is 100 m along the
+forward of the camera the sim computes for the avatar (the own one moves with recoil and shake; the
+others' use their snapshot's yaw and pitch and ease at 12 per second like the original's lerp), the
+arm and hand alignment has the original's weights, rates and clamps, and the left hand reaches the
+weapon's `_handIKTarget` with a two-bone solver (upper arm, forearm, hand; `vIKSolver`'s elbow rule,
+bending the way the animated arm already bends, as with no hint object) at weight 10 up and 25 down
+per second. The maths is in the character's mirrored
+space with the original's recipe: a mirror negates each Euler angle, which scaling and wrapping
+commute with, so the results are the mirror images of Unity's.
+
+The pure parts are tested: `normalize_angle`, `euler_scaled` (the Euler mapping Unity uses, glam's
+`YXZ`), `from_to`, the align step (a straight arm is degenerate, so the test bends it), the weights
+and the left hand. The aim *pitch* shows on the body (screenshots up, level, down).
+
+Differences:
+
+| Original | Here |
+|---|---|
+| The other players' aim point is sent over the network | derived from their look angles in the snapshot (no new field) **(inferred)**: the original sends the camera's point, the same thing |
+| The head-forward limit (`_maxAimAngle`) is measured at `_aimAngleReference`, a child of the animated head | at the right upper arm, against the body's forward, which follows the look; only differs when the aim is far to the side of the body **(inferred)** |
+| Bots' visual aiming point | no bots |
+| `UpdateWeaponAnimationRotation` | not ported: every Practice weapon has zero rotations, which the original maps to the weapon's original rotation (no change) |
+| IK state when the aim pose ends | left as it was, like the original (the weights are only reset in the `else` branches while the pose is on) |
+| Foot IK on `Strafing Crouch` (a tag in the controller) | nothing to port: no script of `DEC/` implements `OnAnimatorIK` or reads the tags `HeadTrack` and foot IK |
+
+### Mirrored crouch walks
+
+**Original.** Three children of the `Strafing Crouch` blend tree (moveset 0, position (0.5, 0),
+(0.5, 0.5) and (-0.5, -0.5)) have `m_Mirror: 1` (`EXP/Assets/AnimatorController/PlayerAnimator.controller:1891,
+1899, 1907`): `Crouch_WalkLeft`, `Crouch_WalkLeftForward` and `Crouch_WalkBackRight`, at time scale 2 and
+cycle offset 0.5, play as their mirror images, so the left-side walks that the clips only have for one
+side exist for the other. Unity mirrors humanoid clips in muscle space.
+
+**Here.** Our clips are bone rotations, and this rig's bone axes on the left and the right are not mirror
+images of each other, so `charbake` mirrors the *motion*: for every bone it takes the turn away from
+the rest pose in world space, reflects it across the middle plane (x to -x) and gives it to the bone's
+partner (`_L` to `_R` and back); bones without a side that hang below a side bone stay rigid with it,
+other bones without a side are reflected in place, the hips' position goes from x to -x, bone lengths
+stay the node's own. `charbake ... --mirror <glob>` writes the matching clips twice, the second named
+`<clip>@mirror` ([§6](#6-converting-to-glb-toolscharbake)); the animator plays `<clip>@mirror` for a
+mirrored child (`animator.rs`, `Leaf::asset`), and an older GLB without it plays the clip unmirrored as
+before. Tests: mirroring twice gives the clip back; a mirrored clip's left bones do what the source's
+right bones did (on the real data and a small fixture); the animator names the three mirrored clips.
+**(inferred)**: this geometric reflection equals Unity's muscle-space mirror for this symmetric
+character.
+
+### Toon shading
+
+**Original.** Every player material uses a Toony Colors Pro 2 shader: `PlayerToonShader` and its
+variants `…Mythic`, `…Mythic_Specular`, `…Mythic_Specular_Pattern`, `…Emission` and
+`…MythicTransparent` (the faces: alpha blended), plus `BasicToonShader` (the snowman's snow)
+(`EXP/Assets/Shader/*.shader`). AssetRipper writes only their property lists and a dummy body
+(`//DummyShaderTextExporter`), so **the shader code is not in the export**; the model below is
+reconstructed from the properties and TCP2's published shading model **(inferred)**. The properties of
+`PlayerToonShader`: `_Color`, `_HColor` (default 0.75) and `_SColor` (0.2), `_BaseMap`,
+`_LightWrapFactor` (0.5), `_SpecularColor` (0.5) and its texture `_SpecularColor2`,
+`_SpecularShadowAttenuation` (0.25), `_SpecularRoughnessPBR` (0.5), `_UseRim` with `_RimColor`,
+`_RimMin` (0.5) and `_RimMax` (1), `_SilhouetteColor` and `_SilhouetteEnabled`, `_TintColor` and
+`_TintAlpha`; the Mythic and Emission variants add `_RampThreshold`, `_RampSmoothing`, `_Emission` (a
+texture) and `_Emission1` (its HDR colour). The values of every material are in the data (the
+extractor keeps them, §6 of this file and [skins.md](skins.md)): for example the default skin uses
+`_HColor` white, `_SColor` black-ish, wrap 0.96, ramp threshold 0.73 and smoothing 0.34.
+
+**Here** (`crates/client/src/toon.rs` and `toon.wesl`): a Bevy `Material` with its own fragment shader,
+fed per material with the Unity material's numbers (read from the GLB's material extras when the scene
+is ready; sRGB colours converted to linear):
+
+* albedo = `_BaseMap` × `_Color`;
+* the light is wrapped (`(N·L + wrap) / (1 + wrap)`), run through a smoothstep ramp
+  (`_RampThreshold`, `_RampSmoothing`) and picks a colour between `_SColor` and `_HColor`;
+  diffuse = albedo × (ambient + sun × that colour) × 0.6;
+* a GGX highlight with `_SpecularRoughnessPBR`, in `_SpecularColor`, weaker in shadow
+  (`_SpecularShadowAttenuation`);
+* with `_UseRim`, a fresnel edge between `_RimMin` and `_RimMax` blends the silhouette to
+  `_RimColor` (alpha = strength);
+* emission = the emission texture × `_Emission1` (only where the material has an emission texture);
+* the hit flash is added as a white wash (the original's `_TintColor`/`_TintAlpha` through
+  `PlayerEffects`); the result is tonemapped with the scene's own ACES curve.
+
+The 0.6 factor is a calibration, not a number from the original: lit like the scene's standard materials
+the characters came out much paler than the original's own beauty renders of the same skins
+(`Quick_Beauty` and the other thumbnails in the export), so it was chosen by comparing them.
+
+Not reproduced: the silhouette pass (`_SilhouetteEnabled`), `_SpecularColor2` (the specular map), the
+`…Pattern` variant's pattern texture, received shadows, and anything TCP2 does that these properties do
+not name. **Building pieces and the map are not touched**: they use `FadeToonShader`, the same family
+without rim, emission or specular map (`Builds_Brick.mat`: `_HColor` (0.64, 0.66, 0.75), `_SColor`
+(0.33, 0.36, 0.55), wrap 1, ramp 0.5/0.2, no specular), which is a different shader. Pieces keep their
+matte standard materials; the same `ToonMaterial` could draw them with those numbers.
+
 ### Gaps (what Bevy's graph or this port does not do)
 
 | Gap | Closest equivalent here |
 |---|---|
-| Mirrored blend-tree children (three in `Strafing Crouch`) | played unmirrored: Bevy has no clip mirroring (a humanoid mirror needs muscle space) |
-| `PlayerIK` (right arm and hand towards the aim point, left hand on the grip, per-weapon rotations) and foot IK | none: the arms follow the clips, so the weapon does not tilt with the look pitch |
-| Humanoid retargeting at runtime | not needed: the bake already sampled the clips on this rig |
+| Foot IK (`Strafing Crouch`) | none, and none in the original's code: the feet follow the clips |
+| Humanoid retargeting at runtime | not needed: the bake already sampled the clips on this rig; the other skins use the same clips, Violet's three own clips only after its own bake ([skins.md](skins.md) §3, §7) |
 | Unity's damper for `SetFloat(…, dampTime)` | exponential with time constant `dampTime` **(inferred)** |
 | Interruptible transitions | none needed: every `PlayerAnimator` transition has interruption source 0 |
-| Toon shading (ramp, rim, specular map) | matte standard material (§6) |
+| Toon shader details (silhouette pass, specular map, received shadows) | see "Toon shading" |
+| Effects of the skins (particles, lines, rim outlines, dissolve) | not drawn ([skins.md](skins.md) §6) |
 | Emotes, abilities, crawl, glide, dive, revive | layers and parameters left at their defaults |
