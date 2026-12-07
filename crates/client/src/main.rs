@@ -10,6 +10,7 @@ mod autopilot;
 mod boot;
 mod capture;
 mod character;
+mod choose_mode;
 mod cli;
 mod debug;
 mod edit;
@@ -173,6 +174,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             ui::UiPlugin,
             menu::MenuPlugin,
             matchui::MatchUiPlugin,
+            choose_mode::ChooseModePlugin,
             profile::ProfilePlugin,
             autopilot::AutopilotPlugin,
         ))

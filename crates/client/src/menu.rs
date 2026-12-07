@@ -41,6 +41,13 @@ pub struct Flow {
 }
 
 impl Flow {
+    /// Switches screens (a screen's own button).
+    pub fn go(&mut self, to: Screen) {
+        if self.nav.switch(to) {
+            self.dirty = true;
+        }
+    }
+
     /// The pause menu's Settings: the menu's settings screen over the match, Back closes it.
     pub fn show_settings_over_match(&mut self, open: bool) {
         self.over_match = open;
@@ -110,7 +117,7 @@ const LOBBY_HIDDEN: &[&str] = &[
 ];
 
 /// "Wins: {0}" of the `Change mode` table (`ChangeModeButton._winCountString`).
-const WINS: u64 = 12801669228294144;
+pub const WINS: u64 = 12801669228294144;
 
 /// Top-panel parts for the backend (currencies, friends).
 const TOP_HIDDEN: &[&str] = &["CurrenicesHolder", "FriendsButton"];
@@ -231,6 +238,7 @@ fn show(
     profile: Res<Profile>,
     ui: Res<Ui>,
     game: Res<Game>,
+    (mut images, server): (Query<&mut ImageNode>, Res<AssetServer>),
 ) {
     if !flow.dirty && !profile.is_changed() {
         return;
@@ -303,6 +311,19 @@ fn show(
                 lobby.get(&format!("{button}/WinsCount/WinsText (TMP)")),
                 &crate::ui::text::format(template, &[&wins.to_string()]),
             );
+        }
+        // The card art of the mode (`ChangeModeButton.UpdateButton` sets `_image` from its `ModeUI`).
+        let sprite = ui
+            .file
+            .modes
+            .iter()
+            .find(|m| m.mode == profile.mode)
+            .and_then(|m| m.sprite.clone());
+        let img = lobby.get(&format!("{button}/ModeImg"));
+        set_display(&mut nodes, img, sprite.is_some());
+        if let (Some(img), Some(s)) = (img.and_then(|e| images.get_mut(e).ok()), sprite) {
+            let mut img = img;
+            img.image = server.load(format!("ui/sprites/{s}.png"));
         }
         let mode_name = mode_display(&ui, &profile.mode);
         set_text(
@@ -613,8 +634,9 @@ fn leave(world: &mut World) {
         .iter()
         .copied()
         .collect();
+    // New root entities are the match's; resources are entities too and stay.
     let roots: Vec<Entity> = world
-        .query_filtered::<Entity, Without<ChildOf>>()
+        .query_filtered::<Entity, (Without<ChildOf>, Without<bevy::ecs::resource::IsResource>)>()
         .iter(world)
         .filter(|e| !keep.contains(e))
         .collect();
