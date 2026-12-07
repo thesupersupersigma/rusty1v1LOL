@@ -97,6 +97,8 @@ pub struct Disabled;
 pub struct Clicked {
     pub screen: String,
     pub path: String,
+    /// The node itself (nodes of equal names share a path).
+    pub entity: Entity,
 }
 
 impl Clicked {
@@ -137,7 +139,7 @@ pub fn srgba(c: [f32; 4]) -> Color {
 }
 
 impl Ui {
-    fn font(&self, name: &str) -> Handle<Font> {
+    pub fn font(&self, name: &str) -> Handle<Font> {
         self.fonts
             .get(name)
             .or_else(|| self.fonts.get(FALLBACK_FONT))
@@ -161,31 +163,64 @@ impl Ui {
         shown: bool,
     ) -> Option<Entity> {
         let screen = self.file.screen(name)?;
-        let scene = screen.source.split('#').next().unwrap_or("").to_owned();
-        let root = commands.spawn_empty().id();
-        let mut paths = HashMap::new();
-        self.spawn_node(
-            commands,
-            server,
-            &screen.root,
-            None,
-            root,
-            root,
-            "",
-            &scene,
-            &mut paths,
-        );
-        commands.entity(root).insert((
-            Tree {
-                screen: name.to_owned(),
-                paths,
-            },
-            ChildOf(parent),
-        ));
+        let root = self.spawn_tree(commands, server, &screen.root, &screen.source, name, parent);
         if !shown {
             commands.entity(root).insert(Visibility::Hidden);
         }
         Some(root)
+    }
+
+    /// Spawns a copy of the node at `path` of screen `name` under `parent` as a tree of its own called
+    /// `tree`, `edit` applied to the copy first (to place it): a converted widget's look reused.
+    #[allow(clippy::too_many_arguments)]
+    pub fn spawn_part(
+        &self,
+        commands: &mut Commands,
+        server: &AssetServer,
+        name: &str,
+        path: &str,
+        tree: &str,
+        parent: Entity,
+        edit: impl FnOnce(&mut UiNode),
+    ) -> Option<Entity> {
+        let mut node = self.node(name, path)?.clone();
+        edit(&mut node);
+        let source = &self.file.screen(name)?.source;
+        Some(self.spawn_tree(commands, server, &node, source, tree, parent))
+    }
+
+    /// The converted node at `path` of screen `name` (the first of equal names).
+    pub fn node(&self, name: &str, path: &str) -> Option<&UiNode> {
+        let mut node = &self.file.screen(name)?.root;
+        for part in path.split('/') {
+            node = node.children.iter().find(|c| c.name == part)?;
+        }
+        Some(node)
+    }
+
+    fn spawn_tree(
+        &self,
+        commands: &mut Commands,
+        server: &AssetServer,
+        node: &UiNode,
+        source: &str,
+        tree: &str,
+        parent: Entity,
+    ) -> Entity {
+        let scene = source.split('#').next().unwrap_or("").to_owned();
+        let root = commands.spawn_empty().id();
+        let mut paths = HashMap::new();
+        self.spawn_node(
+            commands, server, node, None, root, root, "", &scene, &mut paths,
+        );
+        commands.entity(root).insert((
+            Tree {
+                screen: tree.to_owned(),
+                paths,
+            },
+            ChildOf(parent),
+        ));
+        root
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -568,6 +603,7 @@ fn buttons(
                     clicked.write(Clicked {
                         screen: tree.screen.clone(),
                         path: part.path.clone(),
+                        entity: e,
                     });
                 }
             }
