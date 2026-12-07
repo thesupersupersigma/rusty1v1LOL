@@ -1,6 +1,8 @@
 // rusty1v1LOL character bake, output format 1 (docs/port/character.md).
 // Source of truth: tools/unity-bake/Rusty1v1Bake.cs; tools/unity-bake/make_kit.py copies it into the kit.
 // Menu: Rusty1v1 > Bake character. Batch: -batchmode -executeMethod Rusty1v1Bake.Run -quit
+// Menu: Rusty1v1 > Bake Violet skins (the VIOLET skin pack's own rig, avatar and idle/run/crouch clips,
+// docs/port/skins.md). Batch: -executeMethod Rusty1v1Bake.RunViolet
 // Written for Unity 2022.3.53f1; output is raw Unity space, converted later by tools/charbake.
 
 using System;
@@ -16,18 +18,43 @@ public static class Rusty1v1Bake
 {
     private const int FormatVersion = 1;
     private const int Fps = 30;
-    private const string PrefabPath = "Assets/Resources/PolyPlayer.prefab";
-    private const string AvatarPath = "Assets/Avatar/QuickAvatar.asset";
+    // What is baked: the default skin (Run) or the Violet skin pack (RunViolet); set by Configure.
+    private static string PrefabPath;
+    private static string AvatarPath;
     private const string ControllerPath = "Assets/AnimatorController/PlayerAnimator.controller";
     private const string ClipFolder = "Assets/AnimationClip";
-    // QuickAvatar's bone paths start below this object, so it carries the Animator.
-    private const string RigName = "QUICK";
-    // The two renderers of the default skin (the SM_Chr_Quick_01 PlayerSkinPart), relative to the rig.
-    private static readonly string[] RendererPaths =
+    // The avatar's bone paths start below this object, so it carries the Animator. null: the prefab's root.
+    private static string RigName;
+    // The renderers of the skin (its PlayerSkinPart: the body and its face), relative to the rig.
+    private static string[] RendererPaths;
+    // The scale the game gives the rig (PolyPlayer's root scale); 0: the prefab's own.
+    private static float PlayerScale;
+
+    private static void Configure(bool violet)
     {
-        "SM_Chr_Quick_01",
-        "Root/Hips/Spine_01/Spine_02/Spine_03/Neck/Head/SM_Chr_QuickFace_01",
-    };
+        if (!violet)
+        {
+            PrefabPath = "Assets/Resources/PolyPlayer.prefab";
+            AvatarPath = "Assets/Avatar/QuickAvatar.asset";
+            RigName = "QUICK";
+            RendererPaths = new[]
+            {
+                "SM_Chr_Quick_01",
+                "Root/Hips/Spine_01/Spine_02/Spine_03/Neck/Head/SM_Chr_QuickFace_01",
+            };
+            PlayerScale = 0f;
+            return;
+        }
+        PrefabPath = "Assets/Prefabs/SkinPacks/VIOLET.prefab";
+        AvatarPath = "Assets/Avatar/VioletAvatar.asset";
+        RigName = null;
+        RendererPaths = new[]
+        {
+            "SM_Chr_Violet_01",
+            "Root/Hips/Spine_01/Spine_02/Spine_03/Neck/Head/SM_Chr_VioletFace_01",
+        };
+        PlayerScale = 0.95f;
+    }
 
     // JSON shape of character.json; JsonUtility writes the fields in this order.
     [Serializable]
@@ -137,7 +164,20 @@ public static class Rusty1v1Bake
     [MenuItem("Rusty1v1/Bake character")]
     public static void Run()
     {
-        string output = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "BakeOutput"));
+        Configure(false);
+        RunBake("BakeOutput");
+    }
+
+    [MenuItem("Rusty1v1/Bake Violet skins")]
+    public static void RunViolet()
+    {
+        Configure(true);
+        RunBake("BakeOutputViolet");
+    }
+
+    private static void RunBake(string folder)
+    {
+        string output = Path.GetFullPath(Path.Combine(Application.dataPath, "..", folder));
         var log = new BakeLog();
         bool ok = false;
         try
@@ -181,7 +221,7 @@ public static class Rusty1v1Bake
         GameObject rig = null;
         try
         {
-            Transform quick = player.transform.Find(RigName);
+            Transform quick = RigName == null ? player.transform : player.transform.Find(RigName);
             Require(quick != null, "no " + RigName + " object in " + PrefabPath);
             var bake = new BakeFile
             {
@@ -189,7 +229,7 @@ public static class Rusty1v1Bake
                 unity_version = Application.unityVersion,
                 fps = Fps,
                 character = "PolyPlayer",
-                player_scale = Floats(player.transform.localScale),
+                player_scale = Floats(PlayerScale > 0f ? Vector3.one * PlayerScale : player.transform.localScale),
             };
             quick.SetParent(null, false);
             rig = quick.gameObject;
@@ -207,7 +247,7 @@ public static class Rusty1v1Bake
 
             // Nodes: the rig, then everything under Root, parents before children.
             Transform skeleton = rig.transform.Find("Root");
-            Require(skeleton != null, "no Root under " + RigName);
+            Require(skeleton != null, "no Root under " + rig.name);
             var nodes = new List<Transform> { rig.transform };
             Collect(skeleton, nodes);
             var index = new Dictionary<Transform, int>();
@@ -225,13 +265,13 @@ public static class Rusty1v1Bake
             }
 
             Transform hips = rig.transform.Find("Root/Hips");
-            Require(hips != null, "no Root/Hips under " + RigName);
+            Require(hips != null, "no Root/Hips under " + rig.name);
             int mapped = 0;
             for (int bone = 0; bone < (int)HumanBodyBones.LastBone; bone++)
                 if (animator.GetBoneTransform((HumanBodyBones)bone) != null) mapped++;
-            log.Line("nodes: " + nodes.Count + ", humanoid bones mapped: " + mapped + ", player scale: " + player.transform.localScale.x.ToString(CultureInfo.InvariantCulture));
+            log.Line("nodes: " + nodes.Count + ", humanoid bones mapped: " + mapped + ", player scale: " + bake.player_scale[0].ToString(CultureInfo.InvariantCulture));
             if (!animator.isHuman || animator.GetBoneTransform(HumanBodyBones.Hips) != hips)
-                log.Warn("the Animator does not report QuickAvatar bound to Root/Hips; check that the clips move bones below");
+                log.Warn("the Animator does not report " + AvatarPath + " bound to Root/Hips; check that the clips move bones below");
 
             WriteMeshes(output, rig.transform, index, bake, log);
             SampleClips(output, rig, nodes, hips, bake, log);
@@ -253,7 +293,7 @@ public static class Rusty1v1Bake
         for (int m = 0; m < RendererPaths.Length; m++)
         {
             Transform holder = rig.Find(RendererPaths[m]);
-            Require(holder != null, "no " + RendererPaths[m] + " under " + RigName);
+            Require(holder != null, "no " + RendererPaths[m] + " under " + rig.name);
             var skin = holder.GetComponent<SkinnedMeshRenderer>();
             Mesh mesh;
             Material[] shared;
