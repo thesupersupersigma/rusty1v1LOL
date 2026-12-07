@@ -980,6 +980,7 @@
                 scale: (-0.5, 0.5),
                 rotation: 252.5516,
               ),
+              sort: Some(1),
               children: [(
                 name: "ArrowPointDown - Slot4",
                 id: 7677,
@@ -1451,6 +1452,7 @@
                   scale: (-0.5, 0.5),
                   rotation: 252.5516,
                 ),
+                sort: Some(1),
                 children: [(
                   name: "ArrowPointDown - Slot4",
                   id: 68986,
@@ -1642,6 +1644,7 @@
                 preferred: (-1.0, -1.0),
                 flexible: (-1.0, -1.0),
               )),
+              sort: Some(1),
               children: [(
                 name: "Holder",
                 id: 50424,
@@ -5029,6 +5032,7 @@
                   scale: (0.61992, 0.61992),
                   rotation: 50.5288,
                 ),
+                sort: Some(25),
                 scripts: ["SoftMaskable"],
                 children: [(
                   name: "ArrowPointDown - Slot4",
@@ -6332,6 +6336,7 @@
                 scale: (1.0, 1.0),
                 rotation: 0.0,
               ),
+              sort: Some(1),
               children: [(
                 name: "TeamDropdown",
                 id: 50917,
@@ -8625,6 +8630,7 @@
               preserve_aspect: false,
               pixels_per_unit: 3.05,
             )),
+            sort: Some(1),
             children: [(
               name: "Weapon Level",
               id: 44909,
@@ -19901,6 +19907,7 @@
                 scale: (0.9, 0.9),
                 rotation: 0.0,
               ),
+              sort: Some(1),
               scripts: ["UITooltip"],
               children: [(
                 name: "Holder",
@@ -20097,6 +20104,7 @@
                 scale: (1.0, 1.0),
                 rotation: 0.0,
               ),
+              sort: Some(1),
               scripts: ["UITooltip"],
               children: [(
                 name: "Holder",
@@ -21726,6 +21734,7 @@
                     preferred: (-1.0, -1.0),
                     flexible: (-1.0, -1.0),
                   )),
+                  sort: Some(1),
                   children: [(
                     name: "Holder",
                     id: 97879,
@@ -23074,6 +23083,7 @@
                     preferred: (-1.0, -1.0),
                     flexible: (-1.0, -1.0),
                   )),
+                  sort: Some(1),
                   children: [(
                     name: "Holder",
                     id: 127173,
@@ -24277,6 +24287,7 @@
               preferred: (-1.0, -1.0),
               flexible: (-1.0, -1.0),
             )),
+            sort: Some(1),
             children: [(
               name: "Holder",
               id: 44237,
@@ -25571,6 +25582,7 @@
                 scale: (1.0, 1.0),
                 rotation: 0.0,
               ),
+              sort: Some(0),
               scripts: ["OnClickScreenSwitcher", "RankProgressBarDisplay", "GameObjectActiveStateNotifier", "LinearValueTweener", "FTUEDependableFeatureObject", "RankBarDisplay"],
               children: [(
                 name: "Background",
@@ -25920,6 +25932,7 @@
                     scale: (-0.5, 0.5),
                     rotation: 252.5516,
                   ),
+                  sort: Some(1),
                   children: [(
                     name: "ArrowPointDown - Slot4",
                     id: 4369,
@@ -26391,6 +26404,7 @@
                       scale: (-0.5, 0.5),
                       rotation: 252.5516,
                     ),
+                    sort: Some(1),
                     children: [(
                       name: "ArrowPointDown - Slot4",
                       id: 72832,
@@ -26582,6 +26596,7 @@
                     preferred: (-1.0, -1.0),
                     flexible: (-1.0, -1.0),
                   )),
+                  sort: Some(1),
                   children: [(
                     name: "Holder",
                     id: 45302,
@@ -26826,6 +26841,7 @@
             press_scale: Some(0.93),
             disabled: None,
           )),
+          sort: Some(0),
           scripts: ["AnalyticsButton", "AdsDroneHandler"],
         )],
       )],
@@ -26855,6 +26871,7 @@
         control: (false, false),
       )),
       fit: Some((0, 0)),
+      sort: Some(3),
       scripts: ["CurrencyManager", "FriendsButtonVisibilityHandler"],
       children: [(
         name: "CurrenicesHolder",
@@ -28007,6 +28024,7 @@
                 scale: (0.49999997, 0.49999997),
                 rotation: 50.5288,
               ),
+              sort: Some(25),
               children: [(
                 name: "ArrowPointDown - Slot4",
                 id: 100252,
@@ -30579,6 +30597,7 @@
                         scale: (0.9, 0.9),
                         rotation: 0.0,
                       ),
+                      sort: Some(1),
                       scripts: ["UITooltip"],
                       children: [(
                         name: "Holder",
@@ -32755,6 +32774,7 @@
                         scale: (0.9, 0.9),
                         rotation: 0.0,
                       ),
+                      sort: Some(1),
                       scripts: ["UITooltip"],
                       children: [(
                         name: "Holder",
@@ -34956,6 +34976,7 @@
                         scale: (0.9, 0.9),
                         rotation: 0.0,
                       ),
+                      sort: Some(1),
                       scripts: ["UITooltip"],
                       children: [(
                         name: "Holder",
@@ -37132,6 +37153,7 @@
                         scale: (0.9, 0.9),
                         rotation: 0.0,
                       ),
+                      sort: Some(1),
                       scripts: ["UITooltip"],
                       children: [(
                         name: "Holder",
@@ -39347,6 +39369,7 @@
                           scale: (0.9, 0.9),
                           rotation: 0.0,
                         ),
+                        sort: Some(1),
                         scripts: ["UITooltip"],
                         children: [(
                           name: "Holder",
@@ -41523,6 +41546,7 @@
                           scale: (0.9, 0.9),
                           rotation: 0.0,
                         ),
+                        sort: Some(1),
                         scripts: ["UITooltip"],
                         children: [(
                           name: "Holder",
@@ -43714,6 +43738,7 @@
                           scale: (0.9, 0.9),
                           rotation: 0.0,
                         ),
+                        sort: Some(1),
                         scripts: ["UITooltip"],
                         children: [(
                           name: "Holder",
@@ -45890,6 +45915,7 @@
                           scale: (0.9, 0.9),
                           rotation: 0.0,
                         ),
+                        sort: Some(1),
                         scripts: ["UITooltip"],
                         children: [(
                           name: "Holder",
@@ -48261,6 +48287,7 @@
                         scale: (0.9, 0.9),
                         rotation: 0.0,
                       ),
+                      sort: Some(1),
                       scripts: ["UITooltip"],
                       children: [(
                         name: "Holder",
@@ -50437,6 +50464,7 @@
                         scale: (0.9, 0.9),
                         rotation: 0.0,
                       ),
+                      sort: Some(1),
                       scripts: ["UITooltip"],
                       children: [(
                         name: "Holder",
@@ -52638,6 +52666,7 @@
                         scale: (0.9, 0.9),
                         rotation: 0.0,
                       ),
+                      sort: Some(1),
                       scripts: ["UITooltip"],
                       children: [(
                         name: "Holder",
@@ -54814,6 +54843,7 @@
                         scale: (0.9, 0.9),
                         rotation: 0.0,
                       ),
+                      sort: Some(1),
                       scripts: ["UITooltip"],
                       children: [(
                         name: "Holder",
@@ -57029,6 +57059,7 @@
                           scale: (0.9, 0.9),
                           rotation: 0.0,
                         ),
+                        sort: Some(1),
                         scripts: ["UITooltip"],
                         children: [(
                           name: "Holder",
@@ -59205,6 +59236,7 @@
                           scale: (0.9, 0.9),
                           rotation: 0.0,
                         ),
+                        sort: Some(1),
                         scripts: ["UITooltip"],
                         children: [(
                           name: "Holder",
@@ -61396,6 +61428,7 @@
                           scale: (0.9, 0.9),
                           rotation: 0.0,
                         ),
+                        sort: Some(1),
                         scripts: ["UITooltip"],
                         children: [(
                           name: "Holder",
@@ -63572,6 +63605,7 @@
                           scale: (0.9, 0.9),
                           rotation: 0.0,
                         ),
+                        sort: Some(1),
                         scripts: ["UITooltip"],
                         children: [(
                           name: "Holder",
@@ -65943,6 +65977,7 @@
                         scale: (0.9, 0.9),
                         rotation: 0.0,
                       ),
+                      sort: Some(1),
                       scripts: ["UITooltip"],
                       children: [(
                         name: "Holder",
@@ -68119,6 +68154,7 @@
                         scale: (0.9, 0.9),
                         rotation: 0.0,
                       ),
+                      sort: Some(1),
                       scripts: ["UITooltip"],
                       children: [(
                         name: "Holder",
@@ -70320,6 +70356,7 @@
                         scale: (0.9, 0.9),
                         rotation: 0.0,
                       ),
+                      sort: Some(1),
                       scripts: ["UITooltip"],
                       children: [(
                         name: "Holder",
@@ -72496,6 +72533,7 @@
                         scale: (0.9, 0.9),
                         rotation: 0.0,
                       ),
+                      sort: Some(1),
                       scripts: ["UITooltip"],
                       children: [(
                         name: "Holder",
@@ -74711,6 +74749,7 @@
                           scale: (0.9, 0.9),
                           rotation: 0.0,
                         ),
+                        sort: Some(1),
                         scripts: ["UITooltip"],
                         children: [(
                           name: "Holder",
@@ -76887,6 +76926,7 @@
                           scale: (0.9, 0.9),
                           rotation: 0.0,
                         ),
+                        sort: Some(1),
                         scripts: ["UITooltip"],
                         children: [(
                           name: "Holder",
@@ -79078,6 +79118,7 @@
                           scale: (0.9, 0.9),
                           rotation: 0.0,
                         ),
+                        sort: Some(1),
                         scripts: ["UITooltip"],
                         children: [(
                           name: "Holder",
@@ -81254,6 +81295,7 @@
                           scale: (0.9, 0.9),
                           rotation: 0.0,
                         ),
+                        sort: Some(1),
                         scripts: ["UITooltip"],
                         children: [(
                           name: "Holder",
@@ -83513,6 +83555,7 @@
                         scale: (0.9, 0.9),
                         rotation: 0.0,
                       ),
+                      sort: Some(1),
                       scripts: ["UITooltip"],
                       children: [(
                         name: "Holder",
@@ -85689,6 +85732,7 @@
                         scale: (0.9, 0.9),
                         rotation: 0.0,
                       ),
+                      sort: Some(1),
                       scripts: ["UITooltip"],
                       children: [(
                         name: "Holder",
@@ -87890,6 +87934,7 @@
                         scale: (0.9, 0.9),
                         rotation: 0.0,
                       ),
+                      sort: Some(1),
                       scripts: ["UITooltip"],
                       children: [(
                         name: "Holder",
@@ -90066,6 +90111,7 @@
                         scale: (0.9, 0.9),
                         rotation: 0.0,
                       ),
+                      sort: Some(1),
                       scripts: ["UITooltip"],
                       children: [(
                         name: "Holder",
@@ -92281,6 +92327,7 @@
                           scale: (0.9, 0.9),
                           rotation: 0.0,
                         ),
+                        sort: Some(1),
                         scripts: ["UITooltip"],
                         children: [(
                           name: "Holder",
@@ -94457,6 +94504,7 @@
                           scale: (0.9, 0.9),
                           rotation: 0.0,
                         ),
+                        sort: Some(1),
                         scripts: ["UITooltip"],
                         children: [(
                           name: "Holder",
@@ -96648,6 +96696,7 @@
                           scale: (0.9, 0.9),
                           rotation: 0.0,
                         ),
+                        sort: Some(1),
                         scripts: ["UITooltip"],
                         children: [(
                           name: "Holder",
@@ -98824,6 +98873,7 @@
                           scale: (0.9, 0.9),
                           rotation: 0.0,
                         ),
+                        sort: Some(1),
                         scripts: ["UITooltip"],
                         children: [(
                           name: "Holder",
@@ -123610,6 +123660,7 @@
         scale: (1.0, 1.0),
         rotation: 0.0,
       ),
+      sort: Some(4),
       scripts: ["EnterNameScreen"],
       children: [(
         name: "ScreenBackground",
@@ -123993,6 +124044,7 @@
         scale: (0.0, 0.0),
         rotation: 0.0,
       ),
+      sort: Some(50),
       scripts: ["LoaderUI"],
       children: [(
         name: "Loader",
@@ -141603,6 +141655,7 @@
           scale: (1.0, 1.0),
           rotation: 0.0,
         ),
+        sort: Some(50),
         scripts: ["ToastMessage"],
         children: [(
           name: "Holder",
@@ -141671,6 +141724,7 @@
           scale: (1.0, 1.0),
           rotation: 0.0,
         ),
+        sort: Some(50),
         scripts: ["ToastMessage"],
         children: [(
           name: "Holder",
@@ -141791,6 +141845,7 @@
           scale: (1.0, 1.0),
           rotation: 0.0,
         ),
+        sort: Some(50),
         scripts: ["ToastMessage"],
         children: [(
           name: "Holder",
@@ -141911,6 +141966,7 @@
           scale: (1.0, 1.0),
           rotation: 0.0,
         ),
+        sort: Some(1),
         scripts: ["ToastMessage"],
         children: [(
           name: "Holder",
@@ -145218,6 +145274,7 @@
           scale: (1.0, 1.0),
           rotation: 0.0,
         ),
+        sort: Some(50),
         scripts: ["ToastMessage"],
         children: [(
           name: "Holder",
@@ -145338,6 +145395,7 @@
           scale: (1.0000001, 1.0000001),
           rotation: 0.0,
         ),
+        sort: Some(50),
         scripts: ["ToastMessage"],
         children: [(
           name: "Holder",
@@ -145458,6 +145516,7 @@
           scale: (1.0, 1.0),
           rotation: 0.0,
         ),
+        sort: Some(50),
         scripts: ["ToastMessage"],
         children: [(
           name: "Holder",
@@ -145578,6 +145637,7 @@
           scale: (1.0, 1.0),
           rotation: 0.0,
         ),
+        sort: Some(50),
         scripts: ["ToastMessage"],
         children: [(
           name: "Holder",
@@ -145698,6 +145758,7 @@
           scale: (1.0, 1.0),
           rotation: 0.0,
         ),
+        sort: Some(50),
         scripts: ["ToastMessage"],
         children: [(
           name: "Holder",
@@ -145818,6 +145879,7 @@
           scale: (1.0, 1.0),
           rotation: 0.0,
         ),
+        sort: Some(50),
         scripts: ["ToastMessage"],
         children: [(
           name: "Holder",
@@ -147759,6 +147821,7 @@
             scale: (1.0, 1.0),
             rotation: 0.0,
           ),
+          sort: Some(0),
           scripts: ["WaitingForPlayersHUD"],
           children: [(
             name: "AutostartLoadingText (TMP)",
@@ -155194,6 +155257,7 @@
                 scale: (1.0, 1.0),
                 rotation: 0.0,
               ),
+              sort: Some(50),
               scripts: ["ToastMessage"],
               children: [(
                 name: "Holder",

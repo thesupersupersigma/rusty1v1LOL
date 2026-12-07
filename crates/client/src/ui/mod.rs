@@ -209,7 +209,27 @@ impl Ui {
             format!("{parent_path}/{}", n.name)
         };
         paths.entry(path.clone()).or_insert(entity);
-        let (mut node, transform) = layout::place(n, parent_layout);
+        let (mut node, mut transform) = layout::place(n, parent_layout);
+        // A Canvas at the root of a scene is saved with no size and no scale (Unity sizes it to the
+        // screen).
+        if entity == root && n.rect.size == [0.0; 2] && n.rect.anchor_min == n.rect.anchor_max {
+            node = Node {
+                position_type: PositionType::Absolute,
+                width: Val::Percent(100.0),
+                height: Val::Percent(100.0),
+                ..node
+            };
+            node.left = Val::ZERO;
+            node.top = Val::ZERO;
+            node.margin = bevy::ui::UiRect::DEFAULT;
+            transform.translation = bevy::ui::Val2::ZERO;
+            // Its saved scale is the Canvas scaler's at save time (0 here); `UiScale` does that job.
+            transform.scale = Vec2::ONE;
+        }
+        // `SoftMask` (a soft-edged mask) clips its children like a `Mask` (its soft edge is not drawn).
+        if n.scripts.iter().any(|s| s == "SoftMask") {
+            node.overflow = Overflow::clip();
+        }
         // Gamepad key hints (`ControllerDependantImage`) only show with a controller: none here.
         if !n.active || n.scripts.iter().any(|s| s == "ControllerDependantImage") {
             node.display = Display::None;
@@ -321,6 +341,10 @@ impl Ui {
             e.insert(RelativeCursorPosition::default());
         }
         e.insert(node);
+        if let Some(sort) = n.sort {
+            // Canvases draw in their sorting order above the main UI canvas (`Canvas` root at 10).
+            e.insert(GlobalZIndex(20 + sort));
+        }
         for c in &n.children {
             let child = commands.spawn(ChildOf(entity)).id();
             self.spawn_node(

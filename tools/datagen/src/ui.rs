@@ -80,6 +80,7 @@ struct Node {
     id: i64,
     name: String,
     active: bool,
+    parent: i64,
     children: Vec<i64>,
     rect: Option<Rect>,
     components: Vec<Comp>,
@@ -243,6 +244,7 @@ fn convert(
         scroll: None,
         input: false,
         aspect: None,
+        sort: None,
         scripts: Vec::new(),
         children: Vec::new(),
     };
@@ -370,13 +372,23 @@ fn convert(
                 out.scroll = Some([flag(&f["m_Horizontal"]), flag(&f["m_Vertical"])]);
             }
             "TMPro.TMP_InputField" => out.input = true,
+            "Canvas" => {
+                let root = n.parent == 0;
+                if root || flag(&f["m_OverrideSorting"]) {
+                    // Render mode 1 (screen space - camera) draws behind the overlay canvases.
+                    out.sort = Some(if root && num(&f["m_RenderMode"]) as u8 == 1 {
+                        -1
+                    } else {
+                        num(&f["m_SortingOrder"]) as i32
+                    });
+                }
+            }
             "UnityEngine.UI.AspectRatioFitter" => {
                 out.aspect = Some((num(&f["m_AspectMode"]) as u8, num(&f["m_AspectRatio"])));
             }
             other => {
                 if !other.starts_with("UnityEngine.")
                     && !other.starts_with("TMPro.")
-                    && other != "Canvas"
                     && !other.starts_with('?')
                 {
                     let short = other.rsplit('.').next().unwrap_or(other).to_owned();

@@ -272,6 +272,7 @@ mod tests {
             scroll: None,
             input: false,
             aspect: None,
+            sort: None,
             scripts: vec![],
             children: vec![],
         }
