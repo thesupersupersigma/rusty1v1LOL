@@ -1,5 +1,5 @@
-"""Writes tests/fixtures/mini/: a made-up bake output (format 1) for the charbake tests.
-Nothing here comes from the game. Usage: python3 -I -B tools/charbake/tests/fixtures/make_fixture.py
+"""Writes tests/fixtures/mini/ and mini_skin/: made-up bake outputs (format 1) for the charbake tests: a
+character with clips and a skin without (it binds to the first one). Nothing here comes from the game. Usage: python3 -I -B tools/charbake/tests/fixtures/make_fixture.py
 """
 import json, math, struct, zlib
 from pathlib import Path
@@ -111,4 +111,35 @@ def main():
     (OUT / "character.json").write_text(json.dumps(bake, indent=1) + "\n", newline="\n")
 
 
+def skin():
+    """A skin of the character above: the same Root/Hips/Arm joints, two sockets, one body, no clips."""
+    global OUT
+    OUT = OUT.parent / "mini_skin"
+    (OUT / "textures").mkdir(parents=True, exist_ok=True)
+    png("textures/checker.png", [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255], [255, 255, 255, 255]])
+    nodes = NODES[:4] + [node("defaultHandler", 3, [0.0, 0.0, 0.1]), node("LHandHolder", 3, [0.0, 0.0, -0.1])]
+    body = {
+        "name": "body", "skinned": True, "node": -1, "vertex_count": 3,
+        "positions": floats("body_pos.bin", flat([[1, 0, 0], [0, 1, 0], [0, 0, 1]])),
+        "normals": floats("body_nrm.bin", flat([[1, 0, 0], [0, 1, 0], [0, 0, 1]])),
+        "tangents": "", "uvs": floats("body_uv.bin", flat([[0, 0], [1, 0], [0, 1]])),
+        "joints": [2, 3],
+        "bind_poses": floats("body_bind.bin", bind_pose(0.1, 1.0, 0.2) + bind_pose(0.6, 1.2, 0.2)),
+        "bone_indices": "body_bi.bin", "bone_weights": floats("body_bw.bin", flat([[1, 0, 0, 0], [0.5, 0.5, 0, 0], [0, 1, 0, 0]])),
+        "submeshes": [{"material": 0, "index_count": 3, "indices": "body_idx.bin"}],
+    }
+    (OUT / "body_bi.bin").write_bytes(struct.pack("<12H", 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0))
+    (OUT / "body_idx.bin").write_bytes(struct.pack("<3I", 0, 1, 2))
+    props = {"_Cull": 0.0, "_HColor": [0.75, 0.5, 0.5, 1.0], "_RampThreshold": 0.5}
+    bake = {
+        "format_version": 1, "unity_version": "fixture", "fps": 30, "character": "Dummy",
+        "player_scale": [0.95, 0.95, 0.95], "nodes": nodes,
+        "materials": [{"name": "skin", "base_color": [1.0, 0.5, 0.25, 1.0], "base_texture": "textures/checker.png",
+                       "alpha_blend": False, "shader": "PlayerToonShader", "props": props, "textures": []}],
+        "meshes": [body], "clips": [],
+    }
+    (OUT / "character.json").write_text(json.dumps(bake, indent=1) + "\n", newline="\n")
+
+
 main()
+skin()

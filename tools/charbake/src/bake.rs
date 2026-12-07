@@ -39,6 +39,11 @@ struct MaterialInfo {
     base_color: [f32; 4],
     base_texture: String,
     alpha_blend: bool,
+    /// Skins only: the Unity shader and every number of the material (`tools/scripts/extract_skins.py`).
+    #[serde(default)]
+    shader: String,
+    #[serde(default)]
+    props: serde_json::Map<String, serde_json::Value>,
 }
 
 #[derive(Deserialize)]
@@ -90,6 +95,9 @@ pub struct Material {
     /// File name and contents of the base colour texture.
     pub texture: Option<(String, Vec<u8>)>,
     pub alpha_blend: bool,
+    /// The Unity shader and the material's numbers, kept as glTF `extras` for the client's toon shading.
+    pub shader: String,
+    pub props: serde_json::Map<String, serde_json::Value>,
 }
 
 pub struct Mesh {
@@ -345,8 +353,9 @@ fn clip(dir: &Path, c: ClipInfo, nodes: usize) -> Result<Clip, String> {
     })
 }
 
-/// Reads `<dir>/character.json` and every file it names; `textures` also loads the images.
-pub fn load(dir: &Path, textures: bool) -> Result<Character, String> {
+/// Reads `<dir>/character.json` and every file it names; `textures` also loads the images and `clips`
+/// the animation data (a skin only needs the shared skeleton).
+pub fn load(dir: &Path, textures: bool, clips: bool) -> Result<Character, String> {
     let json = read(dir, "character.json")?;
     let bake: BakeFile =
         serde_json::from_slice(&json).map_err(|e| format!("character.json: {e}"))?;
@@ -386,6 +395,8 @@ pub fn load(dir: &Path, textures: bool) -> Result<Character, String> {
             base_color: m.base_color,
             texture,
             alpha_blend: m.alpha_blend,
+            shader: m.shader,
+            props: m.props,
         });
     }
     let meshes = bake
@@ -403,15 +414,15 @@ pub fn load(dir: &Path, textures: bool) -> Result<Character, String> {
         return Err("character.json: no meshes, or two meshes on one node".into());
     }
     let mut names = HashSet::new();
-    let mut clips = Vec::new();
-    for c in bake.clips {
+    let mut loaded = Vec::new();
+    for c in bake.clips.into_iter().filter(|_| clips) {
         if c.name.is_empty() || !names.insert(c.name.clone()) {
             return Err(format!(
                 "character.json: clip name {:?} is not unique",
                 c.name
             ));
         }
-        clips.push(clip(dir, c, nodes.len())?);
+        loaded.push(clip(dir, c, nodes.len())?);
     }
     Ok(Character {
         name: bake.character,
@@ -421,6 +432,6 @@ pub fn load(dir: &Path, textures: bool) -> Result<Character, String> {
         nodes,
         materials,
         meshes,
-        clips,
+        clips: loaded,
     })
 }

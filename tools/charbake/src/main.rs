@@ -1,12 +1,14 @@
 //! `charbake <BakeOutput dir> --out <file.glb>`: turns the Unity character bake
-//! (`docs/port/character.md`) into a skinned, animated glTF binary.
+//! (`docs/port/character.md`) into a skinned, animated glTF binary; `charbake skin` does the same for a
+//! player skin read from the build (`docs/port/skins.md`).
 #![forbid(unsafe_code)]
 
 mod bake;
 mod glb;
+mod skin;
 
 use bake::Character;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 const USAGE: &str = "usage: charbake <BakeOutput dir> --out <file.glb> [options]
@@ -14,7 +16,14 @@ const USAGE: &str = "usage: charbake <BakeOutput dir> --out <file.glb> [options]
   --fps <n>        resample the clips (default: as baked)
   --no-textures    leave the textures out
   --report         print joint, clip and frame counts
-  --validate       load the result back and check it before writing";
+  --validate       load the result back and check it before writing
+
+       charbake skin <skin id> --out <file.glb> [--skins <dir>] [--shared <BakeOutput dir>]
+       charbake skin --all [--out <dir>] [--skins <dir>] [--shared <BakeOutput dir>]
+  a skin, bound to the joints of the shared skeleton, from `tools/scripts/extract_skins.py`
+  --skins <dir>    the extracted skins (default ignored/re/skins)
+  --shared <dir>   the Unity bake of the default character (default ignored/unity-bake-output)
+  --out <dir>      with --all: where the GLBs go (default ignored/assets/player/skins)";
 
 #[derive(Default)]
 struct Options {
@@ -115,7 +124,7 @@ fn report(c: &Character) -> String {
 }
 
 fn run(o: Options) -> Result<(), String> {
-    let mut c = bake::load(&o.input, !o.no_textures)?;
+    let mut c = bake::load(&o.input, !o.no_textures, true)?;
     if let Some(pattern) = &o.clips {
         c.clips.retain(|k| matches(pattern, &k.name));
         if c.clips.is_empty() {
@@ -128,19 +137,90 @@ fn run(o: Options) -> Result<(), String> {
     if o.report {
         print!("{}", report(&c));
     }
-    let glb = glb::build(&c)?;
+    let glb = glb::build(&c, false)?;
     if o.validate {
         println!("{}", glb::check(&glb, c.clips.len())?);
     }
-    // Through a temporary file, so a failed write never leaves half a GLB for the client.
-    let part = o.out.with_extension("glb.part");
-    o.out
-        .parent()
-        .map_or(Ok(()), std::fs::create_dir_all)
-        .and_then(|()| std::fs::write(&part, &glb))
-        .and_then(|()| std::fs::rename(&part, &o.out))
-        .map_err(|e| format!("{}: {e}", o.out.display()))?;
+    write(&o.out, &glb)?;
     println!("wrote {} ({} bytes)", o.out.display(), glb.len());
+    Ok(())
+}
+
+/// Through a temporary file, so a failed write never leaves half a GLB for the client.
+fn write(out: &Path, glb: &[u8]) -> Result<(), String> {
+    let part = out.with_extension("glb.part");
+    out.parent()
+        .map_or(Ok(()), std::fs::create_dir_all)
+        .and_then(|()| std::fs::write(&part, glb))
+        .and_then(|()| std::fs::rename(&part, out))
+        .map_err(|e| format!("{}: {e}", out.display()))
+}
+
+#[derive(Default)]
+struct SkinOptions {
+    id: Option<String>,
+    all: bool,
+    out: Option<PathBuf>,
+    skins: Option<PathBuf>,
+    shared: Option<PathBuf>,
+}
+
+fn skin_options(mut args: impl Iterator<Item = String>) -> Result<SkinOptions, String> {
+    let mut o = SkinOptions::default();
+    while let Some(a) = args.next() {
+        let mut value = || args.next().ok_or_else(|| format!("{a} needs a value"));
+        match a.as_str() {
+            "--all" => o.all = true,
+            "--out" => o.out = Some(value()?.into()),
+            "--skins" => o.skins = Some(value()?.into()),
+            "--shared" => o.shared = Some(value()?.into()),
+            _ if !a.starts_with('-') && o.id.is_none() => o.id = Some(a),
+            _ => return Err(format!("unknown argument {a}\n{USAGE}")),
+        }
+    }
+    if o.all == o.id.is_some() || (!o.all && o.out.is_none()) {
+        return Err(format!("give a skin id and --out, or --all\n{USAGE}"));
+    }
+    Ok(o)
+}
+
+fn run_skin(o: SkinOptions) -> Result<(), String> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let skins = o.skins.unwrap_or_else(|| root.join("ignored/re/skins"));
+    let shared = o
+        .shared
+        .unwrap_or_else(|| root.join("ignored/unity-bake-output"));
+    let ids = match o.id {
+        Some(id) => vec![id],
+        None => {
+            let mut ids: Vec<String> = std::fs::read_dir(&skins)
+                .map_err(|e| format!("{}: {e}", skins.display()))?
+                .filter_map(Result::ok)
+                .filter(|d| d.path().join("character.json").is_file())
+                .filter_map(|d| d.file_name().into_string().ok())
+                .collect();
+            ids.sort();
+            ids
+        }
+    };
+    if ids.is_empty() {
+        return Err(format!("no skin in {}", skins.display()));
+    }
+    let out_dir = o
+        .out
+        .clone()
+        .unwrap_or_else(|| root.join("ignored/assets/player/skins"));
+    for id in &ids {
+        let (glb, line) =
+            skin::build(&skins.join(id), &shared).map_err(|e| format!("skin {id}: {e}"))?;
+        let out = if o.all {
+            out_dir.join(format!("{id}.glb"))
+        } else {
+            out_dir.clone()
+        };
+        write(&out, &glb)?;
+        println!("{id}: {line}");
+    }
     Ok(())
 }
 
@@ -150,7 +230,12 @@ fn main() -> ExitCode {
         println!("{USAGE}");
         return ExitCode::SUCCESS;
     }
-    match options(args.into_iter()).and_then(run) {
+    let result = if args.first().map(String::as_str) == Some("skin") {
+        skin_options(args.into_iter().skip(1)).and_then(run_skin)
+    } else {
+        options(args.into_iter()).and_then(run)
+    };
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("charbake: {e}");
