@@ -20,6 +20,7 @@ use std::path::{Path, PathBuf};
 
 use crate::input::{Keymap, Look};
 use crate::sim::Joining;
+use crate::skins::Skins;
 
 /// Asset root and data folder: URLs next to `index.html` on the web.
 #[cfg(target_arch = "wasm32")]
@@ -95,6 +96,8 @@ pub struct CharacterSource {
 }
 
 const CHARACTER: &str = "player/character";
+/// Skin files are `player/skin/<id>` in the manifest.
+const SKIN: &str = "player/skin/";
 
 #[derive(Default, TypePath)]
 struct TextLoader;
@@ -131,6 +134,8 @@ pub struct MatchSetup {
     /// Online: the server's `ws://` address; offline when `None`.
     pub connect: Option<String>,
     pub name: String,
+    /// `--skin`: what the player typed; `None` wears the default skin.
+    pub skin: Option<String>,
     /// Offline: simulated network on the in-process pipe.
     pub netsim: Option<NetSim>,
     /// `--capsules`: no character model.
@@ -253,6 +258,12 @@ struct Loading {
 
 struct Art {
     data: DataPack,
+    /// The skin the player wears (an id of `skins.ron`).
+    skin: String,
+    /// Skin files to have before the match starts: the player's own and the default's, which every
+    /// fallback leads to. Other players' skins load once the roster names them (`skins.rs`).
+    skins: Vec<(String, Handle<Gltf>)>,
+    skin_paths: HashMap<String, String>,
     ground: Option<Handle<Image>>,
     models: Vec<(&'static str, Handle<Gltf>)>,
     sounds: Vec<(&'static str, Handle<AudioSource>)>,
@@ -389,6 +400,40 @@ fn texts_then_art(
         .iter()
         .filter_map(|&(n, _)| Some((n, server.load::<AudioSource>(path(n)?))))
         .collect();
+    // `--skin` and `&skin=` take an id, its last words or its name; a skin that does not exist is a mistake
+    // to tell the player about, not to paper over.
+    let skin = match setup.skin.as_deref() {
+        None => data.skins.default.clone(),
+        Some(key) => match data.skins.find(key) {
+            Some(s) => s.id.clone(),
+            None => {
+                let ids: Vec<_> = data
+                    .skins
+                    .skins
+                    .iter()
+                    .map(|s| s.id.trim_start_matches("lol.1v1.playerskins.pack."))
+                    .collect();
+                commands.remove_resource::<Loading>();
+                return fail(
+                    &format!("no skin {key:?}; try one of: {}", ids.join(", ")),
+                    &mut text,
+                    &mut exit,
+                );
+            }
+        },
+    };
+    let skin_paths: HashMap<String, String> = data
+        .skins
+        .skins
+        .iter()
+        .filter_map(|s| Some((s.id.clone(), names.get(&format!("{SKIN}{}", s.id))?.clone())))
+        .collect();
+    let mut skins = Vec::new();
+    for id in [skin.as_str(), data.skins.default.as_str()] {
+        if let (Some(p), false) = (skin_paths.get(id), skins.iter().any(|(i, _)| i == id)) {
+            skins.push((id.to_owned(), server.load::<Gltf>(p.clone())));
+        }
+    }
     // Optional: until the Unity bake exists (and in CI packages) players are capsules.
     let character = names
         .get(CHARACTER)
@@ -399,6 +444,9 @@ fn texts_then_art(
         });
     loading.art = Some(Art {
         data,
+        skin,
+        skins,
+        skin_paths,
         ground,
         models,
         sounds,
@@ -620,6 +668,7 @@ fn finish(
                 (CHARACTER, c.bytes.id().untyped()),
             ]
         }))
+        .chain(art.skins.iter().map(|(_, h)| ("a skin", h.id().untyped())))
         .collect();
     let state = |id: UntypedAssetId| server.recursive_dependency_load_state(id);
     if handles.iter().any(|&(_, id)| {
@@ -636,6 +685,11 @@ fn finish(
         }
     }
     let mut lib = models.library(art);
+    let mut skins = Skins::new(art.data.skins.clone(), art.skin_paths.clone());
+    for (id, handle) in &art.skins {
+        skins.adopt(id, handle.clone());
+    }
+    commands.insert_resource(skins);
     lib.sounds
         .retain(|_, h| server.load_state(h.id()).is_loaded());
     lib.character = art.character.clone().filter(|c| {
@@ -655,7 +709,14 @@ fn finish(
     fixed.set_timestep_seconds(f64::from(data.player.time.fixed_delta_time));
     let joining = if let Some(url) = &setup.connect {
         info!("joining {url} as {:?}", setup.name);
-        Joining::online(crate::net::connect(url), &data, &setup.name, url, steps)
+        Joining::online(
+            crate::net::connect(url),
+            &data,
+            &setup.name,
+            &art.skin,
+            url,
+            steps,
+        )
     } else {
         let mode = setup
             .mode
@@ -666,7 +727,7 @@ fn finish(
         if let Some(s) = script {
             s.configure(&mut data);
         }
-        match Joining::offline(&data, &mode, seed, steps, setup.netsim) {
+        match Joining::offline(&data, &mode, seed, steps, setup.netsim, &art.skin) {
             Ok(j) => {
                 info!("match: mode {mode}, seed {seed}");
                 j

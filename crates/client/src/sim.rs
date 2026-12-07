@@ -83,13 +83,15 @@ impl Joining {
         seed: u64,
         script: Option<Vec<Step>>,
         netsim: Option<NetSim>,
+        skin: &str,
     ) -> Result<Self, String> {
         let room = Room::new(data, mode, seed, 1).map_err(|e| e.to_string())?;
         let mut local = Host::new(room);
         let (server_end, client_end) = pair(netsim, seed);
         local.add(Box::new(server_end));
         let min_lead = i32::from(netsim.is_some());
-        let session = Session::connect(Box::new(client_end), data.clone(), "Player", min_lead);
+        let session =
+            Session::connect(Box::new(client_end), data.clone(), "Player", skin, min_lead);
         Ok(Self {
             session,
             local: Some(local),
@@ -103,11 +105,12 @@ impl Joining {
         transport: Box<dyn Transport>,
         data: &DataPack,
         name: &str,
+        skin: &str,
         url: &str,
         script: Option<Vec<Step>>,
     ) -> Self {
         Self {
-            session: Session::connect(transport, data.clone(), name, 1),
+            session: Session::connect(transport, data.clone(), name, skin, 1),
             local: None,
             script,
             server: Some(url.to_owned()),
@@ -570,7 +573,9 @@ pub(crate) mod tests {
 
     /// An offline Practice match, joined.
     pub(crate) fn offline(seed: u64, script: Option<Vec<Step>>) -> Sim {
-        let mut j = Joining::offline(&data(), "Practice", seed, script, None).unwrap();
+        let data = data();
+        let skin = data.skins.default.clone();
+        let mut j = Joining::offline(&data, "Practice", seed, script, None, &skin).unwrap();
         assert!(j.poll(), "offline join takes one exchange");
         j.into_sim()
     }
@@ -665,8 +670,15 @@ pub(crate) mod tests {
             while let Some(t) = script.next_tick(&mut w, p) {
                 w.step(&[t.input]);
             }
-            let mut j =
-                Joining::offline(&data, &sc.mode, sc.seed, Some(sc.steps.clone()), None).unwrap();
+            let mut j = Joining::offline(
+                &data,
+                &sc.mode,
+                sc.seed,
+                Some(sc.steps.clone()),
+                None,
+                &data.skins.default,
+            )
+            .unwrap();
             assert!(j.poll());
             let mut s = j.into_sim();
             while s.played() < ticks {

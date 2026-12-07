@@ -20,6 +20,7 @@ mod net;
 mod pieces;
 mod scene;
 mod sim;
+mod skins;
 
 use bevy::asset::io::AssetSourceBuilder;
 use bevy::asset::{AssetMetaCheck, AssetPlugin};
@@ -108,10 +109,20 @@ fn app(cli: cli::Cli, script: Option<Scenario>) -> App {
             script,
             connect: cli.connect,
             name: cli.name.unwrap_or_else(|| "Player".into()),
+            skin: cli.skin,
             netsim: cli.netsim,
             capsules: cli.capsules,
         })
         .insert_resource(scene::Lockstep(lockstep))
+        .insert_resource(scene::HeldCamera(cli.camera.map(|(p, yaw, pitch)| {
+            Transform::from_translation(p.into()).with_rotation(
+                input::Look {
+                    yaw: yaw.to_radians(),
+                    pitch: pitch.to_radians(),
+                }
+                .rotation(),
+            )
+        })))
         .insert_resource(capture::Capture::new(cli.screenshots, cli.exit_at))
         .insert_resource(debug::Recorder::new(cli.record))
         .add_plugins((
@@ -125,6 +136,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>) -> App {
             matchhud::MatchHudPlugin,
             capture::CapturePlugin,
             character::CharacterPlugin,
+            skins::SkinsPlugin,
             net::NetPlugin,
             debug::DebugPlugin,
         ))

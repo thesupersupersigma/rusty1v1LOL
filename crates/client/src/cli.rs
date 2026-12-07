@@ -7,7 +7,7 @@ pub const USAGE: &str =
                 [--script <scenario.ron>] [--screenshot <file.png> --screenshot-at <tick>]...
                 [--exit-at <tick>] [--connect ws://<host>:<port> [--name <name>]]
                 [--netsim latency=80ms,jitter=20ms,loss=2%] [--record <file.jsonl>]
-                [--capsules]
+                [--skin <id>] [--camera <x,y,z,yaw,pitch>] [--capsules]
 
   --mode            mode from modes.ron (default: Practice, or the script's)
   --seed            sim seed (default: 0, or the script's)
@@ -19,9 +19,13 @@ pub const USAGE: &str =
   --exit-at         quit after this tick (once screenshots are saved)
   --connect         play online on a rusty1v1-server (web build: ?connect=ws://... in the URL)
   --name            your name online (default Player; web: &name=...)
+  --skin            the skin you wear: an id of skins.ron, its last words (quick.cyber) or its
+                    name (\"Cyber Quick\"); default: the original's, Quick (web: &skin=...)
   --netsim          offline only: delay and drop messages between the game and its in-process
                     server, to try the online prediction locally
   --record          write a session recording for tools/session-report (web build: F4)
+  --camera          hold the camera at x,y,z (world metres) looking along yaw,pitch (degrees, the
+                    game's convention: yaw 0 faces -Z and grows to the left) (screenshots)
   --capsules        draw players as capsules instead of the character (debugging)
 With --screenshot or --exit-at the sim runs in lockstep, one tick per frame (offline only: online
 the server keeps time, and their ticks count the commands sent since joining).";
@@ -38,8 +42,12 @@ pub struct Cli {
     pub exit_at: Option<u64>,
     pub connect: Option<String>,
     pub name: Option<String>,
+    /// What the player typed after `--skin`; `skins.ron` turns it into an id (boot).
+    pub skin: Option<String>,
     pub netsim: Option<NetSim>,
     pub record: Option<PathBuf>,
+    /// Position, yaw and pitch (degrees) of a camera held in place, for screenshots.
+    pub camera: Option<([f32; 3], f32, f32)>,
     pub capsules: bool,
     pub help: bool,
 }
@@ -81,8 +89,10 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, String> {
                 | "--exit-at"
                 | "--connect"
                 | "--name"
+                | "--skin"
                 | "--netsim"
                 | "--record"
+                | "--camera"
         ) {
             return Err(format!("unknown argument {flag:?}"));
         }
@@ -112,8 +122,14 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, String> {
                 cli.connect = Some(value)
             }
             "--name" => cli.name = Some(value),
+            "--skin" => cli.skin = Some(value),
             "--netsim" => cli.netsim = Some(NetSim::parse(&value)?),
             "--record" => cli.record = Some(value.into()),
+            "--camera" => {
+                cli.camera = Some(camera(&value).ok_or_else(|| {
+                    format!("--camera {value:?}: expected x,y,z,yaw,pitch, e.g. 42,1.2,-50,90,-5")
+                })?)
+            }
             _ => cli.exit_at = Some(number()?),
         }
     }
@@ -140,6 +156,19 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, String> {
         return Err("ticks start at 1".into());
     }
     Ok(cli)
+}
+
+fn camera(s: &str) -> Option<([f32; 3], f32, f32)> {
+    let v: Vec<f32> = s
+        .split(',')
+        .map(|n| n.trim().parse().ok())
+        .collect::<Option<_>>()?;
+    let [x, y, z, yaw, pitch] = v[..] else {
+        return None;
+    };
+    v.iter()
+        .all(|n| n.is_finite())
+        .then_some(([x, y, z], yaw, pitch))
 }
 
 fn size(s: &str) -> Option<(u32, u32)> {
@@ -171,12 +200,17 @@ mod tests {
             vec![("a.png".into(), 5), ("b.png".into(), 9)]
         );
         assert!(c.lockstep());
-        let c = p("--connect ws://100.101.174.125:9800 --name Super").unwrap();
+        let c = p("--connect ws://100.101.174.125:9800 --name Super --skin quick.cyber").unwrap();
         assert_eq!(c.connect.as_deref(), Some("ws://100.101.174.125:9800"));
         assert_eq!(c.name.as_deref(), Some("Super"));
+        assert_eq!(c.skin.as_deref(), Some("quick.cyber"));
         assert_eq!(
             p("--record s.jsonl").unwrap().record,
             Some(PathBuf::from("s.jsonl"))
+        );
+        assert_eq!(
+            p("--camera 42,1.2,-50,90,-5").unwrap().camera,
+            Some(([42.0, 1.2, -50.0], 90.0, -5.0))
         );
         assert!(p("--netsim latency=80ms,jitter=20ms,loss=2%")
             .unwrap()
@@ -190,6 +224,9 @@ mod tests {
             "--nope",
             "--seed",
             "--seed x",
+            "--skin",
+            "--camera 1,2,3",
+            "--camera 1,2,3,x,5",
             "--windowed 800",
             "--windowed 0x600",
             "--screenshot a.png",
@@ -205,7 +242,7 @@ mod tests {
     }
 }
 
-/// Web build: `?connect=ws://host:port&name=Super` in the page's URL.
+/// Web build: `?connect=ws://host:port&name=Super&skin=quick.cyber` in the page's URL.
 #[cfg(target_arch = "wasm32")]
 pub fn from_page(mut cli: Cli) -> Cli {
     let search = web_sys::window()
@@ -222,6 +259,7 @@ pub fn from_page(mut cli: Cli) -> Cli {
         match k {
             "connect" => cli.connect = Some(v),
             "name" => cli.name = Some(v),
+            "skin" => cli.skin = Some(v),
             _ => {}
         }
     }

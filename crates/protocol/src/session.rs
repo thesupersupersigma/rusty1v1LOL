@@ -86,16 +86,18 @@ pub struct Session {
 }
 
 impl Session {
-    /// Says hello over `transport`. `data` must be the server's data pack.
+    /// Says hello over `transport`, wearing `skin`. `data` must be the server's data pack.
     pub fn connect(
         mut transport: Box<dyn Transport>,
         data: DataPack,
         name: &str,
+        skin: &str,
         min_lead: i32,
     ) -> Self {
         let hello = encode(&ClientMsg::Hello {
             version: PROTOCOL_VERSION,
             name: name.to_owned(),
+            skin: skin.to_owned(),
         });
         let counters = Counters {
             bytes_out: hello.len() as u64,
