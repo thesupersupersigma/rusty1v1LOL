@@ -20,6 +20,49 @@ pub struct AnimatorFile {
     pub layers: Vec<AnimatorLayer>,
     /// Every clip the controller uses, as baked (`tools/scripts/extract_clip_speeds.py`).
     pub clips: Vec<ClipInfo>,
+    /// `PlayerIK`'s serialized numbers (`PolyPlayer.prefab`).
+    pub ik: PlayerIk,
+    /// How each weapon model sits in the hand and what the IK aims with, one per prefab
+    /// (`tools/scripts/extract_weapon_grips.py`).
+    pub grips: Vec<WeaponGrip>,
+}
+
+/// `PlayerIK` (`DEC/PlayerIK.cs`) as set on `PolyPlayer.prefab`; every field has the C# name.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct PlayerIk {
+    /// `_aimPositionLerpSpeed`: how fast another player's aim point follows the received one (1/s).
+    pub aim_position_lerp_speed: f32,
+    /// `_maxAimAngle`: the arm only follows an aim point within this angle of the head's forward (degrees).
+    pub max_aim_angle: f32,
+    /// `_smoothArmIKRotation`: rate of the upper arm and hand turning towards the aim (1/s).
+    pub smooth_arm_ik_rotation: f32,
+    /// `_smoothArmAlignWeight`: rate of the alignment weight rising while aiming (1/s).
+    pub smooth_arm_align_weight: f32,
+    /// `_rotateWeaponByAnimationSpeed`: rate of the weapon model turning to the state's rotation (1/s).
+    pub rotate_weapon_by_animation_speed: f32,
+}
+
+/// A weapon prefab's `WeaponModel` references (`_aimReference`, `_handIKTarget`) and where the model sits
+/// in the hand. Transforms are relative to the prefab's root, in Bevy space (`coords`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WeaponGrip {
+    /// Prefab file name under `Assets/GameObject/` (`ARPoly`, `Pickaxe_0`).
+    pub prefab: String,
+    /// `_aimReference`: its forward is where the barrel points.
+    pub aim_reference: Pose,
+    /// `_handIKTarget`: where the support hand goes.
+    pub hand_ik_target: Pose,
+    /// The root's transform under the hand (`DefaultHandler`): the origin for a gun
+    /// (`WeaponModel.AddToPlayerLoadout`), the `_handIKTarget`'s own for a melee weapon
+    /// (`MeleeWeaponModel.AddToPlayerLoadout`).
+    pub in_hand: Pose,
+}
+
+/// Position and rotation (x, y, z, w).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Pose {
+    pub position: [f32; 3],
+    pub rotation: [f32; 4],
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -262,6 +305,40 @@ impl AnimatorFile {
             ensure(c.length > 0.0 && c.ground_speed >= 0.0, || {
                 format!("animator clip {:?}: length or speed", c.name)
             })?;
+        }
+        let ik = &self.ik;
+        for (what, v) in [
+            ("aim_position_lerp_speed", ik.aim_position_lerp_speed),
+            ("max_aim_angle", ik.max_aim_angle),
+            ("smooth_arm_ik_rotation", ik.smooth_arm_ik_rotation),
+            ("smooth_arm_align_weight", ik.smooth_arm_align_weight),
+            (
+                "rotate_weapon_by_animation_speed",
+                ik.rotate_weapon_by_animation_speed,
+            ),
+        ] {
+            ensure_finite(v, || format!("animator ik.{what}"))?;
+            ensure(v > 0.0, || format!("animator ik.{what} is not positive"))?;
+        }
+        let mut prefabs = HashSet::new();
+        for g in &self.grips {
+            ensure(prefabs.insert(&g.prefab), || {
+                format!("animator grip {:?}: duplicate prefab", g.prefab)
+            })?;
+            for p in [&g.aim_reference, &g.hand_ik_target, &g.in_hand] {
+                let q = p.rotation.map(f64::from);
+                let norm = q.iter().map(|v| v * v).sum::<f64>().sqrt();
+                ensure(
+                    p.position.iter().chain(&p.rotation).all(|v| v.is_finite())
+                        && (norm - 1.0).abs() < 1e-3,
+                    || {
+                        format!(
+                            "animator grip {:?}: a pose is not finite or not a rotation",
+                            g.prefab
+                        )
+                    },
+                )?;
+            }
         }
         ensure(self.layers[0].blending == LayerBlending::Override, || {
             "animator: layer 0 must be Override".into()

@@ -14,6 +14,7 @@
 use crate::util::ron;
 use crate::{Output, Res};
 use rusty1v1_data::animator::*;
+use rusty1v1_data::coords;
 use rusty1v1_data::files;
 use serde::Deserialize;
 use std::path::Path;
@@ -170,6 +171,7 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
         });
     }
 
+    let grips = weapon_grips(re)?;
     let speeds_path = re.join("character/clip_speeds.json");
     let text = std::fs::read_to_string(&speeds_path)
         .map_err(|e| format!("{}: {e}", speeds_path.display()))?;
@@ -191,12 +193,92 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
         parameters,
         layers,
         clips,
+        ik: grips.ik,
+        grips: grips.grips,
     };
     file.validate()?;
     Ok(vec![Output {
         rel: files::ANIMATOR,
         text: ron(&file)?,
     }])
+}
+
+#[derive(Deserialize)]
+struct GripsDump {
+    player_ik: IkDump,
+    models: Vec<GripDump>,
+}
+
+#[derive(Deserialize)]
+struct IkDump {
+    #[serde(rename = "_aimPositionLerpSpeed")]
+    aim_position_lerp_speed: f32,
+    #[serde(rename = "_maxAimAngle")]
+    max_aim_angle: f32,
+    #[serde(rename = "_smoothArmIKRotation")]
+    smooth_arm_ik_rotation: f32,
+    #[serde(rename = "_smoothArmAlignWeight")]
+    smooth_arm_align_weight: f32,
+    #[serde(rename = "_rotateWeaponByAnimationSpeed")]
+    rotate_weapon_by_animation_speed: f32,
+}
+
+#[derive(Deserialize)]
+struct GripDump {
+    prefab: String,
+    aim_reference: PoseDump,
+    hand_ik_target: PoseDump,
+    in_hand: PoseDump,
+}
+
+#[derive(Deserialize)]
+struct PoseDump {
+    position: [f32; 3],
+    rotation: [f32; 4],
+}
+
+struct Grips {
+    ik: PlayerIk,
+    grips: Vec<WeaponGrip>,
+}
+
+/// `PlayerIK`'s numbers and the weapon grips (`tools/scripts/extract_weapon_grips.py`), the poses
+/// converted from Unity to Bevy space and rounded to 0.1 mm.
+fn weapon_grips(re: &Path) -> Res<Grips> {
+    let path = re.join("character/weapon_grips.json");
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let d: GripsDump =
+        serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    let pose = |p: PoseDump| {
+        let round = |v: f32| (v * 1e4).round() / 1e4 + 0.0;
+        let q = coords::rot(glam::Quat::from_array(p.rotation)).normalize();
+        Pose {
+            position: coords::pos(glam::Vec3::from_array(p.position))
+                .to_array()
+                .map(round),
+            rotation: q.to_array().map(|v| (v * 1e6).round() / 1e6 + 0.0),
+        }
+    };
+    let ik = d.player_ik;
+    Ok(Grips {
+        ik: PlayerIk {
+            aim_position_lerp_speed: ik.aim_position_lerp_speed,
+            max_aim_angle: ik.max_aim_angle,
+            smooth_arm_ik_rotation: ik.smooth_arm_ik_rotation,
+            smooth_arm_align_weight: ik.smooth_arm_align_weight,
+            rotate_weapon_by_animation_speed: ik.rotate_weapon_by_animation_speed,
+        },
+        grips: d
+            .models
+            .into_iter()
+            .map(|m| WeaponGrip {
+                prefab: m.prefab,
+                aim_reference: pose(m.aim_reference),
+                hand_ik_target: pose(m.hand_ik_target),
+                in_hand: pose(m.in_hand),
+            })
+            .collect(),
+    })
 }
 
 /// Number of bits in a `HumanPoseMask`.

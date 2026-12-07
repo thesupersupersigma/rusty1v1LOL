@@ -249,6 +249,19 @@ pub struct WeaponAnimation {
     pub idle_trigger: String,
     pub aiming_trigger: String,
     pub reload_trigger: String,
+    /// `AlignRightHandToAim`: `PlayerIK` turns the right hand until the weapon points at the aim.
+    pub align_right_hand_to_aim: bool,
+    /// `AlignRightUpperArmToAim`: the same for the right upper arm.
+    pub align_right_upper_arm_to_aim: bool,
+    /// `UseIKOnAiming`: the support (left) hand is put on the weapon's `_handIKTarget` while aiming.
+    pub use_ik_on_aiming: bool,
+    /// `DisableIKOnShot`: no support-hand IK for this weapon.
+    pub disable_ik_on_shot: bool,
+    /// `IdleRotation`, `AimingRotation`, `ReloadRotation`: Euler degrees the weapon model turns to in
+    /// that state; zero = the model's own rotation (`PlayerIK.UpdateWeaponAnimationRotation`).
+    pub idle_rotation: [f32; 3],
+    pub aiming_rotation: [f32; 3],
+    pub reload_rotation: [f32; 3],
 }
 
 /// C# `JustPlay.Projectiles.ProjectileData`.

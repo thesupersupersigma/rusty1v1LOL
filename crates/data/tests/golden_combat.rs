@@ -164,6 +164,40 @@ fn weapon_animation() {
     );
 }
 
+/// `PlayerIK` (docs/port/character.md "Aim IK"): the guns of the classic kit turn the right upper arm
+/// and hand to the aim and put the left hand on their grip; the pickaxe does neither. None of them
+/// sets a state rotation, so the models keep the rotation of their prefab.
+#[test]
+fn weapon_ik_flags() {
+    let f: WeaponsFile = load("weapons.ron");
+    for id in [
+        "lol.1v1.weapons.shotgun.default",
+        "lol.1v1.weapons.ar.default",
+        "lol.1v1.weapons.sniper.default",
+        "lol.1v1.weapons.9mmpistol",
+        "lol.1v1.weapons.scar",
+    ] {
+        let w = &f.by_id(id).unwrap().animation;
+        assert!(
+            w.align_right_hand_to_aim
+                && w.align_right_upper_arm_to_aim
+                && w.use_ik_on_aiming
+                && !w.disable_ik_on_shot,
+            "{id}"
+        );
+        assert_eq!(
+            [w.idle_rotation, w.aiming_rotation, w.reload_rotation],
+            [[0.0; 3]; 3],
+            "{id}"
+        );
+    }
+    let pickaxe = &f
+        .by_id("lol.1v1.weapons.melee.defaultpickaxe")
+        .unwrap()
+        .animation;
+    assert!(!pickaxe.align_right_hand_to_aim && !pickaxe.align_right_upper_arm_to_aim);
+}
+
 #[test]
 fn validate_rejects_mistakes() {
     let w: WeaponsFile = load("weapons.ron");
