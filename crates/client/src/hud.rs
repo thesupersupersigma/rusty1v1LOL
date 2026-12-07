@@ -469,8 +469,11 @@ fn content(
                     "Disconnected from {}: {why}",
                     sim.server.as_deref().unwrap_or("the game")
                 )
-            } else if !a.alive {
+            } else if !a.alive && sim.world().cfg.mode.respawn_on_death {
                 "You died. Respawning...".into()
+            } else if !a.alive {
+                // No respawn (1v1): the match HUD says how it ended.
+                return None;
             } else if !grab.captured && !sim.scripted() {
                 "Click to capture the mouse".into()
             } else {
