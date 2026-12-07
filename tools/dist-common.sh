@@ -63,8 +63,8 @@ copy_data() {
 
 # Puts assets/ and data/ into the dist folder $1. For local builds only: releases never carry assets.
 # From the asset folder only what the client can use is copied (meshes, textures, sounds named in
-# manifest.ron, and the character GLB when the Unity bake has made one); other skinned meshes and
-# the Unity YAML stay out.
+# manifest.ron, the character GLB when the Unity bake has made one and the skin GLBs); other skinned
+# meshes and the Unity YAML stay out.
 copy_payload() {
   local dest=$1 assets=$ROOT/ignored/assets path name kind count=0
   [ -f "$assets/manifest.ron" ] || die "no $assets/manifest.ron (see docs/port/assets.md)"
@@ -73,8 +73,12 @@ copy_payload() {
   cp "$assets/manifest.ron" "$dest/assets/"
   while IFS=' ' read -r kind name path; do
     if [ ! -f "$assets/$path" ]; then
-      # The character is optional: without it the game draws capsules.
-      [ "$name" = player/character ] && { echo "no $path: players will be capsules"; continue; }
+      # The character and the skins are optional: without them the game draws capsules, or falls back to
+      # the default skin (docs/port/skins.md).
+      case "$name" in
+        player/character) echo "no $path: players will be capsules"; continue ;;
+        player/skin/*) echo "no $path: that skin falls back to the default one"; continue ;;
+      esac
       die "manifest.ron names a missing file: $path"
     fi
     mkdir -p "$dest/assets/$(dirname "$path")"
@@ -83,7 +87,7 @@ copy_payload() {
   done < <(awk '/^ *name: "/ { n = $0; sub(/^ *name: "/, "", n); sub(/",?$/, "", n) }
                 /^ *path: "/ { p = $0; sub(/^ *path: "/, "", p); sub(/",?$/, "", p) }
                 /^ *kind: (Mesh|Texture|Audio),?$/ { print "asset", n, p }
-                /^ *kind: SkinnedMesh,?$/ && n == "player/character" { print "character", n, p }' "$assets/manifest.ron")
+                /^ *kind: SkinnedMesh,?$/ && (n == "player/character" || n ~ /^player\/skin\//) { print "skinned", n, p }' "$assets/manifest.ron")
   [ "$count" -gt 0 ] || die "no assets found in manifest.ron"
   copy_data "$dest"
   echo "copied $count asset files and the data pack into ${dest#"$ROOT"/}"
