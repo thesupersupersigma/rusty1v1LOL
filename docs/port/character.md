@@ -79,7 +79,8 @@ transitions, 47 parameters, 104 clips.
   `HeadTrack` and `CustomAction`.
 * **On top of the clips,** `DEC/PlayerIK.cs` `LateUpdate` turns the right upper arm and hand toward
   the aim point, pulls the left hand to the weapon's grip with IK and adds a per-state weapon
-  rotation, steered by each weapon's `AnimationSettings` flags. Task 07's job, not the bake's.
+  rotation, steered by each weapon's `AnimationSettings` flags. Not the bake's job, and not ported
+  yet (§9 "Gaps").
 
 ### Parameters and what drives them
 
@@ -676,8 +677,8 @@ What the GLB holds:
   Y-180° loader fix**, `Quat::from_rotation_y(PI)` ([coordinates.md](coordinates.md)).
 
 `player/character` is an optional entry of `ignored/assets/manifest.ron`: until the GLB exists
-`assetcheck` only mentions it and the client keeps its capsule. Task 07 makes the client load it
-(the client's Bevy features will need `gltf_animation` for the clips).
+`assetcheck` only mentions it and the client keeps its capsule. Since Task 08 the client loads it
+(§9).
 
 ## 7. Doing the bake
 
@@ -805,3 +806,127 @@ Either way, keep `bake_log.txt` (and `unity_batch.log` or the Editor log).
   no Unity) gives a body identical in every vertex attribute to AssetRipper's
   `SM_Chr_Quick_01.glb`, node transforms identical to its `PolyPlayer.glb`, and a skinned rest pose
   where the Unity data puts it (1.79 m tall at 0.95 scale).
+
+## 9. The character in the client (Task 08)
+
+The bake ran on 2026-12-06 (Super's Windows PC) and `charbake` made `player/character.glb` (16.4 MB:
+2 meshes, 1 skin, 65 joints, 104 animations, 7,387 frames; `--validate` OK). Code:
+`crates/client/src/character.rs` (model, Bevy graph), `crates/client/src/animator.rs` (the animator,
+no Bevy). Drawing only: nothing here changes hitboxes, movement or aim.
+
+### Loading and placing
+
+* `player/character` from the manifest is loaded twice: as a glTF (scene, meshes, clips) and as raw
+  bytes (`GlbBytes`) for the additive clips below. Missing (CI packages), broken or `--capsules`:
+  the old capsules.
+* Every avatar (players, remote players, Practice's dummies, which are `PolyPlayer`s in the original
+  AimTrainer, `docs/map/modes.md` §8.2) gets an instance under the 180° Y turn every ripped GLB needs
+  (§6, [coordinates.md](coordinates.md)); the 0.95 scale is already on its top node. Materials: the
+  body texture, the face alpha-blended, made matte like the other models; each avatar gets its own
+  copies for the hit flash.
+* The held weapon sits in `defaultHandler` with an identity transform (`DEC/WeaponModel.cs:206`);
+  both GLBs are in the same mirrored space, so the weapon needs no turn of its own there.
+* Hidden when the camera is within 0.7 m of the head, and dead bodies are hidden, as before.
+  Name tags float 2.1 m above the feet (the character is 1.79 m).
+
+### The animator, from data
+
+`animator.ron` now holds the whole graph (`tools/scripts/extract_animator_graph.py` →
+`ignored/re/character/animator_graph.json` → `datagen`): per layer the states with their motion
+(clip or blend tree, children with thresholds/positions, time scale, cycle offset, mirror), speed and
+speed parameter, and the transitions (conditions, duration fixed or normalised, offset, exit time,
+"can transition to self"). Sub-state machines are flattened the way Unity walks them: a transition
+into a machine goes through its entry transitions, else its default state; a transition to Exit goes
+through the parent's "on exit of" transitions, else the parent's entry. A target is therefore a list
+of (conditions, state) candidates; the first that holds wins. `clips` lists every clip's length, loop
+flag and ground speed (`tools/scripts/extract_clip_speeds.py`, from the bake). `weapons.ron` gained
+each weapon's `AnimationSettings` (moveset id, shoot type, idle/aiming/reload/shoot triggers).
+
+Unity rules the runtime follows: Any State transitions are checked before the current state's, in
+order; a transition with neither conditions nor an exit time never fires (Unity ignores it: this
+matters for Shot's and PickaxeLayer's unconditional `Any State → Default`); triggers stay set until a
+transition uses them; a running transition is not interrupted (every transition has interruption
+source 0); a blend tree's length is its children's, averaged by weight; 1D trees blend linearly
+between thresholds, `FreeformCartesian2D` trees by gradient band interpolation (the only two types
+`PlayerAnimator` uses).
+
+Layers run: **Base Layer, UpperBody, Shot, PickaxeLayer**. Abilities (champion abilities) and
+FullBodyOverride (emotes, the revive pose) stay in their empty defaults: those features are not
+ported.
+
+### Parameters: what sets them
+
+Every frame, for every avatar, from the sim state the client has (the predicted own player; the
+other players' snapshots) and the sim's events (`animator::drive`, tested by
+`animator::tests::parameters_from_the_sim`):
+
+| Parameter | Original setter | Here |
+|---|---|---|
+| `InputVertical`, `InputHorizontal` | motor speed/direction, sprint forward 1.5, damp 0.1 s (`vThirdPersonAnimator.cs:86-93`) | the body-frame velocity × 1.5 / 6 m/s (sprint speed = 1.5), damp 0.1 s (exponential **(inferred)**) |
+| `InputMagnitude` | length, clamped 1.5 (`:90-92`) | same |
+| `IsStrafing` | always true (`Motor.cs:329-331`) | true |
+| `IsGrounded`, `IsCrouching` | `:72-73` | the sim's `grounded`, `crouched` (dummies count as grounded: the sim never grounds them) |
+| `GroundDistance` | sphere cast (`Motor.cs:791-805`) | 0 grounded, else 1: only `GroundDistance > -0.2` reads it |
+| `VerticalVelocity` | `:82-84` | the sim's vertical velocity (nothing reads it) |
+| `MovesetId` | weapon moveset while the aim pose is on, damp 0.1 s (`WeaponsController.cs:445-453`) | same; the aim pose is on while aiming and 1 s after the last shot or aim (`:34`, `:425-436`) |
+| `WeaponId` | `ShootAnimationType` on equip (`:1341`) | same |
+| `Idle*` | on equip (`:1340`), when the aim pose ends | same |
+| `Aiming*` | aim pressed (`:2104`), firing from the hip (`:1247-1253`) | when the aim pose starts |
+| `Reload*` | reload starts (`:2287-2288`) | the sim's `ReloadStarted` |
+| `Shoot`, `PickaxeHitTrigger` | every shot (`:1245-1246`) | the sim's `ShotFired`; the graph alternates the swings |
+| `Unarmed` | nothing held (`:1329`, `:1414`) | building (the sim holds no weapon then) |
+| Jump | `CrossFadeInFixedTime("Jump", 0.1)` below 1 m/s, else `("JumpMove", 0.2)` (`vThirdPersonController.cs:194-204`) | the sim's `Jumped` |
+| Death | the body goes away | hidden, as before; a respawn starts a fresh animator |
+
+Not driven (features not ported): `IsDiving`, `IsGliding`, `DivingStrength`, `IsCrawling`,
+`IsReviving`, `RunSpeedMultiplier` (On The Run ability; stays 1), `Drinking`, `StopEmote`, every
+ability parameter, `ThrowBall`.
+
+### Layers and masks in Bevy
+
+```text
+root (Add) ─┬─ pickaxe (Blend) ─┬─ upper (Blend) ─┬─ Base Layer clips (all bones)
+            │                   │                 └─ UpperBody clips (UpperBody mask)
+            │                   └─ PickaxeLayer clips (PickaxeLayer mask)
+            └─ Shot delta clips (Shot mask, additive)
+```
+
+* **Masks:** every rig node is put in a mask group by body part (Hips and Spine_01-03 Body; Neck,
+  Head and everything under it Head; Clavicle/Shoulder/Elbow/Hand arms; fingers and thumbs under a
+  hand Fingers; legs down to the toes; other nodes a group no mask removes). A layer's clips mask out
+  the groups its `body_mask` leaves out, so UpperBody's reload never touches the legs or the spine
+  (test `animator::tests::upper_body_reload_leaves_the_legs_running`). Hips go with Body: Root and
+  Body are always in or out together in `PlayerAnimator`, so the split does not matter.
+* **Override layers:** Bevy averages a blend node's children by weight; a layer at Unity weight
+  `f` gets clip weights summing to `f / (1 − f)` (f capped at 0.999) against the layer below's
+  weight 1, which is exactly `lerp(below, layer, f)` on the masked bones. An empty state (UpperBody's
+  `New State`) weighs 0, so the base layer shows through, as in Unity.
+* **Additive Shot layer:** Unity adds each clip's change from its first frame; Bevy adds the clip's
+  values. The Shot clips are rebuilt at load from the GLB's keys as changes from frame 0 (rotation
+  `q·q0⁻¹`, translation `t − t0`, scale left out) and added under the root `Add` node.
+* **Time:** the animator decides every clip's time and weight each frame and seeks the Bevy player to
+  it (speed 0); Bevy only blends.
+
+### Feet and the sim's speed
+
+Clips play in place and the sim moves the body (root motion is not applied, as in the original,
+§2). Rule: the base layer plays at `sim horizontal speed / ground speed of the current motion`,
+the motion's ground speed being its leaves' ground speeds weighted like the blend; kept within
+0.5–2 **(inferred)**, and 1 below 0.3 m/s (standing, air). A clip's ground speed is measured from
+the bake: the mean horizontal speed of an ankle while it is within 3 cm of its lowest point (the
+standing foot slides back under the body at the walking speed), both feet averaged, at 0.95 scale.
+Sprint forward: `SprintUnarmed` 5.92 m/s against the sim's 6 m/s, rate 1.01 (test
+`locomotion_follows_the_sim`). The original plays at rate 1 (× `RunSpeedMultiplier`), so its feet
+slide where its clips are slower than the motor.
+
+### Gaps (what Bevy's graph or this port does not do)
+
+| Gap | Closest equivalent here |
+|---|---|
+| Mirrored blend-tree children (three in `Strafing Crouch`) | played unmirrored: Bevy has no clip mirroring (a humanoid mirror needs muscle space) |
+| `PlayerIK` (right arm and hand towards the aim point, left hand on the grip, per-weapon rotations) and foot IK | none: the arms follow the clips, so the weapon does not tilt with the look pitch |
+| Humanoid retargeting at runtime | not needed: the bake already sampled the clips on this rig |
+| Unity's damper for `SetFloat(…, dampTime)` | exponential with time constant `dampTime` **(inferred)** |
+| Interruptible transitions | none needed: every `PlayerAnimator` transition has interruption source 0 |
+| Toon shading (ramp, rim, specular map) | matte standard material (§6) |
+| Emotes, abilities, crawl, glide, dive, revive | layers and parameters left at their defaults |

@@ -1,4 +1,4 @@
-# `rusty1v1-sim`: the authoritative rules (Task 03, feel pass Task 05)
+# `rusty1v1-sim`: the authoritative rules (Task 03, feel pass Task 05, match flow Task 08)
 
 Engine-free Rust crate (`crates/sim`) holding every rule Practice needs: movement and collision,
 the camera and aiming, health/armor/respawn, the classic-kit weapons (and the loadout kit),
@@ -31,7 +31,8 @@ Numbers come from the data pack (`data/original/*.ron`, [datapack.md](datapack.m
 | `script::{Scenario, Script}` | The scenario format and its driver, shared by `simcli` and the client's `--script`. `loadouts: true` starts with the loadout kit (pickaxe, 9mm Pistol, SCAR). |
 | `EntityId` (`u32`) | Avatar index: dummies first, then players. `PieceId` (`u32`) increases, never reused. No ECS. |
 | `PlayerInput` | Per player, per tick: move x/y, look yaw/pitch (radians; Bevy convention, 0 faces -Z), jump, crouch (toggle), fire (held), aim (held), reload, hotbar slot, build-piece hotkey, place (held), rotate (ramps), interact (doors), edit (final tile mask). No sprint/walk key: sprint is always on (`player.md` §0.5). Missing input = stand still, same look. |
-| `SimEvent` | Spawned, Respawned, LeftBoundaries{to}, Jumped, Landed{drop}, CrouchChanged, ImmunityEnded, WeaponSwitched, ShotFired{origin, dir}, Hit{target, distance, shots, headshots, damage}, Damaged{health/armor lost, cause}, Killed{killer, headshot}, ReloadStarted, Reloaded, BuildModeChanged, PieceBuilt, BuildRejected{reason}, PieceDamaged, PieceEdited, EditRejected, DoorToggled{angle}, PieceRemoved{Destroyed/Collapsed}. Emitted in a fixed order. |
+| `SimEvent` | Spawned, Respawned, LeftBoundaries{to}, Jumped, Landed{drop}, CrouchChanged, ImmunityEnded, WeaponSwitched, ShotFired{origin, dir}, Hit{target, distance, shots, headshots, damage}, Damaged{health/armor lost, cause}, Killed{killer, headshot}, ReloadStarted, Reloaded, BuildModeChanged, PieceBuilt, BuildRejected{reason}, PieceDamaged, PieceEdited, EditRejected, DoorToggled{angle}, PieceRemoved{Destroyed/Collapsed}; the match flow's WaitingForPlayers, RoundCountdown, RoundStarted, RoundEnded, ResultScreen, RematchAsked (Task 08). Emitted in a fixed order. |
+| `game::Match` | The match flow of online last-player-standing modes ("Match flow" below); `World::game`, `None` in other modes. |
 | Order inside a step | Collapse timers; then each avatar in id order: respawn countdown if dead; immunity countdown; (players) look → camera zoom, recoil and shake → build/combat state → slot → movement (+ doors walked into, fall damage) → interact → edit → place or weapons (reload progress, aim, trigger). Then the map boundaries for every living avatar. |
 | Timers | Respawn, immunity, reload, jump hold and collapse run on whole ticks (`ticks(s) = round(s / dt)`); the fire-rate cooldown is f32 seconds with the remainder carried, so the average rate equals the RPM. |
 
@@ -88,13 +89,78 @@ melee material refund `ceil(budget × hpLost / maxHp)`, collapse after 0.3 s, ed
    Pieces are solid at once: the original keeps a new piece a trigger until the legs touch it or
    nothing has for 0.05 s. The zero-thickness `InsideCollider` detectors are left out. Auto-open
    doors is always on (the original's default setting); doors make no sound.
-8. **Match flow.** No `GameManager` state machine: the match is "started" at tick 0 (the original
-   Practice waits 3 s), no win condition (Practice has none). Out of bounds: no parkour
-   checkpoints; every mode uses the Practice map's bounds and spawn points.
+8. **Match flow.** Online solo last-player-standing modes (`1v1`, `1v1_Competitive`,
+   `BoxFight_1v1`...) run `GameManager`'s state machine (since Task 08, "Match flow" below). Other
+   modes have none: they are "started" at tick 0 (the original Practice waits 3 s) and never end
+   (Practice has no win condition; score modes, teams, rounds of Clash are not ported). Out of
+   bounds: no parkour checkpoints; every mode uses the Practice map's bounds and spawn points.
 9. **Timers on ticks.** Reload 2.24 s = 45 ticks (2.25 s); everything else in the classic kit lands
    on whole ticks. The fire cooldown allows 1e-4 s of f32 slack (60/46.153847 RPM is 1.3000001 s).
 10. **Auto-reload** when the magazine empties **(inferred)**; projectile and burst weapons are not
     implemented (the classic kit has none).
+
+## Match flow (Task 08)
+
+### How the original runs a `1v1`
+
+All from `ignored/decompiled/1v1/` (`GM` = `Assets/Scripts/GameManager.cs`) and `modes.ron` (`1v1`:
+`GameStartTransitionType` StartInstantly, `WinConditionType` LastPlayersStanding, no teams, 2-2
+players, `RespawnOnDeath` false, `CanTimeOut` true, `GameLength` 100, `DoesGameEndOnTimeOut` true,
+`HasTargetScore` false, `CanPlayersMoveWhileWaiting` false, `CustomGameStartDelay` -1,
+`DelayBeforeResultScreenDisplay` 1, `Siphon` 30, `ImmunityTime` 2).
+
+1. **Waiting:** the room is made by matchmaking (`docs/map/modes.md` §3.1); in the map scene the
+   state is `WaitingForPlayers` until every player of the room has spawned (`GM:809-826`
+   `CheckPlayersReady`); the wait screen shows meanwhile. Nobody can act: `CanPlayersAct` is only
+   true in `InProgress` and `Ending`, or while waiting if `CanPlayersMoveWhileWaiting` (`GM:114-131`).
+2. **Start:** `StartInstantly` → `Starting`, and `StartGame` after `_gameStartDelay` (`GM:828-833`):
+   3 s in `NormalMap` (scene value, `GM:56`, `GM:253`). There is **no countdown on screen** for this
+   type: `GameStartingHUD` turns itself off unless the type is `Countdown` (`Justplay/UI/InGameHUD/
+   GameStartingHUD.cs:28-36`).
+3. **Play:** `StartGame` sets `InProgress` (`GM:962-1003`); the timer runs `GameLength` (100 s,
+   `GM:367-375`). Spawn immunity (2 s) counts from the spawn, so it is over by the start.
+4. **What ends it:** `LastManStandingWinCondition` (`LastManStandingWinCondition.cs`) checks after
+   every death and every player leaving (`WinConditionHandler.cs:28-30, 45-65`): fewer than two
+   players in play (`SoloGameWinCondition.cs:13-20`) → the survivor wins. A kill ends the match
+   because nobody respawns. The time limit forces the check (`DoesGameEndOnTimeOut`): with both alive
+   there is no winner, which is a **tie** of everyone (`GetTiedPlayers`).
+5. **Score and rounds:** none. The original `1v1` is one round; `HasTargetScore` is false and
+   `ScoreToWin` unused. Kills still add 1 to the killer's score (`GameScoreManager`, scoreboard only).
+   Rounds exist only in Clash (`ClashModeManager`, `modes.md` §3.4).
+6. **End:** `EndGame` → `Ending` (`GM:427-477`); players can still act; the win/defeat transition
+   (`ResultScreenManager._transitionDurationInSeconds` 1.5 s in `NormalMap`) and
+   `DelayBeforeResultScreenDisplay` (1 s) later the result screen shows (`ResultScreenManager.cs:476-
+   512`) and the state becomes `Ended` (`GM:725-730`): nothing can act.
+7. **Between matches:** nothing is reset in place: "Play again" leaves the room and queues for a new
+   match (`MatchResultScreen.cs:30-37`, `Connector.IsPlayingAgain`), which loads a fresh scene: new
+   builds, full health/armor, starting materials and ammo, spawn points by join order
+   (`PlayersManager.GetPlayerSpawnPoint`, `modes.md` §3.4).
+8. **Leaving:** a player leaving mid-match hands it to the other (`WinConditionHandler.cs:39-42`).
+
+### What the sim does (`crates/sim/src/game.rs`)
+
+`World::game` (`Option<Match>`, in `WorldState` and the state hash only when present) runs points 1-8
+for online, solo, `LastPlayersStanding` modes (`Match::applies`); everything else is unchanged, so
+Practice's hashes are the same as v0.7.0.
+
+| Phase | Enters when | Players | Leaves when |
+|---|---|---|---|
+| `Waiting` | the world is made, or a player leaves before the start | look only | `MinPlayers` (2) present → reset, `Starting` |
+| `Starting { ticks }` | reset done (builds removed, players at their single spawn points in join order with the starting health, armor, weapons, ammo and materials) | look only | 60 ticks (3 s): `InProgress` |
+| `InProgress { ticks }` | `RoundStarted` | act | a death or a leave with ≤ 1 player alive, or 2000 ticks (100 s): `Ending` |
+| `Ending { ticks }` | `RoundEnded { winners, tie, timed_out }` | act | 50 ticks (1.5 + 1 s): `Ended` |
+| `Ended` | `ResultScreen` | look only | every player present pressed rematch (`PlayerInput::rematch`, Enter) → reset, `Starting`; or a new player joins after a leave |
+
+Events: `WaitingForPlayers`, `RoundCountdown { round, ticks }`, `RoundStarted`, `RoundEnded`,
+`ResultScreen`, `RematchAsked`. "Round" counts matches in the room.
+
+**Our additions (not the original's):** the rematch in place instead of a new matchmaking room, the
+match number, and `wins` per player across matches in the room (shown as the score). The start
+countdown is shown on screen although the original shows none for `StartInstantly`.
+
+Tests: `crates/sim/src/game.rs` (unit), `crates/sim/tests/game.rs` (countdown with frozen input, a
+kill, the result screen, rematch reset, leaver, time-out tie, a new opponent after a leaver),
+`crates/protocol/tests/loopback.rs` (several matches through the in-process server, a leaver).
 
 ## (inferred) list
 

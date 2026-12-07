@@ -16,8 +16,8 @@ We keep its numbers and rules (they live in the sim) but not that trust model: t
 movement, hits, damage, builds, edits, deaths and the scoreboard, and a client can only say which
 buttons it pressed and where it looks (`PlayerInput`). Network §17 lists what a replacement
 server needs; this task covers 1 (connect, version gate, clock), 3 (one room), 6 (spawns), 8–11
-(movement, shooting, building, death) and 13 (leave). Matchmaking, the match controller (start
-countdown, game length, win, results) and the backend are later tasks.
+(movement, shooting, building, death) and 13 (leave). Matchmaking and the backend are later
+tasks; the match controller (start, game length, win, results) came in Task 08 (section 8).
 
 ## 2. Transport
 
@@ -114,9 +114,10 @@ gameplay. The sim stays engine-free; the server binary has no Bevy.
    server's mode and seed and its own copy of the data pack; it must match the server's) and
    starts sending commands.
 3. Leaving (closing the socket, or `Bye`): the player's body is removed for good
-   (`World::remove_player`: dead, never respawns, id not reused), the scoreboard marks it.
+   (`World::remove_player_with`: dead, never respawns, id not reused), the scoreboard marks it. In a
+   `1v1` the match goes to the other player (section 8).
 
-## 7. Messages (`PROTOCOL_VERSION` 1)
+## 7. Messages (`PROTOCOL_VERSION` 2)
 
 All messages are postcard-encoded enums; anything that does not decode exactly (trailing bytes
 included) closes the connection. The version is checked in `Hello`/`Welcome`.
@@ -128,24 +129,32 @@ included) closes the connection. The version is checked in `Hello`/`Welcome`.
 | C → S | `Bye` | |
 | S → C | `Welcome` | `version: u16`, `player: u32`, `mode: String`, `seed: u64`, `tick: u64` |
 | S → C | `Rejected` | `reason: String` (then the server closes) |
-| S → C | `Snapshot` | `tick`, `baseline: Option<u64>` (`None` = full), `last_input: Option<u64>`, `lead: i32`, `rng`, `next_piece`, `avatar_count`, `avatars` (changed), `pieces` (new or changed), `removed` (piece ids), `events: Vec<(u64, SimEvent)>`, `roster: Option<Vec<RosterEntry>>` |
+| S → C | `Snapshot` | `tick`, `baseline: Option<u64>` (`None` = full), `last_input: Option<u64>`, `lead: i32`, `rng`, `next_piece`, `avatar_count`, `avatars` (changed), `pieces` (new or changed), `removed` (piece ids), `events: Vec<(u64, SimEvent)>`, `roster: Option<Vec<RosterEntry>>`, `game: Option<Match>` (the match flow's state, whole every time: about 20 bytes) |
 
 `PlayerInput`: `move_x`, `move_y`, `yaw`, `pitch` (f32), `jump`, `crouch`, `fire`, `aim`,
-`reload`, `place`, `rotate`, `interact` (bool), `slot: Option<u8>`, `build: Option<BuildingType>`,
-`edit: Option<u32>`.
+`reload`, `place`, `rotate`, `interact`, `rematch` (bool), `slot: Option<u8>`,
+`build: Option<BuildingType>`, `edit: Option<u32>`.
+
+Version 2 (Task 08): `Snapshot::game` and `PlayerInput::rematch`, and the match events in
+`SimEvent`. `rematch` is a press: a late command's press is applied with the next step, like a jump.
 
 ## 8. Modes
 
-Default: **Practice rules with 2 players** (`--mode Practice --max-players 2`), the fallback the
-task allows, because no original 1v1 mode fits today's sim. `1v1` and `1v1_Competitive`
-(`modes.ron`: NormalMap, 2 players, building and weapons, no zone or loot) have
-`respawn_on_death: false` and `win_condition_type: LastPlayersStanding`: a kill ends the round
-(`docs/map/network.md` §17.7, §17.11–12), and the round flow (countdown, rounds, results, the
-100 s game length) is not ported. With `--mode 1v1` the server runs, but the first kill leaves
-the loser dead until the server restarts. Practice rules: respawn after 2 s at a random single
-spawn, no fall damage, unlimited ammo and materials, and Practice's 5 static dummies (dummies
-only exist in offline modes, so online modes like `FFA_Normal` have none; `FFA_Normal` works
-too, with fall damage and 120 s rounds that are not enforced).
+Default since Task 08: **`1v1`**, the original's match (`modes.ron`: NormalMap, 2 players,
+building and weapons, no zone or loot, `respawn_on_death: false`, `LastPlayersStanding`, 100 s).
+The match flow runs in the sim ([sim.md](sim.md), "Match flow"), so the server only steps it and
+the clients see it through snapshots and events: waiting for the second player, 3 s with nobody
+able to act, then a kill, a leaver or the 100 s limit (a tie) ends the match, the result screen
+follows 2.5 s later, and when both players press **Enter** the next match starts in place (builds
+removed, both back at their spawns with fresh health, armor and weapons; our addition: the original
+requeues). A player leaving hands the match to the other; a new player joining a waiting room or a
+finished match starts a fresh one. The server logs `event=match_waiting|match_starting|
+match_started|match_ended` (`winners`, `tie`, `timed_out`); `--bots` press rematch by themselves.
+
+`--mode Practice` keeps the old Practice rules with 2 players: respawn after 2 s at a random
+single spawn, no fall damage, unlimited ammo and materials, and Practice's 5 static dummies only
+offline. Other online modes without a last-player-standing solo win condition (`FFA_Normal`, team
+modes, Clash) run without a match flow, as before.
 
 ## 9. Measured (tsss-server, 2× Xeon E5620)
 
@@ -205,9 +214,10 @@ cd ~/rusty1v1LOL && dist/linux/rusty1v1 --netsim latency=80ms,jitter=20ms,loss=2
 cd ~/rusty1v1LOL && cargo test -p rusty1v1-protocol -p rusty1v1-server
 ```
 
-Server flags: `--bind` (default `127.0.0.1:9800`), `--mode` (default `Practice`), `--seed`,
+Server flags: `--bind` (default `127.0.0.1:9800`), `--mode` (default `1v1`), `--seed`,
 `--max-players` (default 2), `--tick-log`, `--bots N`, `--data <dir>`. Logs are `key=value`
-lines on stderr (`event=listening|connect|join|kill|disconnect|stats|shutdown`); `stats` every
+lines on stderr (`event=listening|connect|join|match_waiting|match_starting|match_started|build|
+kill|match_ended|disconnect|stats|shutdown`); `stats` every
 10 s gives bytes per second and the share of time spent stepping.
 
 ### Play a 1v1 (over Tailscale)
