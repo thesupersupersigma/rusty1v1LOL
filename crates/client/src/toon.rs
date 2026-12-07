@@ -27,7 +27,7 @@ pub struct Toon {
     pub ramp: Vec4,
     /// `_SpecularRoughnessPBR`, `_SpecularShadowAttenuation`, `_RimMin`, `_RimMax`.
     pub spec: Vec4,
-    /// Rim drawn, texture alpha is the opacity, rim added instead of outlined.
+    /// Rim drawn, texture alpha is the opacity.
     pub flags: Vec4,
 }
 
@@ -97,8 +97,6 @@ impl ToonMaterial {
         blend: bool,
     ) -> Option<Self> {
         let props = extras.get("props")?.as_object()?;
-        let shader = extras.get("shader")?.as_str()?;
-        let rim_added = shader.contains("Mythic_Specular");
         let hdr = props
             .get("_Emission1")
             .and_then(Value::as_array)
@@ -133,7 +131,7 @@ impl ToonMaterial {
                 flags: Vec4::new(
                     f32::from(u8::from(number(props, "_UseRim", 0.0) > 0.5)),
                     f32::from(u8::from(blend)),
-                    f32::from(u8::from(rim_added)),
+                    0.0,
                     0.0,
                 ),
             },
@@ -189,10 +187,10 @@ mod tests {
     }
 
     #[test]
-    fn mythic_specular_adds_its_rim_and_emission_needs_a_texture() {
+    fn emission_needs_a_texture() {
         let extras = json!({"shader": "PlayerToonShaderMythic_Specular_0", "props": {"_Emission1": [4.0, 4.0, 4.0, 1.0]}});
         let m = ToonMaterial::from_extras(&extras, LinearRgba::WHITE, None, None, true).unwrap();
-        assert_eq!(m.toon.flags, Vec4::new(0.0, 1.0, 1.0, 0.0));
+        assert_eq!(m.toon.flags, Vec4::new(0.0, 1.0, 0.0, 0.0));
         assert_eq!(m.toon.emission, Vec4::ZERO, "no emission texture, no glow");
         let with = ToonMaterial::from_extras(
             &extras,
