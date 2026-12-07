@@ -143,8 +143,43 @@ fn moves(path: &str, pose: Pose, rest: &Pose) -> bool {
     }
 }
 
-pub fn build(c: &Character) -> Result<Vec<u8>, String> {
+/// Which node properties the clips drive. The humanoid retarget writes every bone's rotation and
+/// position in every clip, but only the hips' position ever varies within a clip: the others are the
+/// avatar's bone lengths, the same in every clip. Those stay the skeleton's own, so a skin keeps its own
+/// proportions. `key_joints`: key every joint's rotation even if no clip moves it (a skin's `rest`
+/// clip, which only exists so that the glTF loader makes the skeleton an animation root).
+fn channels(c: &Character, key_joints: bool) -> Vec<(usize, &'static str)> {
+    let joints: HashSet<usize> = c
+        .meshes
+        .iter()
+        .filter_map(|m| m.skin.as_ref())
+        .flat_map(|s| s.joints.iter().copied())
+        .collect();
+    let mut channels = Vec::new();
+    for (node, n) in c.nodes.iter().enumerate() {
+        let rest = Pose {
+            position: n.position,
+            rotation: n.rotation,
+            scale: n.scale,
+        };
+        for path in ["translation", "rotation", "scale"] {
+            let frames = |clip: &crate::bake::Clip| 0..clip.times.len();
+            let animated = c.clips.iter().any(|clip| match path {
+                "translation" => frames(clip)
+                    .any(|f| differs(&clip.pose(f, node).position, &clip.pose(0, node).position)),
+                _ => frames(clip).any(|f| moves(path, clip.pose(f, node), &rest)),
+            });
+            if animated || (key_joints && path == "rotation" && joints.contains(&node)) {
+                channels.push((node, path));
+            }
+        }
+    }
+    channels
+}
+
+pub fn build(c: &Character, key_joints: bool) -> Result<Vec<u8>, String> {
     let mut bin = Binary::default();
+    let channels = channels(c, key_joints);
 
     let (mut materials, mut images, mut textures) = (Vec::new(), Vec::new(), Vec::new());
     let mut files: Vec<&str> = Vec::new();
@@ -175,6 +210,13 @@ pub fn build(c: &Character) -> Result<Vec<u8>, String> {
         if m.alpha_blend {
             material["alphaMode"] = json!("BLEND");
         }
+        if !m.shader.is_empty() {
+            material["extras"] = json!({"shader": m.shader, "props": m.props});
+            // Unity's `_Cull`: 2 back faces culled (the default), 0 both sides drawn.
+            if m.props.get("_Cull").and_then(Value::as_f64) == Some(0.0) {
+                material["doubleSided"] = json!(true);
+            }
+        }
         materials.push(material);
     }
 
@@ -182,9 +224,14 @@ pub fn build(c: &Character) -> Result<Vec<u8>, String> {
     let mut nodes = vec![json!({"name": c.name, "scale": c.scale})];
     let mut children = vec![Vec::new(); c.nodes.len() + 1];
     for (i, n) in c.nodes.iter().enumerate() {
+        // A bone whose position is not keyed rests where the clips put it (the avatar's bone length).
+        let at = match (c.clips.first(), channels.contains(&(i, "translation"))) {
+            (Some(clip), false) => clip.pose(0, i).position,
+            _ => n.position,
+        };
         nodes.push(json!({
             "name": n.name,
-            "translation": position(n.position),
+            "translation": position(at),
             "rotation": rotation(n.rotation),
             "scale": n.scale,
         }));
@@ -267,31 +314,6 @@ pub fn build(c: &Character) -> Result<Vec<u8>, String> {
         }
     }
 
-    // A node property is animated if any clip moves it. Every joint's rotation always is, so no
-    // clip inherits another clip's pose. Root motion is left out: the original plays clips in place.
-    let joints: HashSet<usize> = c
-        .meshes
-        .iter()
-        .filter_map(|m| m.skin.as_ref())
-        .flat_map(|s| s.joints.iter().copied())
-        .collect();
-    let mut channels = Vec::new();
-    for (node, n) in c.nodes.iter().enumerate() {
-        let rest = Pose {
-            position: n.position,
-            rotation: n.rotation,
-            scale: n.scale,
-        };
-        for path in ["translation", "rotation", "scale"] {
-            let animated = c
-                .clips
-                .iter()
-                .any(|clip| (0..clip.times.len()).any(|f| moves(path, clip.pose(f, node), &rest)));
-            if animated || (path == "rotation" && joints.contains(&node)) {
-                channels.push((node, path));
-            }
-        }
-    }
     let mut animations = Vec::new();
     for clip in &c.clips {
         let times: Vec<_> = clip.times.iter().map(|&t| [t]).collect();
@@ -433,4 +455,93 @@ pub fn check(glb: &[u8], clips: usize) -> Result<String, String> {
         "validate: OK ({vertices} skinned vertices with weights summing to 1, {clips} animations, {} images)",
         images.len()
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::bake::{Clip, Node};
+
+    fn node(name: &str, parent: i32, position: [f32; 3]) -> Node {
+        Node {
+            name: name.into(),
+            parent,
+            position,
+            rotation: [0.0, 0.0, 0.0, 1.0],
+            scale: [1.0; 3],
+        }
+    }
+
+    /// The JSON chunk of a GLB.
+    fn json(glb: &[u8]) -> Value {
+        let len = u32::from_le_bytes(glb[12..16].try_into().unwrap()) as usize;
+        serde_json::from_slice(&glb[20..20 + len]).unwrap()
+    }
+
+    #[test]
+    fn only_the_hips_are_keyed_by_position_and_a_bone_rests_where_the_clips_put_it() {
+        // Rig / Hips / Arm; the clip holds the arm 0.1 m off its prefab rest and lifts the hips.
+        let nodes = vec![
+            node("Rig", -1, [0.0; 3]),
+            node("Hips", 0, [0.0, 1.0, 0.0]),
+            node("Arm", 1, [0.5, 0.0, 0.0]),
+        ];
+        let frame = |hips: [f32; 3]| {
+            let pose = |p: [f32; 3]| Pose {
+                position: p,
+                rotation: [0.0, 0.0, 0.0, 1.0],
+                scale: [1.0; 3],
+            };
+            [pose([0.0; 3]), pose(hips), pose([0.6, 0.0, 0.0])]
+        };
+        let clip = Clip {
+            name: "idle".into(),
+            looping: true,
+            times: vec![0.0, 1.0],
+            poses: [frame([0.0, 1.0, 0.0]), frame([0.0, 0.9, 0.0])].concat(),
+            root: vec![[0.0; 3]; 2],
+        };
+        let c = Character {
+            name: "Dummy".into(),
+            unity_version: "test".into(),
+            fps: 30,
+            scale: [1.0; 3],
+            nodes,
+            materials: vec![],
+            meshes: vec![],
+            clips: vec![clip],
+        };
+        let json = json(&build(&c, false).unwrap());
+        let keyed: Vec<(u64, String)> = json["animations"][0]["channels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| {
+                (
+                    c["target"]["node"].as_u64().unwrap(),
+                    c["target"]["path"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect();
+        // Glb node 0 is the character, so Hips is 2: its position is keyed, nothing else is.
+        assert_eq!(keyed, [(2, "translation".to_owned())]);
+        // The arm is not keyed and rests at 0.6 (mirrored in X), where the clip put it.
+        let at = |n: usize| -> Vec<f64> {
+            json["nodes"][n]["translation"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_f64().unwrap())
+                .collect()
+        };
+        assert!(at(3)
+            .iter()
+            .zip([-0.6, 0.0, 0.0])
+            .all(|(a, b)| (a - b).abs() < 1e-6));
+        // The hips keep their own rest position.
+        assert!(at(2)
+            .iter()
+            .zip([0.0, 1.0, 0.0])
+            .all(|(a, b)| (a - b).abs() < 1e-6));
+    }
 }
