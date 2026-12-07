@@ -393,6 +393,19 @@ fn fmt_event(e: &SimEvent, names: &[String]) -> String {
         } => format!("edited piece {piece}: mask {mask} -> option {option}"),
         SimEvent::EditRejected { reason, .. } => format!("edit refused: {reason:?}"),
         SimEvent::PieceRemoved { piece, why } => format!("  piece {piece} {why:?}"),
+        SimEvent::WaitingForPlayers => "  match: waiting for players".into(),
+        SimEvent::RoundCountdown { round, ticks } => {
+            format!("  match {round}: starts in {ticks} ticks")
+        }
+        SimEvent::RoundStarted { round } => format!("  match {round}: started"),
+        SimEvent::RoundEnded {
+            round,
+            winners,
+            tie,
+            timed_out,
+        } => format!("  match {round}: ended, winners {winners:?} tie {tie} timed out {timed_out}"),
+        SimEvent::ResultScreen { round } => format!("  match {round}: result screen"),
+        SimEvent::RematchAsked { player } => format!("p{player} asks for a rematch"),
     }
 }
 

@@ -14,6 +14,7 @@ use crate::camera::{self, Aim, Camera, Eye};
 use crate::collide::{self, Obb, Solid};
 use crate::combat::{self, WeaponState};
 use crate::event::{BuildReject, DamageCause, EditReject, PieceEnd, SimEvent, Target};
+use crate::game::{Change, Match, Phase};
 use crate::input::PlayerInput;
 use crate::player::{self, Avatar, AvatarKind};
 use crate::rng::Rng;
@@ -54,6 +55,10 @@ pub struct Config {
     pub mode: ModeInfo,
     /// `PlayersManager._minimumRespawnTime` (`modes.ron`).
     pub min_respawn_time: f32,
+    /// `GameManager._gameStartDelay` and `ResultScreenManager._transitionDurationInSeconds` of the
+    /// scene (`modes.ron`), for the match flow.
+    pub game_start_delay: f32,
+    pub result_transition_duration: f32,
     pub map: MapLayout,
     /// Static solid map colliders: the ground box and every non-trigger map box.
     pub static_solids: Vec<Solid>,
@@ -85,6 +90,8 @@ pub struct World {
     /// Placed pieces by id (id order = creation order).
     pub pieces: BTreeMap<PieceId, Piece>,
     pub next_piece: PieceId,
+    /// The match flow of online last-player-standing modes ([`Match::applies`]); `None` otherwise.
+    pub game: Option<Match>,
     /// Colliders of every piece, rebuilt when it is placed, edited or its door moves (derived
     /// from `pieces`, so not hashed).
     shapes: BTreeMap<PieceId, Shape>,
@@ -99,6 +106,7 @@ pub struct WorldState {
     pub avatars: Vec<Avatar>,
     pub pieces: BTreeMap<PieceId, Piece>,
     pub next_piece: PieceId,
+    pub game: Option<Match>,
 }
 
 /// Where a placement would go right now ([`World::placement`]).
@@ -152,6 +160,8 @@ impl World {
             player: data.player.clone(),
             mode: m.clone(),
             min_respawn_time: data.modes.min_respawn_time,
+            game_start_delay: data.modes.game_start_delay,
+            result_transition_duration: data.modes.result_transition_duration,
             map: data.practice_map.clone(),
             static_solids: std::iter::once(&data.practice_map.ground.collider)
                 .chain(&data.practice_map.colliders)
@@ -168,6 +178,7 @@ impl World {
             avatars: Vec::new(),
             pieces: BTreeMap::new(),
             next_piece: 0,
+            game: Match::applies(m).then(Match::new),
             shapes: BTreeMap::new(),
         };
         // The dummies are AimTrainer targets borrowed for offline practice (brainstorm.md §1.9).
@@ -203,7 +214,69 @@ impl World {
             .push(Avatar::new(id, AvatarKind::Human, pos, yaw));
         self.reset_avatar(id, pos, yaw, false);
         events.push(SimEvent::Spawned { player: id, pos });
+        if let Some(g) = &mut self.game {
+            match g.join(id, &self.cfg.mode) {
+                Some(change) => self.apply_match(change, events),
+                None if g.phase == Phase::Waiting => events.push(SimEvent::WaitingForPlayers),
+                None => {}
+            }
+        }
         id
+    }
+
+    /// Players in the match who are alive (`IsInPlay`).
+    fn in_play(&self) -> Vec<EntityId> {
+        self.game.as_ref().map_or_else(Vec::new, |g| {
+            g.players
+                .iter()
+                .copied()
+                .filter(|&p| self.avatars[p as usize].alive)
+                .collect()
+        })
+    }
+
+    /// Carries out what the match flow decided ([`crate::game::Change`]).
+    fn apply_match(&mut self, change: Change, events: &mut Vec<SimEvent>) {
+        let Some(g) = &mut self.game else { return };
+        match change {
+            Change::Start => {
+                // A fresh arena: builds gone, every player at its spawn point in join order with
+                // the starting state (`modes.md` §3.4: a new match is a new scene in the original).
+                let players = g.players.clone();
+                self.pieces.clear();
+                self.shapes.clear();
+                let points = self.cfg.map.spawns.single.clone();
+                for (i, &p) in players.iter().enumerate() {
+                    let sp = &points[i % points.len()];
+                    let (pos, yaw) = (sp.position, yaw_of(sp.rotation));
+                    self.reset_avatar(p, pos, yaw, false);
+                    events.push(SimEvent::Respawned { player: p, pos });
+                }
+                let g = self.game.as_mut().expect("checked above");
+                g.start(&self.cfg.mode, self.cfg.game_start_delay, self.cfg.dt);
+                if let Phase::Starting { ticks } = g.phase {
+                    events.push(SimEvent::RoundCountdown {
+                        round: g.round,
+                        ticks,
+                    });
+                }
+            }
+            Change::Started => events.push(SimEvent::RoundStarted { round: g.round }),
+            Change::Ended(o) => {
+                g.end(
+                    &self.cfg.mode,
+                    self.cfg.result_transition_duration,
+                    self.cfg.dt,
+                );
+                events.push(SimEvent::RoundEnded {
+                    round: g.round,
+                    winners: o.winners,
+                    tie: o.tie,
+                    timed_out: o.timed_out,
+                });
+            }
+            Change::ResultScreen => events.push(SimEvent::ResultScreen { round: g.round }),
+        }
     }
 
     /// Puts an avatar in its spawn state. Humans: `StartingHealth`/`StartingArmor` (respawn:
@@ -245,8 +318,24 @@ impl World {
 
     /// A player left: the body goes away for good (dead, no respawn); its id is not reused.
     pub fn remove_player(&mut self, id: EntityId) {
+        self.remove_player_with(id, &mut Vec::new());
+    }
+
+    /// [`World::remove_player`], reporting what the match flow did about it.
+    pub fn remove_player_with(&mut self, id: EntityId, events: &mut Vec<SimEvent>) {
         if let Some(a) = self.avatars.get_mut(id as usize) {
             (a.alive, a.respawn_ticks, a.health) = (false, None, 0);
+        }
+        let alive = self.in_play();
+        if let Some(g) = &mut self.game {
+            let was = g.phase;
+            match g.leave(id, &alive) {
+                Some(change) => self.apply_match(change, events),
+                None if g.phase == Phase::Waiting && was != Phase::Waiting => {
+                    events.push(SimEvent::WaitingForPlayers)
+                }
+                None => {}
+            }
         }
     }
 
@@ -257,6 +346,7 @@ impl World {
             avatars: self.avatars.clone(),
             pieces: self.pieces.clone(),
             next_piece: self.next_piece,
+            game: self.game.clone(),
         }
     }
 
@@ -274,8 +364,13 @@ impl World {
         for id in changed {
             self.reshape(id);
         }
-        (self.tick, self.rng, self.avatars, self.next_piece) =
-            (s.tick, s.rng, s.avatars, s.next_piece);
+        (
+            self.tick,
+            self.rng,
+            self.avatars,
+            self.next_piece,
+            self.game,
+        ) = (s.tick, s.rng, s.avatars, s.next_piece, s.game);
     }
 
     pub fn avatar(&self, id: EntityId) -> Option<&Avatar> {
@@ -297,6 +392,31 @@ impl World {
                 }
             }
         }
+        if let Some(g) = &mut self.game {
+            for i in cmd.iter().flatten().filter(|i| i.rematch) {
+                let before = g.rematch.len();
+                let change = g.ask_rematch(i.player, &self.cfg.mode);
+                if g.rematch.len() > before || change.is_some() {
+                    events.push(SimEvent::RematchAsked { player: i.player });
+                }
+                if let Some(change) = change {
+                    self.apply_match(change, &mut events);
+                    break;
+                }
+            }
+        }
+        // `CanPlayersAct`: outside a running match only the look goes through.
+        if self.game.as_ref().is_some_and(|g| !g.can_act()) {
+            for i in cmd.iter_mut().flatten() {
+                *i = PlayerInput {
+                    player: i.player,
+                    yaw: i.yaw,
+                    pitch: i.pitch,
+                    ..PlayerInput::default()
+                };
+            }
+        }
+        let first_event = events.len();
         for id in 0..self.avatars.len() {
             let eid = id as EntityId;
             if !self.avatars[id].alive {
@@ -322,6 +442,19 @@ impl World {
         // `PlayerBoundaries.Update`, for every living player and bot.
         for id in 0..self.avatars.len() as EntityId {
             self.boundaries(id, &mut events);
+        }
+        if self.game.is_some() {
+            let died = events[first_event..]
+                .iter()
+                .any(|e| matches!(e, SimEvent::Killed { .. }));
+            let alive = self.in_play();
+            let g = self.game.as_mut().expect("checked above");
+            // `PlayerDied` → `CheckForGameOver`, then the timers.
+            let change = if died { g.check(&alive, false) } else { None };
+            let change = change.or_else(|| g.tick(&self.cfg.mode, self.cfg.dt, &alive));
+            if let Some(change) = change {
+                self.apply_match(change, &mut events);
+            }
         }
         self.tick += 1;
         events
@@ -1494,6 +1627,10 @@ impl World {
         h.u64(self.next_piece as u64);
         for p in self.pieces.values() {
             p.hash_into(&mut h);
+        }
+        // Only modes with a match flow: Practice hashes as before.
+        if let Some(g) = &self.game {
+            g.hash_into(&mut h);
         }
         h.0
     }

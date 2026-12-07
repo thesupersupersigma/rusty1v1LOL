@@ -2,6 +2,7 @@
 //! [`WorldState`] (full), or only what changed since a state the client confirmed it holds
 //! (delta), plus the events and scoreboard the client has not confirmed yet.
 use rusty1v1_sim::building::Piece;
+use rusty1v1_sim::game::Match;
 use rusty1v1_sim::player::Avatar;
 use rusty1v1_sim::rng::Rng;
 use rusty1v1_sim::world::{PieceId, WorldState};
@@ -35,6 +36,8 @@ pub struct Snapshot {
     pub events: Vec<(u64, SimEvent)>,
     /// The scoreboard, when it changed since the client's confirmed tick.
     pub roster: Option<Vec<RosterEntry>>,
+    /// The match flow's state (small, so always whole).
+    pub game: Option<Match>,
 }
 
 impl Snapshot {
@@ -81,6 +84,7 @@ impl Snapshot {
             removed,
             events: Vec::new(),
             roster: None,
+            game: now.game.clone(),
         }
     }
 
@@ -100,6 +104,7 @@ impl Snapshot {
                 avatars: Vec::new(),
                 pieces: Default::default(),
                 next_piece: 0,
+                game: None,
             },
             (Some(t), Some(b)) if b.tick == t => b.clone(),
             (Some(t), _) => return Err(ProtocolError::MissingBaseline(t)),
@@ -126,7 +131,12 @@ impl Snapshot {
         for p in &self.pieces {
             s.pieces.insert(p.id, p.clone());
         }
-        (s.tick, s.rng, s.next_piece) = (self.tick, self.rng.clone(), self.next_piece);
+        (s.tick, s.rng, s.next_piece, s.game) = (
+            self.tick,
+            self.rng.clone(),
+            self.next_piece,
+            self.game.clone(),
+        );
         Ok(s)
     }
 }
@@ -150,6 +160,10 @@ mod tests {
         let mut w = World::new(&data(), "1v1", 3).unwrap();
         let mut ev = Vec::new();
         let (a, b) = (w.add_player(&mut ev), w.add_player(&mut ev));
+        // The match's 3 s countdown (`sim::game`) first: nobody can act before it.
+        for _ in 0..60 {
+            w.step(&[]);
+        }
         let mut out = vec![w.state()];
         for t in 0..120 {
             let ia = PlayerInput {

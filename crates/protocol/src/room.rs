@@ -75,6 +75,7 @@ fn with_presses(now: PlayerInput, late: PlayerInput) -> PlayerInput {
         rotate: now.rotate || late.rotate,
         interact: now.interact || late.interact,
         edit: now.edit.or(late.edit),
+        rematch: now.rematch || late.rematch,
         ..now
     }
 }
@@ -91,6 +92,7 @@ pub fn held(i: PlayerInput) -> PlayerInput {
         rotate: false,
         interact: false,
         edit: None,
+        rematch: false,
         ..i
     }
 }
@@ -158,7 +160,8 @@ impl Room {
         let Some(player) = self.clients.remove(&c).and_then(|c| c.player) else {
             return;
         };
-        self.world.remove_player(player);
+        // What the match does about it goes out with the next step's events.
+        self.world.remove_player_with(player, &mut self.between);
         if let Some(r) = self.roster.iter_mut().find(|r| r.player == player) {
             r.connected = false;
         }

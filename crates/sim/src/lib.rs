@@ -11,6 +11,7 @@ pub mod camera;
 pub mod collide;
 pub mod combat;
 pub mod event;
+pub mod game;
 pub mod input;
 pub mod math;
 pub mod player;
