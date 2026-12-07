@@ -122,7 +122,11 @@ fn app(cli: cli::Cli, script: Option<Scenario>) -> App {
             net::NetPlugin,
             debug::DebugPlugin,
         ))
-        .add_systems(FixedUpdate, tick.run_if(resource_exists::<sim::Sim>));
+        .add_systems(
+            Update,
+            tick.before(scene::SceneSet::Sync)
+                .run_if(resource_exists::<sim::Sim>),
+        );
     if lockstep {
         app.insert_resource(TimeUpdateStrategy::FixedTimesteps(1));
     }
@@ -136,15 +140,15 @@ fn app(cli: cli::Cli, script: Option<Scenario>) -> App {
     app
 }
 
-/// One sim tick at the sim's fixed rate.
+/// The sim ticks due this frame, at the sim's fixed rate (`Sim::advance`).
 fn tick(
+    time: Res<Time<Virtual>>,
     mut sim: ResMut<sim::Sim>,
     mut controls: ResMut<input::Controls>,
     look: Res<input::Look>,
     capture: Res<capture::Capture>,
 ) {
-    if !capture.finished(sim.played()) {
-        let input = controls.take(look.yaw, look.pitch);
-        sim.step(input);
-    }
+    sim.advance(time.delta(), capture.exit_at(), || {
+        controls.take(look.yaw, look.pitch)
+    });
 }

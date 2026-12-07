@@ -14,6 +14,7 @@ use rusty1v1_sim::camera::{Camera as SimCamera, Eye, Zoom};
 use rusty1v1_sim::script::{Script, Step};
 use rusty1v1_sim::{EntityId, PlayerInput, SimEvent, World as SimWorld};
 use std::collections::VecDeque;
+use std::time::Duration;
 
 /// Seconds of history the probe keeps for the overlay.
 const PROBE_WINDOW: f64 = 5.0;
@@ -143,17 +144,28 @@ pub struct Sim {
     /// Real seconds since the start, set each frame.
     now: f64,
     pub probe: Probe,
+    /// Fixed-step clock: game time not stepped yet, the length of a tick, and how far the last
+    /// frame was between the last two ticks.
+    owed: Duration,
+    tick_len: Duration,
+    alpha: f32,
 }
 
 impl Sim {
     fn new(
-        session: Session,
+        mut session: Session,
         local: Option<Host>,
         script: Option<Vec<Step>>,
         server: Option<String>,
     ) -> Self {
+        if local.is_none() {
+            // Online the server's clock is not ours: run ours a little faster or slower.
+            session.steer_smoothly();
+        }
         let world = session.world().expect("joined");
         let me = session.me().expect("joined");
+        // The same Duration as Bevy's fixed timestep (`boot.rs`), so lockstep frames are whole ticks.
+        let tick_len = Duration::from_secs_f64(f64::from(world.cfg.dt));
         let yaw = world.avatar(me).map_or(0.0, |a| a.yaw);
         let previous = world.avatars.iter().map(|a| a.pos).collect();
         let previous_zoom = world.avatar(me).map_or_else(Zoom::default, |a| a.aim.zoom);
@@ -170,6 +182,9 @@ impl Sim {
             server,
             now: 0.0,
             probe: Probe::default(),
+            owed: Duration::ZERO,
+            tick_len,
+            alpha: 0.0,
         };
         sim.events = sim.session.take_events();
         sim
@@ -268,6 +283,33 @@ impl Sim {
 
     pub fn scripted(&self) -> bool {
         self.script.is_some()
+    }
+
+    /// One frame of `dt` game time: runs the ticks that are due (stopping once `played` reaches
+    /// `stop_at`), each with a command from `input`, then reads the network. Online the clock runs
+    /// at the session's time scale, so it follows the server's without jumps.
+    pub fn advance(
+        &mut self,
+        dt: Duration,
+        stop_at: Option<u64>,
+        mut input: impl FnMut() -> PlayerInput,
+    ) {
+        let scale = self.session.time_scale();
+        self.owed += if scale == 1.0 { dt } else { dt.mul_f64(scale) };
+        while self.owed >= self.tick_len {
+            self.owed -= self.tick_len;
+            if stop_at.is_some_and(|s| self.sent >= s) {
+                self.owed = Duration::ZERO;
+                break;
+            }
+            self.step(input());
+        }
+        self.alpha = (self.owed.as_secs_f64() / self.tick_len.as_secs_f64()) as f32;
+    }
+
+    /// How far between the last two ticks this frame is (0..1).
+    pub fn alpha(&self) -> f32 {
+        self.alpha
     }
 
     /// One fixed step. `live` is ignored when a script drives the player; a finished script

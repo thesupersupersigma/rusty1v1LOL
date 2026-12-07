@@ -33,6 +33,10 @@ impl Capture {
         }
     }
 
+    pub fn exit_at(&self) -> Option<u64> {
+        self.exit_at
+    }
+
     /// The sim must not step past `--exit-at`.
     pub fn finished(&self, tick: u64) -> bool {
         self.exit_at.is_some_and(|e| tick >= e)
