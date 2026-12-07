@@ -796,7 +796,15 @@ fn finish(
         if let Some(s) = script {
             s.configure(&mut data);
         }
-        match Joining::offline(&data, &mode, seed, steps, setup.netsim, &setup.name, &art.skin) {
+        match Joining::offline(
+            &data,
+            &mode,
+            seed,
+            steps,
+            setup.netsim,
+            &setup.name,
+            &art.skin,
+        ) {
             Ok(j) => {
                 info!("match: mode {mode}, seed {seed}");
                 j

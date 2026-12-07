@@ -53,7 +53,12 @@ fn entry(ui: &Ui, (key, english): (u64, &str)) -> String {
 }
 
 /// `MatchResultInfo.GetMatchResult`.
-pub fn result_of(mode: &ModeInfo, outcome: Option<&Outcome>, me: EntityId, left: bool) -> MatchResult {
+pub fn result_of(
+    mode: &ModeInfo,
+    outcome: Option<&Outcome>,
+    me: EntityId,
+    left: bool,
+) -> MatchResult {
     if mode.win_condition_type == WinConditionType::Undefined {
         return MatchResult::None;
     }
@@ -97,7 +102,11 @@ pub fn rows(g: &Match, roster: &[RosterEntry]) -> Vec<(String, String, MatchResu
                 Some(o) if o.winners.contains(&r.player) => MatchResult::Win,
                 _ => MatchResult::Loss,
             };
-            (r.name.clone(), format!("({}/{})", r.kills, r.deaths), result)
+            (
+                r.name.clone(),
+                format!("({}/{})", r.kills, r.deaths),
+                result,
+            )
         })
         .collect()
 }
@@ -179,7 +188,12 @@ fn update(
     let ended = matches!(phase, Some(Phase::Ended));
     let ending = matches!(phase, Some(Phase::Ending { .. }));
     let waiting = matches!(phase, Some(Phase::Waiting));
-    let mine = result_of(&w.cfg.mode, game.and_then(|g| g.outcome.as_ref()), me, false);
+    let mine = result_of(
+        &w.cfg.mode,
+        game.and_then(|g| g.outcome.as_ref()),
+        me,
+        false,
+    );
     let won = mine == MatchResult::Win;
     // The stats, once per match (`GameManager.PostGameUpdates` → `UpdateLocalStats`).
     if let (Some(g), false) = (game, state.counted) {
@@ -206,7 +220,12 @@ fn update(
     if waiting {
         let n = sim.roster().iter().filter(|r| r.connected).count();
         let max = w.cfg.mode.max_players;
-        set_text(&mut texts, &labels, at("Waiting/NumOfPlayers (TMP)"), &format!("({n}/{max})"));
+        set_text(
+            &mut texts,
+            &labels,
+            at("Waiting/NumOfPlayers (TMP)"),
+            &format!("({n}/{max})"),
+        );
     }
     // Eliminated (until the result screen).
     let elim = state.eliminated_by.clone().filter(|_| !ended);
@@ -214,7 +233,12 @@ fn update(
     set_display(&mut nodes, at("Eliminated/Container"), elim.is_some());
     if let Some(by) = &elim {
         let s = crate::ui::text::format(&entry(&ui, ELIMINATED), &["FF3000", by]);
-        set_text(&mut texts, &labels, at("Eliminated/Container/EliminationText (TMP)"), &s);
+        set_text(
+            &mut texts,
+            &labels,
+            at("Eliminated/Container/EliminationText (TMP)"),
+            &s,
+        );
     }
     // The transition between the end and the result screen (`MatchWinTransition` / `...Defeat...`).
     set_display(&mut nodes, at("WinFxHolder"), ending && won);
@@ -238,13 +262,22 @@ fn update(
             &crate::menu::mode_display(&ui, &w.cfg.mode.mode_name),
         );
         // Rank gain only with `ShouldUpdateRank` (off for `1v1`).
-        set_display(&mut nodes, b("TopPanel/Details/Trophies"), w.cfg.mode.should_update_rank);
+        set_display(
+            &mut nodes,
+            b("TopPanel/Details/Trophies"),
+            w.cfg.mode.should_update_rank,
+        );
         let rows = rows(g, sim.roster());
         for i in 0..2 {
-            let item = format!("MiddlePanel/LeaderboardContainer/ResultsLeaderboardItem ({})", i + 1);
+            let item = format!(
+                "MiddlePanel/LeaderboardContainer/ResultsLeaderboardItem ({})",
+                i + 1
+            );
             let row = rows.get(i);
             set_display(&mut nodes, b(&item), row.is_some());
-            let Some((name, details, r)) = row else { continue };
+            let Some((name, details, r)) = row else {
+                continue;
+            };
             let p = |x: &str| b(&format!("{item}/{x}"));
             set_text(&mut texts, &labels, p("NameText (TMP)"), name);
             set_text(&mut texts, &labels, p("DetailsText (TMP)"), details);
@@ -258,16 +291,29 @@ fn update(
     }
     // The pause menu (`PausePanel.PauseGame`): the mouse was let go during the match.
     let alive = w.avatar(me).is_some_and(|a| a.alive);
-    let paused = !grab.captured && alive && !ended && !waiting && flow.phase == crate::menu::Phase::Match;
+    let paused =
+        !grab.captured && alive && !ended && !waiting && flow.phase == crate::menu::Phase::Match;
     if paused != state.paused {
         state.paused = paused;
         if !paused {
             state.settings = false;
         }
     }
-    set_display(&mut nodes, pause.get("Container"), state.paused && !state.settings);
-    set_display(&mut nodes, pause.get("Container/Container/PartyIngameSettings"), false);
-    set_display(&mut nodes, pause.get("Container/Container/ColorSettings"), false);
+    set_display(
+        &mut nodes,
+        pause.get("Container"),
+        state.paused && !state.settings,
+    );
+    set_display(
+        &mut nodes,
+        pause.get("Container/Container/PartyIngameSettings"),
+        false,
+    );
+    set_display(
+        &mut nodes,
+        pause.get("Container/Container/ColorSettings"),
+        false,
+    );
 }
 
 fn clicks(
@@ -371,7 +417,11 @@ mod tests {
         };
         assert_eq!(result_of(m, Some(&won), 1, false), MatchResult::Win);
         assert_eq!(result_of(m, Some(&won), 0, false), MatchResult::Loss);
-        assert_eq!(result_of(m, Some(&won), 1, true), MatchResult::Loss, "left mid-game");
+        assert_eq!(
+            result_of(m, Some(&won), 1, true),
+            MatchResult::Loss,
+            "left mid-game"
+        );
         let tie = Outcome {
             winners: vec![0, 1],
             tie: true,
