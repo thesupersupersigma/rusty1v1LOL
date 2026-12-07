@@ -13,6 +13,7 @@ mod modes;
 mod player;
 mod prefab;
 mod scene;
+mod skins;
 mod util;
 
 use std::path::{Path, PathBuf};
@@ -63,6 +64,7 @@ fn run() -> Res<ExitCode> {
     outputs.extend(player::generate(&re)?);
     outputs.extend(map::generate(&re)?);
     outputs.extend(animator::generate(&re)?);
+    outputs.extend(skins::generate(&re)?);
 
     let mut stale = 0;
     for o in &outputs {

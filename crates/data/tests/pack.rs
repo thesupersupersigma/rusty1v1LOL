@@ -29,6 +29,7 @@ fn every_file_round_trips() {
         (files::PLAYER, io::to_ron(&p.player)),
         (files::INPUT_ACTIONS, io::to_ron(&p.input_actions)),
         (files::PRACTICE_MAP, io::to_ron(&p.practice_map)),
+        (files::SKINS, io::to_ron(&p.skins)),
     ];
     for (rel, text) in out {
         let disk = std::fs::read_to_string(dir().join(rel)).unwrap();
