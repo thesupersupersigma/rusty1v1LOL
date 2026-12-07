@@ -73,9 +73,8 @@ fn kill(w: &mut World, a: EntityId, b: EntityId) -> Vec<SimEvent> {
 }
 
 #[test]
-fn a_kill_ends_the_match_and_a_rematch_resets_it() {
+fn a_kill_ends_the_match_and_the_room_stays_on_the_result_screen() {
     let (mut w, a, b, _) = started();
-    // Build something to see it cleared later.
     let place = PlayerInput {
         build: Some(BuildingType::Wall),
         place: true,
@@ -94,8 +93,6 @@ fn a_kill_ends_the_match_and_a_rematch_resets_it() {
         _ => None,
     });
     assert_eq!(ended, Some((vec![a], false, false)));
-    let g = w.game.as_ref().unwrap();
-    assert_eq!((g.wins_of(a), g.wins_of(b)), (1, 0));
     // `respawn_on_death: false`: b stays dead; the result screen after 1.5 + 1 s (50 ticks).
     let mut ev = Vec::new();
     for _ in 0..50 {
@@ -103,28 +100,17 @@ fn a_kill_ends_the_match_and_a_rematch_resets_it() {
     }
     assert!(!w.avatar(b).unwrap().alive);
     assert!(ev.contains(&SimEvent::ResultScreen { round: 1 }));
-    assert_eq!(w.game.as_ref().unwrap().phase, Phase::Ended);
-    // One rematch request is not enough; both start match 2 in a fresh arena.
-    let again = |w: &World, p| PlayerInput {
-        rematch: true,
-        ..idle(w, p)
-    };
-    let ev = w.step(&[again(&w, a), idle(&w, b)]);
-    assert!(ev.contains(&SimEvent::RematchAsked { player: a }));
-    assert_eq!(w.game.as_ref().unwrap().phase, Phase::Ended);
-    let ev = w.step(&[idle(&w, a), again(&w, b)]);
-    assert!(ev.contains(&SimEvent::RoundCountdown {
-        round: 2,
-        ticks: 60
-    }));
-    assert!(w.pieces.is_empty(), "builds cleared");
-    let spawns = &w.cfg.map.spawns.single;
-    for (i, p) in [a, b].into_iter().enumerate() {
-        let av = w.avatar(p).unwrap();
-        assert!(av.alive && av.health == 100 && av.armor == 100);
-        assert_eq!(av.spawn, spawns[i].position);
+    // One match per room since v0.10.0: "Play again" is the lobby's (a new room), nothing here
+    // starts another match, and nobody can act.
+    let mut ev = Vec::new();
+    for _ in 0..200 {
+        ev.extend(w.step(&[idle(&w, a), idle(&w, b)]));
     }
-    assert_eq!(w.game.as_ref().unwrap().wins_of(a), 1, "wins carry over");
+    let g = w.game.as_ref().unwrap();
+    assert_eq!((g.phase, g.round), (Phase::Ended, 1));
+    assert!(!ev
+        .iter()
+        .any(|e| matches!(e, SimEvent::RoundCountdown { .. })));
 }
 
 #[test]
@@ -151,7 +137,7 @@ fn a_leaver_loses_and_a_time_out_ties() {
 }
 
 #[test]
-fn a_new_opponent_after_a_leaver_starts_a_fresh_match() {
+fn a_decided_match_stays_decided_when_someone_joins() {
     let (mut w, a, b, _) = started();
     let mut ev = Vec::new();
     w.remove_player_with(b, &mut ev);
@@ -159,14 +145,16 @@ fn a_new_opponent_after_a_leaver_starts_a_fresh_match() {
         w.step(&[idle(&w, a)]);
     }
     assert_eq!(w.game.as_ref().unwrap().phase, Phase::Ended);
+    // The lobby never puts anyone into a finished room; if something did, the match would stay
+    // over (until v0.9.0 a newcomer started the next match in place).
     let mut ev = Vec::new();
     let c = w.add_player(&mut ev);
-    assert!(ev.contains(&SimEvent::RoundCountdown {
-        round: 2,
-        ticks: 60
-    }));
-    assert!(w.avatar(a).unwrap().alive && w.avatar(c).unwrap().alive);
-    assert_eq!(w.game.as_ref().unwrap().players, [a, c]);
+    assert!(!ev
+        .iter()
+        .any(|e| matches!(e, SimEvent::RoundCountdown { .. })));
+    let g = w.game.as_ref().unwrap();
+    assert_eq!((g.phase, g.round), (Phase::Ended, 1));
+    assert_eq!(g.players, [a, c]);
 }
 
 #[test]

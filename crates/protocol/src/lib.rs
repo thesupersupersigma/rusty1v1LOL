@@ -10,6 +10,7 @@
 #![forbid(unsafe_code)]
 
 pub mod bot;
+pub mod lobby;
 pub mod record;
 pub mod room;
 pub mod session;
@@ -24,7 +25,7 @@ use serde::{Deserialize, Serialize};
 pub use snapshot::Snapshot;
 
 /// Bumped on every change to a message or to anything a message carries (sim state included).
-pub const PROTOCOL_VERSION: u16 = 3;
+pub const PROTOCOL_VERSION: u16 = 4;
 /// Default server port (`rusty1v1-server --bind`).
 pub const DEFAULT_PORT: u16 = 9800;
 /// Most inputs one [`ClientMsg::Input`] carries (the oldest unconfirmed first).
@@ -35,13 +36,16 @@ pub const MAX_NAME: usize = 24;
 /// Client to server.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum ClientMsg {
-    /// First message. The server answers [`ServerMsg::Welcome`] or [`ServerMsg::Rejected`].
-    /// `skin` is the skin the player wears, an id of `skins.ron` (the original sends the same string
-    /// in `ChangeSkinsRPC`); an id the server does not know becomes the default skin.
+    /// First message: joins the matchmaking queue of `mode` (empty: the server's default mode). The
+    /// server answers [`ServerMsg::Queued`] while it looks for opponents, then
+    /// [`ServerMsg::Welcome`] when a room starts, or [`ServerMsg::Rejected`]. `skin` is the skin the
+    /// player wears, an id of `skins.ron` (the original sends the same string in `ChangeSkinsRPC`);
+    /// an id the server does not know becomes the default skin.
     Hello {
         version: u16,
         name: String,
         skin: String,
+        mode: String,
     },
     /// Commands for consecutive ticks starting at `first`: `inputs[i]` is for the step that
     /// starts at world tick `first + i`. Every unconfirmed command is sent again each tick, so a
@@ -71,9 +75,15 @@ pub enum ServerMsg {
         /// The server's tick when it said hello.
         tick: u64,
     },
-    /// Not joined (version, room full, bad name); the server closes the connection.
+    /// Not joined (version, room full, bad name, unknown mode); the server closes the connection.
     Rejected {
         reason: String,
+    },
+    /// Waiting in the queue: `players` of the `max` a room needs (the original's matchmaking screen
+    /// shows them as `players/max`, `LoaderUI.UpdateRoomInfo`). Sent again whenever it changes.
+    Queued {
+        players: u32,
+        max: u32,
     },
     Snapshot(Box<Snapshot>),
 }
@@ -161,6 +171,7 @@ mod tests {
                 version: PROTOCOL_VERSION,
                 name: "Super".into(),
                 skin: "lol.1v1.playerskins.pack.quick.cyber".into(),
+                mode: "1v1".into(),
             },
             ClientMsg::Input {
                 ack: Some(77),
@@ -185,6 +196,8 @@ mod tests {
             tick: 1234,
         };
         assert_eq!(decode::<ServerMsg>(&encode(&s)).unwrap(), s);
+        let q = ServerMsg::Queued { players: 1, max: 2 };
+        assert_eq!(decode::<ServerMsg>(&encode(&q)).unwrap(), q);
     }
 
     #[test]

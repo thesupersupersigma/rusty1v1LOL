@@ -47,9 +47,6 @@ pub struct PlayerInput {
     /// `Edit` 7 / `Place` / `ResetEdit` 8 is client UX; the server validates the final mask against
     /// the piece's edit table, `building.md` §5.1). The full mask resets the piece.
     pub edit: Option<u32>,
-    /// Play again, pressed on the result screen (the original's result-screen button,
-    /// `ResultScreenManager.OnPlayAgainPressed`; a key here). See [`crate::game`].
-    pub rematch: bool,
 }
 
 impl Default for PlayerInput {
@@ -71,7 +68,6 @@ impl Default for PlayerInput {
             rotate: false,
             interact: false,
             edit: None,
-            rematch: false,
         }
     }
 }

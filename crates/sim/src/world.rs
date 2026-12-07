@@ -392,19 +392,6 @@ impl World {
                 }
             }
         }
-        if let Some(g) = &mut self.game {
-            for i in cmd.iter().flatten().filter(|i| i.rematch) {
-                let before = g.rematch.len();
-                let change = g.ask_rematch(i.player, &self.cfg.mode);
-                if g.rematch.len() > before || change.is_some() {
-                    events.push(SimEvent::RematchAsked { player: i.player });
-                }
-                if let Some(change) = change {
-                    self.apply_match(change, &mut events);
-                    break;
-                }
-            }
-        }
         // `CanPlayersAct`: outside a running match only the look goes through.
         if self.game.as_ref().is_some_and(|g| !g.can_act()) {
             for i in cmd.iter_mut().flatten() {

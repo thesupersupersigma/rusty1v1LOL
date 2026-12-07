@@ -405,7 +405,6 @@ fn fmt_event(e: &SimEvent, names: &[String]) -> String {
             timed_out,
         } => format!("  match {round}: ended, winners {winners:?} tie {tie} timed out {timed_out}"),
         SimEvent::ResultScreen { round } => format!("  match {round}: result screen"),
-        SimEvent::RematchAsked { player } => format!("p{player} asks for a rematch"),
     }
 }
 

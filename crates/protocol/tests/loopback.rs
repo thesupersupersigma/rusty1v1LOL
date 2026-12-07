@@ -157,23 +157,24 @@ fn netsim_1v1_converges() {
     assert_converged(&o, 0.05);
 }
 
-/// Mode `1v1` through the in-process server: the match flow reaches both clients, a kill ends a
-/// match, the bots ask for a rematch on the result screen and the next one starts.
+/// Mode `1v1` through the in-process server: the match flow reaches both clients, a kill ends the
+/// match and both get the result screen; the room plays one match (since v0.10.0 "Play again" goes
+/// back to the lobby, `lobby.rs`, instead of a rematch in place).
 #[test]
 fn the_1v1_match_flow_reaches_both_clients() {
     let o = play("1v1", None, Duration::ZERO, 900, 10);
     let count = |f: fn(&SimEvent) -> bool| o.rounds.iter().filter(|e| f(e)).count();
-    assert!(
-        count(|e| matches!(e, SimEvent::RoundEnded { tie: false, .. })) >= 1,
+    assert_eq!(
+        count(|e| matches!(e, SimEvent::RoundEnded { tie: false, .. })),
+        1,
         "{:?}",
         o.rounds
     );
-    assert!(
-        o.rounds.contains(&SimEvent::RoundCountdown {
-            round: 2,
-            ticks: 60
-        }),
-        "no rematch: {:?}",
+    assert!(o.rounds.contains(&SimEvent::ResultScreen { round: 1 }));
+    assert_eq!(
+        count(|e| matches!(e, SimEvent::RoundCountdown { .. })),
+        1,
+        "one match: {:?}",
         o.rounds
     );
     assert_eq!(o.host.room.world().game.as_ref().unwrap().players.len(), 2);

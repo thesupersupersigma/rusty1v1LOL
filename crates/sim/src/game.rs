@@ -6,9 +6,9 @@
 //!
 //! The original has one round per match: a kill, a leaver or the time limit ends it, then the
 //! result screen offers "Play again", which leaves the room and queues for a new match
-//! (`MatchResultScreen.cs:30-37`). Here the two players stay in the room instead: once everyone
-//! present asks for a rematch the next match starts in place, and the room counts wins (our
-//! addition).
+//! (`MatchResultScreen.cs:30-37`). So does this port since v0.10.0: a room plays one match, and the
+//! lobby (`rusty1v1_protocol::lobby`) matches the players again (v0.8.0–v0.9.0 had a rematch in place
+//! and counted wins per room instead; `brainstorm.md` §1.23).
 use rusty1v1_data::modes::{ModeInfo, WinConditionType};
 use serde::{Deserialize, Serialize};
 
@@ -50,12 +50,8 @@ pub struct Match {
     pub round: u32,
     /// Players in the room, in join order (their spawn order, `GetPlayerSpawnPoint`).
     pub players: Vec<EntityId>,
-    /// Matches won in this room, by player (our addition; the original has no series).
-    pub wins: Vec<(EntityId, u32)>,
-    /// The last match's result.
+    /// The match's result, once decided.
     pub outcome: Option<Outcome>,
-    /// Players on the result screen who asked for a rematch.
-    pub rematch: Vec<EntityId>,
 }
 
 /// What the match did this step, for [`crate::SimEvent`]s and the world.
@@ -81,9 +77,7 @@ impl Match {
             phase: Phase::Waiting,
             round: 0,
             players: Vec::new(),
-            wins: Vec::new(),
             outcome: None,
-            rematch: Vec::new(),
         }
     }
 
@@ -92,28 +86,21 @@ impl Match {
         matches!(self.phase, Phase::InProgress { .. } | Phase::Ending { .. })
     }
 
-    pub fn wins_of(&self, id: EntityId) -> u32 {
-        self.wins.iter().find(|w| w.0 == id).map_or(0, |w| w.1)
-    }
-
     fn enough(&self, mode: &ModeInfo) -> bool {
         self.players.len() >= mode.min_players.max(1) as usize
     }
 
-    /// A player joined. A full room starts a match from the waiting room or the result screen
-    /// (the newcomer's opponent left).
+    /// A player joined. A full room starts the match from the waiting room; a decided match stays
+    /// decided.
     pub fn join(&mut self, id: EntityId, mode: &ModeInfo) -> Option<Change> {
         self.players.push(id);
-        self.rematch.clear();
-        (matches!(self.phase, Phase::Waiting | Phase::Ended) && self.enough(mode))
-            .then_some(Change::Start)
+        (self.phase == Phase::Waiting && self.enough(mode)).then_some(Change::Start)
     }
 
     /// A player left (`PlayerLeftRoom` → `CheckForGameOver`). Before the start the others wait
     /// again; during a match the players still in play win.
     pub fn leave(&mut self, id: EntityId, alive: &[EntityId]) -> Option<Change> {
         self.players.retain(|&p| p != id);
-        self.rematch.clear();
         match self.phase {
             Phase::Starting { .. } => {
                 self.phase = Phase::Waiting;
@@ -147,26 +134,8 @@ impl Match {
             tie,
             timed_out,
         };
-        if !outcome.tie {
-            for &w in &outcome.winners {
-                match self.wins.iter_mut().find(|e| e.0 == w) {
-                    Some(e) => e.1 += 1,
-                    None => self.wins.push((w, 1)),
-                }
-            }
-        }
         self.outcome = Some(outcome.clone());
         Some(Change::Ended(outcome))
-    }
-
-    /// A rematch request from the result screen; everyone in a full room asking starts one.
-    pub fn ask_rematch(&mut self, id: EntityId, mode: &ModeInfo) -> Option<Change> {
-        if self.phase != Phase::Ended || !self.players.contains(&id) || self.rematch.contains(&id) {
-            return None;
-        }
-        self.rematch.push(id);
-        (self.enough(mode) && self.players.iter().all(|p| self.rematch.contains(p)))
-            .then_some(Change::Start)
     }
 
     /// Enters `Starting` for the next match (after the world has reset the arena). `scene_delay`:
@@ -178,7 +147,6 @@ impl Match {
             scene_delay
         };
         self.round += 1;
-        self.rematch.clear();
         self.phase = Phase::Starting {
             ticks: ticks(delay, dt).max(1),
         };
@@ -244,13 +212,6 @@ impl Match {
         for &p in &self.players {
             h.u64(p.into());
         }
-        for &(p, w) in &self.wins {
-            h.u64(p.into());
-            h.u64(w.into());
-        }
-        for &p in &self.rematch {
-            h.u64(p.into());
-        }
         h.bool(self.outcome.as_ref().is_some_and(|o| o.tie));
     }
 }
@@ -302,7 +263,6 @@ mod tests {
                 timed_out: false
             })
         );
-        assert_eq!((m.wins_of(6), m.wins_of(5)), (1, 0));
         // Time out with both alive: a tie, nobody scores.
         let mut t = Match::new();
         t.join(1, m1);
@@ -313,6 +273,5 @@ mod tests {
             panic!("time out ends the match")
         };
         assert!(o.tie && o.timed_out && o.winners == [1, 2]);
-        assert_eq!(t.wins_of(1) + t.wins_of(2), 0);
     }
 }

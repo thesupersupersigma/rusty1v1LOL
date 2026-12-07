@@ -51,6 +51,11 @@ pub struct Counters {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Status {
     Connecting,
+    /// In the matchmaking queue: `players` of the `max` a room needs.
+    Queued {
+        players: u32,
+        max: u32,
+    },
     Playing,
     Closed(String),
 }
@@ -86,18 +91,32 @@ pub struct Session {
 }
 
 impl Session {
-    /// Says hello over `transport`, wearing `skin`. `data` must be the server's data pack.
+    /// Says hello over `transport`, wearing `skin`, for the server's default mode. `data` must be the
+    /// server's data pack.
     pub fn connect(
+        transport: Box<dyn Transport>,
+        data: DataPack,
+        name: &str,
+        skin: &str,
+        min_lead: i32,
+    ) -> Self {
+        Self::queue(transport, data, name, skin, "", min_lead)
+    }
+
+    /// [`Session::connect`] for the matchmaking queue of `mode` (`docs/port/netcode.md` §11).
+    pub fn queue(
         mut transport: Box<dyn Transport>,
         data: DataPack,
         name: &str,
         skin: &str,
+        mode: &str,
         min_lead: i32,
     ) -> Self {
         let hello = encode(&ClientMsg::Hello {
             version: PROTOCOL_VERSION,
             name: name.to_owned(),
             skin: skin.to_owned(),
+            mode: mode.to_owned(),
         });
         let counters = Counters {
             bytes_out: hello.len() as u64,
@@ -308,7 +327,7 @@ impl Session {
                 Err(e) => self.close(format!("server sent garbage: {e}")),
             }
         }
-        if let (Some(why), Status::Connecting | Status::Playing) =
+        if let (Some(why), Status::Connecting | Status::Queued { .. } | Status::Playing) =
             (self.transport.closed(), &self.status)
         {
             self.status = Status::Closed(format!("disconnected: {why}"));
@@ -339,7 +358,7 @@ impl Session {
                 mode,
                 seed,
                 tick,
-            } if self.status == Status::Connecting => {
+            } if matches!(self.status, Status::Connecting | Status::Queued { .. }) => {
                 if version != crate::PROTOCOL_VERSION {
                     return self.close(format!("server speaks protocol {version}"));
                 }
@@ -351,6 +370,11 @@ impl Session {
                 self.status = Status::Playing;
             }
             ServerMsg::Rejected { reason } => self.close(format!("rejected: {reason}")),
+            ServerMsg::Queued { players, max }
+                if matches!(self.status, Status::Connecting | Status::Queued { .. }) =>
+            {
+                self.status = Status::Queued { players, max };
+            }
             ServerMsg::Snapshot(s) if self.status == Status::Playing => {
                 if self.history.back().is_some_and(|b| b.tick >= s.tick) {
                     return; // overtaken by a newer one

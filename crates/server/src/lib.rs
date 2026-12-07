@@ -1,10 +1,11 @@
-//! `rusty1v1-server`: one authoritative room over WebSocket (`docs/port/netcode.md`). No Bevy:
-//! the room steps `rusty1v1-sim` at its fixed rate; clients only send their commands.
+//! `rusty1v1-server`: a lobby of authoritative rooms over WebSocket (`docs/port/netcode.md` §11). No
+//! Bevy: clients queue for a mode, every full queue gets a room that steps `rusty1v1-sim` at its fixed
+//! rate, and clients only send their commands.
 #![forbid(unsafe_code)]
 
 use rusty1v1_data::DataPack;
 use rusty1v1_protocol::bot::{Bot, Role};
-use rusty1v1_protocol::room::{Host, Room};
+use rusty1v1_protocol::lobby::Lobby;
 use rusty1v1_protocol::session::{Session, Status};
 use rusty1v1_protocol::ws;
 use rusty1v1_sim::SimEvent;
@@ -18,8 +19,10 @@ use std::time::{Duration, Instant};
 #[derive(Debug, Clone)]
 pub struct Options {
     pub bind: SocketAddr,
+    /// The mode a hello without one queues for.
     pub mode: String,
     pub seed: u64,
+    /// Players a room starts with (2 for the 1v1).
     pub max_players: usize,
     /// One log line per tick.
     pub tick_log: bool,
@@ -38,19 +41,20 @@ macro_rules! log {
     };
 }
 
-/// Runs the room until `stop` is set, then closes every connection and returns the host (tests
-/// inspect it). `ready` gets the bound address once clients can connect.
+/// Runs the lobby until `stop` is set, then closes every connection and returns it (tests inspect
+/// its rooms). `ready` gets the bound address once clients can connect.
 pub fn serve(
     data: &DataPack,
     opts: &Options,
     stop: Arc<AtomicBool>,
     ready: Option<Sender<SocketAddr>>,
-) -> Result<Host, String> {
+) -> Result<Lobby, String> {
     let start = Instant::now();
-    let room =
-        Room::new(data, &opts.mode, opts.seed, opts.max_players).map_err(|e| e.to_string())?;
-    let dt = Duration::from_secs_f32(room.world().cfg.dt);
-    let mut host = Host::new(room);
+    if data.modes.mode(&opts.mode).is_none() {
+        return Err(format!("no mode {:?} in modes.ron", opts.mode));
+    }
+    let dt = Duration::from_secs_f32(data.player.time.fixed_delta_time);
+    let mut lobby = Lobby::new(data, &opts.mode, opts.seed, opts.max_players);
     let listener = TcpListener::bind(opts.bind).map_err(|e| format!("bind {}: {e}", opts.bind))?;
     let addr = listener.local_addr().map_err(|e| e.to_string())?;
     log!(
@@ -59,7 +63,7 @@ pub fn serve(
         "listening",
         addr = addr.to_string(),
         mode = &opts.mode,
-        max_players = opts.max_players
+        room_size = opts.max_players
     );
     if let Some(r) = ready {
         let _ = r.send(addr);
@@ -103,8 +107,7 @@ pub fn serve(
     };
     let mut next = Instant::now();
     let (mut window, mut window_bytes, mut window_busy) =
-        (Instant::now(), host.bytes_sent, Duration::ZERO);
-    let mut players: Vec<String> = Vec::new();
+        (Instant::now(), lobby.bytes_sent, Duration::ZERO);
     while !stop.load(Ordering::Relaxed) {
         let wait = next.saturating_duration_since(Instant::now());
         let got = conns.recv_timeout(wait);
@@ -114,8 +117,8 @@ pub fn serve(
         if let Ok((peer, t)) = got {
             match t {
                 Ok(t) => {
-                    let id = host.add(Box::new(t));
-                    log!(start, "info", "connect", client = id, peer = peer);
+                    let id = lobby.add(Box::new(t));
+                    log!(start, "info", "connect", conn = id, peer = peer);
                 }
                 Err(e) => log!(start, "warn", "handshake_failed", peer = peer, error = e),
             }
@@ -131,118 +134,78 @@ pub fn serve(
         } else {
             next + dt
         };
-        let before = host.bytes_sent;
-        let r = host.tick();
+        let before = lobby.bytes_sent;
+        let r = lobby.tick();
         let busy = now.elapsed();
         window_busy += busy;
-        let tick = host.room.world().tick;
-        for (id, why) in &r.closed {
-            log!(start, "info", "disconnect", client = *id, reason = why);
+        for (id, why) in &r.left {
+            log!(start, "info", "disconnect", conn = *id, reason = why);
         }
-        let roster = host.room.roster();
-        for p in roster.iter().skip(players.len()) {
-            log!(start, "info", "join", player = p.player, name = &p.name);
+        for (id, mode, n) in &r.queued {
+            log!(
+                start,
+                "info",
+                "queued",
+                conn = *id,
+                mode = mode,
+                waiting = *n
+            );
         }
-        players = roster.iter().map(|p| p.name.clone()).collect();
-        for e in &r.events {
-            if let SimEvent::PieceBuilt {
-                piece,
-                kind,
-                pos,
-                creator,
-                ..
-            } = e
-            {
-                log!(
-                    start,
-                    "info",
-                    "build",
-                    tick = tick,
-                    piece = *piece,
-                    kind = *kind,
-                    pos = pos.to_array(),
-                    creator = *creator
-                );
-            }
-            match e {
-                SimEvent::RoundCountdown { round, .. } => {
-                    log!(start, "info", "match_starting", tick = tick, round = *round)
-                }
-                SimEvent::RoundStarted { round } => {
-                    log!(start, "info", "match_started", tick = tick, round = *round)
-                }
-                SimEvent::RoundEnded {
-                    round,
-                    winners,
-                    tie,
-                    timed_out,
-                } => {
-                    let names: Vec<_> = winners
-                        .iter()
-                        .filter_map(|w| roster.iter().find(|p| p.player == *w))
-                        .map(|p| p.name.clone())
-                        .collect();
-                    log!(
-                        start,
-                        "info",
-                        "match_ended",
-                        tick = tick,
-                        round = *round,
-                        winners = names,
-                        tie = *tie,
-                        timed_out = *timed_out
-                    )
-                }
-                SimEvent::WaitingForPlayers => log!(start, "info", "match_waiting", tick = tick),
-                _ => {}
-            }
-            if let SimEvent::Killed { victim, killer, .. } = e {
-                let name = |id: u32| {
-                    roster
-                        .iter()
-                        .find(|p| p.player == id)
-                        .map(|p| p.name.clone())
-                };
-                if let Some(v) = name(*victim) {
-                    log!(
-                        start,
-                        "info",
-                        "kill",
-                        tick = tick,
-                        victim = v,
-                        killer = killer.and_then(name)
-                    );
-                }
-            }
+        for (room, mode, names) in &r.opened {
+            log!(
+                start,
+                "info",
+                "room_opened",
+                room = *room,
+                mode = mode,
+                players = names
+            );
         }
+        for (room, tick_report) in &r.rooms {
+            let Some(slot) = lobby.rooms().iter().find(|s| s.id == *room) else {
+                continue;
+            };
+            log_room(start, *room, &slot.host.room, tick_report);
+        }
+        for room in &r.closed_rooms {
+            log!(start, "info", "room_closed", room = *room);
+        }
+        let rooms = lobby.rooms().len();
         if opts.tick_log {
             log!(
                 start,
                 "debug",
                 "tick",
-                tick = tick,
-                players = host.room.players(),
-                bytes = host.bytes_sent - before,
+                rooms = rooms,
+                connections = lobby.connections(),
+                bytes = lobby.bytes_sent - before,
                 step_us = busy.as_micros() as u64
             );
         }
         if window.elapsed() >= Duration::from_secs(10) {
             let secs = window.elapsed().as_secs_f64();
-            let bps = (host.bytes_sent - window_bytes) as f64 / secs;
+            let bps = (lobby.bytes_sent - window_bytes) as f64 / secs;
             log!(
                 start,
                 "info",
                 "stats",
-                tick = tick,
-                players = host.room.players(),
+                rooms = rooms,
+                connections = lobby.connections(),
                 bytes_per_s = bps.round() as u64,
-                bytes_per_s_per_client = (bps / host.connections().max(1) as f64).round() as u64,
+                bytes_per_s_per_client = (bps / lobby.connections().max(1) as f64).round() as u64,
                 busy_percent = (100.0 * window_busy.as_secs_f64() / secs * 100.0).round() / 100.0
             );
-            (window, window_bytes, window_busy) = (Instant::now(), host.bytes_sent, Duration::ZERO);
+            (window, window_bytes, window_busy) =
+                (Instant::now(), lobby.bytes_sent, Duration::ZERO);
         }
     }
-    log!(start, "info", "shutdown", players = host.room.players());
+    log!(
+        start,
+        "info",
+        "shutdown",
+        rooms = lobby.rooms().len(),
+        connections = lobby.connections()
+    );
     // Wake the accepting thread so it sees the stop.
     let _ = std::net::TcpStream::connect(addr);
     let _ = accepting.join();
@@ -251,7 +214,123 @@ pub fn serve(
             log!(start, "warn", "bot_failed", error = e);
         }
     }
-    Ok(host)
+    Ok(lobby)
+}
+
+/// A room's step in the log: joins, builds, kills and the match flow, each with its room.
+fn log_room(
+    start: Instant,
+    room: u64,
+    r: &rusty1v1_protocol::room::Room,
+    t: &rusty1v1_protocol::room::TickReport,
+) {
+    let tick = r.world().tick;
+    let roster = r.roster();
+    let name = |id: u32| {
+        roster
+            .iter()
+            .find(|p| p.player == id)
+            .map(|p| p.name.clone())
+    };
+    for (id, why) in &t.closed {
+        log!(
+            start,
+            "info",
+            "left_room",
+            room = room,
+            client = *id,
+            reason = why
+        );
+    }
+    for e in &t.events {
+        match e {
+            SimEvent::Spawned { player, .. } => {
+                if let Some(n) = name(*player) {
+                    log!(
+                        start,
+                        "info",
+                        "join",
+                        room = room,
+                        player = *player,
+                        name = n
+                    );
+                }
+            }
+            SimEvent::PieceBuilt {
+                piece,
+                kind,
+                pos,
+                creator,
+                ..
+            } => log!(
+                start,
+                "info",
+                "build",
+                room = room,
+                tick = tick,
+                piece = *piece,
+                kind = *kind,
+                pos = pos.to_array(),
+                creator = *creator
+            ),
+            SimEvent::RoundCountdown { round, .. } => {
+                log!(
+                    start,
+                    "info",
+                    "match_starting",
+                    room = room,
+                    tick = tick,
+                    round = *round
+                )
+            }
+            SimEvent::RoundStarted { round } => {
+                log!(
+                    start,
+                    "info",
+                    "match_started",
+                    room = room,
+                    tick = tick,
+                    round = *round
+                )
+            }
+            SimEvent::RoundEnded {
+                round,
+                winners,
+                tie,
+                timed_out,
+            } => {
+                let names: Vec<_> = winners.iter().filter_map(|w| name(*w)).collect();
+                log!(
+                    start,
+                    "info",
+                    "match_ended",
+                    room = room,
+                    tick = tick,
+                    round = *round,
+                    winners = names,
+                    tie = *tie,
+                    timed_out = *timed_out
+                )
+            }
+            SimEvent::WaitingForPlayers => {
+                log!(start, "info", "match_waiting", room = room, tick = tick)
+            }
+            SimEvent::Killed { victim, killer, .. } => {
+                if let Some(v) = name(*victim) {
+                    log!(
+                        start,
+                        "info",
+                        "kill",
+                        room = room,
+                        tick = tick,
+                        victim = v,
+                        killer = killer.and_then(name)
+                    );
+                }
+            }
+            _ => {}
+        }
+    }
 }
 
 /// A scripted client on its own thread. Phases: play, then idle, then stop (returns the session).

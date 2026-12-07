@@ -202,11 +202,9 @@ pub enum SimEvent {
         tie: bool,
         timed_out: bool,
     },
-    /// The result screen: nobody can act; players can ask for a rematch.
+    /// The result screen: nobody can act; "Play again" leaves the room for matchmaking (the
+    /// client's, `docs/port/ui.md` §2).
     ResultScreen {
         round: u32,
-    },
-    RematchAsked {
-        player: EntityId,
     },
 }
