@@ -78,6 +78,10 @@ pub struct UiNode {
     /// `AspectRatioFitter`: (mode, width / height). Mode 4 = envelope parent, 3 = fit in parent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aspect: Option<(u8, f32)>,
+    /// A `Canvas` with its own sorting (`m_OverrideSorting`, or a scene's root canvas): its sorting order;
+    /// a screen-space-camera root canvas (drawn behind the overlay canvases) is -1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort: Option<i32>,
     /// The game's own MonoBehaviours on the node (short class names), for the code that binds to it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scripts: Vec<String>,
@@ -316,6 +320,7 @@ mod tests {
             scroll: None,
             input: false,
             aspect: None,
+            sort: None,
             scripts: vec![],
             children,
         }

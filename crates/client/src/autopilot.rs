@@ -32,6 +32,7 @@ pub enum Step {
     Bot(Role),
     Release,
     Quit,
+    Dump(String, String),
 }
 
 pub fn parse(s: &str) -> Result<Vec<Step>, String> {
@@ -64,6 +65,10 @@ pub fn parse(s: &str) -> Result<Vec<Step>, String> {
                     _ => return Err(format!("--auto {x:?}: bot:shooter or bot:builder")),
                 }),
                 "release" => Step::Release,
+                "dump" => {
+                    let (a, b) = node()?;
+                    Step::Dump(a, b)
+                }
                 "quit" => Step::Quit,
                 _ => return Err(format!("--auto: unknown step {x:?}")),
             })
@@ -134,6 +139,7 @@ fn drive(
     mut fields: Query<(Entity, &mut TextField)>,
     sim: Option<ResMut<Sim>>,
     mut cursor: Query<&mut CursorOptions>,
+    computed: Query<&ComputedNode>,
     mut clicked: MessageWriter<Clicked>,
     mut exit: MessageWriter<AppExit>,
 ) {
@@ -224,6 +230,25 @@ fn drive(
             for mut c in &mut cursor {
                 c.grab_mode = CursorGrabMode::None;
                 c.visible = true;
+            }
+            true
+        }
+        Step::Dump(screen, path) => {
+            let mut at = trees
+                .iter()
+                .find(|(_, t)| t.screen == *screen)
+                .and_then(|(_, t)| t.get(path));
+            while let Some(e) = at {
+                let (n, v, p) = nodes.get(e).map_or((None, None, None), |(n, v, p)| {
+                    (
+                        Some((n.display, n.width, n.height)),
+                        v.copied(),
+                        p.map(ChildOf::parent),
+                    )
+                });
+                let c = computed.get(e).ok().map(|c| (c.size(), c.is_empty()));
+                info!("--auto: dump {e} node {n:?} vis {v:?} computed {c:?}");
+                at = p;
             }
             true
         }
