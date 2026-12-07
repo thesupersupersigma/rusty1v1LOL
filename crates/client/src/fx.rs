@@ -1,5 +1,5 @@
-//! What the sim's events look and sound like: muzzle flashes, tracers, damage numbers, hit
-//! markers, dummy flashes, messages and sounds. All placeholders; none of it feeds back.
+//! What the sim's events look and sound like: muzzle flashes, tracers, damage numbers, dummy
+//! flashes, messages and sounds (the hit marker is the HUD's, `hud.rs`). All placeholders; none of it feeds back.
 use bevy::audio::Volume;
 use bevy::prelude::*;
 use rusty1v1_data::combat::WeaponType;
@@ -13,7 +13,6 @@ use crate::scene::{muzzle, Alpha, Avatars, MainCamera, SceneSet};
 use crate::sim::Sim;
 
 const DUMMY_FLASH: f32 = 0.12;
-const MARKER_TIME: f32 = 0.25;
 const NUMBER_TIME: f32 = 0.9;
 const TRACER_TIME: f32 = 0.1;
 const FLASH_TIME: f32 = 0.08;
@@ -21,7 +20,6 @@ const TRACER_MAX: f32 = 80.0;
 
 const BODY: Color = Color::WHITE;
 const HEADSHOT: Color = Color::srgb(1.0, 0.85, 0.1);
-const KILL: Color = Color::srgb(1.0, 0.2, 0.15);
 
 pub fn play(commands: &mut Commands, lib: &Library, name: &str) {
     if let Some((source, volume)) = lib.sound(name) {
@@ -44,12 +42,6 @@ impl Toast {
         self.text = text.into();
         self.left = 2.0;
     }
-}
-
-#[derive(Resource, Default)]
-pub struct HitMarker {
-    pub left: f32,
-    pub color: Color,
 }
 
 #[derive(Resource, Default)]
@@ -130,7 +122,6 @@ fn events(
     mut look: ResMut<Look>,
     mut avatars: ResMut<Avatars>,
     mut tracers: ResMut<Tracers>,
-    mut marker: ResMut<HitMarker>,
     mut toast: ResMut<Toast>,
     flash: Res<FlashAssets>,
 ) {
@@ -215,10 +206,6 @@ fn events(
                 match target {
                     Target::Avatar(v) => {
                         let color = if headshots > 0 { HEADSHOT } else { BODY };
-                        *marker = HitMarker {
-                            left: MARKER_TIME,
-                            color,
-                        };
                         number(
                             &mut commands,
                             point,
@@ -273,14 +260,6 @@ fn events(
                     "audio/hit_me_2"
                 },
             ),
-            SimEvent::Killed {
-                killer: Some(k), ..
-            } if k == me => {
-                *marker = HitMarker {
-                    left: MARKER_TIME * 2.0,
-                    color: KILL,
-                }
-            }
             SimEvent::PieceBuilt { .. } => play(&mut commands, &lib, "audio/build_place"),
             SimEvent::PieceRemoved { .. } => play(&mut commands, &lib, "audio/build_destroy"),
             SimEvent::PieceEdited { .. } => play(&mut commands, &lib, "audio/edit_finish"),
@@ -353,7 +332,6 @@ pub struct FxPlugin;
 impl Plugin for FxPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Toast>()
-            .init_resource::<HitMarker>()
             .init_resource::<Tracers>()
             .add_systems(Startup, setup)
             .add_systems(Update, events.in_set(SceneSet::Frame))
