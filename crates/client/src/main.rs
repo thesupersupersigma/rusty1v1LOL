@@ -5,8 +5,10 @@
 #[cfg(all(feature = "dev", not(target_os = "linux")))]
 compile_error!("the `dev` feature (Bevy dynamic linking) is for native Linux only");
 
+mod animator;
 mod boot;
 mod capture;
+mod character;
 mod cli;
 mod debug;
 mod edit;
@@ -106,6 +108,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>) -> App {
             connect: cli.connect,
             name: cli.name.unwrap_or_else(|| "Player".into()),
             netsim: cli.netsim,
+            capsules: cli.capsules,
         })
         .insert_resource(scene::Lockstep(lockstep))
         .insert_resource(capture::Capture::new(cli.screenshots, cli.exit_at))
@@ -119,6 +122,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>) -> App {
             fx::FxPlugin,
             hud::HudPlugin,
             capture::CapturePlugin,
+            character::CharacterPlugin,
             net::NetPlugin,
             debug::DebugPlugin,
         ))
