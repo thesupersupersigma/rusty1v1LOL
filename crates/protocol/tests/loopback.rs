@@ -137,3 +137,25 @@ fn netsim_1v1_converges() {
     );
     assert_converged(&o, 0.05);
 }
+
+#[test]
+fn remote_players_are_drawn_between_snapshots_never_past_them() {
+    let o = play(None, Duration::ZERO, 200, 0);
+    let s = &o.clients[0];
+    let other = o.clients[1].me().unwrap();
+    let newest = s.newest_tick().unwrap();
+    let state = |t: u64| s.state_at(t).unwrap().avatars[other as usize].clone();
+    let (a, b) = (state(newest - 3), state(newest - 2));
+    let pose = |at: f64| s.remote_pose(other, at).unwrap();
+    assert_eq!(pose((newest - 3) as f64).0, a.pos);
+    let (mid, yaw, _) = pose((newest - 3) as f64 + 0.5);
+    if a.pos.distance(b.pos) < 5.0 {
+        assert!(mid.abs_diff_eq(a.pos.lerp(b.pos, 0.5), 1e-4));
+        // Yaw takes the short way round.
+        let turn = (b.yaw - a.yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
+            - std::f32::consts::PI;
+        assert!((yaw - (a.yaw + turn * 0.5)).abs() < 1e-5);
+    }
+    // Never guessed past the newest snapshot.
+    assert_eq!(pose(newest as f64 + 3.0).0, state(newest).pos);
+}

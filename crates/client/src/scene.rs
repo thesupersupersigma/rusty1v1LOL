@@ -293,7 +293,7 @@ fn avatars(
         let (yaw, pitch) = if mine {
             (look.yaw, look.pitch)
         } else {
-            (a.yaw, a.pitch)
+            sim.look_of(a.id)
         };
         if let Ok(mut t) = transforms.get_mut(view.root) {
             t.translation = sim.feet(a.id, alpha.0);
