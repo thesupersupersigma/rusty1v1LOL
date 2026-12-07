@@ -190,9 +190,24 @@ fn drive(
         }
         Step::Wait(s) => pilot.waited.as_secs_f32() >= *s,
         Step::Shot(file) => {
-            if !pilot.shot_pending {
+            if !pilot.shot_pending || cfg!(target_arch = "wasm32") {
                 // Let the screen settle (layout, images, the frame after a click) first.
                 if pilot.waited < Duration::from_millis(1500) {
+                    return;
+                }
+                // The browser cannot write files: the test harness (tools/web-smoke.mjs) takes the
+                // picture when it reads this line, and gets 2 s for it.
+                if cfg!(target_arch = "wasm32") {
+                    if pilot.waited < Duration::from_millis(3500) {
+                        if !pilot.shot_pending {
+                            info!("--auto: mark {file}");
+                            pilot.shot_pending = true;
+                        }
+                        return;
+                    }
+                    pilot.shot_pending = false;
+                    pilot.at += 1;
+                    pilot.waited = Duration::ZERO;
                     return;
                 }
                 let path = std::path::PathBuf::from(file);
