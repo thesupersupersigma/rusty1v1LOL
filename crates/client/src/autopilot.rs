@@ -171,6 +171,7 @@ fn drive(
                     clicked.write(Clicked {
                         screen: screen.clone(),
                         path: part,
+                        entity: e,
                     });
                     true
                 }

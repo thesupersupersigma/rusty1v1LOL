@@ -1,5 +1,6 @@
 //! Edit mode: picking tiles on a piece and confirming the mask. This is only the UI; the sim says
 //! which piece is targeted, whether it is yours and in range, and whether the shape exists.
+use bevy::input::mouse::AccumulatedMouseScroll;
 use bevy::prelude::*;
 use rusty1v1_data::building::BuildPieceDef;
 use rusty1v1_sim::building as bld;
@@ -10,6 +11,7 @@ use rusty1v1_sim::world::PieceId;
 use crate::boot::Library;
 use crate::fx::{play, Toast};
 use crate::input::{Action, Controls, Grab, Keymap, Look, BUILD_ORDER};
+use crate::profile::Profile;
 use crate::scene::SceneSet;
 use crate::sim::Sim;
 
@@ -77,6 +79,8 @@ fn edit_mode(
     mut editor: ResMut<Editor>,
     mut controls: ResMut<Controls>,
     mut toast: ResMut<Toast>,
+    profile: Res<Profile>,
+    wheel: Res<AccumulatedMouseScroll>,
 ) {
     if sim.scripted() {
         return;
@@ -124,9 +128,23 @@ fn edit_mode(
     let origin = view.on_axis(cfg.player.camera.build_ray_offset);
     edit.hovered = under_ray(&tiles, origin, view.forward);
     let before = edit.mask;
+    let s = &profile.settings;
+    let released = |a: Action| grab.captured && keymap.just_released(a, &keys, &mouse);
     if pressed(Action::ResetEdit) {
         edit.mask = bld::full_mask(def);
     }
+    // "Scroll wheel reset": the wheel resets the piece and confirms (`EditingManager.
+    // CheckScrollWheelReset` / `ResetBuild`, `EditingManager.cs:409-431`).
+    let wheel_reset = grab.captured && s.scroll_wheel_reset && wheel.delta.y != 0.0;
+    if wheel_reset {
+        edit.mask = bld::full_mask(def);
+    }
+    // "Edit on release" confirms when the place button goes up, "Reset edit choice" when the reset
+    // button does (`EditingManager.cs:257-273`).
+    let confirm = pressed(Action::Edit)
+        || wheel_reset
+        || (s.edit_on_release && released(Action::Place))
+        || (s.reset_edit_without_confirm && released(Action::ResetEdit));
     if pressed(Action::Place) {
         if tiles.is_empty() {
             edit.mask = next_pattern(def, edit.mask);
@@ -143,7 +161,7 @@ fn edit_mode(
     if edit.mask != before {
         play(&mut commands, &lib, "audio/edit_tile");
     }
-    if pressed(Action::Edit) {
+    if confirm {
         // The sim applies an edit to whatever is under the crosshair, so confirm only on this piece.
         if sim.world().edit_target(sim.me) == Ok(edit.piece) {
             if edit.mask != piece.mask {

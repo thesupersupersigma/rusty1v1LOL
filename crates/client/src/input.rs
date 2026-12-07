@@ -4,10 +4,11 @@ use bevy::input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll};
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions};
 use rusty1v1_data::building::BuildingType;
-use rusty1v1_data::input::InputActionsFile;
+use rusty1v1_data::input::{InputAction, InputActionsFile};
 use rusty1v1_sim::PlayerInput;
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
+use crate::profile::{Profile, Settings};
 use crate::sim::Sim;
 
 /// What a binding does in this client.
@@ -78,16 +79,38 @@ pub enum Binding {
     Mouse(MouseButton),
 }
 
-/// A Rewired element name (`W`, `1`, `Space`, `LeftButton`) as a Bevy key or button.
-fn binding(element: &str) -> Option<Binding> {
+/// Rewired element names (as `input_actions.ron` spells them) other than single letters and digits.
+const NAMED: [(&str, Binding); 12] = [
+    ("Space", Binding::Key(KeyCode::Space)),
+    ("Escape", Binding::Key(KeyCode::Escape)),
+    ("Tab", Binding::Key(KeyCode::Tab)),
+    ("LeftShift", Binding::Key(KeyCode::ShiftLeft)),
+    ("RightShift", Binding::Key(KeyCode::ShiftRight)),
+    ("LeftControl", Binding::Key(KeyCode::ControlLeft)),
+    ("RightControl", Binding::Key(KeyCode::ControlRight)),
+    ("LeftAlt", Binding::Key(KeyCode::AltLeft)),
+    ("RightAlt", Binding::Key(KeyCode::AltRight)),
+    ("LeftButton", Binding::Mouse(MouseButton::Left)),
+    ("RightButton", Binding::Mouse(MouseButton::Right)),
+    ("MiddleButton", Binding::Mouse(MouseButton::Middle)),
+];
+
+const LETTERS: [KeyCode; 26] = {
     use KeyCode::*;
-    const LETTERS: [KeyCode; 26] = [
+    [
         KeyA, KeyB, KeyC, KeyD, KeyE, KeyF, KeyG, KeyH, KeyI, KeyJ, KeyK, KeyL, KeyM, KeyN, KeyO,
         KeyP, KeyQ, KeyR, KeyS, KeyT, KeyU, KeyV, KeyW, KeyX, KeyY, KeyZ,
-    ];
-    const DIGITS: [KeyCode; 10] = [
+    ]
+};
+const DIGITS: [KeyCode; 10] = {
+    use KeyCode::*;
+    [
         Digit0, Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9,
-    ];
+    ]
+};
+
+/// A Rewired element name (`W`, `1`, `Space`, `LeftButton`) as a Bevy key or button.
+fn binding(element: &str) -> Option<Binding> {
     if let [c] = element.as_bytes() {
         return match c {
             b'A'..=b'Z' => Some(Binding::Key(LETTERS[usize::from(c - b'A')])),
@@ -95,42 +118,72 @@ fn binding(element: &str) -> Option<Binding> {
             _ => None,
         };
     }
-    Some(match element {
-        "Space" => Binding::Key(Space),
-        "Escape" => Binding::Key(Escape),
-        "Tab" => Binding::Key(Tab),
-        "LeftShift" => Binding::Key(ShiftLeft),
-        "RightShift" => Binding::Key(ShiftRight),
-        "LeftControl" => Binding::Key(ControlLeft),
-        "RightControl" => Binding::Key(ControlRight),
-        "LeftAlt" => Binding::Key(AltLeft),
-        "RightAlt" => Binding::Key(AltRight),
-        "LeftButton" => Binding::Mouse(MouseButton::Left),
-        "RightButton" => Binding::Mouse(MouseButton::Right),
-        "MiddleButton" => Binding::Mouse(MouseButton::Middle),
-        _ => return None,
-    })
+    NAMED.iter().find(|n| n.0 == element).map(|n| n.1)
 }
 
-#[derive(Resource, Debug, Default)]
+/// The element name of a key or button (the settings' key bindings store these); `None` for keys this
+/// client cannot bind.
+pub fn element(b: Binding) -> Option<String> {
+    let index = |list: &[KeyCode], k| list.iter().position(|x| *x == k);
+    if let Binding::Key(k) = b {
+        if let Some(i) = index(&LETTERS, k) {
+            return Some(char::from(b'A' + i as u8).to_string());
+        }
+        if let Some(i) = index(&DIGITS, k) {
+            return Some(i.to_string());
+        }
+    }
+    NAMED.iter().find(|n| n.1 == b).map(|n| n.0.to_owned())
+}
+
+/// The key of an action's positive or negative pole in the settings' key bindings (`15+`, `14-`).
+pub fn pole(id: i32, negative: bool) -> String {
+    format!("{id}{}", if negative { '-' } else { '+' })
+}
+
+/// The elements bound to an action's pole: the player's (`overrides`, empty = unbound) else the
+/// original's keyboard then mouse defaults (`<element>[range=..]{pos|neg}`).
+pub fn elements(
+    a: &InputAction,
+    negative: bool,
+    overrides: &BTreeMap<String, String>,
+) -> Vec<String> {
+    if let Some(e) = overrides.get(&pole(a.id, negative)) {
+        return (!e.is_empty()).then(|| e.clone()).into_iter().collect();
+    }
+    a.bindings
+        .keyboard
+        .iter()
+        .chain(&a.bindings.mouse)
+        .filter(|t| t.ends_with("{neg}") == negative)
+        .map(|t| t.split(['[', '{']).next().unwrap_or_default().to_owned())
+        .collect()
+}
+
+#[derive(Resource, Debug, Default, PartialEq)]
 pub struct Keymap(pub Vec<(Action, Binding)>);
 
 impl Keymap {
     pub fn from_actions(file: &InputActionsFile) -> Self {
+        Self::with(file, &BTreeMap::new())
+    }
+
+    /// The original's bindings with the player's own (`Settings::bindings`) in place of theirs.
+    pub fn with(file: &InputActionsFile, overrides: &BTreeMap<String, String>) -> Self {
         let mut map = Vec::new();
         for a in &file.actions {
-            for text in a.bindings.keyboard.iter().chain(&a.bindings.mouse) {
-                // `<element>[range=..]{pos|neg}`
-                let element = text.split(['[', '{']).next().unwrap_or_default();
-                let Some(act) = action(a.id, text.ends_with("{neg}")) else {
+            for negative in [false, true] {
+                let Some(act) = action(a.id, negative) else {
                     continue;
                 };
-                match binding(element) {
-                    Some(b) => map.push((act, b)),
-                    None => warn!(
-                        "input_actions.ron: unknown element {element:?} for {}",
-                        a.name
-                    ),
+                for element in elements(a, negative, overrides) {
+                    match binding(&element) {
+                        Some(b) => map.push((act, b)),
+                        None => warn!(
+                            "input_actions.ron: unknown element {element:?} for {}",
+                            a.name
+                        ),
+                    }
                 }
             }
         }
@@ -165,6 +218,18 @@ impl Keymap {
         self.bindings(action).any(|b| match b {
             Binding::Key(k) => keys.pressed(k),
             Binding::Mouse(m) => mouse.pressed(m),
+        })
+    }
+
+    pub fn just_released(
+        &self,
+        action: Action,
+        keys: &ButtonInput<KeyCode>,
+        mouse: &ButtonInput<MouseButton>,
+    ) -> bool {
+        self.bindings(action).any(|b| match b {
+            Binding::Key(k) => keys.just_released(k),
+            Binding::Mouse(m) => mouse.just_released(m),
         })
     }
 
@@ -254,24 +319,36 @@ pub struct Look {
     pub pitch: f32,
 }
 
-/// Degrees per mouse count: Unity axis sensitivity 0.1 * 8.267501 * the sensitivity slider
-/// (`InputCalculations.cs:19-75`), which the PC settings start at 0.28 (`SettingsPanel.cs:381-382`).
-const DEGREES_PER_COUNT: f32 = 0.1 * 8.267501 * 0.28;
-/// Extra factor while aiming: `ZoomedInMultiplier`, 1.0 by default (`SettingsPanel.cs:383`).
-const AIM_SENSITIVITY: f32 = 1.0;
-/// While aiming a scoped weapon: `SniperZoomedInMultiplier` (1.0, `:384`) * 0.25
-/// (`InputCalculations.cs:26`).
-const SCOPE_SENSITIVITY: f32 = 0.25;
+/// Unity's mouse axis sensitivity (0.1 per count) * `MOUSE_SENSITIVITY_MODIFIER` 8.267501
+/// (`InputCalculations.cs:229`): degrees per count at a sensitivity slider of 1.
+const DEGREES_PER_COUNT: f32 = 0.1 * 8.267501;
+/// Through a scope the sniper multiplier counts a quarter (`InputCalculations.cs:243`).
+const SCOPE_FACTOR: f32 = 0.25;
 /// Camera limits `vThirdPersonCamera` `yMinLimit` -89 (up) / `yMaxLimit` 80 (down, Unity sign).
 const PITCH_UP_DEG: f32 = 89.0;
 const PITCH_DOWN_DEG: f32 = -80.0;
 
+/// Degrees per mouse count, x and y, the PC way (`InputCalculations.CalculateCameraRotation`,
+/// `InputCalculations.cs:243, 283-296`): 0.1 * 8.267501 * the sensitivity slider of the axis
+/// (`SettingsPanel.SensitivityX/Y`, 0.28 by default, `SettingsPanel.cs:381-382`), times the aim
+/// multiplier while aiming (`ZoomedInMultiplier`) or the sniper multiplier * 0.25 through a scope
+/// (`SniperZoomedInMultiplier`; it replaces the aim multiplier on PC), y negated with invert Y.
+pub fn degrees_per_count(s: &Settings, aiming: bool, scoped: bool) -> Vec2 {
+    let m = match (aiming, scoped) {
+        (false, _) => 1.0,
+        (true, true) => s.sniper_aim * SCOPE_FACTOR,
+        (true, false) => s.aim,
+    };
+    let invert = if s.invert_y { -1.0 } else { 1.0 };
+    Vec2::new(s.sensitivity[0], s.sensitivity[1] * invert) * DEGREES_PER_COUNT * m
+}
+
 impl Look {
-    /// `delta` in mouse counts, +x right, +y down.
-    pub fn turn(&mut self, delta: Vec2, sensitivity: f32) {
-        let k = DEGREES_PER_COUNT.to_radians() * sensitivity;
-        self.yaw = (self.yaw - delta.x * k).rem_euclid(std::f32::consts::TAU);
-        self.pitch = (self.pitch - delta.y * k)
+    /// `delta` in mouse counts, +x right, +y down; `degrees` per count ([`degrees_per_count`]).
+    pub fn turn(&mut self, delta: Vec2, degrees: Vec2) {
+        let k = degrees * std::f32::consts::PI / 180.0;
+        self.yaw = (self.yaw - delta.x * k.x).rem_euclid(std::f32::consts::TAU);
+        self.pitch = (self.pitch - delta.y * k.y)
             .clamp(PITCH_DOWN_DEG.to_radians(), PITCH_UP_DEG.to_radians());
     }
 
@@ -344,20 +421,15 @@ fn grab_cursor(
     grab.captured = captured;
 }
 
-/// The look factor of the moment: lower while aiming through a scope.
-fn sensitivity(sim: &Sim) -> f32 {
-    let Some(a) = sim.world().avatar(sim.me).filter(|a| a.aim.aiming) else {
-        return 1.0;
-    };
-    let scoped = a
-        .weapons
-        .get(usize::from(a.slot))
-        .is_some_and(|w| sim.world().cfg.kit[w.def].zoom.has_scope);
-    if scoped {
-        SCOPE_SENSITIVITY
-    } else {
-        AIM_SENSITIVITY
-    }
+/// Degrees per mouse count right now: the settings, aiming, through a scope.
+fn sensitivity(sim: &Sim, settings: &Settings) -> Vec2 {
+    let aiming = sim.world().avatar(sim.me).filter(|a| a.aim.aiming);
+    let scoped = aiming.is_some_and(|a| {
+        a.weapons
+            .get(usize::from(a.slot))
+            .is_some_and(|w| sim.world().cfg.kit[w.def].zoom.has_scope)
+    });
+    degrees_per_count(settings, aiming.is_some(), scoped)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -369,6 +441,7 @@ fn collect(
     keymap: Res<Keymap>,
     grab: Res<Grab>,
     sim: Res<Sim>,
+    profile: Res<Profile>,
     mut controls: ResMut<Controls>,
     mut look: ResMut<Look>,
 ) {
@@ -379,7 +452,7 @@ fn collect(
         controls.release_all();
         return;
     }
-    look.turn(motion.delta, sensitivity(&sim));
+    look.turn(motion.delta, sensitivity(&sim, &profile.settings));
     controls.begin_frame();
     for &(action, b) in &keymap.0 {
         let (held, just) = match b {
@@ -389,8 +462,9 @@ fn collect(
         };
         controls.observe(action, held, just);
     }
-    // Mouse wheel (inferred, `player.md` §5): cycles build pieces while building, else weapons.
-    if wheel.delta.y != 0.0 {
+    // Mouse wheel (inferred, `player.md` §5): cycles build pieces while building, else weapons; not
+    // with "Scroll wheel reset" on (`PlayerBuildingManager.cs:400`, `WeaponsController.cs:1661`).
+    if wheel.delta.y != 0.0 && !profile.settings.scroll_wheel_reset {
         let step: usize = if wheel.delta.y < 0.0 { 1 } else { 3 };
         if let Some(a) = sim.world().avatar(sim.me) {
             let next = match a.building {
@@ -508,25 +582,75 @@ mod tests {
     #[test]
     fn a_mouse_count_turns_as_far_as_the_original() {
         // 0.1 (axis) * 8.267501 * 0.28 (default slider) = 0.2315 deg; a quarter through a scope
+        let s = Settings::default();
+        let k = degrees_per_count(&s, false, false);
+        assert!((k.x - 0.231_49).abs() < 1e-4 && k.x == k.y);
+        assert_eq!(degrees_per_count(&s, true, false), k, "aim multiplier 1");
+        assert_eq!(degrees_per_count(&s, true, true), k * 0.25);
         let mut l = Look::default();
-        l.turn(Vec2::new(-100.0, 0.0), 1.0);
+        l.turn(Vec2::new(-100.0, 0.0), k);
         assert!((l.yaw.to_degrees() - 23.149).abs() < 1e-2);
-        let mut s = Look::default();
-        s.turn(Vec2::new(-100.0, 0.0), SCOPE_SENSITIVITY);
-        assert!((s.yaw * 4.0 - l.yaw).abs() < 1e-5);
+    }
+
+    #[test]
+    fn the_settings_steer_the_look() {
+        let s = Settings {
+            sensitivity: [0.5, 0.25],
+            aim: 0.8,
+            sniper_aim: 2.0,
+            invert_y: true,
+            ..Settings::default()
+        };
+        let base = 0.1 * 8.267501;
+        let k = degrees_per_count(&s, false, false);
+        assert!((k.x - 0.5 * base).abs() < 1e-6 && (k.y + 0.25 * base).abs() < 1e-6);
+        // Aiming takes the aim multiplier; through a scope the sniper one, a quarter of it, instead.
+        assert!((degrees_per_count(&s, true, false).x - 0.4 * base).abs() < 1e-6);
+        assert!((degrees_per_count(&s, true, true).x - 0.25 * base).abs() < 1e-6);
+        // Invert Y: the mouse going down looks up.
+        let mut l = Look::default();
+        l.turn(Vec2::new(0.0, 100.0), k);
+        assert!(l.pitch > 0.0);
+        assert!((l.pitch.to_degrees() - 25.0 * base).abs() < 1e-3);
+    }
+
+    #[test]
+    fn rebound_keys_replace_the_originals_and_name_back() {
+        let file = &data().input_actions;
+        let mut over = BTreeMap::new();
+        over.insert(pole(0, false), "J".to_owned()); // Jump
+        over.insert(pole(20, false), String::new()); // Reload: unbound
+        let m = Keymap::with(file, &over);
+        assert_eq!(m.label(Action::Jump), "J");
+        assert_eq!(m.label(Action::Reload), "-");
+        assert_eq!(
+            m.label(Action::Forward),
+            "W",
+            "the others keep the original's"
+        );
+        for b in [
+            Binding::Key(KeyCode::KeyQ),
+            Binding::Key(KeyCode::Digit7),
+            Binding::Key(KeyCode::ShiftLeft),
+            Binding::Mouse(MouseButton::Right),
+        ] {
+            assert_eq!(element(b).and_then(|e| binding(&e)), Some(b));
+        }
+        assert_eq!(element(Binding::Key(KeyCode::F13)), None);
     }
 
     #[test]
     fn mouse_look_uses_the_sim_convention() {
+        let k = Vec2::splat(0.2315);
         let mut l = Look::default();
-        l.turn(Vec2::new(100.0, 0.0), 1.0); // right: yaw goes negative (wrapped)
+        l.turn(Vec2::new(100.0, 0.0), k); // right: yaw goes negative (wrapped)
         assert!((l.rotation() * Vec3::NEG_Z).x > 0.1);
         let mut l = Look::default();
-        l.turn(Vec2::new(0.0, 100.0), 1.0); // down
+        l.turn(Vec2::new(0.0, 100.0), k); // down
         assert!(l.pitch < 0.0);
-        l.turn(Vec2::new(0.0, 1e6), 1.0);
+        l.turn(Vec2::new(0.0, 1e6), k);
         assert!((l.pitch - (-80f32).to_radians()).abs() < 1e-6);
-        l.turn(Vec2::new(0.0, -1e6), 1.0);
+        l.turn(Vec2::new(0.0, -1e6), k);
         assert!((l.pitch - 89f32.to_radians()).abs() < 1e-6);
     }
 }

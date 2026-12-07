@@ -24,6 +24,7 @@ mod net;
 mod pieces;
 mod profile;
 mod scene;
+mod settings;
 mod sim;
 mod skins;
 mod toon;
@@ -177,6 +178,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             choose_mode::ChooseModePlugin,
             profile::ProfilePlugin,
             autopilot::AutopilotPlugin,
+            settings::SettingsPlugin,
         ))
         .add_systems(
             Update,

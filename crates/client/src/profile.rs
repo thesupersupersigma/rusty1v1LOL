@@ -29,6 +29,12 @@ pub struct Settings {
     pub color: f32,
     /// Quality level (2 on Steam).
     pub quality: u8,
+    /// FPS limit, an index of `SettingsPanel.FpsArray` (30, 60, 120, 144, 300): 144 on Steam
+    /// (`Utils.CheckDefaultFPS`, `Justplay/Utils/Utils.cs:328-339`).
+    pub fps_limit: usize,
+    /// The player's key bindings by action pole (`input::pole`, `15+`) to a Rewired element name, `""`
+    /// for none; the original's for the others (`RebindManager`, saved by Rewired's user data store).
+    pub bindings: BTreeMap<String, String>,
 }
 
 impl Default for Settings {
@@ -48,6 +54,8 @@ impl Default for Settings {
             music_volume: 0.5,
             color: 0.6,
             quality: 2,
+            fps_limit: 3,
+            bindings: BTreeMap::new(),
         }
     }
 }
@@ -302,6 +310,8 @@ mod tests {
             ..Profile::default()
         };
         p.settings.sensitivity = [0.5, 0.4];
+        p.settings.bindings.insert("0+".into(), "J".into());
+        p.settings.bindings.insert("20+".into(), String::new());
         p.stats.update(MatchResult::Win, "1v1", 0, 1);
         p.save(&store);
         assert_eq!(Profile::load(&store), p);
