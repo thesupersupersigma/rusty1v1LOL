@@ -1,5 +1,6 @@
 //! The arena, the avatars with their held weapons, and the third-person camera. Everything drawn
-//! here is read from the sim; avatars are capsules until Task 07.
+//! here is read from the sim. Avatars are the character model when it is loaded
+//! ([`crate::character`]), else capsules (`--capsules`, builds without the art).
 use bevy::camera::PerspectiveProjection;
 use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::math::Affine2;
@@ -10,6 +11,7 @@ use rusty1v1_sim::EntityId;
 use std::f32::consts::PI;
 
 use crate::boot::Library;
+use crate::character::{self, CharacterArt, Rigs};
 use crate::input::Look;
 use crate::sim::Sim;
 
@@ -52,9 +54,12 @@ pub fn muzzle(sim: &Sim, id: EntityId, alpha: f32, yaw: f32, pitch: f32) -> Vec3
 
 pub struct AvatarView {
     root: Entity,
-    body: Entity,
-    head: Entity,
+    /// Capsule and head sphere; `None` with the character model.
+    body: Option<Entity>,
+    head: Option<Entity>,
     holder: Entity,
+    /// The holder sits in the character's hand.
+    in_hand: bool,
     material: Handle<StandardMaterial>,
     color: Color,
     /// Seconds of hit flash left.
@@ -187,13 +192,15 @@ fn setup(
     });
 }
 
-/// A capsule with a head and a weapon holder for avatar `a` (players join during a match).
+/// The character model (or a capsule with a head) and a weapon holder for avatar `a` (players
+/// join during a match).
 fn spawn_view(
     commands: &mut Commands,
     materials: &mut Assets<StandardMaterial>,
     state: &Avatars,
     a: &Avatar,
     me: EntityId,
+    art: Option<&CharacterArt>,
 ) -> AvatarView {
     let color = match a.kind {
         AvatarKind::Human if a.id == me => PLAYER_COLOR,
@@ -204,6 +211,24 @@ fn spawn_view(
     let root = commands
         .spawn((Transform::from_translation(a.pos), Visibility::default()))
         .id();
+    let holder = commands
+        .spawn((Transform::default(), Visibility::default(), ChildOf(root)))
+        .id();
+    if let Some(art) = art {
+        character::spawn_model(commands, art, root, a.id);
+        return AvatarView {
+            root,
+            body: None,
+            head: None,
+            holder,
+            in_hand: false,
+            material,
+            color,
+            flash: 0.0,
+            crouched: false,
+            weapon: None,
+        };
+    }
     let body = commands
         .spawn((
             Mesh3d(state.capsules[0].0.clone()),
@@ -227,14 +252,12 @@ fn spawn_view(
         Transform::from_xyz(0.0, 0.02, -0.13),
         ChildOf(head),
     ));
-    let holder = commands
-        .spawn((Transform::default(), Visibility::default(), ChildOf(root)))
-        .id();
     AvatarView {
         root,
-        body,
-        head,
+        body: Some(body),
+        head: Some(head),
         holder,
+        in_hand: false,
         material,
         color,
         flash: 0.0,
@@ -276,10 +299,23 @@ fn avatars(
     mut visibility: Query<&mut Visibility>,
     mut meshes: Query<&mut Mesh3d>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    art: Option<Res<CharacterArt>>,
+    rigs: Res<Rigs>,
 ) {
     let cfg = &sim.world().cfg;
+    // The character's graph is built the frame the art arrives; wait for it.
+    if lib.character.is_some() && art.is_none() {
+        return;
+    }
     for a in sim.world().avatars.iter().skip(state.views.len()) {
-        let view = spawn_view(&mut commands, &mut materials, &state, a, sim.me);
+        let view = spawn_view(
+            &mut commands,
+            &mut materials,
+            &state,
+            a,
+            sim.me,
+            art.as_deref(),
+        );
         state.views.push(view);
     }
     let Avatars {
@@ -306,22 +342,37 @@ fn avatars(
                 Visibility::Hidden
             });
         }
-        if a.crouched != view.crouched {
+        if let Some(body) = view.body.filter(|_| a.crouched != view.crouched) {
             view.crouched = a.crouched;
             let (mesh, y) = &capsules[usize::from(a.crouched)];
-            if let Ok(mut m) = meshes.get_mut(view.body) {
+            if let Ok(mut m) = meshes.get_mut(body) {
                 m.0 = mesh.clone();
             }
-            if let Ok(mut t) = transforms.get_mut(view.body) {
+            if let Ok(mut t) = transforms.get_mut(body) {
                 t.translation.y = *y;
             }
         }
-        if let Ok(mut t) = transforms.get_mut(view.head) {
+        if let Some(Ok(mut t)) = view.head.map(|h| transforms.get_mut(h)) {
             t.translation = a.hitboxes(cfg).0 .0 - a.pos;
         }
+        let rig = rigs.0.get(&a.id);
+        // The weapon goes into the character's hand once the model is there
+        // (`WeaponModel.cs:206`: identity under `defaultHandler`).
+        let respawn_weapon = match rig {
+            Some(r) if !view.in_hand => {
+                view.in_hand = true;
+                commands.entity(view.holder).insert(ChildOf(r.hand));
+                true
+            }
+            _ => false,
+        };
         if let Ok(mut t) = transforms.get_mut(view.holder) {
-            *t = Transform::from_translation(grip(cfg, a))
-                .with_rotation(Quat::from_rotation_x(pitch));
+            *t = if view.in_hand {
+                Transform::IDENTITY
+            } else {
+                Transform::from_translation(grip(cfg, a))
+                    .with_rotation(Quat::from_rotation_x(pitch))
+            };
         }
 
         let held = a
@@ -329,7 +380,7 @@ fn avatars(
             .get(usize::from(a.slot))
             .filter(|_| a.building.is_none())
             .map(|w| w.def);
-        if held != view.weapon {
+        if held != view.weapon || respawn_weapon {
             view.weapon = held;
             commands.entity(view.holder).despawn_related::<Children>();
             if let Some(def) = held.map(|i| &cfg.kit[i]) {
@@ -342,10 +393,12 @@ fn avatars(
                         ChildOf(view.holder),
                     ));
                 } else {
-                    // GLB models are mirrored: turn them half round (`docs/port/coordinates.md`).
+                    // GLB models are mirrored: turn them half round (`docs/port/coordinates.md`);
+                    // in the character's hand they already are, with the character.
+                    let turn = if view.in_hand { 0.0 } else { PI };
                     let fix = commands
                         .spawn((
-                            Transform::from_rotation(Quat::from_rotation_y(PI)),
+                            Transform::from_rotation(Quat::from_rotation_y(turn)),
                             Visibility::default(),
                             ChildOf(view.holder),
                         ))
@@ -365,14 +418,20 @@ fn avatars(
         let flashing = view.flash > 0.0;
         view.flash = (view.flash - time.delta_secs()).max(0.0);
         if flashing {
+            let on = view.flash > 0.0;
+            let emissive = if on {
+                LinearRgba::rgb(0.8, 0.8, 0.8)
+            } else {
+                LinearRgba::BLACK
+            };
             if let Some(mut m) = materials.get_mut(&view.material) {
-                let on = view.flash > 0.0;
                 m.base_color = if on { Color::WHITE } else { view.color };
-                m.emissive = if on {
-                    LinearRgba::rgb(0.8, 0.8, 0.8)
-                } else {
-                    LinearRgba::BLACK
-                };
+                m.emissive = emissive;
+            }
+            for h in rig.iter().flat_map(|r| &r.materials) {
+                if let Some(mut m) = materials.get_mut(h) {
+                    m.emissive = emissive;
+                }
             }
         }
     }

@@ -63,20 +63,27 @@ copy_data() {
 
 # Puts assets/ and data/ into the dist folder $1. For local builds only: releases never carry assets.
 # From the asset folder only what the client can use is copied (meshes, textures, sounds named in
-# manifest.ron): the skinned body, the animation clips and the Unity YAML (130 MB) wait for Task 06.
+# manifest.ron, and the character GLB when the Unity bake has made one); other skinned meshes and
+# the Unity YAML stay out.
 copy_payload() {
-  local dest=$1 assets=$ROOT/ignored/assets path count=0
+  local dest=$1 assets=$ROOT/ignored/assets path name kind count=0
   [ -f "$assets/manifest.ron" ] || die "no $assets/manifest.ron (see docs/port/assets.md)"
   rm -rf "$dest/assets"
   mkdir -p "$dest/assets"
   cp "$assets/manifest.ron" "$dest/assets/"
-  while IFS= read -r path; do
-    [ -f "$assets/$path" ] || die "manifest.ron names a missing file: $path"
+  while IFS=' ' read -r kind name path; do
+    if [ ! -f "$assets/$path" ]; then
+      # The character is optional: without it the game draws capsules.
+      [ "$name" = player/character ] && { echo "no $path: players will be capsules"; continue; }
+      die "manifest.ron names a missing file: $path"
+    fi
     mkdir -p "$dest/assets/$(dirname "$path")"
     cp "$assets/$path" "$dest/assets/$path"
     count=$((count + 1))
-  done < <(awk '/^ *path: "/ { p = $0; sub(/^ *path: "/, "", p); sub(/",?$/, "", p) }
-                /^ *kind: (Mesh|Texture|Audio),?$/ { print p }' "$assets/manifest.ron")
+  done < <(awk '/^ *name: "/ { n = $0; sub(/^ *name: "/, "", n); sub(/",?$/, "", n) }
+                /^ *path: "/ { p = $0; sub(/^ *path: "/, "", p); sub(/",?$/, "", p) }
+                /^ *kind: (Mesh|Texture|Audio),?$/ { print "asset", n, p }
+                /^ *kind: SkinnedMesh,?$/ && n == "player/character" { print "character", n, p }' "$assets/manifest.ron")
   [ "$count" -gt 0 ] || die "no assets found in manifest.ron"
   copy_data "$dest"
   echo "copied $count asset files and the data pack into ${dest#"$ROOT"/}"

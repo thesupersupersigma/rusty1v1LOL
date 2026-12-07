@@ -7,6 +7,7 @@ pub const USAGE: &str =
                 [--script <scenario.ron>] [--screenshot <file.png> --screenshot-at <tick>]...
                 [--exit-at <tick>] [--connect ws://<host>:<port> [--name <name>]]
                 [--netsim latency=80ms,jitter=20ms,loss=2%] [--record <file.jsonl>]
+                [--capsules]
 
   --mode            mode from modes.ron (default: Practice, or the script's)
   --seed            sim seed (default: 0, or the script's)
@@ -21,6 +22,7 @@ pub const USAGE: &str =
   --netsim          offline only: delay and drop messages between the game and its in-process
                     server, to try the online prediction locally
   --record          write a session recording for tools/session-report (web build: F4)
+  --capsules        draw players as capsules instead of the character (debugging)
 With --screenshot or --exit-at the sim runs in lockstep, one tick per frame (offline only: online
 the server keeps time, and their ticks count the commands sent since joining).";
 
@@ -38,6 +40,7 @@ pub struct Cli {
     pub name: Option<String>,
     pub netsim: Option<NetSim>,
     pub record: Option<PathBuf>,
+    pub capsules: bool,
     pub help: bool,
 }
 
@@ -60,6 +63,10 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, String> {
     while let Some(flag) = args.next() {
         if matches!(flag.as_str(), "--help" | "-h") {
             cli.help = true;
+            continue;
+        }
+        if flag == "--capsules" {
+            cli.capsules = true;
             continue;
         }
         if !matches!(

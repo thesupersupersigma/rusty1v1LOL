@@ -58,6 +58,44 @@ pub fn roots(assets: Option<&Path>) -> (String, String) {
 #[derive(Asset, TypePath)]
 pub struct TextFile(pub String);
 
+/// A GLB file's bytes, for what Bevy's glTF loader does not keep (the raw animation keys the
+/// additive clips are made from, `character.rs`).
+#[derive(Asset, TypePath)]
+pub struct GlbBytes(pub Vec<u8>);
+
+#[derive(Default, TypePath)]
+struct GlbBytesLoader;
+
+impl AssetLoader for GlbBytesLoader {
+    type Asset = GlbBytes;
+    type Settings = ();
+    type Error = std::io::Error;
+
+    async fn load(
+        &self,
+        reader: &mut dyn Reader,
+        _: &(),
+        _: &mut LoadContext<'_>,
+    ) -> Result<GlbBytes, std::io::Error> {
+        let mut bytes = Vec::new();
+        reader.read_to_end(&mut bytes).await?;
+        Ok(GlbBytes(bytes))
+    }
+
+    fn extensions(&self) -> &[&str] {
+        &["glb"]
+    }
+}
+
+/// The character's model and clips, once loaded (`player/character` in the manifest).
+#[derive(Clone)]
+pub struct CharacterSource {
+    pub gltf: Handle<Gltf>,
+    pub bytes: Handle<GlbBytes>,
+}
+
+const CHARACTER: &str = "player/character";
+
 #[derive(Default, TypePath)]
 struct TextLoader;
 
@@ -95,6 +133,8 @@ pub struct MatchSetup {
     pub name: String,
     /// Offline: simulated network on the in-process pipe.
     pub netsim: Option<NetSim>,
+    /// `--capsules`: no character model.
+    pub capsules: bool,
 }
 
 #[derive(Deserialize)]
@@ -176,6 +216,9 @@ pub struct Library {
     doors: HashMap<(BuildingType, usize), Vec<Part>>,
     weapons: HashMap<&'static str, Vec<Part>>,
     sounds: HashMap<&'static str, Handle<AudioSource>>,
+    /// `None` without the character GLB (CI builds) or with `--capsules`: capsules.
+    pub character: Option<CharacterSource>,
+    pub animator: rusty1v1_data::animator::AnimatorFile,
 }
 
 impl Library {
@@ -213,6 +256,7 @@ struct Art {
     ground: Option<Handle<Image>>,
     models: Vec<(&'static str, Handle<Gltf>)>,
     sounds: Vec<(&'static str, Handle<AudioSource>)>,
+    character: Option<CharacterSource>,
 }
 
 /// On-screen text while loading, or the reason it stopped.
@@ -273,6 +317,7 @@ fn read_data(loading: &Loading, texts: &Assets<TextFile>) -> Result<DataPack, Da
 fn texts_then_art(
     mut commands: Commands,
     server: Res<AssetServer>,
+    setup: Res<MatchSetup>,
     texts: Res<Assets<TextFile>>,
     loading: Option<ResMut<Loading>>,
     mut text: Query<&mut Text, With<LoadingText>>,
@@ -344,11 +389,20 @@ fn texts_then_art(
         .iter()
         .filter_map(|&(n, _)| Some((n, server.load::<AudioSource>(path(n)?))))
         .collect();
+    // Optional: until the Unity bake exists (and in CI packages) players are capsules.
+    let character = names
+        .get(CHARACTER)
+        .filter(|_| !setup.capsules)
+        .map(|p| CharacterSource {
+            gltf: server.load::<Gltf>(p.clone()),
+            bytes: server.load::<GlbBytes>(p.clone()),
+        });
     loading.art = Some(Art {
         data,
         ground,
         models,
         sounds,
+        character,
     });
 }
 
@@ -451,6 +505,7 @@ impl Models<'_> {
         let mut lib = Library {
             ground: art.ground.clone(),
             sounds: art.sounds.iter().cloned().collect(),
+            animator: art.data.animator.clone(),
             ..default()
         };
         let mut cache = HashMap::new();
@@ -559,6 +614,12 @@ fn finish(
     let handles = handles.chain(art.sounds.iter().map(|(n, h)| (*n, h.id().untyped())));
     let handles: Vec<_> = handles
         .chain(art.ground.iter().map(|h| (GROUND, h.id().untyped())))
+        .chain(art.character.iter().flat_map(|c| {
+            [
+                (CHARACTER, c.gltf.id().untyped()),
+                (CHARACTER, c.bytes.id().untyped()),
+            ]
+        }))
         .collect();
     let state = |id: UntypedAssetId| server.recursive_dependency_load_state(id);
     if handles.iter().any(|&(_, id)| {
@@ -577,6 +638,9 @@ fn finish(
     let mut lib = models.library(art);
     lib.sounds
         .retain(|_, h| server.load_state(h.id()).is_loaded());
+    lib.character = art.character.clone().filter(|c| {
+        server.load_state(c.gltf.id()).is_loaded() && server.load_state(c.bytes.id()).is_loaded()
+    });
     if lib
         .ground
         .as_ref()
@@ -670,6 +734,8 @@ impl Plugin for BootPlugin {
     fn build(&self, app: &mut App) {
         app.init_asset::<TextFile>()
             .init_asset_loader::<TextLoader>()
+            .init_asset::<GlbBytes>()
+            .init_asset_loader::<GlbBytesLoader>()
             .add_systems(Startup, start)
             .add_systems(Update, (texts_then_art, finish, join).chain());
     }
