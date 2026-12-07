@@ -662,9 +662,9 @@ mod tests {
         // The hips move to the other side; the first frame is the rest pose.
         assert_eq!(mirrored.pose(1, 1).position, [-0.2, 1.0, 0.0]);
         assert_eq!(mirrored.root[0], [-0.1, 0.0, 0.0]);
-        for n in 0..nodes.len() {
+        for (n, node) in nodes.iter().enumerate() {
             let p = mirrored.pose(0, n).rotation;
-            assert!(Quat::from_array(p).angle_between(Quat::from_array(nodes[n].rotation)) < 1e-4);
+            assert!(Quat::from_array(p).angle_between(Quat::from_array(node.rotation)) < 1e-4);
         }
     }
 
