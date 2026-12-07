@@ -6,6 +6,7 @@
 compile_error!("the `dev` feature (Bevy dynamic linking) is for native Linux only");
 
 mod animator;
+mod autopilot;
 mod boot;
 mod capture;
 mod character;
@@ -16,12 +17,16 @@ mod fx;
 mod hud;
 mod ik;
 mod input;
+mod matchui;
+mod menu;
 mod net;
 mod pieces;
+mod profile;
 mod scene;
 mod sim;
 mod skins;
 mod toon;
+mod ui;
 
 use bevy::asset::io::AssetSourceBuilder;
 use bevy::asset::{AssetMetaCheck, AssetPlugin};
@@ -47,6 +52,13 @@ fn main() -> AppExit {
         println!("{}", cli::USAGE);
         return AppExit::Success;
     }
+    let auto = match cli.auto.as_deref().map(autopilot::parse).transpose() {
+        Ok(a) => a,
+        Err(e) => {
+            eprintln!("rusty1v1: {e}");
+            return AppExit::from_code(2);
+        }
+    };
     let script = match cli.script.as_deref().map(read_script).transpose() {
         Ok(s) => s,
         Err(e) => {
@@ -54,7 +66,7 @@ fn main() -> AppExit {
             return AppExit::from_code(2);
         }
     };
-    app(cli, script).run()
+    app(cli, script, auto).run()
 }
 
 fn read_script(path: &std::path::Path) -> Result<Scenario, String> {
@@ -62,7 +74,7 @@ fn read_script(path: &std::path::Path) -> Result<Scenario, String> {
     ron::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-fn app(cli: cli::Cli, script: Option<Scenario>) -> App {
+fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step>>) -> App {
     let (assets, data) = boot::roots(cli.assets.as_deref());
     let (lockstep, capturing, online) = (cli.lockstep(), cli.capturing(), cli.connect.is_some());
     let (width, height) = cli.window.unwrap_or((1280, 720));
@@ -81,7 +93,17 @@ fn app(cli: cli::Cli, script: Option<Scenario>) -> App {
         ..default()
     };
 
+    // Unattended runs keep the player's own profile out of it.
+    let store = profile::store(cli.capturing() || auto.is_some());
+    let mut player = profile::Profile::load(store.0.as_ref());
+    if let Some(s) = &cli.server {
+        player.server.clone_from(s);
+    }
+    let menus = cli.menus();
     let mut app = App::new();
+    if let Some(steps) = auto {
+        app.insert_resource(autopilot::Autopilot::new(steps));
+    }
     // Unattended runs must not be throttled for lacking focus.
     if capturing || script.is_some() {
         app.insert_resource(WinitSettings::continuous());
@@ -109,11 +131,17 @@ fn app(cli: cli::Cli, script: Option<Scenario>) -> App {
             seed: cli.seed,
             script,
             connect: cli.connect,
-            name: cli.name.unwrap_or_else(|| "Player".into()),
-            skin: cli.skin,
+            name: cli
+                .name
+                .or_else(|| player.name.clone())
+                .unwrap_or_else(|| "Player".into()),
+            skin: cli.skin.or_else(|| player.skin.clone()),
             netsim: cli.netsim,
             capsules: cli.capsules,
+            menus,
         })
+        .insert_resource(player)
+        .insert_resource(store)
         .insert_resource(scene::Lockstep(lockstep))
         .insert_resource(scene::HeldCamera(cli.camera.map(|(p, yaw, pitch)| {
             Transform::from_translation(p.into()).with_rotation(
@@ -140,6 +168,13 @@ fn app(cli: cli::Cli, script: Option<Scenario>) -> App {
             toon::ToonPlugin,
             net::NetPlugin,
             debug::DebugPlugin,
+        ))
+        .add_plugins((
+            ui::UiPlugin,
+            menu::MenuPlugin,
+            matchui::MatchUiPlugin,
+            profile::ProfilePlugin,
+            autopilot::AutopilotPlugin,
         ))
         .add_systems(
             Update,

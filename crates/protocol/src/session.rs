@@ -337,7 +337,7 @@ impl Session {
 
     /// Leaves on purpose.
     pub fn leave(&mut self) {
-        if self.status == Status::Playing {
+        if matches!(self.status, Status::Playing | Status::Queued { .. }) {
             self.transport.send(encode(&ClientMsg::Bye));
         }
         self.close("left".into());

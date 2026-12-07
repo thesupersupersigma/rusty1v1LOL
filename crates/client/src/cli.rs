@@ -8,6 +8,7 @@ pub const USAGE: &str =
                 [--exit-at <tick>] [--connect ws://<host>:<port> [--name <name>]]
                 [--netsim latency=80ms,jitter=20ms,loss=2%] [--record <file.jsonl>]
                 [--skin <id>] [--camera <x,y,z,yaw,pitch>] [--capsules]
+                [--server <host:port>] [--menu] [--auto <steps>]
 
   --mode            mode from modes.ron (default: Practice, or the script's)
   --seed            sim seed (default: 0, or the script's)
@@ -27,6 +28,13 @@ pub const USAGE: &str =
   --camera          hold the camera at x,y,z (world metres) looking along yaw,pitch (degrees, the
                     game's convention: yaw 0 faces -Z and grows to the left) (screenshots)
   --capsules        draw players as capsules instead of the character (debugging)
+  --server          the game server the menus play online on (default: this machine, port 9800;
+                    the web build: the page's host, or the one set in the settings)
+  --menu            show the menus even with --screenshot or --exit-at
+  --auto            drive the menus and the match unattended, for tests and screenshots
+                    (steps separated by ';', docs/port/ui.md \u{a7}9; web: &auto=...)
+Without --connect, --mode, --script, --screenshot or --exit-at the game starts in the original's
+menus (docs/port/ui.md); those flags are developer overrides that start a match straight away.
 With --screenshot or --exit-at the sim runs in lockstep, one tick per frame (offline only: online
 the server keeps time, and their ticks count the commands sent since joining).";
 
@@ -50,6 +58,10 @@ pub struct Cli {
     pub camera: Option<([f32; 3], f32, f32)>,
     pub capsules: bool,
     pub help: bool,
+    /// The server the menus play online on.
+    pub server: Option<String>,
+    pub menu: bool,
+    pub auto: Option<String>,
 }
 
 impl Cli {
@@ -61,6 +73,16 @@ impl Cli {
     /// An unattended run that takes screenshots or quits by itself.
     pub fn capturing(&self) -> bool {
         !self.screenshots.is_empty() || self.exit_at.is_some()
+    }
+
+    /// The original's menus, unless a developer override already says what to play.
+    pub fn menus(&self) -> bool {
+        self.menu
+            || self.auto.is_some()
+            || !(self.connect.is_some()
+                || self.mode.is_some()
+                || self.script.is_some()
+                || self.capturing())
     }
 }
 
@@ -75,6 +97,10 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, String> {
         }
         if flag == "--capsules" {
             cli.capsules = true;
+            continue;
+        }
+        if flag == "--menu" {
+            cli.menu = true;
             continue;
         }
         if !matches!(
@@ -93,6 +119,8 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, String> {
                 | "--netsim"
                 | "--record"
                 | "--camera"
+                | "--server"
+                | "--auto"
         ) {
             return Err(format!("unknown argument {flag:?}"));
         }
@@ -125,6 +153,8 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, String> {
             "--skin" => cli.skin = Some(value),
             "--netsim" => cli.netsim = Some(NetSim::parse(&value)?),
             "--record" => cli.record = Some(value.into()),
+            "--server" => cli.server = Some(value),
+            "--auto" => cli.auto = Some(value),
             "--camera" => {
                 cli.camera = Some(camera(&value).ok_or_else(|| {
                     format!("--camera {value:?}: expected x,y,z,yaw,pitch, e.g. 42,1.2,-50,90,-5")
@@ -195,6 +225,8 @@ pub fn from_page(mut cli: Cli) -> Cli {
             "connect" => cli.connect = Some(v),
             "name" => cli.name = Some(v),
             "skin" => cli.skin = Some(v),
+            "server" => cli.server = Some(v),
+            "auto" => cli.auto = Some(v),
             _ => {}
         }
     }

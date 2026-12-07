@@ -1,0 +1,685 @@
+//! The original's UI (`docs/port/ui.md`): the converted layouts of `ui.ron` drawn as Bevy UI, scaled
+//! like the original's Canvas scaler, with the widgets the screens need (buttons, text fields, scroll
+//! areas). The screens themselves are in `menu.rs` and `matchui.rs`; they find their nodes by path.
+pub mod layout;
+pub mod nav;
+pub mod text;
+
+use bevy::input::keyboard::{Key, KeyboardInput};
+use bevy::input::mouse::{AccumulatedMouseScroll, MouseScrollUnit};
+use bevy::input::ButtonState;
+use bevy::prelude::*;
+use bevy::sprite::{BorderRect, SliceScaleMode, TextureSlicer};
+use bevy::text::{LineBreak, TextLayout};
+use bevy::ui::{RelativeCursorPosition, UiScale};
+use rusty1v1_data::ui::{ImageKind, UiFile, UiNode, UiText};
+use std::collections::HashMap;
+
+use crate::boot::TextFile;
+use text::Texts;
+
+/// Where the art lives under the asset folder (`ignored/assets/ui/`).
+const ART: &str = "ui";
+/// The font for texts whose TMP font has no source in the export (`LiberationSans SDF`).
+const FALLBACK_FONT: &str = "Blinker-Bold SDF";
+
+/// The layouts, texts and art, once loaded. Without art (CI packages) the screens draw plain shapes.
+#[derive(Resource)]
+pub struct Ui {
+    pub file: UiFile,
+    pub texts: Texts,
+    fonts: HashMap<String, Handle<Font>>,
+}
+
+#[derive(Resource)]
+struct Loading {
+    file: Handle<TextFile>,
+    texts: Handle<TextFile>,
+}
+
+/// A spawned screen: its root and every node by path below it (names joined by `/`; the first of
+/// equal names wins).
+#[derive(Component)]
+pub struct Tree {
+    pub screen: String,
+    paths: HashMap<String, Entity>,
+}
+
+impl Tree {
+    pub fn get(&self, path: &str) -> Option<Entity> {
+        self.paths.get(path).copied()
+    }
+
+    /// Every node whose path ends with `/<name>` (or is `name`).
+    pub fn named<'a>(&'a self, name: &'a str) -> impl Iterator<Item = (&'a str, Entity)> + 'a {
+        self.paths.iter().filter_map(move |(p, e)| {
+            (p == name || p.ends_with(&format!("/{name}"))).then_some((p.as_str(), *e))
+        })
+    }
+}
+
+/// A node of a converted tree.
+#[derive(Component, Debug, Clone)]
+pub struct UiPart {
+    pub root: Entity,
+    pub path: String,
+}
+
+/// The text child of a node with text.
+#[derive(Component)]
+pub struct Label(pub Entity);
+
+/// A clickable node and its look (`ButtonBehaviourOnAction`).
+#[derive(Component, Debug, Clone, Default)]
+pub struct Clickable {
+    pub hover: Option<Color>,
+    pub press_scale: Option<f32>,
+    pub disabled_tint: Option<Color>,
+    /// The image the tint goes to, and its colour at rest.
+    tinted: Option<(Entity, Color)>,
+    pressed: bool,
+}
+
+/// A button that cannot be pressed right now (`ButtonBehaviourOnAction.Interactable = false`).
+#[derive(Component)]
+pub struct Disabled;
+
+/// A clicked button.
+#[derive(Message, Debug, Clone)]
+pub struct Clicked {
+    pub screen: String,
+    pub path: String,
+}
+
+impl Clicked {
+    /// The button's own name.
+    pub fn name(&self) -> &str {
+        self.path.rsplit('/').next().unwrap_or("")
+    }
+}
+
+/// A `TMP_InputField`: what was typed, shown in its `Text Area/Text`, its placeholder when empty.
+#[derive(Component, Debug, Default)]
+pub struct TextField {
+    pub value: String,
+    pub max: usize,
+    pub focused: bool,
+    /// Enter was pressed in it this frame.
+    pub submitted: bool,
+}
+
+/// A `ScrollRect`'s content and how far it is scrolled.
+#[derive(Component, Debug)]
+struct Scroll {
+    content: Entity,
+    axes: [bool; 2],
+    offset: Vec2,
+    base: bevy::ui::UiRect,
+}
+
+/// The pointer is over a converted screen's button or field, or a menu has the mouse: the game must
+/// not take the click.
+#[derive(Resource, Default)]
+pub struct Pointer {
+    pub over_ui: bool,
+}
+
+pub fn srgba(c: [f32; 4]) -> Color {
+    Color::srgba(c[0], c[1], c[2], c[3])
+}
+
+impl Ui {
+    fn font(&self, name: &str) -> Handle<Font> {
+        self.fonts
+            .get(name)
+            .or_else(|| self.fonts.get(FALLBACK_FONT))
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    /// The text a node shows until code sets it.
+    pub fn text_of(&self, t: &UiText, scene: &str, id: i64) -> String {
+        self.texts.of(t, scene, id)
+    }
+
+    /// Spawns the screen `name` under `parent`, hidden when `!shown`. `None` if `ui.ron` has no such
+    /// screen.
+    pub fn spawn(
+        &self,
+        commands: &mut Commands,
+        server: &AssetServer,
+        name: &str,
+        parent: Entity,
+        shown: bool,
+    ) -> Option<Entity> {
+        let screen = self.file.screen(name)?;
+        let scene = screen.source.split('#').next().unwrap_or("").to_owned();
+        let root = commands.spawn_empty().id();
+        let mut paths = HashMap::new();
+        self.spawn_node(
+            commands,
+            server,
+            &screen.root,
+            None,
+            root,
+            root,
+            "",
+            &scene,
+            &mut paths,
+        );
+        commands.entity(root).insert((
+            Tree {
+                screen: name.to_owned(),
+                paths,
+            },
+            ChildOf(parent),
+        ));
+        if !shown {
+            commands.entity(root).insert(Visibility::Hidden);
+        }
+        Some(root)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn spawn_node(
+        &self,
+        commands: &mut Commands,
+        server: &AssetServer,
+        n: &UiNode,
+        parent_layout: Option<&rusty1v1_data::ui::UiLayout>,
+        entity: Entity,
+        root: Entity,
+        parent_path: &str,
+        scene: &str,
+        paths: &mut HashMap<String, Entity>,
+    ) {
+        let path = if parent_path.is_empty() && entity == root {
+            String::new()
+        } else if parent_path.is_empty() {
+            n.name.clone()
+        } else {
+            format!("{parent_path}/{}", n.name)
+        };
+        paths.entry(path.clone()).or_insert(entity);
+        let (mut node, transform) = layout::place(n, parent_layout);
+        // Gamepad key hints (`ControllerDependantImage`) only show with a controller: none here.
+        if !n.active || n.scripts.iter().any(|s| s == "ControllerDependantImage") {
+            node.display = Display::None;
+        }
+        let mut e = commands.entity(entity);
+        e.insert((
+            Name::new(n.name.clone()),
+            UiPart {
+                root,
+                path: path.clone(),
+            },
+            transform,
+        ));
+        if let Some(img) = &n.image {
+            let color = srgba(img.color);
+            match (&img.sprite, img.raw) {
+                (Some(s), _) => {
+                    let sprite = self.file.sprite(s);
+                    let mut image = ImageNode::new(server.load(format!("{ART}/sprites/{s}.png")))
+                        .with_color(color);
+                    image.image_mode = match (img.kind, sprite) {
+                        (ImageKind::Sliced | ImageKind::Tiled, Some(sp))
+                            if sp.border.iter().any(|b| *b > 0.0) =>
+                        {
+                            let [l, b, r, t] = sp.border;
+                            NodeImageMode::Sliced(TextureSlicer {
+                                border: BorderRect {
+                                    min_inset: Vec2::new(l, t),
+                                    max_inset: Vec2::new(r, b),
+                                },
+                                center_scale_mode: SliceScaleMode::Stretch,
+                                sides_scale_mode: SliceScaleMode::Stretch,
+                                // Unity: border units = texels × 100 / pixels-per-unit / multiplier.
+                                max_corner_scale: 100.0 / sp.pixels_per_unit / img.pixels_per_unit,
+                            })
+                        }
+                        _ => NodeImageMode::Stretch,
+                    };
+                    e.insert(image);
+                }
+                // A render texture (the locker's preview) is set by the screen's code.
+                (None, true) => {
+                    e.insert(ImageNode::default().with_color(color));
+                }
+                (None, false) => {
+                    e.insert(BackgroundColor(color));
+                }
+            }
+        }
+        if let Some(t) = &n.text {
+            // The node is the text box; the text sits in it as TMP aligns it.
+            let (justify, row, col) = align(t.align);
+            if n.layout.is_none() {
+                node.justify_content = row;
+                node.align_items = col;
+            }
+            let label = commands
+                .spawn((
+                    Text::new(self.text_of(t, scene, n.id)),
+                    TextFont {
+                        font: self.font(&t.font).into(),
+                        font_size: t.size.max(1.0).into(),
+                        ..default()
+                    },
+                    TextColor(srgba(t.color)),
+                    TextLayout::new(
+                        justify,
+                        if t.wrap {
+                            LineBreak::WordBoundary
+                        } else {
+                            LineBreak::NoWrap
+                        },
+                    ),
+                    Node {
+                        max_width: if t.wrap {
+                            Val::Percent(100.0)
+                        } else {
+                            Val::Auto
+                        },
+                        ..default()
+                    },
+                    ChildOf(entity),
+                ))
+                .id();
+            commands.entity(entity).insert(Label(label));
+        }
+        let mut e = commands.entity(entity);
+        if let Some(b) = &n.button {
+            e.insert((
+                Clickable {
+                    hover: b.hover.map(srgba),
+                    press_scale: b.press_scale,
+                    disabled_tint: b.disabled.map(srgba),
+                    ..default()
+                },
+                RelativeCursorPosition::default(),
+            ));
+        }
+        if n.input {
+            e.insert((
+                TextField {
+                    max: 24,
+                    ..default()
+                },
+                RelativeCursorPosition::default(),
+            ));
+        }
+        if n.scroll.is_some() {
+            e.insert(RelativeCursorPosition::default());
+        }
+        e.insert(node);
+        for c in &n.children {
+            let child = commands.spawn(ChildOf(entity)).id();
+            self.spawn_node(
+                commands,
+                server,
+                c,
+                n.layout.as_ref(),
+                child,
+                root,
+                &path,
+                scene,
+                paths,
+            );
+        }
+        if let Some(axes) = n.scroll {
+            // ScrollRect: the content is `Viewport/Content` or a direct `Content`.
+            let content = paths
+                .get(&format!("{path}/Viewport/Content"))
+                .or_else(|| paths.get(&format!("{path}/Content")))
+                .copied();
+            if let Some(content) = content {
+                commands.entity(entity).insert(Scroll {
+                    content,
+                    axes,
+                    offset: Vec2::ZERO,
+                    base: bevy::ui::UiRect::DEFAULT,
+                });
+            }
+        }
+    }
+}
+
+/// TMP alignment to Bevy: (justify the lines, place the block horizontally, vertically).
+fn align(a: [u16; 2]) -> (Justify, JustifyContent, AlignItems) {
+    let (justify, row) = match a[0] {
+        2 => (Justify::Center, JustifyContent::Center),
+        4 => (Justify::Right, JustifyContent::FlexEnd),
+        8 | 16 => (Justify::Justified, JustifyContent::Center),
+        _ => (Justify::Left, JustifyContent::FlexStart),
+    };
+    let col = match a[1] {
+        256 => AlignItems::FlexStart,
+        1024 => AlignItems::FlexEnd,
+        _ => AlignItems::Center,
+    };
+    (justify, row, col)
+}
+
+/// The window's full-size node every screen hangs under.
+#[derive(Component)]
+pub struct Canvas;
+
+fn start(mut commands: Commands, server: Res<AssetServer>) {
+    commands.insert_resource(Loading {
+        file: server.load(format!("data://{}", rusty1v1_data::files::UI)),
+        texts: server.load(format!("{ART}/texts_en.ron")),
+    });
+    commands.spawn((
+        Canvas,
+        Name::new("Canvas"),
+        Node {
+            position_type: PositionType::Absolute,
+            width: Val::Percent(100.0),
+            height: Val::Percent(100.0),
+            ..default()
+        },
+        GlobalZIndex(10),
+    ));
+}
+
+fn finish_loading(
+    mut commands: Commands,
+    server: Res<AssetServer>,
+    loading: Option<Res<Loading>>,
+    files: Res<Assets<TextFile>>,
+) {
+    let Some(l) = loading else { return };
+    let file_state = server.load_state(l.file.id());
+    let texts_state = server.load_state(l.texts.id());
+    if file_state.is_loading() || texts_state.is_loading() {
+        return;
+    }
+    commands.remove_resource::<Loading>();
+    let Some(file) = files.get(&l.file).and_then(|f| {
+        ron::from_str::<UiFile>(&f.0)
+            .map_err(|e| error!("ui.ron: {e}"))
+            .ok()
+    }) else {
+        error!("ui.ron did not load: the game has no menus");
+        return;
+    };
+    let texts = files
+        .get(&l.texts)
+        .and_then(|f| {
+            ron::from_str::<Texts>(&f.0)
+                .map_err(|e| warn!("{ART}/texts_en.ron: {e}"))
+                .ok()
+        })
+        .unwrap_or_else(|| {
+            warn!("{ART}/texts_en.ron is missing: the screens show no texts");
+            Texts::default()
+        });
+    let mut fonts = HashMap::new();
+    let mut names: Vec<&str> = Vec::new();
+    for s in &file.screens {
+        let mut stack = vec![&s.root];
+        while let Some(n) = stack.pop() {
+            if let Some(t) = &n.text {
+                if !t.font.is_empty() && !names.contains(&t.font.as_str()) {
+                    names.push(&t.font);
+                }
+            }
+            stack.extend(&n.children);
+        }
+    }
+    for name in names {
+        if name.starts_with("LiberationSans") {
+            continue;
+        }
+        fonts.insert(
+            name.to_owned(),
+            server.load(format!("{ART}/fonts/{name}.ttf")),
+        );
+    }
+    info!(
+        "ui: {} screens, {} sprites",
+        file.screens.len(),
+        file.sprites.len()
+    );
+    commands.insert_resource(Ui { file, texts, fonts });
+}
+
+/// `CanvasScaler`: the reference resolution fits the window.
+fn scale(ui: Res<Ui>, window: Single<&Window>, mut scale: ResMut<UiScale>) {
+    let f = &ui.file;
+    let s = layout::canvas_scale(
+        window.resolution.size(),
+        Vec2::from(f.reference),
+        f.match_mode,
+        f.match_width_or_height,
+    );
+    if (scale.0 - s).abs() > 1e-4 {
+        scale.0 = s;
+    }
+}
+
+/// Is a node shown: it and all its parents are not `Display::None` or hidden.
+pub fn shown(e: Entity, nodes: &Query<(&Node, Option<&Visibility>, Option<&ChildOf>)>) -> bool {
+    let mut at = Some(e);
+    while let Some(x) = at {
+        let Ok((n, v, p)) = nodes.get(x) else {
+            return true;
+        };
+        if n.display == Display::None || v == Some(&Visibility::Hidden) {
+            return false;
+        }
+        at = p.map(ChildOf::parent);
+    }
+    true
+}
+
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
+fn buttons(
+    mouse: Res<ButtonInput<MouseButton>>,
+    mut clickable: Query<(
+        Entity,
+        &mut Clickable,
+        &RelativeCursorPosition,
+        &UiPart,
+        Has<Disabled>,
+        Option<&Children>,
+    )>,
+    nodes: Query<(&Node, Option<&Visibility>, Option<&ChildOf>)>,
+    mut images: Query<&mut ImageNode>,
+    mut transforms: Query<&mut bevy::ui::UiTransform>,
+    trees: Query<&Tree>,
+    mut pointer: ResMut<Pointer>,
+    mut clicked: MessageWriter<Clicked>,
+) {
+    let mut over_any = false;
+    for (e, mut c, cursor, part, disabled, children) in &mut clickable {
+        if c.tinted.is_none() {
+            // The button's own image, else its first child's (`ButtonBehaviourOnAction.ButtonImage`).
+            let target = std::iter::once(e)
+                .chain(children.into_iter().flatten().copied())
+                .find(|x| images.contains(*x));
+            if let Some(t) = target {
+                if let Ok(img) = images.get(t) {
+                    c.tinted = Some((t, img.color));
+                }
+            }
+        }
+        let over = cursor.cursor_over() && shown(e, &nodes);
+        over_any |= over;
+        let tint = if disabled {
+            c.disabled_tint
+        } else if over {
+            c.hover
+        } else {
+            None
+        };
+        if let Some((t, rest)) = c.tinted {
+            if let Ok(mut img) = images.get_mut(t) {
+                let want = tint.unwrap_or(rest);
+                if img.color != want {
+                    img.color = want;
+                }
+            }
+        }
+        if disabled {
+            c.pressed = false;
+            continue;
+        }
+        if over && mouse.just_pressed(MouseButton::Left) {
+            c.pressed = true;
+        }
+        if c.pressed && mouse.just_released(MouseButton::Left) {
+            c.pressed = false;
+            if over {
+                if let Ok(tree) = trees.get(part.root) {
+                    clicked.write(Clicked {
+                        screen: tree.screen.clone(),
+                        path: part.path.clone(),
+                    });
+                }
+            }
+        }
+        if let (Some(s), Ok(mut t)) = (c.press_scale, transforms.get_mut(e)) {
+            let want = if c.pressed && over { s } else { 1.0 };
+            if t.scale.x != want {
+                t.scale = Vec2::splat(want);
+            }
+        }
+    }
+    pointer.over_ui = over_any;
+}
+
+#[allow(clippy::type_complexity)]
+fn fields(
+    mouse: Res<ButtonInput<MouseButton>>,
+    mut keys: MessageReader<KeyboardInput>,
+    mut fields: Query<(Entity, &mut TextField, &RelativeCursorPosition, &UiPart)>,
+    trees: Query<&Tree>,
+    mut labels: Query<&mut Text>,
+    label_of: Query<&Label>,
+    mut nodes: Query<&mut Node>,
+) {
+    let typed: Vec<KeyboardInput> = keys.read().cloned().collect();
+    for (_, mut f, cursor, part) in &mut fields {
+        if mouse.just_pressed(MouseButton::Left) {
+            f.focused = cursor.cursor_over();
+        }
+        f.submitted = false;
+        if f.focused {
+            for k in typed.iter().filter(|k| k.state == ButtonState::Pressed) {
+                match &k.logical_key {
+                    Key::Backspace => {
+                        f.value.pop();
+                    }
+                    Key::Enter => f.submitted = true,
+                    Key::Escape => f.focused = false,
+                    Key::Character(s) => {
+                        for ch in s.chars().filter(|c| !c.is_control()) {
+                            if f.value.chars().count() < f.max {
+                                f.value.push(ch);
+                            }
+                        }
+                    }
+                    Key::Space if f.value.chars().count() < f.max => f.value.push(' '),
+                    _ => {}
+                }
+            }
+        }
+        let Ok(tree) = trees.get(part.root) else {
+            continue;
+        };
+        let at = |p: &str| tree.get(&format!("{}/Text Area/{p}", part.path));
+        if let Some(label) = at("Text").and_then(|e| label_of.get(e).ok()) {
+            if let Ok(mut t) = labels.get_mut(label.0) {
+                let caret = if f.focused { "|" } else { "" };
+                let want = format!("{}{caret}", f.value);
+                if t.0 != want {
+                    t.0 = want;
+                }
+            }
+        }
+        if let Some(p) = at("Placeholder") {
+            if let Ok(mut n) = nodes.get_mut(p) {
+                let want = if f.value.is_empty() && !f.focused {
+                    Display::Flex
+                } else {
+                    Display::None
+                };
+                if n.display != want {
+                    n.display = want;
+                }
+            }
+        }
+    }
+}
+
+/// The mouse wheel scrolls the `ScrollRect` under the pointer, within its content.
+fn scroll(
+    wheel: Res<AccumulatedMouseScroll>,
+    mut areas: Query<(Entity, &mut Scroll, &RelativeCursorPosition, &ComputedNode)>,
+    sizes: Query<&ComputedNode>,
+    mut nodes: Query<&mut Node>,
+) {
+    for (_, mut s, cursor, view) in &mut areas {
+        if s.base == bevy::ui::UiRect::DEFAULT {
+            if let Ok(n) = nodes.get(s.content) {
+                s.base = n.margin;
+            }
+        }
+        if !cursor.cursor_over() || wheel.delta == Vec2::ZERO {
+            continue;
+        }
+        let step = match wheel.unit {
+            MouseScrollUnit::Line => 60.0,
+            MouseScrollUnit::Pixel => 1.0,
+        };
+        let Ok(content) = sizes.get(s.content) else {
+            continue;
+        };
+        // Sizes are in window pixels; the offset is in reference pixels.
+        let k = view.inverse_scale_factor();
+        let room = (content.size() - view.size()).max(Vec2::ZERO) * k;
+        let mut d = wheel.delta * step;
+        if !s.axes[1] {
+            // A horizontal list scrolls with the wheel too.
+            d = Vec2::new(d.y + d.x, 0.0);
+        }
+        s.offset.x = if s.axes[0] {
+            (s.offset.x + d.x).clamp(-room.x, 0.0)
+        } else {
+            0.0
+        };
+        s.offset.y = if s.axes[1] {
+            (s.offset.y - d.y).clamp(0.0, room.y)
+        } else {
+            0.0
+        };
+        if let Ok(mut n) = nodes.get_mut(s.content) {
+            let add = |v: Val, by: f32| match v {
+                Val::Px(p) => Val::Px(p + by),
+                _ => Val::Px(by),
+            };
+            n.margin.left = add(s.base.left, s.offset.x);
+            n.margin.top = add(s.base.top, -s.offset.y);
+        }
+    }
+}
+
+pub struct UiPlugin;
+
+impl Plugin for UiPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Pointer>()
+            .add_message::<Clicked>()
+            .add_systems(Startup, start)
+            .add_systems(Update, finish_loading)
+            .add_systems(
+                PreUpdate,
+                (buttons, fields, scroll)
+                    .after(bevy::ui::UiSystems::Focus)
+                    .run_if(resource_exists::<Ui>),
+            )
+            .add_systems(Update, scale.run_if(resource_exists::<Ui>));
+    }
+}
