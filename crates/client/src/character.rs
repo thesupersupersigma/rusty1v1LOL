@@ -312,9 +312,17 @@ fn build(
                 .or_insert_with(|| clips.add(c.clone()))
                 .clone()
         } else {
-            let Some(c) = gltf.named_animations.get(leaf.clip.as_str()) else {
+            // A mirrored child plays `<clip>@mirror`; an older `character.glb` without it plays the clip.
+            let found = gltf
+                .named_animations
+                .get(leaf.asset().as_str())
+                .or_else(|| gltf.named_animations.get(leaf.clip.as_str()));
+            let Some(c) = found else {
                 return fail(format!("no animation {:?}", leaf.clip));
             };
+            if leaf.mirror && !gltf.named_animations.contains_key(leaf.asset().as_str()) {
+                warn!("character: no {:?}; it plays unmirrored", leaf.asset());
+            }
             c.clone()
         };
         let mask = if leaf.layer == 0 {

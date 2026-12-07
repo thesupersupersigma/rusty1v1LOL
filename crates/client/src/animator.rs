@@ -28,11 +28,23 @@ pub struct Leaf {
     pub clip: String,
     pub time_scale: f32,
     pub cycle_offset: f32,
-    /// Mirrored children play unmirrored (Bevy cannot mirror a clip; character.md "Gaps").
+    /// A mirrored blend-tree child: it plays the clip's mirror image, `<clip>@mirror` in `character.glb`
+    /// (Bevy cannot mirror a clip at run time; `charbake --mirror` makes the copies).
     pub mirror: bool,
     pub length: f32,
     pub looping: bool,
     pub ground_speed: f32,
+}
+
+impl Leaf {
+    /// The animation in `character.glb` this leaf plays.
+    pub fn asset(&self) -> String {
+        if self.mirror {
+            format!("{}@mirror", self.clip)
+        } else {
+            self.clip.clone()
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -919,6 +931,33 @@ mod tests {
         assert_eq!(g.leaves[top.leaf].clip, "SprintUnarmed");
         let rate = locomotion_rate(6.0, a.ground_speed(&g, &p));
         assert!((0.95..1.1).contains(&rate), "{rate}");
+    }
+
+    /// The three mirrored children of `Strafing Crouch` (character.md "Mirrored clips") play copies.
+    #[test]
+    fn mirrored_leaves_play_mirror_copies() {
+        let d = data();
+        let g = graph(&d);
+        let mut mirrored: Vec<String> = g
+            .leaves
+            .iter()
+            .filter(|l| l.mirror)
+            .map(Leaf::asset)
+            .collect();
+        mirrored.sort();
+        assert_eq!(
+            mirrored,
+            [
+                "Crouch_WalkBackRight@mirror",
+                "Crouch_WalkLeft@mirror",
+                "Crouch_WalkLeftForward@mirror"
+            ]
+        );
+        assert!(g
+            .leaves
+            .iter()
+            .filter(|l| !l.mirror)
+            .all(|l| l.asset() == l.clip));
     }
 
     #[test]
