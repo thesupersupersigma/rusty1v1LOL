@@ -155435,6 +155435,21 @@
     border: (0.0, 0.0, 0.0, 0.0),
     pixels_per_unit: 100.0,
   ), (
+    name: "Default_Assault_Rifle_Hotbar_Icon_1",
+    size: (397.93973, 377.9006),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 100.0,
+  ), (
+    name: "Default_Shotgun_Hotbar_Icon_1",
+    size: (402.94418, 346.9179),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 100.0,
+  ), (
+    name: "Default_Sniper_Hotbar_Icon_1",
+    size: (471.95856, 386.89716),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 100.0,
+  ), (
     name: "Export_Character_MercenaryMale_01_0_4",
     size: (436.89713, 877.9239),
     border: (0.0, 0.0, 0.0, 0.0),
@@ -155535,6 +155550,11 @@
     border: (0.0, 0.0, 0.0, 0.0),
     pixels_per_unit: 100.0,
   ), (
+    name: "Pickaxe_3",
+    size: (408.84778, 349.88098),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 100.0,
+  ), (
     name: "Power_Icon",
     size: (254.0, 512.0),
     border: (0.0, 0.0, 0.0, 0.0),
@@ -155565,6 +155585,11 @@
     border: (0.0, 0.0, 0.0, 0.0),
     pixels_per_unit: 88.88889,
   ), (
+    name: "Red dot scope",
+    size: (1728.0, 1646.9238),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 100.0,
+  ), (
     name: "RippleCircle",
     size: (435.84778, 435.84778),
     border: (0.0, 0.0, 0.0, 0.0),
@@ -155589,6 +155614,11 @@
     size: (2048.0, 1024.0),
     border: (0.0, 0.0, 0.0, 0.0),
     pixels_per_unit: 100.0,
+  ), (
+    name: "Sniper scope",
+    size: (1024.0, 927.8478),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 59.25926,
   ), (
     name: "Speed up@2x",
     size: (878.9239, 256.0),
@@ -156047,6 +156077,11 @@
   ), (
     name: "fall damage icon",
     size: (128.88097, 129.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 100.0,
+  ), (
+    name: "fallen-to-your-death",
+    size: (119.92388, 120.0),
     border: (0.0, 0.0, 0.0, 0.0),
     pixels_per_unit: 100.0,
   ), (
@@ -156525,6 +156560,11 @@
     border: (0.0, 0.0, 0.0, 0.0),
     pixels_per_unit: 100.0,
   ), (
+    name: "pickaxe_2",
+    size: (160.89713, 159.89713),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 100.0,
+  ), (
     name: "pistol-icon",
     size: (98.91913, 143.97325),
     border: (0.0, 0.0, 0.0, 0.0),
@@ -156635,6 +156675,11 @@
     border: (0.0, 0.0, 0.0, 0.0),
     pixels_per_unit: 50.0,
   ), (
+    name: "rifle_1",
+    size: (98.0, 98.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 100.0,
+  ), (
     name: "rotate-icon",
     size: (137.0, 111.0),
     border: (0.0, 0.0, 0.0, 0.0),
@@ -156685,6 +156730,11 @@
     border: (0.0, 0.0, 0.0, 0.0),
     pixels_per_unit: 100.0,
   ), (
+    name: "shotgun_1",
+    size: (89.0, 103.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 100.0,
+  ), (
     name: "showdown-thumb",
     size: (2048.0, 1024.0),
     border: (0.0, 0.0, 0.0, 0.0),
@@ -156698,6 +156748,11 @@
     name: "small-ribbon",
     size: (216.0, 119.92388),
     border: (21.0, 0.0, 33.0, 0.0),
+    pixels_per_unit: 100.0,
+  ), (
+    name: "sniper_1",
+    size: (101.0, 101.0),
+    border: (0.0, 0.0, 0.0, 0.0),
     pixels_per_unit: 100.0,
   ), (
     name: "spark",
