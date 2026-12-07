@@ -5,13 +5,54 @@
 //! ticks. No rules live here.
 use bevy::prelude::*;
 use rusty1v1_data::DataPack;
+use rusty1v1_protocol::record::Record;
 use rusty1v1_protocol::room::{Host, Room};
-use rusty1v1_protocol::session::{Session, Status};
+use rusty1v1_protocol::session::{Counters, Session, Status};
 use rusty1v1_protocol::transport::{pair, NetSim, Transport};
 use rusty1v1_protocol::RosterEntry;
 use rusty1v1_sim::camera::{Camera as SimCamera, Eye, Zoom};
 use rusty1v1_sim::script::{Script, Step};
 use rusty1v1_sim::{EntityId, PlayerInput, SimEvent, World as SimWorld};
+use std::collections::VecDeque;
+
+/// Seconds of history the probe keeps for the overlay.
+const PROBE_WINDOW: f64 = 5.0;
+
+/// Measurements for the debug overlay (F3) and the session recorder, taken as the sim runs.
+#[derive(Debug, Default)]
+pub struct Probe {
+    /// The own player's feet as predicted, by tick.
+    predicted: VecDeque<(u64, Vec3)>,
+    /// When each command was sent, by label.
+    sent: VecDeque<(u64, f64)>,
+    /// Arrival times of snapshots.
+    pub arrivals: VecDeque<f64>,
+    /// (time, round trip in seconds): newest command held by the server, sent to seen.
+    pub rtt: VecDeque<(f64, f64)>,
+    /// (time, metres) per snapshot: the server's own player against the prediction for that tick.
+    pub errors: VecDeque<(f64, f32)>,
+    /// (time, metres) per snapshot that moved the drawn own player.
+    pub corrections: VecDeque<(f64, f32)>,
+    /// Sim ticks run in the current frame.
+    pub ticks: u32,
+    pub recording: bool,
+    /// Records not yet written.
+    pub records: Vec<Record>,
+}
+
+fn trim<T>(q: &mut VecDeque<(f64, T)>, now: f64) {
+    while q.front().is_some_and(|e| e.0 < now - PROBE_WINDOW) {
+        q.pop_front();
+    }
+}
+
+impl Probe {
+    pub fn record(&mut self, r: impl FnOnce() -> Record) {
+        if self.recording {
+            self.records.push(r());
+        }
+    }
+}
 
 /// A match being joined: becomes a [`Sim`] once the first snapshot is in.
 #[derive(Resource)]
@@ -99,6 +140,9 @@ pub struct Sim {
     pub events: Vec<SimEvent>,
     /// Online: the server's address.
     pub server: Option<String>,
+    /// Real seconds since the start, set each frame.
+    now: f64,
+    pub probe: Probe,
 }
 
 impl Sim {
@@ -124,6 +168,8 @@ impl Sim {
             session,
             local,
             server,
+            now: 0.0,
+            probe: Probe::default(),
         };
         sim.events = sim.session.take_events();
         sim
@@ -140,6 +186,78 @@ impl Sim {
 
     pub fn roster(&self) -> &[RosterEntry] {
         self.session.roster()
+    }
+
+    pub fn counters(&self) -> Counters {
+        self.session.counters()
+    }
+
+    /// How far behind the newest snapshot other players are drawn, in ticks.
+    pub fn interp_delay(&self) -> f64 {
+        rusty1v1_protocol::session::INTERP_DELAY as f64
+    }
+
+    pub fn online(&self) -> bool {
+        self.local.is_none()
+    }
+
+    /// The frame's time, real seconds since the start.
+    pub fn set_now(&mut self, now: f64) {
+        self.now = now;
+        for q in [&mut self.probe.errors, &mut self.probe.corrections] {
+            trim(q, now);
+        }
+        trim(&mut self.probe.rtt, now);
+        while self
+            .probe
+            .arrivals
+            .front()
+            .is_some_and(|&t| t < now - PROBE_WINDOW)
+        {
+            self.probe.arrivals.pop_front();
+        }
+    }
+
+    /// After the session read the network: measures a new snapshot and notes the prediction.
+    fn observe(&mut self) {
+        let (now, me) = (self.now, self.me);
+        let p = &mut self.probe;
+        for (tick, lead) in self.session.take_arrivals() {
+            p.arrivals.push_back(now);
+            let Some(auth) = self.session.state_at(tick) else {
+                continue;
+            };
+            let server = auth.avatars.get(me as usize).map_or(Vec3::ZERO, |a| a.pos);
+            let predicted = p.predicted.iter().find(|e| e.0 == tick).map(|e| e.1);
+            let error = predicted.map_or(0.0, |q| q.distance(server));
+            p.errors.push_back((now, error));
+            if error > 0.0 {
+                p.corrections.push_back((now, error));
+            }
+            let newest = tick.saturating_add_signed(i64::from(lead));
+            if let Some(&(_, at)) = p.sent.iter().find(|e| e.0 == newest) {
+                p.rtt.push_back((now, now - at));
+            }
+            p.record(|| Record::Snapshot {
+                t: now,
+                tick,
+                lead,
+                server,
+                predicted,
+                correction: error,
+            });
+        }
+        if let Some(w) = self.session.world() {
+            if let Some(a) = w.avatars.get(me as usize) {
+                if p.predicted.back().is_some_and(|e| e.0 >= w.tick) {
+                    p.predicted.retain(|e| e.0 < w.tick);
+                }
+                p.predicted.push_back((w.tick, a.pos));
+                while p.predicted.len() > 64 {
+                    p.predicted.pop_front();
+                }
+            }
+        }
     }
 
     /// Commands sent since joining: what `--screenshot-at` and `--exit-at` count. Offline that is
@@ -159,15 +277,28 @@ impl Sim {
         let me = &world.avatars[self.me as usize];
         (self.previous_zoom, self.previous_recoil) = (me.aim.zoom, me.kick.recoil);
         self.previous = world.avatars.iter().map(|a| a.pos).collect();
+        self.probe.ticks += 1;
         for _ in 0..self.session.commands_due() {
             let input = self.next_input(live);
+            let (now, label) = (self.now, self.session.next_label());
             self.session.send(input);
             self.sent += 1;
+            let p = &mut self.probe;
+            p.sent.push_back((label, now));
+            while p.sent.len() > 64 {
+                p.sent.pop_front();
+            }
+            p.record(|| Record::Input {
+                t: now,
+                label,
+                input,
+            });
         }
         if let Some(h) = &mut self.local {
             h.tick();
         }
         self.session.update();
+        self.observe();
         let events = self.session.take_events();
         let world = self.session.world().expect("joined");
         for (id, p) in self.previous.iter_mut().enumerate() {
@@ -264,6 +395,9 @@ impl Sim {
 }
 
 #[cfg(test)]
+mod smooth;
+
+#[cfg(test)]
 pub(crate) mod tests {
     use super::*;
     use rusty1v1_data::DataPack;
@@ -348,6 +482,45 @@ pub(crate) mod tests {
         );
         s.step(default()); // script over: still facing east
         assert!((s.world().avatar(s.me).unwrap().yaw - (-90f32).to_radians()).abs() < 1e-6);
+    }
+
+    /// Offline Practice through the in-process loopback ends in the same state as the bare sim
+    /// (what `simcli` runs) for every shipped scenario.
+    #[test]
+    fn loopback_matches_the_bare_sim_on_every_scenario() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/simcli/scenarios");
+        let mut files: Vec<_> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .collect();
+        files.sort();
+        for f in files {
+            let sc: Scenario = ron::from_str(&std::fs::read_to_string(&f).unwrap()).unwrap();
+            let mut data = data();
+            sc.configure(&mut data);
+            let ticks: u64 = sc.steps.iter().map(|s| u64::from(s.ticks)).sum();
+            // The bare sim, as simcli plays it.
+            let mut w = SimWorld::new(&data, &sc.mode, sc.seed).unwrap();
+            let p = w.add_player(&mut Vec::new());
+            let mut script = Script::new(sc.steps.clone(), w.avatar(p).unwrap().yaw);
+            while let Some(t) = script.next_tick(&mut w, p) {
+                w.step(&[t.input]);
+            }
+            let mut j =
+                Joining::offline(&data, &sc.mode, sc.seed, Some(sc.steps.clone()), None).unwrap();
+            assert!(j.poll());
+            let mut s = j.into_sim();
+            while s.played() < ticks {
+                s.step(PlayerInput::default());
+            }
+            let name = f.file_name().unwrap().to_string_lossy().into_owned();
+            eprintln!(
+                "{name} bare {:016x} loopback {:016x}",
+                w.state_hash(),
+                s.world().state_hash()
+            );
+            assert_eq!(w.state_hash(), s.world().state_hash(), "{name}");
+        }
     }
 
     #[test]

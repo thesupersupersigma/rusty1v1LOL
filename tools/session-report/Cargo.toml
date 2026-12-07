@@ -1,0 +1,11 @@
+[package]
+name = "session-report"
+description = "Reads a rusty1v1 session recording (--record, F4 on the web) and says in plain English what made it stutter."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+rusty1v1-protocol.workspace = true
+glam.workspace = true
