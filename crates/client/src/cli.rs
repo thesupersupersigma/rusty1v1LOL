@@ -19,8 +19,8 @@ pub const USAGE: &str =
   --exit-at         quit after this tick (once screenshots are saved)
   --connect         play online on a rusty1v1-server (web build: ?connect=ws://... in the URL)
   --name            your name online (default Player; web: &name=...)
-  --skin            the skin you wear: an id of skins.ron, its last words (quick.cyber) or its
-                    name (\"Cyber Quick\"); default: the original's, Quick (web: &skin=...)
+  --skin            the skin you wear: an id of skins.ron, an id without its lol.1v1.playerskins.pack.
+                    start (quick.cyber, 68) or its name (\"Cyber Quick\"); default: the original's, Quick (web: &skin=...)
   --netsim          offline only: delay and drop messages between the game and its in-process
                     server, to try the online prediction locally
   --record          write a session recording for tools/session-report (web build: F4)

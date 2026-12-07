@@ -413,7 +413,7 @@ fn texts_then_art(
         .iter()
         .filter_map(|&(n, _)| Some((n, server.load::<AudioSource>(path(n)?))))
         .collect();
-    // `--skin` and `&skin=` take an id, its last words or its name; a skin that does not exist is a mistake
+    // `--skin` and `&skin=` take an id, an id without its common start or a name; a skin that does not exist is a mistake
     // to tell the player about, not to paper over.
     let skin = match setup.skin.as_deref() {
         None => data.skins.default.clone(),
