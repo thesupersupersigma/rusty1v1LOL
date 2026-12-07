@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 const USAGE: &str = "usage: charbake <BakeOutput dir> --out <file.glb> [options]
+  --mirror <glob>  also write the clips that match as their mirror images, named <clip>@mirror (repeatable)
   --clips <glob>   only the clips whose name matches (* and ?)
   --fps <n>        resample the clips (default: as baked)
   --no-textures    leave the textures out
@@ -30,6 +31,7 @@ struct Options {
     input: PathBuf,
     out: PathBuf,
     clips: Option<String>,
+    mirror: Vec<String>,
     fps: Option<f32>,
     no_textures: bool,
     report: bool,
@@ -43,6 +45,7 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
         match a.as_str() {
             "--out" => o.out = value()?.into(),
             "--clips" => o.clips = Some(value()?),
+            "--mirror" => o.mirror.push(value()?),
             "--fps" => {
                 let fps: Result<f32, _> = value()?.parse();
                 o.fps = Some(
@@ -64,6 +67,31 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
         return Err(USAGE.to_owned());
     }
     Ok(o)
+}
+
+/// Adds a mirror image `<name>@mirror` of every clip that matches one of `patterns`. The reflection is its
+/// own inverse, so mirroring the copy must give the clip back; a rig that breaks this is refused.
+fn mirror_clips(c: &mut Character, patterns: &[String]) -> Result<(), String> {
+    let partner = bake::partners(&c.nodes)?;
+    let mut added = Vec::new();
+    for clip in c
+        .clips
+        .iter()
+        .filter(|k| patterns.iter().any(|p| matches(p, &k.name)))
+    {
+        let mirrored = clip.mirrored(&c.nodes, &partner, format!("{}@mirror", clip.name));
+        let back = mirrored.mirrored(&c.nodes, &partner, clip.name.clone());
+        let error = clip.difference(&back);
+        if error > 1e-3 {
+            return Err(format!("mirroring {:?} twice is off by {error}", clip.name));
+        }
+        added.push(mirrored);
+    }
+    if added.is_empty() {
+        return Err(format!("--mirror {patterns:?} matches no clip"));
+    }
+    c.clips.extend(added);
+    Ok(())
 }
 
 /// `*` matches any run of characters, `?` any one of them.
@@ -125,6 +153,9 @@ fn report(c: &Character) -> String {
 
 fn run(o: Options) -> Result<(), String> {
     let mut c = bake::load(&o.input, !o.no_textures, true)?;
+    if !o.mirror.is_empty() {
+        mirror_clips(&mut c, &o.mirror)?;
+    }
     if let Some(pattern) = &o.clips {
         c.clips.retain(|k| matches(pattern, &k.name));
         if c.clips.is_empty() {

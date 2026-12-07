@@ -190,6 +190,133 @@ impl Clip {
     }
 }
 
+/// The reflection across the character's middle plane in Unity's space (x to -x), on a rotation.
+fn reflect(q: Quat) -> Quat {
+    Quat::from_xyzw(q.x, -q.y, -q.z, q.w)
+}
+
+/// The side a bone name is on, and its name on the other side: `Hand_L` and `IndexFinger_L_01` are the left
+/// ones. Names without a side are their own partner (the spine, the head, the root).
+fn partner_name(name: &str) -> String {
+    for (a, b) in [("_L", "_R"), ("_R", "_L")] {
+        if let Some(at) = name.find(a).filter(|&i| {
+            let end = i + 2;
+            end == name.len() || name.as_bytes()[end] == b'_'
+        }) {
+            return format!("{}{}{}", &name[..at], b, &name[at + 2..]);
+        }
+    }
+    name.to_owned()
+}
+
+/// Each node's partner on the other side of the character (itself for a middle bone).
+pub fn partners(nodes: &[Node]) -> Result<Vec<usize>, String> {
+    nodes
+        .iter()
+        .map(|n| {
+            let want = partner_name(&n.name);
+            nodes
+                .iter()
+                .position(|m| m.name == want)
+                .ok_or_else(|| format!("{:?} has no partner {want:?} to mirror with", n.name))
+        })
+        .collect()
+}
+
+/// World rotation of every node for `local` rotations, parents first.
+fn world_rotations(nodes: &[Node], local: impl Fn(usize) -> Quat) -> Vec<Quat> {
+    let mut w: Vec<Quat> = Vec::with_capacity(nodes.len());
+    for (i, n) in nodes.iter().enumerate() {
+        let q = local(i);
+        w.push(match usize::try_from(n.parent) {
+            Ok(p) => w[p] * q,
+            Err(_) => q,
+        });
+    }
+    w
+}
+
+impl Clip {
+    /// The largest difference between two clips of the same nodes and key times: radians for a rotation,
+    /// metres for a position.
+    pub fn difference(&self, other: &Clip) -> f32 {
+        self.poses
+            .iter()
+            .zip(&other.poses)
+            .map(|(a, b)| {
+                let turn = Quat::from_array(a.rotation).angle_between(Quat::from_array(b.rotation));
+                let shift =
+                    glam::Vec3::from_array(a.position).distance(glam::Vec3::from_array(b.position));
+                turn.max(shift)
+            })
+            .fold(0.0, f32::max)
+    }
+
+    /// The clip as its mirror image: the character does on its right what the clip does on its left. Every
+    /// bone's turn away from its rest pose (in world space) is reflected across the middle plane and given
+    /// to the bone's partner, so the bones' own axes, which are not mirror images of each other in this rig,
+    /// do not matter; the hips' position goes from x to -x. Bone lengths are the node's own and stay.
+    pub fn mirrored(&self, nodes: &[Node], partner: &[usize], name: String) -> Clip {
+        let count = nodes.len();
+        let rest = world_rotations(nodes, |i| Quat::from_array(nodes[i].rotation));
+        // Which nodes the clip moves by position: only these are reflected.
+        let moves: Vec<bool> = (0..count)
+            .map(|n| {
+                (1..self.times.len()).any(|f| {
+                    let (a, b) = (self.pose(f, n).position, self.pose(0, n).position);
+                    (0..3).any(|k| (a[k] - b[k]).abs() > 1e-5)
+                })
+            })
+            .collect();
+        // A node without a side that hangs below a bone with one (a finger set, a hand socket) has no partner
+        // to take a turn from: it stays fixed to its parent, which does the mirroring.
+        let mut rigid = vec![false; count];
+        for m in 0..count {
+            if let Ok(p) = usize::try_from(nodes[m].parent) {
+                rigid[m] = partner[m] == m && (rigid[p] || partner[p] != p);
+            }
+        }
+        let mut poses = Vec::with_capacity(self.poses.len());
+        for f in 0..self.times.len() {
+            let world = world_rotations(nodes, |i| Quat::from_array(self.pose(f, i).rotation));
+            // What each node turns to: its partner's turn reflected onto it, or its parent's turn.
+            let mut target: Vec<Quat> = Vec::with_capacity(count);
+            for m in 0..count {
+                let q = match usize::try_from(nodes[m].parent) {
+                    Ok(p) if rigid[m] => target[p] * Quat::from_array(self.pose(f, m).rotation),
+                    _ => {
+                        let p = partner[m];
+                        reflect(world[p] * rest[p].inverse()) * rest[m]
+                    }
+                };
+                target.push(q);
+            }
+            for m in 0..count {
+                let src = self.pose(f, m);
+                let parent_world =
+                    usize::try_from(nodes[m].parent).map_or(Quat::IDENTITY, |p| target[p]);
+                let p = src.position;
+                poses.push(Pose {
+                    position: if moves[m] { [-p[0], p[1], p[2]] } else { p },
+                    rotation: if rigid[m] {
+                        src.rotation
+                    } else {
+                        (parent_world.inverse() * target[m]).normalize().to_array()
+                    },
+                    scale: src.scale,
+                });
+            }
+        }
+        Clip {
+            name,
+            looping: self.looping,
+            times: self.times.clone(),
+            poses,
+            root: self.root.iter().map(|r| [-r[0], r[1], r[2]]).collect(),
+        }
+    }
+}
+
 /// A file named in `character.json`, which must stay inside the bake folder.
 fn file(dir: &Path, name: &str) -> Result<PathBuf, String> {
     let path = Path::new(name);
@@ -434,4 +561,127 @@ pub fn load(dir: &Path, textures: bool, clips: bool) -> Result<Character, String
         meshes,
         clips: loaded,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glam::EulerRot;
+
+    fn node(name: &str, parent: i32, position: [f32; 3], rotation: Quat) -> Node {
+        Node {
+            name: name.into(),
+            parent,
+            position,
+            rotation: rotation.to_array(),
+            scale: [1.0; 3],
+        }
+    }
+
+    /// A made-up rig whose arms' own axes are not mirror images of each other (the right arm is the left one
+    /// turned half a turn about its own axis), as in the game's rig: Rig / Hips / Arm_L, Arm_R.
+    fn rig() -> Vec<Node> {
+        let flip = Quat::from_rotation_x(std::f32::consts::PI);
+        vec![
+            node("Rig", -1, [0.0; 3], Quat::IDENTITY),
+            node("Hips", 0, [0.0, 1.0, 0.0], Quat::from_rotation_z(0.3)),
+            node("Arm_L", 1, [-0.3, 0.0, 0.0], Quat::from_rotation_y(0.5)),
+            node(
+                "Arm_R",
+                1,
+                [0.3, 0.0, 0.0],
+                Quat::from_rotation_y(-0.5) * flip,
+            ),
+        ]
+    }
+
+    /// Two frames: the left arm turned by `turn` in world space, the hips moved to x = 0.2.
+    fn clip(nodes: &[Node], turn: Quat) -> Clip {
+        let rest = world_rotations(nodes, |i| Quat::from_array(nodes[i].rotation));
+        let pose = |i: usize, left_turn: Quat, x: f32| {
+            let mut q = Quat::from_array(nodes[i].rotation);
+            if nodes[i].name == "Arm_L" {
+                // world turn `left_turn` on the arm: local = parent_world^-1 * (turn * rest_world)
+                q = rest[1].inverse() * (left_turn * rest[i]);
+            }
+            let mut position = nodes[i].position;
+            if nodes[i].name == "Hips" {
+                position[0] = x;
+            }
+            Pose {
+                position,
+                rotation: q.to_array(),
+                scale: [1.0; 3],
+            }
+        };
+        let mut poses = Vec::new();
+        for (t, x) in [(Quat::IDENTITY, 0.0), (turn, 0.2)] {
+            poses.extend((0..nodes.len()).map(|i| pose(i, t, x)));
+        }
+        Clip {
+            name: "walk".into(),
+            looping: true,
+            times: vec![0.0, 1.0],
+            poses,
+            root: vec![[0.1, 0.0, 0.0]; 2],
+        }
+    }
+
+    #[test]
+    fn partners_are_the_other_side() {
+        assert_eq!(partner_name("Hand_L"), "Hand_R");
+        assert_eq!(partner_name("IndexFinger_R_02"), "IndexFinger_L_02");
+        assert_eq!(partner_name("Spine_03"), "Spine_03");
+        assert_eq!(partner_name("Finger_01 1"), "Finger_01 1");
+        assert_eq!(partners(&rig()).unwrap(), [0, 1, 3, 2]);
+        let mut odd = rig();
+        odd.remove(3);
+        assert!(partners(&odd).unwrap_err().contains("Arm_R"));
+    }
+
+    #[test]
+    fn the_mirror_turns_the_other_arm_the_other_way() {
+        let nodes = rig();
+        let partner = partners(&nodes).unwrap();
+        // The left arm turns 40 degrees about the world's up axis.
+        let source = clip(&nodes, Quat::from_rotation_y(40f32.to_radians()));
+        let mirrored = source.mirrored(&nodes, &partner, "walk@mirror".into());
+        let (world, rest) = (
+            world_rotations(&nodes, |i| Quat::from_array(mirrored.pose(1, i).rotation)),
+            world_rotations(&nodes, |i| Quat::from_array(nodes[i].rotation)),
+        );
+        // In the mirror image the right arm turns 40 degrees the other way about the up axis...
+        let right = world[3] * rest[3].inverse();
+        assert!(
+            right.angle_between(Quat::from_rotation_y(-40f32.to_radians())) < 1e-4,
+            "{right}"
+        );
+        // ... and the left arm, which the clip did not drive but the mirror image of the right arm's rest does
+        // not either, stays where it was.
+        assert!((world[2] * rest[2].inverse()).angle_between(Quat::IDENTITY) < 1e-4);
+        // The hips move to the other side; the first frame is the rest pose.
+        assert_eq!(mirrored.pose(1, 1).position, [-0.2, 1.0, 0.0]);
+        assert_eq!(mirrored.root[0], [-0.1, 0.0, 0.0]);
+        for n in 0..nodes.len() {
+            let p = mirrored.pose(0, n).rotation;
+            assert!(Quat::from_array(p).angle_between(Quat::from_array(nodes[n].rotation)) < 1e-4);
+        }
+    }
+
+    #[test]
+    fn mirroring_twice_gives_the_clip_back() {
+        let nodes = rig();
+        let partner = partners(&nodes).unwrap();
+        let source = clip(&nodes, Quat::from_euler(EulerRot::YXZ, 0.7, -0.4, 0.2));
+        let back =
+            source
+                .mirrored(&nodes, &partner, "a".into())
+                .mirrored(&nodes, &partner, "walk".into());
+        assert!(
+            source.difference(&back) < 1e-4,
+            "{}",
+            source.difference(&back)
+        );
+        assert!(source.difference(&source.mirrored(&nodes, &partner, "b".into())) > 0.1);
+    }
 }
