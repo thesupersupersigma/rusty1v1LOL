@@ -1,6 +1,6 @@
 // Web smoke test: loads dist/web in headless Chromium (software WebGL2) offline and online, presses
-// "Click to play", walks for two seconds and fails on any panic, page error or a game that never
-// starts playing. Needs Node 22+ (built-in WebSocket) and a Chromium; no npm packages.
+// "Click to play", walks for two seconds and fails on any panic, page error, shader error or a game
+// that never starts playing (the online run wears a non-default skin, `&skin=`). Needs Node 22+ (built-in WebSocket) and a Chromium; no npm packages.
 //
 //   cd ~/rusty1v1LOL && node tools/web-smoke.mjs [--chrome <path>] [--shots <dir>] [--only offline|online]
 //
@@ -75,7 +75,8 @@ async function browse(url, label) {
     } else if (m.method === 'Runtime.consoleAPICalled') {
       const text = m.params.args.map((a) => a.value ?? a.description ?? '').join(' ').replace(/%c/g, '');
       logs.push(text);
-      if (/panicked at/.test(text)) errors.push(text);
+      // A shader or pipeline wgpu refuses is logged, not thrown: the skins' toon material is one.
+      if (/panicked at|failed to create shader module|Validation Error/.test(text)) errors.push(text);
     } else if (m.method === 'Runtime.exceptionThrown') {
       const text = m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text;
       if (!text.includes('Using exceptions for control flow')) errors.push(text);
@@ -145,7 +146,7 @@ await waitHttp(`http://127.0.0.1:${WEB_PORT}/index.html`);
 let failed = 0;
 for (const [label, url] of [
   ['offline', `http://127.0.0.1:${WEB_PORT}/`],
-  ['online', `http://127.0.0.1:${WEB_PORT}/?connect=ws://127.0.0.1:${GAME_PORT}&name=Smoke`],
+  ['online', `http://127.0.0.1:${WEB_PORT}/?connect=ws://127.0.0.1:${GAME_PORT}&name=Smoke&skin=quick.cyber`],
 ]) {
   if (arg('--only') && arg('--only') !== label) continue;
   try {
