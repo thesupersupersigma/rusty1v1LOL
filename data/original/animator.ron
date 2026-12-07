@@ -227,6 +227,1090 @@
         "Falling",
         "Standing",
       ],
+      machine: (
+        default_state: "Locomotion/Free Movement",
+        any_state: [
+          (
+            conditions: [
+              (
+                parameter: "IsGrounded",
+                mode: IfNot,
+                threshold: 0.0,
+              ),
+              (
+                parameter: "GroundDistance",
+                mode: Greater,
+                threshold: -0.2,
+              ),
+              (
+                parameter: "IsDiving",
+                mode: IfNot,
+                threshold: 0.0,
+              ),
+              (
+                parameter: "IsCrawling",
+                mode: IfNot,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "Airborne/Falling/Falling",
+              ),
+            ],
+            duration: 0.1,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: false,
+            interruption_source: 0,
+          ),
+          (
+            conditions: [
+              (
+                parameter: "IsGrounded",
+                mode: IfNot,
+                threshold: 0.0,
+              ),
+              (
+                parameter: "GroundDistance",
+                mode: Greater,
+                threshold: -0.2,
+              ),
+              (
+                parameter: "IsDiving",
+                mode: If,
+                threshold: 0.0,
+              ),
+              (
+                parameter: "IsGliding",
+                mode: IfNot,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "Airborne/Falling/Diving",
+              ),
+            ],
+            duration: 0.5,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: false,
+            interruption_source: 0,
+          ),
+          (
+            conditions: [
+              (
+                parameter: "IsGrounded",
+                mode: IfNot,
+                threshold: 0.0,
+              ),
+              (
+                parameter: "GroundDistance",
+                mode: Greater,
+                threshold: -0.2,
+              ),
+              (
+                parameter: "IsDiving",
+                mode: IfNot,
+                threshold: 0.0,
+              ),
+              (
+                parameter: "IsGliding",
+                mode: If,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "Airborne/Falling/Gliding",
+              ),
+            ],
+            duration: 0.1,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: true,
+            interruption_source: 0,
+          ),
+        ],
+        states: [
+          (
+            path: "Airborne/Landing/LandLow",
+            name: "LandLow",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Landed")),
+            transitions: [
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [
+                      (
+                        parameter: "IsStrafing",
+                        mode: If,
+                        threshold: 0.0,
+                      ),
+                      (
+                        parameter: "IsCrouching",
+                        mode: IfNot,
+                        threshold: 0.0,
+                      ),
+                    ],
+                    state: "Locomotion/Strafing Movement",
+                  ),
+                  (
+                    conditions: [],
+                    state: "Locomotion/Free Movement",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.2),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Airborne/Jump/JumpMove",
+            name: "JumpMove",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("JumpMove")),
+            transitions: [
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Airborne/Falling/Falling",
+                  ),
+                ],
+                duration: 0.1,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.6),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Airborne/Jump/Jump",
+            name: "Jump",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Jump")),
+            transitions: [
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Airborne/Falling/Falling",
+                  ),
+                ],
+                duration: 0.15,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.6),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Airborne/Falling/Falling",
+            name: "Falling",
+            tag: "CustomAction",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Falling_0")),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "IsGrounded",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Airborne/Landing/LandLow",
+                  ),
+                ],
+                duration: 0.1,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Airborne/Falling/Diving",
+            name: "Diving",
+            tag: "CustomAction",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(BlendTree((
+              blend_type: Simple1D,
+              parameter: "DivingStrength",
+              parameter_y: "",
+              children: [
+                (
+                  motion: Clip("Falling"),
+                  threshold: 0.0,
+                  position: (0.0, 0.0),
+                  time_scale: 1.0,
+                  cycle_offset: 0.0,
+                  mirror: false,
+                ),
+                (
+                  motion: Clip("DiveFast"),
+                  threshold: 1.0,
+                  position: (0.0, 0.0),
+                  time_scale: 1.0,
+                  cycle_offset: 0.0,
+                  mirror: false,
+                ),
+              ],
+            ))),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "IsGrounded",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Airborne/Landing/LandLow",
+                  ),
+                ],
+                duration: 0.1,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [
+                  (
+                    parameter: "IsGliding",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Airborne/Falling/DiveToGlide",
+                  ),
+                ],
+                duration: 0.025,
+                fixed_duration: false,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Airborne/Falling/Gliding",
+            name: "Gliding",
+            tag: "CustomAction",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Gliding")),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "IsGrounded",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Airborne/Landing/LandLow",
+                  ),
+                ],
+                duration: 0.1,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Airborne/Falling/DiveToGlide",
+            name: "DiveToGlide",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("DiveToGlide")),
+            transitions: [
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Airborne/Falling/Gliding",
+                  ),
+                ],
+                duration: 0.2,
+                fixed_duration: false,
+                offset: 0.0,
+                exit_time: Some(0.8),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Locomotion/Free Movement",
+            name: "Free Movement",
+            tag: "HeadTrack",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(BlendTree((
+              blend_type: Simple1D,
+              parameter: "InputVertical",
+              parameter_y: "",
+              children: [
+                (
+                  motion: Clip("IdleUnarmed"),
+                  threshold: 0.0,
+                  position: (0.0, 0.0),
+                  time_scale: 1.0,
+                  cycle_offset: 0.0,
+                  mirror: false,
+                ),
+                (
+                  motion: Clip("WalkForward"),
+                  threshold: 0.5,
+                  position: (0.0, 0.0),
+                  time_scale: 1.0,
+                  cycle_offset: 0.0,
+                  mirror: false,
+                ),
+                (
+                  motion: Clip("RunningUnarmed"),
+                  threshold: 1.0,
+                  position: (0.0, 0.0),
+                  time_scale: 1.0,
+                  cycle_offset: 0.0,
+                  mirror: false,
+                ),
+                (
+                  motion: Clip("SprintUnarmed"),
+                  threshold: 1.5,
+                  position: (0.0, 0.0),
+                  time_scale: 1.0,
+                  cycle_offset: 0.0,
+                  mirror: false,
+                ),
+              ],
+            ))),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "IsStrafing",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Locomotion/Strafing Movement",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Locomotion/Strafing Movement",
+            name: "Strafing Movement",
+            tag: "HeadTrack",
+            speed: 1.0,
+            speed_parameter: Some("RunSpeedMultiplier"),
+            cycle_offset: 0.0,
+            motion: Some(BlendTree((
+              blend_type: Simple1D,
+              parameter: "MovesetId",
+              parameter_y: "",
+              children: [
+                (
+                  motion: BlendTree((
+                    blend_type: FreeformCartesian2D,
+                    parameter: "InputHorizontal",
+                    parameter_y: "InputVertical",
+                    children: [
+                      (
+                        motion: Clip("IdleUnarmed"),
+                        threshold: 0.0,
+                        position: (0.0, 0.0),
+                        time_scale: 1.0,
+                        cycle_offset: 0.0,
+                        mirror: false,
+                      ),
+                      (
+                        motion: Clip("SprintUnarmed"),
+                        threshold: 0.0,
+                        position: (0.0, 1.0),
+                        time_scale: 1.0,
+                        cycle_offset: 0.0,
+                        mirror: false,
+                      ),
+                      (
+                        motion: Clip("NW2"),
+                        threshold: 0.0,
+                        position: (-0.707, 0.707),
+                        time_scale: 1.0,
+                        cycle_offset: 0.0,
+                        mirror: false,
+                      ),
+                      (
+                        motion: Clip("NE"),
+                        threshold: 0.0,
+                        position: (0.707, 0.707),
+                        time_scale: 1.0,
+                        cycle_offset: 0.0,
+                        mirror: false,
+                      ),
+                      (
+                        motion: Clip("E"),
+                        threshold: 0.0,
+                        position: (1.0, 0.0),
+                        time_scale: 1.0,
+                        cycle_offset: 0.0,
+                        mirror: false,
+                      ),
+                      (
+                        motion: Clip("W"),
+                        threshold: 0.0,
+                        position: (-1.0, 0.0),
+                        time_scale: 1.0,
+                        cycle_offset: 0.0,
+                        mirror: false,
+                      ),
+                      (
+                        motion: Clip("S"),
+                        threshold: 0.0,
+                        position: (0.0, -1.0),
+                        time_scale: 1.0,
+                        cycle_offset: 0.0,
+                        mirror: false,
+                      ),
+                      (
+                        motion: Clip("SE"),
+                        threshold: 0.0,
+                        position: (0.707, -0.707),
+                        time_scale: 1.0,
+                        cycle_offset: 0.0,
+                        mirror: false,
+                      ),
+                      (
+                        motion: Clip("SW"),
+                        threshold: 0.0,
+                        position: (-0.707, -0.707),
+                        time_scale: 1.0,
+                        cycle_offset: 0.0,
+                        mirror: false,
+                      ),
+                    ],
+                  )),
+                  threshold: 0.0,
+                  position: (0.0, 0.0),
+                  time_scale: 1.0,
+                  cycle_offset: 0.0,
+                  mirror: false,
+                ),
+                (
+                  motion: BlendTree((
+                    blend_type: Simple1D,
+                    parameter: "InputMagnitude",
+                    parameter_y: "",
+                    children: [
+                      (
+                        motion: Clip("AimedIdle"),
+                        threshold: 0.0,
+                        position: (0.0, 0.0),
+                        time_scale: 1.0,
+                        cycle_offset: 0.0,
+                        mirror: false,
+                      ),
+                      (
+                        motion: BlendTree((
+                          blend_type: FreeformCartesian2D,
+                          parameter: "InputHorizontal",
+                          parameter_y: "InputVertical",
+                          children: [
+                            (
+                              motion: Clip("AimedWalk"),
+                              threshold: 0.0,
+                              position: (0.0, 0.5),
+                              time_scale: 1.0,
+                              cycle_offset: 0.0,
+                              mirror: false,
+                            ),
+                            (
+                              motion: Clip("AimedWalkBack"),
+                              threshold: 0.0,
+                              position: (0.0, -0.5),
+                              time_scale: 1.0,
+                              cycle_offset: 0.0,
+                              mirror: false,
+                            ),
+                            (
+                              motion: Clip("AimedWalkLeft"),
+                              threshold: 0.0,
+                              position: (-0.5, 0.0),
+                              time_scale: 1.0,
+                              cycle_offset: 0.0,
+                              mirror: false,
+                            ),
+                            (
+                              motion: Clip("AimedWalkRight"),
+                              threshold: 0.0,
+                              position: (0.5, 0.0),
+                              time_scale: 1.0,
+                              cycle_offset: 0.0,
+                              mirror: false,
+                            ),
+                          ],
+                        )),
+                        threshold: 0.5,
+                        position: (0.0, 0.0),
+                        time_scale: 1.0,
+                        cycle_offset: 0.0,
+                        mirror: false,
+                      ),
+                      (
+                        motion: BlendTree((
+                          blend_type: FreeformCartesian2D,
+                          parameter: "InputHorizontal",
+                          parameter_y: "InputVertical",
+                          children: [
+                            (
+                              motion: Clip("AimedRunForward_Back"),
+                              threshold: 0.0,
+                              position: (0.0, 1.0),
+                              time_scale: 1.0,
+                              cycle_offset: 0.0,
+                              mirror: false,
+                            ),
+                            (
+                              motion: Clip("AimedRunForward_Back"),
+                              threshold: 0.0,
+                              position: (0.0, -1.0),
+                              time_scale: -1.0,
+                              cycle_offset: 0.0,
+                              mirror: false,
+                            ),
+                            (
+                              motion: Clip("AimedRunRight_Left"),
+                              threshold: 0.0,
+                              position: (-1.0, 0.0),
+                              time_scale: -1.0,
+                              cycle_offset: 0.0,
+                              mirror: false,
+                            ),
+                            (
+                              motion: Clip("AimedRunRight_Left"),
+                              threshold: 0.0,
+                              position: (1.0, 0.0),
+                              time_scale: 1.0,
+                              cycle_offset: 0.0,
+                              mirror: false,
+                            ),
+                          ],
+                        )),
+                        threshold: 1.0,
+                        position: (0.0, 0.0),
+                        time_scale: 1.0,
+                        cycle_offset: 0.0,
+                        mirror: false,
+                      ),
+                    ],
+                  )),
+                  threshold: 1.0,
+                  position: (0.0, 0.0),
+                  time_scale: 1.0,
+                  cycle_offset: 0.0,
+                  mirror: false,
+                ),
+              ],
+            ))),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "IsStrafing",
+                    mode: IfNot,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Locomotion/Free Movement",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [
+                  (
+                    parameter: "IsCrouching",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Locomotion/Strafing Crouch",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [
+                  (
+                    parameter: "IsCrawling",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Locomotion/Crawling/Falling",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Locomotion/Strafing Crouch",
+            name: "Strafing Crouch",
+            tag: "HeadTrack",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(BlendTree((
+              blend_type: Simple1D,
+              parameter: "MovesetId",
+              parameter_y: "",
+              children: [
+                (
+                  motion: BlendTree((
+                    blend_type: FreeformCartesian2D,
+                    parameter: "InputHorizontal",
+                    parameter_y: "InputVertical",
+                    children: [
+                      (
+                        motion: Clip("Crouch_Idle"),
+                        threshold: 0.0,
+                        position: (0.0, 0.0),
+                        time_scale: 1.0,
+                        cycle_offset: 0.0,
+                        mirror: false,
+                      ),
+                      (
+                        motion: Clip("Crouch_Walk"),
+                        threshold: 0.0,
+                        position: (0.0, 0.5),
+                        time_scale: 2.0,
+                        cycle_offset: 0.0,
+                        mirror: false,
+                      ),
+                      (
+                        motion: Clip("Crouch_WalkBack"),
+                        threshold: 0.0,
+                        position: (0.0, -0.5),
+                        time_scale: 2.0,
+                        cycle_offset: 0.0,
+                        mirror: false,
+                      ),
+                      (
+                        motion: Clip("Crouch_WalkBackRight"),
+                        threshold: 0.0,
+                        position: (0.5, -0.5),
+                        time_scale: 2.0,
+                        cycle_offset: 0.0,
+                        mirror: false,
+                      ),
+                      (
+                        motion: Clip("Crouch_WalkRight"),
+                        threshold: 0.0,
+                        position: (-0.5, 0.0),
+                        time_scale: 2.0,
+                        cycle_offset: 0.0,
+                        mirror: false,
+                      ),
+                      (
+                        motion: Clip("Crouch_WalkLeftForward"),
+                        threshold: 0.0,
+                        position: (-0.5, 0.5),
+                        time_scale: 2.0,
+                        cycle_offset: 0.0,
+                        mirror: false,
+                      ),
+                      (
+                        motion: Clip("Crouch_WalkLeft"),
+                        threshold: 0.0,
+                        position: (0.5, 0.0),
+                        time_scale: 2.0,
+                        cycle_offset: 0.5,
+                        mirror: true,
+                      ),
+                      (
+                        motion: Clip("Crouch_WalkLeftForward"),
+                        threshold: 0.0,
+                        position: (0.5, 0.5),
+                        time_scale: 2.0,
+                        cycle_offset: 0.5,
+                        mirror: true,
+                      ),
+                      (
+                        motion: Clip("Crouch_WalkBackRight"),
+                        threshold: 0.0,
+                        position: (-0.5, -0.5),
+                        time_scale: 2.0,
+                        cycle_offset: 0.5,
+                        mirror: true,
+                      ),
+                    ],
+                  )),
+                  threshold: 0.0,
+                  position: (0.0, 0.0),
+                  time_scale: 1.0,
+                  cycle_offset: 0.0,
+                  mirror: false,
+                ),
+                (
+                  motion: BlendTree((
+                    blend_type: FreeformCartesian2D,
+                    parameter: "InputHorizontal",
+                    parameter_y: "InputVertical",
+                    children: [
+                      (
+                        motion: Clip("AimedCrouchIdle"),
+                        threshold: 0.0,
+                        position: (0.0, 0.0),
+                        time_scale: 1.0,
+                        cycle_offset: 0.0,
+                        mirror: false,
+                      ),
+                      (
+                        motion: Clip("AimedCrouchWalk"),
+                        threshold: 0.0,
+                        position: (0.0, 0.5),
+                        time_scale: 1.0,
+                        cycle_offset: 0.0,
+                        mirror: false,
+                      ),
+                      (
+                        motion: Clip("AimedCrouchWalkBack"),
+                        threshold: 0.0,
+                        position: (0.0, -0.5),
+                        time_scale: 1.0,
+                        cycle_offset: 0.0,
+                        mirror: false,
+                      ),
+                      (
+                        motion: Clip("AimedCrouchWalkLeft"),
+                        threshold: 0.0,
+                        position: (-0.5, 0.0),
+                        time_scale: 1.0,
+                        cycle_offset: 0.0,
+                        mirror: false,
+                      ),
+                      (
+                        motion: Clip("AimedCrouchWalkRight"),
+                        threshold: 0.0,
+                        position: (0.5, 0.0),
+                        time_scale: 1.0,
+                        cycle_offset: 0.0,
+                        mirror: false,
+                      ),
+                    ],
+                  )),
+                  threshold: 1.0,
+                  position: (0.0, 0.0),
+                  time_scale: 1.0,
+                  cycle_offset: 0.0,
+                  mirror: false,
+                ),
+              ],
+            ))),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "IsCrawling",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Locomotion/Crawling/Crawling",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [
+                  (
+                    parameter: "IsCrouching",
+                    mode: IfNot,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Locomotion/Strafing Movement",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Locomotion/Crawling/Crawling",
+            name: "Crawling",
+            tag: "Crawling",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(BlendTree((
+              blend_type: FreeformCartesian2D,
+              parameter: "InputHorizontal",
+              parameter_y: "InputVertical",
+              children: [
+                (
+                  motion: Clip("crawling_idle"),
+                  threshold: 0.0,
+                  position: (0.0, 0.0),
+                  time_scale: 1.0,
+                  cycle_offset: 0.0,
+                  mirror: false,
+                ),
+                (
+                  motion: Clip("Crawling"),
+                  threshold: 0.0,
+                  position: (0.0, 1.0),
+                  time_scale: 1.0,
+                  cycle_offset: 0.0,
+                  mirror: false,
+                ),
+                (
+                  motion: Clip("Crawling_Backwards"),
+                  threshold: 0.0,
+                  position: (0.0, -1.0),
+                  time_scale: -1.0,
+                  cycle_offset: 0.0,
+                  mirror: false,
+                ),
+                (
+                  motion: Clip("crawling_left"),
+                  threshold: 0.0,
+                  position: (-1.0, 0.0),
+                  time_scale: 1.0,
+                  cycle_offset: 0.0,
+                  mirror: false,
+                ),
+                (
+                  motion: Clip("crawling_right"),
+                  threshold: 0.0,
+                  position: (1.0, 0.0),
+                  time_scale: 1.0,
+                  cycle_offset: 0.0,
+                  mirror: false,
+                ),
+                (
+                  motion: Clip("Crawling_FL"),
+                  threshold: 0.0,
+                  position: (-0.707, 0.707),
+                  time_scale: 1.0,
+                  cycle_offset: 0.0,
+                  mirror: false,
+                ),
+                (
+                  motion: Clip("Crawling _FB"),
+                  threshold: 0.0,
+                  position: (0.707, 0.707),
+                  time_scale: 1.0,
+                  cycle_offset: 0.0,
+                  mirror: false,
+                ),
+                (
+                  motion: Clip("Crawling_FL"),
+                  threshold: 0.0,
+                  position: (0.707, -0.707),
+                  time_scale: -1.0,
+                  cycle_offset: 0.0,
+                  mirror: false,
+                ),
+                (
+                  motion: Clip("Crawling _FB"),
+                  threshold: 0.0,
+                  position: (-0.707, -0.707),
+                  time_scale: -1.0,
+                  cycle_offset: 0.0,
+                  mirror: false,
+                ),
+              ],
+            ))),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "IsCrawling",
+                    mode: IfNot,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Locomotion/Crawling/Standing",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Locomotion/Crawling/Falling",
+            name: "Falling",
+            tag: "Crawling",
+            speed: 1.2,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("KO")),
+            transitions: [
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Locomotion/Crawling/Crawling",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.61),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Locomotion/Crawling/Standing",
+            name: "Standing",
+            tag: "Crawling",
+            speed: 1.25,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Standing Up")),
+            transitions: [
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Locomotion/Strafing Movement",
+                  ),
+                ],
+                duration: 0.2,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.69),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+        ],
+      ),
     ),
     (
       name: "UpperBody",
@@ -261,6 +1345,541 @@
         "ReloadRPG",
         "IdleKunai",
       ],
+      machine: (
+        default_state: "New State",
+        any_state: [
+          (
+            conditions: [
+              (
+                parameter: "IdleRifle",
+                mode: If,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "IdleRifle",
+              ),
+            ],
+            duration: 0.25,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: true,
+            interruption_source: 1,
+          ),
+          (
+            conditions: [
+              (
+                parameter: "IdleShotgun",
+                mode: If,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "IdleShotgun",
+              ),
+            ],
+            duration: 0.25,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: true,
+            interruption_source: 1,
+          ),
+          (
+            conditions: [
+              (
+                parameter: "IdlePistol",
+                mode: If,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "IdlePistol",
+              ),
+            ],
+            duration: 0.25,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: true,
+            interruption_source: 1,
+          ),
+          (
+            conditions: [
+              (
+                parameter: "IdleRPG",
+                mode: If,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "IdleRPG",
+              ),
+            ],
+            duration: 0.25,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: true,
+            interruption_source: 0,
+          ),
+          (
+            conditions: [
+              (
+                parameter: "IdleKunai",
+                mode: If,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "IdleKunai",
+              ),
+            ],
+            duration: 0.25,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: true,
+            interruption_source: 0,
+          ),
+          (
+            conditions: [
+              (
+                parameter: "AimingRifle",
+                mode: If,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "AimingRifle",
+              ),
+            ],
+            duration: 0.25,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: true,
+            interruption_source: 0,
+          ),
+          (
+            conditions: [
+              (
+                parameter: "AimingShotgun",
+                mode: If,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "AimingShotgun",
+              ),
+            ],
+            duration: 0.25,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: true,
+            interruption_source: 0,
+          ),
+          (
+            conditions: [
+              (
+                parameter: "AimingPistol",
+                mode: If,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "AimingPistol",
+              ),
+            ],
+            duration: 0.25,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: true,
+            interruption_source: 0,
+          ),
+          (
+            conditions: [
+              (
+                parameter: "AimingRPG",
+                mode: If,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "AimingRPG",
+              ),
+            ],
+            duration: 0.25,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: true,
+            interruption_source: 0,
+          ),
+          (
+            conditions: [
+              (
+                parameter: "ReloadShotgun",
+                mode: If,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "ReloadShotgun",
+              ),
+            ],
+            duration: 0.25,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: true,
+            interruption_source: 0,
+          ),
+          (
+            conditions: [
+              (
+                parameter: "ReloadRifle",
+                mode: If,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "ReloadRifle",
+              ),
+            ],
+            duration: 0.25,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: true,
+            interruption_source: 0,
+          ),
+          (
+            conditions: [
+              (
+                parameter: "ReloadPistol",
+                mode: If,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "ReloadPistol",
+              ),
+            ],
+            duration: 0.25,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: true,
+            interruption_source: 0,
+          ),
+          (
+            conditions: [
+              (
+                parameter: "ReloadRPG",
+                mode: If,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "ReloadRPG",
+              ),
+            ],
+            duration: 0.25,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: true,
+            interruption_source: 0,
+          ),
+          (
+            conditions: [
+              (
+                parameter: "IdlePickaxe",
+                mode: If,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "IdlePickaxe",
+              ),
+            ],
+            duration: 0.25,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: true,
+            interruption_source: 1,
+          ),
+          (
+            conditions: [
+              (
+                parameter: "Drinking",
+                mode: If,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "Drinking",
+              ),
+            ],
+            duration: 0.25,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: true,
+            interruption_source: 1,
+          ),
+          (
+            conditions: [
+              (
+                parameter: "Unarmed",
+                mode: If,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "New State",
+              ),
+            ],
+            duration: 0.25,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: true,
+            interruption_source: 1,
+          ),
+        ],
+        states: [
+          (
+            path: "New State",
+            name: "New State",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: None,
+            transitions: [],
+          ),
+          (
+            path: "IdleShotgun",
+            name: "IdleShotgun",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Idle@Shotgun")),
+            transitions: [],
+          ),
+          (
+            path: "AimingRifle",
+            name: "AimingRifle",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Aiming@Rifle")),
+            transitions: [],
+          ),
+          (
+            path: "AimingShotgun",
+            name: "AimingShotgun",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Aiming@Shotgun")),
+            transitions: [],
+          ),
+          (
+            path: "IdleRifle",
+            name: "IdleRifle",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Idle@Rifle")),
+            transitions: [],
+          ),
+          (
+            path: "ReloadRifle",
+            name: "ReloadRifle",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Reload_Rifle")),
+            transitions: [],
+          ),
+          (
+            path: "ReloadShotgun",
+            name: "ReloadShotgun",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Reload_Rifle")),
+            transitions: [],
+          ),
+          (
+            path: "IdlePickaxe",
+            name: "IdlePickaxe",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("idle_0")),
+            transitions: [],
+          ),
+          (
+            path: "IdlePistol",
+            name: "IdlePistol",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("pistol_idle_animation")),
+            transitions: [],
+          ),
+          (
+            path: "AimingPistol",
+            name: "AimingPistol",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Aiming@Pistol")),
+            transitions: [],
+          ),
+          (
+            path: "ReloadPistol",
+            name: "ReloadPistol",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Reload_Pistol")),
+            transitions: [
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "IdlePistol",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.9025974),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Drinking",
+            name: "Drinking",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("mixamo.com_0")),
+            transitions: [],
+          ),
+          (
+            path: "IdleRPG",
+            name: "IdleRPG",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("RocketLauncher@Idle")),
+            transitions: [],
+          ),
+          (
+            path: "AimingRPG",
+            name: "AimingRPG",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("RocketLauncher@Aiming")),
+            transitions: [],
+          ),
+          (
+            path: "ReloadRPG",
+            name: "ReloadRPG",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("RocketLauncher@Reload")),
+            transitions: [
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "IdleRPG",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.9364407),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "IdleKunai",
+            name: "IdleKunai",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Crouch_Idle")),
+            transitions: [],
+          ),
+        ],
+      ),
     ),
     (
       name: "Abilities",
@@ -297,6 +1916,564 @@
         "ThrowBall",
         "AquaCannon",
       ],
+      machine: (
+        default_state: "New State",
+        any_state: [
+          (
+            conditions: [
+              (
+                parameter: "PowerUp",
+                mode: If,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "PowerUp",
+              ),
+            ],
+            duration: 0.1,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: false,
+            interruption_source: 0,
+          ),
+          (
+            conditions: [
+              (
+                parameter: "Slice",
+                mode: If,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "Slice",
+              ),
+            ],
+            duration: 0.05,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: false,
+            interruption_source: 0,
+          ),
+          (
+            conditions: [
+              (
+                parameter: "Dash",
+                mode: If,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "Dash",
+              ),
+            ],
+            duration: 0.2,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: true,
+            interruption_source: 0,
+          ),
+          (
+            conditions: [
+              (
+                parameter: "DragonsGrasp",
+                mode: If,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "DragonsGrasp",
+              ),
+            ],
+            duration: 0.25,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: true,
+            interruption_source: 0,
+          ),
+          (
+            conditions: [
+              (
+                parameter: "FireOrb",
+                mode: If,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "FireOrb",
+              ),
+            ],
+            duration: 0.1,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: true,
+            interruption_source: 0,
+          ),
+          (
+            conditions: [
+              (
+                parameter: "Charge",
+                mode: If,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "Charge",
+              ),
+            ],
+            duration: 0.25,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: true,
+            interruption_source: 0,
+          ),
+          (
+            conditions: [
+              (
+                parameter: "Combust",
+                mode: If,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "Combust",
+              ),
+            ],
+            duration: 0.25,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: true,
+            interruption_source: 0,
+          ),
+          (
+            conditions: [
+              (
+                parameter: "Visor",
+                mode: If,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "Visor",
+              ),
+            ],
+            duration: 0.35,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: false,
+            interruption_source: 0,
+          ),
+          (
+            conditions: [
+              (
+                parameter: "BarrierAppear",
+                mode: If,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "BarrierAppear",
+              ),
+            ],
+            duration: 0.1,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: true,
+            interruption_source: 0,
+          ),
+          (
+            conditions: [
+              (
+                parameter: "ThrowBall",
+                mode: If,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "ThrowBall",
+              ),
+            ],
+            duration: 0.1,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: true,
+            interruption_source: 0,
+          ),
+          (
+            conditions: [
+              (
+                parameter: "AquaCannon",
+                mode: If,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "AquaCannon",
+              ),
+            ],
+            duration: 0.25,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: false,
+            interruption_source: 0,
+          ),
+        ],
+        states: [
+          (
+            path: "New State",
+            name: "New State",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: None,
+            transitions: [],
+          ),
+          (
+            path: "PowerUp",
+            name: "PowerUp",
+            tag: "",
+            speed: 2.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("PowerUp")),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "PowerUp",
+                    mode: IfNot,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "New State",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Slice",
+            name: "Slice",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Slice")),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "Slice",
+                    mode: IfNot,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "New State",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.0),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Dash",
+            name: "Dash",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Slice")),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "Dash",
+                    mode: IfNot,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "New State",
+                  ),
+                ],
+                duration: 0.2,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "DragonsGrasp",
+            name: "DragonsGrasp",
+            tag: "",
+            speed: 2.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Stabbing")),
+            transitions: [
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "New State",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.73214287),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Charge",
+            name: "Charge",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Charge")),
+            transitions: [
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "New State",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.4),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "FireOrb",
+            name: "FireOrb",
+            tag: "",
+            speed: 1.5,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("FireOrb")),
+            transitions: [
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "New State",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.7),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Combust",
+            name: "Combust",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("CombustAppear")),
+            transitions: [
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "New State",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.78571427),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Visor",
+            name: "Visor",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("HeadVisor")),
+            transitions: [
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "New State",
+                  ),
+                ],
+                duration: 0.35,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.5),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "BarrierAppear",
+            name: "BarrierAppear",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("BarrierAppear")),
+            transitions: [
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "New State",
+                  ),
+                ],
+                duration: 0.5,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(1.25),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "ThrowBall",
+            name: "ThrowBall",
+            tag: "",
+            speed: 1.5,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Grenade_throw")),
+            transitions: [
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "New State",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.5),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "AquaCannon",
+            name: "AquaCannon",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("FireOrb")),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "AquaCannon",
+                    mode: IfNot,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "New State",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+        ],
+      ),
     ),
     (
       name: "Shot",
@@ -319,6 +2496,260 @@
         "KunaiShot1",
         "KunaiShot2",
       ],
+      machine: (
+        default_state: "Default",
+        any_state: [
+          (
+            conditions: [],
+            to: [
+              (
+                conditions: [],
+                state: "Default",
+              ),
+            ],
+            duration: 0.25,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: true,
+            interruption_source: 0,
+          ),
+          (
+            conditions: [
+              (
+                parameter: "Shoot",
+                mode: If,
+                threshold: 0.0,
+              ),
+              (
+                parameter: "WeaponId",
+                mode: Greater,
+                threshold: 3.0,
+              ),
+              (
+                parameter: "WeaponId",
+                mode: Less,
+                threshold: 5.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "KunaiShot1",
+              ),
+            ],
+            duration: 0.0,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: true,
+            interruption_source: 0,
+          ),
+          (
+            conditions: [
+              (
+                parameter: "Shoot",
+                mode: If,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "ShotOccured",
+              ),
+            ],
+            duration: 0.0,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: true,
+            interruption_source: 0,
+          ),
+        ],
+        states: [
+          (
+            path: "Default",
+            name: "Default",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: None,
+            transitions: [],
+          ),
+          (
+            path: "ShotOccured",
+            name: "ShotOccured",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(BlendTree((
+              blend_type: Simple1D,
+              parameter: "WeaponId",
+              parameter_y: "",
+              children: [
+                (
+                  motion: Clip("Shot_Rifle"),
+                  threshold: 1.0,
+                  position: (0.0, 0.0),
+                  time_scale: 1.0,
+                  cycle_offset: 0.0,
+                  mirror: false,
+                ),
+                (
+                  motion: Clip("Shot_Shotgun"),
+                  threshold: 2.0,
+                  position: (0.0, 0.0),
+                  time_scale: 1.0,
+                  cycle_offset: 0.0,
+                  mirror: false,
+                ),
+                (
+                  motion: Clip("Shot_RPG"),
+                  threshold: 3.0,
+                  position: (0.0, 0.0),
+                  time_scale: 1.0,
+                  cycle_offset: 0.0,
+                  mirror: false,
+                ),
+              ],
+            ))),
+            transitions: [
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.1,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.9),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "KunaiShot1",
+            name: "KunaiShot1",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Grenade_throw")),
+            transitions: [
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.1,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.9),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [
+                  (
+                    parameter: "Shoot",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                  (
+                    parameter: "WeaponId",
+                    mode: Greater,
+                    threshold: 3.0,
+                  ),
+                  (
+                    parameter: "WeaponId",
+                    mode: Less,
+                    threshold: 5.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "KunaiShot2",
+                  ),
+                ],
+                duration: 0.0,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "KunaiShot2",
+            name: "KunaiShot2",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Grenade_throw")),
+            transitions: [
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.1,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.9),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [
+                  (
+                    parameter: "Shoot",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                  (
+                    parameter: "WeaponId",
+                    mode: Greater,
+                    threshold: 3.0,
+                  ),
+                  (
+                    parameter: "WeaponId",
+                    mode: Less,
+                    threshold: 5.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "KunaiShot1",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.67391306),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+        ],
+      ),
     ),
     (
       name: "PickaxeLayer",
@@ -340,6 +2771,153 @@
         "SwingLeft",
         "SwingRight",
       ],
+      machine: (
+        default_state: "Default",
+        any_state: [
+          (
+            conditions: [
+              (
+                parameter: "PickaxeHitTrigger",
+                mode: If,
+                threshold: 0.0,
+              ),
+            ],
+            to: [
+              (
+                conditions: [],
+                state: "SwingLeft",
+              ),
+            ],
+            duration: 0.019028902,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: false,
+            interruption_source: 0,
+          ),
+          (
+            conditions: [],
+            to: [
+              (
+                conditions: [],
+                state: "Default",
+              ),
+            ],
+            duration: 0.25,
+            fixed_duration: true,
+            offset: 0.0,
+            exit_time: None,
+            can_transition_to_self: true,
+            interruption_source: 0,
+          ),
+        ],
+        states: [
+          (
+            path: "Default",
+            name: "Default",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: None,
+            transitions: [],
+          ),
+          (
+            path: "SwingLeft",
+            name: "SwingLeft",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("swing left")),
+            transitions: [
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.7222222),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [
+                  (
+                    parameter: "PickaxeHitTrigger",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "SwingRight",
+                  ),
+                ],
+                duration: 0.013259232,
+                fixed_duration: true,
+                offset: 0.0022006703,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "SwingRight",
+            name: "SwingRight",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("swing right")),
+            transitions: [
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.7222222),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [
+                  (
+                    parameter: "PickaxeHitTrigger",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "SwingLeft",
+                  ),
+                ],
+                duration: 0.01325923,
+                fixed_duration: true,
+                offset: 0.00220067,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+        ],
+      ),
     ),
     (
       name: "FullBodyOverride",
@@ -397,6 +2975,2107 @@
         "Squat",
         "Taunt",
       ],
+      machine: (
+        default_state: "Default",
+        any_state: [],
+        states: [
+          (
+            path: "Default",
+            name: "Default",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: None,
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "IsReviving",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Revive",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.75),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Chicken Dance",
+            name: "Chicken Dance",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Chicken Dance")),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "StopEmote",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.94755244),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Jump Dance",
+            name: "Jump Dance",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Dancing")),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "StopEmote",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.97978437),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Hip Hop Dance Legs",
+            name: "Hip Hop Dance Legs",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Hip Hop Dancing Legs")),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "StopEmote",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.9590164),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Macarena Dance",
+            name: "Macarena Dance",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Macarena Dance")),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "StopEmote",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.9696356),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Sticker",
+            name: "Sticker",
+            tag: "",
+            speed: 1.7,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Unarmed Equip Torch 01")),
+            transitions: [
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "StickerIdle",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.7794118),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [
+                  (
+                    parameter: "StopEmote",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "StickerIdle",
+            name: "StickerIdle",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Standing Torch Idle 01")),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "StopEmote",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.1,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Silly Dancing",
+            name: "Silly Dancing",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Silly Dancing")),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "StopEmote",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.9347826),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Hip Hop Dance Wave",
+            name: "Hip Hop Dance Wave",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Hip Hop Dancing Wave")),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "StopEmote",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.9519231),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Creepy Waving",
+            name: "Creepy Waving",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Creepy Waving")),
+            transitions: [
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.8076923),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [
+                  (
+                    parameter: "StopEmote",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Angry Chick",
+            name: "Angry Chick",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Angry")),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "StopEmote",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.98695654),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Flair",
+            name: "Flair",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Flair")),
+            transitions: [
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Flair2",
+                  ),
+                ],
+                duration: 0.2621112,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.85),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [
+                  (
+                    parameter: "StopEmote",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Flair2",
+            name: "Flair2",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Flair 2")),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "StopEmote",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.8986486),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Victory",
+            name: "Victory",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Victory")),
+            transitions: [
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.9707031),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [
+                  (
+                    parameter: "StopEmote",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Salute",
+            name: "Salute",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Salute")),
+            transitions: [
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.91176474),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [
+                  (
+                    parameter: "StopEmote",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Clapping",
+            name: "Clapping",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Clapping")),
+            transitions: [
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.78571427),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [
+                  (
+                    parameter: "StopEmote",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Pointing Forward",
+            name: "Pointing Forward",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Pointing Forward")),
+            transitions: [
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.9468085),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [
+                  (
+                    parameter: "StopEmote",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Defeated",
+            name: "Defeated",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Defeated")),
+            transitions: [
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.9364407),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [
+                  (
+                    parameter: "StopEmote",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Hip Hop Dancing",
+            name: "Hip Hop Dancing",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Hip Hop Dancing")),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "StopEmote",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.9390244),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Robot Hip Hop Dance",
+            name: "Robot Hip Hop Dance",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Robot Hip Hop Dance")),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "StopEmote",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.9745763),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Victory Idle",
+            name: "Victory Idle",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Victory Idle")),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "StopEmote",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.7916667),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Victory 2",
+            name: "Victory 2",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Victory")),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "StopEmote",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.9506579),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Kicking",
+            name: "Kicking",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Kicking")),
+            transitions: [
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.9506579),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [
+                  (
+                    parameter: "StopEmote",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Flying Kick",
+            name: "Flying Kick",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Flying Kick")),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "StopEmote",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.8333334),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Shooting Arrow",
+            name: "Shooting Arrow",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Shooting Arrow")),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "StopEmote",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.95),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Twist Dance",
+            name: "Twist Dance",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Twist Dance")),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "StopEmote",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.9734982),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Breakdance Freeze Var 3",
+            name: "Breakdance Freeze Var 3",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Breakdance Freeze Var 3")),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "StopEmote",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.95856357),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Win Victory",
+            name: "Win Victory",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Win Victory")),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "StopEmote",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.9444444),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Revive",
+            name: "Revive",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Revive")),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "IsReviving",
+                    mode: IfNot,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.9558824),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Victory 2 0",
+            name: "Victory 2 0",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Victory")),
+            transitions: [],
+          ),
+          (
+            path: "Soccer Head",
+            name: "Soccer Head",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Soccer Head")),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "StopEmote",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.8943662),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Squat",
+            name: "Squat",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Squat")),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "StopEmote",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.8897059),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+          (
+            path: "Taunt",
+            name: "Taunt",
+            tag: "",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("Taunt")),
+            transitions: [
+              (
+                conditions: [
+                  (
+                    parameter: "StopEmote",
+                    mode: If,
+                    threshold: 0.0,
+                  ),
+                ],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: None,
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+              (
+                conditions: [],
+                to: [
+                  (
+                    conditions: [],
+                    state: "Default",
+                  ),
+                ],
+                duration: 0.25,
+                fixed_duration: true,
+                offset: 0.0,
+                exit_time: Some(0.8469388),
+                can_transition_to_self: true,
+                interruption_source: 0,
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  ],
+  clips: [
+    (
+      name: "AimedCrouchIdle",
+      length: 1.3333,
+      looping: true,
+      ground_speed: 0.004,
+    ),
+    (
+      name: "AimedCrouchWalk",
+      length: 1.3333,
+      looping: true,
+      ground_speed: 1.268,
+    ),
+    (
+      name: "AimedCrouchWalkBack",
+      length: 1.3,
+      looping: true,
+      ground_speed: 0.779,
+    ),
+    (
+      name: "AimedCrouchWalkLeft",
+      length: 1.3,
+      looping: true,
+      ground_speed: 0.688,
+    ),
+    (
+      name: "AimedCrouchWalkRight",
+      length: 1.3,
+      looping: true,
+      ground_speed: 0.69,
+    ),
+    (
+      name: "AimedIdle",
+      length: 1.3667,
+      looping: true,
+      ground_speed: 0.006,
+    ),
+    (
+      name: "AimedRunForward_Back",
+      length: 0.8667,
+      looping: true,
+      ground_speed: 2.118,
+    ),
+    (
+      name: "AimedRunRight_Left",
+      length: 0.8667,
+      looping: true,
+      ground_speed: 1.859,
+    ),
+    (
+      name: "AimedWalk",
+      length: 1.1,
+      looping: true,
+      ground_speed: 1.201,
+    ),
+    (
+      name: "AimedWalkBack",
+      length: 1.1,
+      looping: true,
+      ground_speed: 1.269,
+    ),
+    (
+      name: "AimedWalkLeft",
+      length: 1.1,
+      looping: true,
+      ground_speed: 1.138,
+    ),
+    (
+      name: "AimedWalkRight",
+      length: 1.1,
+      looping: true,
+      ground_speed: 1.138,
+    ),
+    (
+      name: "Aiming@Pistol",
+      length: 0.0333,
+      looping: true,
+      ground_speed: 0.0,
+    ),
+    (
+      name: "Aiming@Rifle",
+      length: 0.0333,
+      looping: true,
+      ground_speed: 0.0,
+    ),
+    (
+      name: "Aiming@Shotgun",
+      length: 0.0333,
+      looping: true,
+      ground_speed: 0.0,
+    ),
+    (
+      name: "Angry",
+      length: 19.2,
+      looping: false,
+      ground_speed: 0.047,
+    ),
+    (
+      name: "BarrierAppear",
+      length: 0.3333,
+      looping: false,
+      ground_speed: 0.155,
+    ),
+    (
+      name: "Breakdance Freeze Var 3",
+      length: 6.2,
+      looping: false,
+      ground_speed: 1.077,
+    ),
+    (
+      name: "Charge",
+      length: 1.9667,
+      looping: false,
+      ground_speed: 0.71,
+    ),
+    (
+      name: "Chicken Dance",
+      length: 4.8,
+      looping: false,
+      ground_speed: 0.139,
+    ),
+    (
+      name: "Clapping",
+      length: 1.2,
+      looping: false,
+      ground_speed: 0.024,
+    ),
+    (
+      name: "CombustAppear",
+      length: 1.2,
+      looping: false,
+      ground_speed: 0.554,
+    ),
+    (
+      name: "Crawling",
+      length: 1.1667,
+      looping: true,
+      ground_speed: 0.565,
+    ),
+    (
+      name: "Crawling _FB",
+      length: 1.1667,
+      looping: true,
+      ground_speed: 0.565,
+    ),
+    (
+      name: "Crawling_Backwards",
+      length: 1.2,
+      looping: true,
+      ground_speed: 0.571,
+    ),
+    (
+      name: "Crawling_FL",
+      length: 1.1667,
+      looping: true,
+      ground_speed: 0.565,
+    ),
+    (
+      name: "Creepy Waving",
+      length: 1.3333,
+      looping: false,
+      ground_speed: 0.048,
+    ),
+    (
+      name: "Crouch_Idle",
+      length: 2.0333,
+      looping: true,
+      ground_speed: 0.002,
+    ),
+    (
+      name: "Crouch_Walk",
+      length: 1.9667,
+      looping: true,
+      ground_speed: 0.856,
+    ),
+    (
+      name: "Crouch_WalkBack",
+      length: 1.7333,
+      looping: true,
+      ground_speed: 0.629,
+    ),
+    (
+      name: "Crouch_WalkBackRight",
+      length: 1.7333,
+      looping: true,
+      ground_speed: 0.816,
+    ),
+    (
+      name: "Crouch_WalkLeft",
+      length: 1.7333,
+      looping: true,
+      ground_speed: 0.825,
+    ),
+    (
+      name: "Crouch_WalkLeftForward",
+      length: 1.7333,
+      looping: true,
+      ground_speed: 0.824,
+    ),
+    (
+      name: "Crouch_WalkRight",
+      length: 1.7333,
+      looping: true,
+      ground_speed: 0.834,
+    ),
+    (
+      name: "Dancing",
+      length: 12.4,
+      looping: false,
+      ground_speed: 0.529,
+    ),
+    (
+      name: "Defeated",
+      length: 3.9667,
+      looping: false,
+      ground_speed: 0.252,
+    ),
+    (
+      name: "DiveFast",
+      length: 2.6667,
+      looping: true,
+      ground_speed: 0.053,
+    ),
+    (
+      name: "DiveToGlide",
+      length: 0.8667,
+      looping: false,
+      ground_speed: 4.043,
+    ),
+    (
+      name: "E",
+      length: 0.6667,
+      looping: true,
+      ground_speed: 3.251,
+    ),
+    (
+      name: "Falling",
+      length: 4.5333,
+      looping: true,
+      ground_speed: 0.631,
+    ),
+    (
+      name: "Falling_0",
+      length: 0.5867,
+      looping: false,
+      ground_speed: 1.215,
+    ),
+    (
+      name: "FireOrb",
+      length: 1.1667,
+      looping: false,
+      ground_speed: 1.22,
+    ),
+    (
+      name: "Flair",
+      length: 1.7,
+      looping: false,
+      ground_speed: 1.057,
+    ),
+    (
+      name: "Flair 2",
+      length: 2.5,
+      looping: false,
+      ground_speed: 0.487,
+    ),
+    (
+      name: "Flying Kick",
+      length: 1.5333,
+      looping: false,
+      ground_speed: 1.092,
+    ),
+    (
+      name: "Gliding",
+      length: 8.3,
+      looping: false,
+      ground_speed: 0.068,
+    ),
+    (
+      name: "Grenade_throw",
+      length: 0.9667,
+      looping: false,
+      ground_speed: 0.329,
+    ),
+    (
+      name: "HeadVisor",
+      length: 0.0333,
+      looping: false,
+      ground_speed: 0.0,
+    ),
+    (
+      name: "Hip Hop Dancing",
+      length: 4.1333,
+      looping: false,
+      ground_speed: 0.47,
+    ),
+    (
+      name: "Hip Hop Dancing Legs",
+      length: 6.1333,
+      looping: false,
+      ground_speed: 0.302,
+    ),
+    (
+      name: "Hip Hop Dancing Wave",
+      length: 5.2333,
+      looping: false,
+      ground_speed: 0.213,
+    ),
+    (
+      name: "Idle@Rifle",
+      length: 0.0333,
+      looping: true,
+      ground_speed: 0.0,
+    ),
+    (
+      name: "Idle@Shotgun",
+      length: 0.0333,
+      looping: true,
+      ground_speed: 0.0,
+    ),
+    (
+      name: "IdleUnarmed",
+      length: 1.6333,
+      looping: true,
+      ground_speed: 0.007,
+    ),
+    (
+      name: "Jump",
+      length: 0.625,
+      looping: false,
+      ground_speed: 0.213,
+    ),
+    (
+      name: "JumpMove",
+      length: 0.55,
+      looping: false,
+      ground_speed: 0.0,
+    ),
+    (
+      name: "KO",
+      length: 1.2333,
+      looping: false,
+      ground_speed: 0.404,
+    ),
+    (
+      name: "Kicking",
+      length: 1.9667,
+      looping: false,
+      ground_speed: 0.379,
+    ),
+    (
+      name: "Landed",
+      length: 0.0333,
+      looping: true,
+      ground_speed: 0.091,
+    ),
+    (
+      name: "Macarena Dance",
+      length: 8.2667,
+      looping: false,
+      ground_speed: 0.106,
+    ),
+    (
+      name: "NE",
+      length: 0.6667,
+      looping: true,
+      ground_speed: 3.16,
+    ),
+    (
+      name: "NW2",
+      length: 0.6667,
+      looping: true,
+      ground_speed: 3.437,
+    ),
+    (
+      name: "Pointing Forward",
+      length: 4.7333,
+      looping: false,
+      ground_speed: 0.075,
+    ),
+    (
+      name: "PowerUp",
+      length: 0.8667,
+      looping: false,
+      ground_speed: 0.687,
+    ),
+    (
+      name: "Reload_Pistol",
+      length: 2.6,
+      looping: false,
+      ground_speed: 0.053,
+    ),
+    (
+      name: "Reload_Rifle",
+      length: 2.8333,
+      looping: false,
+      ground_speed: 0.065,
+    ),
+    (
+      name: "Revive",
+      length: 5.7,
+      looping: false,
+      ground_speed: 0.05,
+    ),
+    (
+      name: "Robot Hip Hop Dance",
+      length: 9.8667,
+      looping: false,
+      ground_speed: 0.323,
+    ),
+    (
+      name: "RocketLauncher@Aiming",
+      length: 0.1,
+      looping: true,
+      ground_speed: 0.0,
+    ),
+    (
+      name: "RocketLauncher@Idle",
+      length: 0.1667,
+      looping: true,
+      ground_speed: 0.0,
+    ),
+    (
+      name: "RocketLauncher@Reload",
+      length: 3.9667,
+      looping: false,
+      ground_speed: 0.025,
+    ),
+    (
+      name: "RunningUnarmed",
+      length: 0.75,
+      looping: true,
+      ground_speed: 2.65,
+    ),
+    (
+      name: "S",
+      length: 0.6667,
+      looping: true,
+      ground_speed: 1.96,
+    ),
+    (
+      name: "SE",
+      length: 0.6667,
+      looping: true,
+      ground_speed: 3.092,
+    ),
+    (
+      name: "SW",
+      length: 0.6667,
+      looping: true,
+      ground_speed: 2.471,
+    ),
+    (
+      name: "Salute",
+      length: 2.8667,
+      looping: false,
+      ground_speed: 0.021,
+    ),
+    (
+      name: "Shooting Arrow",
+      length: 5.0333,
+      looping: false,
+      ground_speed: 0.062,
+    ),
+    (
+      name: "Shot_RPG",
+      length: 0.6333,
+      looping: false,
+      ground_speed: 0.078,
+    ),
+    (
+      name: "Shot_Rifle",
+      length: 0.1667,
+      looping: false,
+      ground_speed: 0.029,
+    ),
+    (
+      name: "Shot_Shotgun",
+      length: 0.6333,
+      looping: false,
+      ground_speed: 0.076,
+    ),
+    (
+      name: "Silly Dancing",
+      length: 3.8667,
+      looping: false,
+      ground_speed: 0.184,
+    ),
+    (
+      name: "Slice",
+      length: 0.0333,
+      looping: false,
+      ground_speed: 0.0,
+    ),
+    (
+      name: "Soccer Head",
+      length: 2.4,
+      looping: false,
+      ground_speed: 0.114,
+    ),
+    (
+      name: "SprintUnarmed",
+      length: 1.125,
+      looping: true,
+      ground_speed: 5.921,
+    ),
+    (
+      name: "Squat",
+      length: 2.3,
+      looping: false,
+      ground_speed: 0.037,
+    ),
+    (
+      name: "Stabbing",
+      length: 2.1667,
+      looping: false,
+      ground_speed: 0.081,
+    ),
+    (
+      name: "Standing Torch Idle 01",
+      length: 6.3667,
+      looping: true,
+      ground_speed: 0.008,
+    ),
+    (
+      name: "Standing Up",
+      length: 2.0,
+      looping: false,
+      ground_speed: 0.203,
+    ),
+    (
+      name: "Taunt",
+      length: 1.6667,
+      looping: false,
+      ground_speed: 0.027,
+    ),
+    (
+      name: "Twist Dance",
+      length: 9.4667,
+      looping: false,
+      ground_speed: 0.392,
+    ),
+    (
+      name: "Unarmed Equip Torch 01",
+      length: 1.1667,
+      looping: false,
+      ground_speed: 0.106,
+    ),
+    (
+      name: "Victory",
+      length: 5.1,
+      looping: false,
+      ground_speed: 0.164,
+    ),
+    (
+      name: "Victory Idle",
+      length: 1.7,
+      looping: false,
+      ground_speed: 0.113,
+    ),
+    (
+      name: "W",
+      length: 0.6667,
+      looping: true,
+      ground_speed: 2.679,
+    ),
+    (
+      name: "WalkForward",
+      length: 1.0333,
+      looping: true,
+      ground_speed: 1.375,
+    ),
+    (
+      name: "Win Victory",
+      length: 4.5333,
+      looping: false,
+      ground_speed: 0.047,
+    ),
+    (
+      name: "crawling_idle",
+      length: 4.0333,
+      looping: true,
+      ground_speed: 0.003,
+    ),
+    (
+      name: "crawling_left",
+      length: 0.7,
+      looping: true,
+      ground_speed: 0.384,
+    ),
+    (
+      name: "crawling_right",
+      length: 0.7,
+      looping: true,
+      ground_speed: 0.384,
+    ),
+    (
+      name: "idle_0",
+      length: 1.9833,
+      looping: true,
+      ground_speed: 0.005,
+    ),
+    (
+      name: "mixamo.com_0",
+      length: 4.0333,
+      looping: false,
+      ground_speed: 0.016,
+    ),
+    (
+      name: "pistol_idle_animation",
+      length: 0.0333,
+      looping: true,
+      ground_speed: 0.0,
+    ),
+    (
+      name: "swing left",
+      length: 0.9,
+      looping: false,
+      ground_speed: 0.167,
+    ),
+    (
+      name: "swing right",
+      length: 0.9167,
+      looping: false,
+      ground_speed: 0.134,
     ),
   ],
 )

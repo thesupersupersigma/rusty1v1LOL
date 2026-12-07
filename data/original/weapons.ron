@@ -133,6 +133,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdlePistol",
+        aiming_trigger: "AimingPistol",
+        reload_trigger: "ReloadPistol",
+      ),
     ),
     (
       asset: "9mm Pistol 2",
@@ -256,6 +264,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdlePistol",
+        aiming_trigger: "AimingPistol",
+        reload_trigger: "ReloadPistol",
+      ),
     ),
     (
       asset: "9mm Pistol 3",
@@ -379,6 +395,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdlePistol",
+        aiming_trigger: "AimingPistol",
+        reload_trigger: "ReloadPistol",
+      ),
     ),
     (
       asset: "9mm Pistol 4",
@@ -502,6 +526,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdlePistol",
+        aiming_trigger: "AimingPistol",
+        reload_trigger: "ReloadPistol",
+      ),
     ),
     (
       asset: "9mm Pistol 5",
@@ -625,6 +657,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdlePistol",
+        aiming_trigger: "AimingPistol",
+        reload_trigger: "ReloadPistol",
+      ),
     ),
     (
       asset: "9mm Pistol",
@@ -2757,6 +2797,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdlePistol",
+        aiming_trigger: "AimingPistol",
+        reload_trigger: "ReloadPistol",
+      ),
     ),
     (
       asset: "Auto Pistol 1",
@@ -2880,6 +2928,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdlePistol",
+        aiming_trigger: "AimingPistol",
+        reload_trigger: "ReloadPistol",
+      ),
     ),
     (
       asset: "Auto Pistol 2",
@@ -3003,6 +3059,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdlePistol",
+        aiming_trigger: "AimingPistol",
+        reload_trigger: "ReloadPistol",
+      ),
     ),
     (
       asset: "Auto Pistol 3",
@@ -3126,6 +3190,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdlePistol",
+        aiming_trigger: "AimingPistol",
+        reload_trigger: "ReloadPistol",
+      ),
     ),
     (
       asset: "Auto Pistol 4",
@@ -3249,6 +3321,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdlePistol",
+        aiming_trigger: "AimingPistol",
+        reload_trigger: "ReloadPistol",
+      ),
     ),
     (
       asset: "Auto Pistol 5",
@@ -3372,6 +3452,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdlePistol",
+        aiming_trigger: "AimingPistol",
+        reload_trigger: "ReloadPistol",
+      ),
     ),
     (
       asset: "Auto Pistol",
@@ -5504,6 +5592,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdlePistol",
+        aiming_trigger: "AimingPistol",
+        reload_trigger: "ReloadPistol",
+      ),
     ),
     (
       asset: "Automatic Shotgun 1",
@@ -5627,6 +5723,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "Automatic Shotgun 2",
@@ -5750,6 +5854,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "Automatic Shotgun 3",
@@ -5873,6 +5985,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "Automatic Shotgun 4",
@@ -5996,6 +6116,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "Automatic Shotgun 5",
@@ -6119,6 +6247,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "Automatic Shotgun",
@@ -8251,6 +8387,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "Automatic Sniper 1",
@@ -8374,6 +8518,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "Automatic Sniper 2",
@@ -8497,6 +8649,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "Automatic Sniper 3",
@@ -8620,6 +8780,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "Automatic Sniper 4",
@@ -8743,6 +8911,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "Automatic Sniper 5",
@@ -8866,6 +9042,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "Automatic Sniper",
@@ -10998,6 +11182,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "Burst AR 1",
@@ -11121,6 +11313,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "Burst AR 2",
@@ -11244,6 +11444,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "Burst AR 3",
@@ -11367,6 +11575,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "Burst AR 4",
@@ -11490,6 +11706,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "Burst AR 5",
@@ -11613,6 +11837,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "Burst AR",
@@ -13745,6 +13977,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "Default Assault Rifle Tutorial",
@@ -13868,6 +14108,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "Default Assault Rifle",
@@ -13991,6 +14239,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "Default Pickaxe BR",
@@ -14114,6 +14370,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 0,
+        shoot_animation_type: 0,
+        shoot_trigger: "PickaxeHitTrigger",
+        idle_trigger: "IdlePickaxe",
+        aiming_trigger: "",
+        reload_trigger: "",
+      ),
     ),
     (
       asset: "Default Pickaxe Loadout",
@@ -14237,6 +14501,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 0,
+        shoot_animation_type: 0,
+        shoot_trigger: "PickaxeHitTrigger",
+        idle_trigger: "IdlePickaxe",
+        aiming_trigger: "",
+        reload_trigger: "",
+      ),
     ),
     (
       asset: "Default Pickaxe",
@@ -14360,6 +14632,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 0,
+        shoot_animation_type: 0,
+        shoot_trigger: "PickaxeHitTrigger",
+        idle_trigger: "IdlePickaxe",
+        aiming_trigger: "",
+        reload_trigger: "",
+      ),
     ),
     (
       asset: "Default Shotgun",
@@ -14483,6 +14763,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "Default Sniper",
@@ -14606,6 +14894,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "Desert Eagle 1",
@@ -14729,6 +15025,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdlePistol",
+        aiming_trigger: "AimingPistol",
+        reload_trigger: "ReloadPistol",
+      ),
     ),
     (
       asset: "Desert Eagle 2",
@@ -14852,6 +15156,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdlePistol",
+        aiming_trigger: "AimingPistol",
+        reload_trigger: "ReloadPistol",
+      ),
     ),
     (
       asset: "Desert Eagle 3",
@@ -14975,6 +15287,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdlePistol",
+        aiming_trigger: "AimingPistol",
+        reload_trigger: "ReloadPistol",
+      ),
     ),
     (
       asset: "Desert Eagle 4",
@@ -15098,6 +15418,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdlePistol",
+        aiming_trigger: "AimingPistol",
+        reload_trigger: "ReloadPistol",
+      ),
     ),
     (
       asset: "Desert Eagle 5",
@@ -15221,6 +15549,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdlePistol",
+        aiming_trigger: "AimingPistol",
+        reload_trigger: "ReloadPistol",
+      ),
     ),
     (
       asset: "Desert Eagle",
@@ -17353,6 +17689,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdlePistol",
+        aiming_trigger: "AimingPistol",
+        reload_trigger: "ReloadPistol",
+      ),
     ),
     (
       asset: "Flamethrower",
@@ -19485,6 +19829,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "Grenade Launcher",
@@ -21617,6 +21969,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "Healing Potion",
@@ -21740,6 +22100,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 0,
+        shoot_animation_type: 0,
+        shoot_trigger: "",
+        idle_trigger: "Unarmed",
+        aiming_trigger: "",
+        reload_trigger: "",
+      ),
     ),
     (
       asset: "Hellfire Shotgun",
@@ -23872,6 +24240,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "Kunai",
@@ -26004,6 +26380,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 0,
+        shoot_animation_type: 4,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleKunai",
+        aiming_trigger: "IdleKunai",
+        reload_trigger: "ReloadPistol",
+      ),
     ),
     (
       asset: "LOLBall",
@@ -26127,6 +26511,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 0,
+        shoot_animation_type: 0,
+        shoot_trigger: "ThrowBall",
+        idle_trigger: "Unarmed",
+        aiming_trigger: "",
+        reload_trigger: "",
+      ),
     ),
     (
       asset: "MK-7 Rifle",
@@ -28259,6 +28651,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "Micro SMG 1",
@@ -28382,6 +28782,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "Micro SMG 2",
@@ -28505,6 +28913,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "Micro SMG 3",
@@ -28628,6 +29044,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "Micro SMG 4",
@@ -28751,6 +29175,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "Micro SMG 5",
@@ -28874,6 +29306,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "Micro SMG",
@@ -31006,6 +31446,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "Military Sniper",
@@ -33138,6 +33586,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "Pickaxe",
@@ -35270,6 +35726,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 0,
+        shoot_animation_type: 0,
+        shoot_trigger: "PickaxeHitTrigger",
+        idle_trigger: "IdlePickaxe",
+        aiming_trigger: "",
+        reload_trigger: "",
+      ),
     ),
     (
       asset: "Plasma Rifle",
@@ -37402,6 +37866,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "Pump Shotgun 1",
@@ -37525,6 +37997,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "Pump Shotgun 2",
@@ -37648,6 +38128,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "Pump Shotgun 3",
@@ -37771,6 +38259,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "Pump Shotgun 4",
@@ -37894,6 +38390,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "Pump Shotgun 5",
@@ -38017,6 +38521,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "Pump Shotgun",
@@ -40149,6 +40661,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "RPG",
@@ -42281,6 +42801,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 3,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRPG",
+        aiming_trigger: "AimingRPG",
+        reload_trigger: "ReloadRPG",
+      ),
     ),
     (
       asset: "Railgun",
@@ -44413,6 +44941,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "SCAR 1",
@@ -44536,6 +45072,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "SCAR 2",
@@ -44659,6 +45203,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "SCAR 3",
@@ -44782,6 +45334,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "SCAR 4",
@@ -44905,6 +45465,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "SCAR 5",
@@ -45028,6 +45596,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "SCAR",
@@ -47160,6 +47736,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "Seeker",
@@ -49292,6 +49876,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "Shield Potion",
@@ -49415,6 +50007,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 0,
+        shoot_animation_type: 0,
+        shoot_trigger: "",
+        idle_trigger: "Unarmed",
+        aiming_trigger: "",
+        reload_trigger: "",
+      ),
     ),
     (
       asset: "Silver Bullet",
@@ -51587,6 +52187,14 @@
         lol_tokens_to_upgrade: 0,
       )),
       zoomed_in_damage_multiplier: Some(2.0),
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdlePistol",
+        aiming_trigger: "AimingPistol",
+        reload_trigger: "ReloadPistol",
+      ),
     ),
     (
       asset: "Sniper Rifle 1",
@@ -51710,6 +52318,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "Sniper Rifle 2",
@@ -51833,6 +52449,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "Sniper Rifle 3",
@@ -51956,6 +52580,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "Sniper Rifle 4",
@@ -52079,6 +52711,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "Sniper Rifle 5",
@@ -52202,6 +52842,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "Spec Ops AR",
@@ -54334,6 +54982,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "Tactical SMG 1",
@@ -54457,6 +55113,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "Tactical SMG 2",
@@ -54580,6 +55244,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "Tactical SMG 3",
@@ -54703,6 +55375,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "Tactical SMG 4",
@@ -54826,6 +55506,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "Tactical SMG 5",
@@ -54949,6 +55637,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "Tactical SMG",
@@ -57081,6 +57777,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "Tesla Cannon",
@@ -59213,6 +59917,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "The Predator",
@@ -61345,6 +62057,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 1,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleRifle",
+        aiming_trigger: "AimingRifle",
+        reload_trigger: "ReloadRifle",
+      ),
     ),
     (
       asset: "The Shorty 1",
@@ -61468,6 +62188,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "The Shorty 2",
@@ -61591,6 +62319,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "The Shorty 3",
@@ -61714,6 +62450,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "The Shorty 4",
@@ -61837,6 +62581,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "The Shorty 5",
@@ -61960,6 +62712,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "The Shorty",
@@ -64092,6 +64852,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 1,
+        shoot_animation_type: 2,
+        shoot_trigger: "Shoot",
+        idle_trigger: "IdleShotgun",
+        aiming_trigger: "AimingShotgun",
+        reload_trigger: "ReloadShotgun",
+      ),
     ),
     (
       asset: "Zombie Pickaxe",
@@ -64215,6 +64983,14 @@
       ],
       zoomed_in_stats: None,
       zoomed_in_damage_multiplier: None,
+      animation: (
+        moveset_id: 0,
+        shoot_animation_type: 0,
+        shoot_trigger: "PickaxeHitTrigger",
+        idle_trigger: "IdlePickaxe",
+        aiming_trigger: "",
+        reload_trigger: "",
+      ),
     ),
   ],
 )

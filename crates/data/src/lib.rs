@@ -37,7 +37,7 @@ pub mod files {
     /// Client-only (character animation), so not part of [`DataPack`](crate::DataPack).
     pub const ANIMATOR: &str = "animator.ron";
     /// Every file [`DataPack`](crate::DataPack) loads.
-    pub const ALL: [&str; 8] = [
+    pub const ALL: [&str; 9] = [
         MODES,
         WEAPONS,
         ARMOR,
@@ -46,6 +46,7 @@ pub mod files {
         PLAYER,
         INPUT_ACTIONS,
         PRACTICE_MAP,
+        ANIMATOR,
     ];
 }
 
@@ -60,6 +61,8 @@ pub struct DataPack {
     pub player: player::PlayerFile,
     pub input_actions: input::InputActionsFile,
     pub practice_map: map::MapLayout,
+    /// The player's Animator (drawing only; the sim never reads it).
+    pub animator: animator::AnimatorFile,
 }
 
 impl DataPack {
@@ -92,6 +95,7 @@ impl DataPack {
             player: parse(r, files::PLAYER)?,
             input_actions: parse(r, files::INPUT_ACTIONS)?,
             practice_map: parse(r, files::PRACTICE_MAP)?,
+            animator: parse(r, files::ANIMATOR)?,
         })
     }
 
@@ -105,6 +109,7 @@ impl DataPack {
         self.player.validate()?;
         self.input_actions.validate()?;
         self.practice_map.validate()?;
+        self.animator.validate()?;
         self.validate_cross()
     }
 

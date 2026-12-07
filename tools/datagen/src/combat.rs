@@ -145,6 +145,7 @@ fn weapons(re: &Path, rip: &Path) -> Res<WeaponsFile> {
                 None
             },
             zoomed_in_damage_multiplier: r.opt("ZoomedInDamageMultiplier")?,
+            animation: weapon_animation(r, rip)?,
         });
     }
     if let Some(id) = levels_of.keys().next() {
@@ -646,6 +647,41 @@ fn opt_bool(r: &Row, col: &str) -> Res<Option<bool>> {
 fn opt_str(r: &Row, col: &str) -> Res<Option<String>> {
     let s = r.str(col)?.trim();
     Ok((!s.is_empty()).then(|| s.to_owned()))
+}
+
+/// `AnimationSettings`: moveset, shoot type and the shoot/reload triggers from weapons.csv, the
+/// idle and aiming triggers (not in the CSV) from the weapon's asset.
+fn weapon_animation(r: &Row, rip: &Path) -> Res<WeaponAnimation> {
+    let path = rip.join(r.str("source")?);
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let trigger = |key: &str| -> Res<String> {
+        let mut hits = text
+            .lines()
+            .filter_map(|l| l.trim_start().strip_prefix(key)?.strip_prefix(':'));
+        match (hits.next(), hits.next()) {
+            (Some(v), None) => Ok(v.trim().to_owned()),
+            _ => Err(format!("{}: {key} must occur exactly once", path.display()).into()),
+        }
+    };
+    let a = WeaponAnimation {
+        moveset_id: r.i32("Anim/PlayerMovesetID")?,
+        shoot_animation_type: r.i32("Anim/ShootAnimationType")?,
+        shoot_trigger: r.str("Anim/ShootAnimationTrigger")?.trim().to_owned(),
+        idle_trigger: trigger("IdleAnimationTrigger")?,
+        aiming_trigger: trigger("AimingAnimationTrigger")?,
+        reload_trigger: r.str("Anim/ReloadAnimationTrigger")?.trim().to_owned(),
+    };
+    // The CSV and the asset must agree where both have it.
+    if trigger("ShootAnimationTrigger")? != a.shoot_trigger
+        || trigger("ReloadAnimationTrigger")? != a.reload_trigger
+    {
+        return Err(format!(
+            "{}: AnimationSettings differ from weapons.csv",
+            path.display()
+        )
+        .into());
+    }
+    Ok(a)
 }
 
 fn yaml(rip: &Path, rel: &str) -> Res<String> {

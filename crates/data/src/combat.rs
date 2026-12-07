@@ -4,8 +4,8 @@
 //! becomes `damage.max_damage_distance`. Sources are the Task 01 CSVs in `ignored/re/combat/`
 //! (each row's `source` column = the original `.asset`), classes under
 //! `ignored/decompiled/1v1/Justplay/Equipment/` and `.../Justplay/Gameplay/Abilities/`.
-//! Not kept: presentation-only fields (sounds, animation triggers, prefab/sprite/graphics
-//! references, UI description text).
+//! Not kept: presentation-only fields (sounds, prefab/sprite/graphics references, UI description
+//! text), except the `AnimationSettings` the player's animator needs (Task 08).
 use crate::error::{ensure, ensure_finite};
 use crate::DataError;
 use serde::{Deserialize, Serialize};
@@ -233,6 +233,22 @@ pub struct WeaponDef {
     pub zoomed_in_stats: Option<WeaponLevel>,
     /// `HybridWeaponBaseData.ZoomedInDamageMultiplier` (applied to the base level damage while aiming).
     pub zoomed_in_damage_multiplier: Option<f32>,
+    pub animation: WeaponAnimation,
+}
+
+/// `WeaponBaseData.AnimationSettings`: what the player's Animator does with the weapon
+/// (`WeaponsController.cs`; `docs/port/character.md` §2 "The Practice weapons"). Trigger names are
+/// `PlayerAnimator` parameters; empty = none.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WeaponAnimation {
+    /// `PlayerMovesetID`: the `MovesetId` parameter while the aim pose is on.
+    pub moveset_id: i32,
+    /// `ShootAnimationType`: the `WeaponId` parameter (0 melee, 1 rifle, 2 shotgun).
+    pub shoot_animation_type: i32,
+    pub shoot_trigger: String,
+    pub idle_trigger: String,
+    pub aiming_trigger: String,
+    pub reload_trigger: String,
 }
 
 /// C# `JustPlay.Projectiles.ProjectileData`.

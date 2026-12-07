@@ -1,5 +1,7 @@
 (
   min_respawn_time: 2.0,
+  game_start_delay: 3.0,
+  result_transition_duration: 1.5,
   loadout: (
     loadouts_enabled: false,
     loadout_melee_weapon: "lol.1v1.weapons.melee.defaultpickaxe_loadout",

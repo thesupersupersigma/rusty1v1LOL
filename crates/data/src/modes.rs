@@ -73,6 +73,15 @@ pub struct ModesFile {
     /// `PlayersManager._minimumRespawnTime` (`ignored/decompiled/1v1/PlayersManager.cs:496`),
     /// read from `EXP/Scenes/Maps/NormalMap.unity` (2 in all 29 map scenes). `docs/map/modes.md` §1.2.
     pub min_respawn_time: f32,
+    /// Seconds in `Starting` before a match begins, unless `ModeInfo.CustomGameStartDelay >= 0`:
+    /// `GameManager._gameStartDelay` (`ignored/decompiled/1v1/Assets/Scripts/GameManager.cs:253,
+    /// 830-833`), read from `EXP/Scenes/Maps/NormalMap.unity` (3; 1 in most other scenes).
+    /// `docs/map/modes.md` §3.2.
+    pub game_start_delay: f32,
+    /// Seconds of the win/defeat transition before the result screen (`Ending` → `Ended` also waits
+    /// `ModeInfo.DelayBeforeResultScreenDisplay`): `ResultScreenManager._transitionDurationInSeconds`
+    /// (`ignored/decompiled/1v1/ResultScreenManager.cs:491-503`), NormalMap value 1.5.
+    pub result_transition_duration: f32,
     /// Starting-weapon selection inputs; see [`ModesFile::starting_weapons`].
     pub loadout: LoadoutRule,
     /// `ModesProperties._modes`, in `ignored/re/modes.csv` row order (= asset order);
@@ -360,6 +369,15 @@ impl ModesFile {
         ensure(self.min_respawn_time >= 0.0, || {
             "modes.min_respawn_time < 0".into()
         })?;
+        for (v, what) in [
+            (self.game_start_delay, "game_start_delay"),
+            (
+                self.result_transition_duration,
+                "result_transition_duration",
+            ),
+        ] {
+            ensure(v.is_finite() && v >= 0.0, || format!("modes.{what} {v}"))?;
+        }
         let l = &self.loadout;
         ensure(!l.loadout_melee_weapon.is_empty(), || {
             "modes.loadout.loadout_melee_weapon is empty".into()

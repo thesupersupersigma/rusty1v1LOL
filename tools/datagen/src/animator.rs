@@ -1,5 +1,8 @@
 //! animator.ron (AnimatorFile) from `<re>/character/avatar_masks.json`
-//! (`tools/scripts/extract_avatar_masks.py`, the build's compiled `PlayerAnimator`).
+//! (`tools/scripts/extract_avatar_masks.py`, the build's compiled `PlayerAnimator`) and
+//! `<re>/character/animator_graph.json` (`tools/scripts/extract_animator_graph.py`, the export's
+//! `PlayerAnimator.controller`: states, motions, transitions) and `<re>/character/clip_speeds.json`
+//! (`tools/scripts/extract_clip_speeds.py`, the Unity bake: clip lengths and ground speeds).
 //!
 //! A layer's body mask is Unity's runtime `HumanPoseMask`: 83 bits in three u32 words.
 //! Layout (Unity 2022.3, `docs/port/character.md` "Animator masks"):
@@ -44,6 +47,32 @@ struct Layer {
 }
 
 #[derive(Deserialize)]
+struct Graph {
+    layers: Vec<GraphLayer>,
+}
+
+#[derive(Deserialize)]
+struct GraphLayer {
+    name: String,
+    #[serde(flatten)]
+    machine: StateMachine,
+}
+
+#[derive(Deserialize)]
+struct Speeds {
+    clips: Vec<SpeedRow>,
+}
+
+#[derive(Deserialize)]
+struct SpeedRow {
+    name: String,
+    length: f32,
+    #[serde(rename = "loop")]
+    looping: bool,
+    ground_speed: f32,
+}
+
+#[derive(Deserialize)]
 struct SkeletonEntry {
     path: String,
     weight: f32,
@@ -54,6 +83,16 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
     let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     let dump: Dump = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
     let at = |what: String| format!("{}: {what}", path.display());
+    let graph_path = re.join("character/animator_graph.json");
+    let text = std::fs::read_to_string(&graph_path)
+        .map_err(|e| format!("{}: {e}", graph_path.display()))?;
+    let graph: Graph =
+        serde_json::from_str(&text).map_err(|e| format!("{}: {e}", graph_path.display()))?;
+    let mut machines: std::collections::HashMap<_, _> = graph
+        .layers
+        .into_iter()
+        .map(|l| (l.name, l.machine))
+        .collect();
 
     let mut parameters = Vec::new();
     for p in dump.parameters {
@@ -86,7 +125,35 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
             1 => LayerBlending::Additive,
             m => return Err(at(format!("layer {:?}: blending mode {m}", l.name)).into()),
         };
+        let mut machine = machines.remove(&l.name).ok_or_else(|| {
+            at(format!(
+                "layer {:?} is not in {}",
+                l.name,
+                graph_path.display()
+            ))
+        })?;
+        // The build and the export must describe the same machine.
+        let mut built = l.states.clone();
+        let mut exported: Vec<_> = machine.states.iter().map(|s| s.name.clone()).collect();
+        built.sort();
+        exported.sort();
+        if built != exported {
+            return Err(at(format!("layer {:?}: the export's states differ", l.name)).into());
+        }
+        // A candidate after an unconditional one can never be picked.
+        let transitions = machine.any_state.iter_mut().chain(
+            machine
+                .states
+                .iter_mut()
+                .flat_map(|s| s.transitions.iter_mut()),
+        );
+        for t in transitions {
+            if let Some(i) = t.to.iter().position(|x| x.conditions.is_empty()) {
+                t.to.truncate(i + 1);
+            }
+        }
         layers.push(AnimatorLayer {
+            machine,
             body_mask: body_parts(l.body_mask_words)
                 .map_err(|e| at(format!("layer {:?}: {e}", l.name)))?,
             skeleton_mask: l
@@ -103,10 +170,27 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
         });
     }
 
+    let speeds_path = re.join("character/clip_speeds.json");
+    let text = std::fs::read_to_string(&speeds_path)
+        .map_err(|e| format!("{}: {e}", speeds_path.display()))?;
+    let speeds: Speeds =
+        serde_json::from_str(&text).map_err(|e| format!("{}: {e}", speeds_path.display()))?;
+    let mut clips: Vec<_> = speeds
+        .clips
+        .into_iter()
+        .map(|c| ClipInfo {
+            name: c.name,
+            length: c.length,
+            looping: c.looping,
+            ground_speed: c.ground_speed,
+        })
+        .collect();
+    clips.sort_by(|a, b| a.name.cmp(&b.name));
     let file = AnimatorFile {
         controller: dump.controller,
         parameters,
         layers,
+        clips,
     };
     file.validate()?;
     Ok(vec![Output {

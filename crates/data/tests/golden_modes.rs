@@ -85,6 +85,11 @@ fn practice() {
     assert!(p.respawn_on_death);
     assert_eq!(p.respawn_type, RespawnGameType::Unlimited);
     assert_eq!(f.min_respawn_time, 2.0);
+    // GameManager._gameStartDelay and ResultScreenManager._transitionDurationInSeconds (NormalMap).
+    assert_eq!(
+        (f.game_start_delay, f.result_transition_duration),
+        (3.0, 1.5)
+    );
     assert_eq!((p.respawn_delay as f32).max(f.min_respawn_time), 2.0);
     // brainstorm.md §1.16 (decided 2026-11-12): loadouts_enabled = false, so Practice starts with the
     // classic kit (docs/map/combat.md §3.2 starting weapons; fallback (inferred), modes.md §13.6)
