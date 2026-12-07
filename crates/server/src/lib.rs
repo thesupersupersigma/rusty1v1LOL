@@ -10,7 +10,7 @@ use rusty1v1_protocol::ws;
 use rusty1v1_sim::SimEvent;
 use std::net::{SocketAddr, TcpListener};
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
-use std::sync::mpsc::{channel, Sender};
+use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -52,7 +52,6 @@ pub fn serve(
     let dt = Duration::from_secs_f32(room.world().cfg.dt);
     let mut host = Host::new(room);
     let listener = TcpListener::bind(opts.bind).map_err(|e| format!("bind {}: {e}", opts.bind))?;
-    listener.set_nonblocking(true).map_err(|e| e.to_string())?;
     let addr = listener.local_addr().map_err(|e| e.to_string())?;
     log!(
         start,
@@ -81,43 +80,49 @@ pub fn serve(
         })
         .collect();
 
+    // Connections are accepted on their own thread; handshakes may block up to 5 s, so each one
+    // gets its own thread too. The loop below sleeps until the next tick or a new connection.
     let (new_conn, conns) = channel();
+    let accepting = {
+        let stop = stop.clone();
+        thread::spawn(move || {
+            for stream in listener.incoming() {
+                if stop.load(Ordering::Relaxed) {
+                    break;
+                }
+                let Ok(stream) = stream else { continue };
+                let peer = stream
+                    .peer_addr()
+                    .map_or_else(|_| "?".into(), |p| p.to_string());
+                let tx = new_conn.clone();
+                thread::spawn(move || {
+                    let _ = tx.send((peer, ws::accept(stream)));
+                });
+            }
+        })
+    };
     let mut next = Instant::now();
     let (mut window, mut window_bytes, mut window_busy) =
         (Instant::now(), host.bytes_sent, Duration::ZERO);
     let mut players: Vec<String> = Vec::new();
     while !stop.load(Ordering::Relaxed) {
-        // Handshakes may block up to 5 s, so each one gets its own thread.
-        while let Ok((stream, peer)) = listener.accept() {
-            let tx = new_conn.clone();
-            thread::spawn(move || {
-                let _ = tx.send((peer, ws::accept(stream)));
-            });
+        let wait = next.saturating_duration_since(Instant::now());
+        let got = conns.recv_timeout(wait);
+        if let Err(RecvTimeoutError::Disconnected) = got {
+            thread::sleep(wait); // the accepting thread is gone: just keep time
         }
-        while let Ok((peer, t)) = conns.try_recv() {
+        if let Ok((peer, t)) = got {
             match t {
                 Ok(t) => {
                     let id = host.add(Box::new(t));
-                    log!(
-                        start,
-                        "info",
-                        "connect",
-                        client = id,
-                        peer = peer.to_string()
-                    );
+                    log!(start, "info", "connect", client = id, peer = peer);
                 }
-                Err(e) => log!(
-                    start,
-                    "warn",
-                    "handshake_failed",
-                    peer = peer.to_string(),
-                    error = e
-                ),
+                Err(e) => log!(start, "warn", "handshake_failed", peer = peer, error = e),
             }
+            continue;
         }
         let now = Instant::now();
         if now < next {
-            thread::sleep((next - now).min(Duration::from_millis(2)));
             continue;
         }
         // Behind by more than a second (suspended?): skip ahead instead of racing.
@@ -206,6 +211,9 @@ pub fn serve(
         }
     }
     log!(start, "info", "shutdown", players = host.room.players());
+    // Wake the accepting thread so it sees the stop.
+    let _ = std::net::TcpStream::connect(addr);
+    let _ = accepting.join();
     for b in bots {
         if let Err(e) = b.stop() {
             log!(start, "warn", "bot_failed", error = e);

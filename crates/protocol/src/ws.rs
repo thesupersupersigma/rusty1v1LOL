@@ -1,14 +1,13 @@
-//! WebSocket transport for native programs (the server, the native client, test clients): one
-//! thread per connection moves whole binary messages between the socket and channels, so the
-//! game loop never blocks. Plain `ws://` only; `wss://` through a tunnel is not done yet
-//! (`docs/port/netcode.md`).
-use std::io::ErrorKind;
-use std::net::TcpStream;
+//! WebSocket transport for native programs (the server, the native client, test clients): per
+//! connection a reader thread blocks on the socket and a writer thread on the outgoing channel,
+//! so the game loop never blocks and nothing polls. Plain `ws://` only; `wss://` through a tunnel
+//! is not done yet (`docs/port/netcode.md`).
+use std::net::{Shutdown, TcpStream};
 use std::sync::mpsc::{channel, Receiver, Sender, TryRecvError};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
-use tungstenite::protocol::WebSocket;
+use tungstenite::protocol::{Role, WebSocket};
 use tungstenite::{Error, Message};
 
 use crate::transport::Transport;
@@ -26,8 +25,9 @@ pub fn connect(url: &str) -> Result<WsTransport, String> {
         return Err(format!("{url}: only ws:// is supported"));
     };
     s.set_nodelay(true).map_err(|e| e.to_string())?;
-    s.set_nonblocking(true).map_err(|e| e.to_string())?;
-    Ok(spawn(ws))
+    let writer = s.try_clone().map_err(|e| e.to_string())?;
+    // Same socket: the reader keeps the handshake's object (and whatever it has buffered).
+    Ok(spawn(ws, writer, Role::Client))
 }
 
 /// Server side: the WebSocket handshake on an accepted connection (blocking, at most 5 s).
@@ -38,19 +38,36 @@ pub fn accept(stream: TcpStream) -> Result<WsTransport, String> {
         .map_err(|e| e.to_string())?;
     let ws = tungstenite::accept(stream).map_err(|e| e.to_string())?;
     ws.get_ref()
-        .set_nonblocking(true)
+        .set_read_timeout(None)
         .map_err(|e| e.to_string())?;
-    Ok(spawn(ws))
+    let writer = ws.get_ref().try_clone().map_err(|e| e.to_string())?;
+    Ok(spawn(ws, writer, Role::Server))
 }
 
-fn spawn<S: std::io::Read + std::io::Write + Send + 'static>(mut ws: WebSocket<S>) -> WsTransport {
+fn spawn<S: std::io::Read + std::io::Write + Send + 'static>(
+    mut reader: WebSocket<S>,
+    socket: TcpStream,
+    role: Role,
+) -> WsTransport {
     let (out, to_send) = channel::<Vec<u8>>();
     let (deliver, inbox) = channel();
     let closed = Arc::new(Mutex::new(None));
     let flag = closed.clone();
+    let mut writer = WebSocket::from_raw_socket(socket, role, None);
     thread::spawn(move || {
-        let why = pump(&mut ws, &to_send, &deliver);
-        *flag.lock().unwrap_or_else(|e| e.into_inner()) = Some(why);
+        let why = read(&mut reader, &deliver);
+        flag.lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_or_insert(why);
+    });
+    let flag = closed.clone();
+    thread::spawn(move || {
+        if let Some(why) = write(&mut writer, &to_send) {
+            flag.lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .get_or_insert(why);
+        }
+        let _ = writer.get_ref().shutdown(Shutdown::Write);
     });
     WsTransport {
         out,
@@ -59,59 +76,42 @@ fn spawn<S: std::io::Read + std::io::Write + Send + 'static>(mut ws: WebSocket<S
     }
 }
 
-/// Moves messages both ways until either side closes; returns why it stopped.
-fn pump<S: std::io::Read + std::io::Write>(
+/// Hands every message that arrives to `deliver` until the connection ends; returns why.
+/// shortcut: tungstenite answers a ping or a close from this thread while the writer may be
+/// writing on the same socket; neither side pings, and a close ends the connection anyway. Give
+/// the reader the writer's channel if pings are ever used.
+fn read<S: std::io::Read + std::io::Write>(
     ws: &mut WebSocket<S>,
-    to_send: &Receiver<Vec<u8>>,
     deliver: &Sender<Vec<u8>>,
 ) -> String {
-    let would_block = |e: &Error| matches!(e, Error::Io(io) if io.kind() == ErrorKind::WouldBlock);
     loop {
-        let mut idle = true;
         match ws.read() {
             Ok(Message::Binary(b)) => {
-                idle = false;
                 if deliver.send(b.into()).is_err() {
-                    let _ = ws.close(None);
+                    return "closed".into();
                 }
             }
             Ok(Message::Close(f)) => {
-                let _ = ws.flush();
                 return f.map_or("closed".into(), |f| format!("closed: {}", f.reason));
             }
-            Ok(_) => idle = false, // ping/pong/text: tungstenite answers pings itself
-            Err(e) if would_block(&e) => {}
-            Err(Error::ConnectionClosed) => return "closed".into(),
+            Ok(_) => {} // ping/pong/text
+            Err(Error::ConnectionClosed | Error::AlreadyClosed) => return "closed".into(),
             Err(e) => return e.to_string(),
-        }
-        loop {
-            match to_send.try_recv() {
-                Ok(m) => {
-                    idle = false;
-                    match ws.write(Message::Binary(m.into())) {
-                        Ok(()) => {}
-                        Err(e) if would_block(&e) => {}
-                        Err(e) => return e.to_string(),
-                    }
-                }
-                Err(TryRecvError::Empty) => break,
-                // Our side dropped the transport: say goodbye, then keep pumping to finish it.
-                Err(TryRecvError::Disconnected) => {
-                    let _ = ws.close(None);
-                    break;
-                }
-            }
-        }
-        match ws.flush() {
-            Ok(()) => {}
-            Err(e) if would_block(&e) => {}
-            Err(Error::ConnectionClosed) => return "closed".into(),
-            Err(e) => return e.to_string(),
-        }
-        if idle {
-            thread::sleep(Duration::from_millis(1));
         }
     }
+}
+
+/// Sends what the game queues until our side drops the transport (then says goodbye), or the
+/// socket fails (returns why).
+fn write(ws: &mut WebSocket<TcpStream>, to_send: &Receiver<Vec<u8>>) -> Option<String> {
+    while let Ok(m) = to_send.recv() {
+        if let Err(e) = ws.send(Message::Binary(m.into())) {
+            return Some(e.to_string());
+        }
+    }
+    let _ = ws.close(None);
+    let _ = ws.flush();
+    None
 }
 
 impl Transport for WsTransport {
