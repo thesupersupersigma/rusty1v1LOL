@@ -719,6 +719,63 @@ fn clear(mut cam: Query<&mut Camera, With<UiCamera>>, sim: Option<Res<Sim>>) {
     }
 }
 
+/// The boot screen (`InitialScene`'s `LoadingScreen`, `LoadingScreenManager`): the art loading behind a bar,
+/// "Downloading Assets" then "Starting Game" (`LoadingScreenManager.cs:222-233, 364-379, 544`), until the
+/// menu (or a developer override's match) takes over. The percentage beside the bar is a legacy `Text`,
+/// which the converter does not carry.
+#[derive(Resource)]
+struct BootScreen(Entity);
+
+/// The boot screen's texts (table `Loading screen`, `e4742c3d…`).
+const BOOT_TEXTS: &str = "e4742c3d0fea4934e9895565174a7972";
+const DOWNLOADING: u64 = 9798726873088;
+const STARTING: u64 = 3257823031296;
+
+#[allow(clippy::too_many_arguments)]
+fn boot_screen(
+    mut commands: Commands,
+    flow: Res<Flow>,
+    ui: Option<Res<Ui>>,
+    screen: Option<Res<BootScreen>>,
+    sim: Option<Res<Sim>>,
+    server: Res<AssetServer>,
+    canvas: Single<Entity, With<Canvas>>,
+    progress: Option<Res<crate::boot::LoadProgress>>,
+    trees: Query<&Tree>,
+    mut nodes: Query<&mut Node>,
+    mut texts: Query<&mut Text>,
+    labels: Query<&Label>,
+) {
+    let Some(ui) = ui else { return };
+    let booting = flow.phase == Phase::Boot && sim.is_none();
+    match (screen, booting) {
+        (None, true) => {
+            if let Some(e) = ui.spawn(&mut commands, &server, "boot_loading", *canvas, true) {
+                commands.insert_resource(BootScreen(e));
+            }
+        }
+        (Some(s), false) => {
+            commands.entity(s.0).despawn();
+            commands.remove_resource::<BootScreen>();
+        }
+        (Some(s), true) => {
+            let Ok(tree) = trees.get(s.0) else { return };
+            let p = progress.map_or(0.0, |p| p.0).clamp(0.0, 1.0);
+            if let Some(mut n) = tree
+                .get("BG/Loading/LoadingFill")
+                .and_then(|e| nodes.get_mut(e).ok())
+            {
+                n.right = Val::Percent((1.0 - p) * 100.0);
+            }
+            let key = if p < 1.0 { DOWNLOADING } else { STARTING };
+            if let Some(t) = ui.texts.tables.get(BOOT_TEXTS).and_then(|t| t.get(&key)) {
+                set_text(&mut texts, &labels, tree.get("BG/Text (TMP)"), t);
+            }
+        }
+        (None, false) => {}
+    }
+}
+
 pub struct MenuPlugin;
 
 impl Plugin for MenuPlugin {
@@ -726,7 +783,7 @@ impl Plugin for MenuPlugin {
         app.init_resource::<Flow>()
             .add_message::<Leave>()
             .add_systems(Startup, camera)
-            .add_systems(Update, (open, clear).in_set(MenuSet))
+            .add_systems(Update, (open, clear, boot_screen).in_set(MenuSet))
             .add_systems(
                 Update,
                 (clicks, failed, loader, spin, play_again, show)

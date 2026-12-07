@@ -54,6 +54,8 @@ const SCREENS: &[(&str, &str, i64, &[i64])] = &[
         1709254077376921,
         &[],
     ),
+    // InitialScene's boot screen (`LoadingScreenManager`) without its key entry and region popup.
+    ("boot_loading", "InitialScene", 39, &[35, 101]),
 ];
 
 /// Containers of pre-built copies (the mode cards of every category): only this many of their children

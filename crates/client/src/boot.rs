@@ -152,6 +152,10 @@ pub struct Game {
     pub data: DataPack,
 }
 
+/// How much of the game's art has loaded (0..1), for the boot screen's bar.
+#[derive(Resource, Default, Clone, Copy)]
+pub struct LoadProgress(pub f32);
+
 /// Why joining a match failed (menus show it instead of quitting).
 #[derive(Resource, Debug, Clone)]
 pub struct JoinFailed(pub String);
@@ -726,12 +730,19 @@ fn finish(
         .chain(art.skins.iter().map(|(_, h)| ("a skin", h.id().untyped())))
         .collect();
     let state = |id: UntypedAssetId| server.recursive_dependency_load_state(id);
-    if handles.iter().any(|&(_, id)| {
-        !matches!(
-            state(id),
-            RecursiveDependencyLoadState::Loaded | RecursiveDependencyLoadState::Failed(_)
-        )
-    }) {
+    let pending = handles
+        .iter()
+        .filter(|&&(_, id)| {
+            !matches!(
+                state(id),
+                RecursiveDependencyLoadState::Loaded | RecursiveDependencyLoadState::Failed(_)
+            )
+        })
+        .count();
+    commands.insert_resource(LoadProgress(
+        1.0 - pending as f32 / handles.len().max(1) as f32,
+    ));
+    if pending > 0 {
         return;
     }
     for &(name, id) in &handles {
