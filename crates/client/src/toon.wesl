@@ -1,5 +1,6 @@
-// The original's character toon shader (Toony Colors Pro 2, `PlayerToonShader`), reproduced from its
-// property list and TCP2's shading model; docs/port/character.md "Toon shading" says what differs.
+// The original's toon shaders (Toony Colors Pro 2: `PlayerToonShader` on characters, `FadeToonShader` on
+// building pieces, `BasicToonShader` on the ground), reproduced from their property lists and TCP2's shading
+// model; docs/port/character.md "Toon shading" says what differs.
 //
 // albedo   = _BaseMap * _Color
 // ramp     = smoothstep around _RampThreshold, _RampSmoothing wide, of the wrapped N.L (_LightWrapFactor)
@@ -23,6 +24,8 @@ struct Toon {
     spec: vec4<f32>,
     // 1 draws the rim, 1 when the texture alpha is the opacity
     flags: vec4<f32>,
+    // texture tiling: scale, offset
+    uv: vec4<f32>,
 }
 
 const BRIGHTNESS: f32 = 0.6;
@@ -52,7 +55,8 @@ fn aces(v: vec3<f32>) -> vec3<f32> {
 
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
-    let texel = textureSample(base_texture, base_sampler, in.uv);
+    let uv = in.uv * toon.uv.xy + toon.uv.zw;
+    let texel = textureSample(base_texture, base_sampler, uv);
     let albedo = texel.rgb * toon.color.rgb;
     var n = normalize(in.world_normal);
     if !is_front {
@@ -90,7 +94,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         color = mix(color, toon.rim_color.rgb, edge * toon.rim_color.a);
     }
 
-    let glow = textureSample(emission_texture, base_sampler, in.uv).rgb;
+    let glow = textureSample(emission_texture, base_sampler, uv).rgb;
     color += glow * toon.emission.rgb + vec3<f32>(toon.ramp.w);
 
     var alpha = 1.0;

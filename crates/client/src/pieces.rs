@@ -140,12 +140,11 @@ fn spawn_parts(
         ))
         .id();
     for p in parts {
-        commands.spawn((
-            Mesh3d(p.mesh.clone()),
-            MeshMaterial3d(paint.unwrap_or(&p.material).clone()),
-            p.transform,
-            ChildOf(fix),
-        ));
+        let mut part = commands.spawn((Mesh3d(p.mesh.clone()), p.transform, ChildOf(fix)));
+        match (paint, &p.toon) {
+            (None, Some(toon)) => part.insert(MeshMaterial3d(toon.clone())),
+            _ => part.insert(MeshMaterial3d(paint.unwrap_or(&p.material).clone())),
+        };
     }
 }
 

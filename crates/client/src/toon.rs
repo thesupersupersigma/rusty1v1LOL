@@ -3,9 +3,12 @@
 //! is a Bevy material with the same model, fed with the numbers of each Unity material that `charbake` keeps
 //! in the GLB's material extras. Drawing only.
 use bevy::asset::{embedded_asset, embedded_path, AssetPath};
-use bevy::pbr::{Material, MaterialPlugin};
+use bevy::mesh::MeshVertexBufferLayoutRef;
+use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey, MaterialPlugin};
 use bevy::prelude::*;
-use bevy::render::render_resource::{AsBindGroup, ShaderType};
+use bevy::render::render_resource::{
+    AsBindGroup, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
+};
 use bevy::shader::ShaderRef;
 use serde_json::{Map, Value};
 
@@ -29,9 +32,12 @@ pub struct Toon {
     pub spec: Vec4,
     /// Rim drawn, texture alpha is the opacity.
     pub flags: Vec4,
+    /// Texture tiling: scale x, y, offset x, y (Unity's `_BaseMap_ST`).
+    pub uv: Vec4,
 }
 
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone)]
+#[bind_group_data(ToonKey)]
 pub struct ToonMaterial {
     #[uniform(0)]
     pub toon: Toon,
@@ -44,6 +50,21 @@ pub struct ToonMaterial {
     pub emission: Option<Handle<Image>>,
     /// The material blends with what is behind it (the face's eyes and mouth).
     pub blend: bool,
+    /// Both sides drawn: building pieces, whose edit shapes are mirrored with a negative scale.
+    pub double_sided: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ToonKey {
+    double_sided: bool,
+}
+
+impl From<&ToonMaterial> for ToonKey {
+    fn from(m: &ToonMaterial) -> Self {
+        Self {
+            double_sided: m.double_sided,
+        }
+    }
 }
 
 impl Material for ToonMaterial {
@@ -51,6 +72,18 @@ impl Material for ToonMaterial {
         ShaderRef::Path(
             AssetPath::from_path_buf(embedded_path!("toon.wesl")).with_source("embedded"),
         )
+    }
+
+    fn specialize(
+        _: &MaterialPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        _: &MeshVertexBufferLayoutRef,
+        key: MaterialPipelineKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        if key.bind_group_data.double_sided {
+            descriptor.primitive.cull_mode = None;
+        }
+        Ok(())
     }
 
     fn alpha_mode(&self) -> AlphaMode {
@@ -134,11 +167,45 @@ impl ToonMaterial {
                     0.0,
                     0.0,
                 ),
+                uv: Vec4::new(1.0, 1.0, 0.0, 0.0),
             },
             base,
             emission,
             blend,
+            double_sided: false,
         })
+    }
+
+    /// `FadeToonShader` of the building pieces, with `Material/Builds_Brick.mat`'s numbers (the piece GLBs
+    /// carry no extras); its `_Color` is white, so `base` alone colours it.
+    pub fn brick(base: Option<Handle<Image>>) -> Self {
+        let props = serde_json::json!({"props": {
+            "_HColor": [0.6392157, 0.6627451, 0.7490196, 1.0], "_SColor": [0.32941177, 0.36078432, 0.5529412, 1.0],
+            "_RampThreshold": 0.5, "_RampSmoothing": 0.2, "_LightWrapFactor": 1.0,
+            "_SpecularColor": [0.0, 0.0, 0.0, 1.0], "_SpecularShadowAttenuation": 0.0, "_SpecularRoughnessPBR": 0.5,
+        }});
+        let mut m =
+            Self::from_extras(&props, LinearRgba::WHITE, base, None, false).expect("props are set");
+        m.double_sided = true;
+        m
+    }
+
+    /// `BasicToonShader` (`FadeToonShader`'s sibling on the map) with `Material/Ground08.mat`'s numbers,
+    /// tiled like the ground cube's material (`scale` times, moved by `offset`).
+    pub fn ground(
+        base: Option<Handle<Image>>,
+        color: LinearRgba,
+        scale: Vec2,
+        offset: Vec2,
+    ) -> Self {
+        let props = serde_json::json!({"props": {
+            "_HColor": [0.7058824, 0.7058824, 0.7058824, 1.0], "_SColor": [0.13725491, 0.13725491, 0.13725491, 1.0],
+            "_RampThreshold": 0.4, "_RampSmoothing": 1.0, "_LightWrapFactor": 1.0,
+            "_SpecularColor": [0.5, 0.5, 0.5, 1.0], "_SpecularShadowAttenuation": 0.25, "_SpecularRoughnessPBR": 0.9,
+        }});
+        let mut m = Self::from_extras(&props, color, base, None, false).expect("props are set");
+        m.toon.uv = Vec4::new(scale.x, scale.y, offset.x, offset.y);
+        m
     }
 
     /// The hit flash (`PlayerEffects`' tint, drawn as a white wash like the capsules').
@@ -184,6 +251,26 @@ mod tests {
         assert!(
             ToonMaterial::from_extras(&json!({}), LinearRgba::WHITE, None, None, false).is_none()
         );
+    }
+
+    #[test]
+    fn pieces_and_ground_use_their_materials() {
+        let b = ToonMaterial::brick(None);
+        assert_eq!(b.toon.ramp, Vec4::new(0.5, 0.2, 1.0, 0.0));
+        assert_eq!(
+            b.toon.spec_color.truncate(),
+            Vec3::ZERO,
+            "no highlight on bricks"
+        );
+        assert_eq!(b.toon.uv, Vec4::new(1.0, 1.0, 0.0, 0.0));
+        let g = ToonMaterial::ground(
+            None,
+            LinearRgba::WHITE,
+            Vec2::splat(10.0),
+            Vec2::splat(0.25),
+        );
+        assert_eq!(g.toon.ramp.truncate(), Vec3::new(0.4, 1.0, 1.0));
+        assert_eq!(g.toon.uv, Vec4::new(10.0, 10.0, 0.25, 0.25));
     }
 
     #[test]

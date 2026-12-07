@@ -21,6 +21,7 @@ use std::path::{Path, PathBuf};
 use crate::input::{Keymap, Look};
 use crate::sim::Joining;
 use crate::skins::Skins;
+use crate::toon::ToonMaterial;
 
 /// Asset root and data folder: URLs next to `index.html` on the web.
 #[cfg(target_arch = "wasm32")]
@@ -218,6 +219,8 @@ pub fn weapon_model(def: &WeaponDef) -> Option<&'static str> {
 pub struct Part {
     pub mesh: Handle<Mesh>,
     pub material: Handle<StandardMaterial>,
+    /// Building pieces are drawn toon-shaded; `material` stays for whatever has no toon material.
+    pub toon: Option<Handle<ToonMaterial>>,
     pub transform: Transform,
 }
 
@@ -475,7 +478,11 @@ struct Models<'w> {
     meshes: Res<'w, Assets<GltfMesh>>,
     gltf_materials: Res<'w, Assets<GltfMaterial>>,
     materials: ResMut<'w, Assets<StandardMaterial>>,
+    toons: ResMut<'w, Assets<ToonMaterial>>,
 }
+
+/// A GLB material as drawn: the standard one and, for building pieces, the toon one.
+type Materials = (Handle<StandardMaterial>, Option<Handle<ToonMaterial>>);
 
 type RawPart = (Handle<Mesh>, Option<Handle<GltfMaterial>>, Transform);
 
@@ -536,12 +543,12 @@ impl Models<'_> {
         &mut self,
         raw: Vec<RawPart>,
         building: bool,
-        cache: &mut HashMap<AssetId<GltfMaterial>, Handle<StandardMaterial>>,
+        cache: &mut HashMap<AssetId<GltfMaterial>, Materials>,
     ) -> Vec<Part> {
         raw.into_iter()
             .map(|(mesh, material, transform)| {
                 let id = material.as_ref().map_or_else(AssetId::default, Handle::id);
-                let material = cache
+                let (material, toon) = cache
                     .entry(id)
                     .or_insert_with(|| {
                         let mut m = material
@@ -554,20 +561,26 @@ impl Models<'_> {
                         m.metallic = 0.0;
                         m.perceptual_roughness = 0.9;
                         m.reflectance = 0.2;
+                        let mut toon = None;
                         if building {
-                            // `Builds_Brick.mat` is a toon material; the export lost its `_HColor`
-                            // tint. Using it as a flat tint is (inferred).
+                            // `Builds_Brick.mat` is `FadeToonShader`; the toon material draws it, this
+                            // flat `_HColor` tint is left for nothing but a missing toon shader.
+                            toon = Some(
+                                self.toons
+                                    .add(ToonMaterial::brick(m.base_color_texture.clone())),
+                            );
                             m.base_color = BRICK_TINT;
                             // Edit shapes mirror pieces with a negative scale, which flips the winding.
                             m.cull_mode = None;
                             m.double_sided = true;
                         }
-                        self.materials.add(m)
+                        (self.materials.add(m), toon)
                     })
                     .clone();
                 Part {
                     mesh,
                     material,
+                    toon,
                     transform,
                 }
             })
