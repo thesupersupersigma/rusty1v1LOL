@@ -1,0 +1,507 @@
+//! ui.ron (UiFile): the original's screens as layout data (`docs/port/ui.md` §8), from the scene trees
+//! `tools/scripts/ui_tree.py` writes to `<re>/ui/<scene>.nodes.jsonl` and the sprite assets of the export.
+//! Layout numbers, ids and string-table keys only: no text, no art.
+use crate::scene::flow;
+use crate::util::export;
+use crate::{Output, Res};
+use rusty1v1_data::files;
+use rusty1v1_data::ui::{
+    ImageKind, LayoutKind, TextKey, UiButton, UiElement, UiFile, UiFit, UiImage, UiLayout, UiNode,
+    UiRect, UiScreen, UiSprite, UiText,
+};
+use serde::Deserialize;
+use serde_json::Value;
+use std::collections::{BTreeSet, HashMap};
+use std::io::BufRead;
+use std::path::Path;
+
+/// (screen name, scene, root GameObject, subtrees left out). Roots and the reasons for leaving parts
+/// out are in `docs/port/ui.md` §3 and §8.
+const SCREENS: &[(&str, &str, i64, &[i64])] = &[
+    // OverlayCanvas/SafeContent/PlayScreen and its BackgroundCanvas background.
+    // Without the emote wheel and the party member names (party only).
+    ("lobby", "MainMenu", 52, &[55575, 53]),
+    ("lobby_background", "MainMenu", 31068, &[]),
+    // OverlayCanvas/TopPanel: the navigation bar (Back, Home), settings and friends buttons, currencies.
+    ("top_panel", "MainMenu", 111200, &[]),
+    ("choose_mode", "MainMenu", 130, &[]),
+    ("choose_mode_background", "MainMenu", 29185, &[]),
+    // The PC page of OverlayCanvas/Settings/SettingsScreen (SettingsMobile is the phone layout).
+    ("settings", "MainMenu", 114, &[]),
+    ("settings_background", "MainMenu", 10834, &[]),
+    ("locker", "MainMenu", 79492, &[]),
+    ("locker_background", "MainMenu", 46812, &[]),
+    ("enter_name", "MainMenu", 60753, &[]),
+    ("loader", "MainMenu", 11445, &[]),
+    // MainCanvas/HudCanvas/Hud without the touch controls (MobileControls).
+    ("hud", "NormalMap", 5114, &[12206]),
+    // PauseCanvas/Pause Menu without its own copy of the settings page (the menu's is used).
+    ("pause", "NormalMap", 4843, &[1223]),
+    // The 1v1 result and what leads to it; the other modes' result screens and the report popup are left out.
+    (
+        "results",
+        "NormalMap",
+        11318,
+        &[1589, 11451, 9589, 5134, 6690, 7488, 7672, 8970],
+    ),
+];
+
+/// Containers of pre-built copies (the mode cards of every category): only this many of their children
+/// are kept, the rest are the same card again.
+const KEEP_FIRST: &[(&str, usize)] = &[
+    ("LargeButtons", 2),
+    ("MediumButtons", 2),
+    ("SmallButtons", 2),
+];
+
+/// OverlayCanvas: its CanvasScaler is the one every converted canvas uses.
+const SCALER: (&str, i64) = ("MainMenu", 173);
+
+#[derive(Deserialize)]
+struct Rect {
+    anchor_min: Option<[f32; 2]>,
+    anchor_max: Option<[f32; 2]>,
+    pos: Option<[f32; 2]>,
+    size: Option<[f32; 2]>,
+    pivot: Option<[f32; 2]>,
+    scale: Option<[f32; 3]>,
+    rot: Option<[f32; 4]>,
+}
+
+#[derive(Deserialize)]
+struct Comp {
+    #[serde(rename = "type")]
+    kind: String,
+    fields: Value,
+}
+
+#[derive(Deserialize)]
+struct Node {
+    id: i64,
+    name: String,
+    active: bool,
+    children: Vec<i64>,
+    rect: Option<Rect>,
+    components: Vec<Comp>,
+}
+
+fn read_scene(re: &Path, scene: &str) -> Res<HashMap<i64, Node>> {
+    let path = re.join(format!("ui/{scene}.nodes.jsonl"));
+    let file = std::fs::File::open(&path).map_err(|e| {
+        format!(
+            "{}: {e} (run tools/scripts/ui_tree.py first)",
+            path.display()
+        )
+    })?;
+    let mut out = HashMap::new();
+    for (i, line) in std::io::BufReader::new(file).lines().enumerate() {
+        let line = line?;
+        let n: Node = serde_json::from_str(&line)
+            .map_err(|e| format!("{}:{}: {e}", path.display(), i + 1))?;
+        out.insert(n.id, n);
+    }
+    Ok(out)
+}
+
+/// A YAML scalar as the tree dump keeps it (a string), as a number.
+fn num(v: &Value) -> f32 {
+    match v {
+        Value::String(s) => s.trim().parse().unwrap_or(0.0),
+        Value::Number(n) => n.as_f64().unwrap_or(0.0) as f32,
+        _ => 0.0,
+    }
+}
+
+fn flag(v: &Value) -> bool {
+    num(v) != 0.0
+}
+
+fn rgba(v: &Value) -> [f32; 4] {
+    if v.is_null() {
+        return [1.0; 4];
+    }
+    ["r", "g", "b", "a"].map(|k| num(&v[k]))
+}
+
+fn xy(v: &Value) -> [f32; 2] {
+    [num(&v["x"]), num(&v["y"])]
+}
+
+/// The file name of a referenced asset without its extension (`Sprite/square.asset` -> `square`).
+fn asset_name(v: &Value) -> Option<String> {
+    let path = v["path"].as_str()?;
+    let file = path.rsplit('/').next()?;
+    Some(
+        file.rsplit_once('.')
+            .map_or(file, |(stem, _)| stem)
+            .to_owned(),
+    )
+}
+
+fn rect(r: Option<&Rect>) -> UiRect {
+    let r = r.expect("checked by the caller");
+    let [x, y, z, w] = r.rot.unwrap_or([0.0, 0.0, 0.0, 1.0]);
+    // Rotation about z only for UI; anything else is reported as its z part.
+    let _ = (x, y);
+    let scale = r.scale.unwrap_or([1.0; 3]);
+    UiRect {
+        anchor_min: r.anchor_min.unwrap_or([0.5; 2]),
+        anchor_max: r.anchor_max.unwrap_or([0.5; 2]),
+        pos: r.pos.unwrap_or([0.0; 2]),
+        size: r.size.unwrap_or([0.0; 2]),
+        pivot: r.pivot.unwrap_or([0.5; 2]),
+        scale: [scale[0], scale[1]],
+        rotation: round(2.0 * z.atan2(w).to_degrees()),
+    }
+}
+
+fn round(v: f32) -> f32 {
+    let r = (v * 1e4).round() / 1e4;
+    if r == 0.0 {
+        0.0
+    } else {
+        r
+    }
+}
+
+fn layout(kind: LayoutKind, f: &Value) -> UiLayout {
+    let p = &f["m_Padding"];
+    let spacing = match kind {
+        LayoutKind::Grid => xy(&f["m_Spacing"]),
+        _ => [num(&f["m_Spacing"]); 2],
+    };
+    UiLayout {
+        kind,
+        spacing,
+        padding: ["m_Left", "m_Right", "m_Top", "m_Bottom"].map(|k| num(&p[k])),
+        align: num(&f["m_ChildAlignment"]) as u8,
+        expand: [
+            flag(&f["m_ChildForceExpandWidth"]),
+            flag(&f["m_ChildForceExpandHeight"]),
+        ],
+        control: [
+            flag(&f["m_ChildControlWidth"]),
+            flag(&f["m_ChildControlHeight"]),
+        ],
+        cell: (kind == LayoutKind::Grid).then(|| xy(&f["m_CellSize"])),
+        constraint: (kind == LayoutKind::Grid && num(&f["m_Constraint"]) != 0.0).then(|| {
+            (
+                num(&f["m_Constraint"]) as u8,
+                num(&f["m_ConstraintCount"]) as u32,
+            )
+        }),
+        reverse: flag(&f["m_ReverseArrangement"]),
+    }
+}
+
+/// `ButtonBehaviourOnAction`: the entry that tints the button's own image.
+fn behaviour(f: &Value) -> UiButton {
+    let entries = f["_uiElements"].as_array().cloned().unwrap_or_default();
+    let image = entries.iter().find(|e| {
+        e["ButtonImage"]["fileID"]
+            .as_str()
+            .is_some_and(|id| id != "0")
+    });
+    let first = entries.first();
+    UiButton {
+        hover: image
+            .filter(|e| flag(&e["DoColorTransitionOnHover"]))
+            .map(|e| rgba(&e["OnEnterColor"])),
+        press_scale: first
+            .filter(|e| flag(&e["DoScaleChangeOnPress"]))
+            .map(|e| num(&e["OnPressedScale"]["x"])),
+        disabled: image
+            .filter(|e| flag(&e["ChangeColorWhenNotInteractable"]))
+            .map(|e| rgba(&e["NonInteractableColor"])),
+    }
+}
+
+fn convert(
+    nodes: &HashMap<i64, Node>,
+    id: i64,
+    skip: &[i64],
+    sprites: &mut BTreeSet<String>,
+) -> Res<UiNode> {
+    let n = nodes
+        .get(&id)
+        .ok_or_else(|| format!("no GameObject #{id}"))?;
+    if n.rect.is_none() {
+        return Err(format!("#{id} {:?} has no RectTransform", n.name).into());
+    }
+    let mut out = UiNode {
+        name: n.name.clone(),
+        id: n.id,
+        active: n.active,
+        rect: rect(n.rect.as_ref()),
+        image: None,
+        text: None,
+        layout: None,
+        fit: None,
+        element: None,
+        button: None,
+        clip: false,
+        scroll: None,
+        input: false,
+        aspect: None,
+        scripts: Vec::new(),
+        children: Vec::new(),
+    };
+    for c in &n.components {
+        let f = &c.fields;
+        // A disabled component does nothing in the original.
+        if f.get("m_Enabled").is_some_and(|e| !flag(e)) {
+            continue;
+        }
+        match c.kind.as_str() {
+            "UnityEngine.UI.Image" => {
+                let sprite = f["m_Sprite"]["path"]
+                    .as_str()
+                    .filter(|p| p.starts_with("Sprite/"))
+                    .and_then(|_| asset_name(&f["m_Sprite"]));
+                if let Some(s) = &sprite {
+                    sprites.insert(s.clone());
+                }
+                out.image = Some(UiImage {
+                    sprite,
+                    color: rgba(&f["m_Color"]),
+                    kind: match num(&f["m_Type"]) as u8 {
+                        1 => ImageKind::Sliced,
+                        2 => ImageKind::Tiled,
+                        3 => ImageKind::Filled,
+                        _ => ImageKind::Simple,
+                    },
+                    preserve_aspect: flag(&f["m_PreserveAspect"]),
+                    pixels_per_unit: match num(&f["m_PixelsPerUnitMultiplier"]) {
+                        v if v > 0.0 => v,
+                        _ => 1.0,
+                    },
+                    raw: false,
+                });
+            }
+            "UnityEngine.UI.RawImage" => {
+                out.image = Some(UiImage {
+                    sprite: None,
+                    color: rgba(&f["m_Color"]),
+                    kind: ImageKind::Simple,
+                    preserve_aspect: false,
+                    pixels_per_unit: 1.0,
+                    raw: true,
+                });
+            }
+            "TMPro.TextMeshProUGUI" => {
+                let key = out.text.as_ref().and_then(|t| t.key.clone());
+                out.text = Some(UiText {
+                    key,
+                    font: asset_name(&f["m_fontAsset"]).unwrap_or_default(),
+                    size: num(&f["m_fontSize"]),
+                    auto_size: flag(&f["m_enableAutoSizing"])
+                        .then(|| [num(&f["m_fontSizeMin"]), num(&f["m_fontSizeMax"])]),
+                    color: rgba(&f["m_fontColor"]),
+                    align: [
+                        num(&f["m_HorizontalAlignment"]) as u16,
+                        num(&f["m_VerticalAlignment"]) as u16,
+                    ],
+                    style: num(&f["m_fontStyle"]) as u16,
+                    wrap: flag(&f["m_enableWordWrapping"]) || flag(&f["m_TextWrappingMode"]),
+                });
+            }
+            "JustPlay.Localization.LocalizedTextMeshPro" => {
+                let ls = &f["_localizedString"];
+                let table = ls["m_TableReference"]["m_TableCollectionName"]
+                    .as_str()
+                    .unwrap_or("")
+                    .trim_start_matches("GUID:")
+                    .to_owned();
+                let key = ls["m_TableEntryReference"]["m_KeyId"]
+                    .as_str()
+                    .and_then(|k| k.parse::<u64>().ok())
+                    .filter(|k| *k != 0 && !table.is_empty())
+                    .map(|key| TextKey { table, key });
+                if let Some(t) = out.text.as_mut() {
+                    t.key = key.or(t.key.take());
+                } else if key.is_some() {
+                    // The text component comes later in the list; keep the key until it does.
+                    out.text = Some(UiText {
+                        key,
+                        font: String::new(),
+                        size: 0.0,
+                        auto_size: None,
+                        color: [1.0; 4],
+                        align: [1, 256],
+                        style: 0,
+                        wrap: false,
+                    });
+                }
+            }
+            "UnityEngine.UI.HorizontalLayoutGroup"
+            | "NoSuchStudio.UI.BidirHorizontalLayoutGroup" => {
+                out.layout = Some(layout(LayoutKind::Horizontal, f));
+            }
+            "UnityEngine.UI.VerticalLayoutGroup" => {
+                out.layout = Some(layout(LayoutKind::Vertical, f));
+            }
+            "UnityEngine.UI.GridLayoutGroup" | "FlexibleGridLayout" => {
+                out.layout = Some(layout(LayoutKind::Grid, f));
+            }
+            "UnityEngine.UI.ContentSizeFitter" => {
+                out.fit = Some(UiFit(
+                    num(&f["m_HorizontalFit"]) as u8,
+                    num(&f["m_VerticalFit"]) as u8,
+                ));
+            }
+            "UnityEngine.UI.LayoutElement" => {
+                out.element = Some(UiElement {
+                    ignore: flag(&f["m_IgnoreLayout"]),
+                    min: [num(&f["m_MinWidth"]), num(&f["m_MinHeight"])],
+                    preferred: [num(&f["m_PreferredWidth"]), num(&f["m_PreferredHeight"])],
+                    flexible: [num(&f["m_FlexibleWidth"]), num(&f["m_FlexibleHeight"])],
+                });
+            }
+            "UnityEngine.UI.Button" | "TintedMultiImageButton" | "UnityEngine.UI.Toggle" => {
+                out.button.get_or_insert(UiButton {
+                    hover: None,
+                    press_scale: None,
+                    disabled: None,
+                });
+            }
+            "ButtonBehaviourOnAction" => out.button = Some(behaviour(f)),
+            "UnityEngine.UI.Mask" | "UnityEngine.UI.RectMask2D" => out.clip = true,
+            "UnityEngine.UI.ScrollRect" => {
+                out.scroll = Some([flag(&f["m_Horizontal"]), flag(&f["m_Vertical"])]);
+            }
+            "TMPro.TMP_InputField" => out.input = true,
+            "UnityEngine.UI.AspectRatioFitter" => {
+                out.aspect = Some((num(&f["m_AspectMode"]) as u8, num(&f["m_AspectRatio"])));
+            }
+            other => {
+                if !other.starts_with("UnityEngine.")
+                    && !other.starts_with("TMPro.")
+                    && other != "Canvas"
+                    && !other.starts_with('?')
+                {
+                    let short = other.rsplit('.').next().unwrap_or(other).to_owned();
+                    if !out.scripts.contains(&short) {
+                        out.scripts.push(short);
+                    }
+                }
+            }
+        }
+    }
+    let keep = KEEP_FIRST
+        .iter()
+        .find(|k| k.0 == n.name)
+        .map_or(usize::MAX, |k| k.1);
+    for &c in n.children.iter().take(keep) {
+        if skip.contains(&c) || nodes.get(&c).is_none_or(|k| k.rect.is_none()) {
+            continue;
+        }
+        out.children.push(convert(nodes, c, skip, sprites)?);
+    }
+    Ok(out)
+}
+
+/// `EXP/Sprite/<name>.asset`: texel size, border and pixels per unit.
+fn sprite(exp: &Path, name: &str) -> Res<UiSprite> {
+    let path = exp.join(format!("Assets/Sprite/{name}.asset"));
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut in_rect = false;
+    let (mut w, mut h, mut border, mut ppu) = (0.0, 0.0, [0.0; 4], 100.0);
+    for line in text.lines() {
+        let t = line.trim();
+        if t.starts_with("m_Rect:") {
+            in_rect = true;
+        } else if in_rect && t.starts_with("width:") {
+            w = t[6..].trim().parse()?;
+        } else if in_rect && t.starts_with("height:") {
+            h = t[7..].trim().parse()?;
+            in_rect = false;
+        } else if let Some(b) = t.strip_prefix("m_Border:") {
+            let v = flow(b.trim())?;
+            border = ["x", "y", "z", "w"].map(|k| v.get(k).copied().unwrap_or(0.0) as f32);
+        } else if let Some(p) = t.strip_prefix("m_PixelsToUnits:") {
+            ppu = p.trim().parse()?;
+        }
+    }
+    Ok(UiSprite {
+        name: name.to_owned(),
+        size: [w, h],
+        border,
+        pixels_per_unit: ppu,
+    })
+}
+
+pub fn generate(re: &Path) -> Res<Vec<Output>> {
+    let mut scenes: HashMap<&str, HashMap<i64, Node>> = HashMap::new();
+    for &(_, scene, _, _) in SCREENS.iter().chain([&("", SCALER.0, 0, &[][..])]) {
+        if !scenes.contains_key(scene) {
+            scenes.insert(scene, read_scene(re, scene)?);
+        }
+    }
+    let scaler = scenes[SCALER.0]
+        .get(&SCALER.1)
+        .and_then(|n| {
+            n.components
+                .iter()
+                .find(|c| c.kind == "UnityEngine.UI.CanvasScaler")
+        })
+        .ok_or("OverlayCanvas has no CanvasScaler")?;
+    let mut sprites = BTreeSet::new();
+    let mut screens = Vec::new();
+    for &(name, scene, id, skip) in SCREENS {
+        let root = convert(&scenes[scene], id, skip, &mut sprites)
+            .map_err(|e| format!("ui screen {name} ({scene}#{id}): {e}"))?;
+        screens.push(UiScreen {
+            name: name.to_owned(),
+            source: format!("{scene}#{id}"),
+            root,
+        });
+    }
+    let exp = export(re);
+    let sprites = sprites
+        .iter()
+        .map(|s| sprite(&exp, s))
+        .collect::<Res<Vec<_>>>()?;
+    let f = &scaler.fields;
+    let file = UiFile {
+        reference: xy(&f["m_ReferenceResolution"]),
+        match_mode: num(&f["m_ScreenMatchMode"]) as u8,
+        match_width_or_height: num(&f["m_MatchWidthOrHeight"]),
+        screens,
+        sprites,
+    };
+    file.validate()?;
+    Ok(vec![Output {
+        rel: files::UI,
+        text: rusty1v1_data::io::to_ron_compact(&file)?,
+    }])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn numbers_and_names_read_like_the_dump() {
+        assert_eq!(num(&Value::String("80.8".into())), 80.8);
+        assert_eq!(
+            asset_name(&serde_json::json!({"path": "Sprite/button-panel-1.asset"})).as_deref(),
+            Some("button-panel-1")
+        );
+        let r = Rect {
+            anchor_min: Some([0.0, 0.0]),
+            anchor_max: Some([1.0, 1.0]),
+            pos: None,
+            size: None,
+            pivot: None,
+            scale: None,
+            // 90 degrees about z.
+            rot: Some([
+                0.0,
+                0.0,
+                std::f32::consts::FRAC_1_SQRT_2,
+                std::f32::consts::FRAC_1_SQRT_2,
+            ]),
+        };
+        assert_eq!(rect(Some(&r)).rotation, 90.0);
+    }
+}

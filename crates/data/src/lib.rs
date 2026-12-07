@@ -19,6 +19,7 @@ pub mod map;
 pub mod modes;
 pub mod player;
 pub mod skins;
+pub mod ui;
 
 use error::ensure;
 pub use error::DataError;
@@ -39,6 +40,9 @@ pub mod files {
     pub const ANIMATOR: &str = "animator.ron";
     /// The player skins (ids and numbers; the art is not data).
     pub const SKINS: &str = "skins.ron";
+    /// Client-only: the original's menu, HUD and result-screen layouts. Not part of
+    /// [`DataPack`](crate::DataPack) (the server never draws).
+    pub const UI: &str = "ui.ron";
     /// Every file [`DataPack`](crate::DataPack) loads.
     pub const ALL: [&str; 10] = [
         MODES,
