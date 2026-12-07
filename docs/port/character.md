@@ -831,7 +831,8 @@ Either way, keep `bake_log.txt` (and `unity_batch.log` or the Editor log).
 
 * The bake script type-checks (C# 9, .NET Standard 2.1) against the `UnityEngine` assemblies the
   game ships (2022.3.53f1). The game ships no `UnityEditor.dll`, so the editor calls were checked
-  only against hand-written stand-ins. **It has never run in an editor.**
+  only against hand-written stand-ins. **It has never run in an editor.** (Task 09's Violet changes
+  type-check the same way.)
 * Not checkable before the bake: that the editor imports these exported assets, and that
   `AnimationMode` retargets the humanoid clips onto `QuickAvatar` as the game does.
 * `charbake` on a rest-pose bake built from the real mesh, prefab and materials (a scratch script,
@@ -1094,7 +1095,9 @@ reconstructed from the properties and TCP2's published shading model **(inferred
 `_SpecularShadowAttenuation` (0.25), `_SpecularRoughnessPBR` (0.5), `_UseRim` with `_RimColor`,
 `_RimMin` (0.5) and `_RimMax` (1), `_SilhouetteColor` and `_SilhouetteEnabled`, `_TintColor` and
 `_TintAlpha`; the Mythic and Emission variants add `_RampThreshold`, `_RampSmoothing`, `_Emission` (a
-texture) and `_Emission1` (its HDR colour). The values of every material are in the data (the
+texture) and `_Emission1` (its HDR colour). The plain `PlayerToonShader` declares no ramp properties,
+yet its materials still carry `_RampThreshold` and `_RampSmoothing` values (the default skin: 0.4 and 1);
+they are used as they are **(inferred)**. The values of every material are in the data (the
 extractor keeps them, §6 of this file and [skins.md](skins.md)): for example the default skin uses
 `_HColor` white, `_SColor` black-ish, wrap 0.96, ramp threshold 0.73 and smoothing 0.34.
 
@@ -1116,7 +1119,9 @@ is ready; sRGB colours converted to linear):
 
 The 0.6 factor is a calibration, not a number from the original: lit like the scene's standard materials
 the characters came out much paler than the original's own beauty renders of the same skins
-(`Quick_Beauty` and the other thumbnails in the export), so it was chosen by comparing them.
+(`Quick_Beauty` and the other thumbnails in the export), so it was chosen by comparing them. (The
+plain `Default` mannequin is the exception that is not an error: its store icon `flat-select-BasicBlue`
+is a deeper blue than its material's `_Color` (0.40, 0.61, 1.0), which is what the game draws.)
 
 Not reproduced: the silhouette pass (`_SilhouetteEnabled`), `_SpecularColor2` (the specular map), the
 `…Pattern` variant's pattern texture, received shadows, and anything TCP2 does that these properties do
