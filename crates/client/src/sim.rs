@@ -23,6 +23,10 @@ const PROBE_WINDOW: f64 = 5.0;
 const LAG_WINDOW: usize = 40;
 /// Ticks of slack on top of the latest arrival seen, so frame timing does not catch up.
 const LAG_MARGIN: f64 = 0.25;
+/// A correction of the own player is faded out with this time constant (95 % gone in ~100 ms)...
+const CORRECTION_FADE: f64 = 0.035;
+/// ...unless it is this big (metres): then it is drawn at once.
+const CORRECTION_SNAP: f32 = 2.0;
 
 /// Measurements for the debug overlay (F3) and the session recorder, taken as the sim runs.
 #[derive(Debug, Default)]
@@ -159,6 +163,8 @@ pub struct Sim {
     remote_at: f64,
     delay: Option<f64>,
     lags: VecDeque<f64>,
+    /// Added to the own player's drawn position: what is left of recent corrections.
+    error: Vec3,
 }
 
 impl Sim {
@@ -198,6 +204,7 @@ impl Sim {
             remote_at: 0.0,
             delay: None,
             lags: VecDeque::new(),
+            error: Vec3::ZERO,
         };
         sim.events = sim.session.take_events();
         sim
@@ -237,9 +244,7 @@ impl Sim {
     /// (they slow down for a moment) and shrinks slowly (they speed up a little); never ahead of
     /// the newest snapshot, so nothing is guessed.
     fn poll(&mut self, dt: Duration) {
-        self.session.show_remote_at(self.remote_at.max(0.0) as u64);
-        self.session.update();
-        self.absorb();
+        self.sync();
         let Some(&worst) = self.lags.iter().max_by(|a, b| a.total_cmp(b)) else {
             return;
         };
@@ -281,12 +286,41 @@ impl Sim {
         }
     }
 
+    /// Reads the network now. A snapshot that moves the own player's predicted position for the
+    /// tick on screen is a correction: the drawn player is shifted back by it and the difference
+    /// fades out over ~100 ms (`error`), unless it is a big one (then the player snaps).
+    fn sync(&mut self) {
+        let me = self.me as usize;
+        let pose = |s: &Session| s.world().map(|w| (w.tick, w.avatars[me].pos));
+        let before = pose(&self.session);
+        self.session.show_remote_at(self.remote_at.max(0.0) as u64);
+        self.session.update();
+        let mut moved = 0.0;
+        if let (Some((t0, p0)), Some((t1, p1))) = (before, pose(&self.session)) {
+            let d = p1 - p0;
+            moved = d.length();
+            // A different tick: the server was far ahead and the prediction jumped to it.
+            if t0 == t1 && moved > 0.0 && moved < CORRECTION_SNAP {
+                if let Some(p) = self.previous.get_mut(me) {
+                    *p += d;
+                }
+                self.error -= d;
+            }
+        }
+        self.absorb(moved);
+    }
+
     /// After the session read the network: measures a new snapshot and notes the prediction.
-    fn observe(&mut self) {
+    /// `moved`: how far that moved the drawn own player.
+    fn observe(&mut self, moved: f32) {
         let (now, me) = (self.now, self.me);
         let local = self.local_time();
         let p = &mut self.probe;
-        for (tick, lead) in self.session.take_arrivals() {
+        let arrivals = self.session.take_arrivals();
+        if moved > 0.0 {
+            p.corrections.push_back((now, moved));
+        }
+        for (i, &(tick, lead)) in arrivals.iter().enumerate() {
             self.lags.push_back(local - tick as f64);
             if self.lags.len() > LAG_WINDOW {
                 self.lags.pop_front();
@@ -299,9 +333,6 @@ impl Sim {
             let predicted = p.predicted.iter().find(|e| e.0 == tick).map(|e| e.1);
             let error = predicted.map_or(0.0, |q| q.distance(server));
             p.errors.push_back((now, error));
-            if error > 0.0 {
-                p.corrections.push_back((now, error));
-            }
             let newest = tick.saturating_add_signed(i64::from(lead));
             if let Some(&(_, at)) = p.sent.iter().find(|e| e.0 == newest) {
                 p.rtt.push_back((now, now - at));
@@ -312,7 +343,7 @@ impl Sim {
                 lead,
                 server,
                 predicted,
-                correction: error,
+                correction: if i + 1 == arrivals.len() { moved } else { 0.0 },
             });
         }
         if let Some(w) = self.session.world() {
@@ -347,6 +378,7 @@ impl Sim {
         stop_at: Option<u64>,
         mut input: impl FnMut() -> PlayerInput,
     ) {
+        self.error *= (-dt.as_secs_f64() / CORRECTION_FADE).exp() as f32;
         let scale = self.session.time_scale();
         self.owed += if scale == 1.0 { dt } else { dt.mul_f64(scale) };
         while self.owed >= self.tick_len {
@@ -369,6 +401,7 @@ impl Sim {
     /// One fixed step. `live` is ignored when a script drives the player; a finished script
     /// leaves the player standing, looking where it last looked.
     pub fn step(&mut self, live: PlayerInput) {
+        self.sync();
         let world = self.session.world().expect("joined");
         let me = &world.avatars[self.me as usize];
         (self.previous_zoom, self.previous_recoil) = (me.aim.zoom, me.kick.recoil);
@@ -395,12 +428,12 @@ impl Sim {
         }
         self.session.show_remote_at(self.remote_at.max(0.0) as u64);
         self.session.update();
-        self.absorb();
+        self.absorb(0.0);
     }
 
     /// After the session read the network: measures, and takes the server's events.
-    fn absorb(&mut self) {
-        self.observe();
+    fn absorb(&mut self, moved: f32) {
+        self.observe(moved);
         let events = self.session.take_events();
         let world = self.session.world().expect("joined");
         for e in &events {
@@ -417,6 +450,7 @@ impl Sim {
                 if player == self.me {
                     let me = &world.avatars[player as usize];
                     (self.previous_zoom, self.previous_recoil) = (me.aim.zoom, me.kick.recoil);
+                    self.error = Vec3::ZERO;
                 }
             }
         }
@@ -503,9 +537,15 @@ impl Sim {
             return pos;
         }
         let now = self.world().avatars[id as usize].pos;
+        let error = if id == self.me {
+            self.error
+        } else {
+            Vec3::ZERO
+        };
         self.previous
             .get(id as usize)
             .map_or(now, |p| p.lerp(now, alpha.clamp(0.0, 1.0)))
+            + error
     }
 }
 
