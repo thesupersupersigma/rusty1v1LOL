@@ -26,7 +26,7 @@ pub enum Rig {
     /// The same bones in the same places: the shared clips fit it exactly.
     Exact,
     /// The same bone names, parents and bind rotations, other bone lengths: the clips drive it with its
-    /// own proportions (`hips_scale` keeps its feet on the ground).
+    /// own proportions (`ground_offset` keeps its feet on the ground).
     Proportions,
 }
 
@@ -54,9 +54,11 @@ pub struct Skin {
     pub thumbnail: String,
     pub rarity: Option<Rarity>,
     pub rig: Rig,
-    /// The humanoid retarget scales the hips by the avatar's size; this is the skin's hips height with
-    /// its soles on the ground, over the default skin's.
-    pub hips_scale: f32,
+    /// Metres to move the model up (down when negative) so that its feet stand where the default
+    /// skin's do: the clips lift the hips as high as the default skin's legs need, and the original's
+    /// humanoid retarget scales that by each avatar's size. The skin's hips height with its soles on the
+    /// ground, minus the default skin's.
+    pub ground_offset: f32,
     /// Static meshes drawn with the body (the face), by node name: its accessories. Empty: a plain skin.
     pub extras: Vec<String>,
 }
@@ -114,9 +116,13 @@ impl SkinsFile {
                     .all(|v| !v.is_empty()),
                 || format!("{}: empty pack, label, body or thumbnail", at()),
             )?;
-            ensure_finite(s.hips_scale, || format!("{}: hips_scale", at()))?;
-            ensure((0.5..=2.0).contains(&s.hips_scale), || {
-                format!("{}: hips_scale {} is not a body size", at(), s.hips_scale)
+            ensure_finite(s.ground_offset, || format!("{}: ground_offset", at()))?;
+            ensure(s.ground_offset.abs() <= 0.5, || {
+                format!(
+                    "{}: ground_offset {} is not a body size",
+                    at(),
+                    s.ground_offset
+                )
             })?;
             ensure(
                 s.extras.iter().collect::<HashSet<_>>().len() == s.extras.len(),
@@ -143,7 +149,7 @@ mod tests {
             thumbnail: "T".into(),
             rarity: None,
             rig: Rig::Exact,
-            hips_scale: 1.0,
+            ground_offset: 0.0,
             extras: vec![],
         }
     }
@@ -191,10 +197,10 @@ mod tests {
         f.default = "nope".into();
         assert!(f.validate().is_err(), "no such default");
         let mut f = file();
-        f.skins[0].hips_scale = 0.1;
+        f.skins[0].ground_offset = 3.0;
         assert!(f.validate().is_err(), "not a body size");
         let mut f = file();
-        f.skins[0].hips_scale = f32::NAN;
+        f.skins[0].ground_offset = f32::NAN;
         assert!(f.validate().is_err(), "not finite");
     }
 }
