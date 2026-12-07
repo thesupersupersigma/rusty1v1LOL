@@ -622,7 +622,6 @@ fn leave(world: &mut World) {
     world.insert_resource(crate::net::Tags::default());
     world.insert_resource(crate::edit::Editor::default());
     world.insert_resource(crate::fx::Toast::default());
-    world.insert_resource(crate::fx::HitMarker::default());
     world.insert_resource(crate::fx::Tracers::default());
     world.insert_resource(crate::character::Cues::default());
     world.insert_resource(crate::character::Rigs::default());

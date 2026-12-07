@@ -19,7 +19,7 @@ use crate::boot::TextFile;
 use text::Texts;
 
 /// Where the art lives under the asset folder (`ignored/assets/ui/`).
-const ART: &str = "ui";
+pub const ART: &str = "ui";
 /// The font for texts whose TMP font has no source in the export (`LiberationSans SDF`).
 const FALLBACK_FONT: &str = "Blinker-Bold SDF";
 
