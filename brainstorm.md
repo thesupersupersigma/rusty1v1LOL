@@ -19,18 +19,21 @@ A plan, not set in stone. Task numbers ahead are rough; each phase may take more
 tasks than listed. Versions: `v0.N.0` = after task N, side quests and fixes take the
 patch number (`v0.2.1`, `v0.5.2`...), `v1.0.0` = the revival is fully done (see 1.11).
 
-**Where we are (2026-12-07):** Tasks 01–08 done on tsss-server (1.19), latest tag **v0.8.0**.
-Players are the real character now: the baked `PolyPlayer` with the original `PlayerAnimator` run
-from `animator.ron` (layers, masks, blend trees, transitions; `docs/port/character.md` §9). The
-server runs the original **`1v1`** by default: 3 s start, a kill, a leaver or 100 s end the match,
-result screen, rematch with Enter (1.23; `docs/port/sim.md` "Match flow"). The offline web page
-loads again (a clock call the browser lacks) and `tools/web-smoke.mjs` checks both pages. Two
-people play on the LAN or over Tailscale (`docs/port/client.md`, "How to play"). Still open: Super's
-third play test with the character and the 1v1, the Windows build on real Windows, the original's
-mouse sensitivity (1.20), and the character's `PlayerIK` (the weapon does not follow the look pitch).
-Next, in this order (Super, play test 3): **Task 09** skins and character polish, **Task 10** the UI and
-menus 1:1 with the original (result screen, win counting, "Play again"), **Task 11+** more modes; then
-Super tests over his Cloudflare Tunnel.
+**Where we are (2026-12-07):** Tasks 01–09 done on tsss-server (1.19), latest tag **v0.9.0**.
+Players are the real character: the baked `PolyPlayer` with the original `PlayerAnimator` run
+from `animator.ron` (layers, masks, blend trees, transitions; `docs/port/character.md` §9), in
+**any of the original's 27 skins** (`--skin <id>` or `&skin=` in the web URL, sent in the join message
+and drawn for everyone; the default is Quick, `Default` is the plain mannequin; `docs/port/skins.md`),
+held and aimed like the original (`PlayerIK`: the arms follow the look pitch), with mirrored crouch
+walks and a reproduction of the original's toon shader. The server runs the original **`1v1`** by
+default: 3 s start, a kill, a leaver or 100 s end the match, result screen, rematch with Enter (1.23;
+`docs/port/sim.md` "Match flow"). Two people play on the LAN or over Tailscale (`docs/port/client.md`,
+"How to play"). Still open: Super's play test of the skins, the Windows build on real Windows, the
+original's mouse sensitivity (1.20), Violet's own three clips (an optional Unity bake, `skins.md` §7)
+and whether the map and the building pieces should get the toon shader too (they use its sibling).
+Next, in this order (Super, play test 3): **Task 10** the UI and menus 1:1 with the original (result
+screen, win counting, "Play again"), **Task 11+** more modes; then Super tests over his Cloudflare
+Tunnel.
 
 ### Phase 1: first playable — Practice, offline (Tasks 01–06)
 | Task | What you get | State |
@@ -62,7 +65,7 @@ Super tests over his Cloudflare Tunnel.
 | ~~08+~~ | **Online, continued:** dedicated-server polish, rooms/matchmaking, more modes online | → renumbered 2026-12-06: the round flow is Task 08, the rest 10+ |
 | ~~10+~~ | **Online, continued:** dedicated-server polish, rooms/matchmaking, more modes online | → renumbered 2026-12-07: 08 and 09 merged, now 09+ |
 | ~~09+~~ | **Online, continued:** dedicated-server polish, rooms/matchmaking, more modes online | → re-planned 2026-12-07 after play test 3: split into the rows below; rooms and matchmaking come with Task 10's "Play again" flow |
-| 09 | **Skins + character polish:** every player skin (the plain default one too) on the shared rig, aim IK, mirrored crouch clips, toon shading, weapon grips | planned, v0.9.0 |
+| 09 | **Skins + character polish:** every player skin (the plain default one too) on the shared rig, aim IK, mirrored crouch clips, toon shading, weapon grips | ✅ v0.9.0 |
 | 10 | **UI and menus ported 1:1**, with the original result screen, win counting and "Play again" flow (replaces our in-place rematch, 1.23) | planned |
 | 11+ | **More modes:** Box Fight, Zone Wars, then zone, loot and bots for Battle Royale | planned |
 | – | **Cloudflare Tunnel play test** (Super and friends, behind Cloudflare Access, section 2) | after Task 11 |
@@ -428,3 +431,8 @@ with a reset arena, and the room counts wins as the score. The original shows no
 - **2026-12-07**: Third play test (Super, the real character and the `1v1`): "everything looks good".
   Follow-ups: all the original's skins (and its plain default one), then the UI, result screen and
   win counting 1:1 (Task 10), then more modes; the roadmap is re-ordered and Task 09 started.
+- **2026-12-07**: Task 09 done (v0.9.0): all 27 skins of 11 packs, read from the build without Unity
+  (UnityPy and the AssetRipper export), bound to the character's skeleton and animated by its clips
+  (`docs/port/skins.md`); `--skin`/`&skin=`, sent in the join message (protocol 3); the original's
+  `PlayerIK`, mirrored crouch clips, weapon grips and a toon material. Offline Practice hashes are
+  those of v0.8.0. Only Violet's three own clips would need Unity again (optional).
