@@ -8,7 +8,7 @@ listed below.
 
 | File | Runs on | Does |
 |---|---|---|
-| `.github/workflows/ci.yml` | push to `master`, pull requests | One Linux job: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `cargo run -p assetcheck -- --allow-missing` |
+| `.github/workflows/ci.yml` | push to `master`, pull requests | One Linux job: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, the client's clippy for the browser (`--target wasm32-unknown-unknown --all-targets`, since v0.10.0), `cargo test --workspace`, `cargo run -p assetcheck -- --allow-missing` |
 | `.github/workflows/release.yml` | a `v*` tag, or by hand | For a tag, first fails unless it is `v<[workspace.package] version>`. Runs `ci.yml`, then builds every target; for a tag it then publishes a GitHub release |
 
 Not checked in CI:

@@ -177,6 +177,30 @@ fn size(s: &str) -> Option<(u32, u32)> {
     (w > 0 && h > 0).then_some((w, h))
 }
 
+/// Web build: `?connect=ws://host:port&name=Super&skin=quick.cyber` in the page's URL.
+#[cfg(target_arch = "wasm32")]
+pub fn from_page(mut cli: Cli) -> Cli {
+    let search = web_sys::window()
+        .and_then(|w| w.location().search().ok())
+        .unwrap_or_default();
+    for pair in search.trim_start_matches('?').split('&') {
+        let Some((k, v)) = pair.split_once('=') else {
+            continue;
+        };
+        let v = js_sys::decode_uri_component(v)
+            .ok()
+            .and_then(|v| v.as_string())
+            .unwrap_or_else(|| v.to_owned());
+        match k {
+            "connect" => cli.connect = Some(v),
+            "name" => cli.name = Some(v),
+            "skin" => cli.skin = Some(v),
+            _ => {}
+        }
+    }
+    cli
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -240,28 +264,4 @@ mod tests {
             assert!(p(bad).is_err(), "{bad} was accepted");
         }
     }
-}
-
-/// Web build: `?connect=ws://host:port&name=Super&skin=quick.cyber` in the page's URL.
-#[cfg(target_arch = "wasm32")]
-pub fn from_page(mut cli: Cli) -> Cli {
-    let search = web_sys::window()
-        .and_then(|w| w.location().search().ok())
-        .unwrap_or_default();
-    for pair in search.trim_start_matches('?').split('&') {
-        let Some((k, v)) = pair.split_once('=') else {
-            continue;
-        };
-        let v = js_sys::decode_uri_component(v)
-            .ok()
-            .and_then(|v| v.as_string())
-            .unwrap_or_else(|| v.to_owned());
-        match k {
-            "connect" => cli.connect = Some(v),
-            "name" => cli.name = Some(v),
-            "skin" => cli.skin = Some(v),
-            _ => {}
-        }
-    }
-    cli
 }
