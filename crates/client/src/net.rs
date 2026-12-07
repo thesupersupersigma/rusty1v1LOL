@@ -258,4 +258,17 @@ mod web {
                 .get_or_insert("closed".into());
         }
     }
+
+    impl Drop for Inner {
+        /// The handlers die with the transport: the browser must not call them afterwards (a match
+        /// left from the menus drops its socket while messages may still be on their way).
+        fn drop(&mut self) {
+            if let Some(ws) = &self.ws {
+                ws.set_onopen(None);
+                ws.set_onmessage(None);
+                ws.set_onclose(None);
+                let _ = ws.close();
+            }
+        }
+    }
 }
