@@ -28,7 +28,9 @@ loads again (a clock call the browser lacks) and `tools/web-smoke.mjs` checks bo
 people play on the LAN or over Tailscale (`docs/port/client.md`, "How to play"). Still open: Super's
 third play test with the character and the 1v1, the Windows build on real Windows, the original's
 mouse sensitivity (1.20), and the character's `PlayerIK` (the weapon does not follow the look pitch).
-Next: **Task 09+**, online polish (rooms/matchmaking, more modes).
+Next, in this order (Super, play test 3): **Task 09** skins and character polish, **Task 10** the UI and
+menus 1:1 with the original (result screen, win counting, "Play again"), **Task 11+** more modes; then
+Super tests over his Cloudflare Tunnel.
 
 ### Phase 1: first playable — Practice, offline (Tasks 01–06)
 | Task | What you get | State |
@@ -59,7 +61,11 @@ Next: **Task 09+**, online polish (rooms/matchmaking, more modes).
 | ~~07+~~ | **Online:** local loopback + `rusty1v1-protocol`, then a dedicated server + rooms/matchmaking for 1v1 on tsss-server | → renumbered 2026-12-04: step 1 is Task 06, the rest 08+ |
 | ~~08+~~ | **Online, continued:** dedicated-server polish, rooms/matchmaking, more modes online | → renumbered 2026-12-06: the round flow is Task 08, the rest 10+ |
 | ~~10+~~ | **Online, continued:** dedicated-server polish, rooms/matchmaking, more modes online | → renumbered 2026-12-07: 08 and 09 merged, now 09+ |
-| 09+ | **Online, continued:** dedicated-server polish, rooms/matchmaking, more modes online | |
+| ~~09+~~ | **Online, continued:** dedicated-server polish, rooms/matchmaking, more modes online | → re-planned 2026-12-07 after play test 3: split into the rows below; rooms and matchmaking come with Task 10's "Play again" flow |
+| 09 | **Skins + character polish:** every player skin (the plain default one too) on the shared rig, aim IK, mirrored crouch clips, toon shading, weapon grips | planned, v0.9.0 |
+| 10 | **UI and menus ported 1:1**, with the original result screen, win counting and "Play again" flow (replaces our in-place rematch, 1.23) | planned |
+| 11+ | **More modes:** Box Fight, Zone Wars, then zone, loot and bots for Battle Royale | planned |
+| – | **Cloudflare Tunnel play test** (Super and friends, behind Cloudflare Access, section 2) | after Task 11 |
 | ~~08~~ | Local server loopback + `rusty1v1-protocol` (online becomes a transport swap) | → re-scoped 2026-12-04: part of 07+ |
 | ~~09~~ | Dedicated server + rooms/matchmaking for 1v1 on tsss-server | → re-scoped 2026-12-04: part of 07+ |
 
@@ -303,6 +309,9 @@ a leaver or 100 s end it; a time-out is a tie) and "Play again" requeues through
 we do not have; so both players press Enter on the result screen and the next match starts in place
 with a reset arena, and the room counts wins as the score. The original shows no countdown for
 `1v1`; ours shows the 3 s start. Details: `docs/port/sim.md` "Match flow".
+- Update (2026-12-07, play test 3): Super wants the result screen, the win counting and "Play again"
+  exactly like the original. Task 10 replaces our in-place rematch with the original flow (the extra
+  above stays until then).
 
 ---
 
@@ -320,7 +329,9 @@ with a reset arena, and the room counts wins as the score. The original shows no
 - **Hosting** — game server on tsss-server; friends over Tailscale (Cloudflare Tunnel
   doesn't suit raw UDP game traffic). Update (2026-12-05): with WebSocket as the transport
   (1.22) the tunnel works too, behind Cloudflare Access; not configured yet
-  (`docs/port/netcode.md` §10).
+  (`docs/port/netcode.md` §10). Update (2026-12-07): when testing over the Cloudflare Tunnel, keep
+  the web build and the game server behind Cloudflare Access (friends only): the build ships the
+  original game's assets (1.20).
 - **Backend contract** — keep JustPlay's `v4720_*` form-encoded API shape or design a
   cleaner one. Leaning cleaner: we own the client, so compatibility buys nothing.
 - **`weapons.ron` size** (~2 MB, mostly per-level rows for 97 weapons) — fine as one
@@ -414,3 +425,6 @@ with a reset arena, and the room counts wins as the score. The original shows no
   `charbake` (1.17). Task 08 done (v0.8.0): the real character with the original animator in
   the client, the original `1v1` match flow in the sim with a rematch in place (1.23), the offline
   web page fixed and a headless web smoke test.
+- **2026-12-07**: Third play test (Super, the real character and the `1v1`): "everything looks good".
+  Follow-ups: all the original's skins (and its plain default one), then the UI, result screen and
+  win counting 1:1 (Task 10), then more modes; the roadmap is re-ordered and Task 09 started.
