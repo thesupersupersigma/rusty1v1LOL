@@ -49,18 +49,20 @@ bake** in the Unity editor on his PC (`docs/port/character.md`, "Doing the bake"
 | 06 | **Animator masks + online step 1:** the layer masks recovered from the build; `rusty1v1-protocol`, in-process loopback with prediction, a dedicated server two clients can join (1.22) | ✅ v0.6.0 |
 | ~~07~~ | **Real character in the client:** the model and animations from the baked GLB, with the recovered masks (1.17) | → renumbered 2026-12-06: now Task 09 |
 | 07 | **Smoothness pass:** F3 debug overlay, session recorder and `session-report`, then the causes of the jerky first play test fixed and measured | ✅ v0.7.0 |
-| 08 | **Round flow:** the real `1v1` mode with rounds, score and restart | |
-| 09 | **Real character in the client:** the model and animations from the baked GLB, with the recovered masks (1.17); after Super's Unity bake | |
+| ~~08~~ | **Round flow:** the real `1v1` mode with rounds, score and restart | → merged 2026-12-07: part of the new 08 |
+| ~~09~~ | **Real character in the client:** the model and animations from the baked GLB, with the recovered masks (1.17); after Super's Unity bake | → merged 2026-12-07: part of the new 08 (the bake is done) |
+| 08 | **Real character + round flow (merged, Super's request):** the baked `PolyPlayer` with its animator in the client, the real `1v1` mode with its match flow, the offline web page fixed | |
 | ~~05~~ | Weapons in the client: hitscan, falloff, headshots, ammo/reload, pickaxe, dummies | → re-scoped 2026-12-04: Task 04 covered most of it; the rest is in the new 05 |
 | ~~06~~ | Building and edit mode in the client | → re-scoped 2026-12-04: Task 04 covered most of it; the rest is in the new 05 |
 | ~~07~~ | Animation, models, HUD, audio | → re-scoped 2026-12-04: character and animations are the new 06; Task 04 added a plain HUD and sounds |
 
-### Phase 2: online 1v1 (Tasks 06–08, 10+)
+### Phase 2: online 1v1 (Tasks 06–08, 09+)
 | Task | What you get | State |
 |---|---|---|
 | ~~07+~~ | **Online:** local loopback + `rusty1v1-protocol`, then a dedicated server + rooms/matchmaking for 1v1 on tsss-server | → renumbered 2026-12-04: step 1 is Task 06, the rest 08+ |
 | ~~08+~~ | **Online, continued:** dedicated-server polish, rooms/matchmaking, more modes online | → renumbered 2026-12-06: the round flow is Task 08, the rest 10+ |
-| 10+ | **Online, continued:** dedicated-server polish, rooms/matchmaking, more modes online | |
+| ~~10+~~ | **Online, continued:** dedicated-server polish, rooms/matchmaking, more modes online | → renumbered 2026-12-07: 08 and 09 merged, now 09+ |
+| 09+ | **Online, continued:** dedicated-server polish, rooms/matchmaking, more modes online | |
 | ~~08~~ | Local server loopback + `rusty1v1-protocol` (online becomes a transport swap) | → re-scoped 2026-12-04: part of 07+ |
 | ~~09~~ | Dedicated server + rooms/matchmaking for 1v1 on tsss-server | → re-scoped 2026-12-04: part of 07+ |
 
@@ -248,6 +250,9 @@ Task 07; placeholders until then. Rejected: our own muscle→bone converter (see
 - Update (2026-12-05): Super bakes on his Windows PC on 2026-12-05; the server-side
   remote-desktop route is not needed. The animator's per-layer body masks, which the rip
   lost, are investigated in Task 06 (`docs/port/character.md`, "Animator masks").
+- Update (2026-12-07): **the bake is done**: Super ran it on 2026-12-06 on the Windows PC, and
+  `tools/charbake` converted it into `ignored/assets/player/character.glb` (16.4 MB: 2 meshes,
+  1 skin, 65 joints, 104 animations, 7,387 frames; `--validate` OK). Used from Task 08 on.
 
 ### 1.18 `r#None` in RON stays — 2026-11-12
 **Decision:** keep `r#None`, RON's spelling of enum variants named `None`. Cosmetic only.
@@ -396,3 +401,9 @@ commands.** Details: `docs/port/netcode.md`.
   steady clock with an adaptive delay (the rubber-banding), the client clock steered smoothly,
   corrections faded, `libm` trigonometry so the browser predicts a native server exactly, silent
   clients stop after 250 ms, smaller web build, no polling in the server.
+- **2026-12-06**: Second play test (web build in ungoogled-chromium over the LAN): online plays with
+  good fps and "everything seems to work"; players are still capsules, and the offline page (no
+  `?connect=`) does not load. Super ran the Unity bake on the Windows PC the same day.
+- **2026-12-07**: Super asked for the real character and the round flow in one task: Task 08 now
+  covers both (old 08 and 09 merged, online polish becomes 09+); the bake was converted with
+  `charbake` (1.17).
