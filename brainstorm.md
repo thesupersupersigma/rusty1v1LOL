@@ -66,7 +66,7 @@ Tunnel.
 | ~~10+~~ | **Online, continued:** dedicated-server polish, rooms/matchmaking, more modes online | → renumbered 2026-12-07: 08 and 09 merged, now 09+ |
 | ~~09+~~ | **Online, continued:** dedicated-server polish, rooms/matchmaking, more modes online | → re-planned 2026-12-07 after play test 3: split into the rows below; rooms and matchmaking come with Task 10's "Play again" flow |
 | 09 | **Skins + character polish:** every player skin (the plain default one too) on the shared rig, aim IK, mirrored crouch clips, toon shading, weapon grips | ✅ v0.9.0 |
-| 10 | **UI and menus ported 1:1**, with the original result screen, win counting and "Play again" flow (replaces our in-place rematch, 1.23) | planned |
+| 10 | **UI and menus ported 1:1**, with the original result screen, win counting and "Play again" flow (replaces our in-place rematch, 1.23) | in progress |
 | 11+ | **More modes:** Box Fight, Zone Wars, then zone, loot and bots for Battle Royale | planned |
 | – | **Cloudflare Tunnel play test** (Super and friends, behind Cloudflare Access, section 2) | after Task 11 |
 | ~~08~~ | Local server loopback + `rusty1v1-protocol` (online becomes a transport swap) | → re-scoped 2026-12-04: part of 07+ |
@@ -316,6 +316,16 @@ with a reset arena, and the room counts wins as the score. The original shows no
   exactly like the original. Task 10 replaces our in-place rematch with the original flow (the extra
   above stays until then).
 
+### 1.24 Super's answers after Task 09 — 2026-12-07
+**Decision (Super, 2026-12-07):**
+- **Toon look for the map and the building pieces: yes.** Port the original's `FadeToonShader` the same
+  way as the character's toon shader (`docs/port/character.md` §9 "Toon shading"), with its numbers read
+  from the materials. Done in Task 10, Step 0.
+- **Violet's own three clips: later, optional.** If `BakeOutputViolet` appears on the share, wire it
+  in; otherwise leave the hook (`docs/port/skins.md` §7). Not on the share on 2026-12-07.
+- **The 39 unused hats and masks** (`docs/port/skins.md` §1): only if the original UI actually equips
+  them somewhere; Task 10 Part A checks, otherwise they stay out.
+
 ---
 
 ## 2. Under Consideration
@@ -436,3 +446,4 @@ with a reset arena, and the room counts wins as the score. The original shows no
   (`docs/port/skins.md`); `--skin`/`&skin=`, sent in the join message (protocol 3); the original's
   `PlayerIK`, mirrored crouch clips, weapon grips and a toon material. Offline Practice hashes are
   those of v0.8.0. Only Violet's three own clips would need Unity again (optional).
+- **2026-12-07**: Super answered Task 09's questions (1.24): toon shading for the map and pieces, Violet's own clips later and optional, the unused hats and masks only if the original UI equips them. Task 10 (UI and menus 1:1) started.
