@@ -179,7 +179,8 @@ const server = join(root, 'target/release/rusty1v1-server');
 if (!existsSync(server)) throw new Error('no target/release/rusty1v1-server; cargo build --release -p rusty1v1-server');
 
 run(join(root, 'tools/serve-web.sh'), ['--bind', '127.0.0.1', '--port', String(WEB_PORT)], 'serve-web');
-run(server, ['--bind', `127.0.0.1:${GAME_PORT}`, '--mode', 'Practice'], 'rusty1v1-server');
+// One player per room: the developer URL plays Practice online alone.
+run(server, ['--bind', `127.0.0.1:${GAME_PORT}`, '--mode', 'Practice', '--max-players', '1'], 'rusty1v1-server');
 // The menus' online flow plays the default `1v1` through the lobby.
 const lobby = run(server, ['--bind', `127.0.0.1:${FLOW_PORT}`], 'rusty1v1-server (lobby)');
 const lobbyLog = [];
