@@ -1,4 +1,4 @@
-# `rusty1v1-client`: the Bevy client (Task 04, feel pass Task 05, character and match Task 08)
+# `rusty1v1-client`: the Bevy client (Task 04, feel pass Task 05, character and match Task 08, UI Task 10)
 
 The playable Practice arena (`crates/client`, binary `rusty1v1`) on Bevy 0.20.1: Linux x86_64,
 Web (wasm + WebGL2) and Windows x86_64 from one codebase (`brainstorm.md` §1.20). It runs the
@@ -17,11 +17,11 @@ are marked **(inferred)**.
 | `input.rs` | Keymap from `input_actions.ron`, per-tick input collection, mouse look, cursor grab / pointer lock |
 | `scene.rs` | Ground, lights, avatars (the character, or capsules without it), held weapons, third-person camera |
 | `character.rs`, `animator.rs` | The real character (`player/character.glb`) and the original `PlayerAnimator` run from `animator.ron` ([character.md](character.md) §9) |
-| `matchhud.rs` | The match: waiting, countdown, match number, score, time, Victory / Defeat / Draw, rematch |
+| `ui/`, `menu.rs`, `choose_mode.rs`, `settings.rs`, `locker.rs`, `matchui.rs`, `profile.rs`, `autopilot.rs` | The original's UI (Task 10, [ui.md](ui.md)): its converted layouts drawn as Bevy UI, the menus and their flow, mode select, settings (applied live), locker, the match's waiting / eliminated / result / pause screens, the local profile, the `--auto` test driver |
 | `pieces.rs` | Placed pieces (with swinging door panels), placement ghost, edit tile overlay |
 | `edit.rs` | Edit mode UI |
 | `fx.rs` | Events to muzzle flashes, tracers, damage numbers, hit markers, dummy flash, messages, sounds |
-| `hud.rs` | Health/armor, ammo, hotbar, build row, crosshair, sniper scope, FPS + tick, help (F1) |
+| `hud.rs` | The original's in-match HUD (since Task 10, [ui.md](ui.md)): hotbar, ammo, building bar, health and armor bars, crosshairs, hit marker, scopes, kill feed; help (F1) |
 | `capture.rs` | `--screenshot`, `--exit-at`, frame timing |
 | `debug.rs` | F3 debug overlay, session recorder (`--record`, F4 on the web) |
 
@@ -86,12 +86,11 @@ Bindings are read from `data/original/input_actions.ron` (the original's Rewired
 | Z / X / C / V | Wall / Floor / Ramp / Roof (2-5) | `build` |
 | G | Edit (7) | enter edit mode; again to confirm (`edit`) |
 | E | Interact (9) | `interact` (open / close the looked-at door) |
-| Escape | Pause (17) | release the mouse (click captures it again) |
+| Escape | Pause (17) | release the mouse: the pause menu (Settings, Leave Game; click to resume) |
 | Mouse wheel | **(inferred)** | next build piece while building, else next weapon |
 | F1 | (client only) | show / hide the controls help |
 | F3 | (client only) | show / hide the debug overlay |
 | F4 | (client only, web) | start / stop a session recording (stopping downloads it) |
-| Enter | (client only) | rematch on the result screen of a `1v1` (works with the mouse free too) |
 
 Not mapped: Trap (Y), abilities (Q, T), emote wheel (B), free cursor (Left Alt),
 gamepad and touch. A phone can load the web build but cannot play it.
@@ -104,6 +103,14 @@ A weapon or build key cancels.
 
 ## Command line
 
+**Without `--connect`, `--mode`, `--script`, `--screenshot` or `--exit-at` the game opens the original's menus**
+(since v0.10.0, [ui.md](ui.md)); those flags are developer overrides that start a match straight away, as
+before. `--server <host:port>` is the server the menus play online on (default: this machine on port 9800; the
+web build: the page's host, or the one set in the settings), `--menu` keeps the menus with `--screenshot` /
+`--exit-at`, `--auto <steps>` drives everything unattended ([ui.md](ui.md) §9). Key bindings, mouse sensitivity and
+the rest are set in the menus' settings and kept in the profile (`~/.config/rusty1v1LOL/profile.ron`, the browser's
+`localStorage`).
+
 `--mode <name>` (default `Practice`), `--seed <n>`, `--assets <dir>`, `--windowed <W>x<H>` (default
 1280x720, resizable), `--script <simcli scenario.ron>` (drives the player; its mode and seed apply
 unless overridden), `--screenshot <file.png> --screenshot-at <tick>` (repeatable),
@@ -111,7 +118,8 @@ unless overridden), `--screenshot <file.png> --screenshot-at <tick>` (repeatable
 with `--name <name>` (online; see [netcode.md](netcode.md)), `--skin <skin>` (the skin you wear, below),
 `--netsim latency=80ms,jitter=20ms,loss=2%` (offline only: a simulated network between the game and its
 in-process server), `--camera <x,y,z,yaw,pitch>` (holds the camera in place, for screenshots). The web
-build takes no arguments; online it reads `?connect=ws://...&name=...&skin=...` from the page URL. The scenario format and driver are shared with
+build takes no arguments; it reads `?connect=ws://...&name=...&skin=...` (developer overrides), `&server=` and
+`&auto=` from the page URL. The scenario format and driver are shared with
 `simcli` (`rusty1v1_sim::script`); online, a script's teleports are ignored (only the server
 moves players). `--record <file.jsonl>` writes a session recording (below). `--capsules` draws
 capsules instead of the character (debugging).
@@ -288,28 +296,40 @@ only read with `--netsim` (native only).
 
 ## How to play
 
-**Web** (PC or Chromebook with keyboard and mouse):
+**Since v0.10.0: open the page and use the menus**, as in the original ([ui.md](ui.md)). On tsss-server, once
+(rebuild after an update):
 
 ```sh
-cd ~/rusty1v1LOL && tools/build-web.sh && tools/serve-web.sh
+cd ~/rusty1v1LOL && tools/build-web.sh && cargo build --release -p rusty1v1-server
 ```
 
-Open `http://<tailnet-ip>:8787` and press *Click to play*.
+then keep two things running (two terminals; Ctrl-C stops them). The game server, bound to the LAN address
+(or the tailnet's `100.101.174.125`; never `0.0.0.0` or a public address):
 
-* **Offline Practice:** `http://10.0.0.140:8787/` (LAN) or `http://100.101.174.125:8787/`
-  (tailnet).
-* **1v1 online:** start the game server (defaults to the original `1v1` since v0.8.0):
+```sh
+cd ~/rusty1v1LOL && target/release/rusty1v1-server --bind 10.0.0.140:9800
+```
 
-  ```sh
-  cd ~/rusty1v1LOL && cargo build --release -p rusty1v1-server && target/release/rusty1v1-server --bind 10.0.0.140:9800
-  ```
+```sh
+cd ~/rusty1v1LOL && tools/serve-web.sh
+```
 
-  then each player opens `http://10.0.0.140:8787/?connect=ws://10.0.0.140:9800&name=Super` (the
-  other `&name=Friend`), in two windows or on two devices. The first waits for the second; 3 s
-  later the match starts (nobody can move before), a kill ends it, and on the result screen both
-  press **Enter** for a rematch. Tab shows the scoreboard. Practice online: `--mode Practice`. `dist/web/` is a plain static folder:
-copy it anywhere that serves static files with `application/wasm` for `.wasm`. **Never on a public
-server and never port-forwarded:** it ships the original game's assets.
+Then each player opens **`http://10.0.0.140:8787/`** (two windows or two devices), presses *Click to play*,
+types a name, and:
+
+* **1v1 online:** press **PLAY!** (the mode button shows `1v1`). The loader says *Matchmaking... 1/2* until a
+  second player presses Play; the match starts in its own room, a kill (or 100 s, a tie) ends it, the result
+  screen counts it (*Victory!* / *Defeat* / *Time's Up!*, kills/deaths) and offers **Continue** (back to the
+  menu) and **Play Again** (straight back into matchmaking). Wins show on the mode button (*Wins: N*).
+* **Practice:** the mode button → *Practice* → *Free Build*, then **PLAY!**.
+* Settings (gear, top right): mouse sensitivity, key bindings, sound, and the **Server** field if the game server
+  is not on the page's host. The locker (lobby) picks the skin you play in. Escape in a match: the pause menu.
+
+The page finds the game server on its own host, port 9800; another server: the settings' Server field, or
+`&server=host:port` in the URL. The developer URLs still work (`?connect=ws://10.0.0.140:9800&name=Super&skin=68`
+skips the menus). `dist/web/` is a plain static folder: copy it anywhere that serves static files with
+`application/wasm` for `.wasm`. **Never on a public server and never port-forwarded:** it ships the original
+game's assets.
 
 **Windows:** take `rusty1v1-windows-x86_64.zip` from
 `\\10.0.0.140\actuallyStorage\rusty1v1LOL-builds\`, unpack it into a folder and run `rusty1v1.exe`.
@@ -383,8 +403,8 @@ it, falling off the map and back, and the HUD at 800x600 (before and after).
    see-through gaps in walls are in the original `Wall_New` mesh; walls collide as the original's
    solid boxes.
 8. The ground collider floats 9 cm above the ground mesh, as in the original, so feet do too.
-9. Plain HUD; no menus, settings (mouse sensitivity is fixed at the default) or rebinding UI; no
-   gamepad or touch.
+9. The original's menus, HUD and result screen since v0.10.0 ([ui.md](ui.md) lists what is 1:1, disabled or
+   hidden); no gamepad or touch.
 10. Web: WebGL2 without multisampling; Escape belongs to the browser; sound starts after the first
     click.
 
