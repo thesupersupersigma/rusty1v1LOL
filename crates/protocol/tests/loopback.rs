@@ -18,12 +18,14 @@ struct Outcome {
     clients: Vec<Session>,
     kills: usize,
     built: usize,
+    /// One client's match events (`sim::game`).
+    rounds: Vec<SimEvent>,
 }
 
-/// `ticks` of the bots fighting, then `settle` ticks of nobody pressing anything.
-fn play(netsim: Option<NetSim>, period: Duration, ticks: u32, settle: u32) -> Outcome {
+/// `ticks` of the bots fighting in `mode`, then `settle` ticks of nobody pressing anything.
+fn play(mode: &str, netsim: Option<NetSim>, period: Duration, ticks: u32, settle: u32) -> Outcome {
     let data = data();
-    let mut host = Host::new(Room::new(&data, "Practice", 7, 2).unwrap());
+    let mut host = Host::new(Room::new(&data, mode, 7, 2).unwrap());
     let min_lead = if netsim.is_some() { 1 } else { 0 };
     let mut clients: Vec<(Session, Bot)> = [Role::Builder, Role::Shooter]
         .into_iter()
@@ -40,7 +42,7 @@ fn play(netsim: Option<NetSim>, period: Duration, ticks: u32, settle: u32) -> Ou
             (s, Bot::new(role))
         })
         .collect();
-    let (mut kills, mut built) = (0, 0);
+    let (mut kills, mut built, mut rounds) = (0, 0, Vec::new());
     for t in 0..ticks + settle {
         for (s, bot) in &mut clients {
             s.update();
@@ -52,6 +54,15 @@ fn play(netsim: Option<NetSim>, period: Duration, ticks: u32, settle: u32) -> Ou
                         matches!(e, SimEvent::Killed { victim, .. } if players.contains(&victim)),
                     );
                     built += usize::from(matches!(e, SimEvent::PieceBuilt { .. }));
+                    if matches!(
+                        e,
+                        SimEvent::RoundCountdown { .. }
+                            | SimEvent::RoundStarted { .. }
+                            | SimEvent::RoundEnded { .. }
+                            | SimEvent::ResultScreen { .. }
+                    ) {
+                        rounds.push(e);
+                    }
                 }
             }
             for _ in 0..s.commands_due() {
@@ -81,6 +92,7 @@ fn play(netsim: Option<NetSim>, period: Duration, ticks: u32, settle: u32) -> Ou
         clients: clients.into_iter().map(|c| c.0).collect(),
         kills,
         built,
+        rounds,
     }
 }
 
@@ -108,12 +120,18 @@ fn assert_converged(o: &Outcome, tolerance: f32) {
         };
         assert_eq!(ids(drawn), ids(server), "piece sets differ");
         assert_eq!(s.roster(), o.host.room.roster(), "scoreboards differ");
+        // The match state is part of the authoritative state compared above; the drawn world is
+        // predicted ahead, so its timers run a tick or two early.
+        assert_eq!(
+            drawn.game.as_ref().map(|g| g.round),
+            server.game.as_ref().map(|g| g.round)
+        );
     }
 }
 
 #[test]
 fn loopback_1v1_converges() {
-    let o = play(None, Duration::ZERO, 600, 60);
+    let o = play("Practice", None, Duration::ZERO, 600, 60);
     assert!(
         o.built >= 3 && o.kills >= 1,
         "built {}, kills {}",
@@ -128,7 +146,7 @@ fn loopback_1v1_converges() {
 fn netsim_1v1_converges() {
     // 20 ms ticks, so 80 ms of latency is 4 ticks: harsher than the real 20 Hz (1.6 ticks).
     let n = NetSim::parse("latency=80ms,jitter=20ms,loss=2%").unwrap();
-    let o = play(Some(n), Duration::from_millis(20), 600, 80);
+    let o = play("Practice", Some(n), Duration::from_millis(20), 600, 80);
     assert!(
         o.built >= 3 && o.kills >= 1,
         "built {}, kills {}",
@@ -138,9 +156,57 @@ fn netsim_1v1_converges() {
     assert_converged(&o, 0.05);
 }
 
+/// Mode `1v1` through the in-process server: the match flow reaches both clients, a kill ends a
+/// match, the bots ask for a rematch on the result screen and the next one starts.
+#[test]
+fn the_1v1_match_flow_reaches_both_clients() {
+    let o = play("1v1", None, Duration::ZERO, 900, 10);
+    let count = |f: fn(&SimEvent) -> bool| o.rounds.iter().filter(|e| f(e)).count();
+    assert!(
+        count(|e| matches!(e, SimEvent::RoundEnded { tie: false, .. })) >= 1,
+        "{:?}",
+        o.rounds
+    );
+    assert!(
+        o.rounds.contains(&SimEvent::RoundCountdown {
+            round: 2,
+            ticks: 60
+        }),
+        "no rematch: {:?}",
+        o.rounds
+    );
+    assert_eq!(o.host.room.world().game.as_ref().unwrap().players.len(), 2);
+    assert_converged(&o, 1e-4);
+}
+
+/// A player leaving mid-match loses it; the other client hears so.
+#[test]
+fn a_leaver_hands_the_match_to_the_other() {
+    let mut o = play("1v1", None, Duration::ZERO, 70, 0);
+    let stayer = o.clients[0].me().unwrap();
+    assert!(matches!(
+        o.host.room.world().game.as_ref().unwrap().phase,
+        rusty1v1_sim::game::Phase::InProgress { .. }
+    ));
+    drop(o.clients.pop()); // the shooter closes the game
+    let mut events = Vec::new();
+    for _ in 0..3 {
+        o.host.tick();
+        o.clients[0].update();
+        events.extend(o.clients[0].take_events());
+    }
+    assert!(
+        events.iter().any(|e| matches!(
+            e,
+            SimEvent::RoundEnded { winners, tie: false, .. } if winners == &[stayer]
+        )),
+        "{events:?}"
+    );
+}
+
 #[test]
 fn remote_players_are_drawn_between_snapshots_never_past_them() {
-    let o = play(None, Duration::ZERO, 200, 0);
+    let o = play("Practice", None, Duration::ZERO, 200, 0);
     let s = &o.clients[0];
     let other = o.clients[1].me().unwrap();
     let newest = s.newest_tick().unwrap();

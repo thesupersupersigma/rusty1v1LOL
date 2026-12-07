@@ -14,8 +14,8 @@ const USAGE: &str = "usage: rusty1v1-server [--bind <addr:port>] [--mode <name>]
 
   --bind         address to listen on (default 127.0.0.1:9800; use the tailnet IP to play
                  over Tailscale; never a public address)
-  --mode         mode from modes.ron (default Practice: Practice rules with 2 players; see
-                 docs/port/netcode.md for why not 1v1 yet)
+  --mode         mode from modes.ron (default 1v1: the original's match, rematch with
+                 Enter; Practice: respawns and no end, docs/port/netcode.md)
   --seed         sim seed (default 0)
   --max-players  players allowed in the room (default 2)
   --tick-log     one log line per tick (tick, players, bytes sent, step time)
@@ -37,7 +37,7 @@ fn main() -> ExitCode {
 fn run() -> Result<(), String> {
     let mut opts = Options {
         bind: ([127, 0, 0, 1], rusty1v1_protocol::DEFAULT_PORT).into(),
-        mode: "Practice".into(),
+        mode: "1v1".into(),
         seed: 0,
         max_players: 2,
         tick_log: false,
