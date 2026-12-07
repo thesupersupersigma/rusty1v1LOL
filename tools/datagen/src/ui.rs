@@ -57,6 +57,26 @@ const KEEP_FIRST: &[(&str, usize)] = &[
 /// OverlayCanvas: its CanvasScaler is the one every converted canvas uses.
 const SCALER: (&str, i64) = ("MainMenu", 173);
 
+/// Sprites the HUD's code puts in at run time (no enabled Image draws them in the scene): the scopes
+/// (`HudManager._scopes`: SniperScope #2133, RedDotScope #7239, their Images start disabled), the
+/// classic kit's `HotbarIcon` and `KillFeedIcon` (`EXP/Scripts/Equipment/Weapons/Data/Graphics/Default
+/// {Pickaxe,Shotgun,Assault Rifle,Sniper} graphics.asset`) and the kill feed's fall-damage and default
+/// icons (`KillFeedItem` #10795 `_fallDamageSprite`, `_defaultSprite`).
+const HUD_SPRITES: &[&str] = &[
+    "Sniper scope",
+    "Red dot scope",
+    "Pickaxe_3",
+    "Default_Shotgun_Hotbar_Icon_1",
+    "Default_Assault_Rifle_Hotbar_Icon_1",
+    "Default_Sniper_Hotbar_Icon_1",
+    "pickaxe_2",
+    "shotgun_1",
+    "rifle_1",
+    "sniper_1",
+    "fallen-to-your-death",
+    "death-notif",
+];
+
 #[derive(Deserialize)]
 struct Rect {
     anchor_min: Option<[f32; 2]>,
@@ -517,6 +537,7 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
     }
     let exp = export(re);
     let modes = modes(&exp, &mut sprites)?;
+    sprites.extend(HUD_SPRITES.iter().map(|s| s.to_string()));
     let sprites = sprites
         .iter()
         .map(|s| sprite(&exp, s))
