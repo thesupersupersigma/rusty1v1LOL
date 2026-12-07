@@ -261,7 +261,7 @@ Each script has `--help`. All output goes to `dist/` (gitignored: it contains ga
 | Script | Output |
 |---|---|
 | `tools/build-linux.sh` | `dist/linux/` (`rusty1v1`, `assets/`, `data/`) |
-| `tools/build-web.sh` | `dist/web/` (`index.html`, `rusty1v1.js`, `rusty1v1_bg.wasm`, `assets/`, `data/`); installs the `wasm-bindgen-cli` version of `Cargo.lock` into `target/tools/`; builds with the `web` profile (fat LTO, one codegen unit) and runs `wasm-opt -O` if installed (`cargo install wasm-opt --locked --root target/tools`, done on tsss-server): 42 MB, about 22 min |
+| `tools/build-web.sh` | `dist/web/` (`index.html`, `rusty1v1.js`, `rusty1v1_bg.wasm`, `assets/`, `data/`); installs the `wasm-bindgen-cli` version of `Cargo.lock` into `target/tools/`; builds with the `web` profile (fat LTO, one codegen unit) and runs `wasm-opt -O` if installed (`cargo install wasm-opt --locked --root target/tools`, done on tsss-server). v0.9.0: the wasm is 44.2 MB (42 MB in v0.8.0), `dist/web/` 88 MB with the assets (43 MB: the 27 skins 23 MB, the character 8.7 MB) and the data (3 MB); 15 min to build, 16 with `wasm-opt` |
 | `tools/build-windows.sh` | `dist/windows/`, `dist/rusty1v1-windows-x86_64.zip`, copied to `/storage/actuallyStorage/rusty1v1LOL-builds/` |
 | `tools/serve-web.sh [--port 8787]` | serves `dist/web/` on `0.0.0.0` with the right MIME types |
 
@@ -276,7 +276,9 @@ cd ~/rusty1v1LOL && tools/build-web.sh && cargo build --release -p rusty1v1-serv
 
 Serves `dist/web` on 127.0.0.1, starts a server, and in headless Chromium (software WebGL2) loads
 the page without and with `?connect=`, presses *Click to play*, waits for the game's `playing` log
-line, holds W for 2 s and fails on any panic or page error (`--only offline|online` for one).
+line, holds W for 2 s and fails on any panic, page error or shader error (`--only offline|online` for one).
+Since v0.9.0 the online page wears a skin (`&skin=quick.cyber`), so the toon material and the skin loading
+are exercised in the browser too.
 
 **Why the offline page did not load (playtest 2):** the in-memory pipe between the game and its
 in-process server read the system clock (`Instant::now`) even without a network simulator, and the

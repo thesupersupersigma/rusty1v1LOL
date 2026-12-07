@@ -246,4 +246,7 @@ menu item. To run it, once, on the machine that did the character bake:
    `VioletAvatar`); check that `bake_log.txt` ends with `BAKE OK` and put the folder on the share
    (`rusty1v1LOL-builds/BakeOutputViolet`).
 
-The script is **not tested in an editor** (like the character one before its first run, [character.md](character.md) §8).
+The script type-checks like the character one ([character.md](character.md) §8: C# 9, .NET Standard 2.1,
+the game's UnityEngine assemblies, stubs for UnityEditor) but has **never run in an editor**; it reads
+the Violet prefab's hierarchy as the export has it (`VIOLET/SM_Chr_Violet_01`,
+`VIOLET/Root/Hips/…/Head/SM_Chr_VioletFace_01`).
