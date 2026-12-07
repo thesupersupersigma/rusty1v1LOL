@@ -129,6 +129,41 @@ fn weapons() {
     );
 }
 
+/// The classic kit's `AnimationSettings` (`docs/port/character.md` §2 "The Practice weapons").
+#[test]
+fn weapon_animation() {
+    let f: WeaponsFile = load("weapons.ron");
+    let a = |id: &str| {
+        let w = &f.by_id(id).unwrap().animation;
+        let t = [
+            &w.idle_trigger,
+            &w.aiming_trigger,
+            &w.reload_trigger,
+            &w.shoot_trigger,
+        ];
+        (w.moveset_id, w.shoot_animation_type, t.map(String::as_str))
+    };
+    assert_eq!(
+        a("lol.1v1.weapons.melee.defaultpickaxe"),
+        (0, 0, ["IdlePickaxe", "", "", "PickaxeHitTrigger"])
+    );
+    let shotgun = ["IdleShotgun", "AimingShotgun", "ReloadShotgun", "Shoot"];
+    assert_eq!(a("lol.1v1.weapons.shotgun.default"), (1, 2, shotgun));
+    assert_eq!(
+        a("lol.1v1.weapons.ar.default"),
+        (1, 1, ["IdleRifle", "AimingRifle", "ReloadRifle", "Shoot"])
+    );
+    assert_eq!(a("lol.1v1.weapons.sniper.default"), (1, 1, shotgun));
+    assert_eq!(
+        a("lol.1v1.weapons.9mmpistol"),
+        (
+            1,
+            2,
+            ["IdlePistol", "AimingPistol", "ReloadPistol", "Shoot"]
+        )
+    );
+}
+
 #[test]
 fn validate_rejects_mistakes() {
     let w: WeaponsFile = load("weapons.ron");

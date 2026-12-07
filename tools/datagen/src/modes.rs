@@ -60,6 +60,9 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
     };
     let scene = read_text(&assets.join("Scenes/Maps/NormalMap.unity"))?;
     let min_respawn_time: f32 = yaml_scalar(&scene, "_minimumRespawnTime")?.parse()?;
+    let game_start_delay: f32 = yaml_scalar(&scene, "_gameStartDelay")?.parse()?;
+    let result_transition_duration: f32 =
+        yaml_scalar(&scene, "_transitionDurationInSeconds")?.parse()?;
 
     let mut modes = Vec::new();
     for r in &raw.rows {
@@ -84,6 +87,8 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
     }
     let file = ModesFile {
         min_respawn_time,
+        game_start_delay,
+        result_transition_duration,
         loadout,
         modes,
     };
