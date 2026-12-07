@@ -663,7 +663,32 @@ fn weapon_animation(r: &Row, rip: &Path) -> Res<WeaponAnimation> {
             _ => Err(format!("{}: {key} must occur exactly once", path.display()).into()),
         }
     };
+    let flag = |key: &str| -> Res<bool> {
+        match trigger(key)?.as_str() {
+            "0" => Ok(false),
+            "1" => Ok(true),
+            v => Err(format!("{}: {key} is {v:?}, not 0 or 1", path.display()).into()),
+        }
+    };
+    // `{x: 0, y: 90, z: 0}`
+    let vec3 = |key: &str| -> Res<[f32; 3]> {
+        let v = trigger(key)?;
+        let parts: Vec<f32> = v
+            .trim_matches(['{', '}'])
+            .split(',')
+            .filter_map(|p| p.split_once(':')?.1.trim().parse().ok())
+            .collect();
+        <[f32; 3]>::try_from(parts)
+            .map_err(|_| format!("{}: {key} is {v:?}, not a vector", path.display()).into())
+    };
     let a = WeaponAnimation {
+        align_right_hand_to_aim: flag("AlignRightHandToAim")?,
+        align_right_upper_arm_to_aim: flag("AlignRightUpperArmToAim")?,
+        use_ik_on_aiming: flag("UseIKOnAiming")?,
+        disable_ik_on_shot: flag("DisableIKOnShot")?,
+        idle_rotation: vec3("IdleRotation")?,
+        aiming_rotation: vec3("AimingRotation")?,
+        reload_rotation: vec3("ReloadRotation")?,
         moveset_id: r.i32("Anim/PlayerMovesetID")?,
         shoot_animation_type: r.i32("Anim/ShootAnimationType")?,
         shoot_trigger: r.str("Anim/ShootAnimationTrigger")?.trim().to_owned(),

@@ -135,3 +135,41 @@ fn animator() {
                 && t.conditions[0].parameter == "PickaxeHitTrigger")
     );
 }
+
+/// `PlayerIK` on `PolyPlayer.prefab` and the weapon grips of the five weapon models
+/// (docs/port/character.md "Aim IK" and "Weapon grips").
+#[test]
+fn ik_and_grips() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../data/original/animator.ron"
+    );
+    let a: AnimatorFile =
+        io::from_ron(&std::fs::read_to_string(path).unwrap(), Path::new(path)).unwrap();
+    // The prefab overrides the script's 60 degrees with 90 and its lerp speed 10 with 12.
+    let ik = &a.ik;
+    assert_eq!(
+        (
+            ik.aim_position_lerp_speed,
+            ik.max_aim_angle,
+            ik.smooth_arm_ik_rotation,
+            ik.smooth_arm_align_weight,
+            ik.rotate_weapon_by_animation_speed
+        ),
+        (12.0, 90.0, 30.0, 4.0, 10.0)
+    );
+    let prefabs: Vec<_> = a.grips.iter().map(|g| g.prefab.as_str()).collect();
+    assert_eq!(
+        prefabs,
+        ["ARPoly", "ShotgunPoly", "Sniper", "9mmPistol", "Pickaxe_0"]
+    );
+    let grip = |p: &str| a.grips.iter().find(|g| g.prefab == p).unwrap();
+    // A gun sits at the hand's origin; the pickaxe by its LHand (Unity (-0.021, -0.364, 0.101), Z mirrored).
+    assert_eq!(grip("ARPoly").in_hand.position, [0.0; 3]);
+    assert_eq!(grip("Pickaxe_0").in_hand.position, [-0.021, -0.364, -0.101]);
+    // The rifle's barrel: AimReference at (0.1007, 0.0735, -0.3454) in Unity.
+    assert_eq!(
+        grip("ARPoly").aim_reference.position,
+        [0.1007, 0.0735, 0.3454]
+    );
+}
