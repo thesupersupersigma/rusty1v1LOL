@@ -155266,7 +155266,42 @@
     border: (0.0, 0.0, 0.0, 0.0),
     pixels_per_unit: 100.0,
   ), (
+    name: "1v1",
+    size: (1024.0, 512.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 51.2,
+  ), (
+    name: "1v1 Arena",
+    size: (1024.0, 512.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 50.0,
+  ), (
+    name: "1v1 v2",
+    size: (2048.0, 1024.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 100.0,
+  ), (
+    name: "1v1-clash-mode-thumbnail",
+    size: (2048.0, 1024.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 100.0,
+  ), (
+    name: "2v2",
+    size: (1024.0, 512.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 51.2,
+  ), (
     name: "2v2 comp",
+    size: (1024.0, 512.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 51.2,
+  ), (
+    name: "3v3",
+    size: (1024.0, 512.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 51.2,
+  ), (
+    name: "4v4",
     size: (1024.0, 512.0),
     border: (0.0, 0.0, 0.0, 0.0),
     pixels_per_unit: 51.2,
@@ -155276,10 +155311,35 @@
     border: (0.0, 0.0, 0.0, 0.0),
     pixels_per_unit: 100.0,
   ), (
+    name: "BR duos_2",
+    size: (1024.0, 512.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 51.2,
+  ), (
+    name: "BR-thumb mode grapchics _2048X1024",
+    size: (2048.0, 1024.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 100.0,
+  ), (
     name: "Badge_RV_Icon",
     size: (128.0, 85.84776),
     border: (0.0, 0.0, 0.0, 0.0),
     pixels_per_unit: 100.0,
+  ), (
+    name: "Box",
+    size: (2048.0, 1024.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 100.0,
+  ), (
+    name: "Box 2v2",
+    size: (1024.0, 512.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 51.2,
+  ), (
+    name: "Christmas 2021",
+    size: (1024.0, 512.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 51.2,
   ), (
     name: "CircleSolid01",
     size: (255.84775, 255.84775),
@@ -155296,8 +155356,18 @@
     border: (0.0, 0.0, 0.0, 0.0),
     pixels_per_unit: 100.0,
   ), (
+    name: "City-map-3",
+    size: (1024.0, 512.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 51.2,
+  ), (
     name: "Color",
     size: (472.0, 44.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 100.0,
+  ), (
+    name: "CubeMask_04",
+    size: (256.0, 256.0),
     border: (0.0, 0.0, 0.0, 0.0),
     pixels_per_unit: 100.0,
   ), (
@@ -155316,6 +155386,36 @@
     border: (0.0, 0.0, 0.0, 0.0),
     pixels_per_unit: 99.61089,
   ), (
+    name: "FARM-1_1v1",
+    size: (1024.0, 512.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 51.2,
+  ), (
+    name: "FARM-1_2v2",
+    size: (1024.0, 512.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 51.2,
+  ), (
+    name: "FFA_Normal",
+    size: (1024.0, 512.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 51.2,
+  ), (
+    name: "Gulag1-1v1",
+    size: (1024.0, 512.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 51.2,
+  ), (
+    name: "Gulag1-2v2",
+    size: (1024.0, 512.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 51.2,
+  ), (
+    name: "Halloween 2021",
+    size: (1024.0, 512.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 51.2,
+  ), (
     name: "Infinity",
     size: (87.0, 47.0),
     border: (0.0, 0.0, 0.0, 0.0),
@@ -155323,6 +155423,11 @@
   ), (
     name: "Joystickcircle",
     size: (183.0, 183.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 100.0,
+  ), (
+    name: "LOLBall",
+    size: (2048.0, 1024.0),
     border: (0.0, 0.0, 0.0, 0.0),
     pixels_per_unit: 100.0,
   ), (
@@ -155376,6 +155481,11 @@
     border: (0.0, 0.0, 0.0, 0.0),
     pixels_per_unit: 100.0,
   ), (
+    name: "Practice vs Ai 2 Cropped",
+    size: (1060.0, 1528.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 100.0,
+  ), (
     name: "PreviousBuildingIcon",
     size: (114.0, 144.0),
     border: (0.0, 0.0, 0.0, 0.0),
@@ -155411,8 +155521,18 @@
     border: (0.0, 0.0, 0.0, 0.0),
     pixels_per_unit: 26.732674,
   ), (
+    name: "Showdown solo",
+    size: (2048.0, 1024.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 100.0,
+  ), (
     name: "Speed up@2x",
     size: (878.9239, 256.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 100.0,
+  ), (
+    name: "Team-dog-tags",
+    size: (2048.0, 1024.0),
     border: (0.0, 0.0, 0.0, 0.0),
     pixels_per_unit: 100.0,
   ), (
@@ -155425,6 +155545,16 @@
     size: (344.0, 268.0),
     border: (120.0, 0.0, 120.0, 0.0),
     pixels_per_unit: 100.0,
+  ), (
+    name: "WinterFFA_Thumbnail",
+    size: (1024.0, 512.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 51.2,
+  ), (
+    name: "Zone wars icon",
+    size: (1024.0, 512.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 51.2,
   ), (
     name: "ability-glow-square",
     size: (238.84775, 238.84775),
@@ -155986,8 +156116,18 @@
     border: (0.0, 0.0, 0.0, 0.0),
     pixels_per_unit: 100.0,
   ), (
+    name: "icon Zombie_03",
+    size: (1024.0, 512.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 51.2,
+  ), (
     name: "icon copy paste",
     size: (245.92387, 251.89714),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 100.0,
+  ), (
+    name: "icon freeBuild v2",
+    size: (1024.0, 512.0),
     border: (0.0, 0.0, 0.0, 0.0),
     pixels_per_unit: 100.0,
   ), (
@@ -156160,6 +156300,26 @@
     size: (1024.0, 512.0),
     border: (0.0, 0.0, 0.0, 0.0),
     pixels_per_unit: 100.0,
+  ), (
+    name: "modeIcon_aimTrainer_rectangle",
+    size: (1024.0, 512.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 51.2,
+  ), (
+    name: "modeIcon_box2v2_rectangle",
+    size: (1024.0, 512.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 51.2,
+  ), (
+    name: "modeIcon_boxComp_rectangle",
+    size: (1024.0, 512.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 51.2,
+  ), (
+    name: "modeIcon_piperun2",
+    size: (1024.0, 512.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 51.2,
   ), (
     name: "mouse-release-icon",
     size: (48.0, 88.0),
@@ -156461,6 +156621,11 @@
     border: (0.0, 0.0, 0.0, 0.0),
     pixels_per_unit: 100.0,
   ), (
+    name: "showdown-thumb",
+    size: (2048.0, 1024.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 100.0,
+  ), (
     name: "simple-gradient",
     size: (128.0, 128.0),
     border: (0.0, 0.0, 0.0, 0.0),
@@ -156666,6 +156831,11 @@
     border: (0.0, 0.0, 0.0, 0.0),
     pixels_per_unit: 100.0,
   ), (
+    name: "vikings_mode_thumbnail2",
+    size: (1024.0, 512.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 51.2,
+  ), (
     name: "wall-icon",
     size: (72.0, 103.0),
     border: (0.0, 0.0, 0.0, 0.0),
@@ -156726,9 +156896,405 @@
     border: (0.0, 0.0, 0.0, 0.0),
     pixels_per_unit: 100.0,
   ), (
+    name: "zero-build-thumb",
+    size: (2048.0, 1024.0),
+    border: (0.0, 0.0, 0.0, 0.0),
+    pixels_per_unit: 100.0,
+  ), (
     name: "zone-effect-death",
     size: (120.0, 120.0),
     border: (0.0, 0.0, 0.0, 0.0),
     pixels_per_unit: 100.0,
+  )],
+  modes: [(
+    mode: "1v1",
+    sprite: Some("1v1"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "2v2",
+    sprite: Some("2v2"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "3v3",
+    sprite: Some("3v3"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "4v4",
+    sprite: Some("4v4"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "1v1_Competitive",
+    sprite: Some("1v1 v2"),
+    layout: 1,
+    offline: false,
+  ), (
+    mode: "BoxFight_1v1",
+    sprite: Some("modeIcon_box2v2_rectangle"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "BoxFight_1v1_Competitive",
+    sprite: Some("modeIcon_boxComp_rectangle"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "Teams_2v2_Competitive",
+    sprite: Some("2v2 comp"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "BoxFight_Teams_2v2",
+    sprite: Some("Box 2v2"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "BoxFight_Big",
+    sprite: Some("Box 2v2"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "BoxFight_Big_Custom",
+    sprite: Some("Box 2v2"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "BattleRoyale_Teams_2v2",
+    sprite: Some("BR duos_2"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "BattleRoyale",
+    sprite: Some("BR duos_2"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "BattleRoyale_Custom",
+    sprite: Some("BR duos_2"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "1v1_Clash",
+    sprite: Some("1v1-clash-mode-thumbnail"),
+    layout: 1,
+    offline: false,
+  ), (
+    mode: "2v2_Clash",
+    sprite: Some("1v1-clash-mode-thumbnail"),
+    layout: 1,
+    offline: false,
+  ), (
+    mode: "3v3_Clash",
+    sprite: Some("1v1-clash-mode-thumbnail"),
+    layout: 1,
+    offline: false,
+  ), (
+    mode: "4v4_Clash",
+    sprite: Some("1v1-clash-mode-thumbnail"),
+    layout: 1,
+    offline: false,
+  ), (
+    mode: "1v1_Clash_Box",
+    sprite: Some("Box"),
+    layout: 1,
+    offline: false,
+  ), (
+    mode: "2v2_Clash_Box",
+    sprite: Some("Box"),
+    layout: 1,
+    offline: false,
+  ), (
+    mode: "3v3_Clash_Box",
+    sprite: Some("Box"),
+    layout: 1,
+    offline: false,
+  ), (
+    mode: "4v4_Clash_Box",
+    sprite: Some("Box"),
+    layout: 1,
+    offline: false,
+  ), (
+    mode: "1v1_Clash_Custom",
+    sprite: Some("1v1-clash-mode-thumbnail"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "Clash_Custom",
+    sprite: Some("1v1-clash-mode-thumbnail"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "Showdown",
+    sprite: Some("Showdown solo"),
+    layout: 2,
+    offline: false,
+  ), (
+    mode: "ShowdownZeroBuilds",
+    sprite: None,
+    layout: 2,
+    offline: false,
+  ), (
+    mode: "ShowdownZeroBuilds_Duos",
+    sprite: Some("showdown-thumb"),
+    layout: 2,
+    offline: false,
+  ), (
+    mode: "Showdown_FTUE",
+    sprite: Some("showdown-thumb"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "Showdown_Custom",
+    sprite: Some("showdown-thumb"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "GrandBattleRoyale",
+    sprite: Some("BR-thumb mode grapchics _2048X1024"),
+    layout: 2,
+    offline: false,
+  ), (
+    mode: "GrandBattleRoyaleZeroBuilds",
+    sprite: Some("zero-build-thumb"),
+    layout: 2,
+    offline: false,
+  ), (
+    mode: "BattleRoyaleFirstMatch",
+    sprite: Some("BR-thumb mode grapchics _2048X1024"),
+    layout: 2,
+    offline: false,
+  ), (
+    mode: "GrandBattleRoyale_Custom",
+    sprite: Some("BR-thumb mode grapchics _2048X1024"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "GrandBattleRoyale_Duos",
+    sprite: Some("BR-thumb mode grapchics _2048X1024"),
+    layout: 2,
+    offline: false,
+  ), (
+    mode: "MiniBattleRoyale",
+    sprite: Some("BR-thumb mode grapchics _2048X1024"),
+    layout: 2,
+    offline: false,
+  ), (
+    mode: "MiniBattleRoyale_Custom",
+    sprite: Some("BR-thumb mode grapchics _2048X1024"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "MiniBattleRoyale_Duos",
+    sprite: Some("BR-thumb mode grapchics _2048X1024"),
+    layout: 2,
+    offline: false,
+  ), (
+    mode: "FFA_Winter",
+    sprite: Some("WinterFFA_Thumbnail"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "FFA_Normal",
+    sprite: Some("FFA_Normal"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "BattleRoyale_ZoneWars",
+    sprite: Some("Zone wars icon"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "Snow_Zone",
+    sprite: Some("Christmas 2021"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "Teams_City_ZoneWars",
+    sprite: Some("City-map-3"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "City_ZoneWars_Custom",
+    sprite: Some("City-map-3"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "1v1_Custom",
+    sprite: Some("1v1 Arena"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "Deathmatch_Custom",
+    sprite: Some("BR duos_2"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "MiniBoxFight_Custom",
+    sprite: Some("modeIcon_box2v2_rectangle"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "BoxFight_Custom",
+    sprite: Some("modeIcon_box2v2_rectangle"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "Zone_Custom",
+    sprite: Some("Zone wars icon"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "Vikings_Teams_3v3",
+    sprite: Some("vikings_mode_thumbnail2"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "Vikings_Custom",
+    sprite: Some("vikings_mode_thumbnail2"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "PipeRun_Custom",
+    sprite: Some("modeIcon_piperun2"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "PipeRun_Race",
+    sprite: Some("modeIcon_piperun2"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "Gulag",
+    sprite: Some("Gulag1-1v1"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "Gulag_Custom",
+    sprite: Some("Gulag1-1v1"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "Gulag_2v2",
+    sprite: Some("Gulag1-2v2"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "Farm",
+    sprite: Some("FARM-1_1v1"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "Farm_Custom",
+    sprite: Some("FARM-1_1v1"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "Farm_2v2",
+    sprite: Some("FARM-1_2v2"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "Arena",
+    sprite: Some("1v1 Arena"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "Pumpkin_Ball",
+    sprite: Some("Halloween 2021"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "LOLBall",
+    sprite: Some("LOLBall"),
+    layout: 2,
+    offline: false,
+  ), (
+    mode: "LOLBall_Custom",
+    sprite: Some("LOLBall"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "TeamDogTags",
+    sprite: Some("Team-dog-tags"),
+    layout: 1,
+    offline: false,
+  ), (
+    mode: "TeamDogTags_Custom",
+    sprite: Some("Team-dog-tags"),
+    layout: 1,
+    offline: false,
+  ), (
+    mode: "Zombies_Co-op",
+    sprite: Some("icon Zombie_03"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "Zombies_Custom",
+    sprite: Some("icon Zombie_03"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "WeaponTest",
+    sprite: Some("modeIcon_aimTrainer_rectangle"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "PipeRun",
+    sprite: Some("modeIcon_piperun2"),
+    layout: 0,
+    offline: false,
+  ), (
+    mode: "BotsPracticeMatchFTUE",
+    sprite: Some("Practice vs Ai 2 Cropped"),
+    layout: 1,
+    offline: false,
+  ), (
+    mode: "MiniBattleRoyaleBots",
+    sprite: Some("CubeMask_04"),
+    layout: 1,
+    offline: false,
+  ), (
+    mode: "MiniBattleRoyaleBotsTeams",
+    sprite: Some("friends-icon"),
+    layout: 1,
+    offline: false,
+  ), (
+    mode: "Showdown_Duos",
+    sprite: Some("showdown-thumb"),
+    layout: 2,
+    offline: false,
+  ), (
+    mode: "Showdown_Trios",
+    sprite: Some("showdown-thumb"),
+    layout: 2,
+    offline: false,
+  ), (
+    mode: "Showdown_Squads",
+    sprite: Some("showdown-thumb"),
+    layout: 2,
+    offline: false,
+  ), (
+    mode: "Practice",
+    sprite: Some("icon freeBuild v2"),
+    layout: 1,
+    offline: true,
+  ), (
+    mode: "Zombies",
+    sprite: Some("icon Zombie_03"),
+    layout: 0,
+    offline: true,
+  ), (
+    mode: "AimTrainer",
+    sprite: Some("modeIcon_aimTrainer_rectangle"),
+    layout: 0,
+    offline: true,
+  ), (
+    mode: "Showdown_Offline",
+    sprite: Some("Practice vs Ai 2 Cropped"),
+    layout: 1,
+    offline: true,
   )],
 )

@@ -10,7 +10,8 @@ bundles (the string tables). Writes, all under ignored/assets/ui/ (never git):
   sprites/<name>.png   each sprite cut out of its texture (Unity's texture rect, y from the bottom)
   fonts/<TMP font asset>.<ttf|otf>   the source font of each TMP font asset the layouts name
   texts_en.ron         (tables: {<table GUID>: {<key id>: text}}, table_names: {<GUID>: name},
-                        nodes: {"<scene>#<GameObject>": the TMP text as authored})
+                        nodes: {"<scene>#<GameObject>": the TMP text as authored},
+                        modes: {<mode>: its name on the mode cards, ModesMenuSettings})
   manifest.ron         every file above with where it came from
 Other languages in the build: Spanish (es) and Hebrew (he), not extracted.
 """
@@ -84,13 +85,15 @@ def fonts(names, paths, manifest):
 
 
 def tables(manifest):
-    shared, strings = {}, {}
+    shared, strings, keys = {}, {}, {}
     for f in glob.glob(os.path.join(BUNDLES, "localization-assets-shared*.bundle")):
         for o in UnityPy.load(f).objects:
             if o.type.name == "MonoBehaviour":
                 t = o.read_typetree()
                 if "m_TableCollectionNameGuidString" in t:
-                    shared[t["m_TableCollectionNameGuidString"]] = t["m_TableCollectionName"]
+                    g = t["m_TableCollectionNameGuidString"]
+                    shared[g] = t["m_TableCollectionName"]
+                    keys[g] = {e["m_Key"]: int(e["m_Id"]) for e in t.get("m_Entries", [])}
                     manifest.append(("texts_en.ron", os.path.relpath(f, ROOT) + " " + t["m_Name"], "Text"))
     by_name = {v: k for k, v in shared.items()}
     for f in glob.glob(os.path.join(BUNDLES, "localization-string-tables-english*.bundle")):
@@ -106,7 +109,27 @@ def tables(manifest):
                 print(f"table {t['m_Name']}: no shared data", file=sys.stderr)
                 continue
             strings[guid] = {int(e["m_Id"]): e["m_Localized"] for e in t["m_TableData"]}
-    return shared, strings
+    return shared, strings, keys
+
+
+def mode_names(shared, strings, keys):
+    """ModesMenuSettings: each mode's display name (its table entry, by GUID and id or by table name and
+    key name; else its default string)."""
+    text = open(os.path.join(EXP, "Resources", "ModesMenuSettings.asset"), encoding="utf-8").read()
+    by_name = {v: k for k, v in shared.items()}
+    out = {}
+    for block in text.split("  - ModeName: ")[1:]:
+        mode = block.split("\n", 1)[0].strip()
+        m = re.search(r"m_TableCollectionName: (\S+)", block)
+        table = m.group(1) if m else ""
+        guid = table[5:] if table.startswith("GUID:") else by_name.get(table)
+        kid = int((re.search(r"m_KeyId: (\d+)", block) or [None, "0"])[1])
+        kname = (re.search(r"m_Key: (\S*)", block) or [None, ""])[1]
+        if not kid and kname and guid in keys:
+            kid = keys[guid].get(kname, 0)
+        default = re.search(r"_defaultString: (.*)", block).group(1).strip().strip("'")
+        out[mode] = strings.get(guid, {}).get(kid) or default
+    return out
 
 
 def node_texts():
@@ -131,8 +154,9 @@ def main():
     paths, manifest = guid_paths(), []
     ok = sum(sprite_png(n, paths, manifest) for n in sprite_names)
     fonts(font_names, paths, manifest)
-    shared, strings = tables(manifest)
+    shared, strings, keys = tables(manifest)
     nodes = node_texts()
+    modes = mode_names(shared, strings, keys)
     with open(os.path.join(OUT, "texts_en.ron"), "w", encoding="utf-8") as fh:
         fh.write("(\n  tables: {\n")
         for g in sorted(strings):
@@ -146,6 +170,9 @@ def main():
         fh.write("  },\n  nodes: {\n")
         for k in sorted(nodes):
             fh.write(f"    {ron_str(k)}: {ron_str(nodes[k])},\n")
+        fh.write("  },\n  modes: {\n")
+        for k in sorted(modes):
+            fh.write(f"    {ron_str(k)}: {ron_str(modes[k])},\n")
         fh.write("  },\n)\n")
     manifest.append(("texts_en.ron", "ignored/re/ui/{MainMenu,NormalMap}.nodes.jsonl (static TMP texts)", "Text"))
     seen = set()
