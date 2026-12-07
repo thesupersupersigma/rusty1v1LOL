@@ -18,6 +18,7 @@ pub mod io;
 pub mod map;
 pub mod modes;
 pub mod player;
+pub mod skins;
 
 use error::ensure;
 pub use error::DataError;
@@ -36,8 +37,10 @@ pub mod files {
     pub const PRACTICE_MAP: &str = "maps/practice.ron";
     /// Client-only (character animation), so not part of [`DataPack`](crate::DataPack).
     pub const ANIMATOR: &str = "animator.ron";
+    /// The player skins (ids and numbers; the art is not data).
+    pub const SKINS: &str = "skins.ron";
     /// Every file [`DataPack`](crate::DataPack) loads.
-    pub const ALL: [&str; 9] = [
+    pub const ALL: [&str; 10] = [
         MODES,
         WEAPONS,
         ARMOR,
@@ -47,6 +50,7 @@ pub mod files {
         INPUT_ACTIONS,
         PRACTICE_MAP,
         ANIMATOR,
+        SKINS,
     ];
 }
 
@@ -63,6 +67,8 @@ pub struct DataPack {
     pub practice_map: map::MapLayout,
     /// The player's Animator (drawing only; the sim never reads it).
     pub animator: animator::AnimatorFile,
+    /// The player skins: drawing only, but the server checks the id a player asks for.
+    pub skins: skins::SkinsFile,
 }
 
 impl DataPack {
@@ -96,6 +102,7 @@ impl DataPack {
             input_actions: parse(r, files::INPUT_ACTIONS)?,
             practice_map: parse(r, files::PRACTICE_MAP)?,
             animator: parse(r, files::ANIMATOR)?,
+            skins: parse(r, files::SKINS)?,
         })
     }
 
@@ -110,6 +117,7 @@ impl DataPack {
         self.input_actions.validate()?;
         self.practice_map.validate()?;
         self.animator.validate()?;
+        self.skins.validate()?;
         self.validate_cross()
     }
 
