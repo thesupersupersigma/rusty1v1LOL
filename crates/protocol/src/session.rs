@@ -26,6 +26,8 @@ use crate::{decode, encode, ClientMsg, RosterEntry, ServerMsg, MAX_INPUTS, PROTO
 pub const INTERP_DELAY: u64 = 2;
 /// Ticks between two clock corrections (longer than a round trip, so one is seen before the next).
 const STEER_COOLDOWN: u32 = 10;
+/// Lead reports the smooth clock looks at: the last second.
+const LEAD_WINDOW: usize = 20;
 /// Commands kept for replay at most (6.4 s): beyond that the server is not listening anyway.
 const MAX_PENDING: usize = 128;
 
@@ -71,6 +73,10 @@ pub struct Session {
     counters: Counters,
     /// (tick, lead) of snapshots taken since the last [`Session::take_arrivals`].
     arrivals: Vec<(u64, i32)>,
+    /// The caller runs its clock at [`Session::time_scale`]; only big errors need jumps.
+    smooth_clock: bool,
+    /// The last [`LEAD_WINDOW`] leads reported.
+    leads: VecDeque<i32>,
 }
 
 impl Session {
@@ -108,6 +114,32 @@ impl Session {
             cooldown: 0,
             remote_previous: Vec::new(),
             arrivals: Vec::new(),
+            smooth_clock: false,
+            leads: VecDeque::new(),
+        }
+    }
+
+    /// The caller steps at [`Session::time_scale`] times its rate from now on, so the clock is
+    /// steered smoothly and commands are only sent in bursts or skipped when far off. Only for a
+    /// clock that is not the server's (a remote server, not an in-process one).
+    pub fn steer_smoothly(&mut self) {
+        self.smooth_clock = true;
+    }
+
+    /// How fast the caller should run its clock now (with [`Session::steer_smoothly`]): a little
+    /// faster while commands arrived late or just in time in the last second, a little slower
+    /// while all were a tick or more earlier than needed, else 1.
+    pub fn time_scale(&self) -> f64 {
+        if !self.smooth_clock || self.leads.len() < LEAD_WINDOW {
+            return 1.0;
+        }
+        let low = self.leads.iter().copied().min().unwrap_or(self.min_lead);
+        if low < self.min_lead {
+            1.0 + 0.03 * f64::from((self.min_lead - low).min(3))
+        } else if low > self.min_lead {
+            0.98
+        } else {
+            1.0
         }
     }
 
@@ -179,13 +211,15 @@ impl Session {
         if self.cooldown > 0 {
             return 1;
         }
-        if self.lead < self.min_lead {
+        // A smoothly steered clock only jumps when commands are late, not just short of slack.
+        let slack = i32::from(self.smooth_clock);
+        if self.lead < self.min_lead - slack {
             let behind = (self.min_lead - self.lead).clamp(0, 5) as usize;
             self.cooldown = STEER_COOLDOWN;
             self.lead = self.min_lead; // until the server reports the effect
             return 1 + behind;
         }
-        if self.lead > self.min_lead + 3 {
+        if self.lead > self.min_lead + 3 + slack {
             self.cooldown = STEER_COOLDOWN;
             self.lead = self.min_lead;
             return 0;
@@ -294,6 +328,10 @@ impl Session {
                     self.roster = r;
                 }
                 self.lead = s.lead;
+                self.leads.push_back(s.lead);
+                if self.leads.len() > LEAD_WINDOW {
+                    self.leads.pop_front();
+                }
                 (self.counters.lead, self.counters.snapshots) =
                     (s.lead, self.counters.snapshots + 1);
                 self.arrivals.push((state.tick, s.lead));

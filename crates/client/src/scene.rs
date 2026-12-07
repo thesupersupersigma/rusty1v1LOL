@@ -247,15 +247,10 @@ fn spawn_view(
 fn begin_frame(
     sim: Res<Sim>,
     lockstep: Res<Lockstep>,
-    fixed: Res<Time<Fixed>>,
     mut alpha: ResMut<Alpha>,
     mut look: ResMut<Look>,
 ) {
-    alpha.0 = if lockstep.0 {
-        1.0
-    } else {
-        fixed.overstep_fraction()
-    };
+    alpha.0 = if lockstep.0 { 1.0 } else { sim.alpha() };
     // A script owns the look; show the camera what it shows the sim.
     if sim.scripted() {
         if let Some(a) = sim.world().avatar(sim.me) {

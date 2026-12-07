@@ -412,7 +412,7 @@ impl Plugin for InputPlugin {
             .init_resource::<Controls>()
             .init_resource::<Look>()
             .init_resource::<Grab>()
-            // Before the fixed loop, so this frame's input reaches this frame's ticks.
+            // Before `Sim::advance`, so this frame's input reaches this frame's ticks.
             .add_systems(
                 PreUpdate,
                 (grab_cursor, collect)

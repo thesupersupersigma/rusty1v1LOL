@@ -243,6 +243,7 @@ pub fn spawn_bot(url: String, data: DataPack, role: Role, name: String) -> BotHa
         let t = ws::connect(&url)?;
         let dt = Duration::from_secs_f32(data.player.time.fixed_delta_time);
         let mut s = Session::connect(Box::new(t), data, &name, 1);
+        s.steer_smoothly();
         let mut bot = Bot::new(role);
         let mut next = Instant::now();
         while p.load(Ordering::Relaxed) < 2 {
@@ -262,7 +263,7 @@ pub fn spawn_bot(url: String, data: DataPack, role: Role, name: String) -> BotHa
                 };
                 s.send(input);
             }
-            next += dt;
+            next += dt.div_f64(s.time_scale());
             thread::sleep(next.saturating_duration_since(Instant::now()));
         }
         Ok(s)

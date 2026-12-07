@@ -5,7 +5,6 @@ use super::*;
 use rusty1v1_protocol::room::{Host, Room};
 use rusty1v1_protocol::session::Session;
 use rusty1v1_protocol::transport::{pair_with_clock, NetSim, VirtualClock};
-use std::collections::BTreeMap;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
@@ -134,13 +133,11 @@ pub fn run(frames: Frames, net: Net) -> Report {
     let mut remote_yaw = 0.0f32;
     // Two machines: the server's ticks are out of phase with the client's frames and its clock
     // runs 0.05 % slow.
-    let (mut t, mut acc, mut server_next) = (0.0f64, 0.0f64, 0.023f64);
+    let (mut t, mut server_next) = (0.0f64, 0.023f64);
     let dt_tick = f64::from(sim.world().cfg.dt);
-    let cap = if host.is_some() { 1.0 } else { 0.25 };
     let mut drawn = Vec::new();
-    let mut predicted: BTreeMap<u64, Vec3> = BTreeMap::new();
-    let mut seen = sim.session.authoritative().map_or(0, |s| s.tick);
     let mut report = Report::default();
+    sim.probe.recording = true;
     let mut i = 0;
     while t < END {
         let dt = frames.dt(i);
@@ -166,25 +163,26 @@ pub fn run(frames: Frames, net: Net) -> Report {
         if turning {
             look += TURN_RATE * dt as f32;
         }
-        acc = (acc + dt).min(cap);
-        while acc >= dt_tick {
-            acc -= dt_tick;
-            sim.step(walk(look));
-            let w = sim.world();
-            predicted.insert(w.tick, w.avatars[me as usize].pos);
-            if let Some(auth) = sim.session.authoritative().filter(|a| a.tick > seen) {
-                seen = auth.tick;
-                if let Some(p) = predicted.get(&auth.tick) {
-                    let err = p.distance(auth.avatars[me as usize].pos);
-                    if t >= MEASURE_FROM {
-                        report.snapshots += 1;
-                        report.corrections += usize::from(err > 1e-4);
-                        report.max_error = report.max_error.max(err);
-                    }
-                }
+        sim.set_now(t);
+        // Bevy's virtual clock caps a frame at 250 ms offline, 1 s online (`main.rs`).
+        sim.advance(Duration::from_secs_f64(dt), None, || walk(look));
+        for r in std::mem::take(&mut sim.probe.records) {
+            if let (
+                Record::Snapshot {
+                    server,
+                    predicted: Some(p),
+                    ..
+                },
+                true,
+            ) = (r, t >= MEASURE_FROM)
+            {
+                let err = p.distance(server);
+                report.snapshots += 1;
+                report.corrections += usize::from(err > 0.0);
+                report.max_error = report.max_error.max(err);
             }
         }
-        let alpha = (acc / dt_tick) as f32;
+        let alpha = sim.alpha();
         let local = sim.feet(me, alpha);
         let pivot = local + Vec3::Y * 1.5;
         let cam = sim.camera(pivot, look, 0.0, alpha);
