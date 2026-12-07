@@ -33,6 +33,20 @@ impl Bot {
     }
 
     pub fn input(&mut self, world: &World, me: EntityId) -> PlayerInput {
+        // The match flow (`sim::game`): ask for the next match on the result screen; before a
+        // match starts nobody can act, so the settling time starts over.
+        if let Some(g) = &world.game {
+            if g.phase == rusty1v1_sim::game::Phase::Ended {
+                return PlayerInput {
+                    rematch: true,
+                    ..PlayerInput::default()
+                };
+            }
+            if !g.can_act() {
+                self.tick = 0;
+                return PlayerInput::default();
+            }
+        }
         self.tick += 1;
         let t = self.tick;
         let Some(a) = world.avatar(me).filter(|a| a.alive) else {
@@ -66,7 +80,7 @@ impl Bot {
             }
             Role::Shooter => {
                 (input.yaw, input.pitch) = (yaw, pitch);
-                input.slot = (t == SETTLE).then_some(AR_SLOT);
+                input.slot = (a.slot != AR_SLOT).then_some(AR_SLOT);
                 let far = a.pos.distance(target) > 6.0;
                 input.move_y = if far { 1.0 } else { 0.0 };
                 input.fire = t > SETTLE + 2 && a.pos.distance(target) < 15.0;

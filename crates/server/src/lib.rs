@@ -164,6 +164,38 @@ pub fn serve(
                     creator = *creator
                 );
             }
+            match e {
+                SimEvent::RoundCountdown { round, .. } => {
+                    log!(start, "info", "match_starting", tick = tick, round = *round)
+                }
+                SimEvent::RoundStarted { round } => {
+                    log!(start, "info", "match_started", tick = tick, round = *round)
+                }
+                SimEvent::RoundEnded {
+                    round,
+                    winners,
+                    tie,
+                    timed_out,
+                } => {
+                    let names: Vec<_> = winners
+                        .iter()
+                        .filter_map(|w| roster.iter().find(|p| p.player == *w))
+                        .map(|p| p.name.clone())
+                        .collect();
+                    log!(
+                        start,
+                        "info",
+                        "match_ended",
+                        tick = tick,
+                        round = *round,
+                        winners = names,
+                        tie = *tie,
+                        timed_out = *timed_out
+                    )
+                }
+                SimEvent::WaitingForPlayers => log!(start, "info", "match_waiting", tick = tick),
+                _ => {}
+            }
             if let SimEvent::Killed { victim, killer, .. } = e {
                 let name = |id: u32| {
                     roster
