@@ -1,0 +1,854 @@
+//! The Locker (`docs/port/ui.md` §3, `LockerScreenHolder/LockerScreen` #79492, `DEC/Locker/**`): the
+//! category buttons, the skins as the original's list items, the item details, and the animated
+//! character in the selected skin turning under a drag. Equip sets [`Profile::skin`], which `menu::play`
+//! sends when joining. Drawing and the profile only: the client decides no gameplay.
+//!
+//! Decisions and differences:
+//! * **The Skins category is switched on.** In this build its button (`Button_Category_Skins` #43218) is
+//!   off and the screen opens on `Special` (the Pickaxes button, `_defaultCategory: 4`): skins moved to
+//!   the champion screens, which need the backend. Here the locker opens on Skins and lists the 27 skins
+//!   of `skins.ron`, every one owned (no backend, no store). Pickaxes, Emotes and Stickers are shown,
+//!   disabled: not ported.
+//! * Rarity: the build has it only in the backend's data; a skin without one (`None` in `skins.ron`)
+//!   draws and sorts as `Common`, `RarityType`'s first value **(inferred)**.
+//! * The champion tabs under the screen (`BottomAnchor`, `ChampionsNavigationBar`) need the backend:
+//!   hidden, as the lobby hides its backend parts (`docs/port/ui.md` §5).
+use bevy::camera::visibility::RenderLayers;
+use bevy::camera::RenderTarget;
+use bevy::core_pipeline::tonemapping::Tonemapping;
+use bevy::prelude::*;
+use bevy::render::render_resource::TextureFormat;
+use bevy::ui::RelativeCursorPosition;
+use bevy::world_serialization::WorldInstanceReady;
+use rusty1v1_data::skins::{Rarity, Skin, SkinsFile};
+use rusty1v1_sim::EntityId;
+
+use crate::boot::Game;
+use crate::character::{self, CharacterArt, Rigs};
+use crate::menu::{set_display, set_text, Flow, MenuSet, Phase, Screens};
+use crate::profile::Profile;
+use crate::skins::{Pick, Skins};
+use crate::ui::nav::Screen;
+use crate::ui::{subtree, Clickable, Clicked, Disabled, Label, Scroll, Tree, Ui};
+
+/// `LockerScrollerController._itemsPerRow` (#79492's `LockerScreenController`).
+const PER_ROW: usize = 4;
+/// The trees of the list's copies (`ui.ron`: the `Row`, `ScrollerItem` and `LockerRowPlaceHolder`
+/// prefabs); an item's tree is `locker_item:<skin id>`.
+const ROW: &str = "locker_row";
+const ITEM: &str = "locker_item";
+const PLACEHOLDER: &str = "locker_placeholder";
+
+/// Paths in the `locker` tree.
+const SCROLL: &str = "SafeArea/RightPanelHolder/ItemsHolder/Scroll View";
+const CONTENT: &str = "SafeArea/RightPanelHolder/ItemsHolder/Scroll View/Content";
+const CATEGORY: &str = "SafeArea/CategoryHolder";
+const FILTER: &str = "SafeArea/RightPanelHolder/ItemsFilterHolder";
+const DETAILS: &str = "SafeArea/LeftPanelHolder/ItemDetailsHolder";
+const TEXTURE: &str = "SafeArea/ProductHolder/PlayerTexture";
+
+/// The category buttons (`CategoryButtonsUIController._buttons`); only Skins is ported.
+const CATEGORIES: [&str; 4] = [
+    "Button_Category_Skins",
+    "Button_Category_Pickaxes",
+    "Button_Category_Emotes",
+    "Button_Category_Stickers",
+];
+
+/// `LocalProductsData._rarityDefinitions`, by `RarityType` (`EXP/Resources/LocalProductsData.asset`
+/// lines 3547-3559): an item's background and the details' colour (`ProductData.GetRarityColor`).
+const RARITY_COLORS: [[f32; 3]; 6] = [
+    [0.505_882_4, 0.505_882_4, 0.639_215_7],
+    [0.462_745_1, 0.772_549, 0.0],
+    [0.287_735_82, 0.641_103_6, 1.0],
+    [0.558_016_24, 0.231_132_09, 1.0],
+    [0.945_098_1, 0.635_294_14, 0.0],
+    [0.776_470_66, 0.035_294_12, 0.019_607_844],
+];
+/// `RarityTypeExtensions.GetLocalizedString`: `Products rarity` / `rarity_common` .. `rarity_mythic`.
+const RARITY_NAMES: [u64; 6] = [
+    145104203776,
+    211827191808,
+    265002577920,
+    312364658688,
+    359034679296,
+    366374711296,
+];
+/// `SkinsCategoryController.GetProductTypeName`: `Products skins` / `skin_rarity_title` ("{0} Skin").
+const SKIN_TITLE: u64 = 14233530368;
+/// `ProductFilterButtonsUIController`'s `HighlightedGraphic` colours (#79492: default, highlighted).
+const FILTER_COLORS: [[f32; 3]; 2] = [
+    [0.133_333_34, 0.164_705_89, 0.278_431_4],
+    [0.458_823_53, 0.745_098_05, 0.898_039_2],
+];
+
+/// A rarity filter (`RarityCategoryFilterType`); `None` is `All`.
+pub type Filter = Option<Rarity>;
+
+/// The filter buttons (`Button_Filter_*`) and what they show.
+const FILTERS: [(&str, Filter); 5] = [
+    ("Button_Filter_All", None),
+    ("Button_Filter_Rare", Some(Rarity::Rare)),
+    ("Button_Filter_Epic", Some(Rarity::Epic)),
+    ("Button_Filter_Legendary", Some(Rarity::Legendary)),
+    ("Button_Filter_Mythic", Some(Rarity::Mythic)),
+];
+
+/// A skin's rarity as the locker uses it: unknown is `Common` **(inferred)**.
+pub fn rarity(s: &Skin) -> Rarity {
+    s.rarity.unwrap_or(Rarity::Common)
+}
+
+fn rarity_color(r: Rarity) -> Color {
+    let [red, g, b] = RARITY_COLORS[r as usize];
+    Color::srgb(red, g, b)
+}
+
+/// The equipped skin (`IsProductEquipped`): the profile's, else the starting default.
+pub fn equipped<'a>(skins: &'a SkinsFile, profile: &Profile) -> &'a str {
+    profile
+        .skin
+        .as_deref()
+        .and_then(|id| skins.by_id(id))
+        .unwrap_or_else(|| skins.default_skin())
+        .id
+        .as_str()
+}
+
+/// The list in the original's order (`CategoryController.GetScrollerItemsOfCategory`,
+/// `DEC/Locker/Category/CategoryController.cs:130-144`): the skins of the filter, the locker's default
+/// skins first (`GameProperties._lockerDefaultSkins` = `[quick.default]`, skins.ron's `default`), then the
+/// rest by rarity; LINQ's `orderby` is stable, so equal rarities keep skins.ron's order. All are owned
+/// here, so there are no locked items after them.
+pub fn items(skins: &SkinsFile, filter: Filter) -> Vec<&Skin> {
+    let mut list: Vec<&Skin> = skins
+        .skins
+        .iter()
+        .filter(|s| filter.is_none_or(|f| rarity(s) == f))
+        .collect();
+    list.sort_by_key(|s| (s.id != skins.default, rarity(s) as usize));
+    list
+}
+
+/// Which rarity filters show (`CategoryController.HandleFilterButtonActivation`, `:146-165`): the ones
+/// some skin has. `All` always shows.
+pub fn filter_shown(skins: &SkinsFile, filter: Filter) -> bool {
+    filter.is_none_or(|f| skins.skins.iter().any(|s| rarity(s) == f))
+}
+
+/// The locker's state (`LockerScreenController`, `CategoryController`, `LockerScrollerController`).
+#[derive(Resource, Default)]
+pub struct Locker {
+    open: bool,
+    filter: Filter,
+    /// The selected item (`_selectedItem`): a second click on it equips.
+    selected: Option<String>,
+    /// The skin of the item details (`SetUIPreview`) and of the 3D preview (`ShowPreview`).
+    details: String,
+    preview: String,
+    /// The list must be filled again; `true`: scrolled back to the top too.
+    refill: Option<bool>,
+    /// The items' look changed.
+    paint: bool,
+    rows: Vec<Entity>,
+    /// `PlayerTexture`, where the preview is drawn.
+    texture: Option<Entity>,
+    /// The items in the list: (skin id, tree root).
+    items: Vec<(String, Entity)>,
+}
+
+impl Locker {
+    /// `OnEnable` → `SwitchCategory(Skins)` → `CategoryController.Show` (`:47-63`): filter All, the
+    /// equipped skin in the details and the preview, nothing selected.
+    fn show(&mut self, equipped: &str) {
+        self.open = true;
+        self.filter = None;
+        self.selected = None;
+        self.details = equipped.to_owned();
+        self.preview = equipped.to_owned();
+        self.refill = Some(true);
+    }
+
+    /// A click on an item (`ScrollerViewItem.OnSelected`, `DEC/Locker/UI/ScrollerViewItem.cs:415-424`):
+    /// the first selects it (details and preview follow), a click on the selected one presses Equip
+    /// (`SkinsCategoryController.OnScrollerItemEquipPressed` → `EquipSkin`, `:241-260`), which equips it
+    /// unless it already is, shows it and fills the list again (`ResetView`, no scroll reset).
+    pub fn press(&mut self, id: &str, skins: &SkinsFile, profile: &mut Profile) {
+        if self.selected.as_deref() != Some(id) {
+            self.selected = Some(id.to_owned());
+            self.details = id.to_owned();
+            self.preview = id.to_owned();
+            self.paint = true;
+            return;
+        }
+        if equipped(skins, profile) == id {
+            return;
+        }
+        // `PlayerSkinService.EquipSkin` sets the server's equipped skin; here the profile (saved).
+        profile.skin = Some(id.to_owned());
+        self.preview = id.to_owned();
+        self.selected = None;
+        self.refill = Some(false);
+    }
+
+    /// A filter button (`OnProductFilterClicked`; the focused one does nothing,
+    /// `LockerButtonsController.OnCategoryButtonClicked`).
+    pub fn filter(&mut self, f: Filter) {
+        if self.filter != f {
+            self.filter = f;
+            self.selected = None;
+            self.refill = Some(true);
+        }
+    }
+}
+
+/// The skin a list item shows, from its tree's name.
+fn item_id(tree: &str) -> Option<&str> {
+    tree.strip_prefix(ITEM)?.strip_prefix(':')
+}
+
+fn clicks(
+    mut clicked: MessageReader<Clicked>,
+    mut locker: ResMut<Locker>,
+    mut profile: ResMut<Profile>,
+    game: Res<Game>,
+) {
+    for c in clicked.read() {
+        if !locker.open {
+            continue;
+        }
+        if let Some(id) = item_id(&c.screen).filter(|_| c.name() == "Image_BG") {
+            locker.press(id, &game.data.skins, &mut profile);
+        } else if c.screen == "locker" {
+            if let Some(&(_, f)) = FILTERS.iter().find(|(n, _)| *n == c.name()) {
+                locker.filter(f);
+            }
+        }
+    }
+}
+
+/// Opens and closes with the screen, fills the list, and shows the categories, the filters and the
+/// details.
+#[allow(clippy::too_many_arguments)]
+fn sync(
+    mut commands: Commands,
+    mut locker: ResMut<Locker>,
+    flow: Res<Flow>,
+    screens: Res<Screens>,
+    trees: Query<&Tree>,
+    profile: Res<Profile>,
+    game: Res<Game>,
+    ui: Res<Ui>,
+    server: Res<AssetServer>,
+    mut nodes: Query<&mut Node>,
+    mut scrolls: Query<&mut Scroll>,
+    mut texts: Query<&mut Text>,
+    mut colors: Query<&mut TextColor>,
+    mut looks: Query<Look>,
+    labels: Query<&Label>,
+) {
+    let Some(tree) = screens.get("locker").and_then(|e| trees.get(e).ok()) else {
+        return;
+    };
+    let skins = &game.data.skins;
+    let open =
+        matches!(flow.phase, Phase::Menu | Phase::Queue) && flow.nav.current() == Screen::Locker;
+    if open != locker.open {
+        if open {
+            locker.show(equipped(skins, &profile));
+            // The parts this port changes once: Skins on (and focused, `ToggableHighlightedGraphics`),
+            // the others disabled; no new-item counters (`LockerQuntityNotifierUI` hides at 0); the
+            // champion tabs hidden; the list's mask graphic not drawn (`Scroll View` #49857:
+            // `Mask.m_ShowMaskGraphic` 0); the content sized by its fitter from the top
+            // (`ContentSizeFitter` vertical preferred, pivot y 1).
+            for (i, b) in CATEGORIES.iter().enumerate() {
+                let at = |p: &str| tree.get(&format!("{CATEGORY}/{b}{p}"));
+                set_display(&mut nodes, at(""), true);
+                set_display(&mut nodes, at("/Image_BG"), i != 0);
+                set_display(&mut nodes, at("/Image_Highlighted"), i == 0);
+                set_display(&mut nodes, at("/LockerNofication"), false);
+                if let (true, Some(e)) = (i != 0, at("")) {
+                    commands.entity(e).insert(Disabled);
+                }
+            }
+            set_display(&mut nodes, tree.get("SafeArea/BottomAnchor"), false);
+            if let Some(e) = tree.get(SCROLL) {
+                commands.entity(e).remove::<(BackgroundColor, ImageNode)>();
+            }
+            if let Some(mut n) = tree.get(CONTENT).and_then(|e| nodes.get_mut(e).ok()) {
+                n.bottom = Val::Auto;
+                n.margin.bottom = Val::ZERO;
+            }
+            locker.texture = tree.get(TEXTURE);
+            if let Some(e) = locker.texture {
+                commands.entity(e).insert(RelativeCursorPosition::default());
+            }
+        } else {
+            // `OnDisable`: the list goes back to the pool, nothing selected, the preview off.
+            for r in locker.rows.drain(..) {
+                commands.entity(r).despawn();
+            }
+            *locker = Locker::default();
+        }
+    }
+    if !locker.open || !locker.is_changed() {
+        return;
+    }
+    if let Some(reset) = locker.refill.take() {
+        let locker = &mut *locker;
+        for r in locker.rows.drain(..) {
+            commands.entity(r).despawn();
+        }
+        locker.items.clear();
+        let Some(content) = tree.get(CONTENT) else {
+            return;
+        };
+        let layout = |screen: &str, path: &str| {
+            ui.file
+                .screen(screen)
+                .and_then(|s| subtree(&s.root, path))
+                .and_then(|n| n.layout.as_ref())
+        };
+        let (in_content, in_row) = (layout("locker", CONTENT), layout(ROW, ""));
+        // `FillScroller`: rows of four (`ScrollerRow.Show`), placeholders after a short row's items.
+        for chunk in items(skins, locker.filter).chunks(PER_ROW) {
+            let Some(row) =
+                ui.spawn_copy(&mut commands, &server, ROW, "", content, in_content, ROW)
+            else {
+                return;
+            };
+            for s in chunk {
+                let name = format!("{ITEM}:{}", s.id);
+                if let Some(e) = ui.spawn_copy(&mut commands, &server, ITEM, "", row, in_row, &name)
+                {
+                    locker.items.push((s.id.clone(), e));
+                }
+            }
+            for _ in chunk.len()..PER_ROW {
+                ui.spawn_copy(
+                    &mut commands,
+                    &server,
+                    PLACEHOLDER,
+                    "",
+                    row,
+                    in_row,
+                    PLACEHOLDER,
+                );
+            }
+            locker.rows.push(row);
+        }
+        if reset {
+            if let Some(mut s) = tree.get(SCROLL).and_then(|e| scrolls.get_mut(e).ok()) {
+                s.home();
+            }
+        }
+        locker.paint = true;
+    }
+    // The filters (`HandleFilterButtonActivation`, `FocusOnFilter`).
+    for (name, f) in FILTERS {
+        let e = tree.get(&format!("{FILTER}/{name}"));
+        set_display(&mut nodes, e, filter_shown(skins, f));
+        let [r, g, b] = FILTER_COLORS[usize::from(f == locker.filter)];
+        recolor(e, Color::srgb(r, g, b), &mut looks);
+    }
+    // The details (`LockerUI.SetProductPreview`, `EnableProductDetails`): name and tier in the rarity's
+    // colour, the tick (owned), no lock, no limited-edition badge.
+    if let Some(s) = skins.by_id(&locker.details) {
+        let r = rarity(s);
+        let color = rarity_color(r);
+        let at = |p: &str| tree.get(&format!("{DETAILS}/{p}"));
+        set_display(&mut nodes, at(""), true);
+        let title = at("ProductTitle/Text (TMP)");
+        set_text(&mut texts, &labels, title, &s.name);
+        if let Some(mut c) = title
+            .and_then(|e| labels.get(e).ok())
+            .and_then(|l| colors.get_mut(l.0).ok())
+        {
+            c.0 = color;
+        }
+        let rarity_name = ui
+            .texts
+            .entry("Products rarity", RARITY_NAMES[r as usize])
+            .map_or_else(|| format!("{r:?}"), str::to_owned);
+        let tier = ui
+            .texts
+            .entry("Products skins", SKIN_TITLE)
+            .unwrap_or("{0} Skin");
+        set_text(
+            &mut texts,
+            &labels,
+            at("ProductTier/Text (TMP)"),
+            &crate::ui::text::format(tier, &[&rarity_name]),
+        );
+        recolor(at("ProductTier/Image_BG"), color, &mut looks);
+        set_display(&mut nodes, at("ProductTitle/Image_v"), true);
+        set_display(&mut nodes, at("ProductTitle/Image_lock"), false);
+        set_display(&mut nodes, at("LimitedEditionHolder/LimitedEdition"), false);
+    }
+}
+
+/// Sets a node's image colour (and its button's colour at rest).
+fn recolor(e: Option<Entity>, color: Color, looks: &mut Query<Look>) {
+    let Some((image, background, button)) = e.and_then(|e| looks.get_mut(e).ok()) else {
+        return;
+    };
+    if let Some(mut i) = image {
+        if i.color != color {
+            i.color = color;
+        }
+        // The button's tint is on its own image here (without one it is on a child's: leave that).
+        if let Some(mut c) = button {
+            c.set_rest(color);
+        }
+    }
+    // An `Image` without a sprite is drawn as a plain colour.
+    if let Some(mut b) = background.filter(|b| b.0 != color) {
+        b.0 = color;
+    }
+}
+
+/// What gives a node its colour.
+type Look = (
+    Option<&'static mut ImageNode>,
+    Option<&'static mut BackgroundColor>,
+    Option<&'static mut Clickable>,
+);
+
+/// What layout.rs does not do for a row, done here: it is at least its `LayoutElement`'s 160 high and
+/// grows to its items (it does not control their height, so its minimum is theirs:
+/// `LayoutUtility.GetPreferredHeight` = max(min, preferred)). And each item gets its skin's picture
+/// (`ScrollerViewItem.SetProductImage`, `_productImages[Skin]` = `Skin_Sprite`, preserve aspect).
+fn setup_copies(
+    mut commands: Commands,
+    added: Query<(Entity, &Tree), Added<Tree>>,
+    mut nodes: Query<&mut Node>,
+    game: Res<Game>,
+    server: Res<AssetServer>,
+) {
+    for (root, t) in &added {
+        let Ok(mut n) = nodes.get_mut(root) else {
+            continue;
+        };
+        if t.screen == ROW {
+            n.min_height = n.height;
+            n.height = Val::Auto;
+            continue;
+        }
+        let id = item_id(&t.screen);
+        let (Some(skin), Some(sprite)) = (
+            id.and_then(|id| game.data.skins.by_id(id)),
+            t.get("Image_BG/Skin_Sprite"),
+        ) else {
+            continue;
+        };
+        if let Ok(mut n) = nodes.get_mut(sprite) {
+            n.display = Display::Flex;
+            n.justify_content = JustifyContent::Center;
+            n.align_items = AlignItems::Center;
+        }
+        commands
+            .entity(sprite)
+            .remove::<BackgroundColor>()
+            .with_child((
+                ImageNode::new(server.load(format!("ui/skins/{}.png", skin.thumbnail))),
+                Node {
+                    height: Val::Percent(100.0),
+                    max_width: Val::Percent(100.0),
+                    ..default()
+                },
+            ));
+    }
+}
+
+/// The size of a cell (item or placeholder) in a row `width` wide: the row's `HorizontalLayoutGroup`
+/// controls the cells' widths and lerps each from its min (0) to its preferred width by how much of the
+/// preferred total fits (`LayoutGroup.SetChildrenAlongAxis`), and the cell's `AspectRatioFitter` (width
+/// controls height) makes its height width / `ratio`.
+pub fn cell_size(width: f32, spacing: f32, preferred: f32, ratio: f32) -> Vec2 {
+    let n = PER_ROW as f32;
+    let fits = ((width - spacing * (n - 1.0)) / (n * preferred)).clamp(0.0, 1.0);
+    let w = preferred * fits;
+    Vec2::new(w, w / ratio)
+}
+
+/// Sizes the cells of each row by [`cell_size`] (in reference pixels) as the row's width changes.
+fn fit_cells(
+    locker: Res<Locker>,
+    rows: Query<(&ComputedNode, &Children)>,
+    mut nodes: Query<&mut Node>,
+    ui: Res<Ui>,
+) {
+    let (Some(row), Some(item)) = (ui.file.screen(ROW), ui.file.screen(ITEM)) else {
+        return;
+    };
+    let spacing = row.root.layout.as_ref().map_or(0.0, |l| l.spacing[0]);
+    let preferred = item
+        .root
+        .element
+        .map_or(item.root.rect.size[0], |e| e.preferred[0]);
+    let Some((1, ratio)) = item.root.aspect else {
+        return;
+    };
+    for &r in &locker.rows {
+        let Ok((c, cells)) = rows.get(r) else {
+            continue;
+        };
+        let size = cell_size(
+            c.size().x * c.inverse_scale_factor(),
+            spacing,
+            preferred,
+            ratio,
+        );
+        if size.x <= 0.0 {
+            continue;
+        }
+        for &cell in cells {
+            if let Ok(mut n) = nodes.get_mut(cell) {
+                let (w, h) = (Val::Px(size.x), Val::Px(size.y));
+                if (n.width, n.height) != (w, h) {
+                    n.width = w;
+                    n.height = h;
+                }
+            }
+        }
+    }
+}
+
+/// Each item's look (`ScrollerViewItem.SetData`, `SetSelectedState`): its rarity's background, the tick
+/// when equipped, and when selected the frame and "Equip" or "Equipped" (`_showEquipStateGraphics` is on
+/// for skins, `EXP/MonoBehaviour/SkinsCategoryController.asset`).
+#[allow(clippy::too_many_arguments)]
+fn paint(
+    mut locker: ResMut<Locker>,
+    trees: Query<&Tree>,
+    profile: Res<Profile>,
+    game: Res<Game>,
+    mut nodes: Query<&mut Node>,
+    mut looks: Query<Look>,
+) {
+    if !locker.paint && !profile.is_changed() {
+        return;
+    }
+    let skins = &game.data.skins;
+    let on = equipped(skins, &profile);
+    for (id, root) in &locker.items {
+        let (Ok(t), Some(s)) = (trees.get(*root), skins.by_id(id)) else {
+            return;
+        };
+        let selected = locker.selected.as_deref() == Some(id.as_str());
+        let equipped = on == id;
+        recolor(t.get("Image_BG"), rarity_color(rarity(s)), &mut looks);
+        set_display(&mut nodes, t.get("Image_BG/Image_V"), equipped);
+        set_display(&mut nodes, t.get("Image_Highlight"), selected);
+        set_display(
+            &mut nodes,
+            t.get("Image_BG/Button_Equip"),
+            selected && !equipped,
+        );
+        set_display(
+            &mut nodes,
+            t.get("Image_BG/EquippedGraphics"),
+            selected && equipped,
+        );
+    }
+    locker.paint = false;
+}
+
+/// The render layer of the preview's camera, light and character.
+const LAYER: usize = 7;
+/// `ResultScreenPlayerTexture.renderTexture`: 1028 × 1028, no anti-aliasing.
+const TEXTURE_SIZE: u32 = 1028;
+/// The avatar id of the preview's rig in [`Rigs`] (no sim avatar has it).
+const PREVIEW: EntityId = EntityId::MAX;
+/// `LockerScreenBackground/.../Camera` #110493: field of view 30°.
+const FOV_DEG: f32 = 30.0;
+/// `StorePlayer` #88549's rotation, (0, -0.9925, 0, 0.1219): turned 166° from facing away, so it faces
+/// the camera, 14° to its right; in this port's coordinates (z mirrored) a yaw of 166°.
+const FACING_DEG: f32 = 166.0;
+
+/// The preview (`3DPresenters/Skin`, `SkinPreviewPresenter`): a camera drawing the character into the
+/// texture of `PlayerTexture`, its light, the turntable and the model on it.
+#[derive(Resource)]
+struct Stage {
+    entities: [Entity; 3],
+    turn: Entity,
+    model: Option<(String, Entity)>,
+    /// The pointer's last position while dragging (`DragToRotate`).
+    drag: Option<Vec2>,
+}
+
+/// The preview's model (its scene gets the preview's render layer).
+#[derive(Component)]
+struct OnStage;
+
+fn on_stage(
+    on: On<WorldInstanceReady>,
+    staged: Query<(), With<OnStage>>,
+    children: Query<&Children>,
+    mut commands: Commands,
+) {
+    if staged.contains(on.entity) {
+        for e in children.iter_descendants(on.entity) {
+            commands.entity(e).insert(RenderLayers::layer(LAYER));
+        }
+    }
+}
+
+/// Builds and drops the preview with the screen, swaps the model when the skin changes, poses it and
+/// turns it under a drag.
+#[allow(clippy::too_many_arguments)]
+fn stage(
+    mut commands: Commands,
+    locker: Res<Locker>,
+    stage: Option<ResMut<Stage>>,
+    mut skins: ResMut<Skins>,
+    art: Option<Res<CharacterArt>>,
+    mut rigs: ResMut<Rigs>,
+    mut players: Query<&mut AnimationPlayer>,
+    mut images: ResMut<Assets<Image>>,
+    mut nodes: Query<&mut ImageNode>,
+    cursors: Query<&RelativeCursorPosition>,
+    mut transforms: Query<&mut Transform>,
+    mouse: Res<ButtonInput<MouseButton>>,
+    window: Single<&Window>,
+    server: Res<AssetServer>,
+    time: Res<Time>,
+) {
+    let texture = locker.texture;
+    let Some(mut stage) = stage else {
+        if locker.open {
+            let image = images.add(Image::new_target_texture(
+                TEXTURE_SIZE,
+                TEXTURE_SIZE,
+                TextureFormat::Rgba8UnormSrgb,
+                None,
+            ));
+            if let Some(mut n) = texture.and_then(|e| nodes.get_mut(e).ok()) {
+                n.image = image.clone();
+            }
+            let s = spawn_stage(&mut commands, image);
+            commands.insert_resource(s);
+        }
+        return;
+    };
+    if !locker.open {
+        for e in stage.entities {
+            commands.entity(e).despawn();
+        }
+        rigs.0.remove(&PREVIEW);
+        commands.remove_resource::<Stage>();
+        return;
+    }
+    // `SkinPreviewPresenter.ShowPreview` → `PlayerSkinManager.ChangeSkin`: the old look stays until the
+    // new one has loaded.
+    let wanted = locker.preview.as_str();
+    if stage.model.as_ref().is_none_or(|m| m.0 != wanted) {
+        let default = skins.data.default.clone();
+        skins.request(&server, wanted);
+        skins.request(&server, &default);
+        let (pick, scene) = skins.choose(wanted, art.is_some());
+        let scene = match (pick, scene, &art) {
+            (_, Some(s), _) => Some(s),
+            (Pick::Character, _, Some(a)) => Some((a.scene.clone(), 0.0)),
+            _ => None,
+        };
+        if let Some((scene, offset)) = scene {
+            if let Some((_, old)) = stage.model.take() {
+                commands.entity(old).despawn();
+                rigs.0.remove(&PREVIEW);
+            }
+            let m = character::spawn_model(&mut commands, scene, offset, stage.turn, PREVIEW);
+            commands.entity(m).insert(OnStage);
+            stage.model = Some((wanted.to_owned(), m));
+        }
+    }
+    if let (Some(art), Some(rig)) = (&art, rigs.0.get_mut(&PREVIEW)) {
+        character::idle(art, rig, time.delta_secs(), &mut players);
+    }
+    // `DragToRotate` on `PlayerTexture`: a drag turns the player about the up axis by the pointer's
+    // movement, one degree per screen pixel (`-delta.x` degrees in Unity's left-handed frame: `+delta.x`
+    // here). Its `RaycastPadding` leaves 350 px on each side out of the drag area.
+    let pos = window.cursor_position().map(|p| p * window.scale_factor());
+    let inside = texture
+        .and_then(|e| cursors.get(e).ok())
+        .and_then(|c| c.normalized)
+        .is_some_and(|n| n.x.abs() <= 0.5 - 350.0 / 1027.28 && n.y.abs() <= 0.5);
+    if mouse.just_pressed(MouseButton::Left) && inside {
+        stage.drag = pos;
+    } else if !mouse.pressed(MouseButton::Left) {
+        stage.drag = None;
+    }
+    if let (Some(last), Some(now)) = (stage.drag, pos) {
+        if let Ok(mut t) = transforms.get_mut(stage.turn) {
+            t.rotate_y((now.x - last.x).to_radians());
+        }
+        stage.drag = Some(now);
+    }
+}
+
+/// The camera, the light and the turntable. Where the original's camera stands is set at run time (the
+/// scene's `Camera` #110493 is 6,400 units off to the side); this one frames the whole character in the
+/// square texture **(inferred)**, its background clear so the screen's art shows through.
+fn spawn_stage(commands: &mut Commands, image: Handle<Image>) -> Stage {
+    let layer = RenderLayers::layer(LAYER);
+    let camera = commands
+        .spawn((
+            Camera3d::default(),
+            Camera {
+                order: -1,
+                clear_color: ClearColorConfig::Custom(Color::NONE),
+                ..default()
+            },
+            RenderTarget::Image(image.into()),
+            Projection::from(PerspectiveProjection {
+                fov: FOV_DEG.to_radians(),
+                ..default()
+            }),
+            Tonemapping::AcesFitted,
+            Msaa::Off,
+            Transform::from_xyz(0.0, 0.95, 4.6).looking_at(Vec3::new(0.0, 0.87, 0.0), Vec3::Y),
+            layer.clone(),
+        ))
+        .id();
+    // One sun from the front left and above, as the match's (`scene.rs`) **(inferred)**.
+    let light = commands
+        .spawn((
+            DirectionalLight {
+                illuminance: 7_500.0,
+                ..default()
+            },
+            Transform::from_xyz(-2.0, 3.0, 4.0).looking_at(Vec3::ZERO, Vec3::Y),
+            layer.clone(),
+        ))
+        .id();
+    let turn = commands
+        .spawn((
+            Transform::from_rotation(Quat::from_rotation_y(FACING_DEG.to_radians())),
+            Visibility::default(),
+            layer,
+        ))
+        .id();
+    Stage {
+        entities: [camera, light, turn],
+        turn,
+        model: None,
+        drag: None,
+    }
+}
+
+pub struct LockerPlugin;
+
+impl Plugin for LockerPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Locker>()
+            .add_observer(on_stage)
+            .add_systems(
+                Update,
+                (clicks, sync, setup_copies, paint, fit_cells, stage)
+                    .chain()
+                    .after(MenuSet)
+                    .run_if(resource_exists::<Screens>)
+                    .run_if(resource_exists::<Ui>)
+                    .run_if(resource_exists::<Skins>),
+            );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn skins() -> SkinsFile {
+        ron::from_str(include_str!("../../../data/original/skins.ron")).expect("skins.ron")
+    }
+
+    #[test]
+    fn the_list_is_the_default_skin_then_by_rarity_in_file_order() {
+        let s = skins();
+        let all = items(&s, None);
+        assert_eq!(all.len(), 27);
+        assert_eq!(all[0].id, s.default);
+        // The rest: every skin without a rarity (as Common) in skins.ron's order, then the six Mythic.
+        let rest: Vec<&str> = s
+            .skins
+            .iter()
+            .filter(|x| x.id != s.default && x.rarity.is_none())
+            .chain(s.skins.iter().filter(|x| x.rarity == Some(Rarity::Mythic)))
+            .map(|x| x.id.as_str())
+            .collect();
+        let got: Vec<&str> = all[1..].iter().map(|x| x.id.as_str()).collect();
+        assert_eq!(got, rest);
+        assert_eq!(got.last(), Some(&"lol.1v1.playerskins.pack.293"));
+        // The Mythic filter: those six; only All and Mythic have skins to show.
+        assert_eq!(items(&s, Some(Rarity::Mythic)).len(), 6);
+        let shown: Vec<bool> = FILTERS.iter().map(|f| filter_shown(&s, f.1)).collect();
+        assert_eq!(shown, [true, false, false, false, true]);
+    }
+
+    #[test]
+    fn select_then_equip_sets_the_profile() {
+        let s = skins();
+        let mut p = Profile::default();
+        let mut l = Locker::default();
+        assert_eq!(equipped(&s, &p), s.default);
+        l.show(equipped(&s, &p));
+        assert_eq!(
+            (l.details.as_str(), l.refill),
+            (s.default.as_str(), Some(true))
+        );
+        l.refill = None;
+        let ninja = "lol.1v1.playerskins.pack.69";
+        // A first click selects: details and preview follow, nothing is equipped.
+        l.press(ninja, &s, &mut p);
+        assert_eq!(
+            (l.selected.as_deref(), l.preview.as_str()),
+            (Some(ninja), ninja)
+        );
+        assert_eq!(p.skin, None);
+        // A second click equips: the profile (what joining sends), the list again without a scroll reset.
+        l.press(ninja, &s, &mut p);
+        assert_eq!(p.skin.as_deref(), Some(ninja));
+        assert_eq!(equipped(&s, &p), ninja);
+        assert_eq!((l.selected.clone(), l.refill), (None, Some(false)));
+        // Pressing the equipped one again changes nothing.
+        l.refill = None;
+        l.press(ninja, &s, &mut p);
+        l.press(ninja, &s, &mut p);
+        assert_eq!((p.skin.as_deref(), l.refill), (Some(ninja), None));
+        // An unknown equipped id falls back to the default.
+        p.skin = Some("gone".into());
+        assert_eq!(equipped(&s, &p), s.default);
+    }
+
+    #[test]
+    fn filters_and_rarity_colours() {
+        let mut l = Locker::default();
+        l.filter(Some(Rarity::Mythic));
+        assert_eq!((l.filter, l.refill), (Some(Rarity::Mythic), Some(true)));
+        l.refill = None;
+        l.filter(Some(Rarity::Mythic));
+        assert_eq!(l.refill, None, "the focused filter does nothing");
+        assert_eq!(item_id("locker_item:Default"), Some("Default"));
+        assert_eq!(item_id("locker_row"), None);
+        let s = skins();
+        let plain = s.by_id("Default").unwrap();
+        assert_eq!(rarity_color(rarity(plain)), rarity_color(Rarity::Common));
+        assert_eq!(
+            rarity_color(Rarity::Mythic),
+            Color::srgb(0.776_470_66, 0.035_294_12, 0.019_607_844)
+        );
+    }
+
+    #[test]
+    fn cells_shrink_to_fit_four_and_keep_their_aspect() {
+        // The 1920 × 1080 list: 740 wide, four cells of (740 - 3 × 10) / 4, height width / 0.8.
+        let c = cell_size(740.0, 10.0, 417.0, 0.8);
+        assert!(
+            (c.x - 177.5).abs() < 1e-3 && (c.y - 221.875).abs() < 1e-3,
+            "{c}"
+        );
+        // Room for more: the preferred width, no wider; no room: nothing.
+        assert_eq!(cell_size(4000.0, 10.0, 417.0, 0.8).x, 417.0);
+        assert_eq!(cell_size(20.0, 10.0, 417.0, 0.8), Vec2::ZERO);
+    }
+}

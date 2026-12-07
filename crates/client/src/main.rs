@@ -18,6 +18,7 @@ mod fx;
 mod hud;
 mod ik;
 mod input;
+mod locker;
 mod matchui;
 mod menu;
 mod net;
@@ -179,6 +180,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             profile::ProfilePlugin,
             autopilot::AutopilotPlugin,
             settings::SettingsPlugin,
+            locker::LockerPlugin,
         ))
         .add_systems(
             Update,

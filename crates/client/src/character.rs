@@ -625,38 +625,53 @@ fn animate(
             },
         );
 
-        let Ok(mut player) = players.get_mut(rig.player) else {
-            continue;
-        };
-        let poses = rig.animator.poses(g, &rig.params);
-        let mut total = vec![0.0f32; g.layers.len()];
-        for p in &poses {
-            total[g.leaves[p.leaf].layer] += p.weight;
-        }
-        let mut now = Vec::with_capacity(poses.len());
-        for p in &poses {
-            let layer = g.leaves[p.leaf].layer;
-            // Override layers above the base: weight f against the layer below's 1 (module doc).
-            let scale = if layer == 0 || g.layers[layer].additive {
-                1.0
-            } else {
-                1.0 / (1.0 - total[layer].min(0.999))
-            };
-            let node = art.nodes[p.leaf];
-            player
-                .play(node)
-                .set_speed(0.0)
-                .set_seek_time(p.seconds)
-                .set_weight(p.weight * scale);
-            now.push(node);
-        }
-        for old in rig.playing.drain(..) {
-            if !now.contains(&old) {
-                player.stop(old);
-            }
-        }
-        rig.playing = now;
+        pose(&art, rig, &mut players);
     }
+}
+
+/// A model with no avatar behind it (the locker's preview, `SkinPreviewPresenter`): its animator stays
+/// in its default state, stepped and posed like an avatar's. The menu's own controller
+/// (`MenuPlayer.controller`, `new_idle_animation`) is not baked, so it stands in the game's idle
+/// **(inferred)**.
+pub fn idle(art: &CharacterArt, rig: &mut Rig, dt: f32, players: &mut Query<&mut AnimationPlayer>) {
+    rig.animator.step(&art.anim, &mut rig.params, dt, 1.0);
+    pose(art, rig, players);
+}
+
+/// The animator's clip weights onto the Bevy graph.
+fn pose(art: &CharacterArt, rig: &mut Rig, players: &mut Query<&mut AnimationPlayer>) {
+    let g = &art.anim;
+    let Ok(mut player) = players.get_mut(rig.player) else {
+        return;
+    };
+    let poses = rig.animator.poses(g, &rig.params);
+    let mut total = vec![0.0f32; g.layers.len()];
+    for p in &poses {
+        total[g.leaves[p.leaf].layer] += p.weight;
+    }
+    let mut now = Vec::with_capacity(poses.len());
+    for p in &poses {
+        let layer = g.leaves[p.leaf].layer;
+        // Override layers above the base: weight f against the layer below's 1 (module doc).
+        let scale = if layer == 0 || g.layers[layer].additive {
+            1.0
+        } else {
+            1.0 / (1.0 - total[layer].min(0.999))
+        };
+        let node = art.nodes[p.leaf];
+        player
+            .play(node)
+            .set_speed(0.0)
+            .set_seek_time(p.seconds)
+            .set_weight(p.weight * scale);
+        now.push(node);
+    }
+    for old in rig.playing.drain(..) {
+        if !now.contains(&old) {
+            player.stop(old);
+        }
+    }
+    rig.playing = now;
 }
 
 /// What [`aim_input`] needs to know about the frame.
