@@ -182,14 +182,17 @@ pub fn build(c: &Character, key_joints: bool) -> Result<Vec<u8>, String> {
     let channels = channels(c, key_joints);
 
     let (mut materials, mut images, mut textures) = (Vec::new(), Vec::new(), Vec::new());
-    let mut files: Vec<&str> = Vec::new();
+    let mut files: Vec<String> = Vec::new();
     for m in &c.materials {
         let [r, g, b, a] = m.base_color;
         let color = [linear(r), linear(g), linear(b), a.clamp(0.0, 1.0)];
         let mut pbr =
             json!({"baseColorFactor": color, "metallicFactor": 0.0, "roughnessFactor": 1.0});
-        if let Some((file, bytes)) = &m.texture {
-            let index = match files.iter().position(|f| f == file) {
+        let mut texture = |texture: &Option<(String, Vec<u8>)>| -> Result<Option<usize>, String> {
+            let Some((file, bytes)) = texture else {
+                return Ok(None);
+            };
+            Ok(Some(match files.iter().position(|f| f == file) {
                 Some(i) => i,
                 None => {
                     let mime = match bytes.get(..3) {
@@ -200,13 +203,20 @@ pub fn build(c: &Character, key_joints: bool) -> Result<Vec<u8>, String> {
                     let view = bin.view(bytes, None);
                     images.push(json!({"bufferView": view, "mimeType": mime}));
                     textures.push(json!({"source": images.len() - 1}));
-                    files.push(file);
+                    files.push(file.clone());
                     files.len() - 1
                 }
-            };
+            }))
+        };
+        if let Some(index) = texture(&m.texture)? {
             pbr["baseColorTexture"] = json!({"index": index});
         }
+        let emission = texture(&m.emission)?;
         let mut material = json!({"name": m.name, "pbrMetallicRoughness": pbr});
+        if let Some(index) = emission {
+            material["emissiveTexture"] = json!({"index": index});
+            material["emissiveFactor"] = json!([1.0, 1.0, 1.0]);
+        }
         if m.alpha_blend {
             material["alphaMode"] = json!("BLEND");
         }

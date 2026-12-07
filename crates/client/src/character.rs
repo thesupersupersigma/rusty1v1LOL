@@ -32,6 +32,7 @@ use crate::ik;
 use crate::input::Look;
 use crate::scene::{Avatars, SceneSet};
 use crate::sim::Sim;
+use crate::toon::ToonMaterial;
 
 /// The weapon socket: every weapon is parented here with an identity transform
 /// (`DEC/WeaponModel.cs:206`; character.md "Skeleton and attach points").
@@ -72,6 +73,7 @@ pub struct Rig {
     ik: IkRig,
     /// Its own copies of the materials, for the hit flash.
     pub materials: Vec<Handle<StandardMaterial>>,
+    pub toons: Vec<Handle<ToonMaterial>>,
     animator: Animator,
     params: Params,
     driver: Driver,
@@ -355,8 +357,10 @@ fn ready(
     players: Query<(), With<AnimationPlayer>>,
     parents: Query<&ChildOf>,
     mats: Query<&MeshMaterial3d<StandardMaterial>>,
+    extras: Query<&bevy::gltf::GltfMaterialExtras>,
     art: Option<Res<CharacterArt>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut toons: ResMut<Assets<ToonMaterial>>,
     mut rigs: ResMut<Rigs>,
     mut commands: Commands,
 ) {
@@ -364,6 +368,7 @@ fn ready(
         return;
     };
     let (mut player, mut hand, mut off_hand, mut copies) = (None, None, None, Vec::new());
+    let mut toon_copies = Vec::new();
     let mut arm_bones = HashMap::new();
     for e in children.iter_descendants(on.entity) {
         if players.contains(e) {
@@ -381,7 +386,29 @@ fn ready(
             }
         }
         if let Ok(m) = mats.get(e) {
-            if let Some(mut copy) = materials.get(&m.0).cloned() {
+            // A skin's materials carry the Unity material's numbers: draw them with the toon shader.
+            let toon = extras
+                .get(e)
+                .ok()
+                .and_then(|x| serde_json::from_str::<serde_json::Value>(&x.value).ok())
+                .zip(materials.get(&m.0))
+                .and_then(|(x, sm)| {
+                    ToonMaterial::from_extras(
+                        &x,
+                        sm.base_color.to_linear(),
+                        sm.base_color_texture.clone(),
+                        sm.emissive_texture.clone(),
+                        matches!(sm.alpha_mode, AlphaMode::Blend),
+                    )
+                });
+            if let Some(toon) = toon {
+                let h = toons.add(toon);
+                commands
+                    .entity(e)
+                    .remove::<MeshMaterial3d<StandardMaterial>>()
+                    .insert(MeshMaterial3d(h.clone()));
+                toon_copies.push(h);
+            } else if let Some(mut copy) = materials.get(&m.0).cloned() {
                 // A per-avatar copy for the hit flash; matte like every other model.
                 copy.perceptual_roughness = 0.9;
                 copy.reflectance = 0.2;
@@ -437,6 +464,7 @@ fn ready(
                 aim: None,
             },
             materials: copies,
+            toons: toon_copies,
             animator: Animator::new(&art.anim),
             params: art.anim.defaults(),
             driver: Driver::default(),

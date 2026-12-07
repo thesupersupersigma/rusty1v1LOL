@@ -311,6 +311,7 @@ fn avatars(
     art: Option<Res<CharacterArt>>,
     rigs: Res<Rigs>,
     skins: Option<Res<Skins>>,
+    mut toons: ResMut<Assets<crate::toon::ToonMaterial>>,
 ) {
     let cfg = &sim.world().cfg;
     // The character's graph is built the frame the art arrives; wait for it.
@@ -464,6 +465,11 @@ fn avatars(
             for h in rig.iter().flat_map(|r| &r.materials) {
                 if let Some(mut m) = materials.get_mut(h) {
                     m.emissive = emissive;
+                }
+            }
+            for h in rig.iter().flat_map(|r| &r.toons) {
+                if let Some(mut m) = toons.get_mut(h) {
+                    m.set_flash(if on { 0.5 } else { 0.0 });
                 }
             }
         }

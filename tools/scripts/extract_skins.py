@@ -410,7 +410,9 @@ def extract(skin, pack, report):
         for t in m["textures"].values():
             shutil.copy(os.path.join(ASSETS, "Texture2D", t["file"]), folder + "/textures/" + t["file"])
         props = {k: v for k, v in {**m["floats"], **m["colors"]}.items() if not k.startswith("__")}
+        emi = m["textures"].get("_Emission")
         mats.append({"name": m["name"], "base_color": c, "base_texture": "textures/" + tex["file"] if tex else "",
+                     "emission_texture": "textures/" + emi["file"] if emi else "",
                      "alpha_blend": m["queue"] >= 3000, "textures": [{"property": k, **v, "file": "textures/" + v["file"]} for k, v in m["textures"].items()],
                      "shader": m["shader"], "props": props})
         mat_index[path] = len(mats) - 1
