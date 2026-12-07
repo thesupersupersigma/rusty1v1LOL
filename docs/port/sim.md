@@ -9,7 +9,7 @@ Numbers come from the data pack (`data/original/*.ron`, [datapack.md](datapack.m
 
 ## Rules of the crate
 
-- No Bevy, no I/O, no threads, no wall clock, no global state. Dependencies: `rusty1v1-data`,
+- No Bevy, no I/O, no threads, no wall clock, no global state. Dependencies: `rusty1v1-data`, `libm`,
   `glam`, `serde` (derive only, for inputs/events).
 - Randomness only from `rng::Rng` (SplitMix64) owned by the `World`, seeded by `World::new`.
 - f32 throughout (the original is f32 too). No `target-cpu=native`, no SIMD-specific code.

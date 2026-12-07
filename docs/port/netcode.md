@@ -56,8 +56,13 @@ gameplay. The sim stays engine-free; the server binary has no Bevy.
   next step: late, not lost.
 - **Clock sync:** each snapshot carries `lead` = newest command held minus the tick that needed
   one. The session wants `lead >= min_lead` (0 in-process, 1 over a network, so one lost message
-  is covered): when behind it sends up to 5 extra commands at once, when more than 3 ahead it
-  skips one, then waits 10 ticks to see the effect. No ping/pong is needed.
+  is covered). Online (since v0.7.0) the client runs its own fixed-step clock at
+  `Session::time_scale`: 3 % faster per tick of lead missing while any lead of the last second
+  was below `min_lead` (at most 9 %), 2 % slower while all were above it, else exactly 1; extra
+  commands (up to 5 at once) are only sent when commands are actually late (`lead < 0`) and one is
+  skipped only when more than 4 ahead, then it waits 10 ticks to see the effect. In-process
+  (offline, also with `--netsim`) the server steps with the client, so only the jumps apply. The
+  bots steer the same way. No ping/pong is needed.
 
 ## 4. Snapshots and events
 
@@ -76,10 +81,22 @@ gameplay. The sim stays engine-free; the server binary has no Bevy.
 
 - **Prediction:** the client applies its own commands at once to a copy of the newest
   authoritative state, with the same deterministic sim (`World::set_state` + `World::step`).
-- **Reconciliation:** every frame starts again from the newest snapshot and replays the commands
-  the server has not used (`label >= snapshot tick`); a wrong guess is gone within a round trip.
-- **Interpolation:** other players are drawn 2 ticks (100 ms) behind the newest snapshot,
-  between two snapshots, instead of being predicted.
+  Bit for bit the same as the server, also in the browser against a native server: the sim's
+  trigonometry is the `libm` crate's on every platform ([sim.md](sim.md)); look angles travel as
+  exact `f32`s, so nothing needs quantising.
+- **Reconciliation:** the client reads the network every frame (not only on ticks), starts again
+  from the newest snapshot and replays the commands the server has not used (`label >= snapshot
+  tick`); a wrong guess is gone within a round trip. A snapshot that moves the own player's
+  predicted position is drawn as a correction that fades out over about 100 ms (more than 2 m, or
+  a spawn: at once); on a LAN there are none (section 9).
+- **Interpolation:** other players are drawn on the client's own clock, `delay` ticks behind it,
+  between the two snapshots around that moment (position, yaw the short way round, pitch); never
+  past the newest snapshot. The delay is fitted to how late snapshots arrived in the last 2 s
+  (latest + 1 tick + a quarter tick): it grows at 10 % of a tick per tick and shrinks at 2 %, and
+  when snapshots run dry the other player waits and goes on from there (the delay grows by the
+  wait) instead of jumping ahead. Over 5 m between two snapshots (a respawn) is not slid across.
+  Until v0.6.0 they were drawn 2 ticks behind the newest snapshot, picked on each client tick, so
+  a tick without a new snapshot drew the last stretch again (a step back).
 - **Events and scores come only from the server**, never from prediction: a shot's hit marker
   and damage number appear when the server confirms the hit (in-process: the same tick).
 - **Offline:** `Joining::offline` puts the room in the client process (one in-memory
@@ -132,14 +149,18 @@ too, with fall damage and 120 s rounds that are not enforced).
 
 ## 9. Measured (tsss-server, 2× Xeon E5620)
 
-Release build, server bound to localhost, 2026-12-05.
+Release build, server bound to localhost, 2026-12-05; CPU and smoothness rows updated 2026-12-07
+(v0.7.0).
 
 | What | Value |
 |---|---|
 | Bandwidth, server → client | 7.1–13.0 KB/s per client while two players play (`event=stats`, 10 s windows; about 350–650 B per snapshot at 20 Hz: both avatars move every tick, pieces only when they change). Client → server: one `Input` per tick, about 30–50 B per command, all unconfirmed ones resent |
 | Room step (sim step + snapshots + encoding) | 0.1–0.2 % of the tick budget (`busy_percent`; `--tick-log` `step_us` 9–100 µs) |
-| Server process CPU, two real clients | 5.3–5.5 % of one core (`/proc/<pid>/stat` utime + stime over 12–20 s of play): mostly the WebSocket threads, which poll every 1 ms |
-| Server process CPU, idle | 1.6 % of one core (619 s, no players) |
+| Server process CPU, two real clients | v0.7.0: 0.8 % of one core (40 s run, two Xvfb clients); v0.6.0: 4.8 % (same run), the WebSocket threads polled every 1 ms |
+| Server process CPU, idle | v0.7.0: 0.27 % of one core (60 s); v0.6.0: 1.25 % (60 s; 1.6 % over 619 s on 2026-12-05) |
+| Server process CPU, two bots (in-process clients) | v0.7.0: 1.5 % of one core; v0.6.0: 8.9 % (60 s) |
+| Tick timing | every tick 50 ms apart within the log's 1 ms resolution, before and after |
+| Prediction on a LAN | 0 of 1191 snapshots mispredicted (two Xvfb clients, 30 s, v0.7.0) |
 | Clients under Xvfb + lavapipe | 1–5 fps (software GPU); they still keep up with the server's clock, catching up several ticks per frame |
 
 For comparison, the original streams about 2.4 KB/s per moving player **(inferred)**
@@ -154,6 +175,24 @@ v0.5.1 on `box_1x1`, `practice_basics` and `doors`; all 10 Practice scenarios ha
 `latency=80ms,jitter=20ms,loss=2%`) and `crates/server/tests/online.rs` (real server, two bots
 over localhost WebSockets, a third turned away) both end with every client holding the server's
 exact state, the same pieces and scoreboard, its own player within 5 cm.
+
+## 9a. Smoothness pass (Task 07, v0.7.0)
+
+The first play test (2026-12-06, web build, two tabs of one browser, home LAN) stuttered and
+rubber-banded. What changed on the network side, and why (all measured; the full table of causes
+is in [client.md](client.md), "Smoothness pass"):
+
+- **Other players** move on the client's clock with an adaptive delay (section 5): this was the
+  rubber-banding (headless harness, 80±20 ms and 2 % loss: 58 steps back and 35 pops in 6 s
+  before, none after; real run on two Xvfb clients: speed spread 43 % → 2 %).
+- **Clock**: smooth time scaling instead of bursts of extra commands and skipped ones (section 3):
+  each burst drew the own player a tick ahead in one frame, each skip stood it still for one.
+- **Prediction** is exact across platforms (`libm`; section 5).
+- **Silent clients**: after 250 ms without commands the server lets go of the player's keys
+  (section 3), so a hidden tab no longer runs on for the other player.
+- **Server I/O**: blocking reads, a writer thread per connection that waits on its channel, and a
+  main loop that sleeps until the next tick (`ws.rs`, `rusty1v1-server`): no 1 ms polling.
+- **Tools**: the F3 overlay, session recordings and `tools/session-report` ([client.md](client.md)).
 
 ## 10. How to run
 
