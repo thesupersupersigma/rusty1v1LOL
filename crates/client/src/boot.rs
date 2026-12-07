@@ -630,6 +630,7 @@ fn join(
     mut commands: Commands,
     joining: Option<ResMut<Joining>>,
     mut text: Query<&mut Text, With<LoadingText>>,
+    lockstep: Res<crate::scene::Lockstep>,
     screen: Query<Entity, With<LoadingText>>,
     mut exit: MessageWriter<AppExit>,
 ) {
@@ -647,8 +648,14 @@ fn join(
             }
             world.insert_resource(sim);
         });
-        for e in &screen {
-            commands.entity(e).despawn();
+        // The text stays up ("Starting...") until the first frames have been drawn (`main.rs`).
+        for mut t in &mut text {
+            t.0 = "Starting...".into();
+        }
+        if lockstep.0 {
+            for e in &screen {
+                commands.entity(e).despawn();
+            }
         }
     } else if let Status::Closed(why) = joining.status() {
         let why = format!("could not join: {why}");
