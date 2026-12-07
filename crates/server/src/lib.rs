@@ -282,7 +282,8 @@ pub fn spawn_bot(url: String, data: DataPack, role: Role, name: String) -> BotHa
     let join = thread::spawn(move || {
         let t = ws::connect(&url)?;
         let dt = Duration::from_secs_f32(data.player.time.fixed_delta_time);
-        let mut s = Session::connect(Box::new(t), data, &name, 1);
+        let skin = data.skins.default.clone();
+        let mut s = Session::connect(Box::new(t), data, &name, &skin, 1);
         s.steer_smoothly();
         let mut bot = Bot::new(role);
         let mut next = Instant::now();

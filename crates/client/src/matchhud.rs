@@ -137,6 +137,7 @@ mod tests {
         let roster = [RosterEntry {
             player: 1,
             name: "Friend".into(),
+            skin: String::new(),
             kills: 0,
             deaths: 0,
             connected: true,

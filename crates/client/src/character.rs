@@ -365,19 +365,21 @@ fn ready(
     );
 }
 
-/// The model of one avatar: the scene under the mirrored-GLB fix (`docs/port/coordinates.md`;
-/// the prefab's 0.95 scale is already on its top node).
+/// The model of one avatar: a skin's scene (or the character's own), under the mirrored-GLB fix
+/// (`docs/port/coordinates.md`; the prefab's 0.95 scale is already on its top node), `ground_offset`
+/// metres up so that a skin with other leg lengths stands on the same ground (`skins.ron`).
 pub fn spawn_model(
     commands: &mut Commands,
-    art: &CharacterArt,
+    scene: Handle<WorldAsset>,
+    ground_offset: f32,
     root: Entity,
     id: EntityId,
 ) -> Entity {
     commands
         .spawn((
             Model(id),
-            WorldAssetRoot(art.scene.clone()),
-            Transform::from_rotation(Quat::from_rotation_y(PI)),
+            WorldAssetRoot(scene),
+            Transform::from_xyz(0.0, ground_offset, 0.0).with_rotation(Quat::from_rotation_y(PI)),
             Visibility::default(),
             ChildOf(root),
         ))

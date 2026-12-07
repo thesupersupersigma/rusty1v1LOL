@@ -118,12 +118,19 @@ pub fn run_nudged(frames: Frames, net: Net, mut nudge: Option<Vec3>) -> Report {
             let (rs, rc) = pair_with_clock(None, 2, Some(clock.clone()));
             h.add(Box::new(rs));
             let mut j = Joining {
-                session: Session::connect(Box::new(client_end), data.clone(), "me", 1),
+                session: Session::connect(
+                    Box::new(client_end),
+                    data.clone(),
+                    "me",
+                    &data.skins.default,
+                    1,
+                ),
                 local: None,
                 script: None,
                 server: Some("loopback".into()),
             };
-            let mut r = Session::connect(Box::new(rc), data.clone(), "them", 0);
+            let mut r =
+                Session::connect(Box::new(rc), data.clone(), "them", &data.skins.default, 0);
             let mut waited = 0;
             while !j.poll() {
                 h.exchange();

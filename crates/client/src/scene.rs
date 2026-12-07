@@ -5,6 +5,7 @@ use bevy::camera::PerspectiveProjection;
 use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::math::Affine2;
 use bevy::prelude::*;
+use bevy::world_serialization::WorldAsset;
 use rusty1v1_sim::player::{body_spheres, Avatar, AvatarKind};
 use rusty1v1_sim::world::Config;
 use rusty1v1_sim::EntityId;
@@ -14,6 +15,7 @@ use crate::boot::Library;
 use crate::character::{self, CharacterArt, Rigs};
 use crate::input::Look;
 use crate::sim::Sim;
+use crate::skins::{Pick, Skins};
 
 /// `smoothFollowCrouch`.
 const CROUCH_LERP_RATE: f32 = 20.0;
@@ -200,7 +202,7 @@ fn spawn_view(
     state: &Avatars,
     a: &Avatar,
     me: EntityId,
-    art: Option<&CharacterArt>,
+    model: Option<(Handle<WorldAsset>, f32)>,
 ) -> AvatarView {
     let color = match a.kind {
         AvatarKind::Human if a.id == me => PLAYER_COLOR,
@@ -214,8 +216,8 @@ fn spawn_view(
     let holder = commands
         .spawn((Transform::default(), Visibility::default(), ChildOf(root)))
         .id();
-    if let Some(art) = art {
-        character::spawn_model(commands, art, root, a.id);
+    if let Some((scene, offset)) = model {
+        character::spawn_model(commands, scene, offset, root, a.id);
         return AvatarView {
             root,
             body: None,
@@ -301,6 +303,7 @@ fn avatars(
     mut materials: ResMut<Assets<StandardMaterial>>,
     art: Option<Res<CharacterArt>>,
     rigs: Res<Rigs>,
+    skins: Option<Res<Skins>>,
 ) {
     let cfg = &sim.world().cfg;
     // The character's graph is built the frame the art arrives; wait for it.
@@ -308,14 +311,25 @@ fn avatars(
         return;
     }
     for a in sim.world().avatars.iter().skip(state.views.len()) {
-        let view = spawn_view(
-            &mut commands,
-            &mut materials,
-            &state,
-            a,
-            sim.me,
-            art.as_deref(),
-        );
+        // The skin the roster says (a dummy wears the default), else the fallback chain
+        // (`skins::pick`); an avatar whose skin file is still loading appears when it has arrived.
+        let model = match (&art, &skins) {
+            (Some(art), Some(skins)) => {
+                let wanted = sim
+                    .roster()
+                    .iter()
+                    .find(|r| r.player == a.id && a.kind == AvatarKind::Human)
+                    .map_or(skins.data.default.as_str(), |r| r.skin.as_str());
+                match skins.choose(wanted, true) {
+                    (Pick::Wait, _) => break,
+                    (Pick::Character, _) => Some((art.scene.clone(), 0.0)),
+                    (_, found) => found,
+                }
+            }
+            (Some(art), None) => Some((art.scene.clone(), 0.0)),
+            _ => None,
+        };
+        let view = spawn_view(&mut commands, &mut materials, &state, a, sim.me, model);
         state.views.push(view);
     }
     let Avatars {
@@ -438,6 +452,7 @@ fn avatars(
 }
 
 /// The sim's camera at this frame's interpolated position and look (`Sim::camera`).
+#[allow(clippy::too_many_arguments)]
 pub fn camera(
     sim: Res<Sim>,
     alpha: Res<Alpha>,
@@ -445,6 +460,7 @@ pub fn camera(
     time: Res<Time>,
     mut height: Local<Option<f32>>,
     mut hidden: ResMut<Hidden>,
+    held: Res<HeldCamera>,
     camera: Single<(&mut Transform, &mut Projection), With<MainCamera>>,
 ) {
     let Some(a) = sim.world().avatar(sim.me) else {
@@ -463,10 +479,18 @@ pub fn camera(
     let (yaw, pitch) = rusty1v1_sim::camera::angles(view.forward);
     *transform =
         Transform::from_translation(view.position).with_rotation(Look { yaw, pitch }.rotation());
+    if let Some(held) = held.0 {
+        *transform = held;
+        hidden.0 = false;
+    }
     if let Projection::Perspective(p) = &mut *projection {
         p.fov = view.fov_deg.to_radians();
     }
 }
+
+/// `--camera`: the camera stays where it was put, and the own player is drawn (screenshots).
+#[derive(Resource, Default)]
+pub struct HeldCamera(pub Option<Transform>);
 
 /// Order of a frame once the match is running: bookkeeping, then events and UI state, then drawing.
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
@@ -482,6 +506,7 @@ impl Plugin for ScenePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Alpha>()
             .init_resource::<Hidden>()
+            .init_resource::<HeldCamera>()
             .insert_resource(ClearColor(Color::srgb(0.46, 0.68, 0.92)))
             .insert_resource(GlobalAmbientLight {
                 color: Color::srgb(0.85, 0.9, 1.0),

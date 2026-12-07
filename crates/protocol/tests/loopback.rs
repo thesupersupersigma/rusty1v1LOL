@@ -37,6 +37,7 @@ fn play(mode: &str, netsim: Option<NetSim>, period: Duration, ticks: u32, settle
                 Box::new(client_end),
                 data.clone(),
                 &format!("{role:?}"),
+                &data.skins.default,
                 min_lead,
             );
             (s, Bot::new(role))
@@ -234,7 +235,8 @@ fn a_silent_client_stops_after_a_moment() {
     let mut host = Host::new(Room::new(&data, "Practice", 3, 2).unwrap());
     let (server_end, client_end) = pair(None, 1);
     host.add(Box::new(server_end));
-    let mut s = Session::connect(Box::new(client_end), data, "tab", 0);
+    let skin = data.skins.default.clone();
+    let mut s = Session::connect(Box::new(client_end), data, "tab", &skin, 0);
     let walk = PlayerInput {
         move_y: 1.0,
         ..Default::default()
@@ -268,4 +270,40 @@ fn a_silent_client_stops_after_a_moment() {
         "still walking after {} ticks",
         n + 2
     );
+}
+
+#[test]
+fn players_see_each_others_skins() {
+    let data = data();
+    let cyber = "lol.1v1.playerskins.pack.quick.cyber";
+    let mut host = Host::new(Room::new(&data, "Practice", 5, 2).unwrap());
+    // The second player asks for a skin that does not exist: the room gives it the default.
+    let mut sessions: Vec<Session> = [cyber, "no such skin"]
+        .iter()
+        .enumerate()
+        .map(|(i, skin)| {
+            let (server_end, client_end) = pair(None, i as u64 + 1);
+            host.add(Box::new(server_end));
+            Session::connect(Box::new(client_end), data.clone(), "p", skin, 0)
+        })
+        .collect();
+    for _ in 0..10 {
+        host.tick();
+        for s in &mut sessions {
+            s.update();
+        }
+    }
+    let want = [cyber.to_owned(), data.skins.default.clone()];
+    assert_eq!(
+        host.room
+            .roster()
+            .iter()
+            .map(|r| r.skin.clone())
+            .collect::<Vec<_>>(),
+        want
+    );
+    for s in &sessions {
+        let seen: Vec<_> = s.roster().iter().map(|r| r.skin.clone()).collect();
+        assert_eq!(seen, want, "every client sees both skins");
+    }
 }

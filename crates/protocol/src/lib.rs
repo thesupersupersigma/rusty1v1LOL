@@ -24,7 +24,7 @@ use serde::{Deserialize, Serialize};
 pub use snapshot::Snapshot;
 
 /// Bumped on every change to a message or to anything a message carries (sim state included).
-pub const PROTOCOL_VERSION: u16 = 2;
+pub const PROTOCOL_VERSION: u16 = 3;
 /// Default server port (`rusty1v1-server --bind`).
 pub const DEFAULT_PORT: u16 = 9800;
 /// Most inputs one [`ClientMsg::Input`] carries (the oldest unconfirmed first).
@@ -36,7 +36,13 @@ pub const MAX_NAME: usize = 24;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum ClientMsg {
     /// First message. The server answers [`ServerMsg::Welcome`] or [`ServerMsg::Rejected`].
-    Hello { version: u16, name: String },
+    /// `skin` is the skin the player wears, an id of `skins.ron` (the original sends the same string
+    /// in `ChangeSkinsRPC`); an id the server does not know becomes the default skin.
+    Hello {
+        version: u16,
+        name: String,
+        skin: String,
+    },
     /// Commands for consecutive ticks starting at `first`: `inputs[i]` is for the step that
     /// starts at world tick `first + i`. Every unconfirmed command is sent again each tick, so a
     /// lost message costs nothing while the next one arrives in time. `PlayerInput::player` is
@@ -77,6 +83,8 @@ pub enum ServerMsg {
 pub struct RosterEntry {
     pub player: EntityId,
     pub name: String,
+    /// The skin id the room accepted for the player (always a known one).
+    pub skin: String,
     pub kills: u32,
     pub deaths: u32,
     pub connected: bool,
@@ -152,6 +160,7 @@ mod tests {
             ClientMsg::Hello {
                 version: PROTOCOL_VERSION,
                 name: "Super".into(),
+                skin: "lol.1v1.playerskins.pack.quick.cyber".into(),
             },
             ClientMsg::Input {
                 ack: Some(77),

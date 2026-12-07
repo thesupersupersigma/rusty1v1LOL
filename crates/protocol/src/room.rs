@@ -4,6 +4,7 @@
 //! all come out of the sim. Transport-agnostic (bytes in, bytes out), so the dedicated server
 //! and offline Practice (`LocalServer` in the client) share it.
 use glam::Vec3;
+use rusty1v1_data::skins::SkinsFile;
 use rusty1v1_data::DataPack;
 use rusty1v1_sim::world::WorldState;
 use rusty1v1_sim::{EntityId, PlayerInput, SimError, SimEvent, World};
@@ -53,6 +54,8 @@ pub struct Room {
     mode: String,
     seed: u64,
     max_players: usize,
+    /// The skins a player may ask for (`skins.ron`); anything else becomes the default.
+    skins: SkinsFile,
     clients: BTreeMap<ClientId, Client>,
     next_client: ClientId,
     history: VecDeque<WorldState>,
@@ -121,6 +124,7 @@ impl Room {
             mode: mode.to_owned(),
             seed,
             max_players,
+            skins: data.skins.clone(),
             clients: BTreeMap::new(),
             next_client: 0,
             log: VecDeque::new(),
@@ -186,8 +190,15 @@ impl Room {
             .is_some();
         let result = match (msg, joined) {
             (Err(e), _) => Err(e.to_string()),
-            (Ok(ClientMsg::Hello { version, name }), false) => {
-                self.hello(c, version, &name);
+            (
+                Ok(ClientMsg::Hello {
+                    version,
+                    name,
+                    skin,
+                }),
+                false,
+            ) => {
+                self.hello(c, version, &name, &skin);
                 Ok(())
             }
             (Ok(ClientMsg::Input { ack, first, inputs }), true) => {
@@ -205,7 +216,7 @@ impl Room {
         result
     }
 
-    fn hello(&mut self, c: ClientId, version: u16, name: &str) {
+    fn hello(&mut self, c: ClientId, version: u16, name: &str, skin: &str) {
         let reject = if version != PROTOCOL_VERSION {
             Some(format!(
                 "protocol version {version}, the server speaks {PROTOCOL_VERSION}"
@@ -234,6 +245,7 @@ impl Room {
         self.roster.push(RosterEntry {
             player,
             name: clean_name(name).expect("checked above"),
+            skin: self.skins.resolve(skin).id.clone(),
             kills: 0,
             deaths: 0,
             connected: true,
