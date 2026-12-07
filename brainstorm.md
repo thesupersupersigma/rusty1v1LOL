@@ -19,21 +19,19 @@ A plan, not set in stone. Task numbers ahead are rough; each phase may take more
 tasks than listed. Versions: `v0.N.0` = after task N, side quests and fixes take the
 patch number (`v0.2.1`, `v0.5.2`...), `v1.0.0` = the revival is fully done (see 1.11).
 
-**Where we are (2026-12-07):** Tasks 01–09 done on tsss-server (1.19), latest tag **v0.9.0**.
-Players are the real character: the baked `PolyPlayer` with the original `PlayerAnimator` run
-from `animator.ron` (layers, masks, blend trees, transitions; `docs/port/character.md` §9), in
-**any of the original's 27 skins** (`--skin <id>` or `&skin=` in the web URL, sent in the join message
-and drawn for everyone; the default is Quick, `Default` is the plain mannequin; `docs/port/skins.md`),
-held and aimed like the original (`PlayerIK`: the arms follow the look pitch), with mirrored crouch
-walks and a reproduction of the original's toon shader. The server runs the original **`1v1`** by
-default: 3 s start, a kill, a leaver or 100 s end the match, result screen, rematch with Enter (1.23;
-`docs/port/sim.md` "Match flow"). Two people play on the LAN or over Tailscale (`docs/port/client.md`,
-"How to play"). Still open: Super's play test of the skins, the Windows build on real Windows, the
-original's mouse sensitivity (1.20), Violet's own three clips (an optional Unity bake, `skins.md` §7)
-and whether the map and the building pieces should get the toon shader too (they use its sibling).
-Next, in this order (Super, play test 3): **Task 10** the UI and menus 1:1 with the original (result
-screen, win counting, "Play again"), **Task 11+** more modes; then Super tests over his Cloudflare
-Tunnel.
+**Where we are (2026-12-07):** Tasks 01–10 done on tsss-server (1.19), latest tag **v0.10.0**.
+The game opens in **the original's menus** (`docs/port/ui.md`): its layouts converted from the scene files
+(`tools/scripts/ui_tree.py` → `datagen` → `data/original/ui.ron`, art and English texts in
+`ignored/assets/ui/`): boot screen, name entry, lobby, mode select, settings (applied live, key bindings,
+the server address), locker (the 27 skins with a 3D preview, equip), the matchmaking loader, the in-match
+HUD, pause menu, and the 1v1 result screen with the original's counting and **Play again**, which queues
+again through the server's new **lobby** (rooms per match, several at once; protocol 4; `docs/port/netcode.md`
+§11). The name, skin, mode, settings and stats are kept locally (`profile.rs`) until there is a backend. The
+map and building pieces are toon-shaded too. Players are the real character in any of the 27 skins with
+`PlayerIK` (Task 09). To play: open `http://10.0.0.140:8787/` (`docs/port/client.md`, "How to play").
+Still open: Super's play test of the menus, the Windows build on real Windows, Violet's own three clips
+(optional), whether `1v1` should count wins (the original's `1v1` is a custom game and does not; ui.md §4).
+Next (Super, play test 3): **Task 11+** more modes; then Super tests over his Cloudflare Tunnel.
 
 ### Phase 1: first playable — Practice, offline (Tasks 01–06)
 | Task | What you get | State |
@@ -66,7 +64,7 @@ Tunnel.
 | ~~10+~~ | **Online, continued:** dedicated-server polish, rooms/matchmaking, more modes online | → renumbered 2026-12-07: 08 and 09 merged, now 09+ |
 | ~~09+~~ | **Online, continued:** dedicated-server polish, rooms/matchmaking, more modes online | → re-planned 2026-12-07 after play test 3: split into the rows below; rooms and matchmaking come with Task 10's "Play again" flow |
 | 09 | **Skins + character polish:** every player skin (the plain default one too) on the shared rig, aim IK, mirrored crouch clips, toon shading, weapon grips | ✅ v0.9.0 |
-| 10 | **UI and menus ported 1:1**, with the original result screen, win counting and "Play again" flow (replaces our in-place rematch, 1.23) | in progress |
+| 10 | **UI and menus ported 1:1**, with the original result screen, win counting and "Play again" flow (replaces our in-place rematch, 1.23) | ✅ v0.10.0 |
 | 11+ | **More modes:** Box Fight, Zone Wars, then zone, loot and bots for Battle Royale | planned |
 | – | **Cloudflare Tunnel play test** (Super and friends, behind Cloudflare Access, section 2) | after Task 11 |
 | ~~08~~ | Local server loopback + `rusty1v1-protocol` (online becomes a transport swap) | → re-scoped 2026-12-04: part of 07+ |
@@ -315,6 +313,13 @@ with a reset arena, and the room counts wins as the score. The original shows no
 - Update (2026-12-07, play test 3): Super wants the result screen, the win counting and "Play again"
   exactly like the original. Task 10 replaces our in-place rematch with the original flow (the extra
   above stays until then).
+- Update (2026-12-07, Task 10, v0.10.0): **the rematch extra is removed; the original flow is ported.** A room
+  plays one match; the result screen (Victory! / Defeat / Time's Up!, `(kills/deaths)`, Winner!) offers Continue
+  (back to the menu) and Play Again (back into matchmaking after 1 s, `Connector.WaitAndPlayAgain`); the server is
+  now a lobby that matches two queued players into a new room (`docs/port/netcode.md` §11). The room's win count
+  and the start countdown are gone; wins are counted in the profile with the original's rule
+  (`GeneralDataModel.UpdateLocalStats`) and shown on the mode button ("Wins: N"). Decision: `1v1` counts,
+  although the original's `1v1` is a custom game that does not (`docs/port/ui.md` §4).
 
 ### 1.24 Super's answers after Task 09 — 2026-12-07
 **Decision (Super, 2026-12-07):**
@@ -447,3 +452,4 @@ with a reset arena, and the room counts wins as the score. The original shows no
   `PlayerIK`, mirrored crouch clips, weapon grips and a toon material. Offline Practice hashes are
   those of v0.8.0. Only Violet's three own clips would need Unity again (optional).
 - **2026-12-07**: Super answered Task 09's questions (1.24): toon shading for the map and pieces, Violet's own clips later and optional, the unused hats and masks only if the original UI equips them. Task 10 (UI and menus 1:1) started.
+- **2026-12-07**: Task 10 done (v0.10.0): the original's menus, HUD, locker, settings and result screen, converted from its scene files and drawn as Bevy UI, with a local profile; Play again through the server's new lobby and rooms (the in-place rematch is gone, 1.23); toon-shaded map and pieces; three subagents ported settings, locker and HUD.
