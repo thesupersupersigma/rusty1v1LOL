@@ -874,6 +874,8 @@ mod tests {
         );
     }
 
+    // The web build has no folders to look at: `roots` returns fixed URLs there.
+    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn assets_flag_wins_and_is_absolute() {
         let (assets, data) = roots(Some(Path::new("some/dir")));

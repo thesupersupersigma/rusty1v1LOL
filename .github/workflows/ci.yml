@@ -30,5 +30,7 @@ jobs:
       # validates data/original.
       - run: cargo fmt --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
+      # The browser build has its own code paths (cfg wasm32); only the client is built for it.
+      - run: cargo clippy -p rusty1v1-client --target wasm32-unknown-unknown --all-targets -- -D warnings
       - run: cargo test --workspace
       - run: cargo run -p assetcheck -- --allow-missing
