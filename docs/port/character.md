@@ -1125,10 +1125,23 @@ is a deeper blue than its material's `_Color` (0.40, 0.61, 1.0), which is what t
 
 Not reproduced: the silhouette pass (`_SilhouetteEnabled`), `_SpecularColor2` (the specular map), the
 `…Pattern` variant's pattern texture, received shadows, and anything TCP2 does that these properties do
-not name. **Building pieces and the map are not touched**: they use `FadeToonShader`, the same family
-without rim, emission or specular map (`Builds_Brick.mat`: `_HColor` (0.64, 0.66, 0.75), `_SColor`
-(0.33, 0.36, 0.55), wrap 1, ramp 0.5/0.2, no specular), which is a different shader. Pieces keep their
-matte standard materials; the same `ToonMaterial` could draw them with those numbers.
+not name.
+
+**Building pieces and the ground (Task 10, Super's answer 2026-12-07, `brainstorm.md` §1.24).** Pieces use
+`FadeToonShader`, the same family without rim, emission or specular map; the ground uses `BasicToonShader`
+(`FadeToonShader`'s sibling, with an emission slot it does not use). The same `ToonMaterial` draws both with
+their materials' numbers (`ToonMaterial::brick` and `::ground` in `toon.rs`; the piece GLBs and the ground
+carry no extras, so the numbers are written there with the file they come from):
+
+| Material | Shader | `_HColor` | `_SColor` | threshold / smoothing / wrap | specular |
+|---|---|---|---|---|---|
+| `Material/Builds_Brick.mat` | `FadeToonShader` | (0.64, 0.66, 0.75) | (0.33, 0.36, 0.55) | 0.5 / 0.2 / 1 | black (none) |
+| `Material/Ground08.mat` | `BasicToonShader` | (0.71, 0.71, 0.71) | (0.14, 0.14, 0.14) | 0.4 / 1 / 1 | 0.5, roughness 0.9 |
+
+Pieces are drawn on both sides (`double_sided`: edit shapes are mirrored with a negative scale), the ground
+keeps its 10 × 10 tiling (`uv` = Unity's `_BaseMap_ST`). The same 0.6 brightness applies **(inferred)**. Not
+reproduced: `FadeToonShader`'s fade (`_RenderingMode`, the placement dissolve), received shadows. Before and
+after: `ignored/screenshots/task10/00_toon_before.png`, `00_toon_after.png`.
 
 ### Gaps (what Bevy's graph or this port does not do)
 

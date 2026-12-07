@@ -3,7 +3,6 @@
 //! ([`crate::character`]), else capsules (`--capsules`, builds without the art).
 use bevy::camera::PerspectiveProjection;
 use bevy::core_pipeline::tonemapping::Tonemapping;
-use bevy::math::Affine2;
 use bevy::prelude::*;
 use bevy::world_serialization::WorldAsset;
 use rusty1v1_sim::player::{body_spheres, Avatar, AvatarKind};
@@ -16,6 +15,7 @@ use crate::character::{self, CharacterArt, Rigs};
 use crate::input::Look;
 use crate::sim::Sim;
 use crate::skins::{Pick, Skins};
+use crate::toon::ToonMaterial;
 
 /// `smoothFollowCrouch`.
 const CROUCH_LERP_RATE: f32 = 20.0;
@@ -110,6 +110,7 @@ fn setup(
     lib: Res<Library>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut toons: ResMut<Assets<ToonMaterial>>,
 ) {
     let cfg = &sim.world().cfg;
     commands.spawn((
@@ -140,20 +141,24 @@ fn setup(
         Transform::from_rotation(Quat::from_euler(EulerRot::YXZ, -2.2, -0.9, 0.0)),
     ));
 
-    // The ground cube of the scene, with `Ground08.mat`'s tiling (`docs/port/assets.md`).
+    // The ground cube of the scene, toon-shaded with `Ground08.mat`'s numbers and tiling
+    // (`docs/port/assets.md`).
     let ground = &cfg.map.ground;
-    let mut surface = matte(if lib.ground.is_some() {
+    let tint = if lib.ground.is_some() {
         Color::WHITE
     } else {
         Color::srgb(0.35, 0.55, 0.28)
-    });
-    surface.base_color_texture = lib.ground.clone();
-    surface.uv_transform =
-        Affine2::from_scale_angle_translation(Vec2::splat(10.0), 0.0, Vec2::splat(0.25));
+    };
+    let surface = ToonMaterial::ground(
+        lib.ground.clone(),
+        tint.to_linear(),
+        Vec2::splat(10.0),
+        Vec2::splat(0.25),
+    );
     let cube = meshes.add(Cuboid::new(1.0, 1.0, 1.0));
     commands.spawn((
         Mesh3d(cube.clone()),
-        MeshMaterial3d(materials.add(surface)),
+        MeshMaterial3d(toons.add(surface)),
         Transform {
             translation: ground.position,
             rotation: ground.rotation,

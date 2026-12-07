@@ -369,7 +369,8 @@ it, falling off the map and back, and the HUD at 800x600 (before and after).
 1. The character is any of the original's 27 skins with the original animator, `PlayerIK` for the arms,
    mirrored crouch clips and a reproduction of its toon shader, without foot IK, the skins' effects and
    Violet's three own clips ([character.md](character.md) §9 "Gaps", [skins.md](skins.md) §6). Dummies
-   wear the default skin. The map and the building pieces are not toon-shaded (they use another shader).
+   wear the default skin. Since v0.10.0 the building pieces and the ground are toon-shaded too
+   (`FadeToonShader` / `BasicToonShader` numbers, [character.md](character.md) §9 "Toon shading").
 2. No kill cam. The sniper scope is a plain circle with two lines, not the original's art.
 3. Camera, shots, collision and aiming differences are the sim's ([sim.md](sim.md), differences 4
    and 7). Camera zoom and recoil are drawn between two 20 Hz ticks.
@@ -378,8 +379,7 @@ it, falling off the map and back, and the HUD at 800x600 (before and after).
    their 2x2 grid flat; no confirm-on-release setting.
 6. Effects are placeholders (flash sphere, line tracer, plain numbers); no particles, piece health
    fade, dissolve or placement slide.
-7. Lighting is one directional light (all WebGL2 allows) and ambient: no shadows, skybox or URP post effects. The toon
-   brick shader is replaced by its highlight colour as a flat tint **(inferred)**. The small
+7. Lighting is one directional light (all WebGL2 allows) and ambient: no shadows, skybox or URP post effects. The small
    see-through gaps in walls are in the original `Wall_New` mesh; walls collide as the original's
    solid boxes.
 8. The ground collider floats 9 cm above the ground mesh, as in the original, so feet do too.
@@ -391,7 +391,7 @@ it, falling off the map and back, and the HUD at 800x600 (before and after).
 ## (inferred) list
 
 Wheel cycling; the scope overlay's look; the default pickaxe skin (`Pickaxe_Default`); weapon model
-chosen by `WeaponType`; light setup and colours; brick tint; skin names and rarity, the toon model and its
+chosen by `WeaponType`; light setup and colours; the toon brightness on pieces and ground; skin names and rarity, the toon model and its
 0.6 brightness, the weapon's world scale in the hand, the remote players' aim point and the head-forward
 limit of the IK ([character.md](character.md) §9); which of two sound variants
 plays (by tick parity, the original picks at random); damage number style.
@@ -400,10 +400,8 @@ plays (by tick parity, the original picks at random); damage number style.
 
 1. Is the original's 0.28 default sensitivity right on a real mouse (it is 2.8 × Task 04's)?
 2. Touch controls for the phone.
-3. Real shaders for bricks, and shadows, once there is a GPU to judge them on. The character's toon
-   shader is reproduced; the map and building pieces use its sibling `FadeToonShader` (same ramp and
-   specular model, `Builds_Brick.mat` numbers in [character.md](character.md) §9): the same material could
-   draw them if wanted.
+3. Shadows, once there is a GPU to judge them on. The toon shaders of the characters, the building
+   pieces and the ground are reproduced ([character.md](character.md) §9).
 
 ## Notes for Task 04.1 (CI)
 
