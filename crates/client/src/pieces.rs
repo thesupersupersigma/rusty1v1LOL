@@ -225,7 +225,7 @@ fn imagined(def: &BuildPieceDef, kind: BuildingType, pos: Vec3, yaw_deg: f32, ma
 }
 
 #[derive(Resource, Default)]
-struct PieceViews {
+pub(crate) struct PieceViews {
     /// Entity and the shape it was drawn with.
     placed: HashMap<PieceId, (Entity, PlacedKey)>,
     ghost: Option<(Entity, GhostKey)>,

@@ -141,7 +141,20 @@ pub struct MatchSetup {
     pub netsim: Option<NetSim>,
     /// `--capsules`: no character model.
     pub capsules: bool,
+    /// The original's menus decide what to play (`menu.rs`); false when the command line or the page
+    /// URL already says (`--connect`, `--mode`, `--script`, unattended runs): developer overrides.
+    pub menus: bool,
 }
+
+/// The data pack, once loaded: what the menus start matches with.
+#[derive(Resource, Clone)]
+pub struct Game {
+    pub data: DataPack,
+}
+
+/// Why joining a match failed (menus show it instead of quitting).
+#[derive(Resource, Debug, Clone)]
+pub struct JoinFailed(pub String);
 
 #[derive(Deserialize)]
 struct ManifestEntry {
@@ -749,6 +762,19 @@ fn finish(
     let steps = script.map(|s| s.steps.clone());
     let mut data = art.data.clone();
     fixed.set_timestep_seconds(f64::from(data.player.time.fixed_delta_time));
+    commands.insert_resource(Game {
+        data: art.data.clone(),
+    });
+    if setup.menus {
+        // The menus take it from here (`menu.rs`).
+        for mut t in &mut text {
+            t.0.clear();
+        }
+        commands.insert_resource(Keymap::from_actions(&art.data.input_actions));
+        commands.insert_resource(lib);
+        commands.remove_resource::<Loading>();
+        return;
+    }
     let joining = if let Some(url) = &setup.connect {
         info!("joining {url} as {:?}", setup.name);
         Joining::online(
@@ -757,6 +783,7 @@ fn finish(
             &setup.name,
             &art.skin,
             url,
+            "",
             steps,
         )
     } else {
@@ -769,7 +796,7 @@ fn finish(
         if let Some(s) = script {
             s.configure(&mut data);
         }
-        match Joining::offline(&data, &mode, seed, steps, setup.netsim, &art.skin) {
+        match Joining::offline(&data, &mode, seed, steps, setup.netsim, &setup.name, &art.skin) {
             Ok(j) => {
                 info!("match: mode {mode}, seed {seed}");
                 j
@@ -799,6 +826,7 @@ fn join(
     mut text: Query<&mut Text, With<LoadingText>>,
     lockstep: Res<crate::scene::Lockstep>,
     screen: Query<Entity, With<LoadingText>>,
+    setup: Res<MatchSetup>,
     mut exit: MessageWriter<AppExit>,
 ) {
     let Some(mut joining) = joining else { return };
@@ -827,7 +855,12 @@ fn join(
     } else if let Status::Closed(why) = joining.status() {
         let why = format!("could not join: {why}");
         commands.remove_resource::<Joining>();
-        fail(&why, &mut text, &mut exit);
+        if setup.menus {
+            warn!("{why}");
+            commands.insert_resource(JoinFailed(why));
+        } else {
+            fail(&why, &mut text, &mut exit);
+        }
     }
 }
 

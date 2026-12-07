@@ -534,7 +534,7 @@ pub fn spawn_model(
 /// This frame's animation cues per avatar, from the sim's events (read before the effects take
 /// them).
 #[derive(Resource, Default)]
-struct Cues(Vec<(EntityId, Cue)>, Vec<EntityId>);
+pub(crate) struct Cues(Vec<(EntityId, Cue)>, Vec<EntityId>);
 
 fn cues(sim: Res<Sim>, mut cues: ResMut<Cues>) {
     cues.0.clear();

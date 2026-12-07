@@ -83,6 +83,7 @@ impl Joining {
         seed: u64,
         script: Option<Vec<Step>>,
         netsim: Option<NetSim>,
+        name: &str,
         skin: &str,
     ) -> Result<Self, String> {
         let room = Room::new(data, mode, seed, 1).map_err(|e| e.to_string())?;
@@ -90,8 +91,7 @@ impl Joining {
         let (server_end, client_end) = pair(netsim, seed);
         local.add(Box::new(server_end));
         let min_lead = i32::from(netsim.is_some());
-        let session =
-            Session::connect(Box::new(client_end), data.clone(), "Player", skin, min_lead);
+        let session = Session::connect(Box::new(client_end), data.clone(), name, skin, min_lead);
         Ok(Self {
             session,
             local: Some(local),
@@ -100,17 +100,18 @@ impl Joining {
         })
     }
 
-    /// Online over `transport`, to the server at `url`.
+    /// Online over `transport`, to the server at `url`, queueing for `mode` (empty: the server's).
     pub fn online(
         transport: Box<dyn Transport>,
         data: &DataPack,
         name: &str,
         skin: &str,
         url: &str,
+        mode: &str,
         script: Option<Vec<Step>>,
     ) -> Self {
         Self {
-            session: Session::connect(transport, data.clone(), name, skin, 1),
+            session: Session::queue(transport, data.clone(), name, skin, mode, 1),
             local: None,
             script,
             server: Some(url.to_owned()),
@@ -128,6 +129,11 @@ impl Joining {
 
     pub fn status(&self) -> &Status {
         self.session.status()
+    }
+
+    /// Leaves the queue or the room before the match started.
+    pub fn leave(&mut self) {
+        self.session.leave();
     }
 
     pub fn into_sim(self) -> Sim {
@@ -170,6 +176,8 @@ pub struct Sim {
     frame_time: f64,
     /// Added to the own player's drawn position: what is left of recent corrections.
     error: Vec3,
+    /// `--auto` test runs: a scripted player plays this one (`rusty1v1_protocol::bot`).
+    pub bot: Option<rusty1v1_protocol::bot::Bot>,
 }
 
 impl Sim {
@@ -211,6 +219,7 @@ impl Sim {
             lags: VecDeque::new(),
             frame_time: 0.0,
             error: Vec3::ZERO,
+            bot: None,
         };
         sim.events = sim.session.take_events();
         sim
@@ -371,7 +380,12 @@ impl Sim {
     }
 
     pub fn scripted(&self) -> bool {
-        self.script.is_some()
+        self.script.is_some() || self.bot.is_some()
+    }
+
+    /// Leaves the match on purpose (the server hands it to the others).
+    pub fn leave(&mut self) {
+        self.session.leave();
     }
 
     /// One frame of `dt` game time: runs the ticks that are due (stopping once `played` reaches
@@ -466,6 +480,9 @@ impl Sim {
 
     fn next_input(&mut self, live: PlayerInput) -> PlayerInput {
         let me = self.me;
+        if let (Some(bot), Some(world)) = (&mut self.bot, self.session.world()) {
+            return bot.input(world, me);
+        }
         let Some(script) = &mut self.script else {
             return live;
         };
@@ -575,7 +592,8 @@ pub(crate) mod tests {
     pub(crate) fn offline(seed: u64, script: Option<Vec<Step>>) -> Sim {
         let data = data();
         let skin = data.skins.default.clone();
-        let mut j = Joining::offline(&data, "Practice", seed, script, None, &skin).unwrap();
+        let mut j =
+            Joining::offline(&data, "Practice", seed, script, None, "Player", &skin).unwrap();
         assert!(j.poll(), "offline join takes one exchange");
         j.into_sim()
     }
@@ -676,6 +694,7 @@ pub(crate) mod tests {
                 sc.seed,
                 Some(sc.steps.clone()),
                 None,
+                "Player",
                 &data.skins.default,
             )
             .unwrap();

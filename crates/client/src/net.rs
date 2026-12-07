@@ -24,7 +24,7 @@ struct NameTag;
 struct Scoreboard;
 
 #[derive(Resource, Default)]
-struct Tags(HashMap<EntityId, Entity>);
+pub(crate) struct Tags(HashMap<EntityId, Entity>);
 
 /// Names float above the other players' heads.
 fn name_tags(

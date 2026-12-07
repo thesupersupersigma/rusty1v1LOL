@@ -314,7 +314,12 @@ fn grab_cursor(
     keymap: Res<Keymap>,
     mut cursor: Single<&mut CursorOptions>,
     mut grab: ResMut<Grab>,
+    pointer: Option<Res<crate::ui::Pointer>>,
+    screens: Option<Res<crate::matchui::MatchUi>>,
 ) {
+    // A click on a menu button, or while a match screen has the mouse, is the screen's.
+    let ui_owns = pointer.is_some_and(|p| p.over_ui)
+        || screens.is_some_and(|s| s.paused || s.result || s.settings);
     #[cfg(target_arch = "wasm32")]
     let captured = {
         let locked = browser_locked();
@@ -329,7 +334,7 @@ fn grab_cursor(
 
     if captured && keymap.just_pressed(Action::Release, &keys, &mouse) {
         set_grab(&mut cursor, false);
-    } else if !captured && mouse.just_pressed(MouseButton::Left) {
+    } else if !captured && mouse.just_pressed(MouseButton::Left) && !ui_owns {
         set_grab(&mut cursor, true);
         grab.swallow = true;
     }

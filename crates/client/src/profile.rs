@@ -1,0 +1,333 @@
+//! The player's profile: what the original keeps on its servers (`ServerUser`: nickname, equipped skin,
+//! `Settings`, `GeneralData.Stats`) plus what it keeps in `PlayerPrefs` (the last mode, the settings),
+//! kept locally until there is a backend (`docs/port/ui.md` §7): a RON file in the user's config
+//! folder natively, `localStorage` in the browser. A backend replaces [`Store`].
+use bevy::prelude::*;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+/// `SettingsPanel`'s PC settings with their defaults (`DEC/SettingsPanel.cs:360-390`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    /// Mouse sensitivity slider, x and y (0.28).
+    pub sensitivity: [f32; 2],
+    /// `ZoomedInMultiplier` (aiming) and `SniperZoomedInMultiplier` (through a scope), 1 each.
+    pub aim: f32,
+    pub sniper_aim: f32,
+    pub invert_y: bool,
+    pub auto_open_doors: bool,
+    pub edit_on_release: bool,
+    pub reset_edit_without_confirm: bool,
+    pub scroll_wheel_reset: bool,
+    pub show_fps: bool,
+    pub streamer_mode: bool,
+    /// Game sounds (1) and music (0.5).
+    pub sfx_volume: f32,
+    pub music_volume: f32,
+    /// The colour slider (0.6).
+    pub color: f32,
+    /// Quality level (2 on Steam).
+    pub quality: u8,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            sensitivity: [0.28, 0.28],
+            aim: 1.0,
+            sniper_aim: 1.0,
+            invert_y: false,
+            auto_open_doors: true,
+            edit_on_release: true,
+            reset_edit_without_confirm: true,
+            scroll_wheel_reset: false,
+            show_fps: false,
+            streamer_mode: false,
+            sfx_volume: 1.0,
+            music_volume: 0.5,
+            color: 0.6,
+            quality: 2,
+        }
+    }
+}
+
+/// `MatchResult` (`DEC/MatchResult.cs`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MatchResult {
+    None,
+    Win,
+    Loss,
+    Tie,
+}
+
+/// `ServerUserStats` (`DEC/ServerUserStats.cs`).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Stats {
+    pub total_kills: u32,
+    pub total_deaths: u32,
+    pub victories: BTreeMap<String, u32>,
+    pub defeats: BTreeMap<String, u32>,
+    pub total_games_played: u32,
+    pub consecutive_wins: u32,
+}
+
+impl Stats {
+    /// `GeneralDataModel.UpdateLocalStats` (`DEC/GeneralDataModel.cs:154-179`).
+    pub fn update(&mut self, result: MatchResult, mode: &str, deaths: u32, kills: u32) {
+        match result {
+            MatchResult::Win => {
+                self.consecutive_wins += 1;
+                *self.victories.entry(mode.to_owned()).or_default() += 1;
+            }
+            MatchResult::Tie | MatchResult::None => self.consecutive_wins = 0,
+            MatchResult::Loss => {
+                self.consecutive_wins = 0;
+                *self.defeats.entry(mode.to_owned()).or_default() += 1;
+            }
+        }
+        self.total_deaths += deaths;
+        self.total_kills += kills;
+        self.total_games_played += 1;
+    }
+
+    /// `VictoriesAmountItemHandler` over `modes`.
+    pub fn victories_in(&self, modes: &[&str]) -> u32 {
+        modes.iter().filter_map(|m| self.victories.get(*m)).sum()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Resource)]
+#[serde(default)]
+pub struct Profile {
+    /// The nickname; `None` until the player chose one (the name screen shows then).
+    pub name: Option<String>,
+    /// The equipped skin, an id of `skins.ron`; `None` is the starting default.
+    pub skin: Option<String>,
+    /// The selected mode (`ChangeModeButton.LAST_USED_MODE_KEY`).
+    pub mode: String,
+    /// The game server (web: set in the settings; empty = the page's host, port 9800).
+    pub server: String,
+    pub settings: Settings,
+    pub stats: Stats,
+}
+
+impl Default for Profile {
+    fn default() -> Self {
+        Self {
+            name: None,
+            skin: None,
+            mode: DEFAULT_MODE.into(),
+            server: String::new(),
+            settings: Settings::default(),
+            stats: Stats::default(),
+        }
+    }
+}
+
+/// The mode selected on a first launch: the original's is `1v1_Clash` online and `Practice` offline
+/// (`GameProperties.asset`); this port plays `1v1` online (`docs/port/ui.md` §3).
+pub const DEFAULT_MODE: &str = "1v1";
+
+/// Where a profile is kept.
+pub trait Store: Send + Sync {
+    fn load(&self) -> Option<String>;
+    fn save(&self, text: &str) -> Result<(), String>;
+}
+
+impl Profile {
+    /// The stored profile, or a new one when there is none or it does not read (logged).
+    pub fn load(store: &dyn Store) -> Self {
+        let Some(text) = store.load() else {
+            return Self::default();
+        };
+        ron::from_str(&text).unwrap_or_else(|e| {
+            warn!("profile does not read ({e}); starting a new one");
+            Self::default()
+        })
+    }
+
+    pub fn save(&self, store: &dyn Store) {
+        let text = ron::ser::to_string_pretty(self, ron::ser::PrettyConfig::new())
+            .expect("a profile always serializes");
+        if let Err(e) = store.save(&text) {
+            warn!("profile not saved: {e}");
+        }
+    }
+}
+
+/// The store this build uses, as a resource.
+#[derive(Resource)]
+pub struct ProfileStore(pub Box<dyn Store>);
+
+/// Native: `$XDG_CONFIG_HOME/rusty1v1LOL/profile.ron` (else `~/.config/...`; `%APPDATA%` on Windows).
+#[cfg(not(target_arch = "wasm32"))]
+pub struct FileStore(pub std::path::PathBuf);
+
+#[cfg(not(target_arch = "wasm32"))]
+impl FileStore {
+    pub fn default_path() -> Option<std::path::PathBuf> {
+        let base = std::env::var_os("XDG_CONFIG_HOME")
+            .map(std::path::PathBuf::from)
+            .or_else(|| std::env::var_os("APPDATA").map(std::path::PathBuf::from))
+            .or_else(|| {
+                std::env::var_os("HOME").map(|h| std::path::Path::new(&h).join(".config"))
+            })?;
+        Some(base.join("rusty1v1LOL").join("profile.ron"))
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Store for FileStore {
+    fn load(&self) -> Option<String> {
+        std::fs::read_to_string(&self.0).ok()
+    }
+
+    fn save(&self, text: &str) -> Result<(), String> {
+        if let Some(dir) = self.0.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        }
+        std::fs::write(&self.0, text).map_err(|e| format!("{}: {e}", self.0.display()))
+    }
+}
+
+/// Web: `localStorage["rusty1v1LOL.profile"]`.
+#[cfg(target_arch = "wasm32")]
+pub struct WebStore;
+
+#[cfg(target_arch = "wasm32")]
+const WEB_KEY: &str = "rusty1v1LOL.profile";
+
+#[cfg(target_arch = "wasm32")]
+impl Store for WebStore {
+    fn load(&self) -> Option<String> {
+        web_sys::window()?
+            .local_storage()
+            .ok()??
+            .get_item(WEB_KEY)
+            .ok()?
+    }
+
+    fn save(&self, text: &str) -> Result<(), String> {
+        web_sys::window()
+            .and_then(|w| w.local_storage().ok().flatten())
+            .ok_or("no localStorage")?
+            .set_item(WEB_KEY, text)
+            .map_err(|e| format!("{e:?}"))
+    }
+}
+
+/// Nothing kept (a run that must not touch the player's profile: `--screenshot`, `--script`).
+pub struct MemoryStore(pub std::sync::Mutex<Option<String>>);
+
+impl Store for MemoryStore {
+    fn load(&self) -> Option<String> {
+        self.0.lock().ok()?.clone()
+    }
+
+    fn save(&self, text: &str) -> Result<(), String> {
+        *self.0.lock().map_err(|e| e.to_string())? = Some(text.to_owned());
+        Ok(())
+    }
+}
+
+/// The store for this run: the real one, or memory for unattended runs.
+pub fn store(unattended: bool) -> ProfileStore {
+    if unattended {
+        return ProfileStore(Box::new(MemoryStore(Default::default())));
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        ProfileStore(Box::new(WebStore))
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    match FileStore::default_path() {
+        Some(p) => ProfileStore(Box::new(FileStore(p))),
+        None => ProfileStore(Box::new(MemoryStore(Default::default()))),
+    }
+}
+
+/// Saves the profile whenever it changed.
+fn save(profile: Res<Profile>, store: Res<ProfileStore>) {
+    if profile.is_changed() && !profile.is_added() {
+        profile.save(store.0.as_ref());
+    }
+}
+
+pub struct ProfilePlugin;
+
+impl Plugin for ProfilePlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(
+            Last,
+            save.run_if(resource_exists::<Profile>)
+                .run_if(resource_exists::<ProfileStore>),
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stats_count_like_the_original() {
+        let mut s = Stats::default();
+        s.update(MatchResult::Win, "1v1", 0, 1);
+        s.update(MatchResult::Win, "1v1", 0, 1);
+        assert_eq!((s.consecutive_wins, s.victories["1v1"]), (2, 2));
+        s.update(MatchResult::Tie, "1v1", 0, 0);
+        assert_eq!(s.consecutive_wins, 0, "a tie ends the streak");
+        assert!(!s.defeats.contains_key("1v1"), "a tie is no defeat");
+        s.update(MatchResult::Loss, "1v1", 1, 0);
+        assert_eq!(
+            (s.total_kills, s.total_deaths, s.total_games_played),
+            (2, 1, 4)
+        );
+        assert_eq!(s.victories_in(&["1v1", "Practice"]), 2);
+    }
+
+    #[test]
+    fn a_profile_survives_its_store() {
+        let store = MemoryStore(Default::default());
+        assert_eq!(
+            Profile::load(&store),
+            Profile::default(),
+            "nothing kept yet"
+        );
+        let mut p = Profile {
+            name: Some("Super".into()),
+            skin: Some("lol.1v1.playerskins.pack.quick.cyber".into()),
+            ..Profile::default()
+        };
+        p.settings.sensitivity = [0.5, 0.4];
+        p.stats.update(MatchResult::Win, "1v1", 0, 1);
+        p.save(&store);
+        assert_eq!(Profile::load(&store), p);
+        // An unreadable profile is a new one, and older files without new fields still read.
+        *store.0.lock().unwrap() = Some("garbage".into());
+        assert_eq!(Profile::load(&store), Profile::default());
+        *store.0.lock().unwrap() = Some("(name: Some(\"Old\"))".into());
+        let old = Profile::load(&store);
+        assert_eq!(
+            (old.name.as_deref(), old.settings.sensitivity),
+            (Some("Old"), [0.28, 0.28])
+        );
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn the_file_store_writes_its_folder() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join(format!("../../target/test-profile-{}", std::process::id()));
+        let store = FileStore(dir.join("sub/profile.ron"));
+        let p = Profile {
+            mode: "Practice".into(),
+            ..Profile::default()
+        };
+        p.save(&store);
+        assert_eq!(Profile::load(&store), p);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

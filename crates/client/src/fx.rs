@@ -53,7 +53,7 @@ pub struct HitMarker {
 }
 
 #[derive(Resource, Default)]
-struct Tracers(Vec<(Vec3, Vec3, f32)>);
+pub(crate) struct Tracers(Vec<(Vec3, Vec3, f32)>);
 
 #[derive(Resource)]
 struct FlashAssets(Handle<Mesh>, Handle<StandardMaterial>);
