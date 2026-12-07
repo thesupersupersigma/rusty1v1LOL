@@ -50,6 +50,14 @@ impl Tree {
         self.paths.get(path).copied()
     }
 
+    /// The direct children of the node at `path`, in no particular order.
+    pub fn children<'a>(&'a self, path: &'a str) -> impl Iterator<Item = (&'a str, Entity)> + 'a {
+        self.paths.iter().filter_map(move |(p, e)| {
+            let rest = p.strip_prefix(path)?.strip_prefix('/')?;
+            (!rest.contains('/')).then_some((p.as_str(), *e))
+        })
+    }
+
     /// Every node whose path ends with `/<name>` (or is `name`).
     pub fn named<'a>(&'a self, name: &'a str) -> impl Iterator<Item = (&'a str, Entity)> + 'a {
         self.paths.iter().filter_map(move |(p, e)| {
