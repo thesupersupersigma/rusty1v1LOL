@@ -12,7 +12,7 @@ use bevy::prelude::*;
 use bevy::sprite::{BorderRect, SliceScaleMode, TextureSlicer};
 use bevy::text::{LineBreak, TextLayout};
 use bevy::ui::{RelativeCursorPosition, UiScale};
-use rusty1v1_data::ui::{ImageKind, UiFile, UiNode, UiText};
+use rusty1v1_data::ui::{ImageKind, UiFile, UiLayout, UiNode, UiText};
 use std::collections::HashMap;
 
 use crate::boot::TextFile;
@@ -88,6 +88,16 @@ pub struct Clickable {
     pressed: bool,
 }
 
+impl Clickable {
+    /// Sets the colour the button's image has at rest, for code that recolours a button (a focused
+    /// filter, a rarity): hovering tints from and back to this one. Set the image's colour too.
+    pub fn set_rest(&mut self, color: Color) {
+        if let Some((_, rest)) = &mut self.tinted {
+            *rest = color;
+        }
+    }
+}
+
 /// A button that cannot be pressed right now (`ButtonBehaviourOnAction.Interactable = false`).
 #[derive(Component)]
 pub struct Disabled;
@@ -120,11 +130,21 @@ pub struct TextField {
 
 /// A `ScrollRect`'s content and how far it is scrolled.
 #[derive(Component, Debug)]
-struct Scroll {
+pub struct Scroll {
     content: Entity,
     axes: [bool; 2],
     offset: Vec2,
     base: bevy::ui::UiRect,
+    /// Moved by code: apply the offset.
+    moved: bool,
+}
+
+impl Scroll {
+    /// Back to the start (`verticalNormalizedPosition = 1`), e.g. when the content is refilled.
+    pub fn home(&mut self) {
+        self.offset = Vec2::ZERO;
+        self.moved = true;
+    }
 }
 
 /// The pointer is over a converted screen's button or field, or a menu has the mouse: the game must
@@ -162,12 +182,32 @@ impl Ui {
         parent: Entity,
         shown: bool,
     ) -> Option<Entity> {
-        let screen = self.file.screen(name)?;
-        let root = self.spawn_tree(commands, server, &screen.root, &screen.source, name, parent);
+        let root = self.spawn_copy(commands, server, name, "", parent, None, name)?;
         if !shown {
             commands.entity(root).insert(Visibility::Hidden);
         }
         Some(root)
+    }
+
+    /// Spawns a copy of the node at `path` of screen `screen` (`""`: its root; see [`subtree`]) and
+    /// everything below it under `parent`, as its own [`Tree`] named `tree` (the `screen` its clicks
+    /// report): what the original does when it instantiates a prefab or a pooled view into a list.
+    /// `layout` is `parent`'s layout group, if any: it places the copy like the group's other
+    /// children. `None` if there is no such node.
+    #[allow(clippy::too_many_arguments)]
+    pub fn spawn_copy(
+        &self,
+        commands: &mut Commands,
+        server: &AssetServer,
+        screen: &str,
+        path: &str,
+        parent: Entity,
+        layout: Option<&UiLayout>,
+        tree: &str,
+    ) -> Option<Entity> {
+        let s = self.file.screen(screen)?;
+        let node = subtree(&s.root, path)?;
+        Some(self.spawn_tree(commands, server, node, &s.source, tree, parent, layout))
     }
 
     /// Spawns a copy of the node at `path` of screen `name` under `parent` as a tree of its own called
@@ -186,18 +226,15 @@ impl Ui {
         let mut node = self.node(name, path)?.clone();
         edit(&mut node);
         let source = &self.file.screen(name)?.source;
-        Some(self.spawn_tree(commands, server, &node, source, tree, parent))
+        Some(self.spawn_tree(commands, server, &node, source, tree, parent, None))
     }
 
     /// The converted node at `path` of screen `name` (the first of equal names).
     pub fn node(&self, name: &str, path: &str) -> Option<&UiNode> {
-        let mut node = &self.file.screen(name)?.root;
-        for part in path.split('/') {
-            node = node.children.iter().find(|c| c.name == part)?;
-        }
-        Some(node)
+        subtree(&self.file.screen(name)?.root, path)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn spawn_tree(
         &self,
         commands: &mut Commands,
@@ -206,12 +243,13 @@ impl Ui {
         source: &str,
         tree: &str,
         parent: Entity,
+        layout: Option<&UiLayout>,
     ) -> Entity {
         let scene = source.split('#').next().unwrap_or("").to_owned();
         let root = commands.spawn_empty().id();
         let mut paths = HashMap::new();
         self.spawn_node(
-            commands, server, node, None, root, root, "", &scene, &mut paths,
+            commands, server, node, layout, root, root, "", &scene, &mut paths,
         );
         commands.entity(root).insert((
             Tree {
@@ -246,8 +284,12 @@ impl Ui {
         paths.entry(path.clone()).or_insert(entity);
         let (mut node, mut transform) = layout::place(n, parent_layout);
         // A Canvas at the root of a scene is saved with no size and no scale (Unity sizes it to the
-        // screen).
-        if entity == root && n.rect.size == [0.0; 2] && n.rect.anchor_min == n.rect.anchor_max {
+        // screen). A copy placed by a layout group (a prefab's root, `spawn_copy`) is not one.
+        if entity == root
+            && parent_layout.is_none()
+            && n.rect.size == [0.0; 2]
+            && n.rect.anchor_min == n.rect.anchor_max
+        {
             node = Node {
                 position_type: PositionType::Absolute,
                 width: Val::Percent(100.0),
@@ -406,10 +448,19 @@ impl Ui {
                     axes,
                     offset: Vec2::ZERO,
                     base: bevy::ui::UiRect::DEFAULT,
+                    moved: false,
                 });
             }
         }
     }
+}
+
+/// The node at `path` below `root`: child names joined by `/`, the first of equal names, as [`Tree`]
+/// paths are; `""` is `root` itself.
+pub fn subtree<'a>(root: &'a UiNode, path: &str) -> Option<&'a UiNode> {
+    path.split('/')
+        .filter(|p| !p.is_empty())
+        .try_fold(root, |n, name| n.children.iter().find(|c| c.name == name))
 }
 
 /// TMP alignment to Bevy: (justify the lines, place the block horizontally, vertically).
@@ -695,9 +746,11 @@ fn scroll(
                 s.base = n.margin;
             }
         }
-        if !cursor.cursor_over() || wheel.delta == Vec2::ZERO {
+        let wheeled = cursor.cursor_over() && wheel.delta != Vec2::ZERO;
+        if !wheeled && !s.moved {
             continue;
         }
+        s.moved = false;
         let step = match wheel.unit {
             MouseScrollUnit::Line => 60.0,
             MouseScrollUnit::Pixel => 1.0,
@@ -708,7 +761,11 @@ fn scroll(
         // Sizes are in window pixels; the offset is in reference pixels.
         let k = view.inverse_scale_factor();
         let room = (content.size() - view.size()).max(Vec2::ZERO) * k;
-        let mut d = wheel.delta * step;
+        let mut d = if wheeled {
+            wheel.delta * step
+        } else {
+            Vec2::ZERO
+        };
         if !s.axes[1] {
             // A horizontal list scrolls with the wheel too.
             d = Vec2::new(d.y + d.x, 0.0);
@@ -749,5 +806,65 @@ impl Plugin for UiPlugin {
                     .run_if(resource_exists::<Ui>),
             )
             .add_systems(Update, scale.run_if(resource_exists::<Ui>));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rusty1v1_data::ui::UiRect;
+
+    fn node(name: &str, children: Vec<UiNode>) -> UiNode {
+        UiNode {
+            name: name.into(),
+            id: 0,
+            active: true,
+            rect: UiRect {
+                anchor_min: [0.0; 2],
+                anchor_max: [1.0; 2],
+                pos: [0.0; 2],
+                size: [0.0; 2],
+                pivot: [0.5; 2],
+                scale: [1.0; 2],
+                rotation: 0.0,
+            },
+            image: None,
+            text: None,
+            layout: None,
+            fit: None,
+            element: None,
+            button: None,
+            clip: false,
+            scroll: None,
+            input: false,
+            aspect: None,
+            sort: None,
+            scripts: Vec::new(),
+            children,
+        }
+    }
+
+    #[test]
+    fn a_subtree_is_found_by_its_path() {
+        let mut first = node("Text", vec![]);
+        first.id = 1;
+        let root = node(
+            "Root",
+            vec![
+                node("Image_BG", vec![first, node("Text", vec![])]),
+                node("Image_BG", vec![node("Other", vec![])]),
+            ],
+        );
+        // The root itself, a child, a grandchild (the first of equal names, like `Tree` paths).
+        assert_eq!(subtree(&root, "").map(|n| n.name.as_str()), Some("Root"));
+        assert_eq!(
+            subtree(&root, "Image_BG").map(|n| n.children.len()),
+            Some(2)
+        );
+        assert_eq!(subtree(&root, "Image_BG/Text").map(|n| n.id), Some(1));
+        // Stray slashes are ignored; a path through the second of equal names is not found.
+        assert_eq!(subtree(&root, "/Image_BG/Text/").map(|n| n.id), Some(1));
+        assert!(subtree(&root, "Image_BG/Other").is_none());
+        assert!(subtree(&root, "Missing").is_none());
     }
 }
