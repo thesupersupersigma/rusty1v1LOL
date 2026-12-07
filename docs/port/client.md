@@ -1,4 +1,4 @@
-# `rusty1v1-client`: the Bevy client (Task 04, feel pass Task 05)
+# `rusty1v1-client`: the Bevy client (Task 04, feel pass Task 05, character and match Task 08)
 
 The playable Practice arena (`crates/client`, binary `rusty1v1`) on Bevy 0.20.1: Linux x86_64,
 Web (wasm + WebGL2) and Windows x86_64 from one codebase (`brainstorm.md` §1.20). It runs the
@@ -15,7 +15,9 @@ are marked **(inferred)**.
 | `sim.rs` | `Joining` (offline: the room in-process; online: a server) until the first snapshot, then `Sim`: the fixed-step clock (`Sim::advance`, steered online), one `PlayerInput` per tick (live or scripted) to the session, the network read every frame, the predicted `World` it draws, previous positions and correction fading for the own player, the other players' interpolation clock, the server's `SimEvent`s, the `Probe` behind the overlay and recorder; `sim/smooth.rs`: the smoothness harness and tests |
 | `net.rs` | WebSocket transport (native: the protocol's; web: the browser's), name tags over other players, scoreboard (hold Tab) |
 | `input.rs` | Keymap from `input_actions.ron`, per-tick input collection, mouse look, cursor grab / pointer lock |
-| `scene.rs` | Ground, lights, avatar capsules, held weapons, third-person camera |
+| `scene.rs` | Ground, lights, avatars (the character, or capsules without it), held weapons, third-person camera |
+| `character.rs`, `animator.rs` | The real character (`player/character.glb`) and the original `PlayerAnimator` run from `animator.ron` ([character.md](character.md) §9) |
+| `matchhud.rs` | The match: waiting, countdown, match number, score, time, Victory / Defeat / Draw, rematch |
 | `pieces.rs` | Placed pieces (with swinging door panels), placement ghost, edit tile overlay |
 | `edit.rs` | Edit mode UI |
 | `fx.rs` | Events to muzzle flashes, tracers, damage numbers, hit markers, dummy flash, messages, sounds |
@@ -37,7 +39,8 @@ are marked **(inferred)**.
   v0.6.0 it was Bevy's `FixedUpdate`, and the clock was kept in step by sending extra commands or
   skipping one, which jumped the own player. Until 5 frames in a row took under 100 ms after
   joining, the clock stands still and "Starting..." stays up (the first frames upload the arena and
-  compile its shaders).
+  compile its shaders); after 5 s it starts anyway (since v0.8.0: a software GPU never draws that
+  fast, and the offline web page never started there).
 * Rendering interpolates the own player's feet, camera zoom and recoil between the previous and
   the last tick by `Sim::alpha`; a server correction of the own player fades out over about
   100 ms (over 2 m: at once). Other players are drawn between their snapshots on their own clock
@@ -88,6 +91,7 @@ Bindings are read from `data/original/input_actions.ron` (the original's Rewired
 | F1 | (client only) | show / hide the controls help |
 | F3 | (client only) | show / hide the debug overlay |
 | F4 | (client only, web) | start / stop a session recording (stopping downloads it) |
+| Enter | (client only) | rematch on the result screen of a `1v1` (works with the mouse free too) |
 
 Not mapped: Trap (Y), abilities (Q, T), emote wheel (B), free cursor (Left Alt),
 gamepad and touch. A phone can load the web build but cannot play it.
@@ -109,7 +113,8 @@ latency=80ms,jitter=20ms,loss=2%` (offline only: a simulated network between the
 in-process server). The web build takes no arguments; online it reads
 `?connect=ws://...&name=...` from the page URL. The scenario format and driver are shared with
 `simcli` (`rusty1v1_sim::script`); online, a script's teleports are ignored (only the server
-moves players). `--record <file.jsonl>` writes a session recording (below).
+moves players). `--record <file.jsonl>` writes a session recording (below). `--capsules` draws
+capsules instead of the character (debugging).
 
 ## Debug overlay and session recordings (Task 07)
 
@@ -219,7 +224,8 @@ with the cache bypassed (Ctrl+Shift+R) after a rebuild.
 * Everything goes through `manifest.ron`. A missing manifest, entry or file means a placeholder and a
   warning: flat green ground, the sim's colliders drawn in brick, a box for a weapon, silence.
 * Used entries: `textures/ground` (tiled 10x10, offset 0.25, `Ground08.mat`), the four
-  `building/*_prefab` GLBs, `weapons/*`, `audio/*` (volumes from `AudioClipsMapping`).
+  `building/*_prefab` GLBs, `weapons/*`, `audio/*` (volumes from `AudioClipsMapping`), and
+  `player/character` when present (the build scripts copy it only if it exists).
 * Building prefabs: one child node per shape option (matched by `building.ron` option name); only
   `Builds_Brick` meshes are drawn. The option node's transform comes from `building.ron` and the edit
   pattern; each mesh set sits under the 180 deg Y turn of [coordinates.md](coordinates.md). A
@@ -241,6 +247,22 @@ Each script has `--help`. All output goes to `dist/` (gitignored: it contains ga
 Development on Linux: `cargo run -p rusty1v1-client --features dev` (Bevy dynamic linking, native
 Linux only). The dev profile optimises dependencies (`opt-level = 3`).
 
+## Web smoke test (Task 08)
+
+```sh
+cd ~/rusty1v1LOL && tools/build-web.sh && cargo build --release -p rusty1v1-server && node tools/web-smoke.mjs --shots ignored/screenshots/task08
+```
+
+Serves `dist/web` on 127.0.0.1, starts a server, and in headless Chromium (software WebGL2) loads
+the page without and with `?connect=`, presses *Click to play*, waits for the game's `playing` log
+line, holds W for 2 s and fails on any panic or page error (`--only offline|online` for one).
+
+**Why the offline page did not load (playtest 2):** the in-memory pipe between the game and its
+in-process server read the system clock (`Instant::now`) even without a network simulator, and the
+browser has no clock in Rust's std: `panicked at library/std/src/sys/time/unsupported.rs` right after
+"match: mode Practice". Online the pipe is not used, so that worked. Fixed in v0.8.0: the clock is
+only read with `--netsim` (native only).
+
 ## How to play
 
 **Web** (PC or Chromebook with keyboard and mouse):
@@ -249,7 +271,20 @@ Linux only). The dev profile optimises dependencies (`opt-level = 3`).
 cd ~/rusty1v1LOL && tools/build-web.sh && tools/serve-web.sh
 ```
 
-Open `http://<tailnet-ip>:8787` and press *Click to play*. `dist/web/` is a plain static folder:
+Open `http://<tailnet-ip>:8787` and press *Click to play*.
+
+* **Offline Practice:** `http://10.0.0.140:8787/` (LAN) or `http://100.101.174.125:8787/`
+  (tailnet).
+* **1v1 online:** start the game server (defaults to the original `1v1` since v0.8.0):
+
+  ```sh
+  cd ~/rusty1v1LOL && cargo build --release -p rusty1v1-server && target/release/rusty1v1-server --bind 10.0.0.140:9800
+  ```
+
+  then each player opens `http://10.0.0.140:8787/?connect=ws://10.0.0.140:9800&name=Super` (the
+  other `&name=Friend`), in two windows or on two devices. The first waits for the second; 3 s
+  later the match starts (nobody can move before), a kill ends it, and on the result screen both
+  press **Enter** for a rematch. Tab shows the scoreboard. Practice online: `--mode Practice`. `dist/web/` is a plain static folder:
 copy it anywhere that serves static files with `application/wasm` for `.wasm`. **Never on a public
 server and never port-forwarded:** it ships the original game's assets.
 
@@ -308,8 +343,9 @@ it, falling off the map and back, and the HUD at 800x600 (before and after).
 
 ## Differences from the original
 
-1. Capsules (with the sim's head sphere) instead of `PolyPlayer`; no animation; weapons sit at a
-   fixed offset.
+1. The character is the default skin with the original animator, without `PlayerIK` and foot IK,
+   mirrored crouch clips and toon shading ([character.md](character.md) §9 "Gaps"). Every avatar,
+   dummies too, looks the same.
 2. No kill cam. The sniper scope is a plain circle with two lines, not the original's art.
 3. Camera, shots, collision and aiming differences are the sim's ([sim.md](sim.md), differences 4
    and 7). Camera zoom and recoil are drawn between two 20 Hz ticks.

@@ -19,19 +19,16 @@ A plan, not set in stone. Task numbers ahead are rough; each phase may take more
 tasks than listed. Versions: `v0.N.0` = after task N, side quests and fixes take the
 patch number (`v0.2.1`, `v0.5.2`...), `v1.0.0` = the revival is fully done (see 1.11).
 
-**Where we are (2026-12-07):** Tasks 01–07 done on tsss-server (1.19), latest tag **v0.7.0**.
-Two people can play a 1v1 on the LAN or over Tailscale: `rusty1v1-server` runs the authoritative
-sim, the native and web clients join with `--connect` (Practice rules with 2 players for now; the
-original `1v1` mode needs the round flow), and offline Practice runs through the same
-client/server path in-process (`docs/port/netcode.md`, 1.22). The first play test (2026-12-06)
-stuttered and rubber-banded; Task 07 measured why and fixed it (other players drawn on a steady
-clock, a smoothly steered client clock, faded corrections, exact prediction in the browser,
-silent clients stop): `docs/port/client.md`, "Smoothness pass", with the F3 overlay, F4
-recordings and `tools/session-report` for the next play test ("Playtest checklist" there). The
-animator's layer masks are in `data/original/animator.ron`. Still open: Super's second play test
-(two windows or two devices), the Windows build and the original's mouse sensitivity (1.20).
-Next: **Task 08**, the round flow; **Task 09**, the real character, after **Super's one-time
-bake** in the Unity editor on his PC (`docs/port/character.md`, "Doing the bake").
+**Where we are (2026-12-07):** Tasks 01–08 done on tsss-server (1.19), latest tag **v0.8.0**.
+Players are the real character now: the baked `PolyPlayer` with the original `PlayerAnimator` run
+from `animator.ron` (layers, masks, blend trees, transitions; `docs/port/character.md` §9). The
+server runs the original **`1v1`** by default: 3 s start, a kill, a leaver or 100 s end the match,
+result screen, rematch with Enter (1.23; `docs/port/sim.md` "Match flow"). The offline web page
+loads again (a clock call the browser lacks) and `tools/web-smoke.mjs` checks both pages. Two
+people play on the LAN or over Tailscale (`docs/port/client.md`, "How to play"). Still open: Super's
+third play test with the character and the 1v1, the Windows build on real Windows, the original's
+mouse sensitivity (1.20), and the character's `PlayerIK` (the weapon does not follow the look pitch).
+Next: **Task 09+**, online polish (rooms/matchmaking, more modes).
 
 ### Phase 1: first playable — Practice, offline (Tasks 01–06)
 | Task | What you get | State |
@@ -51,7 +48,7 @@ bake** in the Unity editor on his PC (`docs/port/character.md`, "Doing the bake"
 | 07 | **Smoothness pass:** F3 debug overlay, session recorder and `session-report`, then the causes of the jerky first play test fixed and measured | ✅ v0.7.0 |
 | ~~08~~ | **Round flow:** the real `1v1` mode with rounds, score and restart | → merged 2026-12-07: part of the new 08 |
 | ~~09~~ | **Real character in the client:** the model and animations from the baked GLB, with the recovered masks (1.17); after Super's Unity bake | → merged 2026-12-07: part of the new 08 (the bake is done) |
-| 08 | **Real character + round flow (merged, Super's request):** the baked `PolyPlayer` with its animator in the client, the real `1v1` mode with its match flow, the offline web page fixed | |
+| 08 | **Real character + round flow (merged, Super's request):** the baked `PolyPlayer` with its animator in the client, the real `1v1` mode with its match flow, the offline web page fixed | ✅ v0.8.0 |
 | ~~05~~ | Weapons in the client: hitscan, falloff, headshots, ammo/reload, pickaxe, dummies | → re-scoped 2026-12-04: Task 04 covered most of it; the rest is in the new 05 |
 | ~~06~~ | Building and edit mode in the client | → re-scoped 2026-12-04: Task 04 covered most of it; the rest is in the new 05 |
 | ~~07~~ | Animation, models, HUD, audio | → re-scoped 2026-12-04: character and animations are the new 06; Task 04 added a plain HUD and sounds |
@@ -299,6 +296,14 @@ commands.** Details: `docs/port/netcode.md`.
 - Not the original's model: Photon relay with client-authoritative movement, damage and death
   (`docs/map/network.md` §0); we keep its numbers, not its trust.
 
+### 1.23 Match flow: the original 1v1, with a rematch in place — 2026-12-07 (Task 08)
+**Decision: port `GameManager`'s state machine with the last-player-standing win condition into the
+sim; keep both players in the room between matches.** The original `1v1` is a single round (a kill,
+a leaver or 100 s end it; a time-out is a tie) and "Play again" requeues through matchmaking, which
+we do not have; so both players press Enter on the result screen and the next match starts in place
+with a reset arena, and the room counts wins as the score. The original shows no countdown for
+`1v1`; ours shows the 3 s start. Details: `docs/port/sim.md` "Match flow".
+
 ---
 
 ## 2. Under Consideration
@@ -406,4 +411,6 @@ commands.** Details: `docs/port/netcode.md`.
   `?connect=`) does not load. Super ran the Unity bake on the Windows PC the same day.
 - **2026-12-07**: Super asked for the real character and the round flow in one task: Task 08 now
   covers both (old 08 and 09 merged, online polish becomes 09+); the bake was converted with
-  `charbake` (1.17).
+  `charbake` (1.17). Task 08 done (v0.8.0): the real character with the original animator in
+  the client, the original `1v1` match flow in the sim with a rematch in place (1.23), the offline
+  web page fixed and a headless web smoke test.
