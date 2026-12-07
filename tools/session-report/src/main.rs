@@ -188,6 +188,8 @@ fn report(records: &[Record]) -> String {
         return out;
     };
     let secs = (last.t - first.t).max(1e-6);
+    // Play starts with the first frame that ran a tick (before it: "Starting...", the clock still).
+    let started = frames.iter().find(|f| f.ticks > 0).map_or(first.t, |f| f.t);
     let _ = writeln!(
         o,
         "{:.1} s: {} frames, {} commands sent, {} snapshots received.\n",
@@ -202,11 +204,11 @@ fn report(records: &[Record]) -> String {
     let ms: Vec<f32> = frames.iter().skip(1).map(|f| f.dt * 1000.0).collect();
     let median = quantile(&ms, 0.5);
     let spike = (2.0 * median).max(50.0);
-    let spikes: Vec<&Frame> = frames
+    let (starting, spikes): (Vec<&Frame>, Vec<&Frame>) = frames
         .iter()
         .skip(1)
         .filter(|f| f.dt * 1000.0 > spike)
-        .collect();
+        .partition(|f| f.t < started);
     let _ = writeln!(
         o,
         "FRAMES: {:.0} fps on average; frame time median {median:.1} ms, 99th percentile {:.1} ms, worst {:.1} ms.",
@@ -232,6 +234,14 @@ fn report(records: &[Record]) -> String {
             )
         }
     );
+    if !starting.is_empty() {
+        let _ = writeln!(
+            o,
+            "  While starting (before the first tick, behind \"Starting...\"): {} slow frames, the longest {:.0} ms.",
+            starting.len(),
+            starting.iter().map(|f| f.dt * 1000.0).fold(0.0, f32::max)
+        );
+    }
     let unfocused = frames.iter().filter(|f| !f.focused).count();
     let gaps = frames.iter().filter(|f| f.dt > 0.25).count();
     if unfocused == frames.len() {
@@ -269,9 +279,9 @@ fn report(records: &[Record]) -> String {
         ));
     }
     if !spikes.is_empty() {
-        let early = spikes.iter().filter(|f| f.t - first.t < 3.0).count();
+        let early = spikes.iter().filter(|f| f.t - started < 3.0).count();
         causes.push(format!(
-            "5 (frame pacing): {} frame-time spikes ({early} in the first 3 s: loading or shader compilation).",
+            "5 (frame pacing): {} frame-time spikes during play ({early} in its first 3 s: loading or shader compilation).",
             spikes.len()
         ));
     }
@@ -358,8 +368,15 @@ fn report(records: &[Record]) -> String {
             .windows(2)
             .map(|w| w[1].1.saturating_sub(w[0].1).saturating_sub(1))
             .sum();
-        let late = snaps.iter().filter(|s| s.2 < 0).count();
-        let leads: Vec<f32> = snaps.iter().map(|s| s.2 as f32).collect();
+        // Commands are late while joining and starting; count those apart.
+        let settled = started + 2.0;
+        let late = snaps.iter().filter(|s| s.2 < 0 && s.0 >= settled).count();
+        let late_start = snaps.iter().filter(|s| s.2 < 0 && s.0 < settled).count();
+        let leads: Vec<f32> = snaps
+            .iter()
+            .filter(|s| s.0 >= settled)
+            .map(|s| s.2 as f32)
+            .collect();
         let _ = writeln!(
             o,
             "SNAPSHOTS: {:.1} per second; gap between arrivals median {:.0} ms, 99th percentile {:.0} ms, longest {:.0} ms; {} server ticks never arrived.",
@@ -371,26 +388,34 @@ fn report(records: &[Record]) -> String {
         );
         let _ = writeln!(
             o,
-            "  Input lead (ticks my commands were early): min {:.0}, mean {:.1}, max {:.0}; {} snapshots say a command was late.",
+            "  Input lead once playing (ticks my commands were early): min {:.0}, mean {:.1}, max {:.0}; {} snapshots say a command was late ({} more while joining and starting).",
             quantile(&leads, 0.0),
             mean(&leads),
             quantile(&leads, 1.0),
-            late
+            late,
+            late_start
         );
         if late > snaps.len() / 50 {
             causes.push(format!(
                 "3/5 (late commands): {late} snapshots report a late command; the server guessed those ticks."
             ));
         }
-        // Clock drift: server ticks against arrival time, least squares.
-        let n = snaps.len() as f64;
+        // Clock drift: server ticks against arrival time, least squares, after the last pause
+        // (a pause piles snapshots up and bends the line).
+        let calm_from = frames
+            .iter()
+            .filter(|f| f.dt > 0.25)
+            .map(|f| f.t)
+            .fold(settled, f64::max);
+        let calm: Vec<_> = snaps.iter().filter(|s| s.0 >= calm_from).collect();
+        let n = calm.len() as f64;
         if n > 20.0 {
             let (mt, mk) = (
-                snaps.iter().map(|s| s.0).sum::<f64>() / n,
-                snaps.iter().map(|s| s.1 as f64).sum::<f64>() / n,
+                calm.iter().map(|s| s.0).sum::<f64>() / n,
+                calm.iter().map(|s| s.1 as f64).sum::<f64>() / n,
             );
-            let cov: f64 = snaps.iter().map(|s| (s.0 - mt) * (s.1 as f64 - mk)).sum();
-            let var: f64 = snaps.iter().map(|s| (s.0 - mt).powi(2)).sum();
+            let cov: f64 = calm.iter().map(|s| (s.0 - mt) * (s.1 as f64 - mk)).sum();
+            let var: f64 = calm.iter().map(|s| (s.0 - mt).powi(2)).sum();
             let rate = cov / var.max(1e-9);
             let drift = (rate * f64::from(tick_dt) - 1.0) * 1e6;
             let _ = writeln!(
