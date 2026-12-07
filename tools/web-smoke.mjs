@@ -209,7 +209,8 @@ if (!arg('--only') || arg('--only') === 'flow') {
   const steps = (name, bot) => [`type:${name}`, 'click:enter_name/Ok (Button)',
     'click:lobby/BottomPanel/PlayButtonParent/PlayButton', `shot:web_flow_queue_${name}.png`, 'until:match',
     `bot:${bot}`, `shot:web_flow_match_${name}.png`, `until:${R}/Continue`, `shot:web_flow_result_${name}.png`,
-    `click:${R}/PlayAgain`, 'until:match', 'wait:3', `shot:web_flow_again_${name}.png`, 'quit'].join(';');
+    `click:${R}/PlayAgain`, 'until:match', 'wait:3', `shot:web_flow_again_${name}.png`, 'wait:15',
+    `shot:web_flow_again_later_${name}.png`, 'quit'].join(';');
   const page = (name, bot) => `http://127.0.0.1:${WEB_PORT}/?server=127.0.0.1:${FLOW_PORT}&auto=${encodeURIComponent(steps(name, bot))}`;
   try {
     const a = flow(page('WebA', 'shooter'), 'flowA');
