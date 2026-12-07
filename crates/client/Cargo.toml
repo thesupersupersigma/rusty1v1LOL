@@ -22,6 +22,7 @@ bevy.workspace = true
 ron.workspace = true
 serde.workspace = true
 gltf.workspace = true
+serde_json.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 bevy = { workspace = true, features = ["webgl2", "web"] }

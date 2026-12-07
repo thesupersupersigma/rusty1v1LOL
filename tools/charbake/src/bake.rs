@@ -38,6 +38,9 @@ struct MaterialInfo {
     name: String,
     base_color: [f32; 4],
     base_texture: String,
+    /// Skins only: the `_Emission` texture the toon shading glows with.
+    #[serde(default)]
+    emission_texture: String,
     alpha_blend: bool,
     /// Skins only: the Unity shader and every number of the material (`tools/scripts/extract_skins.py`).
     #[serde(default)]
@@ -94,6 +97,7 @@ pub struct Material {
     pub base_color: [f32; 4],
     /// File name and contents of the base colour texture.
     pub texture: Option<(String, Vec<u8>)>,
+    pub emission: Option<(String, Vec<u8>)>,
     pub alpha_blend: bool,
     /// The Unity shader and the material's numbers, kept as glTF `extras` for the client's toon shading.
     pub shader: String,
@@ -517,10 +521,16 @@ pub fn load(dir: &Path, textures: bool, clips: bool) -> Result<Character, String
         } else {
             None
         };
+        let emission = if textures && !m.emission_texture.is_empty() {
+            Some((m.emission_texture.clone(), read(dir, &m.emission_texture)?))
+        } else {
+            None
+        };
         materials.push(Material {
             name: m.name,
             base_color: m.base_color,
             texture,
+            emission,
             alpha_blend: m.alpha_blend,
             shader: m.shader,
             props: m.props,

@@ -22,6 +22,7 @@ mod pieces;
 mod scene;
 mod sim;
 mod skins;
+mod toon;
 
 use bevy::asset::io::AssetSourceBuilder;
 use bevy::asset::{AssetMetaCheck, AssetPlugin};
@@ -138,6 +139,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>) -> App {
             capture::CapturePlugin,
             character::CharacterPlugin,
             skins::SkinsPlugin,
+            toon::ToonPlugin,
             net::NetPlugin,
             debug::DebugPlugin,
         ))

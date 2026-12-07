@@ -1,0 +1,103 @@
+// The original's character toon shader (Toony Colors Pro 2, `PlayerToonShader`), reproduced from its
+// property list and TCP2's shading model; docs/port/character.md "Toon shading" says what differs.
+//
+// albedo   = _BaseMap * _Color
+// ramp     = smoothstep around _RampThreshold, _RampSmoothing wide, of the wrapped N.L (_LightWrapFactor)
+// diffuse  = albedo * (ambient + sun * mix(_SColor, _HColor, ramp))
+// specular = Blinn-Phong of _SpecularColor with _SpecularRoughnessPBR, weaker in shadow
+// rim      = a fresnel edge of _RimColor (an outline: it replaces the colour)
+// emission = _Emission * _Emission1
+import bevy_pbr::render::forward_io::{VertexOutput, FragmentOutput};
+import bevy_pbr::render::mesh_view_bindings::{view, lights};
+
+struct Toon {
+    color: vec4<f32>,
+    h_color: vec4<f32>,
+    s_color: vec4<f32>,
+    spec_color: vec4<f32>,
+    rim_color: vec4<f32>,
+    emission: vec4<f32>,
+    // threshold, smoothing, wrap, hit flash
+    ramp: vec4<f32>,
+    // roughness, shadow attenuation, rim min, rim max
+    spec: vec4<f32>,
+    // 1 draws the rim, 1 when the texture alpha is the opacity
+    flags: vec4<f32>,
+}
+
+const BRIGHTNESS: f32 = 0.6;
+
+@group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> toon: Toon;
+@group(constants::MATERIAL_BIND_GROUP) @binding(1) var base_texture: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(2) var base_sampler: sampler;
+@group(constants::MATERIAL_BIND_GROUP) @binding(3) var emission_texture: texture_2d<f32>;
+
+// Stephen Hill's fit of the ACES curve, which is what the rest of the scene is tonemapped with.
+fn aces(v: vec3<f32>) -> vec3<f32> {
+    let m1 = mat3x3<f32>(
+        vec3<f32>(0.59719, 0.07600, 0.02840),
+        vec3<f32>(0.35458, 0.90834, 0.13383),
+        vec3<f32>(0.04823, 0.01566, 0.83777),
+    );
+    let m2 = mat3x3<f32>(
+        vec3<f32>(1.60475, -0.10208, -0.00327),
+        vec3<f32>(-0.53108, 1.10813, -0.07276),
+        vec3<f32>(-0.07367, -0.00605, 1.07602),
+    );
+    let x = m1 * v;
+    let a = x * (x + 0.0245786) - 0.000090537;
+    let b = x * (0.983729 * x + 0.4329510) + 0.238081;
+    return clamp(m2 * (a / b), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+@fragment
+fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
+    let texel = textureSample(base_texture, base_sampler, in.uv);
+    let albedo = texel.rgb * toon.color.rgb;
+    var n = normalize(in.world_normal);
+    if !is_front {
+        n = -n;
+    }
+    let v = normalize(view.world_position - in.world_position.xyz);
+    let sun = lights.directional_lights[0];
+    let l = sun.direction_to_light;
+    // The lights come in lux, which the camera's exposure brings down to what the sensor sees; /pi is a
+    // Lambert surface.
+    // BRIGHTNESS is tuned against the original's beauty renders: Unity lights these materials less than the
+    // scene's StandardMaterials are lit.
+    let sun_color = sun.color.rgb * view.exposure / 3.14159265 * BRIGHTNESS;
+    let ambient = lights.ambient_color.rgb * view.exposure * BRIGHTNESS;
+
+    let wrap = toon.ramp.z;
+    let wrapped = (dot(n, l) + wrap) / (1.0 + wrap);
+    let half_smooth = max(toon.ramp.y, 0.001) * 0.5;
+    let ramp = smoothstep(toon.ramp.x - half_smooth, toon.ramp.x + half_smooth, wrapped);
+    let shade = mix(toon.s_color.rgb, toon.h_color.rgb, ramp);
+    var color = albedo * (ambient + sun_color * shade);
+
+    // A GGX highlight with the roughness as the spread, fading in shadow (TCP2's PBR-style specular).
+    let h = normalize(l + v);
+    let spread = max(toon.spec.x * toon.spec.x, 0.01);
+    let ndh = clamp(dot(n, h), 0.0, 1.0);
+    let d = ndh * ndh * (spread * spread - 1.0) + 1.0;
+    let ggx = spread * spread / (3.14159265 * d * d);
+    let spec = min(ggx * 0.25, 1.5) * clamp(dot(n, l), 0.0, 1.0) * mix(toon.spec.y, 1.0, ramp);
+    color += toon.spec_color.rgb * sun_color * spec;
+
+    // The rim outline: a fresnel edge that colours the silhouette.
+    if toon.flags.x > 0.5 {
+        let edge = smoothstep(toon.spec.z, toon.spec.w, 1.0 - clamp(dot(n, v), 0.0, 1.0));
+        color = mix(color, toon.rim_color.rgb, edge * toon.rim_color.a);
+    }
+
+    let glow = textureSample(emission_texture, base_sampler, in.uv).rgb;
+    color += glow * toon.emission.rgb + vec3<f32>(toon.ramp.w);
+
+    var alpha = 1.0;
+    if toon.flags.y > 0.5 {
+        alpha = texel.a * toon.color.a;
+    }
+    var out: FragmentOutput;
+    out.color = vec4<f32>(aces(color), alpha);
+    return out;
+}
