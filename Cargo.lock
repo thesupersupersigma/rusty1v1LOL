@@ -4740,6 +4740,7 @@ name = "rusty1v1-sim"
 version = "0.6.0"
 dependencies = [
  "glam",
+ "libm",
  "rusty1v1-data",
  "serde",
 ]

@@ -12,6 +12,7 @@ pub mod collide;
 pub mod combat;
 pub mod event;
 pub mod input;
+pub mod math;
 pub mod player;
 pub mod rng;
 pub mod script;

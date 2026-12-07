@@ -234,7 +234,7 @@ impl Avatar {
 
     /// Horizontal forward and right (body yaw = camera yaw).
     pub fn basis(&self) -> (Vec3, Vec3) {
-        let (s, c) = self.view().0.sin_cos();
+        let (s, c) = crate::math::sin_cos(self.view().0);
         (Vec3::new(-s, 0.0, -c), Vec3::new(c, 0.0, -s))
     }
 
@@ -492,7 +492,7 @@ fn sweep(a: &mut Avatar, cfg: &Config, solids: &[&Solid]) {
 /// down from the capsule (`CheckGround`); here the bottom sphere is lowered and bisected.
 pub fn ground_distance(a: &Avatar, cfg: &Config, solids: &[&Solid]) -> Option<f32> {
     let m = &cfg.player.movement;
-    let walkable = m.slope_limit.to_radians().cos();
+    let walkable = crate::math::cos(m.slope_limit.to_radians());
     let (spheres, r) = body_spheres(cfg, a.crouched);
     let bottom = a.pos + spheres[0];
     // Only surfaces below the unlowered sphere count as ground, so a probe sinking through a

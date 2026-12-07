@@ -1515,7 +1515,7 @@ fn hit_event(shooter: EntityId, slot: u8, h: &ShotHit, damage: i32) -> SimEvent 
 /// Yaw (Bevy convention, see [`PlayerInput::yaw`]) of a rotation's forward (-Z).
 pub fn yaw_of(q: Quat) -> f32 {
     let f = q * Vec3::NEG_Z;
-    (-f.x).atan2(-f.z)
+    crate::math::atan2(-f.x, -f.z)
 }
 
 /// FNV-1a, 64-bit.

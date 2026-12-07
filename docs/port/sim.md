@@ -15,6 +15,10 @@ Numbers come from the data pack (`data/original/*.ron`, [datapack.md](datapack.m
 - f32 throughout (the original is f32 too). No `target-cpu=native`, no SIMD-specific code.
 - Same data + mode + seed + inputs ⇒ same events and the same `World::state_hash()`
   (FNV-1a over all mutable state). Tested by `tests/determinism.rs` (2 players, 3000 random ticks).
+- The same on every platform: trigonometry comes from the `libm` crate (`math.rs`, and glam's
+  `libm` feature), because glibc and the browser's wasm differ in the last bit for about 2.5 % of
+  angles (measured 2026-12-07) and a web client must predict exactly what a native server computes.
+  Since v0.7.0; it changed the `camera_aim` and `dummies` hashes (same events to the centimetre).
 
 ## Model
 

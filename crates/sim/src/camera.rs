@@ -183,8 +183,8 @@ impl Camera {
 
 /// Forward, right and up of a look (radians, `PlayerInput` convention).
 pub fn axes(yaw: f32, pitch: f32) -> (Vec3, Vec3, Vec3) {
-    let (sy, cy) = yaw.sin_cos();
-    let (sp, cp) = pitch.sin_cos();
+    let (sy, cy) = crate::math::sin_cos(yaw);
+    let (sp, cp) = crate::math::sin_cos(pitch);
     let forward = Vec3::new(-sy * cp, sp, -cy * cp);
     let right = Vec3::new(cy, 0.0, -sy);
     (forward, right, right.cross(forward))
@@ -193,7 +193,10 @@ pub fn axes(yaw: f32, pitch: f32) -> (Vec3, Vec3, Vec3) {
 /// Yaw and pitch that look along `d`.
 pub fn angles(d: Vec3) -> (f32, f32) {
     let d = d.normalize_or(Vec3::NEG_Z);
-    ((-d.x).atan2(-d.z), d.y.clamp(-1.0, 1.0).asin())
+    (
+        crate::math::atan2(-d.x, -d.z),
+        crate::math::asin(d.y.clamp(-1.0, 1.0)),
+    )
 }
 
 /// The camera on its rig around `pivot`.
@@ -220,7 +223,7 @@ pub fn collide(
     c: &CameraParams,
     ray: impl Fn(Vec3, Vec3, f32) -> Option<f32>,
 ) {
-    let half_h = c.near * (camera.fov_deg.to_radians() / 2.0).tan();
+    let half_h = c.near * crate::math::tan(camera.fov_deg.to_radians() / 2.0);
     let half_w = half_h * c.aspect;
     let near = camera.position + camera.forward * c.near;
     let hit = [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)]
