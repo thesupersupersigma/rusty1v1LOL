@@ -6,8 +6,8 @@ use crate::util::export;
 use crate::{Output, Res};
 use rusty1v1_data::files;
 use rusty1v1_data::ui::{
-    ImageKind, LayoutKind, TextKey, UiButton, UiElement, UiFile, UiFit, UiImage, UiLayout, UiNode,
-    UiRect, UiScreen, UiSprite, UiText,
+    ImageKind, LayoutKind, TextKey, UiButton, UiElement, UiFile, UiFit, UiImage, UiLayout, UiMode,
+    UiNode, UiRect, UiScreen, UiSprite, UiText,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -430,6 +430,53 @@ fn sprite(exp: &Path, name: &str) -> Res<UiSprite> {
     })
 }
 
+/// `Resources/ModesMenuSettings.asset`: every `ModeUI` (name, card sprite, layout), online list first.
+fn modes(exp: &Path, sprites: &mut BTreeSet<String>) -> Res<Vec<UiMode>> {
+    let path = exp.join("Assets/Resources/ModesMenuSettings.asset");
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    // Sprite GUID -> file name, from the export's sprite metas.
+    let mut by_guid = HashMap::new();
+    let dir = exp.join("Assets/Sprite");
+    for f in std::fs::read_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))? {
+        let p = f?.path();
+        let Some(name) = p.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        if let Some(stem) = name.strip_suffix(".asset.meta") {
+            let meta = std::fs::read_to_string(&p)?;
+            if let Some(g) = meta.lines().find_map(|l| l.strip_prefix("guid: ")) {
+                by_guid.insert(g.trim().to_owned(), stem.to_owned());
+            }
+        }
+    }
+    let mut out: Vec<UiMode> = Vec::new();
+    let mut offline = false;
+    for line in text.lines() {
+        if line.starts_with("  _offlineModeUis:") {
+            offline = true;
+        } else if let Some(name) = line.strip_prefix("  - ModeName: ") {
+            out.push(UiMode {
+                mode: name.trim().to_owned(),
+                sprite: None,
+                layout: 0,
+                offline,
+            });
+        } else if let (Some(img), Some(m)) = (line.strip_prefix("    Image: "), out.last_mut()) {
+            let guid = img
+                .split("guid: ")
+                .nth(1)
+                .map(|g| g.trim_end_matches(|c: char| !c.is_ascii_hexdigit()));
+            if let Some(name) = guid.and_then(|g| by_guid.get(g.split(',').next().unwrap_or(g))) {
+                sprites.insert(name.clone());
+                m.sprite = Some(name.clone());
+            }
+        } else if let (Some(l), Some(m)) = (line.strip_prefix("    LayoutType: "), out.last_mut()) {
+            m.layout = l.trim().parse()?;
+        }
+    }
+    Ok(out)
+}
+
 pub fn generate(re: &Path) -> Res<Vec<Output>> {
     let mut scenes: HashMap<&str, HashMap<i64, Node>> = HashMap::new();
     for &(_, scene, _, _) in SCREENS.iter().chain([&("", SCALER.0, 0, &[][..])]) {
@@ -457,6 +504,7 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
         });
     }
     let exp = export(re);
+    let modes = modes(&exp, &mut sprites)?;
     let sprites = sprites
         .iter()
         .map(|s| sprite(&exp, s))
@@ -468,6 +516,7 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
         match_width_or_height: num(&f["m_MatchWidthOrHeight"]),
         screens,
         sprites,
+        modes,
     };
     file.validate()?;
     Ok(vec![Output {

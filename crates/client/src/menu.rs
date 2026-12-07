@@ -289,13 +289,14 @@ fn show(
             .modes
             .mode(&profile.mode)
             .is_some_and(crate::matchui::counts);
-        set_display(&mut nodes, lobby.get(&format!("{button}/WinsCount")), counted);
+        set_display(
+            &mut nodes,
+            lobby.get(&format!("{button}/WinsCount")),
+            counted,
+        );
         if counted {
             let wins = profile.stats.victories_in(&[profile.mode.as_str()]);
-            let template = ui
-                .texts
-                .entry("Change mode", WINS)
-                .unwrap_or("Wins: {0}");
+            let template = ui.texts.entry("Change mode", WINS).unwrap_or("Wins: {0}");
             set_text(
                 &mut texts,
                 &labels,
@@ -314,14 +315,13 @@ fn show(
     flow.dirty = false;
 }
 
-/// A mode's name as the mode button shows it (`ModesMenuSettings`' display names, `docs/port/ui.md` §3).
-pub fn mode_display(_ui: &Ui, mode: &str) -> String {
-    match mode {
-        "Practice" => "Free Build".into(),
-        "AimTrainer" => "Aim Trainer".into(),
-        "Showdown_Offline" => "Showdown Practice".into(),
-        other => other.to_owned(),
-    }
+/// A mode's name as the mode cards show it (`ModesMenuSettings`' display names).
+pub fn mode_display(ui: &Ui, mode: &str) -> String {
+    ui.texts
+        .modes
+        .get(mode)
+        .cloned()
+        .unwrap_or_else(|| mode.to_owned())
 }
 
 /// Starts the selected mode: offline at once, online through the server's queue.
@@ -338,7 +338,12 @@ fn play(
         .skin
         .as_deref()
         .and_then(|k| game.data.skins.find(k))
-        .or_else(|| profile.skin.as_deref().and_then(|k| game.data.skins.find(k)))
+        .or_else(|| {
+            profile
+                .skin
+                .as_deref()
+                .and_then(|k| game.data.skins.find(k))
+        })
         .map_or_else(|| game.data.skins.default.clone(), |s| s.id.clone());
     flow.mode = mode.mode_name.clone();
     let joining = if mode.is_offline {
@@ -484,24 +489,41 @@ fn loader(
             format!("{players}/{max}"),
             true,
         ),
-        Some(Status::Playing) => ("Get ready! Starting game...".to_owned(), String::new(), false),
+        Some(Status::Playing) => (
+            "Get ready! Starting game...".to_owned(),
+            String::new(),
+            false,
+        ),
         _ => ("Loading...".to_owned(), String::new(), joining.is_some()),
     };
     let at = |p: &str| tree.get(&format!("Loader/Content/{p}"));
     let _ = &ui;
     set_text(&mut texts, &labels, at("LoadingText (TMP)"), &text);
-    set_text(&mut texts, &labels, at("ConnectionObjects/CounterText (TMP)"), &counter);
+    set_text(
+        &mut texts,
+        &labels,
+        at("ConnectionObjects/CounterText (TMP)"),
+        &counter,
+    );
     set_display(&mut nodes, at("ConnectionObjects/CancelButton"), cancel);
     set_display(&mut nodes, at("AutostartText (TMP)"), false);
 }
 
 /// The three loader circles turn (`loader-p-1..3`).
-fn spin(time: Res<Time>, screens: Res<Screens>, trees: Query<&Tree>, mut t: Query<&mut bevy::ui::UiTransform>) {
+fn spin(
+    time: Res<Time>,
+    screens: Res<Screens>,
+    trees: Query<&Tree>,
+    mut t: Query<&mut bevy::ui::UiTransform>,
+) {
     let Some(tree) = screens.get("loader").and_then(|e| trees.get(e).ok()) else {
         return;
     };
     for (name, speed) in [("Circle1", 1.0), ("Circle2", -1.5), ("Circle3", 2.0)] {
-        if let Some(mut x) = tree.get(&format!("Loader/Content/{name}")).and_then(|e| t.get_mut(e).ok()) {
+        if let Some(mut x) = tree
+            .get(&format!("Loader/Content/{name}"))
+            .and_then(|e| t.get_mut(e).ok())
+        {
             x.rotation = Rot2::radians(time.elapsed_secs() * speed * 3.0);
         }
     }
@@ -567,11 +589,7 @@ pub enum Leave {
 
 /// Tears the match down: the server hears we left, the match's entities and state go.
 fn leave(world: &mut World) {
-    let Some(how) = world
-        .resource_mut::<Messages<Leave>>()
-        .drain()
-        .last()
-    else {
+    let Some(how) = world.resource_mut::<Messages<Leave>>().drain().last() else {
         return;
     };
     if let Some(mut sim) = world.remove_resource::<Sim>() {
@@ -589,8 +607,12 @@ fn leave(world: &mut World) {
     world.insert_resource(crate::character::Rigs::default());
     world.insert_resource(crate::scene::Hidden::default());
     world.insert_resource(crate::input::Controls::default());
-    let keep: std::collections::HashSet<Entity> =
-        world.resource::<Flow>().before_match.iter().copied().collect();
+    let keep: std::collections::HashSet<Entity> = world
+        .resource::<Flow>()
+        .before_match
+        .iter()
+        .copied()
+        .collect();
     let roots: Vec<Entity> = world
         .query_filtered::<Entity, Without<ChildOf>>()
         .iter(world)
@@ -610,7 +632,14 @@ fn leave(world: &mut World) {
     if how == Leave::PlayAgain {
         flow.play_again = Some(1.0);
     }
-    info!("back to the lobby{}", if how == Leave::PlayAgain { ", playing again" } else { "" });
+    info!(
+        "back to the lobby{}",
+        if how == Leave::PlayAgain {
+            ", playing again"
+        } else {
+            ""
+        }
+    );
 }
 
 /// "Play again": the lobby with the loader on, then Play after 1 s (`Connector.WaitAndPlayAgain`).

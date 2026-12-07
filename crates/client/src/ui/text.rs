@@ -10,6 +10,9 @@ pub struct Texts {
     pub tables: HashMap<String, HashMap<u64, String>>,
     pub table_names: HashMap<String, String>,
     pub nodes: HashMap<String, String>,
+    /// Mode card names by mode (`ModesMenuSettings`).
+    #[serde(default)]
+    pub modes: HashMap<String, String>,
 }
 
 impl Texts {

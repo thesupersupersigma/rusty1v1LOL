@@ -18,8 +18,23 @@ pub struct UiFile {
     /// `m_MatchWidthOrHeight` (only for mode 0).
     pub match_width_or_height: f32,
     pub screens: Vec<UiScreen>,
-    /// Every sprite a converted node draws.
+    /// Every sprite a converted node or a mode card draws.
     pub sprites: Vec<UiSprite>,
+    /// The mode cards of the mode select screen (`ModesMenuSettings`: `_modeUis`, then
+    /// `_offlineModeUis`); their names are texts (`ignored/assets/ui/texts_en.ron`, `modes`).
+    #[serde(default)]
+    pub modes: Vec<UiMode>,
+}
+
+/// A `ModeUI`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UiMode {
+    pub mode: String,
+    pub sprite: Option<String>,
+    /// `ModeUILayoutType`: 0 small, 1 medium, 2 large card.
+    pub layout: u8,
+    /// Listed in `_offlineModeUis` (the Practice tab).
+    pub offline: bool,
 }
 
 /// One converted subtree.
@@ -246,6 +261,13 @@ impl UiFile {
                 stack.extend(&n.children);
             }
         }
+        for m in &self.modes {
+            if let Some(sp) = &m.sprite {
+                ensure(sprites.contains(sp.as_str()), || {
+                    format!("ui: mode {:?}: no sprite {sp:?}", m.mode)
+                })?;
+            }
+        }
         Ok(())
     }
 }
@@ -353,6 +375,7 @@ mod tests {
                 root,
             }],
             sprites: vec![],
+            modes: vec![],
         };
         assert!(f.validate().is_err());
     }
