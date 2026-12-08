@@ -125,7 +125,7 @@ gameplay. The sim stays engine-free; the server binary has no Bevy.
    scoreboard marks it. In a `1v1` the match goes to the other player (section 8). A room whose last
    player left closes.
 
-## 7. Messages (`PROTOCOL_VERSION` 5)
+## 7. Messages (`PROTOCOL_VERSION` 6)
 
 All messages are postcard-encoded enums; anything that does not decode exactly (trailing bytes
 included) closes the connection. The version is checked in `Hello`/`Welcome`.
@@ -142,11 +142,12 @@ included) closes the connection. The version is checked in `Hello`/`Welcome`.
 
 `PlayerInput`: `move_x`, `move_y`, `yaw`, `pitch` (f32), `jump`, `crouch`, `fire`, `aim`,
 `reload`, `place`, `rotate`, `interact` (bool), `slot: Option<u8>`, `build: Option<BuildingType>`,
-`edit: Option<u32>`.
+`edit: Option<u32>`, `clear_builds` (bool, since 6: Party's host button).
 
 Version 2 (Task 08): `Snapshot::game` and `PlayerInput::rematch`, and the match events in `SimEvent`.
 Version 4 (Task 10): `Hello::mode`, `Queued`; `PlayerInput::rematch`, `Match::rematch`, `Match::wins` and
 `SimEvent::RematchAsked` are gone (one match per room, section 11).
+Version 6 (Task 12): `PlayerInput::clear_builds`.
 
 ## 8. Modes
 

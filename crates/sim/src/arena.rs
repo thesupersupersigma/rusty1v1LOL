@@ -19,7 +19,7 @@
 use glam::Vec3;
 
 use crate::collide::Obb;
-use crate::event::{PieceEnd, SimEvent};
+use crate::event::SimEvent;
 use crate::player::{body_spheres, AvatarKind};
 use crate::world::World;
 
@@ -74,14 +74,7 @@ pub fn after_step(w: &mut World, events: &mut Vec<SimEvent>) {
             a.jump_ticks = 0;
         }
     }
-    if clear && !w.pieces.is_empty() {
-        // `set_state` drops the colliders of removed pieces with them.
-        let mut s = w.state();
-        let gone: Vec<_> = std::mem::take(&mut s.pieces).into_keys().collect();
-        w.set_state(s);
-        events.extend(gone.into_iter().map(|piece| SimEvent::PieceRemoved {
-            piece,
-            why: PieceEnd::Destroyed,
-        }));
+    if clear {
+        w.kill_all_pieces(events);
     }
 }

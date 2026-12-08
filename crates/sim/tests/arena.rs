@@ -462,3 +462,40 @@ fn the_delete_buildings_button_clears_the_builds() {
     step(&mut w, &p, Some(wall));
     assert!(!w.pieces.is_empty());
 }
+
+#[test]
+fn the_party_host_destroys_all_buildings() {
+    let (mut w, p, _) = started("Party", 3, 17);
+    let wall = PlayerInput {
+        build: Some(BuildingType::Wall),
+        place: true,
+        ..idle(&w, p[1])
+    };
+    step(&mut w, &p, Some(wall));
+    assert!(!w.pieces.is_empty());
+    // Only `ActorNumber` 1 has the button: another player's press does nothing.
+    let press = |w: &World, who| PlayerInput {
+        clear_builds: true,
+        ..idle(w, who)
+    };
+    let c = press(&w, p[2]);
+    step(&mut w, &p, Some(c));
+    assert!(!w.pieces.is_empty());
+    let c = press(&w, p[0]);
+    let ev = step(&mut w, &p, Some(c));
+    assert!(w.pieces.is_empty());
+    assert!(ev
+        .iter()
+        .any(|e| matches!(e, SimEvent::PieceRemoved { .. })));
+    // Not a party mode: the press is ignored.
+    let (mut w, p, _) = started("FFA_Normal", 2, 18);
+    let wall = PlayerInput {
+        build: Some(BuildingType::Wall),
+        place: true,
+        ..idle(&w, p[1])
+    };
+    step(&mut w, &p, Some(wall));
+    let c = press(&w, p[0]);
+    step(&mut w, &p, Some(c));
+    assert!(!w.pieces.is_empty());
+}
