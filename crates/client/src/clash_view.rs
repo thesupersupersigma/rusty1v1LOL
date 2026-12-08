@@ -27,9 +27,10 @@ const GO_SECONDS: f32 = 1.0;
 /// The first countdown shows the board this long after it began: 1 s to `CloseIntroScreen`, then
 /// `_delayBeforeShowingScoreboardAtStart` (2.5 s).
 const BOARD_AT_START: f32 = 3.5;
-/// `DelayBeforeResultScreenDisplay - _offsetTimeBeforeEndMatchDisplay` (5 - 1.5 s in Clash): "Match
-/// Over" shows until `EndMatch` hides the scoreboard.
-const MATCH_OVER_SECONDS: f32 = 3.5;
+/// How long the scoreboard shows after each `Start` trigger: `1v1ClashScoreboard.controller` plays
+/// `ScoreboardEnter2` (0.483 s), `ScoreboardIdle` (0.333 s at speed 0.3) and `ScoreboardExit2` (0.25 s,
+/// alpha to 0) in a row.
+const BOARD_SECONDS: f32 = 0.483_333_3 + 0.333_333_3 / 0.3 + 0.25;
 
 /// What the screen shows.
 #[derive(Debug, Clone, PartialEq)]
@@ -76,16 +77,19 @@ pub fn view(c: &Clash, phase: Phase, mine: u32, m: &ModeInfo, dt: f32) -> View {
             }
             _ => None,
         });
+    // Seconds since the board's `Start` trigger: `DisplayRoundStartScoreboard` 1 + 2.5 s into the first
+    // countdown (`CloseIntroScreen`, `_delayBeforeShowingScoreboardAtStart`) and at each reset
+    // (`OnRoundReset`), `DisplayMatchOver` when the match ends (`OnGameEnded`).
+    let shown = |since: f32| (0.0..BOARD_SECONDS).contains(&since);
     let board = match phase {
-        // `DisplayRoundStartScoreboard`, at the reset and 1 + 2.5 s into the first countdown
-        // (`CloseIntroScreen`, `_delayBeforeShowingScoreboardAtStart`); shown until the round starts
-        // (inferred).
         Phase::Starting { .. } => wait
-            .filter(|&s| s <= m.custom_game_start_delay - BOARD_AT_START)
+            .filter(|&s| shown(m.custom_game_start_delay - BOARD_AT_START - s))
             .map(|_| round_title()),
-        Phase::InProgress { .. } if wait.is_some() => Some(round_title()),
+        Phase::InProgress { .. } => wait
+            .filter(|&s| shown(m.custom_game_start_delay - s))
+            .map(|_| round_title()),
         Phase::Ending { ticks }
-            if ticks as f32 * dt > m.delay_before_result_screen_display - MATCH_OVER_SECONDS =>
+            if shown(m.delay_before_result_screen_display - ticks as f32 * dt) =>
         {
             Some(MATCH_OVER.to_owned())
         }
@@ -202,17 +206,22 @@ mod tests {
         let v = view(&c, Phase::Starting { ticks: 41 }, 0, m, dt);
         assert_eq!(v.board.as_deref(), Some("Round 1"));
         assert_eq!(v.countdown.as_deref(), Some("3"));
+        // The board's animation is over 1.84 s after it began: the digits show alone.
+        let v = view(&c, Phase::Starting { ticks: 30 }, 0, m, dt);
+        assert_eq!((v.board, v.countdown.as_deref()), (None, Some("2")));
         c.stage = Stage::Playing;
         let v = view(&c, Phase::InProgress { ticks: Some(1790) }, 0, m, dt);
         assert_eq!((v.board, v.countdown.as_deref()), (None, Some("GO!")));
         // Round 2 lost by me (side 0), then round 3 is the final one.
         c.results = vec![Some(1), None];
         c.round = 3;
-        c.stage = Stage::Waiting { ticks: Some(20) };
+        c.stage = Stage::Waiting { ticks: Some(130) };
         let v = view(&c, Phase::InProgress { ticks: Some(1800) }, 0, m, dt);
         assert_eq!(v.board.as_deref(), Some("Final Round"));
         assert_eq!(v.dots, [Some(false), Some(false), None]);
-        assert_eq!(v.countdown.as_deref(), Some("1"));
+        c.stage = Stage::Waiting { ticks: Some(20) };
+        let v = view(&c, Phase::InProgress { ticks: Some(1800) }, 0, m, dt);
+        assert_eq!((v.board, v.countdown.as_deref()), (None, Some("1")));
         c.results.push(Some(0));
         let v = view(&c, Phase::Ending { ticks: 100 }, 0, m, dt);
         assert_eq!(v.board.as_deref(), Some("Match Over"));
