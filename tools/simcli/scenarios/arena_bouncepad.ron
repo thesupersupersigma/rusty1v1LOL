@@ -1,0 +1,12 @@
+// Custom1v1Map's bounce pad (`1v1_Custom`, `Arena`; `sim::arena`): `BouncePad` with `_bounceForce` 2000
+// straight up on the 40 kg body = +50 m/s (EXP/Scenes/Maps/Custom1v1Map.unity, BouncePad.cs:35-64).
+// One player, so the room waits for players: nobody can act, but the body falls and bounces.
+(
+  name: "bounce pad",
+  mode: "1v1_Custom",
+  seed: 1,
+  steps: [
+    (ticks: 30, note: Some("drop onto the pad at (45, 0.45, -55)"), teleport: Some((45.0, 3.0, -55.0))),
+    (ticks: 170, note: Some("up ~63 m and back down onto it")),
+  ],
+)
