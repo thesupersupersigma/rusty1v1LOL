@@ -140,6 +140,17 @@ pub struct Scroll {
 }
 
 impl Scroll {
+    /// Scrolls a horizontal list so that `x` (reference pixels from the content's left edge) is at the
+    /// view's left edge (clamped to the content).
+    pub fn scroll_x(&mut self, x: f32) {
+        self.offset.x = -x;
+        self.moved = true;
+    }
+
+    pub fn content(&self) -> Entity {
+        self.content
+    }
+
     /// Back to the start (`verticalNormalizedPosition = 1`), e.g. when the content is refilled.
     pub fn home(&mut self) {
         self.offset = Vec2::ZERO;

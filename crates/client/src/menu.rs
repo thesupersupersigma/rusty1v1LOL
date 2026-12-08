@@ -122,10 +122,47 @@ pub const WINS: u64 = 12801669228294144;
 /// Top-panel parts for the backend (currencies, friends).
 const TOP_HIDDEN: &[&str] = &["CurrenicesHolder", "FriendsButton"];
 
-/// Modes this port can start (`docs/port/ui.md` §3): offline Practice, online 1v1.
+/// Modes this port can start (`docs/port/ui.md` §3).
 pub fn playable(mode: &str) -> bool {
-    matches!(mode, "Practice" | "1v1")
+    PLAYABLE.contains(&mode)
 }
+
+/// The modes this version plays (`docs/port/modes-plan.md` §5): Practice, and wave 1 (Task 11).
+pub const PLAYABLE: &[&str] = &[
+    "Practice",
+    // Arena
+    "1v1",
+    "1v1_Competitive",
+    "1v1_Custom",
+    "2v2",
+    "3v3",
+    "4v4",
+    "Teams_2v2",
+    "FFA_Normal",
+    "FreeForAll",
+    "Deathmatch_Custom",
+    "Arena",
+    "Party",
+    // Box
+    "BoxFight_1v1",
+    "BoxFight_1v1_Competitive",
+    "BoxFight_Big",
+    "BoxFight_Big_Custom",
+    "BoxFight_Custom",
+    "BoxFight_Teams_2v2",
+    "MiniBoxFight_Custom",
+    "1v1_Clash_Box",
+    "2v2_Clash_Box",
+    "3v3_Clash_Box",
+    "4v4_Clash_Box",
+    // Zone
+    "BattleRoyale",
+    "BattleRoyale_Custom",
+    "BattleRoyale_Teams_2v2",
+    "Teams_2v2_Competitive",
+    "BattleRoyale_ZoneWars",
+    "Zone_Custom",
+];
 
 /// The game server: the command line's (`--connect`), else the one set in the settings, else this page's
 /// host on the default port (web) or this machine (native).
@@ -821,6 +858,7 @@ mod tests {
             ..MatchSetup::default()
         };
         assert_eq!(server_url(&flag, &p), "ws://h:1");
-        assert!(playable("1v1") && playable("Practice") && !playable("BoxFight_1v1"));
+        assert!(playable("1v1") && playable("Practice") && playable("BoxFight_1v1"));
+        assert!(!playable("Showdown"));
     }
 }
