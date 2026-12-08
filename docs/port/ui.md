@@ -121,8 +121,10 @@ a skin entry names, and none of the 27 names one (`docs/port/skins.md` §1). So 
 
 **Mode select** shows the original's categories and cards; which modes the online categories list is the
 original's remote config (not on disk), so they list a set of the original's modes (inferred), locked with
-"To be unlocked" except `1v1`; the cards sit up to 40 px closer than in the original where small and medium cards
-meet (the negative spacing of the category's layout group and empty grids add up differently here).
+"To be unlocked" except `1v1`. Card art keeps its aspect (`Image.preserveAspect`, `ui::Contain`, since
+2026-12-08): before that the art was stretched over its rect and spilled across the neighbouring cards and the
+lobby's mode button (play test 4). Only childless preserve-aspect images are fitted (a scale on the node); the
+159 with children stay stretched. Empty grids are 10-15 px off Unity's width (`padding - spacing` there).
 
 ## 4. Result screen counting (what the original counts and keeps)
 
@@ -143,7 +145,9 @@ meet (the negative spacing of the category's layout group and empty grids add up
   `<kills>.0` with no deaths), total kills (`VictoriesAmountItemHandler`, `VictoriesPercentageItemHandler`,
   `KDItemHandler`, `TotalKillsItemHandler`). The server keeps them (`player/updateProgressAndStats`).
   **Only modes with `ShouldUpdateProgressAndStats`** count: offline modes, **custom games** (the `1v1`
-  mode is one), Zombies, Race and `Undefined` win conditions skip it (`ModeInfo.cs:447`).
+  mode is one), Zombies, Race and `Undefined` win conditions skip it (`ModeInfo.cs:447`). The port follows
+  this since 2026-12-08 (Super's decision after play test 4): `1v1` wins are not counted
+  (`matchui::counts`); v0.10.0 counted them.
 
 ## 5. Backend screens without their servers
 
