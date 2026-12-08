@@ -690,7 +690,7 @@ fn events(sim: Res<Sim>, hud: Option<ResMut<Hud>>) {
                             .avatar(k)
                             .and_then(|a| a.weapons.get(usize::from(slot)))
                             .map(|s| w.cfg.kit[s.def].id.as_str()),
-                        DamageCause::Fall => None,
+                        DamageCause::Fall | DamageCause::Storm => None,
                     };
                     (name(k), weapon)
                 });

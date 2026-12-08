@@ -195,7 +195,7 @@ impl Match {
             Some(t as u8)
         };
         let mut list = self.players.clone();
-        if list.len() % 2 != 0 {
+        if !list.len().is_multiple_of(2) {
             let p = list.remove(rng.index(list.len()));
             if let Some(t) = open(&mut counts) {
                 self.teams.push((p, t));

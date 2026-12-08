@@ -18,6 +18,7 @@ pub mod player;
 pub mod rng;
 pub mod script;
 pub mod world;
+pub mod zone;
 
 pub use event::SimEvent;
 pub use input::PlayerInput;
