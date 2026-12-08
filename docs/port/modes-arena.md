@@ -57,9 +57,14 @@ All in the shared core; this family checked them and plays every mode in `crates
 * **Party**: `WinConditionType` Undefined → `WinConditionManager` makes no handler, so `CheckForGameOver` never
   ends it: not on deaths, leaves or the 4 h time-out. No result screen. 1:1.
 * `1v1_Custom` / `Deathmatch_Custom` are custom games with `CanSelectTeamInLobby` (`IsTeams && IsCustomGame &&
-  CanSelectTeamsInMode`): in the original the players pick their team in the private room's lobby. **Missing**:
-  there are no private rooms; `TeamUtils` puts every player in a team of their own (8 teams of 1), so they play as
-  a free-for-all scored per team.
+  CanSelectTeamsInMode`): in the original the players pick their team in the private room's lobby. Task 12: the
+  lobby shows that dropdown (`InPartyPanel/TeamSelectPanel` without the rest of the party panel; "<colour> Team" in
+  `PlayerColors.GetPlayerColorByIndex` colour), a click picks the next team, the pick goes with the queue
+  (`Hello::team`) and `Match::assign_teams` keeps it (`TeamUtils.UpdateTeams`); a player without a pick (or with a
+  team the mode lacks) gets `PartyInfo.GetOpenTeam`, the first team with the fewest players. **Inferred**: no
+  private rooms, so whoever queues for the mode plays together, and nothing checks `PartyInfo.AreTeamsValid`
+  (at least two teams). Test `custom_team_modes_keep_the_lobby_picks`; screenshot
+  `ignored/screenshots/task12/step0/lobby_team_pick.png`.
 
 ## 3. Custom1v1Map's pads (`crates/sim/src/arena.rs`)
 

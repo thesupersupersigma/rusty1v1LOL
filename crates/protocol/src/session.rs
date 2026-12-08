@@ -100,7 +100,7 @@ impl Session {
         skin: &str,
         min_lead: i32,
     ) -> Self {
-        Self::queue(transport, data, name, skin, "", min_lead)
+        Self::queue(transport, data, name, skin, "", None, min_lead)
     }
 
     /// [`Session::connect`] for the matchmaking queue of `mode` (`docs/port/netcode.md` §11).
@@ -110,6 +110,7 @@ impl Session {
         name: &str,
         skin: &str,
         mode: &str,
+        team: Option<u8>,
         min_lead: i32,
     ) -> Self {
         let hello = encode(&ClientMsg::Hello {
@@ -117,6 +118,7 @@ impl Session {
             name: name.to_owned(),
             skin: skin.to_owned(),
             mode: mode.to_owned(),
+            team,
         });
         let counters = Counters {
             bytes_out: hello.len() as u64,

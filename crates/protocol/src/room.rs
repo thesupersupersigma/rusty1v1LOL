@@ -202,11 +202,12 @@ impl Room {
                     version,
                     name,
                     skin,
+                    team,
                     ..
                 }),
                 false,
             ) => {
-                self.hello(c, version, &name, &skin);
+                self.hello(c, version, &name, &skin, team);
                 Ok(())
             }
             (Ok(ClientMsg::Input { ack, first, inputs }), true) => {
@@ -224,7 +225,7 @@ impl Room {
         result
     }
 
-    fn hello(&mut self, c: ClientId, version: u16, name: &str, skin: &str) {
+    fn hello(&mut self, c: ClientId, version: u16, name: &str, skin: &str, team: Option<u8>) {
         let reject = if version != PROTOCOL_VERSION {
             Some(format!(
                 "protocol version {version}, the server speaks {PROTOCOL_VERSION}"
@@ -241,6 +242,9 @@ impl Room {
             return;
         }
         let player = self.world.add_player(&mut self.between);
+        if let (Some(t), Some(g)) = (team, &mut self.world.game) {
+            g.choose_team(player, t);
+        }
         (cl.player, cl.joined) = (Some(player), self.world.tick);
         let cl = self.clients.get_mut(&c).expect("checked by receive");
         cl.outbox.push(encode(&ServerMsg::Welcome {

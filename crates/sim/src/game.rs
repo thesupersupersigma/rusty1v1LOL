@@ -75,6 +75,10 @@ pub struct Match {
     /// Who left the room (their `PlayerInfo` stays, out of play).
     #[serde(default)]
     pub left: Vec<EntityId>,
+    /// The team each player picked in the lobby (`Player.SetTeam` from the party room's team dropdown,
+    /// `PartyRoomConnector.OnPlayerTeamChanged`), kept in `CanSelectTeamInLobby` modes.
+    #[serde(default)]
+    pub chosen: Vec<(EntityId, u8)>,
 }
 
 /// What the match did this step, for [`crate::SimEvent`]s and the world.
@@ -112,6 +116,7 @@ impl Match {
             team_scores: Vec::new(),
             out_of_play: Vec::new(),
             left: Vec::new(),
+            chosen: Vec::new(),
         }
     }
 
@@ -187,6 +192,29 @@ impl Match {
             return;
         }
         let n = mode.number_of_teams.max(1) as usize;
+        if can_select_team_in_lobby(mode) {
+            // `TeamUtils.UpdateTeams`: every player keeps the team they picked. One who picked none (or one
+            // the mode does not have) gets `PartyInfo.GetOpenTeam`: the first team with the fewest players
+            // (the party room's default for a newcomer, `UpdatePartyGameMode`).
+            let mut counts = vec![0usize; n];
+            for &p in &self.players {
+                let pick = self
+                    .chosen
+                    .iter()
+                    .find(|c| c.0 == p)
+                    .map(|c| c.1 as usize)
+                    .filter(|&t| t < n);
+                let t = pick.unwrap_or_else(|| {
+                    let least = counts.iter().copied().min().unwrap_or(0);
+                    counts.iter().position(|&c| c == least).unwrap_or(0)
+                });
+                counts[t] += 1;
+                self.teams.push((p, t as u8));
+            }
+            self.teams.sort_unstable();
+            self.team_scores = vec![0; n];
+            return;
+        }
         let per_team = (mode.max_players.max(1) as usize / n).max(1);
         let mut counts = vec![0usize; n];
         let open = |counts: &mut Vec<usize>| -> Option<u8> {
@@ -210,6 +238,12 @@ impl Match {
         }
         self.teams.sort_unstable();
         self.team_scores = vec![0; n];
+    }
+
+    /// A player's lobby pick (see [`Match::chosen`]).
+    pub fn choose_team(&mut self, player: EntityId, team: u8) {
+        self.chosen.retain(|c| c.0 != player);
+        self.chosen.push((player, team));
     }
 
     /// `GameScoreManager.UpdateScoreOnPlayerDeath` (non-Clash modes): +1 to the killer and, in team
@@ -620,4 +654,9 @@ mod tests {
         };
         assert!(o.tie && o.winners == [0, 2], "{o:?}");
     }
+}
+
+/// `ModeInfo.CanSelectTeamInLobby`: `IsTeams && IsCustomGame && CanSelectTeamsInMode` (`ModeInfo.cs`).
+pub fn can_select_team_in_lobby(mode: &ModeInfo) -> bool {
+    mode.is_teams && mode.is_custom_game && mode.can_select_teams_in_mode
 }

@@ -499,3 +499,31 @@ fn the_party_host_destroys_all_buildings() {
     step(&mut w, &p, Some(c));
     assert!(!w.pieces.is_empty());
 }
+
+#[test]
+fn custom_team_modes_keep_the_lobby_picks() {
+    // `TeamUtils.UpdateTeams` with `CanSelectTeamInLobby`: picks stay; no pick → `PartyInfo.GetOpenTeam`
+    // (the first team with the fewest players).
+    let mut w = World::new(data(), "1v1_Custom", 21).unwrap();
+    let g = w.game.as_mut().unwrap();
+    g.expected = 4;
+    g.choose_team(0, 1);
+    g.choose_team(1, 1);
+    g.choose_team(3, 9); // a team the mode does not have: open team
+    let mut ev = Vec::new();
+    let p: Vec<EntityId> = (0..4).map(|_| w.add_player(&mut ev)).collect();
+    let g = w.game.as_ref().unwrap();
+    let teams: Vec<Option<u8>> = p.iter().map(|&x| g.team_of(x)).collect();
+    assert_eq!(teams, [Some(1), Some(1), Some(0), Some(2)]);
+    // A mode without `CanSelectTeamInLobby` ignores them.
+    let mut w = World::new(data(), "2v2", 21).unwrap();
+    let g = w.game.as_mut().unwrap();
+    g.expected = 4;
+    for i in 0..4 {
+        g.choose_team(i, 0);
+    }
+    let p: Vec<EntityId> = (0..4).map(|_| w.add_player(&mut ev)).collect();
+    let g = w.game.as_ref().unwrap();
+    let on_zero = p.iter().filter(|&&x| g.team_of(x) == Some(0)).count();
+    assert_eq!(on_zero, 2);
+}
