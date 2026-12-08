@@ -412,6 +412,17 @@ fn fmt_event(e: &SimEvent, names: &[String]) -> String {
         SimEvent::PickedUp { player, pickup } => format!("#{player} picked up {pickup}"),
         SimEvent::Dropped { player, pickup } => format!("#{player} dropped {pickup}"),
         SimEvent::CrateOpened { index } => format!("  crate {index} opened"),
+        SimEvent::DiveChanged { player, dive } => format!("#{player} dive {dive:?}"),
+        SimEvent::PlatformDissolved => "  waiting platform dissolved".into(),
+        SimEvent::ChannelStarted { player, slot } => format!("#{player} channels slot {slot}"),
+        SimEvent::ChannelEnded { player, slot, used } => {
+            format!("#{player} channel of slot {slot} ended, used {used}")
+        }
+        SimEvent::Healed {
+            player,
+            health,
+            armor,
+        } => format!("#{player} healed +{health} hp +{armor} armor"),
     }
 }
 
