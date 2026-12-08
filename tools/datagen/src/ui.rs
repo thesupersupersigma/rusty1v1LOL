@@ -70,6 +70,12 @@ const SCREENS: &[(&str, &str, i64, &[i64])] = &[
     ),
     // InitialScene's boot screen (`LoadingScreenManager`) without its key entry and region popup.
     ("boot_loading", "InitialScene", 39, &[35, 101]),
+    // Zombies (Task 12): the Zombies scene's MainCanvas/CurrentWave (`ZombiesModeManager._waveCounter`) and
+    // MainCanvas/WaveCountDown (`_waveBreakCountDown`, "ZOMBIES ARRIVE IN"), and the Zombies result board
+    // (`ResultScreenManager._zombiesLeaderboard`, NormalMap's copy: the same in every map scene).
+    ("zombies_wave", "Zombies", 42, &[]),
+    ("zombies_countdown", "Zombies", 12346, &[]),
+    ("zombies_results", "NormalMap", 11451, &[]),
 ];
 
 /// Containers of pre-built copies (the mode cards of every category): only this many of their children
