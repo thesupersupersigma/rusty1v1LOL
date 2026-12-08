@@ -15,7 +15,7 @@ use crate::ui::{Clicked, Disabled, Label, Tree, Ui};
 /// (`ModeMenuManager.SetCategoryModes` falls back to them without remote config). The online lists are the
 /// original's remote config (`GameModesV5`), not on disk: here (inferred) Trophy = the modes with
 /// `IsCompetitive`, Custom = those with `IsCustomGame`, Casual = the others, each with the modes this
-/// version plays (`docs/port/modes-plan.md`) plus Showdown, locked.
+/// version plays (`docs/port/modes-plan.md`).
 const CATEGORIES: [(&str, &str, &[&str]); 4] = [
     (
         "Competitive",
@@ -28,13 +28,33 @@ const CATEGORIES: [(&str, &str, &[&str]); 4] = [
             "4v4_Clash_Box",
             "BoxFight_1v1_Competitive",
             "Teams_2v2_Competitive",
+            // Wave 2 (Task 12).
+            "Showdown",
+            "Showdown_Duos",
+            "Showdown_Trios",
+            "Showdown_Squads",
+            "ShowdownZeroBuilds",
+            "ShowdownZeroBuilds_Duos",
+            "GrandBattleRoyale",
+            "GrandBattleRoyale_Duos",
+            "GrandBattleRoyaleZeroBuilds",
+            "MiniBattleRoyale",
+            "MiniBattleRoyale_Duos",
+            "BattleRoyaleFirstMatch",
+            "MiniBattleRoyaleBots",
+            "MiniBattleRoyaleBotsTeams",
+            "1v1_Clash",
+            "2v2_Clash",
+            "3v3_Clash",
+            "4v4_Clash",
+            "LOLBall",
+            "TeamDogTags",
         ],
     ),
     (
         "Casual",
         "CasualButton",
         &[
-            "Showdown",
             "BoxFight_1v1",
             "2v2",
             "3v3",
@@ -46,6 +66,11 @@ const CATEGORIES: [(&str, &str, &[&str]); 4] = [
             "BattleRoyale",
             "BattleRoyale_Teams_2v2",
             "BattleRoyale_ZoneWars",
+            // Wave 2 (Task 12).
+            "Teams_City_ZoneWars",
+            "Zombies_Co-op",
+            "Farm",
+            "Farm_2v2",
         ],
     ),
     ("Practice", "PracticeButton", &[]),
@@ -61,6 +86,17 @@ const CATEGORIES: [(&str, &str, &[&str]); 4] = [
             "BoxFight_Big_Custom",
             "BattleRoyale_Custom",
             "Zone_Custom",
+            // Wave 2 (Task 12).
+            "Showdown_Custom",
+            "GrandBattleRoyale_Custom",
+            "MiniBattleRoyale_Custom",
+            "1v1_Clash_Custom",
+            "Clash_Custom",
+            "City_ZoneWars_Custom",
+            "LOLBall_Custom",
+            "TeamDogTags_Custom",
+            "Zombies_Custom",
+            "Farm_Custom",
         ],
     ),
 ];

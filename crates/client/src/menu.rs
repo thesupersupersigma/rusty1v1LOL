@@ -131,7 +131,8 @@ pub fn playable(mode: &str) -> bool {
     PLAYABLE.contains(&mode)
 }
 
-/// The modes this version plays (`docs/port/modes-plan.md` §5): Practice, and wave 1 (Task 11).
+/// The modes this version plays (`docs/port/modes-plan.md` §5): Practice, wave 1 (Task 11) and wave 2
+/// (Task 12).
 pub const PLAYABLE: &[&str] = &[
     "Practice",
     // Arena
@@ -175,6 +176,45 @@ pub const PLAYABLE: &[&str] = &[
     "Clash_Custom",
     "City_ZoneWars_Custom",
     "Teams_City_ZoneWars",
+    // Battle Royale (Task 12)
+    "Showdown",
+    "Showdown_Custom",
+    "Showdown_Duos",
+    "Showdown_Trios",
+    "Showdown_Squads",
+    "ShowdownZeroBuilds",
+    "ShowdownZeroBuilds_Duos",
+    "Showdown_Offline",
+    "Showdown_FTUE",
+    "GrandBattleRoyale",
+    "GrandBattleRoyale_Custom",
+    "GrandBattleRoyale_Duos",
+    "GrandBattleRoyaleZeroBuilds",
+    "MiniBattleRoyale",
+    "MiniBattleRoyale_Custom",
+    "MiniBattleRoyale_Duos",
+    "BattleRoyaleFirstMatch",
+    "BotsPracticeMatch",
+    "BotsPracticeMatchFTUE",
+    "MiniBattleRoyaleBots",
+    "MiniBattleRoyaleBotsTeams",
+    // LOL Ball and DogTags (Task 12)
+    "LOLBall",
+    "LOLBall_Custom",
+    "TeamDogTags",
+    "TeamDogTags_Custom",
+    // Zombies and Farm (Task 12)
+    "Zombies",
+    "Zombies_Co-op",
+    "Zombies_Custom",
+    "Farm",
+    "Farm_2v2",
+    "Farm_Custom",
+    // Offline training (Task 12)
+    "AimTrainer",
+    "WeaponTest",
+    "ShortTutorial",
+    "LongTutorial",
 ];
 
 /// The game server: the command line's (`--connect`), else the one set in the settings, else this page's
