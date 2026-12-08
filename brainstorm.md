@@ -9,7 +9,7 @@
 > decisions get made, with a date. The change log stays brief: about 3 sentences per
 > day, no per-commit logging.
 
-Last updated: 2026-12-07
+Last updated: 2026-12-08
 
 ---
 
@@ -65,7 +65,9 @@ Next (Super, play test 3): **Task 11+** more modes; then Super tests over his Cl
 | ~~09+~~ | **Online, continued:** dedicated-server polish, rooms/matchmaking, more modes online | → re-planned 2026-12-07 after play test 3: split into the rows below; rooms and matchmaking come with Task 10's "Play again" flow |
 | 09 | **Skins + character polish:** every player skin (the plain default one too) on the shared rig, aim IK, mirrored crouch clips, toon shading, weapon grips | ✅ v0.9.0 |
 | 10 | **UI and menus ported 1:1**, with the original result screen, win counting and "Play again" flow (replaces our in-place rematch, 1.23) | ✅ v0.10.0 |
-| 11+ | **More modes:** Box Fight, Zone Wars, then zone, loot and bots for Battle Royale | planned |
+| ~~11+~~ | **More modes:** Box Fight, Zone Wars, then zone, loot and bots for Battle Royale | → re-planned 2026-12-08 after play test 4: rows below |
+| 11 | **Game modes, wave 1** (shared core + families by subagents, `docs/port/modes-plan.md`): *Arena* (2v2-4v4, Teams, FFA, Deathmatch, Arena/1v1_Custom on Custom1v1Map), *Box* (Box Fight maps, Clash Box rounds), *Zone* (zone modes on NormalMapZone, Zone Wars on Cubes) | in progress |
+| 12 | **Game modes, wave 2:** Battle Royale (loot, crates, inventory, bots, dive), Clash on its own maps, Farm, LOL Ball, DogTags, Zombies, AimTrainer, WeaponTest, tutorials | planned |
 | – | **Cloudflare Tunnel play test** (Super and friends, behind Cloudflare Access, section 2) | after Task 11 |
 | ~~08~~ | Local server loopback + `rusty1v1-protocol` (online becomes a transport swap) | → re-scoped 2026-12-04: part of 07+ |
 | ~~09~~ | Dedicated server + rooms/matchmaking for 1v1 on tsss-server | → re-scoped 2026-12-04: part of 07+ |
@@ -321,6 +323,17 @@ with a reset arena, and the room counts wins as the score. The original shows no
   (`GeneralDataModel.UpdateLocalStats`) and shown on the mode button ("Wins: N"). Decision: `1v1` counts,
   although the original's `1v1` is a custom game that does not (`docs/port/ui.md` §4).
 
+### 1.25 Play test 4 and what may be committed — 2026-12-08
+**Play test 4 (Super, 2026-12-08, v0.10.0):** everything works; slight lag spikes; visual bugs: the `1v1`
+art on the lobby's mode button is stretched and misplaced, and the mode-select cards overlap.
+**Decisions (Super, 2026-12-08):**
+- **`1v1` wins are not counted**, as in the original (a custom game: `ModeInfo.ShouldUpdateProgressAndStats`,
+  `GameManager.PostGameUpdates` → `GeneralDataModel.UpdateLocalStats`). Replaces the Task 10 decision in 1.23.
+- **What may be committed (extends 1.8):** numbers and ids, and **collision geometry** (map colliders, like
+  the build-piece meshes) may go in `data/original/`; if one map's collision data is over ~5 MB it stays in
+  `ignored/` and is loaded at runtime (server and client), with CI tests on small maps. Render meshes,
+  textures, audio and UI art never go in git.
+
 ### 1.24 Super's answers after Task 09 — 2026-12-07
 **Decision (Super, 2026-12-07):**
 - **Toon look for the map and the building pieces: yes.** Port the original's `FadeToonShader` the same
@@ -453,3 +466,4 @@ with a reset arena, and the room counts wins as the score. The original shows no
   those of v0.8.0. Only Violet's three own clips would need Unity again (optional).
 - **2026-12-07**: Super answered Task 09's questions (1.24): toon shading for the map and pieces, Violet's own clips later and optional, the unused hats and masks only if the original UI equips them. Task 10 (UI and menus 1:1) started.
 - **2026-12-07**: Task 10 done (v0.10.0): the original's menus, HUD, locker, settings and result screen, converted from its scene files and drawn as Bevy UI, with a local profile; Play again through the server's new lobby and rooms (the in-place rematch is gone, 1.23); toon-shaded map and pieces; three subagents ported settings, locker and HUD.
+- **2026-12-08**: Fourth play test (v0.10.0): everything works, slight lag spikes, the lobby's mode art stretched and the mode cards overlapping; `1v1` wins stop counting like the original, map collision data may be committed (1.25). Task 11 (game modes, wave 1: Arena, Box, Zone families) started.
