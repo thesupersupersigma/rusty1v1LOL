@@ -6,6 +6,7 @@ use rusty1v1_sim::game::Match;
 use rusty1v1_sim::player::Avatar;
 use rusty1v1_sim::rng::Rng;
 use rusty1v1_sim::world::{PieceId, WorldState};
+use rusty1v1_sim::zone::Zone;
 use rusty1v1_sim::SimEvent;
 use serde::{Deserialize, Serialize};
 
@@ -38,6 +39,8 @@ pub struct Snapshot {
     pub roster: Option<Vec<RosterEntry>>,
     /// The match flow's state (small, so always whole).
     pub game: Option<Match>,
+    /// The zone (small, so always whole).
+    pub zone: Option<Zone>,
 }
 
 impl Snapshot {
@@ -85,6 +88,7 @@ impl Snapshot {
             events: Vec::new(),
             roster: None,
             game: now.game.clone(),
+            zone: now.zone.clone(),
         }
     }
 
@@ -105,6 +109,7 @@ impl Snapshot {
                 pieces: Default::default(),
                 next_piece: 0,
                 game: None,
+                zone: None,
             },
             (Some(t), Some(b)) if b.tick == t => b.clone(),
             (Some(t), _) => return Err(ProtocolError::MissingBaseline(t)),
@@ -131,11 +136,12 @@ impl Snapshot {
         for p in &self.pieces {
             s.pieces.insert(p.id, p.clone());
         }
-        (s.tick, s.rng, s.next_piece, s.game) = (
+        (s.tick, s.rng, s.next_piece, s.game, s.zone) = (
             self.tick,
             self.rng.clone(),
             self.next_piece,
             self.game.clone(),
+            self.zone.clone(),
         );
         Ok(s)
     }

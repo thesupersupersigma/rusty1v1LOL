@@ -132,6 +132,13 @@ impl Room {
         })
     }
 
+    /// The match waits for `n` players before it starts (the lobby's room, `World::game`).
+    pub fn expect_players(&mut self, n: usize) {
+        if let Some(g) = &mut self.world.game {
+            g.expected = n as u32;
+        }
+    }
+
     pub fn world(&self) -> &World {
         &self.world
     }
