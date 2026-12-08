@@ -103,10 +103,12 @@ State `World::clash` (`Clash { round, stage, results }`, in snapshots and the ha
 4. **Next round** after `GameStartDelay` (7 s): `StartRound` as in 1.
 5. **Match end**: `EndGame` without the win/defeat transition; the result screen after 5 s.
 
-Kills never score: `GameScoreManager.ShouldUpdateScore` returns false for `ShouldRaiseScoreOnDeath` 0 before
-its Clash branch (`GameScoreManager.cs:157`), and all 10 Clash modes have it at 0, so the "suicides and zone
-deaths give the point to the survivor" branch (:129-145) is dead code in this build: not ported. Time-outs do
-nothing (`DoesGameEndOnTimeOut` 0); the zone ends long rounds (closing 90-110 s).
+Kills never score in the Clash Box modes: `GameScoreManager.ShouldUpdateScore` returns false for
+`ShouldRaiseScoreOnDeath` 0 before its Clash branch (`GameScoreManager.cs:158`), and the four have it at 0. Two
+Clash modes on the Clash maps have it at 1 (`1v1_Clash_Custom`, `Clash_Custom`): there kills score too and
+storm and fall deaths give the point to the first player left (`clash::score_deaths`, Task 12,
+`docs/port/modes-clashmaps.md` §2.2). Time-outs do nothing (`DoesGameEndOnTimeOut` 0); the zone ends long rounds
+(closing 90-110 s).
 
 Tests: `clash_rounds_reset_and_the_second_round_point_wins` (frozen countdown, round point, zone stop, 3 s,
 builds gone, respawns and spawn formula, 7 s, second point ends it, 5 s to the result),

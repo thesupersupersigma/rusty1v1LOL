@@ -166,6 +166,15 @@ pub const PLAYABLE: &[&str] = &[
     "Teams_2v2_Competitive",
     "BattleRoyale_ZoneWars",
     "Zone_Custom",
+    // Clash maps and CityMap Zone Wars (Task 12)
+    "1v1_Clash",
+    "1v1_Clash_Custom",
+    "2v2_Clash",
+    "3v3_Clash",
+    "4v4_Clash",
+    "Clash_Custom",
+    "City_ZoneWars_Custom",
+    "Teams_City_ZoneWars",
 ];
 
 /// The game server: the command line's (`--connect`), else the one set in the settings, else this page's
