@@ -74,7 +74,7 @@ fn practice_layout() {
 
     // docs/map/modes.md §8.1: GroundFloor = unit cube scaled (100,1,100) at (50,-0.5,50), layer Ground,
     // BoxCollider size (1,0,1) centre y 0.59 -> walkable plane at y ~0.09.
-    let g = &m.ground;
+    let g = m.ground.as_ref().unwrap();
     assert_eq!(g.scale, Vec3::new(100.0, 1.0, 100.0));
     assert_eq!(g.position, Vec3::new(50.0, -0.5, -50.0));
     assert_eq!(g.collider.half_extents, Vec3::new(50.0, 0.0, 50.0));
@@ -127,8 +127,8 @@ fn validate_rejects_broken_edits() {
     bad(|x| x.spawns.single[0].position.z = 50.0); // forgot the Z mirror: off the ground
     bad(|x| x.spawns.single[0].position.x = f32::NAN);
     bad(|x| x.spawns.ffa[1].name = x.spawns.ffa[0].name.clone());
-    bad(|x| x.ground.walkable_y = 0.5);
-    bad(|x| x.ground.collider.layer = "Gorund".into());
+    bad(|x| x.ground.as_mut().unwrap().walkable_y = 0.5);
+    bad(|x| x.ground.as_mut().unwrap().collider.layer = "Gorund".into());
     bad(|x| x.layers[1].collides_with.push("Ground".into())); // asymmetric matrix
     bad(|x| x.dummies[0].position.z = 10.0);
     bad(|x| x.bounds.min.y = 600.0);

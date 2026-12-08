@@ -31,7 +31,11 @@ fn every_file_round_trips() {
         (files::PRACTICE_MAP, io::to_ron(&p.practice_map)),
         (files::SKINS, io::to_ron(&p.skins)),
     ];
-    for (rel, text) in out {
+    let maps = files::MAPS
+        .iter()
+        .zip(&p.maps)
+        .map(|(f, m)| (*f, io::to_ron(m)));
+    for (rel, text) in out.into_iter().chain(maps) {
         let disk = std::fs::read_to_string(dir().join(rel)).unwrap();
         assert!(
             text.unwrap() == disk,

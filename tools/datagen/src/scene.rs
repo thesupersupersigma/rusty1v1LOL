@@ -14,6 +14,8 @@ pub(crate) struct Go {
 
 pub(crate) struct Tr {
     pub(crate) go: i64,
+    /// A RectTransform (UI).
+    pub(crate) rect: bool,
     pub(crate) father: i64,
     pub(crate) children: Vec<i64>,
     pub(crate) pos: DVec3,
@@ -28,10 +30,33 @@ pub(crate) struct Col {
     pub(crate) trigger: bool,
     /// BoxCollider (m_Center, m_Size); None for mesh/sphere/capsule.
     pub(crate) box_shape: Option<(DVec3, DVec3)>,
+    /// MeshCollider: its `m_Mesh`.
+    pub(crate) mesh: Option<MeshRef>,
 }
 
-/// One YAML document: (class, fileID, top-level `m_*` keys, `m_Children` fileIDs).
-type Doc<'a> = (u32, i64, HashMap<&'a str, &'a str>, Vec<i64>);
+/// A mesh reference: one of Unity's built-in meshes (by fileID) or an asset (by guid).
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum MeshRef {
+    Builtin(i64),
+    Asset(String),
+}
+
+/// A `MeshRenderer` with its GameObject's `MeshFilter` mesh.
+pub(crate) struct Rend {
+    pub(crate) go: i64,
+    pub(crate) enabled: bool,
+    /// `m_Materials` guids, in order.
+    pub(crate) materials: Vec<String>,
+}
+
+/// One YAML document: (class, fileID, top-level `m_*` keys, the items of its top-level lists
+/// (`m_Children`, `m_Materials`) by key).
+type Doc<'a> = (
+    u32,
+    i64,
+    HashMap<&'a str, &'a str>,
+    HashMap<&'a str, Vec<&'a str>>,
+);
 
 /// The parts of a Unity scene YAML this generator needs, by fileID.
 pub(crate) struct Scene {
@@ -39,6 +64,25 @@ pub(crate) struct Scene {
     pub(crate) trs: HashMap<i64, Tr>,
     pub(crate) go_tr: HashMap<i64, i64>,
     pub(crate) colliders: Vec<Col>,
+    pub(crate) renderers: Vec<Rend>,
+    /// `MeshFilter.m_Mesh` by GameObject.
+    pub(crate) filters: HashMap<i64, MeshRef>,
+}
+
+/// `{fileID: 4300000, guid: abc, type: 2}` -> the mesh it names.
+pub(crate) fn mesh_ref(v: &str) -> Res<MeshRef> {
+    match v.split("guid:").nth(1) {
+        Some(g) if !g.trim().starts_with("0000000000000000") => Ok(MeshRef::Asset(
+            g.split([',', '}']).next().unwrap_or("").trim().to_owned(),
+        )),
+        _ => Ok(MeshRef::Builtin(file_id(v)?)),
+    }
+}
+
+/// The guid of `{fileID: .., guid: abc, type: 2}`.
+pub(crate) fn guid(v: &str) -> Option<String> {
+    let g = v.split("guid:").nth(1)?.split([',', '}']).next()?.trim();
+    (!g.is_empty()).then(|| g.to_owned())
 }
 
 impl Scene {
@@ -50,9 +94,11 @@ impl Scene {
             trs: HashMap::new(),
             go_tr: HashMap::new(),
             colliders: Vec::new(),
+            renderers: Vec::new(),
+            filters: HashMap::new(),
         };
         let mut docs: Vec<Doc> = Vec::new();
-        let mut in_children = false;
+        let mut in_list: Option<&str> = None;
         for line in text.lines() {
             if let Some(h) = line.strip_prefix("--- !u!") {
                 if h.ends_with("stripped") || h.starts_with("1001 ") {
@@ -69,23 +115,26 @@ impl Scene {
                     class.parse()?,
                     id.trim().parse()?,
                     HashMap::new(),
-                    Vec::new(),
+                    HashMap::new(),
                 ));
-                in_children = false;
-            } else if let Some((_, _, keys, kids)) = docs.last_mut() {
-                if in_children && line.starts_with("  - ") {
-                    kids.push(file_id(line)?);
+                in_list = None;
+            } else if let Some((_, _, keys, lists)) = docs.last_mut() {
+                if let (Some(k), Some(item)) = (in_list, line.strip_prefix("  - ")) {
+                    lists.entry(k).or_default().push(item);
                 } else if let Some((k, v)) = line
                     .strip_prefix("  ")
                     .filter(|l| l.starts_with("m_"))
                     .and_then(|l| l.split_once(':'))
                 {
-                    in_children = k == "m_Children";
+                    in_list = matches!(k, "m_Children" | "m_Materials").then_some(k);
                     keys.insert(k, v.trim());
                 }
             }
         }
-        for (class, id, k, kids) in docs {
+        for (class, id, k, lists) in docs {
+            let kids = lists.get("m_Children").map_or(Ok(Vec::new()), |l| {
+                l.iter().map(|v| file_id(v)).collect::<Res<Vec<_>>>()
+            })?;
             let get = |key: &str| {
                 k.get(key)
                     .copied()
@@ -110,6 +159,7 @@ impl Scene {
                     );
                     let tr = Tr {
                         go: file_id(get("m_GameObject")?)?,
+                        rect: class == 224,
                         father: file_id(get("m_Father")?)?,
                         children: kids,
                         pos: DVec3::new(p["x"], p["y"], p["z"]),
@@ -136,8 +186,26 @@ impl Scene {
                         enabled: get("m_Enabled")? == "1",
                         trigger: get("m_IsTrigger")? == "1",
                         box_shape,
+                        mesh: if class == 64 {
+                            Some(mesh_ref(get("m_Mesh")?)?)
+                        } else {
+                            None
+                        },
                     });
                 }
+                // MeshFilter, MeshRenderer.
+                33 => {
+                    s.filters
+                        .insert(file_id(get("m_GameObject")?)?, mesh_ref(get("m_Mesh")?)?);
+                }
+                23 => s.renderers.push(Rend {
+                    go: file_id(get("m_GameObject")?)?,
+                    enabled: get("m_Enabled")? == "1",
+                    materials: lists
+                        .get("m_Materials")
+                        .map(|l| l.iter().filter_map(|v| guid(v)).collect())
+                        .unwrap_or_default(),
+                }),
                 _ => {}
             }
         }

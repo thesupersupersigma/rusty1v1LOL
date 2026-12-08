@@ -1,5 +1,6 @@
-//! `maps/practice.ron`: the Practice arena (mode `Practice`, scene `Maps/NormalMap`),
-//! `docs/map/modes.md` §8.1 and `docs/map/README.md` §4.
+//! `maps/*.ron`: the playable map scenes. `maps/practice.ron` is NormalMap (mode `Practice`,
+//! `docs/map/modes.md` §8.1 and `docs/map/README.md` §4); the others are `maps/<Scene>.ron`
+//! (Task 11, `docs/port/modes-plan.md` §3).
 //!
 //! Every position/rotation is **already in Bevy space** (`crate::coords`,
 //! `docs/port/coordinates.md`): world transforms were composed from the scene's
@@ -19,7 +20,10 @@ pub struct MapLayout {
     pub scene: String,
     /// `ModeInfo` name that loads this layout (`Practice`; `RE/modes/modes_decoded.csv` `ScenePool` `NormalMap:1`).
     pub mode: String,
-    pub ground: Ground,
+    /// NormalMap's `GroundFloor`, drawn with its own ground material. Other maps keep their ground
+    /// boxes in `colliders` and draw them as `props`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ground: Option<Ground>,
     pub bounds: Bounds,
     /// Children of the `Map` component's spawn parents (`Map.cs` `_singleSpawnPoints` /
     /// `_ffaSpawnPoints` / `_teamSpawnPoints`, iterated with `foreach (Transform item in parent)`).
@@ -42,6 +46,84 @@ pub struct MapLayout {
     /// `Maps/Offline/AimTrainer` (`docs/map/modes.md` §8.2, `RE/modes/offline_scene_objects.csv`).
     /// Order as chosen in `tools/datagen/src/map.rs`.
     pub dummies: Vec<Dummy>,
+    /// Active `MeshCollider`s (world space), ordered by path.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub meshes: Vec<MeshCollider>,
+    /// `Map._spawnHeight`: the height of a respawn point inside the zone (`ZoneCircle.GetRandomSpawnPoint`).
+    #[serde(default)]
+    pub spawn_height: f32,
+    /// `GameManager._gameStartDelay` of the scene when it is not NormalMap's (`modes.ron`
+    /// `game_start_delay`): 1 s in most scenes, 3 s in NormalMap and the BR maps (`modes.md` §3.2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub game_start_delay: Option<f32>,
+    /// The scene's `ZoneCircle` (every map scene has one, `docs/map/modes.md` §5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zone: Option<ZoneDef>,
+    /// What to draw (active `MeshRenderer`s, ordered by path); the art itself is not in git.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub props: Vec<Prop>,
+}
+
+/// A `MeshCollider` in world space.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct MeshCollider {
+    pub path: String,
+    pub layer: String,
+    pub tag: String,
+    pub is_trigger: bool,
+    pub vertices: Vec<Vec3>,
+    /// Counter-clockwise seen from outside (Bevy space).
+    pub triangles: Vec<[u32; 3]>,
+}
+
+/// `ZoneCircle`'s scene values (`ZoneCircle.cs`, `docs/map/modes.md` §5). Positions in Bevy space.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct ZoneDef {
+    /// The `ZoneWall` object: its world position is the starting centre.
+    pub center: Vec3,
+    /// `_radius`: the starting `localScale.x`; the trigger is 0.995 of it (`collider_radius`).
+    pub radius: f32,
+    /// The trigger `CapsuleCollider`'s radius in the wall's local space (0.995).
+    pub collider_radius: f32,
+    pub tick_rate: f32,
+    /// Percent of max health per tick.
+    pub tick_damage: f32,
+    pub tick_damage_increment_per_wave: f32,
+    pub is_speed_based: bool,
+    pub time_until_closing_starts: f32,
+    pub time_to_shrink: f32,
+    pub time_between_shrinks: f32,
+    pub shrink_speed: f32,
+    pub shrink_percentage: f32,
+    pub is_zone_visible_on_start: bool,
+    pub zone_fade_in_duration: f32,
+    pub fade_in_offset_time: f32,
+    pub minimum_radius: f32,
+    pub primary_target_point: Vec3,
+    pub randomize_secondary_points: bool,
+}
+
+/// One drawn mesh of the scene.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Prop {
+    pub path: String,
+    /// `Cube` = Unity's built-in cube (fileID 10202); otherwise the mesh asset's name
+    /// (`Assets/Mesh/<name>.glb` in the rip, copied to `ignored/assets/maps/meshes/`).
+    pub mesh: String,
+    pub position: Vec3,
+    pub rotation: Quat,
+    pub scale: Vec3,
+    /// The first material's `_BaseColor` (sRGB) and `_BaseMap` texture (file stem) with its
+    /// tiling and offset (`_BaseMap_ST`).
+    pub color: [f32; 4],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub texture: Option<String>,
+    #[serde(default = "unit_st")]
+    pub texture_st: [f32; 4],
+}
+
+fn unit_st() -> [f32; 4] {
+    [1.0, 1.0, 0.0, 0.0]
 }
 
 /// `Map/GroundFloor`: Unity's built-in unit cube (MeshFilter fileID 10202) scaled to a 100 x 1 x 100
@@ -154,7 +236,8 @@ fn quat_ok(q: Quat, what: impl Fn() -> String) -> Result<(), DataError> {
 
 impl MapLayout {
     pub fn validate(&self) -> Result<(), DataError> {
-        let t = "maps/practice.ron";
+        let t = format!("maps ({})", self.scene);
+        let t = t.as_str();
         ensure(!self.scene.is_empty() && !self.mode.is_empty(), || {
             format!("{t}: scene/mode empty")
         })?;
@@ -187,7 +270,10 @@ impl MapLayout {
             }
         }
 
-        let boxes = std::iter::once(&self.ground.collider)
+        let boxes = self
+            .ground
+            .iter()
+            .map(|g| &g.collider)
             .chain(&self.non_buildable)
             .chain(&self.colliders);
         let mut paths = HashSet::new();
@@ -212,23 +298,59 @@ impl MapLayout {
             })?;
         }
 
-        let g = &self.ground;
-        vec_ok(g.position, || format!("{t}: ground position"))?;
-        vec_ok(g.scale, || format!("{t}: ground scale"))?;
-        quat_ok(g.rotation, || format!("{t}: ground rotation"))?;
-        ensure_finite(g.walkable_y, || format!("{t}: ground walkable_y"))?;
-        let top = g.collider.center.y + g.collider.half_extents.y;
-        ensure((g.walkable_y - top).abs() < 1e-3, || {
-            format!(
-                "{t}: ground walkable_y {} != collider top {top}",
-                g.walkable_y
-            )
-        })?;
-        // Footprint test in the ground collider's frame.
+        if let Some(g) = &self.ground {
+            vec_ok(g.position, || format!("{t}: ground position"))?;
+            vec_ok(g.scale, || format!("{t}: ground scale"))?;
+            quat_ok(g.rotation, || format!("{t}: ground rotation"))?;
+            ensure_finite(g.walkable_y, || format!("{t}: ground walkable_y"))?;
+            let top = g.collider.center.y + g.collider.half_extents.y;
+            ensure((g.walkable_y - top).abs() < 1e-3, || {
+                format!(
+                    "{t}: ground walkable_y {} != collider top {top}",
+                    g.walkable_y
+                )
+            })?;
+        }
+        // Footprint test in the ground collider's frame (maps without one: anywhere).
         let on_ground = |p: Vec3| {
-            let l = g.collider.rotation.inverse() * (p - g.collider.center);
-            l.x.abs() <= g.collider.half_extents.x && l.z.abs() <= g.collider.half_extents.z
+            self.ground.as_ref().is_none_or(|g| {
+                let l = g.collider.rotation.inverse() * (p - g.collider.center);
+                l.x.abs() <= g.collider.half_extents.x && l.z.abs() <= g.collider.half_extents.z
+            })
         };
+        let walkable_y = self
+            .ground
+            .as_ref()
+            .map_or(f32::NEG_INFINITY, |g| g.walkable_y);
+        for m in &self.meshes {
+            let w = || format!("{t}: mesh collider {}", m.path);
+            ensure(by_name.contains_key(m.layer.as_str()), || {
+                format!("{}: layer {} not in layers", w(), m.layer)
+            })?;
+            for v in &m.vertices {
+                vec_ok(*v, w)?;
+            }
+            ensure(
+                m.triangles
+                    .iter()
+                    .flatten()
+                    .all(|&i| (i as usize) < m.vertices.len()),
+                || format!("{}: triangle index out of range", w()),
+            )?;
+        }
+        if let Some(z) = &self.zone {
+            vec_ok(z.center, || format!("{t}: zone centre"))?;
+            ensure(z.radius > 0.0 && z.tick_rate > 0.0, || {
+                format!("{t}: zone radius/tick rate must be > 0")
+            })?;
+        }
+        for p in &self.props {
+            let w = || format!("{t}: prop {}", p.path);
+            vec_ok(p.position, w)?;
+            vec_ok(p.scale, w)?;
+            quat_ok(p.rotation, w)?;
+            ensure(!p.mesh.is_empty(), || format!("{}: no mesh", w()))?;
+        }
 
         let Bounds { min, max } = self.bounds;
         vec_ok(min, || format!("{t}: bounds min"))?;
@@ -254,8 +376,10 @@ impl MapLayout {
         let mut names = HashSet::new();
         for (set, p) in all {
             let w = || format!("{t}: spawn {set}/{}", p.name);
+            // The original has spawn points outside their map's bounds (BoxFight_Teams
+            // `BlueSpawn/point3`); only NormalMap is held to it.
             ensure(
-                p.position.cmpge(min).all() && p.position.cmple(max).all(),
+                self.ground.is_none() || p.position.cmpge(min).all() && p.position.cmple(max).all(),
                 || format!("{}: outside the map bounds", w()),
             )?;
             vec_ok(p.position, w)?;
@@ -263,7 +387,7 @@ impl MapLayout {
             ensure(names.insert((set, p.name.as_str())), || {
                 format!("{}: duplicate name", w())
             })?;
-            ensure(on_ground(p.position) && p.position.y > g.walkable_y, || {
+            ensure(on_ground(p.position) && p.position.y > walkable_y, || {
                 format!("{}: {} is not above the ground", w(), p.position)
             })?;
         }

@@ -1,4 +1,5 @@
-//! `maps/practice.ron` from the NormalMap scene (`docs/map/modes.md` §8.1).
+//! `maps/practice.ron` from the NormalMap scene (`docs/map/modes.md` §8.1), and `maps/<Scene>.ron`
+//! for the other playable scenes ([`MAPS`], `docs/port/modes-plan.md` §3).
 //!
 //! The Task 01 dumps hold only spawn *positions* and no colliders, so this reads the
 //! original scene YAML too (transforms, GameObjects, colliders). Its path comes from the
@@ -6,15 +7,15 @@
 //! project root (`<re>/../..`), i.e. `ignored/ripped/unity/AssetRipper_export_*/
 //! ExportedProject/Assets/Scenes/Maps/NormalMap.unity`. Same logic as
 //! `tools/scripts/modes_scene_extract.py` / `building_nonbuildable_boxes.py`.
-use crate::scene::Scene;
-use crate::util::{read_csv, ron};
+use crate::scene::{MeshRef, Scene};
+use crate::util::{read_csv, ron, Table};
 use crate::{Output, Res};
 use glam::{DQuat, DVec3, Quat, Vec3};
 use rusty1v1_data::coords;
 use rusty1v1_data::files;
 use rusty1v1_data::map::*;
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const SCENE: &str = "Maps/NormalMap";
 /// `docs/map/modes.md` §8.1: the shipped Practice mode loads NormalMap.
@@ -44,27 +45,391 @@ const DUMMIES: &[&str] = &[
     "Map/Props/Moving Bots (2)/Bot (6)/PolyPlayer",
 ];
 
+/// The other scenes: (output file, scene components dump, scene as `nonbuildable_boxes.csv` names it).
+const MAPS: [(&str, &str, &str); 6] = [
+    (
+        "maps/NormalMapZone.ron",
+        "Maps__NormalMapZone",
+        "Maps/NormalMapZone",
+    ),
+    (
+        "maps/Custom1v1Map.ron",
+        "Maps__Custom1v1Map",
+        "Maps/Custom1v1Map",
+    ),
+    ("maps/BoxFight.ron", "Maps__BoxFight", "Maps/BoxFight"),
+    (
+        "maps/BoxFight_Teams.ron",
+        "Maps__BoxFight_Teams",
+        "Maps/BoxFight_Teams",
+    ),
+    (
+        "maps/BoxFight_Big.ron",
+        "Maps__BoxFight_Big",
+        "Maps/BoxFight_Big",
+    ),
+    ("maps/Cubes.ron", "ZoneWars__Cubes", "Maps/ZoneWars/Cubes"),
+];
+
+/// Unity's built-in meshes by fileID (`Library/unity default resources`).
+fn builtin_mesh(id: i64) -> Res<&'static str> {
+    Ok(match id {
+        10202 => "Cube",
+        10206 => "Cylinder",
+        10207 => "Sphere",
+        10208 => "Capsule",
+        10209 => "Plane",
+        10210 => "Quad",
+        _ => return Err(format!("unknown built-in mesh fileID {id}").into()),
+    })
+}
+
 pub fn generate(re: &Path) -> Res<Vec<Output>> {
-    // Map component refs (Transform fileIDs) and the scene file.
-    let jsonl = re.join("modes/scene_components/Maps__NormalMap.jsonl");
-    let text = std::fs::read_to_string(&jsonl).map_err(|e| format!("{}: {e}", jsonl.display()))?;
-    let map = text
+    let mut out = vec![practice(re)?];
+    let modes = read_csv(&re.join("modes/modes_decoded.csv"))?;
+    let guids = Guids::index(&crate::util::export(re).join("Assets"))?;
+    for (file, dump, scene) in MAPS {
+        let m = extract(re, dump, scene, &modes, &guids)?;
+        m.layout.validate()?;
+        out.push(Output {
+            rel: file,
+            text: ron(&m.layout)?,
+        });
+    }
+    Ok(out)
+}
+
+/// Asset paths by guid (from the `.meta` files) under `Mesh/`, `Material/` and `Texture2D/`.
+struct Guids(HashMap<String, PathBuf>);
+
+impl Guids {
+    fn index(assets: &Path) -> Res<Self> {
+        let mut map = HashMap::new();
+        for dir in ["Mesh", "Material", "Texture2D"] {
+            let d = assets.join(dir);
+            for e in std::fs::read_dir(&d).map_err(|e| format!("{}: {e}", d.display()))? {
+                let path = e?.path();
+                let Some(asset) = path.to_str().and_then(|p| p.strip_suffix(".meta")) else {
+                    continue;
+                };
+                let text = std::fs::read_to_string(&path)?;
+                if let Some(g) = text.lines().find_map(|l| l.strip_prefix("guid: ")) {
+                    map.insert(g.trim().to_owned(), PathBuf::from(asset));
+                }
+            }
+        }
+        Ok(Self(map))
+    }
+
+    fn get(&self, guid: &str) -> Res<&Path> {
+        self.0
+            .get(guid)
+            .map(PathBuf::as_path)
+            .ok_or_else(|| format!("no asset with guid {guid}").into())
+    }
+}
+
+fn stem(p: &Path) -> Res<String> {
+    Ok(p.file_stem()
+        .and_then(|s| s.to_str())
+        .ok_or_else(|| format!("{}: no file name", p.display()))?
+        .to_owned())
+}
+
+/// A material's first `_BaseColor` (else `_Color`) and its `_BaseMap` (else `_MainTex`) texture
+/// with `m_Scale`/`m_Offset`.
+fn material(path: &Path, guids: &Guids) -> Res<([f32; 4], Option<String>, [f32; 4])> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    // Saved properties are a list (`- _BaseMap:`, serializedVersion 2) or a map (version 3).
+    let lines: Vec<&str> = text
         .lines()
-        .map(serde_json::from_str::<serde_json::Value>)
-        .find(|v| v.as_ref().is_ok_and(|v| v["class"] == "Map"))
-        .ok_or_else(|| format!("{}: no Map component", jsonl.display()))??;
+        .map(|l| l.trim().trim_start_matches("- "))
+        .collect();
+    let color = ["_BaseColor:", "_Color:"]
+        .iter()
+        .find_map(|k| lines.iter().find_map(|l| l.strip_prefix(k)))
+        .map(|v| -> Res<[f32; 4]> {
+            let c = crate::scene::flow(v)?;
+            Ok(["r", "g", "b", "a"].map(|k| c.get(k).copied().unwrap_or(1.0) as f32))
+        })
+        .transpose()?
+        .unwrap_or([1.0; 4]);
+    let mut texture = None;
+    let mut st = [1.0, 1.0, 0.0, 0.0];
+    for key in ["_BaseMap:", "_MainTex:"] {
+        let Some(i) = lines.iter().position(|l| *l == key) else {
+            continue;
+        };
+        let tex = lines.get(i + 1).and_then(|l| l.strip_prefix("m_Texture:"));
+        if let Some(g) = tex.and_then(crate::scene::guid) {
+            texture = Some(stem(guids.get(&g)?)?);
+            let xy = |l: Option<&&str>, k: &str| -> Res<[f32; 2]> {
+                let v = l
+                    .and_then(|l| l.strip_prefix(k))
+                    .ok_or_else(|| format!("{}: no {k} after {key}", path.display()))?;
+                let f = crate::scene::flow(v)?;
+                Ok([f["x"] as f32, f["y"] as f32])
+            };
+            let [sx, sy] = xy(lines.get(i + 2), "m_Scale:")?;
+            let [ox, oy] = xy(lines.get(i + 3), "m_Offset:")?;
+            st = [sx, sy, ox, oy];
+            break;
+        }
+    }
+    Ok((color, texture, st))
+}
+
+/// What every scene gives: the layout (no dummies, ground only where asked) and its ground's
+/// transform.
+struct Extracted {
+    layout: MapLayout,
+}
+
+/// The `Map`/`ZoneCircle` component lines of a scene dump, and the scene file.
+fn components(re: &Path, dump: &str) -> Res<(serde_json::Value, Option<serde_json::Value>)> {
+    let (map, zone, _) = components_all(re, dump)?;
+    Ok((map, zone))
+}
+
+/// [`components`] and the `GameManager`.
+#[allow(clippy::type_complexity)]
+fn components_all(
+    re: &Path,
+    dump: &str,
+) -> Res<(
+    serde_json::Value,
+    Option<serde_json::Value>,
+    serde_json::Value,
+)> {
+    let jsonl = re.join(format!("modes/scene_components/{dump}.jsonl"));
+    let text = std::fs::read_to_string(&jsonl).map_err(|e| format!("{}: {e}", jsonl.display()))?;
+    let lines: Vec<serde_json::Value> = text
+        .lines()
+        .map(serde_json::from_str)
+        .collect::<Result<_, _>>()?;
+    let map = lines
+        .iter()
+        .find(|v| v["class"] == "Map")
+        .cloned()
+        .ok_or_else(|| format!("{}: no Map component", jsonl.display()))?;
+    let zone = lines.iter().find(|v| v["class"] == "ZoneCircle").cloned();
+    let gm = lines
+        .iter()
+        .find(|v| v["class"] == "Assets.Scripts.GameManager")
+        .cloned()
+        .ok_or_else(|| format!("{}: no GameManager", jsonl.display()))?;
+    Ok((map, zone, gm))
+}
+
+fn num_field(v: &serde_json::Value, k: &str) -> Res<f32> {
+    v["fields"][k]
+        .as_str()
+        .and_then(|s| s.parse().ok())
+        .ok_or_else(|| format!("{}.{k} is not a number", v["class"]).into())
+}
+
+fn zone_def(z: &serde_json::Value) -> Res<ZoneDef> {
+    let f = |k: &str| num_field(z, k);
+    let v3 = |v: &serde_json::Value| -> Res<Vec3> {
+        let n = |k: &str| -> Res<f64> {
+            v[k].as_str()
+                .or_else(|| v[k].as_f64().map(|_| ""))
+                .and_then(|s| s.parse().ok())
+                .or_else(|| v[k].as_f64())
+                .ok_or_else(|| format!("zone: bad vector {v}").into())
+        };
+        Ok(bevy_pos(DVec3::new(n("x")?, n("y")?, n("z")?)))
+    };
+    let pos = z["world_pos"]
+        .as_array()
+        .filter(|a| a.len() == 3)
+        .ok_or("zone: no world_pos")?;
+    let p = |i: usize| pos[i].as_f64().ok_or("zone: bad world_pos");
+    Ok(ZoneDef {
+        center: bevy_pos(DVec3::new(p(0)?, p(1)?, p(2)?)),
+        radius: f("_radius")?,
+        // The `ZoneWall` prefab's trigger capsule (`docs/map/modes.md` §5).
+        collider_radius: 0.995,
+        tick_rate: f("_tickRate")?,
+        tick_damage: f("_tickDamage")?,
+        tick_damage_increment_per_wave: f("_tickDamageIncrementPerWave")?,
+        is_speed_based: f("_isSpeedBased")? != 0.0,
+        time_until_closing_starts: f("_timeUntilClosingStarts")?,
+        time_to_shrink: f("_timeToShrink")?,
+        time_between_shrinks: f("_timeBetweenShrinks")?,
+        shrink_speed: f("_shrinkSpeed")?,
+        shrink_percentage: f("_shrinkPercentage")?,
+        is_zone_visible_on_start: f("_isZoneVisibleOnStart")? != 0.0,
+        zone_fade_in_duration: f("_zoneFadeInDuration")?,
+        fade_in_offset_time: f("_fadeInOffsetTime")?,
+        minimum_radius: f("_minimumRadius")?,
+        primary_target_point: v3(&z["fields"]["_primaryTargetPoint"])?,
+        randomize_secondary_points: f("_randomizeSecondaryPoints")? != 0.0,
+    })
+}
+
+/// A non-NormalMap scene: everything except a ground (its ground boxes stay in `colliders` and its
+/// floor is a prop) and dummies. `mode`: the first mode whose scene pool has it.
+fn extract(re: &Path, dump: &str, scene: &str, modes: &Table, guids: &Guids) -> Res<Extracted> {
+    let (map, zone, gm) = components_all(re, dump)?;
+    let bare = scene.rsplit('/').next().unwrap_or(scene);
+    let mode = modes
+        .rows
+        .iter()
+        .find(|r| {
+            r.str("ScenePool")
+                .is_ok_and(|p| p.split(';').any(|e| e.split(':').next() == Some(bare)))
+        })
+        .ok_or_else(|| format!("no mode plays {bare}"))?
+        .str("ModeName")?
+        .to_owned();
+    let common = common(re, &map, scene)?;
+    let s = &common.scene;
+    let mut meshes = Vec::new();
+    for c in &s.colliders {
+        let Some(MeshRef::Asset(g)) = c.mesh.as_ref().filter(|_| c.enabled) else {
+            continue;
+        };
+        if !s.active(c.go)? {
+            continue;
+        }
+        let path = s.path(c.go)?;
+        let (raw, tris) = crate::prefab::mesh_asset(guids.get(g)?)?;
+        let (p, q, scl) = s.world(s.go_tr[&c.go])?;
+        let vertices: Vec<Vec3> = raw.iter().map(|&v| bevy_pos(p + q * (scl * v))).collect();
+        // The Z mirror flips the winding, and so does a mirroring scale.
+        let mirrored = scl.x * scl.y * scl.z < 0.0;
+        let triangles = tris
+            .iter()
+            .map(|t| -> Res<[u32; 3]> {
+                let [a, b, c] = t.map(|i| i as u32);
+                Ok(if mirrored { [a, b, c] } else { [a, c, b] })
+            })
+            .collect::<Res<_>>()?;
+        let go = &s.gos[&c.go];
+        meshes.push(MeshCollider {
+            layer: common.layer_name(go.layer)?,
+            tag: go.tag.clone(),
+            is_trigger: c.trigger,
+            vertices,
+            triangles,
+            path,
+        });
+    }
+    meshes.sort_by(|a, b| a.path.cmp(&b.path));
+    let mut props = Vec::new();
+    for r in &s.renderers {
+        let Some(mesh) = s.filters.get(&r.go) else {
+            continue;
+        };
+        let t = s.go_tr[&r.go];
+        if !r.enabled || !s.active(r.go)? || common.ui(t)? || s.gos[&r.go].layer == ZONE_LAYER {
+            continue;
+        }
+        let (p, q, scl) = s.world(t)?;
+        let (color, texture, texture_st) = match r.materials.first() {
+            Some(g) => material(guids.get(g)?, guids)?,
+            None => ([1.0; 4], None, [1.0, 1.0, 0.0, 0.0]),
+        };
+        props.push(Prop {
+            path: s.path(r.go)?,
+            mesh: match mesh {
+                MeshRef::Builtin(id) => builtin_mesh(*id)?.to_owned(),
+                MeshRef::Asset(g) => stem(guids.get(g)?)?,
+            },
+            position: bevy_pos(p),
+            rotation: bevy_rot(q),
+            scale: round_v(scl).as_vec3(),
+            color,
+            texture,
+            texture_st,
+        });
+    }
+    props.sort_by(|a, b| a.path.cmp(&b.path));
+    let mut layout = common.layout;
+    layout.mode = mode;
+    layout
+        .colliders
+        .extend(common.ground.into_iter().map(|g| g.0));
+    layout.colliders.sort_by(|a, b| a.path.cmp(&b.path));
+    // Paths name things; siblings may share a name, so repeats get ` #2`, ` #3`...
+    fn number<T>(v: &mut [T], path: impl Fn(&mut T) -> &mut String) {
+        let mut seen: HashMap<String, u32> = HashMap::new();
+        for x in v {
+            let p = path(x);
+            let n = seen.entry(p.clone()).or_default();
+            *n += 1;
+            if *n > 1 {
+                *p = format!("{p} #{n}");
+            }
+        }
+    }
+    number(&mut layout.colliders, |b| &mut b.path);
+    number(&mut layout.non_buildable, |b| &mut b.path);
+    number(&mut meshes, |m| &mut m.path);
+    number(&mut props, |p| &mut p.path);
+    layout.meshes = meshes;
+    layout.props = props;
+    layout.zone = zone.as_ref().map(zone_def).transpose()?;
+    layout.game_start_delay = Some(num_field(&gm, "_gameStartDelay")?);
+    Ok(Extracted { layout })
+}
+
+/// The `Zone` layer (23): the zone wall's trigger and renderer, drawn and tested by the zone code.
+const ZONE_LAYER: i32 = 23;
+
+/// What NormalMap and the other scenes share: bounds, spawn sets, layers, box colliders.
+struct Common {
+    scene: Scene,
+    layout: MapLayout,
+    /// Boxes on layer `Ground`, with their GameObject's world transform.
+    ground: Vec<(BoxCollider, (DVec3, DQuat, DVec3))>,
+    layer_names: HashMap<i32, String>,
+}
+
+impl Common {
+    fn layer_name(&self, layer: i32) -> Res<String> {
+        self.layer_names
+            .get(&layer)
+            .cloned()
+            .ok_or_else(|| format!("unknown layer {layer}").into())
+    }
+
+    /// Whether a Transform is UI (under a RectTransform root).
+    fn ui(&self, mut t: i64) -> Res<bool> {
+        loop {
+            let tr = self.scene.tr(t)?;
+            if tr.rect {
+                return Ok(true);
+            }
+            if tr.father == 0 {
+                return Ok(false);
+            }
+            t = tr.father;
+        }
+    }
+}
+
+/// NormalMap: the Practice layout.
+fn practice(re: &Path) -> Res<Output> {
+    let (map, _) = components(re, "Maps__NormalMap")?;
+    let mut c = common(re, &map, SCENE)?;
+    let ground = std::mem::take(&mut c.ground);
+    let [(collider, (gp, gq, gs))]: [_; 1] = ground
+        .try_into()
+        .map_err(|g: Vec<_>| format!("{SCENE}: expected 1 Ground collider, found {}", g.len()))?;
+    finish_practice(re, c.layout, collider, gp, gq, gs)
+}
+
+fn common(re: &Path, map: &serde_json::Value, scene_label: &str) -> Res<Common> {
+    let what = || format!("{scene_label}: Map");
     let fid = |k: &str| -> Res<i64> {
         map["fields"][k]["fileID"]
             .as_str()
             .and_then(|s| s.parse().ok())
-            .ok_or_else(|| format!("{}: Map.{k} has no fileID", jsonl.display()).into())
+            .ok_or_else(|| format!("{}.{k} has no fileID", what()).into())
     };
-    let num = |k: &str| -> Res<f32> {
-        map["fields"][k]
-            .as_str()
-            .and_then(|s| s.parse().ok())
-            .ok_or_else(|| format!("{}: Map.{k} is not a number", jsonl.display()).into())
-    };
+    let num = |k: &str| num_field(map, k);
     // `Map.cs` boundary fields; mirroring Z swaps which end is the minimum.
     let corner = |end: &str| -> Res<Vec3> {
         Ok(coords::pos(Vec3::new(
@@ -81,21 +446,6 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
     let scene_rel = map["scene"].as_str().ok_or("Map line has no scene")?;
     let s = Scene::read(&re.join("../..").join(scene_rel))?;
 
-    // Cross-check: Practice really loads this scene.
-    let modes = read_csv(&re.join("modes/modes_decoded.csv"))?;
-    let practice = modes
-        .rows
-        .iter()
-        .find(|r| r.str("ModeName").is_ok_and(|n| n == MODE))
-        .ok_or("no Practice mode")?;
-    if practice.str("ScenePool")? != "NormalMap:1" {
-        return Err(format!(
-            "{MODE} ScenePool is {:?}, expected NormalMap:1",
-            practice.str("ScenePool")?
-        )
-        .into());
-    }
-
     let points = |parent: i64| -> Res<Vec<SpawnPoint>> {
         s.children(parent)?
             .iter()
@@ -109,30 +459,41 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
             })
             .collect()
     };
+    // A team parent whose children are points, not team groups (Cubes points all three sets at one
+    // parent), has no teams.
+    let team_parent = fid("_teamSpawnPoints")?;
+    let grouped = s
+        .children(team_parent)?
+        .iter()
+        .all(|&t| s.children(t).is_ok_and(|c| !c.is_empty()));
     let spawns = SpawnSets {
         single: points(fid("_singleSpawnPoints")?)?,
         ffa: points(fid("_ffaSpawnPoints")?)?,
-        teams: s
-            .children(fid("_teamSpawnPoints")?)?
-            .iter()
-            .map(|&t| -> Res<SpawnTeam> {
-                Ok(SpawnTeam {
-                    name: s.name(t)?.to_owned(),
-                    points: points(t)?,
+        teams: if grouped {
+            s.children(team_parent)?
+                .iter()
+                .map(|&t| -> Res<SpawnTeam> {
+                    Ok(SpawnTeam {
+                        name: s.name(t)?.to_owned(),
+                        points: points(t)?,
+                    })
                 })
-            })
-            .collect::<Res<_>>()?,
+                .collect::<Res<_>>()?
+        } else {
+            Vec::new()
+        },
     };
 
-    // Colliders active at load, split into ground / non-buildable / other.
+    // Colliders active at load, split into ground / non-buildable / other. The zone's trigger is
+    // the zone code's (`ZONE_LAYER`); mesh colliders are read by `extract`.
     let layer_rows = read_csv(&re.join("player/layers.csv"))?;
-    let mut layer_name = HashMap::new();
+    let mut layer_names = HashMap::new();
     for r in &layer_rows.rows {
-        layer_name.insert(r.i32("index")?, r.str("name")?.to_owned());
+        layer_names.insert(r.i32("index")?, r.str("name")?.to_owned());
     }
     let (mut ground, mut non_buildable, mut colliders) = (Vec::new(), Vec::new(), Vec::new());
     for c in &s.colliders {
-        if !c.enabled || !s.active(c.go)? {
+        if !c.enabled || !s.active(c.go)? || s.gos[&c.go].layer == ZONE_LAYER || c.mesh.is_some() {
             continue;
         }
         let path = s.path(c.go)?;
@@ -146,7 +507,7 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
         let go = &s.gos[&c.go];
         let (p, q, scl) = s.world(s.go_tr[&c.go])?;
         let b = BoxCollider {
-            layer: layer_name
+            layer: layer_names
                 .get(&go.layer)
                 .ok_or_else(|| format!("{path}: unknown layer {}", go.layer))?
                 .clone(),
@@ -157,29 +518,26 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
             rotation: bevy_rot(q),
             path,
         };
-        let ground_go = (p, q, scl);
         match b.layer.as_str() {
-            "Ground" => ground.push((b, ground_go)),
+            "Ground" => ground.push((b, (p, q, scl))),
             "NonBuildable" => non_buildable.push(b),
             _ => colliders.push(b),
         }
     }
-    let [(collider, (gp, gq, gs))]: [_; 1] = ground
-        .try_into()
-        .map_err(|g: Vec<_>| format!("{SCENE}: expected 1 Ground collider, found {}", g.len()))?;
     non_buildable.sort_by(|a, b| a.path.cmp(&b.path));
     colliders.sort_by(|a, b| a.path.cmp(&b.path));
+    ground.sort_by(|a, b| a.0.path.cmp(&b.0.path));
 
     // Cross-check against Task 01's non-buildable dump.
     let nb_rows = read_csv(&re.join("building/nonbuildable_boxes.csv"))?;
     let nb_csv = nb_rows
         .rows
         .iter()
-        .filter(|r| r.str("scene").is_ok_and(|s| s == SCENE))
+        .filter(|r| r.str("scene").is_ok_and(|s| s == scene_label))
         .count();
     if nb_csv != non_buildable.len() {
         return Err(format!(
-            "{SCENE}: {} NonBuildable boxes in scene vs {nb_csv} in nonbuildable_boxes.csv",
+            "{scene_label}: {} NonBuildable boxes in scene vs {nb_csv} in nonbuildable_boxes.csv",
             non_buildable.len()
         )
         .into());
@@ -188,11 +546,20 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
     // Layer table: the fixed set plus every layer a kept collider uses.
     let mut keep: Vec<&str> = LAYERS.to_vec();
     keep.extend(
-        std::iter::once(&collider)
+        ground
+            .iter()
+            .map(|g| &g.0)
             .chain(&non_buildable)
             .chain(&colliders)
             .map(|b| b.layer.as_str()),
     );
+    for c in &s.colliders {
+        if c.mesh.is_some() && c.enabled && s.active(c.go)? {
+            if let Some(n) = layer_names.get(&s.gos[&c.go].layer) {
+                keep.push(n);
+            }
+        }
+    }
     let mut layers = Vec::new();
     for r in &layer_rows.rows {
         let name = r.str("name")?;
@@ -212,6 +579,52 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
     }
     layers.sort_by_key(|l| l.index);
 
+    let layout = MapLayout {
+        scene: scene_label.to_owned(),
+        mode: String::new(),
+        ground: None,
+        bounds,
+        spawns,
+        non_buildable,
+        layers,
+        colliders,
+        dummies: Vec::new(),
+        meshes: Vec::new(),
+        spawn_height: num("_spawnHeight")?,
+        game_start_delay: None,
+        zone: None,
+        props: Vec::new(),
+    };
+    Ok(Common {
+        scene: s,
+        layout,
+        ground,
+        layer_names,
+    })
+}
+
+fn finish_practice(
+    re: &Path,
+    mut layout: MapLayout,
+    collider: BoxCollider,
+    gp: DVec3,
+    gq: DQuat,
+    gs: DVec3,
+) -> Res<Output> {
+    // Cross-check: Practice really loads this scene.
+    let modes = read_csv(&re.join("modes/modes_decoded.csv"))?;
+    let practice = modes
+        .rows
+        .iter()
+        .find(|r| r.str("ModeName").is_ok_and(|n| n == MODE))
+        .ok_or("no Practice mode")?;
+    if practice.str("ScenePool")? != "NormalMap:1" {
+        return Err(format!(
+            "{MODE} ScenePool is {:?}, expected NormalMap:1",
+            practice.str("ScenePool")?
+        )
+        .into());
+    }
     // Dummies from AimTrainer (world positions already composed by modes_practice_targets.py).
     let objs = read_csv(&re.join("modes/offline_scene_objects.csv"))?;
     let dummies = DUMMIES
@@ -259,28 +672,20 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
         .collect::<Res<_>>()?;
 
     let walkable_y = collider.center.y + collider.half_extents.y;
-    let layout = MapLayout {
-        scene: SCENE.to_owned(),
-        mode: MODE.to_owned(),
-        ground: Ground {
-            position: bevy_pos(gp),
-            rotation: bevy_rot(gq),
-            scale: round_v(gs).as_vec3(),
-            collider,
-            walkable_y,
-        },
-        bounds,
-        spawns,
-        non_buildable,
-        layers,
-        colliders,
-        dummies,
-    };
+    layout.mode = MODE.to_owned();
+    layout.ground = Some(Ground {
+        position: bevy_pos(gp),
+        rotation: bevy_rot(gq),
+        scale: round_v(gs).as_vec3(),
+        collider,
+        walkable_y,
+    });
+    layout.dummies = dummies;
     layout.validate()?;
-    Ok(vec![Output {
+    Ok(Output {
         rel: files::PRACTICE_MAP,
         text: ron(&layout)?,
-    }])
+    })
 }
 
 /// Positions are composed in f64 and rounded to 0.1 mm so f32 noise (34.999996) does not reach the RON.
