@@ -29,7 +29,14 @@ pub struct Ui {
     pub file: UiFile,
     pub texts: Texts,
     fonts: HashMap<String, Handle<Font>>,
+    /// Every sprite of every screen, loaded once at boot: the match HUD's 300-odd sprites arriving
+    /// at the match start were a hitch (Task 12, Step 0). `boot.rs` waits for them.
+    pub sprites: Vec<Handle<Image>>,
 }
+
+/// `ui.ron` did not load: nothing to wait for.
+#[derive(Resource)]
+pub struct UiFailed;
 
 #[derive(Resource)]
 struct Loading {
@@ -541,6 +548,7 @@ fn finish_loading(
             .ok()
     }) else {
         error!("ui.ron did not load: the game has no menus");
+        commands.insert_resource(UiFailed);
         return;
     };
     let texts = files
@@ -581,7 +589,17 @@ fn finish_loading(
         file.screens.len(),
         file.sprites.len()
     );
-    commands.insert_resource(Ui { file, texts, fonts });
+    let sprites = file
+        .sprites
+        .iter()
+        .map(|s| server.load(format!("{ART}/sprites/{}.png", s.name)))
+        .collect();
+    commands.insert_resource(Ui {
+        file,
+        texts,
+        fonts,
+        sprites,
+    });
 }
 
 /// `CanvasScaler`: the reference resolution fits the window.

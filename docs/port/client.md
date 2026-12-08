@@ -202,6 +202,29 @@ v0.6.0's frame logic) and with a real server and two Linux clients under Xvfb (`
 Not measurable here: how a real browser paces frames, WebGL shader compilation, and how the web
 client feels. That is what the checklist below is for.
 
+## Lag spikes at the match start (Task 12, v0.12.0)
+
+Play test 4 had slight lag spikes; Task 11 found the server clean and suspected first-use work in the
+client. Measured with a scripted match start (`target/task12/lagrun.sh`: a server and two native clients
+under Xvfb, one wearing a non-default skin and shooting, the other recording with `--record`;
+`session-report`) and a traced client (`--features bevy/trace_chrome`, the trace read per system):
+
+* What the match start loaded: every skin a player could wear arrived when the roster named it, the map's
+  meshes and textures when the match began, and the in-match HUD's 327 sprites when it first showed.
+  **Now all of it loads at boot, behind the loading screen** (`boot.rs`: every skin, every map's art, every
+  sprite of `ui.ron`; 23 MB of skins). Asset loads after the match setup: **327 → 0**.
+* First-use GPU work (pipelines for a model or material the first time it is drawn: a build piece, its ghost,
+  a weapon, the shot flash) now happens behind "Starting...": `warmup.rs` draws every model part and every
+  material once with an offscreen camera of the main camera's settings (156 models) and drops it when the
+  game clock starts.
+* Frame times on the software GPU (6-8 fps): every slow frame was already behind "Starting..." (the clock
+  waits up to 5 s for fast frames, `main.rs` `Warm`), before and after: in play the worst frame was 149 ms
+  before and 157 ms after (median 116 → 122 ms), none over 250 ms. The difference shows on a real GPU or in a
+  browser, where the clock starts after five fast frames and late assets used to arrive in play: that part
+  can only be confirmed by a play test (F3/F4 there).
+* Still in the first frames: one 1.8 s texture preparation 1.7 s after the setup (runtime images such as the
+  text atlases of the HUD's fonts), and 1 s preparing the light's shadow maps; both behind "Starting..." here.
+
 ## Playtest checklist
 
 1. **Offline first.** Open the web build without `?connect=` and walk, turn, build and shoot. Press
