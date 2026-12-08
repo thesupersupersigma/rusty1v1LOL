@@ -101,7 +101,13 @@ fn solo_stage(
         &server,
         &skin,
     );
-    crate::locker::idle_stage(&stage.0, art.as_deref(), &mut rigs, time.delta_secs(), &mut players);
+    crate::locker::idle_stage(
+        &stage.0,
+        art.as_deref(),
+        &mut rigs,
+        time.delta_secs(),
+        &mut players,
+    );
 }
 
 #[derive(Resource)]
@@ -125,6 +131,9 @@ fn entry(ui: &Ui, (key, english): (u64, &str)) -> String {
     crate::ui::text::plain(ui.texts.entry(RESULTS, key).unwrap_or(english))
 }
 
+/// A string-table entry: key and English default.
+type Entry = (u64, &'static str);
+
 /// `SoloMatchResultScreen.GetPlacementText`: the result (`Ok`, a "Results screens" entry) with at most two
 /// players (or in LOL Ball), else a placement entry (`Err`) and the place for its `{0}`.
 fn placement_text(
@@ -133,7 +142,7 @@ fn placement_text(
     me: EntityId,
     mine: MatchResult,
     deaths: &[(EntityId, u64)],
-) -> Result<(u64, &'static str), ((u64, &'static str), usize)> {
+) -> Result<Entry, (Entry, usize)> {
     use rusty1v1_sim::data::modes::GameModeType;
     if g.players.len() <= 2 || mode.game_mode_type == GameModeType::LOLBall {
         return Ok(match mine {
@@ -356,7 +365,10 @@ const BOTS_PRACTICE: &str = "BotsPracticeEndGameResults";
 /// The placement texts of `SoloMatchResultScreen` (table `097eeda1...`, `NormalMap` #6690).
 const PLACEMENTS: &str = "097eeda111407fb4ba4da0377d7c7774";
 const SOLO_PLACEMENT: (u64, &str) = (5557738438553600, "You are <size=80><color=#E7AE1A>#{0}");
-const TEAM_PLACEMENT: (u64, &str) = (5557789479038976, "Your team is <size=70><color=#E7AE1A>#{0}");
+const TEAM_PLACEMENT: (u64, &str) = (
+    5557789479038976,
+    "Your team is <size=70><color=#E7AE1A>#{0}",
+);
 const NO_PLACEMENT: (u64, &str) = (5557821573853184, "No Placement");
 const TEAMS: &str = "TeamLeaderboardResults";
 const DEFAULT: &str = "DefaultLeaderboardResults";
@@ -390,7 +402,15 @@ fn spawn(
     };
     let (r, p) = (root(&mut commands, 20), root(&mut commands, 21));
     let results = ui.spawn(&mut commands, &server, "results", r, true);
-    let pause = ui.spawn_part(&mut commands, &server, "pause", "", "pause", p, party_button_text);
+    let pause = ui.spawn_part(
+        &mut commands,
+        &server,
+        "pause",
+        "",
+        "pause",
+        p,
+        party_button_text,
+    );
     if let (Some(results), Some(pause)) = (results, pause) {
         commands.insert_resource(Screens { results, pause });
     }
@@ -521,7 +541,8 @@ fn update(
     // default boards falls back to the 1v1 board.
     paint.show(at("ResultScreensContainer"), ended);
     let kind = arena_board::board(mode);
-    let bots_practice = ["BotsPracticeMatch", "BotsPracticeMatchFTUE"].contains(&mode.mode_name.as_str());
+    let bots_practice =
+        ["BotsPracticeMatch", "BotsPracticeMatchFTUE"].contains(&mode.mode_name.as_str());
     let name = match kind {
         Board::Teams => TEAMS,
         Board::Default => DEFAULT,
@@ -535,7 +556,11 @@ fn update(
         ONE_V_ONE
     };
     state.solo = (ended && matches!(name, SOLO | BOTS_PRACTICE))
-        .then(|| at(&format!("ResultScreensContainer/{name}/LeftSidePanel/PlayerTexture")))
+        .then(|| {
+            at(&format!(
+                "ResultScreensContainer/{name}/LeftSidePanel/PlayerTexture"
+            ))
+        })
         .flatten();
     for b in [ONE_V_ONE, TEAMS, DEFAULT, SOLO, BOTS_PRACTICE] {
         paint.show(
@@ -560,14 +585,20 @@ fn update(
         paint.text(b(&format!("{panel}/ResultText (TMP)")), &text);
         paint.show(b(&format!("{panel}/LeaverBadge")), false);
         // `ShouldGainTrophiesForKills`: my kills and my team's.
-        paint.show(b(&format!("{panel}/ElimsPanel")), mode.should_gain_trophies_for_kills);
+        paint.show(
+            b(&format!("{panel}/ElimsPanel")),
+            mode.should_gain_trophies_for_kills,
+        );
         let kills: u32 = sim
             .roster()
             .iter()
             .filter(|r| r.player == me || (mode.is_teams && g.team_of(r.player) == g.team_of(me)))
             .map(|r| r.kills)
             .sum();
-        paint.text(b(&format!("{panel}/ElimsPanel/bg/ElimsCount (TMP)")), &kills.to_string());
+        paint.text(
+            b(&format!("{panel}/ElimsPanel/bg/ElimsCount (TMP)")),
+            &kills.to_string(),
+        );
         paint.show(b("BottomPanel/BarContainer/PlayAgain"), true);
     } else if let (true, Some(g)) = (ended, game) {
         let board = format!("ResultScreensContainer/{name}");
@@ -837,7 +868,11 @@ mod tests {
         g.players = vec![0, 1, 2, 3];
         let deaths = [(0, 5), (1, 10), (2, 20)];
         let places: Vec<usize> = (0..4).map(|p| placement(br, &g, p, &deaths)).collect();
-        assert_eq!(places, [4, 3, 2, 1], "the living first, then the latest death");
+        assert_eq!(
+            places,
+            [4, 3, 2, 1],
+            "the living first, then the latest death"
+        );
         // Two players: the result itself, not a placement (`GetPlacementText`).
         let one = data.modes.mode("1v1_Competitive").unwrap();
         g.players = vec![0, 1];

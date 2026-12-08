@@ -211,8 +211,9 @@ under Xvfb, one wearing a non-default skin and shooting, the other recording wit
 
 * What the match start loaded: every skin a player could wear arrived when the roster named it, the map's
   meshes and textures when the match began, and the in-match HUD's 327 sprites when it first showed.
-  **Now all of it loads at boot, behind the loading screen** (`boot.rs`: every skin, every map's art, every
-  sprite of `ui.ron`; 23 MB of skins). Asset loads after the match setup: **327 → 0**.
+  **Now the skins and sprites load at boot, behind the loading screen** (`boot.rs`: every skin, every sprite of
+  `ui.ron`; 23 MB of skins), **and "Starting..." waits for the match's map art** (`main.rs`: no time limit while a
+  map mesh is loading; ~100 MB for all maps, so not at boot). Asset loads after the match setup: **327 → 0**.
 * First-use GPU work (pipelines for a model or material the first time it is drawn: a build piece, its ghost,
   a weapon, the shot flash) now happens behind "Starting...": `warmup.rs` draws every model part and every
   material once with an offscreen camera of the main camera's settings (156 models) and drops it when the

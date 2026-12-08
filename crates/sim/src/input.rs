@@ -50,6 +50,8 @@ pub struct PlayerInput {
     /// The pause menu's "Destroy All Buildings" (`PartyIngameSettings.DestroyAllBuildings`): only the room's
     /// first player in a party mode has it.
     pub clear_builds: bool,
+    /// `DropWeapon` (48) pressed: drops the held weapon where the mode allows it (`items.rs`).
+    pub drop_weapon: bool,
 }
 
 impl Default for PlayerInput {
@@ -72,6 +74,7 @@ impl Default for PlayerInput {
             interact: false,
             edit: None,
             clear_builds: false,
+            drop_weapon: false,
         }
     }
 }

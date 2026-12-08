@@ -7,6 +7,9 @@
 pub use rusty1v1_data as data;
 
 pub mod arena;
+pub mod ball;
+pub mod bot;
+pub mod br;
 pub mod building;
 pub mod camera;
 pub mod clash;
@@ -15,11 +18,14 @@ pub mod combat;
 pub mod event;
 pub mod game;
 pub mod input;
+pub mod items;
 pub mod math;
 pub mod player;
 pub mod rng;
 pub mod script;
+pub mod training;
 pub mod world;
+pub mod zombies;
 pub mod zone;
 pub mod zonewars;
 

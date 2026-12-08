@@ -64,6 +64,12 @@ pub struct Room {
     between: Vec<SimEvent>,
     roster: Vec<RosterEntry>,
     roster_tick: u64,
+    /// The bots' brains (`World::bots`, `sim::bot`), made when a bot appears: the room is where the
+    /// original's master client runs them.
+    brains: BTreeMap<EntityId, Box<dyn rusty1v1_sim::bot::Brain>>,
+    /// Bots the room adds once its human players are in (`sim::bot::fill_count`), and whether it did.
+    fill: usize,
+    filled: bool,
 }
 
 /// The presses of `late` (a command that missed its tick) added to `now`, so a jump, build or
@@ -79,6 +85,7 @@ fn with_presses(now: PlayerInput, late: PlayerInput) -> PlayerInput {
         interact: now.interact || late.interact,
         edit: now.edit.or(late.edit),
         clear_builds: now.clear_builds || late.clear_builds,
+        drop_weapon: now.drop_weapon || late.drop_weapon,
         ..now
     }
 }
@@ -96,6 +103,7 @@ pub fn held(i: PlayerInput) -> PlayerInput {
         interact: false,
         edit: None,
         clear_builds: false,
+        drop_weapon: false,
         ..i
     }
 }
@@ -117,8 +125,19 @@ impl Room {
         seed: u64,
         max_players: usize,
     ) -> Result<Self, SimError> {
-        let world = World::new(data, mode, seed)?;
+        let mut world = World::new(data, mode, seed)?;
+        // The bots count among the players the match waits for.
+        // (`expected` 0 waits for `MinPlayers`.)
+        let humans = world.game.as_ref().map_or(0, |g| {
+            (g.expected as usize).max(world.cfg.mode.min_players.max(1) as usize)
+        });
+        let fill = rusty1v1_sim::bot::fill_count(&world.cfg.mode, humans);
+        if let (Some(g), true) = (&mut world.game, fill > 0) {
+            g.expected = (humans + fill) as u32;
+        }
         Ok(Self {
+            fill,
+            filled: false,
             history: VecDeque::from([world.state()]),
             world,
             mode: mode.to_owned(),
@@ -131,13 +150,50 @@ impl Room {
             between: Vec::new(),
             roster: Vec::new(),
             roster_tick: 0,
+            brains: BTreeMap::new(),
         })
+    }
+
+    /// Battle Royale bots (`BotsManager.CreateBot`) once the room's humans are in.
+    fn fill_bots(&mut self) {
+        self.filled = true;
+        for i in 0..self.fill {
+            let name = format!("Bot {}", i + 1);
+            let kind = rusty1v1_sim::bot::BotKind::Br { index: i as u32 };
+            self.world.add_bot(kind, &name, &mut self.between);
+        }
+    }
+
+    /// Brains for bots that appeared (and their roster rows), none for bots that are gone.
+    fn sync_bots(&mut self) {
+        let bots = self.world.bots.clone();
+        self.brains.retain(|id, _| bots.iter().any(|b| b.id == *id));
+        for b in bots {
+            if self.brains.contains_key(&b.id) {
+                continue;
+            }
+            let seed = self.seed ^ (u64::from(b.id) << 32) ^ 0xb075;
+            self.brains
+                .insert(b.id, rusty1v1_sim::bot::brain(&b.kind, seed));
+            if !self.roster.iter().any(|r| r.player == b.id) {
+                self.roster.push(RosterEntry {
+                    player: b.id,
+                    name: b.name.clone(),
+                    skin: self.skins.default.clone(),
+                    kills: 0,
+                    deaths: 0,
+                    connected: true,
+                });
+                self.roster_tick = self.world.tick + 1;
+            }
+        }
     }
 
     /// The match waits for `n` players before it starts (the lobby's room, `World::game`).
     pub fn expect_players(&mut self, n: usize) {
+        self.fill = rusty1v1_sim::bot::fill_count(&self.world.cfg.mode, n);
         if let Some(g) = &mut self.world.game {
-            g.expected = n as u32;
+            g.expected = (n + self.fill) as u32;
         }
     }
 
@@ -245,6 +301,7 @@ impl Room {
         if let (Some(t), Some(g)) = (team, &mut self.world.game) {
             g.choose_team(player, t);
         }
+        let cl = self.clients.get_mut(&c).expect("checked by receive");
         (cl.player, cl.joined) = (Some(player), self.world.tick);
         let cl = self.clients.get_mut(&c).expect("checked by receive");
         cl.outbox.push(encode(&ServerMsg::Welcome {
@@ -263,11 +320,18 @@ impl Room {
             connected: true,
         });
         self.roster_tick = self.world.tick + 1;
+        // The room's humans are in: its bots join (they count among the players the match waits for).
+        let want = self.world.game.as_ref().map_or(0, |g| g.expected as usize);
+        if !self.filled && self.fill > 0 && self.players() + self.fill >= want {
+            self.fill_bots();
+            self.sync_bots();
+        }
         // The world as it is now, so the client can draw (and offline Practice step) before
         // the next tick. History keeps the tick's state from before the join: a delta against
         // it always carries the new avatar, so it is right for this client and the others.
         let mut snap = Snapshot::of(&self.world.state(), None);
         snap.roster = Some(self.roster.clone());
+        let cl = self.clients.get_mut(&c).expect("checked by receive");
         cl.outbox.push(encode(&ServerMsg::Snapshot(Box::new(snap))));
     }
 
@@ -302,6 +366,13 @@ impl Room {
     pub fn step(&mut self) -> Vec<SimEvent> {
         let tick = self.world.tick;
         let mut inputs = Vec::new();
+        self.sync_bots();
+        for (&id, brain) in &mut self.brains {
+            inputs.push(PlayerInput {
+                player: id,
+                ..brain.think(&self.world, id)
+            });
+        }
         for cl in self.clients.values_mut() {
             let Some(player) = cl.player else { continue };
             let now = match cl.inputs.remove(&tick) {

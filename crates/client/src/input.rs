@@ -34,6 +34,8 @@ pub enum Action {
     Release,
     /// The pause menu's host button (Party).
     ClearBuilds,
+    /// `DropWeapon` (48).
+    DropWeapon,
 }
 
 pub const BUILD_ORDER: [BuildingType; 4] = [
@@ -57,6 +59,7 @@ fn action(id: i32, negative: bool) -> Option<Action> {
         8 => Action::ResetEdit,
         9 => Action::Interact,
         10 => Action::Rotate,
+        48 => Action::DropWeapon,
         14 if negative => Action::Left,
         14 => Action::Right,
         15 if negative => Action::Back,
@@ -310,6 +313,7 @@ impl Controls {
             interact: hit(Action::Interact),
             edit: self.edit.take(),
             clear_builds: hit(Action::ClearBuilds),
+            drop_weapon: hit(Action::DropWeapon),
         };
         self.latched.clear();
         input

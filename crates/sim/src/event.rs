@@ -209,4 +209,18 @@ pub enum SimEvent {
     ResultScreen {
         round: u32,
     },
+    /// Task 12 (`items.rs`): a player took a pickup (`Pickupable.PickUpRemote`).
+    PickedUp {
+        player: EntityId,
+        pickup: crate::items::PickupId,
+    },
+    /// A player dropped the held weapon (`DropWeaponRemote`).
+    Dropped {
+        player: EntityId,
+        pickup: crate::items::PickupId,
+    },
+    /// Supply crate `index` (of `MapLayout::loot.crates`) opened (`OpenCrateRemote`).
+    CrateOpened {
+        index: u32,
+    },
 }
