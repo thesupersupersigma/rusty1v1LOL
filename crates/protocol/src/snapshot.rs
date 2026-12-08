@@ -41,6 +41,8 @@ pub struct Snapshot {
     pub game: Option<Match>,
     /// The zone (small, so always whole).
     pub zone: Option<Zone>,
+    /// Clash rounds (small, so always whole).
+    pub clash: Option<rusty1v1_sim::clash::Clash>,
 }
 
 impl Snapshot {
@@ -89,6 +91,7 @@ impl Snapshot {
             roster: None,
             game: now.game.clone(),
             zone: now.zone.clone(),
+            clash: now.clash.clone(),
         }
     }
 
@@ -110,6 +113,7 @@ impl Snapshot {
                 next_piece: 0,
                 game: None,
                 zone: None,
+                clash: None,
             },
             (Some(t), Some(b)) if b.tick == t => b.clone(),
             (Some(t), _) => return Err(ProtocolError::MissingBaseline(t)),
@@ -136,12 +140,13 @@ impl Snapshot {
         for p in &self.pieces {
             s.pieces.insert(p.id, p.clone());
         }
-        (s.tick, s.rng, s.next_piece, s.game, s.zone) = (
+        (s.tick, s.rng, s.next_piece, s.game, s.zone, s.clash) = (
             self.tick,
             self.rng.clone(),
             self.next_piece,
             self.game.clone(),
             self.zone.clone(),
+            self.clash.clone(),
         );
         Ok(s)
     }
