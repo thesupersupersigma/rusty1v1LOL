@@ -23,8 +23,3 @@ pub fn init(_w: &World) -> Option<State> {
 pub fn on_start(_w: &mut World, _events: &mut Vec<SimEvent>) {}
 
 pub fn after_step(_w: &mut World, _events: &mut Vec<SimEvent>) {}
-
-/// The brain of the bot with this index.
-pub fn brain(_index: u32, _seed: u64) -> Box<dyn crate::bot::Brain> {
-    Box::new(crate::bot::Idle)
-}

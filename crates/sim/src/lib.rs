@@ -10,6 +10,7 @@ pub mod arena;
 pub mod ball;
 pub mod bot;
 pub mod br;
+pub mod brbots;
 pub mod building;
 pub mod camera;
 pub mod clash;
