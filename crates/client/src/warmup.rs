@@ -15,7 +15,7 @@ use crate::scene::MainCamera;
 use crate::toon::ToonMaterial;
 
 /// The layer only the warm-up camera sees.
-const LAYER: usize = 7;
+const LAYER: usize = 6;
 
 #[derive(Component)]
 struct Warmup;

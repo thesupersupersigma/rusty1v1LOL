@@ -105,6 +105,7 @@ mod tests {
             align: [1, 256],
             style: 16,
             wrap: false,
+            shadow: None,
         };
         assert_eq!(t.of(&text, "NormalMap", 5), "VICTORY!");
         text.key = None;

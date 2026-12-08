@@ -65,12 +65,14 @@ pub fn place(n: &UiNode, parent: Option<&UiLayout>) -> (Node, UiTransform) {
 }
 
 /// The translation of a node pinned on both axes (`w` × `h` px): its pivot onto the anchor point, and,
-/// as Unity turns a node about its pivot and Bevy about its centre, the centre moved to where Unity's
-/// turn puts it (the crosshair and hit marker strokes). y points down here.
+/// as Unity scales and turns a node about its pivot and Bevy about its centre, the centre moved to where
+/// Unity's scale and turn put it (the crosshair and hit marker strokes; the Clash VS screen's mirrored
+/// character display). y points down here.
 fn pivot_rotation(r: &Rect, w: f32, h: f32) -> Val2 {
     let (dx, dy) = ((r.pivot[0] - 0.5) * w, (0.5 - r.pivot[1]) * h);
+    let (sdx, sdy) = (r.scale[0] * dx, r.scale[1] * dy);
     let (sin, cos) = r.rotation.to_radians().sin_cos();
-    let (rx, ry) = (cos * dx + sin * dy, -sin * dx + cos * dy);
+    let (rx, ry) = (cos * sdx + sin * sdy, -sin * sdx + cos * sdy);
     Val2::px(-r.pivot[0] * w + dx - rx, -(1.0 - r.pivot[1]) * h + dy - ry)
 }
 

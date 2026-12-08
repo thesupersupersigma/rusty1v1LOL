@@ -2,9 +2,9 @@
 //! (`ignored/decompiled/1v1/Justplay/Gameplay/Modes/ClashUIController.cs`, `ClashModeScoreboard.cs`),
 //! the converted `clash` screen of `ui.ron`. It reads the sim's [`rusty1v1_sim::clash::Clash`]: the round
 //! scoreboard ("Round n" / "Final Round" / "Match Over", a win or loss dot per round played) while a
-//! round waits to start and when the match is over, and the countdown (3, 2, 1, then "GO!"). Not
-//! drawn: the VS screen with the players' models (`Container`, left out of `ui.ron`), the animations
-//! and sounds.
+//! round waits to start and when the match is over, the countdown (3, 2, 1, then "GO!") and the VS
+//! screen (`Container`: each side's first player drawn by a stage like the locker's, the names, the winner
+//! banner). Not drawn: the animations, particles and sounds, and the VS screen's other team members' models.
 use bevy::prelude::*;
 use rusty1v1_sim::clash::{Clash, Stage};
 use rusty1v1_sim::data::modes::ModeInfo;
@@ -31,6 +31,49 @@ const BOARD_AT_START: f32 = 3.5;
 /// `ScoreboardEnter2` (0.483 s), `ScoreboardIdle` (0.333 s at speed 0.3) and `ScoreboardExit2` (0.25 s,
 /// alpha to 0) in a row.
 const BOARD_SECONDS: f32 = 0.483_333_3 + 0.333_333_3 / 0.3 + 0.25;
+
+/// The VS screen's `Enter` animation waits in `Idle` for `MatchStart`, which `CloseIntroScreen` sends 1 s
+/// after the countdown began; then `Exit` (0.333 s) slides it away (`1v1Clash.controller`).
+const INTRO_AFTER_COUNTDOWN: f32 = 1.0 + 0.333_333_3;
+/// `EndMatch`: `Enter-endmatch-win`/`-loose` (0.5 s), `Win`/`Loose` (2.5 s), `Exit-endmatch-*` (0.5 s).
+const OUTRO_SECONDS: f32 = 3.5;
+
+/// When the VS screen shows: from the match's load until the intro is gone (`EnterMatch`, only with
+/// others in the room), and as the match ends (`EndMatch`).
+pub fn vs_shown(phase: Phase, others: bool, m: &ModeInfo, dt: f32) -> bool {
+    others
+        && match phase {
+            Phase::Waiting => true,
+            Phase::Starting { ticks } => {
+                m.custom_game_start_delay - ticks as f32 * dt < INTRO_AFTER_COUNTDOWN
+            }
+            Phase::Ending { ticks } => {
+                m.delay_before_result_screen_display - (ticks as f32 * dt) < OUTRO_SECONDS
+            }
+            _ => false,
+        }
+}
+
+/// The VS screen's sides (`EnterMatch`): me, then my teammates (teams) on the left, the others on the right,
+/// in room order.
+pub fn vs_sides(g: &rusty1v1_sim::game::Match, m: &ModeInfo, me: u32) -> (Vec<u32>, Vec<u32>) {
+    let mut left = vec![me];
+    let mut right = Vec::new();
+    for &p in g.players.iter().filter(|&&p| p != me && !g.left.contains(&p)) {
+        if m.is_teams && g.team_of(p) == g.team_of(me) {
+            left.push(p);
+        } else {
+            right.push(p);
+        }
+    }
+    (left, right)
+}
+
+/// The two VS stages (left, right): their own render layers and rig ids, next to the locker's.
+#[derive(Resource)]
+struct VsStages([crate::locker::Stage; 2]);
+const VS_LAYERS: [usize; 2] = [8, 9];
+const VS_RIGS: [u32; 2] = [u32::MAX - 1, u32::MAX - 2];
 
 /// What the screen shows.
 #[derive(Debug, Clone, PartialEq)]
@@ -127,6 +170,7 @@ fn spawn(mut commands: Commands, ui: Option<Res<Ui>>, server: Res<AssetServer>, 
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn update(
     sim: Res<Sim>,
     screen: Option<Res<ClashScreen>>,
@@ -174,6 +218,99 @@ fn update(
             col.0.set_alpha(1.0);
         }
     }
+    // The VS screen.
+    let (left, right) = vs_sides(g, m, sim.me);
+    let vs = vs_shown(g.phase, !right.is_empty(), m, w.cfg.dt);
+    set_display(&mut nodes, t.get("Container"), vs);
+    let won = g.outcome.as_ref().map(|o| o.winners.contains(&sim.me));
+    for (side, players) in [("l", &left), ("r", &right)] {
+        let panel_side = if side == "l" { "LeftPanel" } else { "RightPanel" };
+        let first = format!("Container/{panel_side}/PlayerPanel-{side}");
+        for i in 0..4 {
+            // The other three panels are children of the first.
+            let path = if i == 0 {
+                first.clone()
+            } else {
+                format!("{first}/PlayerPanel-{side} ({i})")
+            };
+            let at = |x: &str| t.get(&format!("{path}/{x}"));
+            let p = players.get(i);
+            set_display(&mut nodes, at("Bg"), p.is_some());
+            set_display(&mut nodes, at("PlayerNameText (TMP)"), p.is_some());
+            // No ranks without accounts (`GetRankByXP`).
+            set_display(&mut nodes, at("RankIcon"), false);
+            let winner = matches!((g.phase, won), (Phase::Ending { .. }, Some(w)) if w == (side == "l"));
+            set_display(&mut nodes, at(&format!("WinnerContainer-{side}")), p.is_some() && winner);
+            if let Some(r) = p.and_then(|&p| sim.roster().iter().find(|r| r.player == p)) {
+                set_text(&mut texts, &labels, at("PlayerNameText (TMP)"), &r.name);
+            }
+        }
+    }
+}
+
+/// Each VS side's first player on a stage of its own, drawn into the side's `PlayerTexture`.
+#[allow(clippy::too_many_arguments)]
+fn vs_stages(
+    mut commands: Commands,
+    sim: Option<Res<Sim>>,
+    screen: Option<Res<ClashScreen>>,
+    stages: Option<ResMut<VsStages>>,
+    trees: Query<&Tree>,
+    nodes: Query<&Node>,
+    mut images: Query<&mut ImageNode>,
+    mut assets: ResMut<Assets<Image>>,
+    mut skins: ResMut<crate::skins::Skins>,
+    art: Option<Res<crate::character::CharacterArt>>,
+    mut rigs: ResMut<crate::character::Rigs>,
+    mut players: Query<&mut AnimationPlayer>,
+    server: Res<AssetServer>,
+    time: Res<Time>,
+) {
+    let tree = screen.as_ref().and_then(|s| trees.get(s.0).ok());
+    let shown = tree
+        .and_then(|t| t.get("Container"))
+        .and_then(|e| nodes.get(e).ok())
+        .is_some_and(|n| n.display != Display::None);
+    let (Some(sim), Some(t), true) = (sim, tree, shown) else {
+        if let Some(s) = stages {
+            for st in &s.0 {
+                crate::locker::drop_stage(&mut commands, st, &mut rigs);
+            }
+            commands.remove_resource::<VsStages>();
+        }
+        return;
+    };
+    let w = sim.world();
+    let Some(g) = &w.game else { return };
+    let (left, right) = vs_sides(g, &w.cfg.mode, sim.me);
+    let Some(mut stages) = stages else {
+        let mut make = |i: usize, panel: &str| {
+            let size = crate::locker::TEXTURE_SIZE;
+            let image = assets.add(Image::new_target_texture(
+                size,
+                size,
+                bevy::render::render_resource::TextureFormat::Rgba8UnormSrgb,
+                None,
+            ));
+            let texture = t.get(&format!("Container/{panel}/CharacterDisplay-{}/PlayerTexture", ["l", "r"][i]));
+            if let Some(mut n) = texture.and_then(|e| images.get_mut(e).ok()) {
+                n.image = image.clone();
+            }
+            crate::locker::spawn_stage(&mut commands, image, VS_LAYERS[i], VS_RIGS[i])
+        };
+        let s = [make(0, "LeftPanel"), make(1, "RightPanel")];
+        commands.insert_resource(VsStages(s));
+        return;
+    };
+    for (i, side) in [&left, &right].into_iter().enumerate() {
+        let skin = side
+            .first()
+            .and_then(|&p| sim.roster().iter().find(|r| r.player == p))
+            .map_or_else(|| skins.data.default.clone(), |r| r.skin.clone());
+        let st = &mut stages.0[i];
+        crate::locker::show_skin(&mut commands, st, &mut skins, art.as_deref(), &mut rigs, &server, &skin);
+        crate::locker::idle_stage(st, art.as_deref(), &mut rigs, time.delta_secs(), &mut players);
+    }
 }
 
 pub struct ClashViewPlugin;
@@ -186,6 +323,12 @@ impl Plugin for ClashViewPlugin {
                 update
                     .run_if(resource_exists::<Sim>)
                     .run_if(resource_exists::<Ui>),
+            )
+            .add_systems(
+                Update,
+                vs_stages
+                    .after(update)
+                    .run_if(resource_exists::<crate::skins::Skins>),
             );
     }
 }
@@ -226,5 +369,21 @@ mod tests {
         let v = view(&c, Phase::Ending { ticks: 100 }, 0, m, dt);
         assert_eq!(v.board.as_deref(), Some("Match Over"));
         assert_eq!(v.dots, [Some(false), Some(false), Some(true)]);
+    }
+
+    #[test]
+    fn the_vs_screen_shows_for_the_intro_and_the_outro() {
+        let data = crate::sim::tests::data();
+        let m = data.modes.mode("1v1_Clash_Box").unwrap();
+        let dt = 0.05;
+        assert!(vs_shown(Phase::Waiting, true, m, dt));
+        assert!(!vs_shown(Phase::Waiting, false, m, dt), "alone: no VS screen");
+        // 7 s countdown: shown for 1 + 0.333 s of it.
+        assert!(vs_shown(Phase::Starting { ticks: 120 }, true, m, dt));
+        assert!(!vs_shown(Phase::Starting { ticks: 110 }, true, m, dt));
+        assert!(!vs_shown(Phase::InProgress { ticks: Some(10) }, true, m, dt));
+        // The end: 3.5 s of the 5 s before the result screen.
+        assert!(vs_shown(Phase::Ending { ticks: 100 }, true, m, dt));
+        assert!(!vs_shown(Phase::Ending { ticks: 20 }, true, m, dt));
     }
 }

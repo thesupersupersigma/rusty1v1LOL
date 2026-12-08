@@ -123,8 +123,15 @@ The board shows for 1.84 s after each trigger, the length of its animator (`1v1C
 countdown digit (white, over the title's place) shows alone, as in the original (Task 12; until v0.11.0 the
 board stayed for the whole wait and the white digit was lost on the white title). The new sprites (`score-panel`,
 `score-elipse`, `title-shape_0`) need `tools/scripts/ui_assets.py` re-run to land in `ignored/assets/ui/`.
-Not drawn: the VS intro/outro with the players' 3D models and names, animations, sounds, the slow motion, the
-HUD timer's hide/show between rounds (`hud.rs`, not this family's). The result screen is `matchui.rs`'s (the
+The VS screen (`Container`, Task 12; `ClashUIController.EnterMatch` / `CloseIntroScreen` / `EndMatch`): me and my
+teammates on the left, the others on the right (room order), each side's first player drawn by a stage like the
+locker's into its `PlayerTexture`, the names on the side's panels (no rank icons without accounts), "Winner!" on
+the winning side. It shows from the match's load (only with others in the room) until 1 s into the first
+countdown plus the `Exit` clip (0.333 s, `1v1Clash.controller`), and for the 3.5 s of the end clips when the
+match ends. Screenshots `ignored/screenshots/task12/step0/clash_box.vs_outro_{a,b}.png` (two clients, the
+match played through to its result screen, `clash_box.result_{a,b}.png`). Not drawn: the other team members'
+models (one model per side), the animations (the panels slide in), emotes, particles, sounds, the slow motion,
+the HUD timer's hide/show between rounds (`hud.rs`, not this family's). The result screen is `matchui.rs`'s (the
 original uses `SoloMatchResultScreen` for Clash: Arena family).
 
 ## 5. How to play

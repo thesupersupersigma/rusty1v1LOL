@@ -63,6 +63,7 @@ fn add_score_texts(n: &mut UiNode, in_team: bool) {
             align: [2, 512],
             style: 2,
             wrap: false,
+            shadow: None,
         });
     }
     let team = n.name.starts_with("Team");

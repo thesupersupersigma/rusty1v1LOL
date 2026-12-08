@@ -555,7 +555,7 @@ fn paint(
 }
 
 /// The render layer of the preview's camera, light and character.
-const LAYER: usize = 7;
+pub(crate) const LAYER: usize = 7;
 /// `ResultScreenPlayerTexture.renderTexture`: 1028 × 1028, no anti-aliasing.
 pub(crate) const TEXTURE_SIZE: u32 = 1028;
 /// The avatar id of the preview's rig in [`Rigs`] (no sim avatar has it).
@@ -573,23 +573,26 @@ pub(crate) struct Stage {
     pub(crate) entities: [Entity; 3],
     turn: Entity,
     model: Option<(String, Entity)>,
+    /// The render layer of its camera, light and model, and the model's id in [`Rigs`].
+    layer: usize,
+    rig: EntityId,
     /// The pointer's last position while dragging (`DragToRotate`).
     drag: Option<Vec2>,
 }
 
-/// The preview's model (its scene gets the preview's render layer).
+/// A stage's model (its scene gets the stage's render layer).
 #[derive(Component)]
-struct OnStage;
+struct OnStage(usize);
 
 fn on_stage(
     on: On<WorldInstanceReady>,
-    staged: Query<(), With<OnStage>>,
+    staged: Query<&OnStage>,
     children: Query<&Children>,
     mut commands: Commands,
 ) {
-    if staged.contains(on.entity) {
+    if let Ok(OnStage(layer)) = staged.get(on.entity) {
         for e in children.iter_descendants(on.entity) {
-            commands.entity(e).insert(RenderLayers::layer(LAYER));
+            commands.entity(e).insert(RenderLayers::layer(*layer));
         }
     }
 }
@@ -626,7 +629,7 @@ fn stage(
             if let Some(mut n) = texture.and_then(|e| nodes.get_mut(e).ok()) {
                 n.image = image.clone();
             }
-            let s = spawn_stage(&mut commands, image);
+            let s = spawn_stage(&mut commands, image, LAYER, PREVIEW);
             commands.insert_resource(s);
         }
         return;
@@ -645,7 +648,7 @@ fn stage(
         &server,
         &locker.preview,
     );
-    if let (Some(art), Some(rig)) = (&art, rigs.0.get_mut(&PREVIEW)) {
+    if let (Some(art), Some(rig)) = (&art, rigs.0.get_mut(&stage.rig)) {
         character::idle(art, rig, time.delta_secs(), &mut players);
     }
     // `DragToRotate` on `PlayerTexture`: a drag turns the player about the up axis by the pointer's
@@ -670,7 +673,7 @@ fn stage(
 }
 
 /// `SkinPreviewPresenter.ShowPreview` → `PlayerSkinManager.ChangeSkin`: puts skin `wanted` on the stage;
-/// the old look stays until the new one has loaded. The rig is [`PREVIEW`] in [`Rigs`].
+/// the old look stays until the new one has loaded.
 pub(crate) fn show_skin(
     commands: &mut Commands,
     stage: &mut Stage,
@@ -695,10 +698,10 @@ pub(crate) fn show_skin(
     if let Some((scene, offset)) = scene {
         if let Some((_, old)) = stage.model.take() {
             commands.entity(old).despawn();
-            rigs.0.remove(&PREVIEW);
+            rigs.0.remove(&stage.rig);
         }
-        let m = character::spawn_model(commands, scene, offset, stage.turn, PREVIEW);
-        commands.entity(m).insert(OnStage);
+        let m = character::spawn_model(commands, scene, offset, stage.turn, stage.rig);
+        commands.entity(m).insert(OnStage(stage.layer));
         stage.model = Some((wanted.to_owned(), m));
     }
 }
@@ -708,14 +711,32 @@ pub(crate) fn drop_stage(commands: &mut Commands, stage: &Stage, rigs: &mut Rigs
     for e in stage.entities {
         commands.entity(e).despawn();
     }
-    rigs.0.remove(&PREVIEW);
+    rigs.0.remove(&stage.rig);
+}
+
+/// Lets a stage's model idle.
+pub(crate) fn idle_stage(
+    stage: &Stage,
+    art: Option<&CharacterArt>,
+    rigs: &mut Rigs,
+    dt: f32,
+    players: &mut Query<&mut AnimationPlayer>,
+) {
+    if let (Some(art), Some(rig)) = (art, rigs.0.get_mut(&stage.rig)) {
+        character::idle(art, rig, dt, players);
+    }
 }
 
 /// The camera, the light and the turntable. Where the original's camera stands is set at run time (the
 /// scene's `Camera` #110493 is 6,400 units off to the side); this one frames the whole character in the
 /// square texture **(inferred)**, its background clear so the screen's art shows through.
-pub(crate) fn spawn_stage(commands: &mut Commands, image: Handle<Image>) -> Stage {
-    let layer = RenderLayers::layer(LAYER);
+pub(crate) fn spawn_stage(
+    commands: &mut Commands,
+    image: Handle<Image>,
+    layer_index: usize,
+    rig: EntityId,
+) -> Stage {
+    let layer = RenderLayers::layer(layer_index);
     let camera = commands
         .spawn((
             Camera3d::default(),
@@ -758,6 +779,8 @@ pub(crate) fn spawn_stage(commands: &mut Commands, image: Handle<Image>) -> Stag
         turn,
         model: None,
         drag: None,
+        layer: layer_index,
+        rig,
     }
 }
 

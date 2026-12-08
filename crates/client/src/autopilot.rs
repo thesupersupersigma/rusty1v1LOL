@@ -28,7 +28,8 @@ pub enum Step {
     Until(String, String),
     UntilMatch,
     Wait(f32),
-    Shot(String),
+    /// `shot:<file>` after the screen settled (1.5 s); `snap:<file>` at once (a screen that is gone soon).
+    Shot(String, bool),
     Bot(Role),
     Release,
     Quit,
@@ -60,7 +61,8 @@ pub fn parse(s: &str) -> Result<Vec<Step>, String> {
                 }
                 "type" => Step::Type(v.to_owned()),
                 "wait" => Step::Wait(v.parse().map_err(|e| format!("--auto {x:?}: {e}"))?),
-                "shot" => Step::Shot(v.to_owned()),
+                "shot" => Step::Shot(v.to_owned(), true),
+                "snap" => Step::Shot(v.to_owned(), false),
                 "bot" => Step::Bot(match v {
                     "shooter" => Role::Shooter,
                     "builder" => Role::Builder,
@@ -198,10 +200,10 @@ fn drive(
             }
         }
         Step::Wait(s) => pilot.waited.as_secs_f32() >= *s,
-        Step::Shot(file) => {
+        Step::Shot(file, settle) => {
             if !pilot.shot_pending || cfg!(target_arch = "wasm32") {
                 // Let the screen settle (layout, images, the frame after a click) first.
-                if pilot.waited < Duration::from_millis(1500) {
+                if *settle && pilot.waited < Duration::from_millis(1500) {
                     return;
                 }
                 // The browser cannot write files: the test harness (tools/web-smoke.mjs) takes the

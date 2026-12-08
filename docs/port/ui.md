@@ -244,6 +244,11 @@ Pipeline (no Unity needed):
 
 ### 8.2 Drawing them (`crates/client/src/ui/`)
 
+* Task 12: TMP texts keep their material's underlay (a hard shadow: `_UnderlayColor`, offset × `_GradientScale` ×
+  `_ScaleRatioC` atlas texels × size / the font's `m_PointSize`; `UiText::shadow`, drawn as a `TextShadow`; 220
+  texts, e.g. the Clash countdown digit over the white round title); `_UnderlayDilate` (a thicker shadow) is not
+  drawn **(inferred: the shadow alone keeps the text readable)**. Pinned nodes scale about their pivot as in Unity
+  (`layout::pivot_rotation`), which the mirrored VS display needs.
 * `ui/layout.rs` (pure, tested): a RectTransform outside a layout group becomes an absolutely placed Bevy node
   (each axis stretched between its anchors and inset by the offsets, or pinned to its anchor at
   `anchoredPosition` with the pivot moved there by a `UiTransform` translation of a fraction of the node's own
@@ -273,7 +278,7 @@ in a browser, since pointer lock needs a click).
 ## 9. Testing the UI: `--auto`
 
 `--auto "<steps>"` (web: `&auto=`) drives the menus and matches unattended (`crates/client/src/autopilot.rs`):
-`click:<screen>/<path>`, `type:<text>`, `until:<screen>/<path>` / `until:match`, `wait:<s>`, `shot:<file>`,
+`click:<screen>/<path>`, `type:<text>`, `until:<screen>/<path>` / `until:match`, `wait:<s>`, `shot:<file>` (after 1.5 s to settle; `snap:<file>` at once),
 `bot:shooter|builder` (a scripted player from `rusty1v1_protocol::bot` plays the match), `release` (lets go of the
 mouse: the pause menu), `dump:<screen>/<path>` (logs a node and its parents), `mode:<name>` (the mode the lobby
 plays, as a mode card sets it), `quit`. It keeps the player's

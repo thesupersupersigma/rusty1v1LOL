@@ -72,7 +72,12 @@ fn solo_stage(
             if let Ok(mut n) = nodes.get_mut(e) {
                 n.image = image.clone();
             }
-            let s = crate::locker::spawn_stage(&mut commands, image);
+            let s = crate::locker::spawn_stage(
+                &mut commands,
+                image,
+                crate::locker::LAYER,
+                crate::locker::PREVIEW,
+            );
             commands.insert_resource(SoloStage(s));
         }
         return;
@@ -96,9 +101,7 @@ fn solo_stage(
         &server,
         &skin,
     );
-    if let (Some(art), Some(rig)) = (&art, rigs.0.get_mut(&crate::locker::PREVIEW)) {
-        crate::character::idle(art, rig, time.delta_secs(), &mut players);
-    }
+    crate::locker::idle_stage(&stage.0, art.as_deref(), &mut rigs, time.delta_secs(), &mut players);
 }
 
 #[derive(Resource)]
@@ -407,6 +410,7 @@ fn party_button_text(n: &mut rusty1v1_data::ui::UiNode) {
                 align: [2, 512],
                 style: 0,
                 wrap: true,
+                shadow: None,
             });
         }
         return;
