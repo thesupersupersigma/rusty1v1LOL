@@ -535,8 +535,10 @@ fn update(
         paint.text(at("Eliminated/Container/EliminationText (TMP)"), &s);
     }
     // The transition between the end and the result screen (`MatchWinTransition` / `...Defeat...`).
-    paint.show(at("WinFxHolder"), ending && won);
-    paint.show(at("DefeatFxHolder"), ending && !won);
+    // None in Clash (`ResultScreenManager.cs:491`): its VS screen ends the match.
+    let clash = mode.game_mode_type == rusty1v1_sim::data::modes::GameModeType::Clash;
+    paint.show(at("WinFxHolder"), ending && won && !clash);
+    paint.show(at("DefeatFxHolder"), ending && !won && !clash);
     // The result screen (`ResultScreenManager.ShowEndgameScreen`). A `ui.ron` without the team and
     // default boards falls back to the 1v1 board.
     paint.show(at("ResultScreensContainer"), ended);

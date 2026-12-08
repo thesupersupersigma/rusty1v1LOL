@@ -61,6 +61,12 @@ impl Bot {
         if t < SETTLE {
             return input;
         }
+        // LOL Ball and DogTags: go for the ball or the tags (`sim::ball`'s scripted players).
+        if let Some(i) = rusty1v1_sim::ball::striker(world, me)
+            .or_else(|| rusty1v1_sim::ball::tag_hunter(world, me))
+        {
+            return i;
+        }
         match self.role {
             Role::Builder => {
                 let (round, phase) = ((t - SETTLE) / 100, (t - SETTLE) % 100);
