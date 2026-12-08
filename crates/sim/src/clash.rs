@@ -13,13 +13,10 @@
 //! `GameScoreManager.ShouldUpdateScore` returns false before its Clash branch, `GameScoreManager.cs:157`):
 //! the round point is the only score.
 use glam::Vec3;
-use rusty1v1_data::combat::WeaponType;
 use serde::{Deserialize, Serialize};
 
-use crate::combat::WeaponState;
 use crate::event::PieceEnd;
 use crate::game::{Change, Phase, Roll};
-use crate::player::{Avatar, AvatarKind};
 use crate::world::{ticks, yaw_of, EntityId, Hasher, World, WorldState};
 use crate::zone::{Stage as ZoneStage, Zone};
 use crate::SimEvent;
@@ -100,9 +97,6 @@ pub fn frozen(w: &World, id: EntityId) -> bool {
 }
 
 pub fn after_step(w: &mut World, events: &mut Vec<SimEvent>) {
-    if !w.cfg.mode.allow_sniper {
-        no_sniper(w);
-    }
     let (Some(c), Some(g)) = (&w.clash, &w.game) else {
         return;
     };
@@ -124,18 +118,6 @@ pub fn after_step(w: &mut World, events: &mut Vec<SimEvent>) {
         }
     }
     hold_frozen(w);
-}
-
-/// `AllowSniper` off (the 7 BoxFight modes): the sniper's slot cannot be picked, by key or wheel
-/// (`WeaponsController.cs:1558, 1715`), and the HUD hides it (`HudManager.cs:243`).
-/// shortcut: `World::act` takes any slot key, so the sniper leaves the hands it was given in (it is the
-/// kit's last slot: the others keep their keys); drop this once `act` skips the slot.
-fn no_sniper(w: &mut World) {
-    let kit = &w.cfg.kit;
-    for a in &mut w.avatars {
-        a.weapons
-            .retain(|s| kit[s.def].weapon_type != WeaponType::SniperRifle);
-    }
 }
 
 fn set_stage(w: &mut World, s: Stage) {
@@ -337,30 +319,9 @@ fn spawn_point(w: &World, id: EntityId, round: u32) -> (Vec3, f32) {
 /// A new body at `pos` with the respawn values (`World::reset_avatar(respawn: true)`: full health,
 /// `RespawnStartingArmor`, fresh weapons, the starting materials). No immunity yet: a body spawned while
 /// the round waits only shows the bubble (`PlayerHealth.cs:150-156`, `SetImmunity(.., isVisualOnly)`).
-/// shortcut: copies the private `World::reset_avatar`; use it once the core makes it `pub(crate)`.
 fn respawn(w: &mut World, id: EntityId, pos: Vec3, yaw: f32) {
-    let (cfg, a) = (&w.cfg, &mut w.avatars[id as usize]);
-    let (m, h) = (&cfg.mode, &cfg.player.health);
-    *a = Avatar::new(id, AvatarKind::Human, pos, yaw);
-    a.max_health = h.max_health;
-    a.max_armor = h.max_armor;
-    a.health = a.max_health;
-    a.armor = a.max_armor * m.respawn_starting_armor / 100;
-    a.aim = crate::camera::Aim::new(&cfg.player.camera);
-    a.materials = m.starting_building_material_amount;
-    a.weapons = cfg
-        .kit
-        .iter()
-        .enumerate()
-        .map(|(i, d)| {
-            WeaponState::new(
-                i,
-                d,
-                m.is_weapon_ammo_unlimited,
-                m.starting_weapon_ammo_percentage,
-            )
-        })
-        .collect();
+    w.reset_avatar(id, pos, yaw, true);
+    w.avatars[id as usize].immune_ticks = 0;
 }
 
 /// Holds frozen players in place after the step moved them.

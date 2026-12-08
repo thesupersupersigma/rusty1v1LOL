@@ -430,7 +430,7 @@ impl World {
     /// full health, `RespawnStartingArmor`) in percent of max, fresh weapons (a respawn is a new
     /// `PolyPlayer`, `player.md` §6.2), `ImmunityTime`. Dummies: `StartingBotHealth`/`StartingBotArmor`,
     /// no immunity (inferred).
-    fn reset_avatar(&mut self, id: EntityId, pos: Vec3, yaw: f32, respawn: bool) {
+    pub(crate) fn reset_avatar(&mut self, id: EntityId, pos: Vec3, yaw: f32, respawn: bool) {
         let (cfg, a) = (&self.cfg, &mut self.avatars[id as usize]);
         let (m, h) = (&cfg.mode, &cfg.player.health);
         *a = Avatar::new(id, a.kind, pos, yaw);
@@ -732,7 +732,12 @@ impl World {
             a.ramp_turns = (a.ramp_turns + 1) % 4;
         }
         if let Some(s) = input.slot {
-            if (s as usize) < a.weapons.len() && s != a.slot {
+            // `AllowSniper` off: a sniper's slot cannot be picked (`WeaponsController.cs:1558`).
+            let allowed = |w: &WeaponState| {
+                cfg.mode.allow_sniper
+                    || cfg.kit[w.def].weapon_type != rusty1v1_data::combat::WeaponType::SniperRifle
+            };
+            if a.weapons.get(s as usize).is_some_and(allowed) && s != a.slot {
                 // Switching cancels a reload and waits the new weapon's `EquipDelay`. It also
                 // stops aiming, zooming out as fast as the old weapon zoomed in.
                 let old = &cfg.kit[a.weapons[a.slot as usize].def];

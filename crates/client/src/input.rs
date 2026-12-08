@@ -4,6 +4,7 @@ use bevy::input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll};
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions};
 use rusty1v1_data::building::BuildingType;
+use rusty1v1_data::combat::WeaponType;
 use rusty1v1_data::input::{InputAction, InputActionsFile};
 use rusty1v1_sim::PlayerInput;
 use std::collections::{BTreeMap, HashSet};
@@ -473,9 +474,21 @@ fn collect(
                     Action::Build(BUILD_ORDER[(i + step) % BUILD_ORDER.len()])
                 }
                 None => {
+                    // The next slot the mode lets the player pick (`WeaponsController.cs:1715`).
+                    let w = sim.world();
                     let n = a.weapons.len().max(1);
                     let back = if step == 1 { 1 } else { n - 1 };
-                    Action::Slot(((usize::from(a.slot) + back) % n) as u8)
+                    let pickable = |i: &usize| {
+                        a.weapons.get(*i).is_some_and(|s| {
+                            w.cfg.mode.allow_sniper
+                                || w.cfg.kit[s.def].weapon_type != WeaponType::SniperRifle
+                        })
+                    };
+                    let next = (1..=n)
+                        .map(|k| (usize::from(a.slot) + back * k) % n)
+                        .find(pickable)
+                        .unwrap_or(usize::from(a.slot));
+                    Action::Slot(next as u8)
                 }
             };
             controls.observe(next, false, true);

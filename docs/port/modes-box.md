@@ -63,9 +63,9 @@ BoxFight and BoxFight_Teams x 32.4..57.6, y -1..5.4, Unity z 37.4..57.6; BoxFigh
   (mask `Plane|Ramp|Floor|Wall|Roof|InvisibleWall`, `docs/map/building.md` §170); the port aims at the
   virtual planes only, which snap to the same grid slots (inferred: the same pieces).
 * **No sniper** in the 7 BoxFight modes (`AllowSniper` 0): its slot cannot be chosen by key or wheel
-  (`WeaponsController.cs:1558, 1715`) and the HUD hides it (`HudManager.cs:243`). `clash::after_step` takes it
-  out of the players' hands (it is the kit's last slot; the HUD already hides it). Test
-  `box_fights_have_no_sniper`.
+  (`WeaponsController.cs:1558, 1715`) and the HUD hides it (`HudManager.cs:243`). The sniper stays in its slot;
+  `World::step` ignores its key and the client's mouse wheel skips it (Task 12; until v0.11.0 `clash.rs` took it
+  out of the hands, which left an empty frame on the HUD). Test `box_fights_have_no_sniper`.
 
 ## 3. The zone in BoxFight modes
 
