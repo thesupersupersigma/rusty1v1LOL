@@ -9,6 +9,7 @@ mod animator;
 mod arena_board;
 mod arena_hud;
 mod autopilot;
+mod ball_view;
 mod boot;
 mod br_view;
 mod capture;
@@ -202,6 +203,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             zombies_view::ZombiesViewPlugin,
             br_view::BrViewPlugin,
         ))
+        .add_plugins(ball_view::BallViewPlugin)
         .add_systems(
             Update,
             tick.before(scene::SceneSet::Sync)

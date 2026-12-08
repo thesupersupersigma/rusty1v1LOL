@@ -252,4 +252,26 @@ pub enum SimEvent {
         health: i32,
         armor: i32,
     },
+    /// LOL Ball (`ball.rs`): `player` took the field ball (`LOLBallManager.BallPickedUp`).
+    BallPickedUp {
+        player: EntityId,
+    },
+    /// The ball left `player`'s hands: thrown, or dropped where they died or left (`BallDropped`).
+    BallDropped {
+        player: EntityId,
+    },
+    /// A goal: `team` scored, through the ball's owner `scorer` (`TeamScored`).
+    GoalScored {
+        team: u8,
+        scorer: EntityId,
+    },
+    /// The ball is back at the centre (`RoundReset`); `start`: the match just started.
+    BallReset {
+        start: bool,
+    },
+    /// DogTags: `player` took a dog tag; `scored` when it was an enemy's (+1), else an allied one saved.
+    TagCollected {
+        player: EntityId,
+        scored: bool,
+    },
 }
