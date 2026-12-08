@@ -228,4 +228,28 @@ pub enum SimEvent {
     ZombieWave {
         wave: u32,
     },
+    /// Battle Royale (`br.rs`): a player's drop changed (`DiveStateChanged` / `GlideStateChanged`).
+    DiveChanged {
+        player: EntityId,
+        dive: crate::player::Dive,
+    },
+    /// `WaitingPlatform` dissolved (its colliders went off, `GameStarted` + 0.5 s).
+    PlatformDissolved,
+    /// A consumable's channel started (`StartChannelling(Potion)`) on `slot`.
+    ChannelStarted {
+        player: EntityId,
+        slot: u8,
+    },
+    /// A consumable's channel ended: `used` (it healed) or cancelled (`StopChannelling`).
+    ChannelEnded {
+        player: EntityId,
+        slot: u8,
+        used: bool,
+    },
+    /// A restorative healed `player` (`TakeRestorativeHit`): what it gained.
+    Healed {
+        player: EntityId,
+        health: i32,
+        armor: i32,
+    },
 }

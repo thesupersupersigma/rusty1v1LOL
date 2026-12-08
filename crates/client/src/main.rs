@@ -10,6 +10,7 @@ mod arena_board;
 mod arena_hud;
 mod autopilot;
 mod boot;
+mod br_view;
 mod capture;
 mod character;
 mod choose_mode;
@@ -193,9 +194,13 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             zone_view::ZoneViewPlugin,
             clash_view::ClashViewPlugin,
             warmup::WarmupPlugin,
+        ))
+        // Wave 2's families (Task 12).
+        .add_plugins((
             items_view::ItemsViewPlugin,
             training_view::TrainingViewPlugin,
             zombies_view::ZombiesViewPlugin,
+            br_view::BrViewPlugin,
         ))
         .add_systems(
             Update,
