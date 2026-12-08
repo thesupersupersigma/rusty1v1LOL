@@ -958,6 +958,9 @@ mod tests {
         };
         assert_eq!(server_url(&flag, &p), "ws://h:1");
         assert!(playable("1v1") && playable("Practice") && playable("BoxFight_1v1"));
-        assert!(!playable("Showdown"));
+        assert!(
+            playable("Showdown") && !playable("Gulag"),
+            "Gulag: its scene is not in the build"
+        );
     }
 }

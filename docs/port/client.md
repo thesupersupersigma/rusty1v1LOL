@@ -293,7 +293,9 @@ tiling, emission texture and the numbers below): Toony Colors Pro 2 shaders (`Ba
 `PlayerToonShader`...) draw with the toon material and the material's own ramp, highlight, shadow, specular and
 rim numbers; URP Unlit and particle shaders unlit; URP Lit and anything else (shader graphs: inferred) as a lit
 standard material with its colour, texture, `_Metallic`, `_Smoothness`, emission and `_Surface` (1 = blended).
-Until v0.11.0 every prop used the ground's toon numbers. `python -I tools/scripts/map_assets.py` copies them from the rip into
+Until v0.11.0 every prop used the ground's toon numbers. A statically batched renderer (`m_StaticBatchInfo`) draws
+only its sub-meshes of the scene's combined mesh, in world space (`Prop::submeshes`, Task 12). Pickups and crates:
+`items_view.rs` (weapon models, crate art from the BR family, plain shapes for the rest). `python -I tools/scripts/map_assets.py` copies them from the rip into
 `ignored/assets/maps/` (never committed). GLBs load as `Gltf` (the client's `GlbBytesLoader` also claims
 `.glb`, so an untyped labelled load would go to it). Maps without props draw their solid boxes grey.
 
