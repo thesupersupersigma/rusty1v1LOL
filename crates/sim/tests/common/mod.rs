@@ -23,6 +23,14 @@ pub fn world_with_player(mode: &str, seed: u64) -> (World, EntityId) {
     (w, p)
 }
 
+/// A Practice world with one player and fall damage on (65 modes have it, Practice not; `Arena`
+/// served for this until Task 11 moved it to its own map).
+pub fn fall_damage_world(seed: u64) -> (World, EntityId) {
+    let (mut w, p) = world_with_player("Practice", seed);
+    w.cfg.mode.is_fall_damage_enabled = true;
+    (w, p)
+}
+
 /// Steps `n` ticks with the same input, collecting events.
 pub fn run(w: &mut World, input: PlayerInput, n: usize) -> Vec<SimEvent> {
     (0..n).flat_map(|_| w.step(&[input])).collect()
@@ -30,7 +38,8 @@ pub fn run(w: &mut World, input: PlayerInput, n: usize) -> Vec<SimEvent> {
 
 /// Puts player `p` standing at `xz` on the Practice ground, settled, facing +X.
 pub fn place(w: &mut World, p: EntityId, x: f32, z: f32) {
-    let y = rusty1v1_sim::player::rest_height(&w.cfg, w.cfg.map.ground.walkable_y);
+    let y =
+        rusty1v1_sim::player::rest_height(&w.cfg, w.cfg.map.ground.as_ref().unwrap().walkable_y);
     let a = &mut w.avatars[p as usize];
     a.pos = glam::Vec3::new(x, y, z);
     a.vel = glam::Vec3::ZERO;

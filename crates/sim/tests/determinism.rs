@@ -100,10 +100,13 @@ fn long_random_match_is_deterministic() {
 }
 
 #[test]
-fn fall_damage_mode_is_deterministic_too() {
-    let (a, ha) = play("Arena", 9, 3, 1500);
-    let (b, hb) = play("Arena", 9, 3, 1500);
-    assert_eq!((a, ha), (b, hb));
+fn match_modes_are_deterministic_too() {
+    // Fall damage, the match flow, scores; and a box map with its own colliders and clamp.
+    for mode in ["1v1_Competitive", "BoxFight_1v1"] {
+        let (a, ha) = play(mode, 9, 3, 1500);
+        let (b, hb) = play(mode, 9, 3, 1500);
+        assert_eq!((a, ha), (b, hb), "{mode}");
+    }
 }
 
 #[test]

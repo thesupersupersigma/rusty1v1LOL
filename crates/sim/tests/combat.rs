@@ -308,8 +308,8 @@ fn drop_from(w: &mut World, p: u32, y: f32) -> Vec<SimEvent> {
 #[test]
 fn fall_damage_follows_the_curve_and_pierces_armor() {
     // player.md §3.4: free to 12.6 m; damage = (int)(curve((drop - 12.6) / 9.9) * 100), pierces armor.
-    // `Arena` has fall damage on (65 modes do; Practice does not).
-    let (mut w, p) = world_with_player("Arena", 5);
+    // Fall damage on (65 modes have it; Practice not).
+    let (mut w, p) = fall_damage_world(5);
     assert!(w.cfg.mode.is_fall_damage_enabled);
     run(
         &mut w,
@@ -365,7 +365,7 @@ fn fall_damage_follows_the_curve_and_pierces_armor() {
 #[test]
 fn lethal_fall_respawn_after_2_s_with_immunity() {
     // player.md §6.2: respawn after max(RespawnDelay, 2 s); immunity `ImmunityTime` after (re)spawn
-    let (mut w, p) = world_with_player("Arena", 5);
+    let (mut w, p) = fall_damage_world(5);
     let idle = PlayerInput {
         player: p,
         ..Default::default()

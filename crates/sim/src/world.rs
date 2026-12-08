@@ -32,6 +32,8 @@ pub enum SimError {
     NoSpawn,
     /// A starting weapon id is not in `weapons.ron`.
     UnknownWeapon(String),
+    /// The mode's scene is not in the data pack (not ported yet).
+    NoMap(String),
 }
 
 impl std::fmt::Display for SimError {
@@ -40,6 +42,7 @@ impl std::fmt::Display for SimError {
             Self::UnknownMode(m) => write!(f, "mode {m:?} is not in modes.ron"),
             Self::NoSpawn => write!(f, "map has no single spawn points"),
             Self::UnknownWeapon(id) => write!(f, "weapon {id:?} is not in weapons.ron"),
+            Self::NoMap(s) => write!(f, "scene {s:?} is not in the data pack"),
         }
     }
 }
@@ -60,7 +63,8 @@ pub struct Config {
     pub game_start_delay: f32,
     pub result_transition_duration: f32,
     pub map: MapLayout,
-    /// Static solid map colliders: the ground box and every non-trigger map box.
+    /// Static solid map colliders: the ground box and every non-trigger map box or mesh on a layer
+    /// that collides with the player (`OurPlayer` in the layer matrix).
     pub static_solids: Vec<Solid>,
     /// The starting weapons, one per hotbar slot (slot 0 = pickaxe).
     pub kit: Vec<WeaponDef>,
@@ -138,7 +142,13 @@ impl World {
             .modes
             .mode(mode)
             .ok_or_else(|| SimError::UnknownMode(mode.to_owned()))?;
-        if data.practice_map.spawns.single.is_empty() {
+        // `ModesProperties.PickRandomSceneFromPool`: a weighted pick, drawn from its own generator
+        // so the world's stays as it was (one-scene pools draw nothing).
+        let scene = pick_scene(m, seed);
+        let map = data
+            .map(&scene)
+            .ok_or_else(|| SimError::NoMap(scene.clone()))?;
+        if map.spawns.single.is_empty() && map.spawns.ffa.is_empty() {
             return Err(SimError::NoSpawn);
         }
         // Starting weapons (`WeaponsController.GetStartingWeapons`): the classic kit with
@@ -160,14 +170,10 @@ impl World {
             player: data.player.clone(),
             mode: m.clone(),
             min_respawn_time: data.modes.min_respawn_time,
-            game_start_delay: data.modes.game_start_delay,
+            game_start_delay: map.game_start_delay.unwrap_or(data.modes.game_start_delay),
             result_transition_duration: data.modes.result_transition_duration,
-            map: data.practice_map.clone(),
-            static_solids: std::iter::once(&data.practice_map.ground.collider)
-                .chain(&data.practice_map.colliders)
-                .filter(|b| !b.is_trigger)
-                .map(|b| Solid::Box(Obb::new(b.center, b.half_extents, b.rotation)))
-                .collect(),
+            map: map.clone(),
+            static_solids: static_solids(map),
             kit,
             building: data.building.clone(),
         };
@@ -207,7 +213,8 @@ impl World {
             .iter()
             .filter(|a| a.kind == AvatarKind::Human)
             .count();
-        let sp = &self.cfg.map.spawns.single[humans % self.cfg.map.spawns.single.len()];
+        let points = self.spawn_list();
+        let sp = &points[humans % points.len()];
         let id = self.avatars.len() as EntityId;
         let (pos, yaw) = (sp.position, yaw_of(sp.rotation));
         self.avatars
@@ -224,15 +231,113 @@ impl World {
         id
     }
 
-    /// Players in the match who are alive (`IsInPlay`).
-    fn in_play(&self) -> Vec<EntityId> {
-        self.game.as_ref().map_or_else(Vec::new, |g| {
-            g.players
+    /// Players in the match who are in play (`IsInPlay`), and those alive (`PlayerControllers`).
+    fn in_play(&self) -> (Vec<EntityId>, Vec<EntityId>) {
+        let Some(g) = &self.game else {
+            return (Vec::new(), Vec::new());
+        };
+        let alive = |p: EntityId| self.avatars[p as usize].alive;
+        let in_play = g
+            .players
+            .iter()
+            .copied()
+            .filter(|&p| g.in_play(p, alive(p), &self.cfg.mode))
+            .collect();
+        (
+            in_play,
+            g.players.iter().copied().filter(|&p| alive(p)).collect(),
+        )
+    }
+
+    /// `Map.SpawnPoints`: the map's spawn group of the mode's `SpawnPointsType` (`Map.InitSpawnPoints`).
+    /// Teams: one point per team group (its first, inferred: the group's own transform is not
+    /// extracted); maps without groups fall back to the FFA points, and those without FFA points to the
+    /// single ones.
+    fn spawn_list(&self) -> Vec<rusty1v1_data::map::SpawnPoint> {
+        use rusty1v1_data::modes::SpawnPointsType;
+        let s = &self.cfg.map.spawns;
+        let list = match self.cfg.mode.spawn_points_type {
+            SpawnPointsType::Single => s.single.clone(),
+            SpawnPointsType::FFA => s.ffa.clone(),
+            SpawnPointsType::Teams => s
+                .teams
+                .iter()
+                .filter_map(|t| t.points.first().cloned())
+                .collect(),
+            SpawnPointsType::Unknown(_) => Vec::new(),
+        };
+        if !list.is_empty() {
+            list
+        } else if !s.ffa.is_empty() {
+            s.ffa.clone()
+        } else {
+            s.single.clone()
+        }
+    }
+
+    /// `PlayersManager.GetPlayerSpawnPoint(isRespawn)`: inside the zone for zone modes that respawn
+    /// during a match; the player's team group and its place in it (team modes of up to 4 teams with
+    /// `Teams` points); its place in the room (a first spawn, or a respawn in score modes while alive);
+    /// else a random point.
+    fn spawn_point(&mut self, id: EntityId, respawn: bool) -> (Vec3, f32) {
+        use rusty1v1_data::modes::{RespawnGameType, SpawnPointsType};
+        let m = self.cfg.mode.clone();
+        let in_progress = self
+            .game
+            .as_ref()
+            .is_some_and(|g| matches!(g.phase, Phase::InProgress { .. }));
+        if m.is_zone_mode
+            && m.respawn_on_death
+            && m.respawn_type != RespawnGameType::Custom
+            && in_progress
+        {
+            if let Some(p) = self.zone_spawn() {
+                return p;
+            }
+        }
+        let teams = &self.cfg.map.spawns.teams;
+        let team = self.game.as_ref().and_then(|g| g.team_of(id));
+        if let (true, true, Some(t), false) = (
+            m.is_teams && m.number_of_teams <= 4,
+            m.spawn_points_type == SpawnPointsType::Teams,
+            team,
+            teams.is_empty(),
+        ) {
+            let g = self.game.as_ref().expect("a team needs a match");
+            let group = &teams[t as usize % teams.len().min(m.number_of_teams.max(1) as usize)];
+            let mut mates: Vec<EntityId> = g
+                .players
                 .iter()
                 .copied()
-                .filter(|&p| self.avatars[p as usize].alive)
-                .collect()
-        })
+                .filter(|&p| g.team_of(p) == Some(t))
+                .collect();
+            mates.sort_unstable();
+            let i = mates.iter().position(|&p| p == id).unwrap_or(0);
+            let sp = &group.points[i % group.points.len()];
+            return (sp.position, yaw_of(sp.rotation));
+        }
+        let points = self.spawn_list();
+        let alive = self.avatars[id as usize].alive;
+        let waiting = self.game.as_ref().is_some_and(|g| {
+            g.phase == Phase::Waiting || matches!(g.phase, Phase::Starting { .. })
+        });
+        let sp = if (m.should_raise_score_on_death || !respawn) && (alive || waiting) {
+            let mut order: Vec<EntityId> = self
+                .game
+                .as_ref()
+                .map_or_else(Vec::new, |g| g.players.clone());
+            order.sort_unstable();
+            let i = order.iter().position(|&p| p == id).unwrap_or(0);
+            &points[i % points.len()]
+        } else {
+            &points[self.rng.index(points.len())]
+        };
+        (sp.position, yaw_of(sp.rotation))
+    }
+
+    /// `ZoneCircle.GetRandomSpawnPoint`: none until the zone exists (Part B, zone step).
+    fn zone_spawn(&mut self) -> Option<(Vec3, f32)> {
+        None
     }
 
     /// Carries out what the match flow decided ([`crate::game::Change`]).
@@ -243,12 +348,12 @@ impl World {
                 // A fresh arena: builds gone, every player at its spawn point in join order with
                 // the starting state (`modes.md` §3.4: a new match is a new scene in the original).
                 let players = g.players.clone();
+                g.assign_teams(&self.cfg.mode, &mut self.rng);
+                g.scores = players.iter().map(|&p| (p, 0)).collect();
                 self.pieces.clear();
                 self.shapes.clear();
-                let points = self.cfg.map.spawns.single.clone();
-                for (i, &p) in players.iter().enumerate() {
-                    let sp = &points[i % points.len()];
-                    let (pos, yaw) = (sp.position, yaw_of(sp.rotation));
+                for &p in &players {
+                    let (pos, yaw) = self.spawn_point(p, false);
                     self.reset_avatar(p, pos, yaw, false);
                     events.push(SimEvent::Respawned { player: p, pos });
                 }
@@ -326,10 +431,13 @@ impl World {
         if let Some(a) = self.avatars.get_mut(id as usize) {
             (a.alive, a.respawn_ticks, a.health) = (false, None, 0);
         }
-        let alive = self.in_play();
+        let (in_play, alive) = self.in_play();
+        let in_play: Vec<EntityId> = in_play.into_iter().filter(|&p| p != id).collect();
+        let alive: Vec<EntityId> = alive.into_iter().filter(|&p| p != id).collect();
         if let Some(g) = &mut self.game {
             let was = g.phase;
-            match g.leave(id, &alive) {
+            let roll = crate::game::Roll { alive: &alive };
+            match g.leave(id, &self.cfg.mode, &in_play, &roll) {
                 Some(change) => self.apply_match(change, events),
                 None if g.phase == Phase::Waiting && was != Phase::Waiting => {
                     events.push(SimEvent::WaitingForPlayers)
@@ -393,7 +501,11 @@ impl World {
             }
         }
         // `CanPlayersAct`: outside a running match only the look goes through.
-        if self.game.as_ref().is_some_and(|g| !g.can_act()) {
+        if self
+            .game
+            .as_ref()
+            .is_some_and(|g| !g.can_act(&self.cfg.mode))
+        {
             for i in cmd.iter_mut().flatten() {
                 *i = PlayerInput {
                     player: i.player,
@@ -431,14 +543,19 @@ impl World {
             self.boundaries(id, &mut events);
         }
         if self.game.is_some() {
+            // `PlayerDied` (and `PlayerScoreChanged`) → `CheckForGameOver`, then the timers.
             let died = events[first_event..]
                 .iter()
                 .any(|e| matches!(e, SimEvent::Killed { .. }));
-            let alive = self.in_play();
-            let g = self.game.as_mut().expect("checked above");
-            // `PlayerDied` → `CheckForGameOver`, then the timers.
-            let change = if died { g.check(&alive, false) } else { None };
-            let change = change.or_else(|| g.tick(&self.cfg.mode, self.cfg.dt, &alive));
+            let (in_play, alive) = self.in_play();
+            let roll = crate::game::Roll { alive: &alive };
+            let (g, m) = (self.game.as_mut().expect("checked above"), &self.cfg.mode);
+            let change = if died {
+                g.check(m, &in_play, &roll, false)
+            } else {
+                None
+            };
+            let change = change.or_else(|| g.tick(m, self.cfg.dt, &in_play, &roll));
             if let Some(change) = change {
                 self.apply_match(change, &mut events);
             }
@@ -453,20 +570,18 @@ impl World {
     /// in `player::move_avatar`; parkour checkpoints are not ported.
     fn boundaries(&mut self, id: EntityId, events: &mut Vec<SimEvent>) {
         let (b, m) = (self.cfg.map.bounds, &self.cfg.mode);
-        let a = &mut self.avatars[id as usize];
+        let a = &self.avatars[id as usize];
         if !a.alive || (b.min.y..=b.max.y).contains(&a.pos.y) {
             return;
         }
-        a.pos = if m.is_teams && !m.should_raise_score_on_death {
-            let points = &self.cfg.map.spawns.single;
+        let to = if m.is_teams && !m.should_raise_score_on_death {
+            let points = self.spawn_list();
             points[self.rng.index(points.len())].position
         } else {
             a.spawn
         };
-        events.push(SimEvent::LeftBoundaries {
-            player: id,
-            to: a.pos,
-        });
+        self.avatars[id as usize].pos = to;
+        events.push(SimEvent::LeftBoundaries { player: id, to });
     }
 
     fn act(&mut self, id: EntityId, input: &PlayerInput, events: &mut Vec<SimEvent>) {
@@ -1441,6 +1556,17 @@ impl World {
         let mult = combat::distance_multiplier(def, h.distance);
         match h.target {
             Target::Avatar(v) => {
+                // `CombatHelper.ShouldProcessHit`: a teammate only with `CanHitAllies`
+                // (`PlayerControllerExtensions.IsOnMyTeam`).
+                let team = |p| self.game.as_ref().and_then(|g| g.team_of(p));
+                if v != id
+                    && self.cfg.mode.is_teams
+                    && team(v).is_some()
+                    && team(v) == team(id)
+                    && !def.can_hit_allies
+                {
+                    return;
+                }
                 let a = &self.avatars[id as usize];
                 let base = combat::player_base_damage(def, a.max_health, a.max_armor);
                 let lv = combat::level(def);
@@ -1542,12 +1668,25 @@ impl World {
         a.alive = false;
         a.vel = Vec3::ZERO;
         let (m, dt) = (&self.cfg.mode, self.cfg.dt);
+        // `PlayersManager.PlayerDiedRemote`: no respawn of its own for `RespawnType` Custom (Clash's
+        // round manager respawns), none once the match is decided (`InstantiateNetworkedPlayer`).
+        let decided = self.game.as_ref().is_some_and(Match::decided);
         a.respawn_ticks = match a.kind {
-            AvatarKind::Human => m
-                .respawn_on_death
+            AvatarKind::Human => (m.respawn_on_death
+                && m.respawn_type != rusty1v1_data::modes::RespawnGameType::Custom
+                && !decided)
                 .then(|| ticks((m.respawn_delay as f32).max(self.cfg.min_respawn_time), dt)),
             AvatarKind::Dummy { respawn_delay, .. } => respawn_delay.map(|s| ticks(s, dt)),
         };
+        if let Some(g) = &mut self.game {
+            // `UpdatePlayerInfoOnDeath`: out of play without a respawn or when eliminated.
+            if !m.respawn_on_death
+                || m.respawn_type == rusty1v1_data::modes::RespawnGameType::Elimination
+            {
+                g.out_of_play.push(victim);
+            }
+            g.on_death(victim, attacker, m);
+        }
         events.push(SimEvent::Killed {
             victim,
             killer: attacker,
@@ -1574,9 +1713,11 @@ impl World {
         let (pos, yaw) = match a.kind {
             // Respawn point: random single spawn (`GetPlayerSpawnPoint` "random otherwise").
             AvatarKind::Human => {
-                let pts = &self.cfg.map.spawns.single;
-                let sp = &pts[self.rng.index(pts.len())];
-                (sp.position, yaw_of(sp.rotation))
+                if self.game.as_ref().is_some_and(Match::decided) {
+                    a.respawn_ticks = None;
+                    return;
+                }
+                self.spawn_point(id, true)
             }
             AvatarKind::Dummy { .. } => {
                 let d = self
@@ -1589,6 +1730,10 @@ impl World {
             }
         };
         self.reset_avatar(id, pos, yaw, true);
+        // `RegisterActivePlayer`: in play again.
+        if let Some(g) = &mut self.game {
+            g.out_of_play.retain(|&p| p != id);
+        }
         events.push(SimEvent::Respawned { player: id, pos });
     }
 
@@ -1634,6 +1779,51 @@ fn hit_event(shooter: EntityId, slot: u8, h: &ShotHit, damage: i32) -> SimEvent 
         headshots: h.headshots,
         damage,
     }
+}
+
+/// `ModesProperties.PickRandomSceneFromPool`: a weighted pick of the mode's scene pool, from a
+/// generator of its own seeded by the room's seed (every client of the room picks the same).
+pub fn pick_scene(m: &ModeInfo, seed: u64) -> String {
+    let pool = &m.scene_pool;
+    if pool.len() <= 1 {
+        return pool.first().map(|e| e.scene.clone()).unwrap_or_default();
+    }
+    let total: i64 = pool.iter().map(|e| i64::from(e.weight.max(0))).sum();
+    let mut roll = Rng::new(seed ^ 0x5CE7_E5EE_D000_0001).index(total.max(1) as usize) as i64;
+    for e in pool {
+        roll -= i64::from(e.weight.max(0));
+        if roll < 0 {
+            return e.scene.clone();
+        }
+    }
+    pool[0].scene.clone()
+}
+
+/// Map colliders a player collides with: not triggers, on a layer the `OurPlayer` layer collides
+/// with (the local player's layer, whose controller moves it in the original).
+fn static_solids(map: &MapLayout) -> Vec<Solid> {
+    let player = map.layers.iter().find(|l| l.name == "OurPlayer");
+    let solid = |layer: &str, trigger: bool| {
+        !trigger && player.is_none_or(|p| p.collides_with.iter().any(|l| l == layer))
+    };
+    let boxes = map
+        .ground
+        .iter()
+        .map(|g| &g.collider)
+        .chain(&map.colliders)
+        .filter(|b| solid(&b.layer, b.is_trigger))
+        .map(|b| Solid::Box(Obb::new(b.center, b.half_extents, b.rotation)));
+    let meshes = map
+        .meshes
+        .iter()
+        .filter(|m| solid(&m.layer, m.is_trigger))
+        .map(|m| {
+            let v = |i: u32| m.vertices[i as usize];
+            Solid::Mesh(collide::TriMesh::new(
+                m.triangles.iter().map(|t| t.map(v)).collect(),
+            ))
+        });
+    boxes.chain(meshes).collect()
 }
 
 /// Yaw (Bevy convention, see [`PlayerInput::yaw`]) of a rotation's forward (-Z).
