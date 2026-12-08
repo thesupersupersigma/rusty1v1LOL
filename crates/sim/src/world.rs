@@ -292,6 +292,20 @@ impl World {
             w.avatars.push(Avatar::new(id, kind, d.position, 0.0));
             w.reset_avatar(id, d.position, 0.0, false);
         }
+        // The BR bots' weapons in the kit, the same indices everywhere (`brbots.rs`).
+        crate::brbots::extend_kit(&mut w, data);
+        // The zombies' weapons (`BasicZombie` / `FastZombie` prefabs: `melee.zombiepickaxe`).
+        if w.cfg.mode.is_zombies_mode {
+            for z in &crate::zombies::table().zombie_types {
+                for id in &z.weapons {
+                    if !w.cfg.kit.iter().any(|d| &d.id == id) {
+                        if let Some(def) = data.weapons.by_id(id) {
+                            w.cfg.kit.push(def.clone());
+                        }
+                    }
+                }
+            }
+        }
         Ok(w)
     }
 
@@ -541,6 +555,27 @@ impl World {
                 })
                 .collect();
         }
+        // Bots get no spawn immunity (`PlayerHealth.cs:149`, `!IsBot`).
+        let zombie = self.bots.iter().find(|b| b.id == id).map(|b| match b.kind {
+            crate::bot::BotKind::Zombie { fast } => Some(fast),
+            _ => None,
+        });
+        if let Some(zombie) = zombie {
+            let a = &mut self.avatars[id as usize];
+            a.immune_ticks = 0;
+            // A zombie holds its prefab's weapons only.
+            if let Some(fast) = zombie {
+                let want = &crate::zombies::zombie_type(fast).weapons;
+                let cfg = &self.cfg;
+                a.weapons = (cfg.starting..cfg.kit.len())
+                    .filter(|&i| want.contains(&cfg.kit[i].id))
+                    .map(|i| WeaponState::new(i, &cfg.kit[i], true, 100.0))
+                    .collect();
+                a.slot = 0;
+            }
+        }
+        // A BR bot's place and weapons (`BotsManager.CreateBot`, `InitializeBot`).
+        crate::brbots::init_bot(self, id);
     }
 
     /// Adds a bot player of `kind` (`BotsManager.CreateBot`, a zombie of a wave...): a player like any other
@@ -762,6 +797,7 @@ impl World {
         crate::clash::after_step(self, &mut events);
         crate::zonewars::after_step(self, &mut events);
         crate::br::after_step(self, &mut events);
+        crate::brbots::after_step(self);
         crate::ball::after_step(self, &mut events);
         crate::zombies::after_step(self, &mut events);
         crate::training::after_step(self, &mut events);

@@ -217,7 +217,28 @@ impl Match {
             self.team_scores = vec![0; n];
             return;
         }
-        let per_team = (mode.max_players.max(1) as usize / n).max(1);
+        // `Teams.ResetTeamsRequirements` at the start: a room of at least `MinPlayers` that splits evenly
+        // (`PhotonUtils.ArePlayersDividableToTeams`) sizes the teams by its own players, and its number of teams
+        // by `ResetPlayersPerTeam` when that number is not constant. Task 12 (until v0.11.0 a room short of
+        // `MaxPlayers` filled the first team up).
+        let players = self.players.len();
+        let reset = mode.reset_players_per_team.max(1) as usize;
+        let dividable = if mode.is_number_of_teams_constant {
+            players.is_multiple_of(n)
+        } else {
+            players.is_multiple_of(reset)
+        };
+        let (n, max) = if players >= mode.min_players.max(1) as usize && dividable && players > 0 {
+            let n = if mode.is_number_of_teams_constant {
+                n
+            } else {
+                (players / reset).max(1)
+            };
+            (n, players)
+        } else {
+            (n, mode.max_players.max(1) as usize)
+        };
+        let per_team = (max / n).max(1);
         let mut counts = vec![0usize; n];
         let open = |counts: &mut Vec<usize>| -> Option<u8> {
             let t = counts.iter().position(|&c| c < per_team)?;
