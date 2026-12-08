@@ -104,10 +104,10 @@ Checked against the scene; the extraction is right:
   test (`World::on_ground`: any static solid within `sizeXY/2`) sees the cube itself instead of its `Ground` and
   `Walls` triggers: the same faces to within 4 % **(inferred equivalent)**. The 13 `big_slot_01` colliders are
   layer Ground, untagged, solid: support by touch in both.
-* **Render**: 70 active renderers; `props` has 61 = 58 cubes + `GroundFloor` + the 2 `big_slot_01` meshes; the zone
-  wall is drawn by `zone_view.rs`. Missing: 7 `NonBuildable` cubes with a renderer inside `Cube_1x1x2` props
-  (hidden in the cube either way) and `big_slot_lights_001` (the spawn structure's light strip, `slot_lights.mat`):
-  cosmetic, left to the map extraction (core).
+* **Render**: 70 active renderers; `props` has all 69 that are not the zone wall (58 cubes, `GroundFloor`, the
+  3 `big_slot_01` meshes with the light strip `big_slot_lights_001`, 7 `NonBuildable` cubes inside `Cube_1x1x2`
+  props); the zone wall is drawn by `zone_view.rs`. Each draws with its own material (Task 12: the light strip
+  is unlit, `Universal Render Pipeline_Particles_Unlit`).
 * No Zone-Wars rule beyond the core exists: `ZoneWars` is an empty `GameModeConnector` (`DEC/ZoneWars.cs`), and no
   other code tests for these modes. `crates/sim/src/zonewars.rs` stays an empty hook.
 

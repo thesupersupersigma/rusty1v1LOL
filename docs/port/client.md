@@ -286,8 +286,13 @@ with the cache bypassed (Ctrl+Shift+R) after a rebuild.
 ### Map art (Task 11)
 
 The maps other than NormalMap draw their `props` (`scene.rs`): Unity's cube and plane built in code, other
-meshes from `maps/meshes/<name>.glb`, textures from `maps/textures/<name>.png`, on the ground's toon material
-(inferred for other materials). `python -I tools/scripts/map_assets.py` copies them from the rip into
+meshes from `maps/meshes/<name>.glb`, textures from `maps/textures/<name>.png` (repeating: materials tile them).
+Since Task 12 each prop has its own material (`MapLayout::materials`: the shader's name, colour, texture and
+tiling, emission texture and the numbers below): Toony Colors Pro 2 shaders (`BasicToonShader`, `FadeToonShader`,
+`PlayerToonShader`...) draw with the toon material and the material's own ramp, highlight, shadow, specular and
+rim numbers; URP Unlit and particle shaders unlit; URP Lit and anything else (shader graphs: inferred) as a lit
+standard material with its colour, texture, `_Metallic`, `_Smoothness`, emission and `_Surface` (1 = blended).
+Until v0.11.0 every prop used the ground's toon numbers. `python -I tools/scripts/map_assets.py` copies them from the rip into
 `ignored/assets/maps/` (never committed). GLBs load as `Gltf` (the client's `GlbBytesLoader` also claims
 `.glb`, so an untyped labelled load would go to it). Maps without props draw their solid boxes grey.
 

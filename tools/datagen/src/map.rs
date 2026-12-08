@@ -105,7 +105,7 @@ struct Guids(HashMap<String, PathBuf>);
 impl Guids {
     fn index(assets: &Path) -> Res<Self> {
         let mut map = HashMap::new();
-        for dir in ["Mesh", "Material", "Texture2D"] {
+        for dir in ["Mesh", "Material", "Texture2D", "Shader"] {
             let d = assets.join(dir);
             for e in std::fs::read_dir(&d).map_err(|e| format!("{}: {e}", d.display()))? {
                 let path = e?.path();
@@ -136,47 +136,95 @@ fn stem(p: &Path) -> Res<String> {
         .to_owned())
 }
 
-/// A material's first `_BaseColor` (else `_Color`) and its `_BaseMap` (else `_MainTex`) texture
-/// with `m_Scale`/`m_Offset`.
-fn material(path: &Path, guids: &Guids) -> Res<([f32; 4], Option<String>, [f32; 4])> {
+/// A material: its shader's name, `_BaseColor` (else `_Color`), `_BaseMap` (else `_MainTex`) texture with
+/// `m_Scale`/`m_Offset`, its emission texture, and the floats and colours of [`MATERIAL_FLOATS`] /
+/// [`MATERIAL_COLORS`].
+fn material(path: &Path, guids: &Guids) -> Res<MapMaterial> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     // Saved properties are a list (`- _BaseMap:`, serializedVersion 2) or a map (version 3).
     let lines: Vec<&str> = text
         .lines()
         .map(|l| l.trim().trim_start_matches("- "))
         .collect();
+    let rgba = |v: &str| -> Res<[f32; 4]> {
+        let c = crate::scene::flow(v)?;
+        Ok(["r", "g", "b", "a"].map(|k| c.get(k).copied().unwrap_or(1.0) as f32))
+    };
     let color = ["_BaseColor:", "_Color:"]
         .iter()
         .find_map(|k| lines.iter().find_map(|l| l.strip_prefix(k)))
-        .map(|v| -> Res<[f32; 4]> {
-            let c = crate::scene::flow(v)?;
-            Ok(["r", "g", "b", "a"].map(|k| c.get(k).copied().unwrap_or(1.0) as f32))
-        })
+        .map(rgba)
         .transpose()?
         .unwrap_or([1.0; 4]);
-    let mut texture = None;
-    let mut st = [1.0, 1.0, 0.0, 0.0];
-    for key in ["_BaseMap:", "_MainTex:"] {
+    let texture_of = |key: &str| -> Res<Option<(String, [f32; 4])>> {
         let Some(i) = lines.iter().position(|l| *l == key) else {
-            continue;
+            return Ok(None);
         };
         let tex = lines.get(i + 1).and_then(|l| l.strip_prefix("m_Texture:"));
-        if let Some(g) = tex.and_then(crate::scene::guid) {
-            texture = Some(stem(guids.get(&g)?)?);
-            let xy = |l: Option<&&str>, k: &str| -> Res<[f32; 2]> {
-                let v = l
-                    .and_then(|l| l.strip_prefix(k))
-                    .ok_or_else(|| format!("{}: no {k} after {key}", path.display()))?;
-                let f = crate::scene::flow(v)?;
-                Ok([f["x"] as f32, f["y"] as f32])
-            };
-            let [sx, sy] = xy(lines.get(i + 2), "m_Scale:")?;
-            let [ox, oy] = xy(lines.get(i + 3), "m_Offset:")?;
-            st = [sx, sy, ox, oy];
-            break;
+        let Some(g) = tex.and_then(crate::scene::guid) else {
+            return Ok(None);
+        };
+        let xy = |l: Option<&&str>, k: &str| -> Res<[f32; 2]> {
+            let v = l
+                .and_then(|l| l.strip_prefix(k))
+                .ok_or_else(|| format!("{}: no {k} after {key}", path.display()))?;
+            let f = crate::scene::flow(v)?;
+            Ok([f["x"] as f32, f["y"] as f32])
+        };
+        let [sx, sy] = xy(lines.get(i + 2), "m_Scale:")?;
+        let [ox, oy] = xy(lines.get(i + 3), "m_Offset:")?;
+        Ok(Some((stem(guids.get(&g)?)?, [sx, sy, ox, oy])))
+    };
+    let base = match texture_of("_BaseMap:")? {
+        Some(t) => Some(t),
+        None => texture_of("_MainTex:")?,
+    };
+    let emission = match texture_of("_Emission:")? {
+        Some(t) => Some(t),
+        None => texture_of("_EmissionMap:")?,
+    };
+    let shader = lines
+        .iter()
+        .find_map(|l| l.strip_prefix("m_Shader:"))
+        .and_then(crate::scene::guid)
+        .and_then(|g| guids.get(&g).ok())
+        .map(stem)
+        .transpose()?
+        .map(|s| {
+            // AssetRipper numbers the copies of a shader (`BasicToonShader_0`).
+            let base = s.trim_end_matches(|c: char| c.is_ascii_digit());
+            match base.strip_suffix('_') {
+                Some(b) if base.len() < s.len() => b.to_owned(),
+                _ => s,
+            }
+        })
+        .unwrap_or_else(|| "builtin".to_owned());
+    let value = |k: &str| {
+        let key = format!("{k}:");
+        lines.iter().find_map(|l| l.strip_prefix(key.as_str()))
+    };
+    let mut floats = std::collections::BTreeMap::new();
+    for &k in MATERIAL_FLOATS {
+        if let Some(v) = value(k).and_then(|v| v.trim().parse::<f32>().ok()) {
+            floats.insert(k.to_owned(), v);
         }
     }
-    Ok((color, texture, st))
+    let mut colors = std::collections::BTreeMap::new();
+    for &k in MATERIAL_COLORS {
+        if let Some(v) = value(k) {
+            colors.insert(k.to_owned(), rgba(v)?);
+        }
+    }
+    Ok(MapMaterial {
+        name: stem(path)?,
+        shader,
+        color,
+        texture_st: base.as_ref().map_or([1.0, 1.0, 0.0, 0.0], |b| b.1),
+        texture: base.map(|b| b.0),
+        emission_texture: emission.map(|e| e.0),
+        floats,
+        colors,
+    })
 }
 
 /// What every scene gives: the layout (no dummies, ground only where asked) and its ground's
@@ -318,6 +366,8 @@ fn extract(re: &Path, dump: &str, scene: &str, modes: &Table, guids: &Guids) -> 
     }
     meshes.sort_by(|a, b| a.path.cmp(&b.path));
     let mut props = Vec::new();
+    let mut materials: Vec<MapMaterial> = Vec::new();
+    let mut material_index: HashMap<String, u32> = HashMap::new();
     for r in &s.renderers {
         let Some(mesh) = s.filters.get(&r.go) else {
             continue;
@@ -327,9 +377,17 @@ fn extract(re: &Path, dump: &str, scene: &str, modes: &Table, guids: &Guids) -> 
             continue;
         }
         let (p, q, scl) = s.world(t)?;
-        let (color, texture, texture_st) = match r.materials.first() {
-            Some(g) => material(guids.get(g)?, guids)?,
-            None => ([1.0; 4], None, [1.0, 1.0, 0.0, 0.0]),
+        let material = match r.materials.first() {
+            Some(g) => Some(match material_index.get(g) {
+                Some(&i) => i,
+                None => {
+                    materials.push(material(guids.get(g)?, guids)?);
+                    let i = materials.len() as u32 - 1;
+                    material_index.insert(g.clone(), i);
+                    i
+                }
+            }),
+            None => None,
         };
         props.push(Prop {
             path: s.path(r.go)?,
@@ -340,9 +398,7 @@ fn extract(re: &Path, dump: &str, scene: &str, modes: &Table, guids: &Guids) -> 
             position: bevy_pos(p),
             rotation: bevy_rot(q),
             scale: round_v(scl).as_vec3(),
-            color,
-            texture,
-            texture_st,
+            material,
         });
     }
     props.sort_by(|a, b| a.path.cmp(&b.path));
@@ -369,6 +425,19 @@ fn extract(re: &Path, dump: &str, scene: &str, modes: &Table, guids: &Guids) -> 
     number(&mut meshes, |m| &mut m.path);
     number(&mut props, |p| &mut p.path);
     layout.meshes = meshes;
+    // Materials in order of first use by the sorted props.
+    let mut order: Vec<Option<u32>> = vec![None; materials.len()];
+    let mut sorted = Vec::new();
+    for p in &mut props {
+        if let Some(m) = p.material {
+            let i = *order[m as usize].get_or_insert_with(|| {
+                sorted.push(materials[m as usize].clone());
+                sorted.len() as u32 - 1
+            });
+            p.material = Some(i);
+        }
+    }
+    layout.materials = sorted;
     layout.props = props;
     layout.zone = zone.as_ref().map(zone_def).transpose()?;
     layout.game_start_delay = Some(num_field(&gm, "_gameStartDelay")?);
@@ -595,6 +664,7 @@ fn common(re: &Path, map: &serde_json::Value, scene_label: &str) -> Res<Common> 
         game_start_delay: None,
         zone: None,
         props: Vec::new(),
+        materials: Vec::new(),
     };
     Ok(Common {
         scene: s,

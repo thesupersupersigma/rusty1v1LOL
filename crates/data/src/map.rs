@@ -12,7 +12,7 @@ use crate::error::{ensure, ensure_finite};
 use crate::DataError;
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct MapLayout {
@@ -66,7 +66,61 @@ pub struct MapLayout {
     /// What to draw (active `MeshRenderer`s, ordered by path); the art itself is not in git.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub props: Vec<Prop>,
+    /// The props' materials, each once, in order of first use.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub materials: Vec<MapMaterial>,
 }
+
+/// A material of the scene's renderers (`Assets/Material/<name>.mat`): its shader and the numbers the
+/// client's drawing reads.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct MapMaterial {
+    pub name: String,
+    /// The shader asset's name (`BasicToonShader`, `FadeToonShader`, `Universal Render Pipeline_Lit`...;
+    /// AssetRipper's numbered copies `_0`, `_1` are the same shader).
+    pub shader: String,
+    /// `_BaseColor` (else `_Color`), sRGB, and the `_BaseMap` (else `_MainTex`) texture's file stem with its
+    /// tiling and offset (`_BaseMap_ST`).
+    pub color: [f32; 4],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub texture: Option<String>,
+    #[serde(default = "unit_st")]
+    pub texture_st: [f32; 4],
+    /// `_Emission` (toon) or `_EmissionMap` (URP) texture.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub emission_texture: Option<String>,
+    /// The `m_Floats` and `m_Colors` (sRGB) the drawing reads, by property name ([`MATERIAL_FLOATS`],
+    /// [`MATERIAL_COLORS`]).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub floats: BTreeMap<String, f32>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub colors: BTreeMap<String, [f32; 4]>,
+}
+
+/// Material floats kept in [`MapMaterial::floats`]: the toon ramp, specular and rim (Toony Colors Pro 2),
+/// URP's surface (`_Surface` 1 = transparent), metal and smoothness.
+pub const MATERIAL_FLOATS: &[&str] = &[
+    "_RampThreshold",
+    "_RampSmoothing",
+    "_LightWrapFactor",
+    "_SpecularRoughnessPBR",
+    "_SpecularShadowAttenuation",
+    "_UseRim",
+    "_RimMin",
+    "_RimMax",
+    "_Surface",
+    "_Metallic",
+    "_Smoothness",
+];
+/// Material colours kept in [`MapMaterial::colors`].
+pub const MATERIAL_COLORS: &[&str] = &[
+    "_HColor",
+    "_SColor",
+    "_SpecularColor",
+    "_RimColor",
+    "_Emission1",
+    "_EmissionColor",
+];
 
 /// A `MeshCollider` in world space.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -117,13 +171,10 @@ pub struct Prop {
     pub position: Vec3,
     pub rotation: Quat,
     pub scale: Vec3,
-    /// The first material's `_BaseColor` (sRGB) and `_BaseMap` texture (file stem) with its
-    /// tiling and offset (`_BaseMap_ST`).
-    pub color: [f32; 4],
+    /// The renderer's first material (index into `MapLayout::materials`); `None` without one.
+    /// shortcut: other sub-mesh materials are not kept; keep them when a map shows the difference.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub texture: Option<String>,
-    #[serde(default = "unit_st")]
-    pub texture_st: [f32; 4],
+    pub material: Option<u32>,
 }
 
 fn unit_st() -> [f32; 4] {
@@ -354,6 +405,11 @@ impl MapLayout {
             vec_ok(p.scale, w)?;
             quat_ok(p.rotation, w)?;
             ensure(!p.mesh.is_empty(), || format!("{}: no mesh", w()))?;
+            ensure(
+                p.material
+                    .is_none_or(|m| (m as usize) < self.materials.len()),
+                || format!("{}: material index out of range", w()),
+            )?;
         }
 
         let Bounds { min, max } = self.bounds;
