@@ -6,6 +6,8 @@
 compile_error!("the `dev` feature (Bevy dynamic linking) is for native Linux only");
 
 mod animator;
+mod arena_board;
+mod arena_hud;
 mod autopilot;
 mod boot;
 mod capture;
@@ -178,6 +180,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             ui::UiPlugin,
             menu::MenuPlugin,
             matchui::MatchUiPlugin,
+            arena_hud::ArenaHudPlugin,
             choose_mode::ChooseModePlugin,
             profile::ProfilePlugin,
             autopilot::AutopilotPlugin,
