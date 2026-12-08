@@ -118,8 +118,10 @@ scoreboard (`ClashModeScoreboard`: "Round n", "Final Round" when `round > ScoreT
 win/lose dot per round from `results`) shown during the first countdown from 1 + 2.5 s in
 (`CloseIntroScreen`, `_delayBeforeShowingScoreboardAtStart`), during each reset's wait, and for 3.5 s after
 the match ends; the countdown 3, 2, 1 then "GO!" for 1 s **(inferred**: animator clips not converted).
-Known issue (Xvfb shots in `ignored/screenshots/task11/box/`): the countdown digit (250 px, anchored at the
-top) is drawn behind the scoreboard's title, so it shows only partly. The new sprites (`score-panel`,
+The board shows for 1.84 s after each trigger, the length of its animator (`1v1ClashScoreboard.controller`:
+`ScoreboardEnter2` 0.483 s, `ScoreboardIdle` 0.333 s at speed 0.3, `ScoreboardExit2` 0.25 s fading out), so the
+countdown digit (white, over the title's place) shows alone, as in the original (Task 12; until v0.11.0 the
+board stayed for the whole wait and the white digit was lost on the white title). The new sprites (`score-panel`,
 `score-elipse`, `title-shape_0`) need `tools/scripts/ui_assets.py` re-run to land in `ignored/assets/ui/`.
 Not drawn: the VS intro/outro with the players' 3D models and names, animations, sounds, the slow motion, the
 HUD timer's hide/show between rounds (`hud.rs`, not this family's). The result screen is `matchui.rs`'s (the
