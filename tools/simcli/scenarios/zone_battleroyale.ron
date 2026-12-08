@@ -1,0 +1,15 @@
+// `BattleRoyale` alone (MinPlayers = MaxPlayers = 1) on NormalMapZone: nobody to beat, so the match
+// lasts until the storm kills the player, a tie (docs/port/modes-zone.md). The wall (R 75 at
+// (50, -50)) closes to nothing over 120 s from `GameStarted` (1 s start delay); 10 storm ticks of
+// 10 HP through the armor once it has passed.
+(
+  name: "battle royale alone in the storm",
+  mode: "BattleRoyale",
+  seed: 1,
+  steps: [
+    (ticks: 60, note: Some("start delay 1 s, spawn immunity 2 s")),
+    (ticks: 40, note: Some("walk 15 m towards the centre"), yaw: Some(180.0), pitch: Some(0.0), input: (move_y: 1.0)),
+    (ticks: 1900, note: Some("wait for the wall: 10 hits from ~93 s, dead at ~103 s")),
+    (ticks: 60, note: Some("result screen")),
+  ],
+)
