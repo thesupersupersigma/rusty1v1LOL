@@ -11,7 +11,7 @@ use bevy::input::ButtonState;
 use bevy::prelude::*;
 use bevy::sprite::{BorderRect, SliceScaleMode, TextureSlicer};
 use bevy::text::{LineBreak, TextLayout};
-use bevy::ui::{RelativeCursorPosition, UiScale};
+use bevy::ui::{RelativeCursorPosition, UiScale, UiTransform, Val2};
 use rusty1v1_data::ui::{ImageKind, UiFile, UiLayout, UiNode, UiText};
 use std::collections::HashMap;
 
@@ -346,6 +346,16 @@ impl Ui {
                         _ => NodeImageMode::Stretch,
                     };
                     e.insert(image);
+                    // `Image.preserveAspect` fits the sprite inside the rect without touching the
+                    // RectTransform; done with a scale, so only where no children would be scaled too.
+                    // shortcut: preserve-aspect images with children (159 of 1131) stay stretched.
+                    if img.preserve_aspect && img.kind == ImageKind::Simple && n.children.is_empty()
+                    {
+                        e.insert(Contain {
+                            base: transform,
+                            pivot: Vec2::from(n.rect.pivot),
+                        });
+                    }
                 }
                 // A render texture (the locker's preview) is set by the screen's code.
                 (None, true) => {
@@ -791,6 +801,57 @@ fn scroll(
     }
 }
 
+/// A `preserveAspect` image: drawn at the largest size of the sprite's aspect inside its rect, placed by
+/// the pivot (`Image.PreserveSpriteAspectRatio`, UnityEngine.UI).
+#[derive(Component)]
+pub struct Contain {
+    base: UiTransform,
+    pivot: Vec2,
+}
+
+/// The scale and shift that fit an image of aspect `ratio` (w/h) into a `size` rect, as Unity does.
+fn contain(size: Vec2, ratio: f32, pivot: Vec2) -> (Vec2, Vec2) {
+    let fitted = if size.x / size.y > ratio {
+        Vec2::new(size.y * ratio, size.y)
+    } else {
+        Vec2::new(size.x, size.x / ratio)
+    };
+    // Unity moves the rect's corner by `(size - fitted) * pivot` (y up); the scale is about the centre.
+    let d = (size - fitted) * (pivot - 0.5);
+    (fitted / size, Vec2::new(d.x, -d.y))
+}
+
+fn fit_contained(
+    mut q: Query<(&Contain, &ComputedNode, &ImageNode, &mut UiTransform)>,
+    images: Res<Assets<Image>>,
+) {
+    for (c, node, img, mut t) in &mut q {
+        let size = node.size() * node.inverse_scale_factor();
+        let Some(tex) = images.get(&img.image) else {
+            continue;
+        };
+        let tex = tex.size_f32();
+        if size.x <= 0.0 || size.y <= 0.0 || tex.y <= 0.0 {
+            continue;
+        }
+        let (scale, shift) = contain(size, tex.x / tex.y, c.pivot);
+        let scale = c.base.scale * scale;
+        let px = |v: Val, d: f32| match v {
+            Val::Px(p) => Val::Px(p + d),
+            v if d == 0.0 => v,
+            _ => Val::Px(d), // shortcut: a percent offset with an off-centre pivot, none seen
+        };
+        let translation = Val2::new(
+            px(c.base.translation.x, shift.x),
+            px(c.base.translation.y, shift.y),
+        );
+        if t.scale != scale || t.translation != translation {
+            t.scale = scale;
+            t.translation = translation;
+        }
+    }
+}
+
 pub struct UiPlugin;
 
 impl Plugin for UiPlugin {
@@ -805,7 +866,8 @@ impl Plugin for UiPlugin {
                     .after(bevy::ui::UiSystems::Focus)
                     .run_if(resource_exists::<Ui>),
             )
-            .add_systems(Update, scale.run_if(resource_exists::<Ui>));
+            .add_systems(Update, scale.run_if(resource_exists::<Ui>))
+            .add_systems(PostUpdate, fit_contained.after(bevy::ui::UiSystems::Layout));
     }
 }
 
@@ -842,6 +904,17 @@ mod tests {
             scripts: Vec::new(),
             children,
         }
+    }
+
+    #[test]
+    fn contain_fits_like_unity() {
+        // The lobby's mode art: a 2:1 sprite in a 216.7 x 254.1 rect, centred.
+        let (s, d) = contain(Vec2::new(216.66, 254.14), 2.0, Vec2::splat(0.5));
+        assert!((s.x - 1.0).abs() < 1e-6 && (s.y - 108.33 / 254.14).abs() < 1e-4);
+        assert_eq!(d, Vec2::ZERO);
+        // A wide rect, pivot on the left: the image keeps to the left edge.
+        let (s, d) = contain(Vec2::new(400.0, 100.0), 1.0, Vec2::new(0.0, 0.5));
+        assert_eq!((s, d), (Vec2::new(0.25, 1.0), Vec2::new(-150.0, 0.0)));
     }
 
     #[test]
