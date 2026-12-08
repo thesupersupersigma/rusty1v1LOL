@@ -44,22 +44,33 @@ pub mod files {
     /// [`DataPack`](crate::DataPack) (the server never draws).
     pub const UI: &str = "ui.ron";
     /// The other playable map scenes (`docs/port/modes-plan.md` §3), `maps/<Scene>.ron`.
-    pub const MAPS: [&str; 6] = [
+    pub const MAPS: [&str; 23] = [
         "maps/NormalMapZone.ron",
         "maps/Custom1v1Map.ron",
         "maps/BoxFight.ron",
         "maps/BoxFight_Teams.ron",
         "maps/BoxFight_Big.ron",
         "maps/Cubes.ron",
+        "maps/BR_City.ron",
+        "maps/BR_Western.ron",
+        "maps/BR_Dragons_Island.ron",
+        "maps/Mini_BR_City.ron",
+        "maps/BR_Practice_City.ron",
+        "maps/Clash_City.ron",
+        "maps/Clash_Western.ron",
+        "maps/Zombies.ron",
+        "maps/LOLBall_Arena.ron",
+        "maps/LOLBall_City.ron",
+        "maps/LOLBall_Western.ron",
+        "maps/Farm.ron",
+        "maps/CityMap.ron",
+        "maps/AimTrainer.ron",
+        "maps/WeaponTestOffline.ron",
+        "maps/ShortTutorial.ron",
+        "maps/LongTutorial.ron",
     ];
-    /// Every file [`DataPack`](crate::DataPack) loads.
-    pub const ALL: [&str; 16] = [
-        MAPS[0],
-        MAPS[1],
-        MAPS[2],
-        MAPS[3],
-        MAPS[4],
-        MAPS[5],
+    /// Every file [`DataPack`](crate::DataPack) loads but the maps.
+    pub const TABLES: [&str; 10] = [
         MODES,
         WEAPONS,
         ARMOR,
@@ -71,6 +82,10 @@ pub mod files {
         ANIMATOR,
         SKINS,
     ];
+    /// Every file [`DataPack`](crate::DataPack) loads.
+    pub fn all() -> impl Iterator<Item = &'static str> {
+        MAPS.into_iter().chain(TABLES)
+    }
 }
 
 /// Every table of a data directory, loaded and typed.

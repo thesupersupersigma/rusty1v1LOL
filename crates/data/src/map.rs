@@ -69,6 +69,111 @@ pub struct MapLayout {
     /// The props' materials, each once, in order of first use.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub materials: Vec<MapMaterial>,
+    /// Active `SphereCollider`s and `CapsuleCollider`s (a sphere is a capsule of height `2 * radius`),
+    /// ordered by path; those of moving things (players and bots, crates, pickups, balls) are left out:
+    /// their own code places them. Task 12.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub capsules: Vec<CapsuleCollider>,
+    /// `Map._glideStartingHeight`: a diving player glides below it (BR maps, `docs/map/modes.md` §3.3).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub glide_height: Option<f32>,
+    /// Weapon pickups, supply crates and their loot tables (`WeaponPickupRandomizer`, `WeaponPickup`,
+    /// `SupplyCrate`, `docs/map/modes.md` §6). `None` without any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loot: Option<Loot>,
+    /// The bots' waypoint graph (`JustPlay.Bots.Graph` and its `Node`s, `RE/modes/bots.md`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bot_graph: Option<BotGraph>,
+}
+
+/// A `CapsuleCollider` (or `SphereCollider`) in world space: a segment from `a` to `b` swept by `radius`.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct CapsuleCollider {
+    pub path: String,
+    pub layer: String,
+    pub tag: String,
+    pub is_trigger: bool,
+    pub a: Vec3,
+    pub b: Vec3,
+    pub radius: f32,
+}
+
+/// The scene's loot.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Loot {
+    /// `WeaponPickupRandomizer._possibleWeapons`: a pool by `DropRate` (cumulative over a 0-100 roll), then a
+    /// weapon of it uniformly (`GenerateRandomWeaponPickups`). Empty without a randomizer.
+    pub weapon_pools: Vec<WeaponPool>,
+    /// The `WeaponPickup`s placed in the scene, ordered by path.
+    pub weapon_pickups: Vec<WeaponPickupDef>,
+    /// The `SupplyCrate`s, ordered by path.
+    pub crates: Vec<CrateDef>,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct WeaponPool {
+    pub drop_rate: f32,
+    /// Weapon ids (`lol.1v1.weapons.<id>`).
+    pub weapons: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct WeaponPickupDef {
+    pub path: String,
+    pub position: Vec3,
+    pub rotation: Quat,
+    /// `_defaultWeapon` (hand-placed weapons, WeaponTest): its id; `None` = rolled from `weapon_pools`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weapon: Option<String>,
+    pub level: i32,
+    /// `_pickUpOnTouch` (0: the interact key), `_pickupDelay`, the detection sphere's world radius.
+    pub pick_up_on_touch: bool,
+    pub pickup_delay: f32,
+    pub radius: f32,
+}
+
+/// A `SupplyCrate` and its drop settings (`SupplyCrate.GenerateCrateDrops` / `CreateItemDrops`).
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct CrateDef {
+    pub path: String,
+    pub position: Vec3,
+    pub rotation: Quat,
+    /// The open range: the crate's smaller child sphere (its larger one, `_proximityDetectionCollider`, only
+    /// drives the HUD's direction indicator), world radius **(inferred: which trigger calls
+    /// `OnEnteredOpenCrateRange` is set in the prefab's detector scripts)**.
+    pub open_radius: f32,
+    pub proximity_radius: f32,
+    pub time_to_open: f32,
+    pub time_until_drops: f32,
+    pub delay_despawn: f32,
+    /// `_dropForce`: (0, up, out) of each drop's impulse on a ring.
+    pub drop_force: Vec3,
+    pub weapon_pool: Vec<WeaponPool>,
+    pub restoratives: Vec<String>,
+    /// (min, max) inclusive counts, and the drop chances in percent.
+    pub weapons: [i32; 2],
+    pub restorative_count: [i32; 2],
+    pub ammo_chance: f32,
+    pub ammo_count: [i32; 2],
+    pub materials_chance: f32,
+    pub materials_count: [i32; 2],
+    pub materials_amount: i32,
+    pub power_cube_chance: f32,
+    pub power_cube_count: [i32; 2],
+}
+
+/// The bots' waypoint graph: nodes at world positions, each with the nodes it connects to.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct BotGraph {
+    pub nodes: Vec<BotNode>,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct BotNode {
+    pub name: String,
+    pub position: Vec3,
+    /// Indices into `BotGraph::nodes` (`Node._connections`).
+    pub links: Vec<u32>,
 }
 
 /// A material of the scene's renderers (`Assets/Material/<name>.mat`): its shader and the numbers the
@@ -398,6 +503,19 @@ impl MapLayout {
             ensure(z.radius > 0.0 && z.tick_rate > 0.0, || {
                 format!("{t}: zone radius/tick rate must be > 0")
             })?;
+        }
+        for c in &self.capsules {
+            let w = || format!("{t}: capsule {}", c.path);
+            vec_ok(c.a, w)?;
+            vec_ok(c.b, w)?;
+            ensure(c.radius >= 0.0, || format!("{}: negative radius", w()))?;
+        }
+        if let Some(g) = &self.bot_graph {
+            let n = g.nodes.len() as u32;
+            ensure(
+                g.nodes.iter().flat_map(|x| &x.links).all(|&l| l < n),
+                || format!("{t}: bot graph link out of range"),
+            )?;
         }
         for p in &self.props {
             let w = || format!("{t}: prop {}", p.path);

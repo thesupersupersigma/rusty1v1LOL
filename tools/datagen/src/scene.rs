@@ -30,6 +30,9 @@ pub(crate) struct Col {
     pub(crate) trigger: bool,
     /// BoxCollider (m_Center, m_Size); None for mesh/sphere/capsule.
     pub(crate) box_shape: Option<(DVec3, DVec3)>,
+    /// SphereCollider / CapsuleCollider: (m_Center, m_Radius, m_Height, m_Direction); a sphere has
+    /// height `2 * radius` and direction 1.
+    pub(crate) round_shape: Option<(DVec3, f64, f64, i32)>,
     /// MeshCollider: its `m_Mesh`.
     pub(crate) mesh: Option<MeshRef>,
 }
@@ -67,6 +70,8 @@ pub(crate) struct Scene {
     pub(crate) renderers: Vec<Rend>,
     /// `MeshFilter.m_Mesh` by GameObject.
     pub(crate) filters: HashMap<i64, MeshRef>,
+    /// The GameObject of each MonoBehaviour (by its fileID), for references between scripts.
+    pub(crate) behaviours: HashMap<i64, i64>,
 }
 
 /// `{fileID: 4300000, guid: abc, type: 2}` -> the mesh it names.
@@ -96,6 +101,7 @@ impl Scene {
             colliders: Vec::new(),
             renderers: Vec::new(),
             filters: HashMap::new(),
+            behaviours: HashMap::new(),
         };
         let mut docs: Vec<Doc> = Vec::new();
         let mut in_list: Option<&str> = None;
@@ -180,18 +186,41 @@ impl Scene {
                     } else {
                         None
                     };
+                    let round_shape = match class {
+                        135 => {
+                            let c = flow(get("m_Center")?)?;
+                            let r: f64 = get("m_Radius")?.parse()?;
+                            Some((DVec3::new(c["x"], c["y"], c["z"]), r, 2.0 * r, 1))
+                        }
+                        136 => {
+                            let c = flow(get("m_Center")?)?;
+                            Some((
+                                DVec3::new(c["x"], c["y"], c["z"]),
+                                get("m_Radius")?.parse()?,
+                                get("m_Height")?.parse()?,
+                                get("m_Direction")?.parse()?,
+                            ))
+                        }
+                        _ => None,
+                    };
                     s.colliders.push(Col {
                         class,
                         go: file_id(get("m_GameObject")?)?,
                         enabled: get("m_Enabled")? == "1",
                         trigger: get("m_IsTrigger")? == "1",
                         box_shape,
+                        round_shape,
                         mesh: if class == 64 {
                             Some(mesh_ref(get("m_Mesh")?)?)
                         } else {
                             None
                         },
                     });
+                }
+                114 => {
+                    if let Some(go) = get("m_GameObject").ok().and_then(|v| file_id(v).ok()) {
+                        s.behaviours.insert(id, go);
+                    }
                 }
                 // MeshFilter, MeshRenderer.
                 33 => {

@@ -336,9 +336,8 @@ pub struct LoadingText;
 fn start(mut commands: Commands, server: Res<AssetServer>) {
     commands.insert_resource(Loading {
         manifest: server.load("manifest.ron"),
-        data: files::ALL
-            .iter()
-            .map(|&f| (f, server.load(format!("data://{f}"))))
+        data: files::all()
+            .map(|f| (f, server.load(format!("data://{f}"))))
             .collect(),
         art: None,
     });
