@@ -31,7 +31,7 @@ use glam::Vec3;
 use rusty1v1_data::modes::GameModeType;
 use serde::{Deserialize, Serialize};
 
-use crate::collide::Obb;
+use crate::collide::{Obb, Solid, TriMesh};
 use crate::event::SimEvent;
 use crate::game::{Change, Phase, Roll};
 use crate::items::{self, PickupId, PickupKind};
@@ -80,6 +80,130 @@ pub const DOG_TAG_UP_FORCE: f32 = 3.0;
 /// Longest move of one collision sub-step: thinner than the goal planks plus the ball (the original's
 /// `Rigidbody` uses continuous collision, `m_CollisionDetection` 2). **(inferred)**
 const SUBSTEP: f32 = 0.2;
+/// The `BouncePad`s of the scenes (MonoBehaviours `LOLBall_Arena.unity` &39188-&39193, `LOLBall_City.unity`
+/// &42340-&42376; `LOLBall_Western` has none): (scene, GameObject, `_bounceForce`, `_additionalYForce`,
+/// `_bounceDirection` in Unity space, or `None` for `_usingNormalDirection`). Arena's hexagon pads lift out
+/// of the centre pit (800 up) and throw towards the field from the corners; City's parasols bounce along the
+/// surface.
+type Pad = (&'static str, &'static str, f32, f32, Option<[f32; 3]>);
+const PADS: &[Pad] = &[
+    (
+        "LOLBall_Arena",
+        "Bouncepad_hex (3)",
+        3000.0,
+        800.0,
+        Some([0.0, 0.0, -1.0]),
+    ),
+    (
+        "LOLBall_Arena",
+        "Bouncepad_hex (4)",
+        800.0,
+        0.0,
+        Some([0.0, 1.0, 0.0]),
+    ),
+    (
+        "LOLBall_Arena",
+        "Bouncepad_hex (5)",
+        3000.0,
+        800.0,
+        Some([0.0, 0.0, 1.0]),
+    ),
+    (
+        "LOLBall_Arena",
+        "Bouncepad_hex (6)",
+        3000.0,
+        800.0,
+        Some([0.0, 0.0, -1.0]),
+    ),
+    (
+        "LOLBall_Arena",
+        "Bouncepad_hex (7)",
+        3000.0,
+        800.0,
+        Some([0.0, 0.0, 1.0]),
+    ),
+    (
+        "LOLBall_Arena",
+        "Bouncepad_hex (8)",
+        800.0,
+        0.0,
+        Some([0.0, 1.0, 0.0]),
+    ),
+    ("LOLBall_City", "ENV_Parasol_Blue_rework", 600.0, 0.0, None),
+    (
+        "LOLBall_City",
+        "ENV_Parasol_Blue_rework (1)",
+        600.0,
+        0.0,
+        None,
+    ),
+    (
+        "LOLBall_City",
+        "ENV_Parasol_Blue_rework (2)",
+        600.0,
+        0.0,
+        None,
+    ),
+    (
+        "LOLBall_City",
+        "ENV_Parasol_Blue_rework (3)",
+        600.0,
+        0.0,
+        None,
+    ),
+    (
+        "LOLBall_City",
+        "ENV_Parasol_Blue_rework (4)",
+        600.0,
+        0.0,
+        None,
+    ),
+    ("LOLBall_City", "ENV_Parasol_Red_rework", 1000.0, 0.0, None),
+    (
+        "LOLBall_City",
+        "ENV_Parasol_Red_rework (1)",
+        1000.0,
+        0.0,
+        None,
+    ),
+    (
+        "LOLBall_City",
+        "ENV_Parasol_Red_rework (2)",
+        1000.0,
+        0.0,
+        None,
+    ),
+    (
+        "LOLBall_City",
+        "ENV_Parasol_Red_rework (3)",
+        1000.0,
+        0.0,
+        None,
+    ),
+    (
+        "LOLBall_City",
+        "ENV_Parasol_Yellow_rework",
+        1150.0,
+        0.0,
+        None,
+    ),
+    (
+        "LOLBall_City",
+        "ENV_Parasol_Yellow_rework (1)",
+        1150.0,
+        0.0,
+        None,
+    ),
+    (
+        "LOLBall_City",
+        "ENV_Parasol_Yellow_rework (2)",
+        1150.0,
+        0.0,
+        None,
+    ),
+];
+/// How close a body must be to a pad to touch it, as `sim::arena`'s pad. **(inferred)**
+const CONTACT_SLOP: f32 = 0.02;
 /// `touching` id of the ball itself.
 const BALL: EntityId = EntityId::MAX;
 
@@ -207,6 +331,7 @@ pub fn on_start(w: &mut World, _events: &mut Vec<SimEvent>) {
 
 pub fn after_step(w: &mut World, events: &mut Vec<SimEvent>) {
     let Some(mut s) = w.ball.take() else { return };
+    bounce_pads(w);
     if s.ball.is_some() {
         lol_ball(w, &mut s, events);
     } else {
@@ -637,4 +762,152 @@ fn add_score(
             timed_out: o.timed_out,
         });
     }
+}
+
+/// Where goal `g`'s hoop is (the centre of its `BallColliders`).
+pub fn hoop(w: &World, g: usize) -> Option<Vec3> {
+    goal_boxes(w, g, "BallColliders").first().map(|o| o.center)
+}
+
+/// A scripted LOL Ball player for tests and `--bots` (the original has no LOL Ball bots): runs to the loose
+/// ball, carries it to 10 m in front of the rival hoop and throws it at the hoop. `None` outside LOL Ball or
+/// when there is nothing to do.
+pub fn striker(w: &World, me: EntityId) -> Option<crate::PlayerInput> {
+    let b = w.ball.as_ref()?.ball.as_ref()?;
+    let a = w.avatar(me).filter(|a| a.alive)?;
+    let team = w.game.as_ref()?.team_of(me)?;
+    let mut input = crate::PlayerInput {
+        player: me,
+        yaw: a.yaw,
+        pitch: a.pitch,
+        ..crate::PlayerInput::default()
+    };
+    // Goal g is team g's own: attack the other one.
+    let target = hoop(w, 1 - team as usize)?;
+    let field = Vec3::Z * (START.z - target.z).signum() * 10.0;
+    let goal = if b.holder == Some(me) {
+        let spot = Vec3::new(target.x, a.pos.y, target.z) + field;
+        let flat = Vec3::new(spot.x - a.pos.x, 0.0, spot.z - a.pos.z);
+        if flat.length() < 1.5 {
+            (input.yaw, input.pitch) = w.look_to(me, target)?;
+            input.fire = !a.fire_held && b.held >= ticks(EQUIP_DELAY, w.cfg.dt);
+            return Some(input);
+        }
+        spot
+    } else if b.active && b.holder.is_none() && b.can_score {
+        b.pos
+    } else {
+        return None;
+    };
+    // shortcut: a fixed route for LOLBall_Arena, not a path finder: out of the centre pit (7 m deep) on
+    // its lifting pads, sideways off the ledge beside the glass, along the side to the goal's end.
+    let holding = b.holder == Some(me);
+    let low = if holding {
+        a.pos.y < target.y - 15.0
+    } else {
+        goal.y > a.pos.y + 3.0
+    };
+    let (side, ahead) = ((a.pos.x - START.x).signum(), -field.z.signum());
+    let (dx, dz) = ((a.pos.x - START.x).abs(), (a.pos.z - START.z) * ahead);
+    let goal = if low {
+        lift_pad(w, a.pos).unwrap_or(goal)
+    } else if holding && dz < 5.0 && dx < 22.0 {
+        Vec3::new(START.x + side * 25.0, a.pos.y, START.z + ahead * 3.0)
+    } else if holding && dz < 31.0 && dx >= 22.0 {
+        Vec3::new(START.x + side * 28.0, a.pos.y, START.z + ahead * 33.0)
+    } else {
+        goal
+    };
+    (input.yaw, _) = w.look_to(me, goal)?;
+    input.move_y = 1.0;
+    // Up steps and round walls: when barely moving, jump and sidestep (one way, then the other).
+    if a.grounded && Vec3::new(a.vel.x, 0.0, a.vel.z).length() < 1.0 {
+        input.jump = true;
+        input.move_x = if (w.tick / 60).is_multiple_of(2) {
+            1.0
+        } else {
+            -1.0
+        };
+    }
+    Some(input)
+}
+
+/// `BouncePad.OnCollisionEnter` (`BouncePad.cs:35-64`) for every living player touching a pad while not
+/// moving up (a landing, as `sim::arena`'s pad: the sim keeps no contact state): an impulse of
+/// `dir.normalized * _bounceForce + up * _additionalYForce` on the body; with `_usingNormalDirection` the
+/// direction is the contact's, away from the pad.
+fn bounce_pads(w: &mut World) {
+    let scene = w.cfg.map.scene.rsplit('/').next().unwrap_or("").to_owned();
+    for &(_, name, force, up, dir) in PADS.iter().filter(|p| p.0 == scene) {
+        let suffix = format!("/{name}");
+        let mut solids: Vec<Solid> = w
+            .cfg
+            .map
+            .colliders
+            .iter()
+            .filter(|c| !c.is_trigger && c.path.ends_with(&suffix))
+            .map(|c| Solid::Box(Obb::new(c.center, c.half_extents, c.rotation)))
+            .collect();
+        let meshes = w
+            .cfg
+            .map
+            .meshes
+            .iter()
+            .filter(|m| !m.is_trigger && m.path.ends_with(&suffix));
+        for m in meshes {
+            // Only built near someone.
+            let lo = m.vertices.iter().fold(Vec3::MAX, |a, &v| a.min(v)) - 3.0;
+            let hi = m.vertices.iter().fold(Vec3::MIN, |a, &v| a.max(v)) + 3.0;
+            let near = w
+                .avatars
+                .iter()
+                .any(|a| a.alive && a.pos.cmpge(lo).all() && a.pos.cmple(hi).all());
+            if near {
+                let v = |i: u32| m.vertices[i as usize];
+                let tris = m.triangles.iter().map(|t| t.map(v)).collect();
+                solids.push(Solid::Mesh(TriMesh::new(tris)));
+            }
+        }
+        if solids.is_empty() {
+            continue;
+        }
+        let mass = w.cfg.player.body.mass;
+        for i in 0..w.avatars.len() {
+            let a = &w.avatars[i];
+            if !a.alive || a.kind != AvatarKind::Human || a.vel.y > 0.0 {
+                continue;
+            }
+            let (spheres, r) = body_spheres(&w.cfg, a.crouched);
+            let contact = solids.iter().find_map(|s| {
+                spheres
+                    .iter()
+                    .find_map(|&o| s.sphere_contact(a.pos + o, r + CONTACT_SLOP))
+            });
+            let Some((normal, _)) = contact else { continue };
+            // Unity's z is mirrored here.
+            let d = dir.map_or(normal, |[x, y, z]| Vec3::new(x, y, -z));
+            let impulse = d.normalize_or_zero() * force + Vec3::Y * up;
+            let a = &mut w.avatars[i];
+            a.vel += impulse / mass;
+            a.grounded = false;
+            a.jump_ticks = 0;
+        }
+    }
+}
+
+/// The nearest pad of the scene that throws straight up.
+fn lift_pad(w: &World, from: Vec3) -> Option<Vec3> {
+    let scene = w.cfg.map.scene.rsplit('/').next()?;
+    PADS.iter()
+        .filter(|p| p.0 == scene && p.4 == Some([0.0, 1.0, 0.0]))
+        .filter_map(|p| {
+            let suffix = format!("/{}", p.1);
+            w.cfg
+                .map
+                .colliders
+                .iter()
+                .find(|c| c.path.ends_with(&suffix))
+        })
+        .map(|c| c.center)
+        .min_by(|x, y| x.distance(from).total_cmp(&y.distance(from)))
 }

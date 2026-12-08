@@ -245,3 +245,41 @@ fn custom_tags_replay_identically() {
     let custom = || tags("TeamDogTags_Custom", 2, 4, 22);
     assert_eq!(custom(), custom());
 }
+
+#[test]
+fn city_parasols_bounce_along_their_surface() {
+    // A City match (the pool's pick by seed).
+    let seed = (0..20)
+        .find(|&s| {
+            World::new(data(), "TeamDogTags_Custom", s)
+                .unwrap()
+                .cfg
+                .map
+                .scene
+                .ends_with("LOLBall_City")
+        })
+        .unwrap();
+    let (mut w, ps) = started("TeamDogTags_Custom", 2, seed);
+    let p = ps[0];
+    let m = w
+        .cfg
+        .map
+        .meshes
+        .iter()
+        .find(|m| m.path.ends_with("/ENV_Parasol_Red_rework"))
+        .unwrap();
+    let top = m
+        .vertices
+        .iter()
+        .copied()
+        .fold(Vec3::MIN, |a, v| if v.y > a.y { v } else { a });
+    let mut bounced = 0.0f32;
+    let a = &mut w.avatars[p as usize];
+    (a.pos, a.vel, a.grounded) = (top + Vec3::Y * 1.0, Vec3::ZERO, false);
+    for _ in 0..20 {
+        step(&mut w, &ps, None);
+        bounced = bounced.max(w.avatar(p).unwrap().vel.y);
+    }
+    // `_bounceForce` 1000 on the 40 kg body: about 25 m/s away from the canopy.
+    assert!(bounced > 15.0, "{bounced}");
+}

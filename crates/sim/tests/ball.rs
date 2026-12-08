@@ -406,3 +406,47 @@ fn first_to_three_goals_wins_and_replays_identically() {
     let custom = || three_goals("LOLBall_Custom", 2, 12);
     assert_eq!(custom(), custom());
 }
+
+#[test]
+fn the_scripted_striker_scores_on_both_ends() {
+    for k in 0..2 {
+        let (mut w, ps, _) = started("LOLBall_Custom", 2, 3);
+        let p = ps[k];
+        let mut ev = Vec::new();
+        for _ in 0..2400 {
+            let cmd = ball::striker(&w, p);
+            let s = step(&mut w, &ps, cmd);
+            let goal = has(&s, |e| matches!(e, SimEvent::GoalScored { .. }));
+            ev.extend(s);
+            if goal {
+                break;
+            }
+        }
+        let mine = team(&w, p);
+        assert!(
+            has(
+                &ev,
+                |e| matches!(e, SimEvent::GoalScored { scorer, team } if *scorer == p && *team == mine)
+            ),
+            "{p} at {:?}, ball {:?}",
+            w.avatar(p).unwrap().pos,
+            b(&w).pos
+        );
+    }
+}
+
+#[test]
+fn the_pit_pads_throw_players_up_the_corner_pads_across() {
+    let (mut w, ps, _) = started("LOLBall_Custom", 2, 3);
+    let p = ps[0];
+    // `Bouncepad_hex (8)`: 800 up on the 40 kg body.
+    put(&mut w, p, Vec3::new(91.25, 7.06, -60.0));
+    step(&mut w, &ps, None);
+    let v = w.avatar(p).unwrap().vel;
+    assert!(v.y > 15.0, "{v:?}");
+    // `Bouncepad_hex (3)`: 3000 along Unity -z (here +z, towards the field) and 800 up.
+    put(&mut w, p, Vec3::new(105.0, 17.51, -100.0));
+    step(&mut w, &ps, None);
+    let v = w.avatar(p).unwrap().vel;
+    assert!(v.z > 30.0 && v.y > 10.0, "{v:?}");
+}
