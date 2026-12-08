@@ -802,11 +802,7 @@ pub fn striker(w: &World, me: EntityId) -> Option<crate::PlayerInput> {
     // shortcut: a fixed route for LOLBall_Arena, not a path finder: out of the centre pit (7 m deep) on
     // its lifting pads, sideways off the ledge beside the glass, along the side to the goal's end.
     let holding = b.holder == Some(me);
-    let low = if holding {
-        a.pos.y < target.y - 15.0
-    } else {
-        goal.y > a.pos.y + 3.0
-    };
+    let low = a.pos.y < target.y - 15.0 && (holding || goal.y > a.pos.y + 3.0);
     let (side, ahead) = ((a.pos.x - START.x).signum(), -field.z.signum());
     let (dx, dz) = ((a.pos.x - START.x).abs(), (a.pos.z - START.z) * ahead);
     let goal = if low {
