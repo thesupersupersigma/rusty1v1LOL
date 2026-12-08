@@ -125,7 +125,7 @@ gameplay. The sim stays engine-free; the server binary has no Bevy.
    scoreboard marks it. In a `1v1` the match goes to the other player (section 8). A room whose last
    player left closes.
 
-## 7. Messages (`PROTOCOL_VERSION` 4)
+## 7. Messages (`PROTOCOL_VERSION` 5)
 
 All messages are postcard-encoded enums; anything that does not decode exactly (trailing bytes
 included) closes the connection. The version is checked in `Hello`/`Welcome`.
@@ -164,9 +164,9 @@ players stayed and pressed Enter for a rematch in place, and the room counted wi
 
 `--mode Practice` keeps the old Practice rules with 2 players: respawn after 2 s at a random single spawn,
 no fall damage, unlimited ammo and materials, and Practice's 5 static dummies only offline. It is an
-offline mode, so the lobby only accepts it when it is the server's default (`--mode`), for testing. Other
-online modes without a last-player-standing solo win condition (`FFA_Normal`, team modes, Clash) run
-without a match flow, as before; the menus offer only `1v1` online.
+offline mode, so the lobby only accepts it when it is the server's default (`--mode`), for testing. Since
+Task 11 every online mode runs the match flow on its own map, with its win condition, teams, scores and
+zone ([sim.md](sim.md) "Match flow", [modes-plan.md](modes-plan.md)); the menus offer the wave-1 modes.
 
 ## 9. Measured (tsss-server, 2× Xeon E5620)
 
@@ -227,7 +227,7 @@ cd ~/rusty1v1LOL && cargo test -p rusty1v1-protocol -p rusty1v1-server
 ```
 
 Server flags: `--bind` (default `127.0.0.1:9800`), `--mode` (default `1v1`), `--seed`,
-`--max-players` (players a room starts with, default 2), `--tick-log`, `--bots N`, `--data <dir>`. Logs are `key=value`
+`--max-players` (players every room holds; default: each mode's `MaxPlayers`), `--tick-log`, `--bots N`, `--data <dir>`. Logs are `key=value`
 lines on stderr (`event=listening|connect|join|match_waiting|match_starting|match_started|build|
 kill|match_ended|disconnect|stats|shutdown`); `stats` every
 10 s gives bytes per second and the share of time spent stepping.
@@ -284,8 +284,13 @@ the same job itself (`crates/protocol/src/lobby.rs`, run by `rusty1v1-server`):
 
 * **One connection per match.** A client connects, says `Hello` with its mode and waits in that mode's
   queue (`Queued { players, max }`, the loader's `1/2`). Cancel closes the connection.
-* **Matching.** Whenever a queue holds `--max-players` connections (2), the oldest ones get a new room
-  (seed = `--seed` + the room's number) and are welcomed into it at once. There is no skill rating: the
+* **Matching** (Task 11). A mode's queue becomes a room when it holds the mode's `MaxPlayers`, or at least
+  its `MinPlayers` once its oldest connection has waited `MaxWaitTimeUntilAutostart` (15-20 s;
+  `InGameGameStarter`: a room starts full, or with enough players when the autostart time passed). The
+  oldest connections get the room (seed = `--seed` + the room's number) and are welcomed into it at once;
+  the match waits for exactly the players the room opened with (`Room::expect_players`). `--max-players
+  <n>` gives every mode rooms of `n` instead (testing). Teams are assigned when the match starts
+  (`sim::game::Match::assign_teams`, `TeamUtils`). There is no skill rating: the
   original's (Elo, OpenSkill) lives on its backend.
 * **Rooms side by side.** Every room steps at 20 Hz in the server's loop; a room whose players have all
   left closes (the last 8 closed rooms are kept for the log and the tests). Logs: `event=connect`,
@@ -296,7 +301,10 @@ the same job itself (`crates/protocol/src/lobby.rs`, run by `rusty1v1-server`):
 * **Play again** is a new connection in the queue a second after the result screen
   (`Connector.WaitAndPlayAgain`), so two players who both press it are matched again (into a new room) if
   nobody else is waiting; Continue goes back to the menu without queueing.
-* Tests (`cargo test -p rusty1v1-protocol lobby`): two in the queue get a room and a third waits; four
+* Protocol 5 (Task 11): snapshots carry the match's teams and scores, the zone (`sim::zone::Zone`) and
+  Clash rounds (`sim::clash::Clash`), whole (they are small).
+* Tests (`cargo test -p rusty1v1-protocol lobby`): a `2v2` queue waits for 4 and its room gets teams; a
+  `FFA_Normal` queue of 2 starts after the autostart wait; two in the queue get a room and a third waits; four
   get two rooms that both step, and an emptied room closes while the other plays on; a leaver loses in a
   room and leaves the queue before one; Play again is a new connection matched again into a fresh room;
   bad hellos (unknown mode, an offline mode, an empty name) are turned away. `crates/server/tests/online.rs`

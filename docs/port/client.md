@@ -260,6 +260,14 @@ with the cache bypassed (Ctrl+Shift+R) after a rebuild.
   `Door` child is kept apart and turns about the sim's hinge by the piece's door angle.
 * glTF materials are made matte (AssetRipper leaves metalness at the glTF default 1).
 
+### Map art (Task 11)
+
+The maps other than NormalMap draw their `props` (`scene.rs`): Unity's cube and plane built in code, other
+meshes from `maps/meshes/<name>.glb`, textures from `maps/textures/<name>.png`, on the ground's toon material
+(inferred for other materials). `python -I tools/scripts/map_assets.py` copies them from the rip into
+`ignored/assets/maps/` (never committed). GLBs load as `Gltf` (the client's `GlbBytesLoader` also claims
+`.glb`, so an untyped labelled load would go to it). Maps without props draw their solid boxes grey.
+
 ## Builds
 
 Each script has `--help`. All output goes to `dist/` (gitignored: it contains game assets). Only

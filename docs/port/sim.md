@@ -89,11 +89,10 @@ melee material refund `ceil(budget × hpLost / maxHp)`, collapse after 0.3 s, ed
    Pieces are solid at once: the original keeps a new piece a trigger until the legs touch it or
    nothing has for 0.05 s. The zero-thickness `InsideCollider` detectors are left out. Auto-open
    doors is always on (the original's default setting); doors make no sound.
-8. **Match flow.** Online solo last-player-standing modes (`1v1`, `1v1_Competitive`,
-   `BoxFight_1v1`...) run `GameManager`'s state machine (since Task 08, "Match flow" below). Other
-   modes have none: they are "started" at tick 0 (the original Practice waits 3 s) and never end
-   (Practice has no win condition; score modes, teams, rounds of Clash are not ported). Out of
-   bounds: no parkour checkpoints; every mode uses the Practice map's bounds and spawn points.
+8. **Match flow.** Every online mode runs `GameManager`'s state machine on its own map (since Task 11,
+   "Every mode's match" below). Offline modes have none: they are "started" at tick 0 (the original
+   Practice waits 3 s) and never end (Practice has no win condition). Out of bounds: no parkour
+   checkpoints.
 9. **Timers on ticks.** Reload 2.24 s = 45 ticks (2.25 s); everything else in the classic kit lands
    on whole ticks. The fire cooldown allows 1e-4 s of f32 slack (60/46.153847 RPM is 1.3000001 s).
 10. **Auto-reload** when the magazine empties **(inferred)**; projectile and burst weapons are not
@@ -164,6 +163,31 @@ Tests: `crates/sim/src/game.rs` (unit), `crates/sim/tests/game.rs` (countdown wi
 and the result screen with nothing restarting, leaver, time-out tie, a decided match staying decided),
 `crates/protocol/tests/loopback.rs` (one match through the in-process server, a leaver),
 `crates/protocol/src/lobby.rs` (matchmaking, Play again).
+
+## Every mode's match (Task 11)
+
+Since v0.11.0 `game::Match` runs **every online mode** (`Match::applies`: not offline), on the mode's own map
+(`World::new` picks a scene of its `_scenePool`, weighted, from a generator of its own seeded by the room
+seed; `DataPack::map`). Offline Practice has no match and no zone, so its hashes are those of v0.10.0
+(checked: the 10 Practice scenarios; `map_edge` and `ramp_fall` moved from `Arena`, now on Custom1v1Map, to
+Practice with fall damage on, the same outcome to the centimetre).
+
+| Piece | Ports | From |
+|---|---|---|
+| Map | colliders the player collides with: non-trigger boxes and mesh colliders on layers `OurPlayer` collides with (the layer matrix in the map RON); props drawn by the client | scene YAML via `datagen` (`maps/*.ron`) |
+| Start | the room's players (`expected`) → reset (builds gone, `InitZone`, teams, scores 0) → `Starting` for `CustomGameStartDelay` or the scene's `_gameStartDelay` → `InProgress`; `CanPlayersMoveWhileWaiting` lets players act while waiting | `GameManager.cs:253, 809-833, 962-1003` |
+| Teams | `TeamUtils.UpdateTeams` without parties or ranks: an odd player out to a random open team, then first and last of the rest in turn; full at `MaxPlayers / NumberOfTeams` | `Justplay/Utils/TeamUtils.cs` |
+| Spawns | `GetPlayerSpawnPoint`: in the zone (zone modes respawning in a match), the team's group (≤ 4 teams, `Teams` points), the player's place in the room (first spawn; score modes while alive), else random; groups by `SpawnPointsType` | `PlayersManager.cs:395-443`, `Map.InitSpawnPoints` |
+| Score | kill +1 to the killer and its team (not LOL Ball/DogTags), suicide 0, clamped at 0, only with `ShouldRaiseScoreOnDeath` and before the end (Clash's own path is in `clash.rs`) | `GameScoreManager.cs:123-163` |
+| Win | `CheckForGameOver(force) = force or no opponents or met`: last player standing (winners = the living), last team standing (the first living player's team, all its members), score-based solo / team (a unique top score, else a tie of the top), Undefined never; time-out forces it when `DoesGameEndOnTimeOut` | `WinConditionHandler.cs`, `LastManStanding/LastTeamStanding/ScoreBased/TeamScoreBasedWinCondition.cs` |
+| In play | `IsInPlay` off at death without a respawn or with `Elimination`, on again at the respawn; a leaver is out | `PlayersManager.UpdatePlayerInfoOnDeath`, `RegisterActivePlayer` |
+| Respawn | `max(RespawnDelay, 2 s)` unless `RespawnType` Custom (Clash) or the match is decided | `PlayersManager.PlayerDiedRemote`, `InstantiateNetworkedPlayer` |
+| Teammates | a shot on a teammate does nothing unless the weapon `CanHitAllies` | `CombatHelper.ShouldProcessHit`, `PlayerControllerExtensions.IsOnMyTeam` |
+| Zone | `zone.rs`: every scene with a `ZoneWall` runs it from `GameStarted` (whatever `IsZoneMode`), mode overrides of start/shrink time, destination points, `WaitingToShrink → Shrinking (lerp, or MoveTowards when speed based) → FinishedShrinking`, damage `ceil(MaxHealth × tick %)` every `_tickRate` s to players outside (tracked only after the trigger saw them enter or leave), pierces armor, no killer; the final showdown; random respawn points in the circle | `ZoneCircle.cs` |
+
+Families add their own rules in `arena.rs`, `clash.rs` (state in `World::clash`) and `zonewars.rs`, called at
+the end of every step ([modes-plan.md](modes-plan.md) §2). Tests: `game.rs` and `zone.rs` units,
+`tests/determinism.rs` (`1v1_Competitive`, `BoxFight_1v1`), the families' `tests/{arena,boxfight,zonewars}.rs`.
 
 ## (inferred) list
 
