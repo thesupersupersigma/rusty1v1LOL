@@ -1,0 +1,169 @@
+# Game modes: the plan (Task 11, v0.11.0)
+
+All 85 `ModeInfo` entries (`docs/map/modes.md` §2, `ignored/re/modes/modes_decoded.csv`) grouped into
+**families** by what they need, the shared core they stand on, and which families this task does (wave 1)
+and which wait for Task 12 (wave 2). Guesses are marked **(inferred)**. The status column is updated at the
+end of the task (§5).
+
+## 1. Families and what each needs
+
+| Family | Modes | Maps (scene pool) | Needs |
+|---|---|---|---|
+| **Arena** | `1v1` (done), `1v1_Competitive`, `1v1_Custom`, `2v2`, `3v3`, `4v4`, `Teams_2v2`, `FFA_Normal`, `FreeForAll`, `Deathmatch_Custom`, `Arena`, `Party` | NormalMap, Custom1v1Map | teams + team spawns, last-team-standing, score-based solo/team wins, respawn with delay, N-player lobby, FFA/team result screens; Custom1v1Map's colliders (2 mesh colliders) |
+| **Box** | `BoxFight_1v1`, `BoxFight_1v1_Competitive`, `BoxFight_Big`, `BoxFight_Big_Custom`, `BoxFight_Custom`, `BoxFight_Teams_2v2`, `MiniBoxFight_Custom`, `1v1_Clash_Box`..`4v4_Clash_Box` | BoxFight, BoxFight_Teams, BoxFight_Big | the box maps (boxes only), `IsBoxMode` clamp (exists), the zone (Clash shrinks it after 90 s; BoxFight's runs with scene values, `modes.md` §5 **(inferred)**), Clash rounds (`ClashModeManager`, first to 2) |
+| **Zone** | `BattleRoyale`, `BattleRoyale_Custom`, `BattleRoyale_Teams_2v2`, `Teams_2v2_Competitive`, `BattleRoyale_ZoneWars`, `Zone_Custom` | NormalMapZone, Cubes | the zone (`ZoneCircle`: one shrink, 10 %/s), zone respawn inside the circle (Teams_2v2_Competitive: Elimination, 20 s), the Cubes map (boxes, 70 render meshes) |
+| Zone (CityMap) | `City_ZoneWars_Custom`, `Teams_City_ZoneWars` | CityMap | wave 2: 66 mesh colliders, 222 render meshes |
+| Clash | `1v1_Clash`, `1v1_Clash_Custom`, `2v2`/`3v3`/`4v4_Clash`, `Clash_Custom` | Zombies, Clash_City, Clash_Western | wave 2: the Clash rounds come with Box; the maps are big (Clash_Western: 1063 mesh colliders) |
+| Farm | `Farm`, `Farm_2v2`, `Farm_Custom` | Farm | wave 2: 283 render meshes, 128 capsule colliders |
+| LOL Ball | `LOLBall`, `LOLBall_Custom` | LOLBall_Arena | wave 2: server-side ball physics, goals, round reset (`modes.md` §7.1) |
+| DogTags | `TeamDogTags`, `TeamDogTags_Custom` | LOLBall_City, LOLBall_Western | wave 2: pickups (tags) |
+| Zombies | `Zombies`, `Zombies_Co-op`, `Zombies_Custom` | Zombies | wave 2: zombie AI and waves (`modes.md` §7.3) |
+| Battle Royale | Showdown ×7, Grand BR ×4, Mini BR ×3, BR bots/practice/FTUE ×7 | BR_City, BR_Western, BR_Dragons_Island, Mini_BR_City, BR_Practice_City | wave 2: loot, crates, inventory, dive/glide, waiting platform, 4-phase zone, **bots** (`Justplay.Bots`) |
+| Offline tools | `Practice` (done), `AimTrainer`, `WeaponTest` | NormalMap, AimTrainer, WeaponTestOffline | wave 2: moving dummies, weapon pickups, every weapon family |
+| Tutorials | `ShortTutorial`, `LongTutorial` | ShortTutorial, LongTutorial | wave 2: tutorial scripts, tutorial bots |
+| Not planned | `PipeRun`×3, `Gulag`×3, `Vikings`×2, `Snow_Zone`, `FFA_Winter`, `Test` | missing scenes | their scenes are not in the build (`modes.md` §2) |
+| Not planned | `Pumpkin_Ball` | PumpkinBallFarm | its managers turn themselves off for its `GameModeType` (dead in the build, `modes.md` §7.4) |
+
+**Bots** are a family of their own in the original (`Justplay.Bots`), but only the BR maps fill with them
+(`IsBRBotsMode`, 17 modes, all on BR maps); no wave-1 mode has bots. So the bot framework moves to wave 2 with
+Battle Royale. Bots for testing (and for an offline run of a wave-1 mode) are the scripted clients of
+`rusty1v1_protocol::bot`, which already send `PlayerInput`s like a human.
+
+## 2. Shared core (Part B, master)
+
+Only what several wave-1 families need:
+
+1. **Maps** (all families): any scene → `data/original/maps/<Scene>.ron` (`MapLayout` generalised: optional
+   ground, box and mesh colliders with their layers, spawn sets, bounds, the zone's scene values, the render
+   list: built-in cubes, mesh files and material colours/textures). NormalMap stays `maps/practice.ron`
+   (it keeps the Practice dummies). The world picks the map from the mode's scene pool (seeded weighted pick,
+   `ModesProperties.PickRandomSceneFromPool`). Players collide with the colliders whose layer collides with
+   `OurPlayer` in the layer matrix. A map whose collision data is over ~5 MB would load from `ignored/`
+   (none in wave 1, §3).
+2. **Teams and spawns** (Arena, Box, Zone): team assignment, `SpawnPointsType` (single / FFA / teams),
+   `PlayersManager.GetPlayerSpawnPoint`.
+3. **Rules engine** (all): `GameManager`'s state machine generalised from the `1v1` flow: start delay per
+   `GameStartTransitionType`, `GameLength`/time-out, `WinConditionManager`'s handlers (last player standing,
+   last team standing, score-based solo/team, undefined), `GameScoreManager` (kill +1, suicide 0), respawn
+   (`RespawnOnDeath`, `max(RespawnDelay, 2 s)`, `RespawnType`), per-mode starting health/armor/materials.
+4. **Zone** (Box, Zone, later Clash/Farm/BR): `ZoneCircle` lifecycle, damage tick, zone respawn points.
+5. **Lobby** (all): N-player and team rooms: queue per mode, start at `MaxPlayers`, or at `MinPlayers` after
+   `MaxWaitTimeUntilAutostart`; protocol 5.
+
+Not in the core this time (no wave-1 family uses them): pickups and inventory, the bot framework (wave 2,
+with Battle Royale).
+
+## 3. Map extraction plan (A2)
+
+| Map | Families | What to extract | Collision size (est.) |
+|---|---|---|---|
+| NormalMap | Arena | done (`maps/practice.ron`) | 2 boxes |
+| NormalMapZone | Zone | ground, spawns, bounds, zone (R 75, one 120 s shrink, 10 %/s) | 1 box |
+| Custom1v1Map | Arena | 7 boxes (2 triggers), 2 mesh colliders (layer Ground), 7 render meshes | < 50 KB |
+| BoxFight, BoxFight_Teams, BoxFight_Big | Box | 12 boxes each (Ground, Plane, NonBuildable), 6 built-in cubes + the zone wall, zone R 40 | < 10 KB each |
+| Cubes | Zone | 249 boxes (172 triggers: building-surface helpers), 70 render meshes, zone R 50 | ~120 KB |
+| CityMap (wave 2) | Zone | 534 boxes, 66 mesh colliders, 47 spheres, 222 render meshes | ~1 MB (inferred) |
+| Clash_City / Clash_Western (wave 2) | Clash | 155 / 1063 mesh colliders, 350 / 122 render meshes | 1-5 MB (inferred) |
+| BR maps (wave 2) | Battle Royale | spawns, crates, pickups, bot graph, waiting platform, dive trigger | 5-20 MB (inferred): candidates for `ignored/` |
+
+Render meshes, materials' textures: copied by `ignored/assets/select_assets.py` into `ignored/assets/maps/`
+(never committed); the map RON only names them.
+
+## 4. Order and waves
+
+Core (maps → teams/spawns → rules → zone → lobby) first, then the three wave-1 families in parallel
+(subagents, own worktrees): **Arena**, **Box**, **Zone**. Then Part D (menus, lobby counts, result screens,
+win counting) and the release. Wave 2 (Task 12): Battle Royale with bots, Clash maps, Farm, LOL Ball,
+DogTags, Zombies, AimTrainer/WeaponTest, tutorials, CityMap Zone Wars.
+
+## 5. Status of all 85 modes
+
+(Updated at the end of Task 11.)
+
+| Mode | Family | Win | Players | Scene pool | Status |
+|---|---|---|---|---|---|
+| `1v1` | Arena | LastPlayersStanding | 2-2 | NormalMap:1 | done (v0.8.0); stats rule changed 2026-12-08 |
+| `1v1_Competitive` | Arena | LastPlayersStanding | 2-2 | NormalMap:1 | wave 1 |
+| `1v1_Custom` | Arena | ScoreBased | 2-8 | Custom1v1Map:1 | wave 1 |
+| `2v2` | Arena | LastPlayersStanding | 4-4 | NormalMap:1 | wave 1 |
+| `3v3` | Arena | LastPlayersStanding | 6-6 | NormalMap:1 | wave 1 |
+| `4v4` | Arena | LastPlayersStanding | 8-8 | NormalMap:1 | wave 1 |
+| `Arena` | Arena | ScoreBased | 2-2 | Custom1v1Map:1 | wave 1 |
+| `Deathmatch_Custom` | Arena | ScoreBased | 2-8 | NormalMap:1 | wave 1 |
+| `FFA_Normal` | Arena | ScoreBased | 2-8 | NormalMap:1 | wave 1 |
+| `FFA_Winter` | No scene | ScoreBased | 4-8 | FFA_Winter:1 | not planned: its scene is not in the build |
+| `FreeForAll` | Arena | ScoreBased | 3-4 | NormalMap:1 | wave 1 |
+| `Party` | Arena | Undefined | 2-15 | NormalMap:1 | wave 1 |
+| `Teams_2v2` | Arena | LastPlayersStanding | 4-4 | NormalMap:1 | wave 1 |
+| `1v1_Clash` | Clash | ScoreBased | 2-2 | Zombies:1, Clash_City:1, Clash_Western:1 | wave 2: Clash_City/Western/Zombies maps (1063 mesh colliders in Western) |
+| `1v1_Clash_Custom` | Clash | ScoreBased | 2-2 | Zombies:1, Clash_City:1, Clash_Western:1 | wave 2: Clash_City/Western/Zombies maps (1063 mesh colliders in Western) |
+| `2v2_Clash` | Clash | ScoreBased | 4-4 | Zombies:1, Clash_City:1, Clash_Western:1 | wave 2: Clash_City/Western/Zombies maps (1063 mesh colliders in Western) |
+| `3v3_Clash` | Clash | ScoreBased | 6-6 | Zombies:1, Clash_City:1, Clash_Western:1 | wave 2: Clash_City/Western/Zombies maps (1063 mesh colliders in Western) |
+| `4v4_Clash` | Clash | ScoreBased | 8-8 | Zombies:1, Clash_City:1, Clash_Western:1 | wave 2: Clash_City/Western/Zombies maps (1063 mesh colliders in Western) |
+| `Clash_Custom` | Clash | ScoreBased | 2-8 | Zombies:1, Clash_City:1, Clash_Western:1 | wave 2: Clash_City/Western/Zombies maps (1063 mesh colliders in Western) |
+| `1v1_Clash_Box` | Box | ScoreBased | 2-2 | BoxFight:1 | wave 1 |
+| `2v2_Clash_Box` | Box | ScoreBased | 4-4 | BoxFight_Teams:1 | wave 1 |
+| `3v3_Clash_Box` | Box | ScoreBased | 6-6 | BoxFight_Big:1 | wave 1 |
+| `4v4_Clash_Box` | Box | ScoreBased | 8-8 | BoxFight_Big:1 | wave 1 |
+| `AimTrainer` | Offline tools | Undefined | 1-1 | AimTrainer:1 | wave 2: moving dummies, weapon pickups, all weapon families |
+| `Practice` | Offline tools | Undefined | 1-1 | NormalMap:1 | done (v0.3.0+) |
+| `WeaponTest` | Offline tools | Undefined | 1-1 | WeaponTestOffline:1 | wave 2: moving dummies, weapon pickups, all weapon families |
+| `BattleRoyale` | Zone | LastPlayersStanding | 1-1 | NormalMapZone:1 | wave 1 |
+| `BattleRoyale_Custom` | Zone | LastPlayersStanding | 2-8 | NormalMapZone:1 | wave 1 |
+| `BattleRoyale_Teams_2v2` | Zone | LastPlayersStanding | 4-8 | NormalMapZone:1 | wave 1 |
+| `Teams_2v2_Competitive` | Zone | LastPlayersStanding | 4-4 | NormalMapZone:1 | wave 1 |
+| `BattleRoyaleFirstMatch` | Battle Royale | LastPlayersStanding | 1-16 | BR_City:1 | wave 2: BR maps, loot, crates, inventory, dive/glide, bots |
+| `BotsPracticeMatch` | Battle Royale | LastPlayersStanding | 1-1 | BR_Western:1, BR_City:9 | wave 2: BR maps, loot, crates, inventory, dive/glide, bots |
+| `BotsPracticeMatchFTUE` | Battle Royale | LastPlayersStanding | 1-1 | BR_Practice_City:1 | wave 2: BR maps, loot, crates, inventory, dive/glide, bots |
+| `MiniBattleRoyaleBots` | Battle Royale | LastPlayersStanding | 2-10 | BR_Practice_City:1 | wave 2: BR maps, loot, crates, inventory, dive/glide, bots |
+| `MiniBattleRoyaleBotsTeams` | Battle Royale | LastPlayersStanding | 2-16 | BR_Practice_City:1 | wave 2: BR maps, loot, crates, inventory, dive/glide, bots |
+| `Showdown_FTUE` | Battle Royale | LastPlayersStanding | 1-16 | BR_City:1 | wave 2: BR maps, loot, crates, inventory, dive/glide, bots |
+| `Showdown_Offline` | Battle Royale | LastPlayersStanding | 1-1 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | wave 2: BR maps, loot, crates, inventory, dive/glide, bots |
+| `BattleRoyale_ZoneWars` | Zone | LastPlayersStanding | 4-8 | Cubes:1 | wave 1 |
+| `City_ZoneWars_Custom` | Zone (CityMap) | LastPlayersStanding | 2-8 | CityMap:1 | wave 2: CityMap has 66 mesh colliders and 222 render meshes |
+| `Teams_City_ZoneWars` | Zone (CityMap) | LastPlayersStanding | 4-8 | CityMap:1 | wave 2: CityMap has 66 mesh colliders and 222 render meshes |
+| `Zone_Custom` | Zone | LastPlayersStanding | 2-8 | Cubes:1 | wave 1 |
+| `BoxFight_1v1` | Box | LastPlayersStanding | 2-2 | BoxFight:1 | wave 1 |
+| `BoxFight_1v1_Competitive` | Box | LastPlayersStanding | 2-2 | BoxFight:1 | wave 1 |
+| `BoxFight_Big` | Box | LastPlayersStanding | 4-8 | BoxFight_Big:1 | wave 1 |
+| `BoxFight_Big_Custom` | Box | LastPlayersStanding | 2-8 | BoxFight_Big:1 | wave 1 |
+| `BoxFight_Custom` | Box | LastPlayersStanding | 2-8 | BoxFight_Teams:1 | wave 1 |
+| `BoxFight_Teams_2v2` | Box | LastPlayersStanding | 4-4 | BoxFight_Teams:1 | wave 1 |
+| `MiniBoxFight_Custom` | Box | LastPlayersStanding | 2-8 | BoxFight:1 | wave 1 |
+| `Farm` | Farm | LastPlayersStanding | 2-2 | Farm:1 | wave 2: Farm scene art (283 meshes) |
+| `Farm_2v2` | Farm | LastPlayersStanding | 4-4 | Farm:1 | wave 2: Farm scene art (283 meshes) |
+| `Farm_Custom` | Farm | LastPlayersStanding | 2-8 | Farm:1 | wave 2: Farm scene art (283 meshes) |
+| `GrandBattleRoyale` | Battle Royale | LastPlayersStanding | 1-16 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | wave 2: BR maps, loot, crates, inventory, dive/glide, bots |
+| `GrandBattleRoyaleZeroBuilds` | Battle Royale | LastPlayersStanding | 1-16 | BR_City:1 | wave 2: BR maps, loot, crates, inventory, dive/glide, bots |
+| `GrandBattleRoyale_Custom` | Battle Royale | LastPlayersStanding | 2-16 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | wave 2: BR maps, loot, crates, inventory, dive/glide, bots |
+| `GrandBattleRoyale_Duos` | Battle Royale | LastPlayersStanding | 2-16 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | wave 2: BR maps, loot, crates, inventory, dive/glide, bots |
+| `Gulag` | No scene | LastPlayersStanding | 2-2 | Gulag:1 | not planned: its scene is not in the build |
+| `Gulag_2v2` | No scene | LastPlayersStanding | 4-4 | Gulag:1 | not planned: its scene is not in the build |
+| `Gulag_Custom` | No scene | LastPlayersStanding | 2-8 | Gulag:1 | not planned: its scene is not in the build |
+| `LOLBall` | LOL Ball | ScoreBased | 6-6 | LOLBall_Arena:1 | wave 2: ball physics, goals, LOLBall_Arena map |
+| `LOLBall_Custom` | LOL Ball | ScoreBased | 2-8 | LOLBall_Arena:1 | wave 2: ball physics, goals, LOLBall_Arena map |
+| `TeamDogTags` | DogTags | ScoreBased | 4-8 | LOLBall_Western:1, LOLBall_City:1 | wave 2: pickups (tags), LOLBall_City/Western maps |
+| `TeamDogTags_Custom` | DogTags | ScoreBased | 2-8 | LOLBall_Western:1, LOLBall_City:1 | wave 2: pickups (tags), LOLBall_City/Western maps |
+| `LongTutorial` | Tutorials | Undefined | 1-1 | LongTutorial:1 | wave 2: tutorial scripts, bots, crates |
+| `ShortTutorial` | Tutorials | Undefined | 1-1 | ShortTutorial:1 | wave 2: tutorial scripts, bots, crates |
+| `MiniBattleRoyale` | Battle Royale | LastPlayersStanding | 4-10 | Mini_BR_City:1 | wave 2: BR maps, loot, crates, inventory, dive/glide, bots |
+| `MiniBattleRoyale_Custom` | Battle Royale | LastPlayersStanding | 2-8 | Mini_BR_City:1 | wave 2: BR maps, loot, crates, inventory, dive/glide, bots |
+| `MiniBattleRoyale_Duos` | Battle Royale | LastPlayersStanding | 6-10 | Mini_BR_City:1 | wave 2: BR maps, loot, crates, inventory, dive/glide, bots |
+| `PipeRun` | No scene | Race | 1-1 | Deathrun:1 | not planned: its scene is not in the build |
+| `PipeRun_Custom` | No scene | Race | 2-8 | Deathrun:1 | not planned: its scene is not in the build |
+| `PipeRun_Race` | No scene | Race | 2-8 | Deathrun:1 | not planned: its scene is not in the build |
+| `Pumpkin_Ball` | Pumpkin Ball | ScoreBased | 4-6 | PumpkinBallFarm:1 | not planned: its managers disable themselves for its GameModeType (dead in the build, modes.md §7.4) |
+| `Showdown` | Battle Royale | LastPlayersStanding | 1-16 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | wave 2: BR maps, loot, crates, inventory, dive/glide, bots |
+| `ShowdownZeroBuilds` | Battle Royale | LastPlayersStanding | 1-16 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | wave 2: BR maps, loot, crates, inventory, dive/glide, bots |
+| `ShowdownZeroBuilds_Duos` | Battle Royale | LastPlayersStanding | 2-16 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | wave 2: BR maps, loot, crates, inventory, dive/glide, bots |
+| `Showdown_Custom` | Battle Royale | LastPlayersStanding | 2-16 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | wave 2: BR maps, loot, crates, inventory, dive/glide, bots |
+| `Showdown_Duos` | Battle Royale | LastPlayersStanding | 2-16 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | wave 2: BR maps, loot, crates, inventory, dive/glide, bots |
+| `Showdown_Squads` | Battle Royale | LastPlayersStanding | 4-16 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | wave 2: BR maps, loot, crates, inventory, dive/glide, bots |
+| `Showdown_Trios` | Battle Royale | LastPlayersStanding | 3-15 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | wave 2: BR maps, loot, crates, inventory, dive/glide, bots |
+| `Snow_Zone` | No scene | LastPlayersStanding | 4-8 | SnowZone:1 | not planned: its scene is not in the build |
+| `Test` | No scene | Undefined | 1-1 | Test:1 | not planned: its scene is not in the build |
+| `Vikings_Custom` | No scene | ScoreBased | 2-8 | Vikings:1 | not planned: its scene is not in the build |
+| `Vikings_Teams_3v3` | No scene | ScoreBased | 2-6 | Vikings:1 | not planned: its scene is not in the build |
+| `Zombies` | Zombies | Zombies | 1-1 | Zombies:1 | wave 2: zombie AI, waves, Zombies map |
+| `Zombies_Co-op` | Zombies | Zombies | 2-4 | Zombies:1 | wave 2: zombie AI, waves, Zombies map |
+| `Zombies_Custom` | Zombies | Zombies | 2-4 | Zombies:1 | wave 2: zombie AI, waves, Zombies map |
