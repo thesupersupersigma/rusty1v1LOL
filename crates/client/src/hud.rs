@@ -33,8 +33,8 @@ use crate::ui::{Clickable, Label, Tree, Ui, ART};
 
 /// The classic kit's icons (`EXP/Scripts/Equipment/Weapons/Data/Graphics/Default * graphics.asset`):
 /// weapon id, `HotbarIcon`, `KillFeedIcon`, `KillFeedIconAngle`.
-/// shortcut: only the classic kit; other weapons get no hotbar icon and the default kill feed icon,
-/// until a weapon's graphics asset is converted with it.
+/// shortcut: only the classic kit and the BR weapons (`BR_ICONS`); other weapons get no hotbar icon and the
+/// default kill feed icon, until a weapon's graphics asset is converted with it.
 const ICONS: [(&str, &str, &str, f32); 4] = [
     (
         "lol.1v1.weapons.melee.defaultpickaxe",
@@ -61,6 +61,83 @@ const ICONS: [(&str, &str, &str, f32); 4] = [
         45.0,
     ),
 ];
+
+/// The Battle Royale weapons' icons (Task 12): the same fields of `* N graphics.asset` (every tier of a
+/// weapon shares them), by the id without its tier (`lol.1v1.weapons.ak_br_3` → `ak`). The sprites the asset
+/// set does not have yet (`ignored/assets/ui/sprites`) load empty: see `docs/port/modes-br.md`.
+const BR_ICONS: [(&str, &str, &str, f32); 15] = [
+    ("melee.defaultpickaxe_br", "Pickaxe_3", "pickaxe_2", 0.0),
+    (
+        "melee.defaultpickaxe_loadout",
+        "Pickaxe_3",
+        "pickaxe_2",
+        0.0,
+    ),
+    ("ak", "Default_Assault_Rifle_Hotbar_Icon_1", "rifle_1", 45.0),
+    (
+        "shotgun",
+        "Default_Shotgun_Hotbar_Icon_1",
+        "shotgun_1",
+        45.0,
+    ),
+    ("sniper", "Default_Sniper_Hotbar_Icon_1", "sniper_1", 45.0),
+    (
+        "9mmpistol",
+        "9mmPistol_Hotbar_Icon_1",
+        "pistol-icon_0",
+        45.0,
+    ),
+    (
+        "autopistol",
+        "Autopistol_Hotbar_Icon",
+        "pistol-icon_0",
+        45.0,
+    ),
+    ("autosniper", "AutoSniper_Hotbar_Icon_1", "sniper_1", 45.0),
+    ("burstar", "BurstAR_HotbarIcon_1", "rifle_1", 45.0),
+    (
+        "doublebarrelshotgun",
+        "SM_Wep_Rifle_Assault_01 icon",
+        "shotgun_1",
+        45.0,
+    ),
+    ("microsmg", "MicroSMG_Hotbar_Icon_1", "smg-icon_0", 45.0),
+    ("revolver", "Deagle_Hotbar_Icon_1", "pistol-icon_0", 45.0),
+    ("shorty", "Shorty_Hotbar_Icon_0", "shotgun_1", 45.0),
+    (
+        "tacticalsmg",
+        "TacticalSMG_Hotbar_Icon_1",
+        "smg-icon_0",
+        45.0,
+    ),
+    (
+        "healingitemmed",
+        "HealthItem_Hotbar_Icon_1",
+        DEFAULT_ICON,
+        45.0,
+    ),
+];
+/// `armoritemmed`'s (`Shield Potion graphics.asset`), apart: the table above is for one-tier names.
+const ARMOR_ITEM_ICON: (&str, &str, &str, f32) = (
+    "armoritemmed",
+    "ArmorItem_Hotbar_Icon_1",
+    DEFAULT_ICON,
+    45.0,
+);
+
+/// A weapon's icons: (hotbar, kill feed, kill feed angle).
+fn icons(id: &str) -> Option<(&'static str, &'static str, f32)> {
+    if let Some(&(_, h, k, a)) = ICONS.iter().find(|x| x.0 == id) {
+        return Some((h, k, a));
+    }
+    let short = id.trim_start_matches("lol.1v1.weapons.");
+    let family = short.split("_br_").next().unwrap_or(short);
+    BR_ICONS
+        .iter()
+        .chain([&ARMOR_ITEM_ICON])
+        .find(|x| x.0 == family)
+        .map(|&(_, h, k, a)| (h, k, a))
+}
 
 /// `KillFeedItem` #10795: `_fallDamageSprite`, `_defaultSprite` (suicide, unknown source).
 const FALL_ICON: &str = "fallen-to-your-death";
@@ -175,10 +252,7 @@ pub fn slot_view(
     };
     SlotView {
         shown: true,
-        icon: ICONS
-            .iter()
-            .find(|(id, ..)| *id == def.id)
-            .map(|(_, icon, ..)| *icon),
+        icon: icons(&def.id).map(|i| i.0),
         selected,
         ammo: def.uses_ammo.then_some((n, n <= 0)),
         ammo_icon: def.uses_ammo && def.weapon_type != WeaponType::Recovery,
@@ -302,10 +376,9 @@ pub fn feed_line(
     };
     match killer {
         Some((name, weapon)) => {
-            let (icon, angle) = ICONS
-                .iter()
-                .find(|(id, ..)| Some(*id) == weapon)
-                .map_or((DEFAULT_ICON, 0.0), |(_, _, icon, a)| (*icon, *a));
+            let (icon, angle) = weapon
+                .and_then(icons)
+                .map_or((DEFAULT_ICON, 0.0), |(_, icon, a)| (icon, a));
             line(name, icon, angle, headshot, Some(victim))
         }
         // `OnKilledByNonPlayer`: "Zone", "FallDamage", else a suicide (`KillFeed.cs:45-56`).

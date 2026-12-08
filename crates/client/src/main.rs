@@ -10,6 +10,7 @@ mod arena_board;
 mod arena_hud;
 mod autopilot;
 mod boot;
+mod br_view;
 mod capture;
 mod character;
 mod choose_mode;
@@ -192,6 +193,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             clash_view::ClashViewPlugin,
             warmup::WarmupPlugin,
             items_view::ItemsViewPlugin,
+            br_view::BrViewPlugin,
         ))
         .add_systems(
             Update,
