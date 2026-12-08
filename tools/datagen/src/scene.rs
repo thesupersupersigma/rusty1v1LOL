@@ -50,6 +50,8 @@ pub(crate) struct Rend {
     pub(crate) enabled: bool,
     /// `m_Materials` guids, in order.
     pub(crate) materials: Vec<String>,
+    /// `m_StaticBatchInfo` (first sub-mesh, count) when the filter's mesh is the scene's combined mesh.
+    pub(crate) batch: Option<[u32; 2]>,
 }
 
 /// One YAML document: (class, fileID, top-level `m_*` keys, the items of its top-level lists
@@ -127,6 +129,13 @@ impl Scene {
             } else if let Some((_, _, keys, lists)) = docs.last_mut() {
                 if let (Some(k), Some(item)) = (in_list, line.strip_prefix("  - ")) {
                     lists.entry(k).or_default().push(item);
+                } else if let Some((k, v)) = line
+                    .strip_prefix("    ")
+                    .and_then(|l| l.split_once(':'))
+                    .filter(|(k, _)| matches!(*k, "firstSubMesh" | "subMeshCount"))
+                {
+                    // `m_StaticBatchInfo`'s two fields (a renderer of a statically batched mesh).
+                    keys.insert(k, v.trim());
                 } else if let Some((k, v)) = line
                     .strip_prefix("  ")
                     .filter(|l| l.starts_with("m_"))
@@ -228,6 +237,11 @@ impl Scene {
                         .insert(file_id(get("m_GameObject")?)?, mesh_ref(get("m_Mesh")?)?);
                 }
                 23 => s.renderers.push(Rend {
+                    batch: get("subMeshCount")
+                        .ok()
+                        .and_then(|n| n.parse::<u32>().ok())
+                        .filter(|&n| n > 0)
+                        .and_then(|n| Some([get("firstSubMesh").ok()?.parse().ok()?, n])),
                     go: file_id(get("m_GameObject")?)?,
                     enabled: get("m_Enabled")? == "1",
                     materials: lists

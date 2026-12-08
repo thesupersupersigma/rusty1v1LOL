@@ -194,7 +194,7 @@ fn prop_material(
 
 /// A map prop waiting for its GLB ("Starting..." waits for these, `main.rs`).
 #[derive(Component)]
-pub(crate) struct PropMesh(Handle<Gltf>, PropMat);
+pub(crate) struct PropMesh(Handle<Gltf>, PropMat, Option<[u32; 2]>);
 
 /// Props get their mesh (every primitive of the file's first mesh) once the GLB is in.
 fn prop_meshes(
@@ -210,18 +210,28 @@ fn prop_meshes(
             commands.entity(e).remove::<PropMesh>();
             continue;
         }
-        let Some(m) = gltfs
-            .get(&p.0)
-            .and_then(|g| g.meshes.first())
-            .and_then(|m| gltf_meshes.get(m))
-        else {
+        let Some(g) = gltfs.get(&p.0) else {
             continue;
         };
-        let mut c = commands.entity(e);
-        c.remove::<PropMesh>();
-        for prim in &m.primitives {
-            let mut child = commands.spawn((Mesh3d(prim.mesh.clone()), ChildOf(e)));
-            p.1.insert(&mut child);
+        // A batched renderer draws its sub-meshes of the combined mesh (one glTF mesh each), else the
+        // file's first mesh.
+        let [first, count] = p.2.unwrap_or([0, 1]);
+        let picked: Vec<_> = g
+            .meshes
+            .iter()
+            .skip(first as usize)
+            .take(count as usize)
+            .filter_map(|m| gltf_meshes.get(m))
+            .collect();
+        if picked.len() < count as usize && g.meshes.len() >= (first + count) as usize {
+            continue; // still loading
+        }
+        commands.entity(e).remove::<PropMesh>();
+        for m in picked {
+            for prim in &m.primitives {
+                let mut child = commands.spawn((Mesh3d(prim.mesh.clone()), ChildOf(e)));
+                p.1.insert(&mut child);
+            }
         }
     }
 }
@@ -322,7 +332,7 @@ fn setup(
             name => {
                 let gltf: Handle<Gltf> = server.load(format!("maps/meshes/{name}.glb"));
                 commands.spawn((
-                    PropMesh(gltf, material),
+                    PropMesh(gltf, material, p.submeshes),
                     Transform::from_rotation(Quat::from_rotation_y(std::f32::consts::PI)),
                     Visibility::default(),
                     ChildOf(parent),
@@ -495,11 +505,21 @@ fn avatars(
         // (`skins::pick`); an avatar whose skin file is still loading appears when it has arrived.
         let model = match (&art, &skins) {
             (Some(art), Some(skins)) => {
-                let wanted = sim
-                    .roster()
-                    .iter()
-                    .find(|r| r.player == a.id && a.kind == AvatarKind::Human)
-                    .map_or(skins.data.default.as_str(), |r| r.skin.as_str());
+                // A zombie wears its prefab's skin (`BotController._skinIdsOptions`; it has no roster row).
+                let zombie = sim.world().bots.iter().find_map(|b| match b.kind {
+                    rusty1v1_sim::bot::BotKind::Zombie { fast } if b.id == a.id => Some(fast),
+                    _ => None,
+                });
+                let zombie_skin = zombie
+                    .and_then(|fast| rusty1v1_sim::zombies::zombie_type(fast).skins.first())
+                    .and_then(|id| skins.data.find(id))
+                    .map(|s| s.id.as_str());
+                let wanted = zombie_skin.unwrap_or_else(|| {
+                    sim.roster()
+                        .iter()
+                        .find(|r| r.player == a.id && a.kind == AvatarKind::Human)
+                        .map_or(skins.data.default.as_str(), |r| r.skin.as_str())
+                });
                 match skins.choose(wanted, true) {
                     (Pick::Wait, _) => break,
                     (Pick::Character, _) => Some((art.scene.clone(), 0.0)),
