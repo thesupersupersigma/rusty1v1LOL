@@ -477,9 +477,23 @@ fn extract(re: &Path, dump: &str, scene: &str, modes: &Table, guids: &Guids) -> 
                 MeshRef::Builtin(id) => builtin_mesh(*id)?.to_owned(),
                 MeshRef::Asset(g) => stem(guids.get(g)?)?,
             },
-            position: bevy_pos(p),
-            rotation: bevy_rot(q),
-            scale: round_v(scl).as_vec3(),
+            // A batched mesh is already in world space.
+            position: if r.batch.is_some() {
+                Vec3::ZERO
+            } else {
+                bevy_pos(p)
+            },
+            rotation: if r.batch.is_some() {
+                Quat::IDENTITY
+            } else {
+                bevy_rot(q)
+            },
+            scale: if r.batch.is_some() {
+                Vec3::ONE
+            } else {
+                round_v(scl).as_vec3()
+            },
+            submeshes: r.batch,
             material,
         });
     }

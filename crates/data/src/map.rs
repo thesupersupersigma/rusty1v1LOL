@@ -276,6 +276,11 @@ pub struct Prop {
     pub position: Vec3,
     pub rotation: Quat,
     pub scale: Vec3,
+    /// A statically batched renderer (`m_StaticBatchInfo`): `mesh` is the scene's combined mesh, in world
+    /// space (the prop's transform is then the identity), and this renderer draws its sub-meshes `[first,
+    /// first + count)` (AssetRipper writes one glTF mesh per sub-mesh, in order).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub submeshes: Option<[u32; 2]>,
     /// The renderer's first material (index into `MapLayout::materials`); `None` without one.
     /// shortcut: other sub-mesh materials are not kept; keep them when a map shows the difference.
     #[serde(default, skip_serializing_if = "Option::is_none")]
