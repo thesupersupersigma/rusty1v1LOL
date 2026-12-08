@@ -37,13 +37,19 @@ const SCREENS: &[(&str, &str, i64, &[i64])] = &[
     ("hud", "NormalMap", 5114, &[12206]),
     // PauseCanvas/Pause Menu without its own copy of the settings page (the menu's is used).
     ("pause", "NormalMap", 4843, &[1223]),
-    // The 1v1, default (FFA) and team results and what leads to them; the Zombies, parkour, solo, bots
-    // practice and unranked-progress screens and the report popup are left out.
+    // The 1v1, default (FFA), team, solo (`SoloEndGameResults`) and bots practice results and what leads
+    // to them; the Zombies, parkour and unranked-progress screens and the report popup are left out, and
+    // so are the solo screens' backend panels (rank road, loot box, battle pass, XP events, play again as a
+    // team, the challenges `QuestsHolder`) and their 3D player rig (`Rendering`).
     (
         "results",
         "NormalMap",
         11318,
-        &[11451, 5134, 6690, 7488, 7672, 8970],
+        &[
+            11451, 5134, 7672, 8970, // other screens
+            7125, 2503, 2574, 5071, 1630, 1389, 9178, // SoloEndGameResults
+            1886, 1794, 5952, 2428, 425, 8544, // BotsPracticeEndGameResults
+        ],
     ),
     // MainCanvas/Counters/SafeArea/TeamsCanvas (`TeamScoreCounter`'s team boxes) and
     // MainCanvas/PlayerScoreboard (`ScoreboardUIManager`).

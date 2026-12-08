@@ -275,7 +275,8 @@ in a browser, since pointer lock needs a click).
 `--auto "<steps>"` (web: `&auto=`) drives the menus and matches unattended (`crates/client/src/autopilot.rs`):
 `click:<screen>/<path>`, `type:<text>`, `until:<screen>/<path>` / `until:match`, `wait:<s>`, `shot:<file>`,
 `bot:shooter|builder` (a scripted player from `rusty1v1_protocol::bot` plays the match), `release` (lets go of the
-mouse: the pause menu), `dump:<screen>/<path>` (logs a node and its parents), `quit`. It keeps the player's
+mouse: the pause menu), `dump:<screen>/<path>` (logs a node and its parents), `mode:<name>` (the mode the lobby
+plays, as a mode card sets it), `quit`. It keeps the player's
 profile out of it (memory only). Natively `shot:` writes the file; in a browser it logs `--auto: mark <file>` and
 `tools/web-smoke.mjs` takes the picture. Example: two clients against a server play a 1v1, get the result screen
 and Play again:

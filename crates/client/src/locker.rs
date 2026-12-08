@@ -557,9 +557,9 @@ fn paint(
 /// The render layer of the preview's camera, light and character.
 const LAYER: usize = 7;
 /// `ResultScreenPlayerTexture.renderTexture`: 1028 × 1028, no anti-aliasing.
-const TEXTURE_SIZE: u32 = 1028;
+pub(crate) const TEXTURE_SIZE: u32 = 1028;
 /// The avatar id of the preview's rig in [`Rigs`] (no sim avatar has it).
-const PREVIEW: EntityId = EntityId::MAX;
+pub(crate) const PREVIEW: EntityId = EntityId::MAX;
 /// `LockerScreenBackground/.../Camera` #110493: field of view 30°.
 const FOV_DEG: f32 = 30.0;
 /// `StorePlayer` #88549's rotation, (0, -0.9925, 0, 0.1219): turned 166° from facing away, so it faces
@@ -569,8 +569,8 @@ const FACING_DEG: f32 = 166.0;
 /// The preview (`3DPresenters/Skin`, `SkinPreviewPresenter`): a camera drawing the character into the
 /// texture of `PlayerTexture`, its light, the turntable and the model on it.
 #[derive(Resource)]
-struct Stage {
-    entities: [Entity; 3],
+pub(crate) struct Stage {
+    pub(crate) entities: [Entity; 3],
     turn: Entity,
     model: Option<(String, Entity)>,
     /// The pointer's last position while dragging (`DragToRotate`).
@@ -632,36 +632,19 @@ fn stage(
         return;
     };
     if !locker.open {
-        for e in stage.entities {
-            commands.entity(e).despawn();
-        }
-        rigs.0.remove(&PREVIEW);
+        drop_stage(&mut commands, &stage, &mut rigs);
         commands.remove_resource::<Stage>();
         return;
     }
-    // `SkinPreviewPresenter.ShowPreview` → `PlayerSkinManager.ChangeSkin`: the old look stays until the
-    // new one has loaded.
-    let wanted = locker.preview.as_str();
-    if stage.model.as_ref().is_none_or(|m| m.0 != wanted) {
-        let default = skins.data.default.clone();
-        skins.request(&server, wanted);
-        skins.request(&server, &default);
-        let (pick, scene) = skins.choose(wanted, art.is_some());
-        let scene = match (pick, scene, &art) {
-            (_, Some(s), _) => Some(s),
-            (Pick::Character, _, Some(a)) => Some((a.scene.clone(), 0.0)),
-            _ => None,
-        };
-        if let Some((scene, offset)) = scene {
-            if let Some((_, old)) = stage.model.take() {
-                commands.entity(old).despawn();
-                rigs.0.remove(&PREVIEW);
-            }
-            let m = character::spawn_model(&mut commands, scene, offset, stage.turn, PREVIEW);
-            commands.entity(m).insert(OnStage);
-            stage.model = Some((wanted.to_owned(), m));
-        }
-    }
+    show_skin(
+        &mut commands,
+        &mut stage,
+        &mut skins,
+        art.as_deref(),
+        &mut rigs,
+        &server,
+        &locker.preview,
+    );
     if let (Some(art), Some(rig)) = (&art, rigs.0.get_mut(&PREVIEW)) {
         character::idle(art, rig, time.delta_secs(), &mut players);
     }
@@ -686,10 +669,52 @@ fn stage(
     }
 }
 
+/// `SkinPreviewPresenter.ShowPreview` → `PlayerSkinManager.ChangeSkin`: puts skin `wanted` on the stage;
+/// the old look stays until the new one has loaded. The rig is [`PREVIEW`] in [`Rigs`].
+pub(crate) fn show_skin(
+    commands: &mut Commands,
+    stage: &mut Stage,
+    skins: &mut Skins,
+    art: Option<&CharacterArt>,
+    rigs: &mut Rigs,
+    server: &AssetServer,
+    wanted: &str,
+) {
+    if stage.model.as_ref().is_some_and(|m| m.0 == wanted) {
+        return;
+    }
+    let default = skins.data.default.clone();
+    skins.request(server, wanted);
+    skins.request(server, &default);
+    let (pick, scene) = skins.choose(wanted, art.is_some());
+    let scene = match (pick, scene, art) {
+        (_, Some(s), _) => Some(s),
+        (Pick::Character, _, Some(a)) => Some((a.scene.clone(), 0.0)),
+        _ => None,
+    };
+    if let Some((scene, offset)) = scene {
+        if let Some((_, old)) = stage.model.take() {
+            commands.entity(old).despawn();
+            rigs.0.remove(&PREVIEW);
+        }
+        let m = character::spawn_model(commands, scene, offset, stage.turn, PREVIEW);
+        commands.entity(m).insert(OnStage);
+        stage.model = Some((wanted.to_owned(), m));
+    }
+}
+
+/// Drops a stage and its rig.
+pub(crate) fn drop_stage(commands: &mut Commands, stage: &Stage, rigs: &mut Rigs) {
+    for e in stage.entities {
+        commands.entity(e).despawn();
+    }
+    rigs.0.remove(&PREVIEW);
+}
+
 /// The camera, the light and the turntable. Where the original's camera stands is set at run time (the
 /// scene's `Camera` #110493 is 6,400 units off to the side); this one frames the whole character in the
 /// square texture **(inferred)**, its background clear so the screen's art shows through.
-fn spawn_stage(commands: &mut Commands, image: Handle<Image>) -> Stage {
+pub(crate) fn spawn_stage(commands: &mut Commands, image: Handle<Image>) -> Stage {
     let layer = RenderLayers::layer(LAYER);
     let camera = commands
         .spawn((
