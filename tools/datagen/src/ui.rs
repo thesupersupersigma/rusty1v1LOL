@@ -44,6 +44,8 @@ const SCREENS: &[(&str, &str, i64, &[i64])] = &[
         11318,
         &[1589, 11451, 9589, 5134, 6690, 7488, 7672, 8970],
     ),
+    // PauseCanvas/ClashScreen (Box family): the round scoreboard and countdown, without the VS screen.
+    ("clash", "NormalMap", 8274, &[8272]),
     // The locker's list (`LockerScrollerController._scrollerRow`): a row prefab (`ScrollerRow`), its item
     // (`ScrollerViewItem`) and the placeholder that fills a short row. Prefabs, read like scenes.
     ("locker_row", "Row", 1709254077376921, &[]),
