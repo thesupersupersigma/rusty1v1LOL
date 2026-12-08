@@ -134,10 +134,24 @@ pub fn serve(
         } else {
             next + dt
         };
+        // How late this tick starts (`next` was already moved on by one `dt`).
+        let late = now.saturating_duration_since(next - dt);
         let before = lobby.bytes_sent;
         let r = lobby.tick();
         let busy = now.elapsed();
         window_busy += busy;
+        // A tick that started late or ran longer than a tick: a lag spike every client feels.
+        if late + busy > dt {
+            log!(
+                start,
+                "warn",
+                "tick_overrun",
+                late_us = late.as_micros() as u64,
+                step_us = busy.as_micros() as u64,
+                rooms = lobby.rooms().len(),
+                connections = lobby.connections()
+            );
+        }
         for (id, why) in &r.left {
             log!(start, "info", "disconnect", conn = *id, reason = why);
         }
