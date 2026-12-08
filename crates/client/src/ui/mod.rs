@@ -419,6 +419,12 @@ impl Ui {
                     ChildOf(entity),
                 ))
                 .id();
+            if let Some((offset, color)) = t.shadow {
+                commands.entity(label).insert(TextShadow {
+                    offset: Vec2::from(offset),
+                    color: srgba(color),
+                });
+            }
             commands.entity(entity).insert(Label(label));
         }
         let mut e = commands.entity(entity);

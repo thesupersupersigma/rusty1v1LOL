@@ -799,8 +799,9 @@ fn forget(sim: Res<Sim>, mut rigs: ResMut<Rigs>, avatars: Option<Res<Avatars>>) 
     if avatars.is_none() {
         return;
     }
+    // Stage rigs (the locker's, the result and VS screens') have ids from `EntityId::MAX` down.
     let n = sim.world().avatars.len() as EntityId;
-    rigs.0.retain(|&id, _| id < n);
+    rigs.0.retain(|&id, _| id < n || id > EntityId::MAX - 16);
 }
 
 pub struct CharacterPlugin;

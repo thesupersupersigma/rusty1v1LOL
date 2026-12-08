@@ -13,7 +13,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use std::collections::{BTreeSet, HashMap};
 use std::io::BufRead;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// (screen name, scene, root GameObject, subtrees left out). Roots and the reasons for leaving parts
 /// out are in `docs/port/ui.md` §3 and §8.
@@ -55,8 +55,9 @@ const SCREENS: &[(&str, &str, i64, &[i64])] = &[
     // MainCanvas/PlayerScoreboard (`ScoreboardUIManager`).
     ("team_scores", "NormalMap", 1621, &[]),
     ("scoreboard", "NormalMap", 6355, &[]),
-    // PauseCanvas/ClashScreen (Box family): the round scoreboard and countdown, without the VS screen.
-    ("clash", "NormalMap", 8274, &[8272]),
+    // PauseCanvas/ClashScreen: the round scoreboard, the countdown and the VS screen (`Container`),
+    // without the VS screen's 3D player rigs (`CharacterHolder-l`, `-r`; drawn into `PlayerTexture`).
+    ("clash", "NormalMap", 8274, &[6529, 6528]),
     // The locker's list (`LockerScrollerController._scrollerRow`): a row prefab (`ScrollerRow`), its item
     // (`ScrollerViewItem`) and the placeholder that fills a short row. Prefabs, read like scenes.
     ("locker_row", "Row", 1709254077376921, &[]),
@@ -174,6 +175,89 @@ fn xy(v: &Value) -> [f32; 2] {
 }
 
 /// The file name of a referenced asset without its extension (`Sprite/square.asset` -> `square`).
+/// TMP materials' underlays by material guid (texels: offset x `_GradientScale` x `_ScaleRatioC`, colour)
+/// and font assets' `m_PointSize` by guid, read once from the export (`Material/`, `MonoBehaviour/`,
+/// `Resources/`).
+#[allow(clippy::type_complexity)]
+static TMP: std::sync::OnceLock<(
+    HashMap<String, ([f32; 2], [f32; 4])>,
+    HashMap<String, f32>,
+)> = std::sync::OnceLock::new();
+
+fn read_tmp(assets: &Path) -> Res<()> {
+    let mut mats = HashMap::new();
+    let mut fonts = HashMap::new();
+    let mut files = Vec::new();
+    let mut dirs: Vec<PathBuf> = ["Material", "MonoBehaviour", "Resources"]
+        .iter()
+        .map(|d| assets.join(d))
+        .collect();
+    while let Some(d) = dirs.pop() {
+        for e in std::fs::read_dir(&d)? {
+            let path = e?.path();
+            if path.is_dir() {
+                dirs.push(path);
+            } else if matches!(path.extension().and_then(|x| x.to_str()), Some("mat" | "asset")) {
+                files.push(path);
+            }
+        }
+    }
+    {
+        for path in files {
+            let ext = if path.extension().and_then(|x| x.to_str()) == Some("mat") {
+                "mat"
+            } else {
+                "asset"
+            };
+            let text = std::fs::read_to_string(&path)?;
+            let Ok(meta) = std::fs::read_to_string(path.with_extension(format!("{ext}.meta"))) else {
+                continue;
+            };
+            let Some(guid) = meta.lines().find_map(|l| l.strip_prefix("guid: ")) else {
+                continue;
+            };
+            let value = |k: &str| {
+                text.lines()
+                    .find_map(|l| l.trim().strip_prefix(k))
+                    .map(str::trim)
+            };
+            if ext == "asset" {
+                if let Some(pt) = value("m_PointSize:").and_then(|v| v.parse::<f32>().ok()) {
+                    fonts.insert(guid.trim().to_owned(), pt);
+                }
+                continue;
+            }
+            let f = |k: &str| value(k).and_then(|v| v.parse::<f32>().ok());
+            let color = value("_UnderlayColor:").and_then(|v| {
+                let c = crate::scene::flow(v).ok()?;
+                Some(["r", "g", "b", "a"].map(|k| c.get(k).copied().unwrap_or(0.0) as f32))
+            });
+            if let (Some(color), Some(x), Some(y)) =
+                (color, f("_UnderlayOffsetX:"), f("_UnderlayOffsetY:"))
+            {
+                // A shader keyword decides whether the underlay draws; an invisible colour or no offset
+                // draws nothing either way.
+                let on = text.contains("UNDERLAY_ON") && color[3] > 0.0 && (x != 0.0 || y != 0.0);
+                if on {
+                    let scale = f("_GradientScale:").unwrap_or(5.0) * f("_ScaleRatioC:").unwrap_or(1.0);
+                    mats.insert(guid.trim().to_owned(), ([x * scale, y * scale], color));
+                }
+            }
+        }
+    }
+    let _ = TMP.set((mats, fonts));
+    Ok(())
+}
+
+/// A text's underlay in canvas units at `size` (TMP: texels scaled by size / point size; +y down here).
+fn underlay(material: &Value, font: &Value, size: f32) -> Option<([f32; 2], [f32; 4])> {
+    let (mats, fonts) = TMP.get()?;
+    let (texels, color) = mats.get(material["guid"].as_str()?)?;
+    let pt = fonts.get(font["guid"].as_str()?).copied().unwrap_or(90.0);
+    let k = size / pt;
+    Some(([texels[0] * k, -texels[1] * k], *color))
+}
+
 fn asset_name(v: &Value) -> Option<String> {
     let path = v["path"].as_str()?;
     let file = path.rsplit('/').next()?;
@@ -350,6 +434,7 @@ fn convert(
                     ],
                     style: num(&f["m_fontStyle"]) as u16,
                     wrap: flag(&f["m_enableWordWrapping"]) || flag(&f["m_TextWrappingMode"]),
+                    shadow: underlay(&f["m_sharedMaterial"], &f["m_fontAsset"], num(&f["m_fontSize"])),
                 });
             }
             "JustPlay.Localization.LocalizedTextMeshPro" => {
@@ -370,6 +455,7 @@ fn convert(
                     // The text component comes later in the list; keep the key until it does.
                     out.text = Some(UiText {
                         key,
+                        shadow: None,
                         font: String::new(),
                         size: 0.0,
                         auto_size: None,
@@ -535,6 +621,7 @@ fn modes(exp: &Path, sprites: &mut BTreeSet<String>) -> Res<Vec<UiMode>> {
 }
 
 pub fn generate(re: &Path) -> Res<Vec<Output>> {
+    read_tmp(&crate::util::export(re).join("Assets"))?;
     let mut scenes: HashMap<&str, HashMap<i64, Node>> = HashMap::new();
     for &(_, scene, _, _) in SCREENS.iter().chain([&("", SCALER.0, 0, &[][..])]) {
         if !scenes.contains_key(scene) {

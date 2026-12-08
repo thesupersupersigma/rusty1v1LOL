@@ -166,6 +166,10 @@ pub struct UiText {
     /// `m_fontStyle` bits (1 bold, 2 italic, 4 underline, 8 lower case, 16 upper case...).
     pub style: u16,
     pub wrap: bool,
+    /// The TMP material's underlay, a hard shadow (`_UnderlayColor`, `_UnderlayOffsetX/Y`): offset in
+    /// canvas units (+y down) at this size, colour sRGB. `None` without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shadow: Option<([f32; 2], [f32; 4])>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
