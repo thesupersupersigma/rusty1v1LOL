@@ -298,10 +298,9 @@ fn score_modes_respawn_and_time_out_on_the_top_score() {
     }
 }
 
-/// Core issue (reported, not ours to fix): `World::step` ticks the respawn timer of an avatar that died
-/// earlier in the same step when its id is higher than its killer's (the avatar loop runs `tick_respawn`
-/// for dead avatars after the killer acted), so the respawn comes after 39 steps (1.95 s) instead of 40
-/// (`PlayersManager.PlayerDiedRemote`: `max(RespawnDelay, MinRespawnTime)` = 2 s, whoever kills).
+/// The respawn comes 40 steps (2 s) after the death whoever kills (`PlayersManager.PlayerDiedRemote`:
+/// `max(RespawnDelay, MinRespawnTime)`); until the master fixed it, a victim with a higher id than its
+/// killer respawned a step early (the avatar loop ticked its timer in the step it died).
 #[test]
 fn respawn_takes_exactly_two_seconds_whoever_kills() {
     let (mut w, p, _) = started("FFA_Normal", 2, 22);

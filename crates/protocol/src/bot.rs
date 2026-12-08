@@ -84,13 +84,15 @@ impl Bot {
     }
 }
 
-/// Feet of the nearest other living human.
+/// Feet of the nearest other living human not on its team.
 fn nearest(world: &World, me: EntityId) -> Option<Vec3> {
     let mine = world.avatar(me)?.pos;
+    let team = |p: EntityId| world.game.as_ref().and_then(|g| g.team_of(p));
     world
         .avatars
         .iter()
         .filter(|o| o.id != me && o.alive && o.kind == AvatarKind::Human)
+        .filter(|o| team(me).is_none() || team(o.id) != team(me))
         .map(|o| o.pos)
         .min_by(|x, y| x.distance(mine).total_cmp(&y.distance(mine)))
 }
