@@ -75,11 +75,12 @@ pub fn result_of(
 }
 
 /// Whether a match counts into the stats (`ModeInfo.ShouldUpdateProgressAndStats`, `DEC/ModeInfo.cs:447`):
-/// not offline, not Zombies, Race or without a win condition. The original also skips custom games,
-/// and its `1v1` is one (a party mode); here every `1v1` is matchmade like its public 1v1 modes, so it
-/// counts (a decision, `docs/port/ui.md` §4).
+/// not offline, not a custom game (the `1v1` mode is one, so its wins are not counted: Super's decision
+/// of 2026-12-08, `docs/port/ui.md` §4), not Zombies, Race or without a win condition. `GachaFTUE` is
+/// never active here.
 pub fn counts(mode: &ModeInfo) -> bool {
     !mode.is_offline
+        && !mode.is_custom_game
         && !matches!(
             mode.win_condition_type,
             WinConditionType::Zombies | WinConditionType::Undefined | WinConditionType::Race
@@ -430,7 +431,9 @@ mod tests {
         assert_eq!(result_of(m, Some(&tie), 0, false), MatchResult::Tie);
         let practice = data.modes.mode("Practice").unwrap();
         assert_eq!(result_of(practice, Some(&won), 1, false), MatchResult::None);
-        assert!(counts(m) && !counts(practice));
+        assert!(!counts(m), "1v1 is a custom game");
+        assert!(!counts(practice));
+        assert!(counts(data.modes.mode("1v1_Competitive").unwrap()));
         let mut g = Match::new();
         g.outcome = Some(won);
         let roster = [entry(0, "Super", 0, 1), entry(1, "Friend", 1, 0)];
