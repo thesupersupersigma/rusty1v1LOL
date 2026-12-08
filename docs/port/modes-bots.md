@@ -157,3 +157,11 @@ and BR_Western: every bot lands, attacks, shoots and kills, the same seed gives 
 Done: §1-§3 for every BR bot mode (BR_City, BR_Western, BR_Dragons_Island; BR_Practice_City as the original's
 code says). Missing: emotes, champions/abilities, skins/names, the 2-bots-per-target cap, the spawn delay, the
 online difficulty by rating. Depends on: §6 (core), the Battle Royale family's platform, dive and glide.
+
+## 9. Screenshots (Xvfb, `ignored/screenshots/task12/bots/`)
+
+`rusty1v1 --mode BotsPracticeMatch --seed 1` (BR_Western), taken with §6 items 1-4 applied locally and a stand-in
+for the Battle Royale family's dissolve (platform colliders off at `GameStarted`, no fall damage), neither
+committed: `1_platform` (the 15 bots walking to players on the waiting platform), `2_platform_dissolved` (all
+dove), `3_spread_t600` / `4_spread_t1200` (top-down: bots spread over the map, a tracer, 12 then 3 left),
+`5_player_t300` .. `7_player_t600` (bots with their guns shooting at the idle player).
