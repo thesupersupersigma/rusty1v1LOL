@@ -33,6 +33,7 @@ mod sim;
 mod skins;
 mod toon;
 mod ui;
+mod warmup;
 mod zone_view;
 
 use bevy::asset::io::AssetSourceBuilder;
@@ -188,6 +189,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             locker::LockerPlugin,
             zone_view::ZoneViewPlugin,
             clash_view::ClashViewPlugin,
+            warmup::WarmupPlugin,
         ))
         .add_systems(
             Update,

@@ -276,11 +276,21 @@ impl Library {
             .map_or(&[], Vec::as_slice)
     }
 
+    /// Every model part: pieces, doors and weapons.
+    pub fn parts(&self) -> impl Iterator<Item = &Part> {
+        let pieces = self.pieces.values().chain(self.doors.values());
+        pieces.chain(self.weapons.values()).flatten()
+    }
+
     pub fn sound(&self, name: &str) -> Option<(Handle<AudioSource>, f32)> {
         let volume = SOUNDS.iter().find(|s| s.0 == name)?.1;
         Some((self.sounds.get(name)?.clone(), volume))
     }
 }
+
+/// Keeps every map's art loaded for the whole session.
+#[derive(Resource)]
+struct MapArt(#[allow(dead_code)] Vec<UntypedHandle>);
 
 #[derive(Resource)]
 struct Loading {
@@ -293,9 +303,11 @@ struct Art {
     data: DataPack,
     /// The skin the player wears (an id of `skins.ron`).
     skin: String,
-    /// Skin files to have before the match starts: the player's own and the default's, which every
-    /// fallback leads to. Other players' skins load once the roster names them (`skins.rs`).
+    /// Skin files to have before any match starts: every skin, so a player who joins does not load
+    /// one mid-match (Task 11's lag spikes; the player's own skin first).
     skins: Vec<(String, Handle<Gltf>)>,
+    /// Every map's meshes and textures (`MapLayout::props`), kept loaded for the same reason.
+    maps: Vec<UntypedHandle>,
     skin_paths: HashMap<String, String>,
     ground: Option<Handle<Image>>,
     models: Vec<(&'static str, Handle<Gltf>)>,
@@ -462,11 +474,38 @@ fn texts_then_art(
         .filter_map(|s| Some((s.id.clone(), names.get(&format!("{SKIN}{}", s.id))?.clone())))
         .collect();
     let mut skins = Vec::new();
-    for id in [skin.as_str(), data.skins.default.as_str()] {
+    let ids = [skin.as_str(), data.skins.default.as_str()]
+        .into_iter()
+        .chain(data.skins.skins.iter().map(|s| s.id.as_str()));
+    for id in ids {
         if let (Some(p), false) = (skin_paths.get(id), skins.iter().any(|(i, _)| i == id)) {
             skins.push((id.to_owned(), server.load::<Gltf>(p.clone())));
         }
     }
+    // The same paths `scene.rs` loads (a typed load: `GlbBytesLoader` claims `.glb` too).
+    let mut map_files = std::collections::BTreeSet::new();
+    for p in std::iter::once(&data.practice_map).chain(&data.maps).flat_map(|m| &m.props) {
+        if !matches!(p.mesh.as_str(), "Cube" | "Plane") {
+            map_files.insert((true, p.mesh.clone()));
+        }
+        if let Some(t) = &p.texture {
+            map_files.insert((false, t.clone()));
+        }
+    }
+    let maps = map_files
+        .into_iter()
+        .map(|(mesh, name)| {
+            if mesh {
+                server
+                    .load::<Gltf>(format!("maps/meshes/{name}.glb"))
+                    .untyped()
+            } else {
+                server
+                    .load::<Image>(format!("maps/textures/{name}.png"))
+                    .untyped()
+            }
+        })
+        .collect();
     // Optional: until the Unity bake exists (and in CI packages) players are capsules.
     let character = names
         .get(CHARACTER)
@@ -479,6 +518,7 @@ fn texts_then_art(
         data,
         skin,
         skins,
+        maps,
         skin_paths,
         ground,
         models,
@@ -714,9 +754,15 @@ fn finish(
     mut fixed: ResMut<Time<Fixed>>,
     mut text: Query<&mut Text, With<LoadingText>>,
     mut exit: MessageWriter<AppExit>,
+    ui: Option<Res<crate::ui::Ui>>,
+    ui_failed: Option<Res<crate::ui::UiFailed>>,
 ) {
     let Some(loading) = loading else { return };
     let Some(art) = &loading.art else { return };
+    if ui.is_none() && ui_failed.is_none() {
+        return; // the screens' sprites are part of the wait
+    }
+    let sprites = ui.iter().flat_map(|u| &u.sprites);
     let handles = art.models.iter().map(|(n, h)| (*n, h.id().untyped()));
     let handles = handles.chain(art.sounds.iter().map(|(n, h)| (*n, h.id().untyped())));
     let handles: Vec<_> = handles
@@ -728,6 +774,8 @@ fn finish(
             ]
         }))
         .chain(art.skins.iter().map(|(_, h)| ("a skin", h.id().untyped())))
+        .chain(art.maps.iter().map(|h| ("a map mesh or texture", h.id())))
+        .chain(sprites.map(|h| ("a UI sprite", h.id().untyped())))
         .collect();
     let state = |id: UntypedAssetId| server.recursive_dependency_load_state(id);
     let pending = handles
@@ -756,6 +804,7 @@ fn finish(
         skins.adopt(id, handle.clone());
     }
     commands.insert_resource(skins);
+    commands.insert_resource(MapArt(art.maps.clone()));
     lib.sounds
         .retain(|_, h| server.load_state(h.id()).is_loaded());
     lib.character = art.character.clone().filter(|c| {
