@@ -1,9 +1,21 @@
-//! `bots.ron` from the three `BotDifficultySettings` assets (`docs/map/modes.md` §9).
+//! `bots.ron` from the three `BotDifficultySettings` assets (`docs/map/modes.md` §9) and each Battle Royale
+//! scene's `BotsManager` (`RE/modes/bots.md` §2, `docs/port/modes-bots.md`).
+use crate::scene::Scene;
 use crate::util::{export, ron};
 use crate::{Output, Res};
-use rusty1v1_data::bots::{BotDifficulty, BotsFile};
+use rusty1v1_data::bots::{BotDifficulty, BotInit, BotLoadout, BotsFile, BotsManager};
+use rusty1v1_data::coords;
 use rusty1v1_data::files;
+use serde_json::Value;
 use std::path::Path;
+
+/// Scene dumps with a `BotsManager` among the extracted maps (`Mini_BR_City` has none).
+const SCENES: &[&str] = &[
+    "Battle_Royale__BR_City",
+    "Battle_Royale__BR_Western",
+    "Battle_Royale__BR_Dragons_Island",
+    "Battle_Royale__BR_Practice_City",
+];
 
 pub fn generate(re: &Path) -> Res<Vec<Output>> {
     let dir = export(re).join("Assets/MonoBehaviour");
@@ -41,8 +53,108 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
             chance_to_shoot_back_at_opponent: f("ChanceToShootBackAtOpponent")?,
         });
     }
+    let managers = SCENES
+        .iter()
+        .map(|d| manager(re, d).map_err(|e| format!("{d}: {e}").into()))
+        .collect::<Res<Vec<_>>>()?;
     Ok(vec![Output {
         rel: files::BOTS,
-        text: ron(&BotsFile { difficulties })?,
+        text: ron(&BotsFile {
+            difficulties,
+            managers,
+        })?,
     }])
+}
+
+fn manager(re: &Path, dump: &str) -> Res<BotsManager> {
+    let jsonl = re.join(format!("modes/scene_components/{dump}.jsonl"));
+    let text = std::fs::read_to_string(&jsonl).map_err(|e| format!("{}: {e}", jsonl.display()))?;
+    let lines: Vec<Value> = text
+        .lines()
+        .map(serde_json::from_str)
+        .collect::<Result<_, _>>()?;
+    let class = |c: &str| lines.iter().find(|v| v["class"] == c);
+    let map = class("Map").ok_or("no Map")?;
+    let bm = &class("JustPlay.Bots.BotsManager").ok_or("no BotsManager")?["fields"];
+    let scene_rel = map["scene"].as_str().ok_or("Map line has no scene")?;
+    let s = Scene::read(&re.join("../..").join(scene_rel))?;
+    let scene = scene_rel
+        .split("Assets/Scenes/")
+        .nth(1)
+        .and_then(|p| p.strip_suffix(".unity"))
+        .ok_or("scene path")?
+        .to_owned();
+
+    let fid = |v: &Value| -> Res<i64> { Ok(v["fileID"].as_str().ok_or("fileID")?.parse()?) };
+    let list = |v: &Value| v.as_array().map_or(&[][..], |a| a.as_slice()).to_vec();
+    let strings = |v: &Value| -> Vec<String> {
+        list(v)
+            .iter()
+            .filter_map(|s| s.as_str().map(str::to_owned))
+            .collect()
+    };
+    let num = |v: &Value| -> Res<f32> { Ok(v.as_str().ok_or("number")?.parse()?) };
+    let pos = |t: i64| -> Res<glam::Vec3> {
+        let p = s.world(t)?.0;
+        Ok(coords::pos(((p * 1e4).round() / 1e4).as_vec3()))
+    };
+    // `NodePath.GetNodes`: `GetComponentsInChildren<Transform>()` without its own, depth first, active only.
+    fn walk(s: &Scene, t: i64, out: &mut Vec<i64>) -> Res<()> {
+        for &c in s.children(t)? {
+            if s.active(s.tr(c)?.go)? {
+                out.push(c);
+                walk(s, c, out)?;
+            }
+        }
+        Ok(())
+    }
+    let path = |v: &Value| -> Res<Vec<glam::Vec3>> {
+        let go = *s.behaviours.get(&fid(v)?).ok_or("NodePath not found")?;
+        let mut ts = Vec::new();
+        walk(&s, s.go_tr[&go], &mut ts)?;
+        ts.into_iter().map(pos).collect()
+    };
+    let bots = list(&bm["_botsInitializationData"])
+        .iter()
+        .map(|b| -> Res<BotInit> {
+            Ok(BotInit {
+                paths: list(&b["BotPaths"]).iter().map(path).collect::<Res<_>>()?,
+                emotes: strings(&b["BotEmotesIds"]),
+                weapons: strings(&b["BotWeaponsIds"]),
+                skins: strings(&b["BotSkins"]),
+            })
+        })
+        .collect::<Res<_>>()?;
+    let ids = |v: &Value| -> Vec<String> {
+        list(v)
+            .iter()
+            .filter_map(|x| x["ItemID"].as_str().map(str::to_owned))
+            .collect()
+    };
+    let loadouts = list(&bm["_botsLoadoutData"]["_keyValues"])
+        .iter()
+        .map(|kv| -> Res<BotLoadout> {
+            Ok(BotLoadout {
+                min_power_score: kv["_key"].as_str().ok_or("key")?.parse()?,
+                weapons: ids(&kv["_value"]["WeaponPool"]),
+                armors: ids(&kv["_value"]["ArmorPool"]),
+            })
+        })
+        .collect::<Res<_>>()?;
+    Ok(BotsManager {
+        scene,
+        default_difficulty: bm["_defaultBotsDifficulty"]
+            .as_str()
+            .ok_or("_defaultBotsDifficulty")?
+            .parse()?,
+        spawn_points: list(&bm["_spawnPoint"])
+            .iter()
+            .map(|v| pos(fid(v)?))
+            .collect::<Res<_>>()?,
+        bots,
+        loadouts,
+        loadout_level_mult: num(&bm["_loadoutLevelMult"])?,
+        loadout_min_level: num(&bm["_loadoutMinLevel"])? as i32,
+        loadout_max_level: num(&bm["_loadoutMaxLevel"])? as i32,
+    })
 }
