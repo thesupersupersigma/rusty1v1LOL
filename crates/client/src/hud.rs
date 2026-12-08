@@ -64,6 +64,8 @@ const ICONS: [(&str, &str, &str, f32); 4] = [
 
 /// `KillFeedItem` #10795: `_fallDamageSprite`, `_defaultSprite` (suicide, unknown source).
 const FALL_ICON: &str = "fallen-to-your-death";
+/// `KillFeedItem._zoneSprite` (`DisplayKilledByZone`).
+const ZONE_ICON: &str = "zone-effect-death";
 const DEFAULT_ICON: &str = "death-notif";
 /// `KillFeed` #5105 `FeedItemDisplayTime` and `KillFeedItem._disappearDuration`.
 const FEED_TIME: f32 = 5.0 + 0.117;
@@ -306,7 +308,8 @@ pub fn feed_line(
                 .map_or((DEFAULT_ICON, 0.0), |(_, _, icon, a)| (*icon, *a));
             line(name, icon, angle, headshot, Some(victim))
         }
-        // `OnKilledByNonPlayer`: "FallDamage", else a suicide.
+        // `OnKilledByNonPlayer`: "Zone", "FallDamage", else a suicide (`KillFeed.cs:45-56`).
+        None if cause == DamageCause::Storm => line(victim, ZONE_ICON, 0.0, false, None),
         None if cause == DamageCause::Fall => line(victim, FALL_ICON, 0.0, false, None),
         None => line(victim, DEFAULT_ICON, 0.0, false, None),
     }
