@@ -51,6 +51,10 @@ impl Bot {
 /// A bot's mind: one command per step, from what the world shows (and its own memory).
 pub trait Brain: Send + Sync {
     fn think(&mut self, w: &World, me: EntityId) -> PlayerInput;
+
+    /// What the last step reported (`PlayersManager.PlayerDamaged` and the like), before the next think.
+    /// Task 12 (Bots): the BR bots shoot back from it; the room passes every step's events.
+    fn hear(&mut self, _w: &World, _me: EntityId, _events: &[crate::event::SimEvent]) {}
 }
 
 /// Stands still and looks where it looks: the brain of a kind no family drives yet.
