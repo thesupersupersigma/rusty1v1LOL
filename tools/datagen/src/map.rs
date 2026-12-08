@@ -46,7 +46,7 @@ const DUMMIES: &[&str] = &[
 ];
 
 /// The other scenes: (output file, scene components dump, scene as `nonbuildable_boxes.csv` names it).
-const MAPS: [(&str, &str, &str); 6] = [
+const MAPS: &[(&str, &str, &str)] = &[
     (
         "maps/NormalMapZone.ron",
         "Maps__NormalMapZone",
@@ -69,6 +69,23 @@ const MAPS: [(&str, &str, &str); 6] = [
         "Maps/BoxFight_Big",
     ),
     ("maps/Cubes.ron", "ZoneWars__Cubes", "Maps/ZoneWars/Cubes"),
+    ("maps/BR_City.ron", "Battle_Royale__BR_City", "Maps/Battle_Royale/BR_City"),
+    ("maps/BR_Western.ron", "Battle_Royale__BR_Western", "Maps/Battle_Royale/BR_Western"),
+    ("maps/BR_Dragons_Island.ron", "Battle_Royale__BR_Dragons_Island", "Maps/Battle_Royale/BR_Dragons_Island"),
+    ("maps/Mini_BR_City.ron", "Battle_Royale__Mini_BR_City", "Maps/Battle_Royale/Mini_BR_City"),
+    ("maps/BR_Practice_City.ron", "Battle_Royale__BR_Practice_City", "Maps/Battle_Royale/BR_Practice_City"),
+    ("maps/Clash_City.ron", "1v1_Clash__Clash_City", "Maps/1v1_Clash/Clash_City"),
+    ("maps/Clash_Western.ron", "1v1_Clash__Clash_Western", "Maps/1v1_Clash/Clash_Western"),
+    ("maps/Zombies.ron", "Maps__Zombies", "Maps/Zombies"),
+    ("maps/LOLBall_Arena.ron", "LOL_Ball__LOLBall_Arena", "Maps/LOL_Ball/LOLBall_Arena"),
+    ("maps/LOLBall_City.ron", "LOL_Ball__LOLBall_City", "Maps/LOL_Ball/LOLBall_City"),
+    ("maps/LOLBall_Western.ron", "LOL_Ball__LOLBall_Western", "Maps/LOL_Ball/LOLBall_Western"),
+    ("maps/Farm.ron", "Maps__Farm", "Maps/Farm"),
+    ("maps/CityMap.ron", "ZoneWars__CityMap", "Maps/ZoneWars/CityMap"),
+    ("maps/AimTrainer.ron", "Offline__AimTrainer", "Maps/Offline/AimTrainer"),
+    ("maps/WeaponTestOffline.ron", "Offline__WeaponTestOffline", "Maps/Offline/WeaponTestOffline"),
+    ("maps/ShortTutorial.ron", "Other__ShortTutorial", "Other/ShortTutorial"),
+    ("maps/LongTutorial.ron", "Other__LongTutorial", "Other/LongTutorial"),
 ];
 
 /// Unity's built-in meshes by fileID (`Library/unity default resources`).
@@ -88,8 +105,8 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
     let mut out = vec![practice(re)?];
     let modes = read_csv(&re.join("modes/modes_decoded.csv"))?;
     let guids = Guids::index(&crate::util::export(re).join("Assets"))?;
-    for (file, dump, scene) in MAPS {
-        let m = extract(re, dump, scene, &modes, &guids)?;
+    for &(file, dump, scene) in MAPS {
+        let m = extract(re, dump, scene, &modes, &guids).map_err(|e| format!("{scene}: {e}"))?;
         m.layout.validate()?;
         out.push(Output {
             rel: file,
@@ -369,7 +386,8 @@ fn extract(re: &Path, dump: &str, scene: &str, modes: &Table, guids: &Guids) -> 
     let mut materials: Vec<MapMaterial> = Vec::new();
     let mut material_index: HashMap<String, u32> = HashMap::new();
     for r in &s.renderers {
-        let Some(mesh) = s.filters.get(&r.go) else {
+        // A renderer whose filter names no mesh (fileID 0) draws nothing.
+        let Some(mesh) = s.filters.get(&r.go).filter(|m| **m != MeshRef::Builtin(0)) else {
             continue;
         };
         let t = s.go_tr[&r.go];
@@ -441,7 +459,227 @@ fn extract(re: &Path, dump: &str, scene: &str, modes: &Table, guids: &Guids) -> 
     layout.props = props;
     layout.zone = zone.as_ref().map(zone_def).transpose()?;
     layout.game_start_delay = Some(num_field(&gm, "_gameStartDelay")?);
+    layout.glide_height = num_field(&map, "_glideStartingHeight").ok();
+    let lines = scene_lines(re, dump)?;
+    layout.loot = loot(&lines, s, guids)?;
+    layout.bot_graph = bot_graph(&lines, s)?;
     Ok(Extracted { layout })
+}
+
+/// Every component line of a scene dump.
+fn scene_lines(re: &Path, dump: &str) -> Res<Vec<serde_json::Value>> {
+    let jsonl = re.join(format!("modes/scene_components/{dump}.jsonl"));
+    let text = std::fs::read_to_string(&jsonl).map_err(|e| format!("{}: {e}", jsonl.display()))?;
+    Ok(text
+        .lines()
+        .map(serde_json::from_str)
+        .collect::<Result<_, _>>()?)
+}
+
+fn fnum(v: &serde_json::Value) -> Res<f32> {
+    v.as_str()
+        .and_then(|s| s.parse().ok())
+        .ok_or_else(|| format!("not a number: {v}").into())
+}
+
+fn pools(v: &serde_json::Value) -> Res<Vec<WeaponPool>> {
+    v.as_array()
+        .map_or(&[][..], |a| a.as_slice())
+        .iter()
+        .map(|p| -> Res<WeaponPool> {
+            Ok(WeaponPool {
+                drop_rate: fnum(&p["DropRate"])?,
+                weapons: p["WeaponPool"]
+                    .as_array()
+                    .map_or(&[][..], |a| a.as_slice())
+                    .iter()
+                    .filter_map(|w| w.as_str())
+                    .map(|w| w.trim_start_matches("lol.1v1.weapons.").to_owned())
+                    .collect(),
+            })
+        })
+        .collect()
+}
+
+/// The GameObject at `path` (first of equal paths), its world transform, and its children's colliders.
+fn go_at(s: &Scene, path: &str) -> Res<i64> {
+    let mut found = None;
+    for &go in s.gos.keys() {
+        if s.path(go).is_ok_and(|p| p == path) {
+            found = Some(found.map_or(go, |f: i64| f.min(go)));
+        }
+    }
+    found.ok_or_else(|| format!("no GameObject at {path}").into())
+}
+
+/// World radii of the sphere colliders on `go` and below it, smallest first.
+fn spheres_under(s: &Scene, go: i64) -> Res<Vec<f32>> {
+    let root = s.path(go)?;
+    let mut out = Vec::new();
+    for c in &s.colliders {
+        if c.class != 135 || !c.enabled {
+            continue;
+        }
+        let p = s.path(c.go)?;
+        if p == root || p.starts_with(&format!("{root}/")) {
+            let (_, _, scl) = s.world(s.go_tr[&c.go])?;
+            let r = c.round_shape.map_or(0.0, |r| r.1) * scl.abs().max_element();
+            out.push(((r * 1e4).round() / 1e4) as f32);
+        }
+    }
+    out.sort_by(f32::total_cmp);
+    Ok(out)
+}
+
+/// `WeaponPickupRandomizer`, `WeaponPickup`s and `SupplyCrate`s of the scene (`docs/map/modes.md` §6).
+fn loot(lines: &[serde_json::Value], s: &Scene, guids: &Guids) -> Res<Option<Loot>> {
+    let of = |class: &'static str| lines.iter().filter(move |v| v["class"] == class);
+    let weapon_pools = of("WeaponPickupRandomizer")
+        .next()
+        .map(|r| pools(&r["fields"]["_possibleWeapons"]))
+        .transpose()?
+        .unwrap_or_default();
+    let mut weapon_pickups = Vec::new();
+    for w in of("WeaponPickup") {
+        let path = w["path"].as_str().ok_or("pickup without path")?.to_owned();
+        let go = go_at(s, &path)?;
+        if !s.active(go)? {
+            continue;
+        }
+        let (p, q, _) = s.world(s.go_tr[&go])?;
+        let f = &w["fields"];
+        // `_defaultWeapon`: a `WeaponBaseData` asset; its file is named after the weapon id.
+        let weapon = crate::scene::guid(&f["_defaultWeapon"].to_string().replace('"', ""))
+            .and_then(|g| guids.get(&g).ok().map(Path::to_path_buf))
+            .map(|p| stem(&p))
+            .transpose()?;
+        weapon_pickups.push(WeaponPickupDef {
+            position: bevy_pos(p),
+            rotation: bevy_rot(q),
+            weapon,
+            level: fnum(&f["_defaultLevel"]).unwrap_or(1.0) as i32,
+            pick_up_on_touch: f["_pickUpOnTouch"] == "1",
+            pickup_delay: fnum(&f["_pickupDelay"])?,
+            radius: spheres_under(s, go)?.last().copied().unwrap_or(0.0),
+            path,
+        });
+    }
+    weapon_pickups.sort_by(|a, b| a.path.cmp(&b.path));
+    let mut crates = Vec::new();
+    for c in of("SupplyCrate") {
+        let path = c["path"].as_str().ok_or("crate without path")?.to_owned();
+        let go = go_at(s, &path)?;
+        if !s.active(go)? {
+            continue;
+        }
+        let (p, q, _) = s.world(s.go_tr[&go])?;
+        let f = &c["fields"];
+        let n = |k: &str| fnum(&f[k]);
+        let range = |a: &str, b: &str| -> Res<[i32; 2]> { Ok([n(a)? as i32, n(b)? as i32]) };
+        let radii = spheres_under(s, go)?;
+        let d = &f["_dropForce"];
+        crates.push(CrateDef {
+            position: bevy_pos(p),
+            rotation: bevy_rot(q),
+            open_radius: radii.first().copied().unwrap_or(0.0),
+            proximity_radius: radii.last().copied().unwrap_or(0.0),
+            time_to_open: n("_timeToOpen")?,
+            time_until_drops: n("_timeUntilCrateDropsSpawn")?,
+            delay_despawn: n("_delayDespawnOpenedCrate")?,
+            drop_force: Vec3::new(fnum(&d["x"])?, fnum(&d["y"])?, fnum(&d["z"])?),
+            weapon_pool: pools(&f["_weaponPool"])?,
+            restoratives: f["_restorativeItemPool"]
+                .as_array()
+                .map_or(&[][..], |a| a.as_slice())
+                .iter()
+                .filter_map(|w| w.as_str())
+                .map(|w| w.trim_start_matches("lol.1v1.weapons.").to_owned())
+                .collect(),
+            weapons: range("_minWeaponsToSpawn", "_maxWeaponsToSpawn")?,
+            restorative_count: range("_minRestorativesToSpawn", "_maxRestorativesToSpawn")?,
+            ammo_chance: n("_weaponAmmoDropChance")?,
+            ammo_count: range("_minWeaponAmmoPickupsToSpawn", "_maxWeaponAmmoPickupsToSpawn")?,
+            materials_chance: n("_buildingAmmoDropChance")?,
+            materials_count: range(
+                "_minBuildingAmmoPickupsToSpawn",
+                "_maxBuildingAmmoPickupsToSpawn",
+            )?,
+            materials_amount: n("_buildingAmmoToDrop")? as i32,
+            power_cube_chance: n("_powerCubeDropChance")?,
+            power_cube_count: range("_minPowerCubePickupsToSpawn", "_maxPowerCubePickupsToSpawn")?,
+            path,
+        });
+    }
+    crates.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok((!weapon_pools.is_empty() || !weapon_pickups.is_empty() || !crates.is_empty()).then_some(
+        Loot {
+            weapon_pools,
+            weapon_pickups,
+            crates,
+        },
+    ))
+}
+
+/// `JustPlay.Bots.Graph`: its nodes (`_nodes`, the `Node` scripts) at their GameObjects' world positions, and
+/// each node's `_connections`.
+fn bot_graph(lines: &[serde_json::Value], s: &Scene) -> Res<Option<BotGraph>> {
+    let Some(graph) = lines.iter().find(|v| v["class"] == "Graph") else {
+        return Ok(None);
+    };
+    let refs = |v: &serde_json::Value| -> Vec<i64> {
+        v.as_array()
+            .map_or(&[][..], |a| a.as_slice())
+            .iter()
+            .filter_map(|r| r["fileID"].as_str()?.parse().ok())
+            .collect()
+    };
+    let ids = refs(&graph["fields"]["_nodes"]);
+    // Node scripts by GameObject, for their connections.
+    let by_go: HashMap<i64, &serde_json::Value> = lines
+        .iter()
+        .filter(|v| v["class"] == "Node")
+        .filter_map(|v| Some((v["fields"]["m_GameObject"]["fileID"].as_str()?.parse().ok()?, v)))
+        .collect();
+    let gos: Vec<i64> = ids
+        .iter()
+        .filter_map(|id| s.behaviours.get(id).copied())
+        .collect();
+    let index: HashMap<i64, u32> = gos.iter().enumerate().map(|(i, &g)| (g, i as u32)).collect();
+    let mut nodes = Vec::new();
+    for &go in &gos {
+        let (p, _, _) = s.world(s.go_tr[&go])?;
+        let links = by_go
+            .get(&go)
+            .map(|v| refs(&v["fields"]["_connections"]))
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|c| s.behaviours.get(c).and_then(|g| index.get(g)).copied())
+            .collect();
+        nodes.push(BotNode {
+            name: s.name(s.go_tr[&go])?.to_owned(),
+            position: bevy_pos(p),
+            links,
+        });
+    }
+    Ok((!nodes.is_empty()).then_some(BotGraph { nodes }))
+}
+
+/// Colliders of moving things, which their own code places: players, bots and zombies, the dummies' rigs,
+/// supply crates, pickups, balls.
+fn dynamic(path: &str) -> bool {
+    const ROOTS: &[&str] = &[
+        "PolyPlayer",
+        "SupplyCrate",
+        "WeaponPickup",
+        "Pickupable",
+        "LOLBallFieldBall",
+        "SoccerBall",
+        "KickableBall",
+        "BattleRoyaleBot",
+        "Zombie",
+    ];
+    path.split('/')
+        .any(|part| ROOTS.iter().any(|r| part.starts_with(r)))
 }
 
 /// The `Zone` layer (23): the zone wall's trigger and renderer, drawn and tested by the zone code.
@@ -515,7 +753,11 @@ fn common(re: &Path, map: &serde_json::Value, scene_label: &str) -> Res<Common> 
     let scene_rel = map["scene"].as_str().ok_or("Map line has no scene")?;
     let s = Scene::read(&re.join("../..").join(scene_rel))?;
 
+    // A spawn set the scene leaves unset (fileID 0: the tutorials have only single points) is empty.
     let points = |parent: i64| -> Res<Vec<SpawnPoint>> {
+        if parent == 0 {
+            return Ok(Vec::new());
+        }
         s.children(parent)?
             .iter()
             .map(|&c| -> Res<SpawnPoint> {
@@ -531,10 +773,10 @@ fn common(re: &Path, map: &serde_json::Value, scene_label: &str) -> Res<Common> 
     // A team parent whose children are points, not team groups (Cubes points all three sets at one
     // parent), has no teams.
     let team_parent = fid("_teamSpawnPoints")?;
-    let grouped = s
-        .children(team_parent)?
-        .iter()
-        .all(|&t| s.children(t).is_ok_and(|c| !c.is_empty()));
+    let grouped = team_parent != 0
+        && s.children(team_parent)?
+            .iter()
+            .all(|&t| s.children(t).is_ok_and(|c| !c.is_empty()));
     let spawns = SpawnSets {
         single: points(fid("_singleSpawnPoints")?)?,
         ffa: points(fid("_ffaSpawnPoints")?)?,
@@ -561,20 +803,52 @@ fn common(re: &Path, map: &serde_json::Value, scene_label: &str) -> Res<Common> 
         layer_names.insert(r.i32("index")?, r.str("name")?.to_owned());
     }
     let (mut ground, mut non_buildable, mut colliders) = (Vec::new(), Vec::new(), Vec::new());
+    let mut capsules = Vec::new();
     for c in &s.colliders {
         if !c.enabled || !s.active(c.go)? || s.gos[&c.go].layer == ZONE_LAYER || c.mesh.is_some() {
             continue;
         }
         let path = s.path(c.go)?;
-        let Some((center, size)) = c.box_shape else {
-            return Err(format!(
-                "active non-box collider (class {}) at {path}: extend MapLayout",
-                c.class
-            )
-            .into());
-        };
         let go = &s.gos[&c.go];
+        // A crate's no-build box stays (inferred: it goes away with the opened crate in the original).
+        if dynamic(&path) && layer_names.get(&go.layer).is_none_or(|l| l != "NonBuildable") {
+            continue;
+        }
         let (p, q, scl) = s.world(s.go_tr[&c.go])?;
+        let Some((center, size)) = c.box_shape else {
+            let (centre, radius, height, dir) = c
+                .round_shape
+                .ok_or_else(|| format!("collider class {} at {path}", c.class))?;
+            // Unity scales a capsule's radius by the larger of the two other axes and its height by its
+            // own axis (`CapsuleCollider`); a sphere's radius by the largest axis.
+            let s3 = scl.abs();
+            let (axis, r_scale, h_scale) = match dir {
+                0 => (DVec3::X, s3.y.max(s3.z), s3.x),
+                2 => (DVec3::Z, s3.x.max(s3.y), s3.z),
+                _ => (DVec3::Y, s3.x.max(s3.z), s3.y),
+            };
+            let (r, half) = if c.class == 135 {
+                (radius * s3.max_element(), 0.0)
+            } else {
+                let r = radius * r_scale;
+                (r, (height * h_scale / 2.0 - r).max(0.0))
+            };
+            let mid = p + q * (scl * centre);
+            let off = q * axis * half;
+            capsules.push(CapsuleCollider {
+                layer: layer_names
+                    .get(&go.layer)
+                    .ok_or_else(|| format!("{path}: unknown layer {}", go.layer))?
+                    .clone(),
+                tag: go.tag.clone(),
+                is_trigger: c.trigger,
+                a: bevy_pos(mid - off),
+                b: bevy_pos(mid + off),
+                radius: ((r * 1e4).round() / 1e4) as f32,
+                path,
+            });
+            continue;
+        };
         let b = BoxCollider {
             layer: layer_names
                 .get(&go.layer)
@@ -595,6 +869,7 @@ fn common(re: &Path, map: &serde_json::Value, scene_label: &str) -> Res<Common> 
     }
     non_buildable.sort_by(|a, b| a.path.cmp(&b.path));
     colliders.sort_by(|a, b| a.path.cmp(&b.path));
+    capsules.sort_by(|a, b| a.path.cmp(&b.path));
     ground.sort_by(|a, b| a.0.path.cmp(&b.0.path));
 
     // Cross-check against Task 01's non-buildable dump.
@@ -604,7 +879,14 @@ fn common(re: &Path, map: &serde_json::Value, scene_label: &str) -> Res<Common> 
         .iter()
         .filter(|r| r.str("scene").is_ok_and(|s| s == scene_label))
         .count();
-    if nb_csv != non_buildable.len() {
+    // Task 01's dump counts inactive boxes too (the tutorials' crate box, inactive at load).
+    let nb_all = s
+        .colliders
+        .iter()
+        .filter(|c| c.box_shape.is_some())
+        .filter(|c| layer_names.get(&s.gos[&c.go].layer).is_some_and(|l| l == "NonBuildable"))
+        .count();
+    if nb_csv != non_buildable.len() && nb_csv != nb_all {
         return Err(format!(
             "{scene_label}: {} NonBuildable boxes in scene vs {nb_csv} in nonbuildable_boxes.csv",
             non_buildable.len()
@@ -622,6 +904,7 @@ fn common(re: &Path, map: &serde_json::Value, scene_label: &str) -> Res<Common> 
             .chain(&colliders)
             .map(|b| b.layer.as_str()),
     );
+    keep.extend(capsules.iter().map(|c| c.layer.as_str()));
     for c in &s.colliders {
         if c.mesh.is_some() && c.enabled && s.active(c.go)? {
             if let Some(n) = layer_names.get(&s.gos[&c.go].layer) {
@@ -665,6 +948,10 @@ fn common(re: &Path, map: &serde_json::Value, scene_label: &str) -> Res<Common> 
         zone: None,
         props: Vec::new(),
         materials: Vec::new(),
+        capsules,
+        glide_height: None,
+        loot: None,
+        bot_graph: None,
     };
     Ok(Common {
         scene: s,

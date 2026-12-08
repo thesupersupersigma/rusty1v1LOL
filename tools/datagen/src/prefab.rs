@@ -120,6 +120,11 @@ pub(crate) fn mesh_asset(path: &Path) -> Res<(Vec<DVec3>, Vec<[usize; 3]>)> {
     let indices = hex(one("m_IndexBuffer:")?)?;
     let data = hex(one("_typelessdata:")?)?;
     let count: usize = one("m_VertexCount:")?.parse()?;
+    // `m_IndexFormat` 1: 32-bit indices.
+    let wide = lines
+        .iter()
+        .find_map(|l| l.strip_prefix("m_IndexFormat:"))
+        .is_some_and(|v| v.trim() == "1");
     // The vertex channels, `(stream, offset, format, dimension)` each; the first is the position.
     let from = lines.iter().position(|l| *l == "m_Channels:");
     let to = lines.iter().position(|l| l.starts_with("m_DataSize:"));
@@ -146,14 +151,20 @@ pub(crate) fn mesh_asset(path: &Path) -> Res<(Vec<DVec3>, Vec<[usize; 3]>)> {
     if channels.first() != Some(&(0, 0, 0, 3)) {
         return Err(err("first channel is not a float3 position").into());
     }
+    // Only the positions are read: stream 0 comes first in the data, its stride is set by its channels.
+    // `VertexAttributeFormat` sizes: Float32, Float16, UNorm8, SNorm8, UNorm16, SNorm16, UInt8, SInt8,
+    // UInt16, SInt16, UInt32, SInt32; the dimension's high bits are flags (Unity 2022).
+    const SIZES: [usize; 12] = [4, 2, 1, 1, 2, 2, 1, 1, 2, 2, 4, 4];
     let mut stride = 0;
     for &(stream, offset, format, dimension) in channels.iter().filter(|c| c.3 > 0) {
-        if stream != 0 || format != 0 {
-            return Err(err("unexpected vertex stream or format").into());
+        let size = *SIZES
+            .get(format)
+            .ok_or_else(|| err("unknown vertex format"))?;
+        if stream == 0 {
+            stride = stride.max(offset + size * (dimension & 0xF));
         }
-        stride = stride.max(offset + 4 * dimension);
     }
-    if stride * count != data.len() {
+    if stride * count > data.len() {
         return Err(err(&format!("{} bytes, {count} x {stride}", data.len())).into());
     }
     let float = |at: usize| {
@@ -181,11 +192,20 @@ pub(crate) fn mesh_asset(path: &Path) -> Res<(Vec<DVec3>, Vec<[usize; 3]>)> {
             return Err(err("submesh is not triangles").into());
         }
         let at = |k: usize| {
-            usize::from(u16::from_le_bytes(
-                indices[first + 2 * k..first + 2 * k + 2]
-                    .try_into()
-                    .expect("2 bytes"),
-            )) + base
+            if wide {
+                u32::from_le_bytes(
+                    indices[first + 4 * k..first + 4 * k + 4]
+                        .try_into()
+                        .expect("4 bytes"),
+                ) as usize
+                    + base
+            } else {
+                usize::from(u16::from_le_bytes(
+                    indices[first + 2 * k..first + 2 * k + 2]
+                        .try_into()
+                        .expect("2 bytes"),
+                )) + base
+            }
         };
         triangles.extend((0..n / 3).map(|t| [at(3 * t), at(3 * t + 1), at(3 * t + 2)]));
     }
