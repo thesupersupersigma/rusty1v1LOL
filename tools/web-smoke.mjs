@@ -2,7 +2,7 @@
 // "Click to play", walks for two seconds and fails on any panic, page error, shader error or a game
 // that never starts playing (the online run wears a non-default skin, `&skin=`). Needs Node 22+ (built-in WebSocket) and a Chromium; no npm packages.
 //
-//   cd ~/rusty1v1LOL && node tools/web-smoke.mjs [--chrome <path>] [--shots <dir>] [--only offline|online|flow]
+//   cd ~/rusty1v1LOL && node tools/web-smoke.mjs [--chrome <path>] [--shots <dir>] [--only offline|online|offline-wave2|online-wave2|flow]
 //
 // Since v0.10.0 a third run, `flow`, opens two pages on the original's menus and plays the online 1v1 through
 // the server's lobby twice (Play again), driven by the client's `&auto=` test steps.
@@ -20,6 +20,8 @@ const arg = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1
 const shots = arg('--shots');
 const chrome = arg('--chrome') ?? findChrome();
 const WEB_PORT = 8791, GAME_PORT = 9891, FLOW_PORT = 9892;
+// Wave 2 (Task 12): a Battle Royale room of one player, filled with bots.
+const WAVE2_PORT = 9893;
 const children = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -181,6 +183,7 @@ if (!existsSync(server)) throw new Error('no target/release/rusty1v1-server; car
 run(join(root, 'tools/serve-web.sh'), ['--bind', '127.0.0.1', '--port', String(WEB_PORT)], 'serve-web');
 // One player per room: the developer URL plays Practice online alone.
 run(server, ['--bind', `127.0.0.1:${GAME_PORT}`, '--mode', 'Practice', '--max-players', '1'], 'rusty1v1-server');
+run(server, ['--bind', `127.0.0.1:${WAVE2_PORT}`, '--mode', 'GrandBattleRoyale', '--max-players', '1'], 'rusty1v1-server (BR)');
 // The menus' online flow plays the default `1v1` through the lobby.
 const lobby = run(server, ['--bind', `127.0.0.1:${FLOW_PORT}`], 'rusty1v1-server (lobby)');
 const lobbyLog = [];
@@ -193,6 +196,10 @@ for (const [label, url] of [
     'click:lobby/BottomPanel/ChangeModeButtonChapter2', 'click:choose_mode/Content/Items/Content/Practice/MediumButtons/ChangeModeButton',
     'click:lobby/BottomPanel/PlayButtonParent/PlayButton'].join(';'))}`],
   ['online', `http://127.0.0.1:${WEB_PORT}/?connect=ws://127.0.0.1:${GAME_PORT}&name=Smoke&skin=quick.cyber`],
+  // Wave 2 (Task 12): AimTrainer offline through the menus, a Battle Royale room online (15 bots).
+  ['offline-wave2', `http://127.0.0.1:${WEB_PORT}/?auto=${encodeURIComponent(['type:Smoke', 'click:enter_name/Ok (Button)',
+    'mode:AimTrainer', 'click:lobby/BottomPanel/PlayButtonParent/PlayButton'].join(';'))}`],
+  ['online-wave2', `http://127.0.0.1:${WEB_PORT}/?connect=ws://127.0.0.1:${WAVE2_PORT}&name=Smoke`],
 ]) {
   if (arg('--only') && arg('--only') !== label) continue;
   try {

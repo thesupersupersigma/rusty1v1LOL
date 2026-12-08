@@ -384,6 +384,19 @@ skips the menus). `dist/web/` is a plain static folder: copy it anywhere that se
 `application/wasm` for `.wasm`. **Never on a public server and never port-forwarded:** it ships the original
 game's assets.
 
+**The wave-2 modes (Task 12):** in the menus, the mode button opens the mode select: **Trophy** (Showdown, Duos,
+Trios, Squads, ZeroBuilds, Grand BR, Mini BR, the bots matches, 1v1–4v4 Clash, LOL Ball, Team DogTags), **Casual**
+(City Zone Wars, Zombies co-op, Farm, Farm 2v2), **Custom** (the custom versions), **Practice** (Free Build,
+AimTrainer, WeaponTest, Zombies, offline Showdown); pick a card, then Play. Battle Royale rooms fill up with bots
+when they start. Modes without a card in the original (`BotsPracticeMatch`, the tutorials) start from the command
+line (`rusty1v1 --mode ShortTutorial`). The game server on tsss-server serves every mode through its lobby:
+
+```sh
+cd ~/rusty1v1LOL && cargo build --release -p rusty1v1-server && target/release/rusty1v1-server --bind 0.0.0.0:9800
+```
+
+(`--mode <name> --bots <n>` makes a server for one mode with scripted players, for tests.)
+
 **Windows:** take `rusty1v1-windows-x86_64.zip` from
 `\\10.0.0.140\actuallyStorage\rusty1v1LOL-builds\`, unpack it into a folder and run `rusty1v1.exe`.
 The exe is unsigned, so SmartScreen may ask first.
