@@ -67,6 +67,24 @@ pub fn level(def: &WeaponDef) -> &WeaponLevel {
     &def.levels[0]
 }
 
+/// The weapon at `level` (power cubes, `WeaponModel.AddLevels`): that level's stats
+/// (`GetStatsForLevel`, the list starts at `base_level`), and above `LevelCap` +2.5 % player damage per
+/// extra level. Level 1 (every weapon without power cubes) is the weapon as it is.
+pub fn at_level(def: &WeaponDef, level: i32) -> Cow<'_, WeaponDef> {
+    let n = def.levels.len() as i32;
+    let i = level - def.base_level;
+    if i <= 0 || n == 0 {
+        return Cow::Borrowed(def);
+    }
+    let mut stats = def.levels[i.min(n - 1) as usize].clone();
+    if i >= n {
+        stats.damage.damage_to_players *= 1.0 + 0.025 * (i - n + 1) as f32;
+    }
+    let mut d = def.clone();
+    d.levels = vec![stats];
+    Cow::Owned(d)
+}
+
 /// The weapon as it fires: a hybrid (`HybridHitscanWeaponModel`, the Silver Bullet) swaps in its
 /// zoomed stats while aiming, with the base magazine and `ZoomedInDamageMultiplier` times the base
 /// damage.

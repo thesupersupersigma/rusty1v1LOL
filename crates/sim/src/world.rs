@@ -861,6 +861,14 @@ impl World {
         if let Some(kind) = input.build.filter(|_| !cfg.mode.builds_disabled) {
             if a.building != Some(kind) && cfg.piece(kind).is_some() {
                 a.building = Some(kind);
+                // `OnPlayerStateChanged` stops a consumable's channel.
+                if let Some((slot, _)) = a.channel.take() {
+                    events.push(SimEvent::ChannelEnded {
+                        player: id,
+                        slot,
+                        used: false,
+                    });
+                }
                 a.aim.stop(cam, cam.zoom_out_duration);
                 events.push(SimEvent::BuildModeChanged {
                     player: id,
@@ -889,6 +897,14 @@ impl World {
                 let old = &cfg.kit[a.weapons[a.slot as usize].def];
                 a.aim.stop(cam, old.zoom.zoom_duration);
                 a.weapons[a.slot as usize].reload_ticks = None;
+                // `OnEquippedWeaponChanged` stops a consumable's channel.
+                if let Some((slot, _)) = a.channel.take() {
+                    events.push(SimEvent::ChannelEnded {
+                        player: id,
+                        slot,
+                        used: false,
+                    });
+                }
                 a.slot = s;
                 a.weapons[s as usize].cooldown = cfg.kit[a.weapons[s as usize].def].equip_delay;
                 events.push(SimEvent::WeaponSwitched {
@@ -903,6 +919,12 @@ impl World {
             .get(a.slot as usize)
             .filter(|_| a.building.is_none());
         a.speed_mult = 1.0 + held.map_or(0.0, |w| cfg.kit[w.def].bonus_move_speed_multiplier);
+        // `StartChannelling(..., ChannelMoveSpeedMultiplier)` replaces it while a consumable channels.
+        if let Some((slot, _)) = a.channel {
+            if let Some(w) = a.weapons.get(slot as usize) {
+                a.speed_mult = cfg.kit[w.def].channel_move_speed_multiplier;
+            }
+        }
         let velocity = a.vel;
         let landed = player::move_avatar(a, input, cfg, &solids, events);
         self.auto_open_doors(id, velocity, events);
@@ -1465,6 +1487,8 @@ impl World {
     fn weapons(&mut self, id: EntityId, input: &PlayerInput, events: &mut Vec<SimEvent>) {
         let dt = self.cfg.dt;
         let unlimited = self.cfg.mode.is_weapon_ammo_unlimited;
+        // `DelayUntilAmmoIsConsumed` (and nothing before `GameStarted`), Battle Royale only (`br.rs`).
+        let consumes = crate::br::consumes_ammo(self);
         let a = &mut self.avatars[id as usize];
         let pressed_edge = input.fire && !a.fire_held;
         a.fire_held = input.fire;
@@ -1476,6 +1500,10 @@ impl World {
         let lv = combat::level(def);
         let ammo = &lv.ammo;
         let melee = combat::is_melee(def);
+        if def.attack_type == rusty1v1_data::combat::AttackType::SelfUse && def.has_channel_time {
+            self.consumable(id, input.fire, events);
+            return;
+        }
 
         if let Some(t) = w.reload_ticks {
             if t > 1 {
@@ -1489,7 +1517,7 @@ impl World {
                 };
                 let add = if unlimited { want } else { want.min(w.reserve) };
                 w.magazine = (w.magazine + add).min(ammo.magazine_size);
-                if !unlimited {
+                if !unlimited && consumes {
                     w.reserve -= add;
                 }
                 w.reload_ticks = (ammo.is_reload_gradual
@@ -1527,7 +1555,7 @@ impl World {
         let fire = pressed && w.cooldown <= 1e-4 && loaded && !reload_blocks;
         if fire {
             w.reload_ticks = None; // firing cancels a gradual reload
-            if def.uses_ammo {
+            if def.uses_ammo && consumes {
                 w.magazine -= ammo.ammo_per_shot;
             }
             w.cooldown += combat::fire_interval(def);
@@ -1556,6 +1584,69 @@ impl World {
             self.avatars[id as usize]
                 .aim
                 .stop(cam, cam.zoom_out_duration);
+        }
+    }
+
+    /// A held consumable (`SelfUseWeaponModel` with `HasChannelTime`, `healingitemmed` / `armoritemmed`):
+    /// the trigger starts its channel when it would do something (`CanWeaponFire`: health or armor below
+    /// max); after `ChannelTime` it is used (`FireWeapon`: one less, after `DelayUntilAmmoIsConsumed`) and
+    /// heals `HealthToPlayers` / `ArmorToPlayers` percent of the max (`CombatHelper.CalculateHealResult`,
+    /// `PlayerHealth.TakeRestorativeHit`); an empty one leaves the hotbar (`RemoveWeaponRemote`).
+    fn consumable(&mut self, id: EntityId, fire: bool, events: &mut Vec<SimEvent>) {
+        let (dt, consumes) = (self.cfg.dt, crate::br::consumes_ammo(self));
+        let (cfg, a) = (&self.cfg, &mut self.avatars[id as usize]);
+        let slot = a.slot;
+        let w = &mut a.weapons[slot as usize];
+        let def = &cfg.kit[w.def];
+        let lv = combat::level(def);
+        if w.cooldown > 0.0 {
+            w.cooldown = (w.cooldown - dt).max(0.0);
+        }
+        match a.channel {
+            Some((s, t)) if s == slot && t > 1 => a.channel = Some((s, t - 1)),
+            Some((s, _)) if s == slot => {
+                a.channel = None;
+                if consumes {
+                    w.magazine = (w.magazine - lv.ammo.ammo_per_shot).max(0);
+                }
+                w.cooldown = combat::fire_interval(def);
+                let pct = |max: i32, p: f32| combat::round_damage(max as f32 * p / 100.0);
+                let (hp, ar) = (
+                    pct(a.max_health, lv.damage.health_to_players),
+                    pct(a.max_armor, lv.damage.armor_to_players),
+                );
+                let (h0, a0) = (a.health, a.armor);
+                if hp > 0 {
+                    a.health = (a.health + hp).clamp(0, a.max_health);
+                }
+                if ar > 0 {
+                    a.armor = (a.armor + ar).clamp(0, a.max_armor);
+                }
+                events.push(SimEvent::ChannelEnded {
+                    player: id,
+                    slot,
+                    used: true,
+                });
+                events.push(SimEvent::Healed {
+                    player: id,
+                    health: a.health - h0,
+                    armor: a.armor - a0,
+                });
+                if def.is_consumable && w.magazine <= 0 {
+                    a.weapons.remove(slot as usize);
+                    a.slot = a.slot.min(a.weapons.len().saturating_sub(1) as u8);
+                }
+            }
+            Some(_) => a.channel = None,
+            None => {
+                let useful = (lv.damage.health_to_players > 0.0 && a.health < a.max_health)
+                    || (lv.damage.armor_to_players > 0.0 && a.armor < a.max_armor);
+                let loaded = !def.uses_ammo || w.magazine >= lv.ammo.ammo_per_shot;
+                if fire && useful && loaded && w.cooldown <= 1e-4 {
+                    a.channel = Some((slot, ticks(def.channel_time, dt).max(1)));
+                    events.push(SimEvent::ChannelStarted { player: id, slot });
+                }
+            }
         }
     }
 
@@ -1693,11 +1784,13 @@ impl World {
     fn fire(&mut self, id: EntityId, slot: u8, events: &mut Vec<SimEvent>) {
         let a = &self.avatars[id as usize];
         let (def_i, aiming) = (a.weapons[slot as usize].def, a.aim.aiming);
+        let level = a.weapons[slot as usize].level;
         let muzzle = a.muzzle(&self.cfg);
         let Some((origin, forward)) = self.shot_ray(id) else {
             return;
         };
-        let def = combat::firing(&self.cfg.kit[def_i], aiming).into_owned();
+        let leveled = combat::at_level(&self.cfg.kit[def_i], level);
+        let def = combat::firing(&leveled, aiming).into_owned();
         // `AimPointHit`: where the screen centre ray ends, without spread.
         let Some(aim) = self.aim_point(id, def.range) else {
             return;
@@ -1919,6 +2012,7 @@ impl World {
         // modes; dummies after their own `_shouldRespawn` delay (`modes.md` §8.2).
         a.alive = false;
         a.vel = Vec3::ZERO;
+        a.channel = None;
         let (m, dt) = (&self.cfg.mode, self.cfg.dt);
         // `PlayersManager.PlayerDiedRemote`: no respawn of its own for `RespawnType` Custom (Clash's
         // round manager respawns), none once the match is decided (`InstantiateNetworkedPlayer`).
