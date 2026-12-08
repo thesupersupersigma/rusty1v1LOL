@@ -35,6 +35,7 @@ mod skins;
 mod toon;
 mod ui;
 mod warmup;
+mod zombies_view;
 mod zone_view;
 
 use bevy::asset::io::AssetSourceBuilder;
@@ -192,6 +193,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             clash_view::ClashViewPlugin,
             warmup::WarmupPlugin,
             items_view::ItemsViewPlugin,
+            zombies_view::ZombiesViewPlugin,
         ))
         .add_systems(
             Update,
