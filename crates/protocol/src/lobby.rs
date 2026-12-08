@@ -24,6 +24,8 @@ struct Waiting {
     transport: Box<dyn Transport>,
     /// The accepted `Hello` (as sent, the room reads it again) and the mode it queues for.
     hello: Option<(Vec<u8>, String, String)>,
+    /// The lobby tick the hello came in (for the autostart wait).
+    since: u64,
 }
 
 pub struct Slot {
@@ -49,8 +51,10 @@ pub struct LobbyReport {
 pub struct Lobby {
     data: DataPack,
     default_mode: String,
+    /// `--max-players`: a fixed room size for every mode (testing); 0 = each mode's `MaxPlayers`.
     room_size: usize,
     seed: u64,
+    ticks: u64,
     waiting: Vec<Waiting>,
     next_conn: ConnId,
     rooms: Vec<Slot>,
@@ -60,14 +64,15 @@ pub struct Lobby {
 }
 
 impl Lobby {
-    /// `room_size` players start a room (`--max-players`, 2 for the 1v1); room `n` gets seed
-    /// `seed + n`.
+    /// A mode's room holds its `MaxPlayers` (`room_size` > 0 overrides it, `--max-players`); room `n`
+    /// gets seed `seed + n`.
     pub fn new(data: &DataPack, default_mode: &str, seed: u64, room_size: usize) -> Self {
         Self {
             data: data.clone(),
             default_mode: default_mode.to_owned(),
-            room_size: room_size.max(1),
+            room_size,
             seed,
+            ticks: 0,
             waiting: Vec::new(),
             next_conn: 0,
             rooms: Vec::new(),
@@ -84,8 +89,25 @@ impl Lobby {
             id,
             transport,
             hello: None,
+            since: 0,
         });
         id
+    }
+
+    /// (room size, players that may start it after the wait, the wait in ticks) of `mode`:
+    /// `MaxPlayers`, `MinPlayers` and `MaxWaitTimeUntilAutostart` (`InGameGameStarter`: a room starts
+    /// full, or with at least `MinPlayers` once the autostart time has passed).
+    fn sizes(&self, mode: &str) -> (usize, usize, u64) {
+        let m = self.data.modes.mode(mode);
+        let max = if self.room_size > 0 {
+            self.room_size
+        } else {
+            m.map_or(2, |m| m.max_players.max(1) as usize)
+        };
+        let min = m.map_or(max, |m| (m.min_players.max(1) as usize).min(max));
+        let dt = self.data.player.time.fixed_delta_time;
+        let wait = m.map_or(0.0, |m| m.max_wait_time_until_autostart.max(0.0));
+        (max, min, (wait / dt).round() as u64)
     }
 
     pub fn rooms(&self) -> &[Slot] {
@@ -164,6 +186,7 @@ impl Lobby {
                                 Ok(mode) => {
                                     changed.push(mode.clone());
                                     w.hello = Some((bytes, mode, name));
+                                    w.since = self.ticks;
                                 }
                                 Err(reason) => {
                                     let m = encode(&ServerMsg::Rejected {
@@ -207,17 +230,38 @@ impl Lobby {
                 i += 1;
             }
         }
-        // Full queues become rooms, oldest first.
+        // Full queues become rooms, oldest first; so do queues of `MinPlayers` whose oldest has waited
+        // the autostart time.
+        self.ticks += 1;
+        let now = self.ticks;
+        for w in &self.waiting {
+            if let Some((_, mode, _)) = &w.hello {
+                let (_, min, wait) = self.sizes(mode);
+                if now - w.since >= wait && self.queued(mode) >= min && min > 0 {
+                    changed.push(mode.clone());
+                }
+            }
+        }
         changed.sort();
         changed.dedup();
         for mode in &changed {
-            while self.queued(mode) >= self.room_size {
-                self.open(mode, &mut report);
+            let (max, min, wait) = self.sizes(mode);
+            let oldest = |l: &Self| {
+                l.waiting
+                    .iter()
+                    .filter(|w| w.hello.as_ref().is_some_and(|h| &h.1 == mode))
+                    .map(|w| w.since)
+                    .min()
+            };
+            while self.queued(mode) >= max
+                || self.queued(mode) >= min && oldest(self).is_some_and(|t| now - t >= wait)
+            {
+                self.open(mode, max, &mut report);
             }
             let n = self.queued(mode);
             let msg = encode(&ServerMsg::Queued {
                 players: n as u32,
-                max: self.room_size as u32,
+                max: max as u32,
             });
             for w in self
                 .waiting
@@ -252,12 +296,16 @@ impl Lobby {
         report
     }
 
-    /// A room for the first `room_size` connections queued for `mode`.
-    fn open(&mut self, mode: &str, report: &mut LobbyReport) {
+    /// A room for the first `size` connections queued for `mode`.
+    fn open(&mut self, mode: &str, size: usize, report: &mut LobbyReport) {
         let id = self.next_room;
         self.next_room += 1;
-        let room = match Room::new(&self.data, mode, self.seed + id, self.room_size) {
-            Ok(r) => r,
+        let players = self.queued(mode).min(size);
+        let room = match Room::new(&self.data, mode, self.seed + id, size) {
+            Ok(mut r) => {
+                r.expect_players(players);
+                r
+            }
             Err(e) => {
                 // Checked in `check`; a mode the sim cannot build turns its queue away.
                 for w in self
@@ -279,7 +327,7 @@ impl Lobby {
         let mut names = Vec::new();
         let mut taken = 0;
         let mut i = 0;
-        while i < self.waiting.len() && taken < self.room_size {
+        while i < self.waiting.len() && taken < size {
             if self.waiting[i].hello.as_ref().is_some_and(|h| h.1 == mode) {
                 let w = self.waiting.remove(i);
                 let (hello, _, name) = w.hello.expect("checked");
@@ -364,6 +412,46 @@ mod tests {
         for c in clients.iter_mut() {
             c.update();
         }
+    }
+
+    #[test]
+    fn rooms_hold_the_modes_players_and_teams_start_full() {
+        let d = data();
+        let mut lobby = Lobby::new(&d, "1v1", 0, 0);
+        let mut c: Vec<Session> = (0..3)
+            .map(|i| join(&mut lobby, &d, &format!("p{i}"), "2v2"))
+            .collect();
+        let mut refs: Vec<&mut Session> = c.iter_mut().collect();
+        run(&mut lobby, &mut refs, 5);
+        assert_eq!(
+            (lobby.rooms().len(), lobby.queued("2v2")),
+            (0, 3),
+            "2v2 needs 4"
+        );
+        let mut d4 = join(&mut lobby, &d, "p3", "2v2");
+        refs.push(&mut d4);
+        run(&mut lobby, &mut refs, 5);
+        assert_eq!(lobby.rooms().len(), 1);
+        let w = lobby.rooms()[0].host.room.world();
+        let g = w.game.as_ref().unwrap();
+        assert_eq!((g.players.len(), g.teams.len()), (4, 4));
+    }
+
+    #[test]
+    fn a_queue_of_min_players_starts_after_the_autostart_wait() {
+        // FFA_Normal: 2-8 players, `MaxWaitTimeUntilAutostart` seconds.
+        let d = data();
+        let m = d.modes.mode("FFA_Normal").unwrap();
+        let wait = (m.max_wait_time_until_autostart / d.player.time.fixed_delta_time) as usize;
+        let mut lobby = Lobby::new(&d, "1v1", 0, 0);
+        let mut a = join(&mut lobby, &d, "a", "FFA_Normal");
+        let mut b = join(&mut lobby, &d, "b", "FFA_Normal");
+        run(&mut lobby, &mut [&mut a, &mut b], wait - 5);
+        assert_eq!(lobby.rooms().len(), 0);
+        run(&mut lobby, &mut [&mut a, &mut b], 10);
+        assert_eq!(lobby.rooms().len(), 1);
+        let g = lobby.rooms()[0].host.room.world().game.clone().unwrap();
+        assert_eq!(g.expected, 2);
     }
 
     #[test]

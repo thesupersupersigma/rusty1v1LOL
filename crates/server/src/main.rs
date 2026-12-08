@@ -18,7 +18,7 @@ const USAGE: &str = "usage: rusty1v1-server [--bind <addr:port>] [--mode <name>]
                  match; Practice: respawns and no end, docs/port/netcode.md); clients pick
                  their mode in the menu and are matched per mode
   --seed         sim seed of the first room (room n gets seed + n; default 0)
-  --max-players  players a room starts with (default 2)
+  --max-players  players a room holds, for every mode (default: each mode's MaxPlayers)
   --tick-log     one log line per tick (tick, players, bytes sent, step time)
   --bots         scripted players that join like real clients (builder, shooter, ...)
   --data         data folder with modes.ron etc. (default: data/ next to the binary, else
@@ -40,7 +40,7 @@ fn run() -> Result<(), String> {
         bind: ([127, 0, 0, 1], rusty1v1_protocol::DEFAULT_PORT).into(),
         mode: "1v1".into(),
         seed: 0,
-        max_players: 2,
+        max_players: 0,
         tick_log: false,
         bots: 0,
     };
@@ -60,7 +60,7 @@ fn run() -> Result<(), String> {
             }
             "--mode" => opts.mode = value()?,
             "--seed" => opts.seed = number(value()?)?,
-            "--max-players" => opts.max_players = number(value()?)?.max(1) as usize,
+            "--max-players" => opts.max_players = number(value()?)? as usize,
             "--tick-log" => opts.tick_log = true,
             "--bots" => opts.bots = number(value()?)? as usize,
             "--data" => data_dir = Some(PathBuf::from(value()?)),
