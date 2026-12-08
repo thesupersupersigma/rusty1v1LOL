@@ -36,7 +36,7 @@ impl Bot {
         // The match flow (`sim::game`): before a match starts and on the result screen nobody can
         // act, so the settling time starts over.
         if let Some(g) = &world.game {
-            if !g.can_act() {
+            if !g.can_act(&world.cfg.mode) {
                 self.tick = 0;
                 return PlayerInput::default();
             }

@@ -29,7 +29,7 @@ fn spawn_drop_lands_on_the_walkable_plane() {
     let (w, p, _) = settled();
     let a = w.avatar(p).unwrap();
     // modes.md §8.1: walkable plane y 0.09; capsule bottom = feet + (0.6963 - 1.5026/2) * 0.95
-    let rest = rest_height(&w.cfg, w.cfg.map.ground.walkable_y);
+    let rest = rest_height(&w.cfg, w.cfg.map.ground.as_ref().unwrap().walkable_y);
     assert!((a.pos.y - rest).abs() < 1e-3, "{} vs {rest}", a.pos.y);
     assert!((rest - 0.1422).abs() < 1e-3);
     assert!(a.grounded);
@@ -187,10 +187,9 @@ fn air_control_pulls_toward_jump_forward() {
 }
 
 /// Player of a `mode` world 2 m inside the west edge of the map, facing out of it, walking.
-fn walking_off(mode: &str) -> (World, u32, PlayerInput) {
-    let (mut w, p) = world_with_player(mode, 5);
-    // A lone player in an online mode waits for an opponent (`game.rs`); these are movement rules.
-    w.game = None;
+fn walking_off(fall_damage: bool) -> (World, u32, PlayerInput) {
+    let (mut w, p) = world_with_player("Practice", 5);
+    w.cfg.mode.is_fall_damage_enabled = fall_damage;
     place(&mut w, p, 2.0, -50.0);
     let i = PlayerInput {
         player: p,
@@ -212,7 +211,7 @@ fn left_to(ev: &[SimEvent]) -> Option<Vec3> {
 fn falling_off_the_map_brings_the_player_back() {
     // `PlayerBoundaries.cs`: below `_mapMinY` (-1) the player is put back where it appeared;
     // velocity and the fall-damage start height stay, nothing is damaged
-    let (mut w, p, walk) = walking_off("Arena"); // fall damage on
+    let (mut w, p, walk) = walking_off(true);
     let spawn = w.avatar(p).unwrap().spawn;
     let health = w.avatar(p).unwrap().health;
     let mut ev = Vec::new();
@@ -245,7 +244,9 @@ fn falling_off_the_map_brings_the_player_back() {
 
 #[test]
 fn box_modes_keep_players_inside_the_map() {
-    let (mut w, p, walk) = walking_off("BoxFight_1v1");
+    // The `IsBoxMode` clamp on the Practice map (the box maps have their own test).
+    let (mut w, p, walk) = walking_off(true);
+    w.cfg.mode.is_box_mode = true;
     let ev = run(&mut w, walk, 60);
     assert_eq!(left_to(&ev), None);
     let a = w.avatar(p).unwrap();
@@ -256,7 +257,12 @@ fn box_modes_keep_players_inside_the_map() {
 #[test]
 fn team_modes_without_score_on_death_use_a_random_spawn() {
     // every such mode is a box mode, so only a drop below the map gets there
-    let (mut w, p, idle) = walking_off("2v2_Clash");
+    let (mut w, p, idle) = walking_off(true);
+    (w.cfg.mode.is_teams, w.cfg.mode.should_raise_score_on_death) = (true, false);
+    let idle = PlayerInput {
+        move_y: 0.0,
+        ..idle
+    };
     w.avatars[p as usize].pos.y = -3.0;
     let ev = w.step(&[idle]);
     let to = left_to(&ev).expect("left the map");

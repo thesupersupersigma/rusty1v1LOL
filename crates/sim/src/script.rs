@@ -20,6 +20,9 @@ pub struct Scenario {
     /// the classic kit.
     #[serde(default)]
     pub loadouts: bool,
+    /// Turn fall damage on in the scenario's mode (Practice has it off; 65 modes have it on).
+    #[serde(default)]
+    pub fall_damage: bool,
     pub steps: Vec<Step>,
 }
 
@@ -28,6 +31,16 @@ impl Scenario {
     pub fn configure(&self, data: &mut DataPack) {
         if self.loadouts {
             data.modes.loadout.loadouts_enabled = true;
+        }
+        if self.fall_damage {
+            if let Some(m) = data
+                .modes
+                .modes
+                .iter_mut()
+                .find(|m| m.mode_name == self.mode)
+            {
+                m.is_fall_damage_enabled = true;
+            }
         }
     }
 }

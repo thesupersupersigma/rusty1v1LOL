@@ -3,7 +3,8 @@
 // is on (`PlayerBoundaries.cs`).
 (
   name: "off the map and back",
-  mode: "Arena",
+  mode: "Practice",
+  fall_damage: true,
   seed: 9,
   steps: [
     (ticks: 40, note: Some("AR out, spawn drop"), yaw: Some(90.0), input: (slot: Some(2))),
