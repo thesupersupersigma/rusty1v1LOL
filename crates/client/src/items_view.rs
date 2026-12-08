@@ -1,7 +1,9 @@
 //! Pickups and supply crates as the sim has them (`World::items`, Task 12): a weapon pickup is its weapon's
-//! model lying where it rests, the other pickups and the crates are plain shapes in their colours
-//! **(inferred: the `*Pickupable` and `SupplyCrate` prefabs' art is not converted yet; the families
-//! replace these with it)**. Drawing only.
+//! model lying where it rests; a supply crate is the original's `gold_lootbox_lite` mesh with its colour map
+//! (`maps/meshes`, `maps/textures`), sized to its renderer's `BoxCollider` (the scene's
+//! `SupplyCrate (n)/Renders/golden_lootboxes_animation`). The other pickups are plain shapes in their colours
+//! **(inferred: the `*Pickupable` prefabs' art is not converted yet)**. Drawing only.
+use bevy::gltf::{Gltf, GltfMesh};
 use bevy::prelude::*;
 use rusty1v1_sim::items::{CrateState, PickupId, PickupKind};
 use std::collections::HashMap;
@@ -24,7 +26,13 @@ struct Mats {
     cube_mat: Handle<StandardMaterial>,
     tag: Handle<StandardMaterial>,
     crate_mat: Handle<StandardMaterial>,
+    /// The crate's mesh and textured material (the original's art).
+    crate_gltf: Handle<Gltf>,
+    crate_art: Handle<StandardMaterial>,
 }
+
+/// `gold_lootbox_lite`'s extent along x (its GLB bounds).
+const CRATE_MESH_WIDTH: f32 = 1.148;
 
 #[allow(clippy::too_many_arguments)]
 fn draw(
@@ -36,6 +44,9 @@ fn draw(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     time: Res<Time>,
+    server: Res<AssetServer>,
+    gltfs: Res<Assets<Gltf>>,
+    gltf_meshes: Res<Assets<GltfMesh>>,
 ) {
     let w = sim.world();
     let Some(items) = &w.items else {
@@ -56,8 +67,28 @@ fn draw(
             cube_mat: m(Color::srgb(0.3, 0.8, 1.0)),
             tag: m(Color::srgb(0.85, 0.85, 0.9)),
             crate_mat: m(Color::srgb(0.55, 0.36, 0.2)),
+            crate_gltf: server.load("maps/meshes/gold_lootbox_lite.glb"),
+            crate_art: materials.add(StandardMaterial {
+                base_color_texture: Some(
+                    server.load("maps/textures/golden_lootboxes_lite_color_map.png"),
+                ),
+                perceptual_roughness: 0.6,
+                ..default()
+            }),
         }
     });
+    // The crate's primitives once its GLB is in (`None` meanwhile, `Some(empty)` if it failed).
+    let crate_parts: Option<Vec<Handle<Mesh>>> =
+        if server.load_state(mats.crate_gltf.id()).is_failed() {
+            Some(Vec::new())
+        } else {
+            gltfs
+                .get(&mats.crate_gltf)
+                .and_then(|g| g.meshes.first())
+                .and_then(|m| gltf_meshes.get(m))
+                .map(|m| m.primitives.iter().map(|p| p.mesh.clone()).collect())
+        };
+    let crate_art = mats.crate_art.clone();
     let (cube, ammo, mat, cube_mat, tag, crate_mat) = (
         mats.cube.clone(),
         mats.ammo.clone(),
@@ -140,22 +171,56 @@ fn draw(
     for (i, (state, def)) in items.crates.iter().zip(defs).enumerate() {
         let i = i as u32;
         let shown = *state != CrateState::Gone;
-        match (shown, drawn.crates.get(&i)) {
-            (true, None) => {
-                let e = commands
-                    .spawn((
-                        Mesh3d(cube.clone()),
-                        MeshMaterial3d(crate_mat.clone()),
-                        Transform {
-                            translation: def.position + Vec3::Y * 0.4,
-                            rotation: def.rotation,
-                            scale: Vec3::new(1.1, 0.8, 0.75),
-                        },
-                    ))
-                    .id();
+        match (shown, drawn.crates.get(&i), &crate_parts) {
+            (true, None, Some(parts)) => {
+                // Its renderer's box (`NonBuildable`), else (inferred) a 0.8 m crate on its point.
+                let render = format!("{}/Renders/", def.path);
+                let r = w
+                    .cfg
+                    .map
+                    .non_buildable
+                    .iter()
+                    .find(|b| b.path.starts_with(&render));
+                let (at, rot, size) = r
+                    .map_or((def.position + Vec3::Y * 0.4, def.rotation, 0.8), |b| {
+                        (b.center, b.rotation, b.half_extents.x * 2.0)
+                    });
+                let e = if parts.is_empty() {
+                    commands
+                        .spawn((
+                            Mesh3d(cube.clone()),
+                            MeshMaterial3d(crate_mat.clone()),
+                            Transform {
+                                translation: at,
+                                rotation: rot,
+                                scale: Vec3::splat(size),
+                            },
+                        ))
+                        .id()
+                } else {
+                    // GLB models are mirrored: turned half round (`docs/port/coordinates.md`).
+                    let root = commands
+                        .spawn((
+                            Transform {
+                                translation: at,
+                                rotation: rot * Quat::from_rotation_y(PI),
+                                scale: Vec3::splat(size / CRATE_MESH_WIDTH),
+                            },
+                            Visibility::default(),
+                        ))
+                        .id();
+                    for m in parts {
+                        commands.spawn((
+                            Mesh3d(m.clone()),
+                            MeshMaterial3d(crate_art.clone()),
+                            ChildOf(root),
+                        ));
+                    }
+                    root
+                };
                 drawn.crates.insert(i, e);
             }
-            (false, Some(&e)) => {
+            (false, Some(&e), _) => {
                 commands.entity(e).try_despawn();
                 drawn.crates.remove(&i);
             }

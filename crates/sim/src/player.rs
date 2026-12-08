@@ -87,6 +87,26 @@ pub struct Avatar {
     pub build_cooldown: f32,
     /// Building materials (`BuildingAmmo`); unused when the mode's are unlimited.
     pub materials: i32,
+
+    // Battle Royale (Task 12, `docs/port/modes-br.md`).
+    /// The drop from the waiting platform (`vThirdPersonMotor.IsDiving` / `IsGliding`).
+    #[serde(default)]
+    pub dive: Dive,
+    /// A consumable being used: (slot, ticks left) of its channel (`PlayerChannellingController`,
+    /// `PlayerChannelType.Potion`).
+    #[serde(default)]
+    pub channel: Option<(u8, u32)>,
+}
+
+/// `vThirdPersonMotor.IsDiving` / `IsGliding` and `divingStrength` (`player.md` §3.3).
+#[derive(Debug, Clone, Copy, PartialEq, Default, serde::Serialize, serde::Deserialize)]
+pub enum Dive {
+    #[default]
+    None,
+    /// Diving, at `strength` (0..1: the fall speed between `_divingMin/MaxVerticalVelocity`).
+    Diving { strength: f32 },
+    /// Gliding: below `Map._glideStartingHeight`.
+    Gliding,
 }
 
 impl Avatar {
@@ -122,6 +142,8 @@ impl Avatar {
             ramp_turns: 0,
             build_cooldown: 0.0,
             materials: 0,
+            dive: Dive::None,
+            channel: None,
         }
     }
 
@@ -271,6 +293,16 @@ impl Avatar {
         h.u64(self.ramp_turns as u64);
         h.f32(self.build_cooldown);
         h.u64(self.materials as u64);
+        // Only while it happens: earlier modes hash as before.
+        match self.dive {
+            Dive::None => {}
+            Dive::Diving { strength } => h.f32(strength),
+            Dive::Gliding => h.u64(0x611DE),
+        }
+        if let Some((slot, t)) = self.channel {
+            h.u64(slot as u64);
+            h.u64(t as u64);
+        }
     }
 }
 
@@ -368,6 +400,8 @@ pub fn move_avatar(
         // `ControlSpeed`: Lerp(v, target, 20 * dt) (clamped like Vector3.Lerp).
         vh = vh.lerp(target, (m.ground_velocity_lerp_rate * dt).min(1.0));
         a.air_time = 0.0;
+    } else if a.dive != Dive::None {
+        a.air_time += dt;
     } else if m.jump_air_control {
         // `AirControl` (FixedUpdate): Lerp(v, dir * jumpForward, jumpTimePassed * airControlPower).
         a.air_time += dt;
@@ -381,7 +415,11 @@ pub fn move_avatar(
 
     let ground_before = ground_distance(a, cfg, solids);
     let mut vy = a.vel.y;
-    if a.jump_ticks > 0 {
+    if a.dive != Dive::None && !a.grounded {
+        // `AirControl` writes the dive's velocity; the engine's gravity step comes after it.
+        let v = dive_velocity(a, input, cfg);
+        (vh, vy) = (Vec2::new(v.x, v.z), v.y + cfg.player.time.gravity_y * dt);
+    } else if a.jump_ticks > 0 {
         // `ControlJumpBehaviour`: vertical velocity held at jumpHeight while the counter runs.
         a.jump_ticks -= 1;
         vy = m.jump_height;
@@ -442,9 +480,30 @@ pub fn move_avatar(
     if a.grounded {
         a.vel.y = 0.0;
     }
+    // `CheckGround`: landing ends the dive (`SetDiveState(false)`); `HandleFalling`: a diver below
+    // `Map._glideStartingHeight` glides.
+    match a.dive {
+        Dive::None => {}
+        _ if a.grounded => {
+            a.dive = Dive::None;
+            events.push(SimEvent::DiveChanged {
+                player: a.id,
+                dive: Dive::None,
+            });
+        }
+        Dive::Diving { .. } if cfg.map.glide_height.is_some_and(|h| a.pos.y <= h) => {
+            a.dive = Dive::Gliding;
+            events.push(SimEvent::DiveChanged {
+                player: a.id,
+                dive: Dive::Gliding,
+            });
+        }
+        _ => {}
+    }
 
-    // `HandleFalling` records Y on the first airborne step (also after a spawn in mid-air).
-    if !a.grounded && (was_grounded || a.fall_start_y.is_none()) {
+    // `HandleFalling` records Y on the first airborne step (also after a spawn in mid-air). A dive
+    // clears it (`OnDiveStateChanged`) and it is not taken again before the landing: no fall damage.
+    if !a.grounded && a.dive == Dive::None && (was_grounded || a.fall_start_y.is_none()) {
         a.fall_start_y = Some(start_y);
     }
     if !was_grounded && a.grounded {
@@ -453,6 +512,55 @@ pub fn move_avatar(
         return Some(drop);
     }
     None
+}
+
+/// The velocity `vThirdPersonMotor.AirControl` writes while diving or gliding (strafing, `isStrafing`):
+/// the strafe input (`speed` +0.5 sprinting above 0.5, `StrafeMovement`) times the speed multiplier and the
+/// dive's (`ControlSpeed`), clamped to 1.5, never backwards while diving, times `jumpForward` and again the
+/// dive's multiplier. Diving falls at `lerp(min, max, strength)`, the strength easing (`_divingStrengthControl`)
+/// towards the camera's pitch between `_divingMin/MaxCameraAngle` while moving forward (0 otherwise); gliding
+/// eases (`_divingToGlidingEaseSpeed`) towards `-_glidingMaxVerticalVelocity`, then the caps.
+/// `FastDiveToggle` (action 36) is not ported (no input for it, `docs/port/modes-br.md`).
+fn dive_velocity(a: &mut Avatar, input: &PlayerInput, cfg: &Config) -> Vec3 {
+    let (d, m, dt) = (&cfg.player.dive, &cfg.player.movement, cfg.dt);
+    let gliding = a.dive == Dive::Gliding;
+    let mult = if gliding {
+        d.glide_horizontal_speed_multiplier
+    } else {
+        d.horizontal_speed_multiplier
+    };
+    let mut speed = input.move_y.clamp(-1.0, 1.0);
+    if speed > 0.5 {
+        speed += 0.5;
+    }
+    let dir = input.move_x.clamp(-1.0, 1.0);
+    let mut v =
+        (Vec2::new(dir, speed) * a.speed_mult * mult).clamp_length_max(m.air_control_input_clamp);
+    if !gliding && v.y < 0.0 {
+        v.y = 0.0;
+    }
+    let (fwd, right) = a.basis();
+    let h = (fwd * v.y + right * v.x) * m.jump_forward * mult;
+    match a.dive {
+        Dive::Diving { strength } => {
+            let angle = (-a.pitch.to_degrees()).clamp(d.min_camera_angle, d.max_camera_angle);
+            let want = if v.y > 0.0 {
+                (angle - d.min_camera_angle) / (d.max_camera_angle - d.min_camera_angle)
+            } else {
+                0.0
+            };
+            let strength = strength + (want - strength) * (dt * d.strength_control).min(1.0);
+            a.dive = Dive::Diving { strength };
+            let fall = d.min_vertical_velocity
+                + (d.max_vertical_velocity - d.min_vertical_velocity) * strength;
+            Vec3::new(h.x, -fall.min(d.max_vertical_velocity), h.z)
+        }
+        _ => {
+            let to = Vec3::new(h.x, -d.glide_max_vertical_velocity, h.z);
+            let v = a.vel.lerp(to, (d.dive_to_glide_ease_speed * dt).min(1.0));
+            Vec3::new(v.x, v.y.max(-d.glide_max_vertical_velocity), v.z)
+        }
+    }
 }
 
 /// Moves by `vel * dt` in sub-steps no longer than half the capsule radius, pushing out of every
