@@ -1,4 +1,4 @@
-# `rusty1v1-sim`: the authoritative rules (Task 03, feel pass Task 05, match flow Task 08 and 10)
+# `rusty1v1-sim`: the authoritative rules (Task 03, feel pass Task 05, match flow Task 08 and 10, modes Task 11 and 12)
 
 Engine-free Rust crate (`crates/sim`) holding every rule Practice needs: movement and collision,
 the camera and aiming, health/armor/respawn, the classic-kit weapons (and the loadout kit),
@@ -188,6 +188,36 @@ Practice with fall damage on, the same outcome to the centimetre).
 Families add their own rules in `arena.rs`, `clash.rs` (state in `World::clash`) and `zonewars.rs`, called at
 the end of every step ([modes-plan.md](modes-plan.md) §2). Tests: `game.rs` and `zone.rs` units,
 `tests/determinism.rs` (`1v1_Competitive`, `BoxFight_1v1`), the families' `tests/{arena,boxfight,zonewars}.rs`.
+
+## Wave 2's core (Task 12)
+
+Shared by the six wave-2 families (`docs/port/modes-plan.md` §4a); each family documents its own rules in its
+`modes-*.md`.
+
+* **Items** (`items.rs`, `World::items`, only in matches that have them): pickups (weapon drops with their ammo
+  and level, ammo +15 %, materials, power cubes, dog tags) thrown with an impulse, falling under gravity and resting
+  on the first solid below (**inferred**: no Rigidbody), taken after `_pickupDelay` by touch within their radius or,
+  weapons, with the interact key (3 m); the hotbar (`MaxWeaponSlots`, consumable stacks, swap, the drop key
+  `PlayerInput::drop_weapon` with `CanDropWeapons`; **deliberate difference**: no empty slots in between); supply
+  crates (open after `_timeToOpen` in their 2 m range, drops on a ring `_timeUntilCrateDropsSpawn` later,
+  `GenerateCrateDrops`); the scene's weapon roll at the match start (`WeaponPickupRandomizer`); death drops
+  (`DoWeaponsDropOnDeath`, `DoAmmoAndMaterialsDropOnDeath`). Rolls use the world's seeded generator.
+* **Bots** (`bot.rs`, `World::bots`): players whose commands come from a `Brain` the room runs (the original's master
+  client): a brain returns one `PlayerInput` per step and never edits the world; it hears each step's events. Kinds:
+  BR bots (`brbots.rs`, `Justplay.Bots`), zombies (`zombies.rs`, `BotController`), tutorial bots (`training.rs`).
+  Bots take `StartingBotHealth/Armor`, no spawn immunity (`PlayerHealth.cs:149`). Perception (`line_of_sight`,
+  `in_view`, `enemies`), navigation (`Nav`: Dijkstra over the map's waypoint graph), `steer`, the difficulty tables
+  (`bots.ron`), `fill_count` (15 offline in `IsBRBotsMode` modes, `MaxPlayers` minus the players online).
+* **Kit**: `Config::kit` = the starting weapons (`Config::starting`), then every weapon the map's loot, the BR bots,
+  the zombies and the tutorials can give, so `WeaponState::def` means the same on the server and every client.
+* **Maps**: capsule and sphere colliders are solids (`Solid::Capsule`); `World::solid_ray`.
+* **Match**: offline modes with a win condition run the match flow (`Match::applies`); a room short of `MaxPlayers`
+  sizes its teams by its players (`Teams.ResetTeamsRequirements`; until v0.11.0 the first team filled up); lobby
+  team picks in `CanSelectTeamInLobby` modes (`Match::chosen`); Party's host button (`PlayerInput::clear_builds`).
+* **Hooks**: `br.rs`, `ball.rs`, `zombies.rs`, `training.rs` (state in `World`, `on_start`, `after_step`), as Task
+  11's `arena.rs`, `clash.rs`, `zonewars.rs`. Every new piece of state is hashed and sent only when present: the 14
+  `simcli` scenarios hash as in v0.11.0.
+* Box fights keep the sniper in its slot and refuse its key (`WeaponsController.cs:1558`; Task 11 removed it).
 
 ## (inferred) list
 

@@ -311,3 +311,19 @@ the same job itself (`crates/protocol/src/lobby.rs`, run by `rusty1v1-server`):
   bad hellos (unknown mode, an offline mode, an empty name) are turned away. `crates/server/tests/online.rs`
   plays a 1v1 through the lobby over real WebSockets, a third client waiting in the queue.
 
+## 12. Bots and wave 2 (Task 12)
+
+* The room runs the bots' brains (`sim::bot`) before every step and feeds them the step's events; bots are players
+  of the world (`World::bots`, in the state), so every client knows them and predicts them like other players. A
+  room of an `IsBRBotsMode` mode counts its bots among the players its match waits for and adds them once its
+  humans are in (`Room::fill_bots`): offline (`BotsPracticeMatch`, `Showdown_Offline`...) 15, online the free places
+  of `MaxPlayers` (bot names "Bot N", the default skin: **inferred**, the original's `NicknamesGenerator` list is
+  not data we can commit). Zombies have no roster row.
+* Snapshots carry the new state (`World::items`, `bots`, the families' states) whole in `Snapshot::ext`, only when it
+  changed since the baseline.
+* Protocol 6 (this task): `PlayerInput::clear_builds`, `drop_weapon`, `Hello::team`, `Match::chosen`, the avatar's
+  dive and channel state (Battle Royale), `Snapshot::ext`.
+* `rusty1v1-server --bots N`'s scripted players also go for the ball and the tags in LOL Ball and DogTags.
+* Known: the BR waiting platform is removed from `Config::static_solids` at run time; a client that rolls back past
+  that tick predicts without it (a small, short mismatch, **inferred** harmless).
+

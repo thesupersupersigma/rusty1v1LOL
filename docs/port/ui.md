@@ -346,3 +346,20 @@ messages and banners are the port's own overlays at the end of `hud.rs`.
 2), `19_settings_over_match`, `20_pause_again`; `settings/`, `locker/`, `hud/` (the agents' sets); `web/` (headless
 Chromium).
 
+## 11. Task 12 additions
+
+* **Solo result screen** (`SoloEndGameResults`, `BotsPracticeEndGameResults`): converted without their backend
+  panels; result or placement, mode, eliminations, the player's skin on the locker's stage (`matchui.rs`;
+  `modes-arena.md` §4).
+* **Clash VS screen** (`ClashScreen/Container`): each side's first player on a stage, names, winner banner, the
+  intro and outro timings of `1v1Clash.controller` (`clash_view.rs`; `modes-box.md` §4). The scoreboard shows for
+  its animation's 1.84 s.
+* **Lobby team dropdown** for `CanSelectTeamInLobby` modes (`InPartyPanel/TeamSelectPanel`, `menu.rs`).
+* **Party's host button** in the pause menu (`PartyIngameSettings`).
+* **Mode select**: the wave-2 modes with cards, in the inferred categories (Trophy = competitive, Custom = custom
+  games, Casual = the rest, Practice = the offline cards); `menu::PLAYABLE` lists 73 modes.
+* Converted TMP texts keep their underlay; pinned nodes scale about their pivot (§8.2); the families' own screens:
+  the Zombies wave HUD and board (`zombies_view.rs`), the tutorials' canvas (`training_view.rs`), LOL Ball's messages
+  and header (`ball_view.rs`), the BR HUD's counters and weapon icons (`hud.rs`, `br_view.rs`).
+* `--auto` gained `mode:<name>` and `snap:<file>` (§9).
+
