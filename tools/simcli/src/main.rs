@@ -412,6 +412,7 @@ fn fmt_event(e: &SimEvent, names: &[String]) -> String {
         SimEvent::PickedUp { player, pickup } => format!("#{player} picked up {pickup}"),
         SimEvent::Dropped { player, pickup } => format!("#{player} dropped {pickup}"),
         SimEvent::CrateOpened { index } => format!("  crate {index} opened"),
+        SimEvent::ZombieWave { wave } => format!("  zombies: wave {} called", wave + 1),
     }
 }
 

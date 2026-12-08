@@ -223,4 +223,9 @@ pub enum SimEvent {
     CrateOpened {
         index: u32,
     },
+    /// Zombies (`zombies.rs`): `ZombiesModeManager.CallNextWaveRemote`: wave `wave` (from 0) starts after
+    /// the break; `wave` = the wave count means the last one was cleared (the win).
+    ZombieWave {
+        wave: u32,
+    },
 }
