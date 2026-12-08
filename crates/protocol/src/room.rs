@@ -175,7 +175,9 @@ impl Room {
             let seed = self.seed ^ (u64::from(b.id) << 32) ^ 0xb075;
             self.brains
                 .insert(b.id, rusty1v1_sim::bot::brain(&b.kind, seed));
-            if !self.roster.iter().any(|r| r.player == b.id) {
+            // Zombies come by the hundred and have no row in the original's player list.
+            let zombie = matches!(b.kind, rusty1v1_sim::bot::BotKind::Zombie { .. });
+            if !zombie && !self.roster.iter().any(|r| r.player == b.id) {
                 self.roster.push(RosterEntry {
                     player: b.id,
                     name: b.name.clone(),
@@ -406,6 +408,10 @@ impl Room {
             }
         }
         let events = self.world.step(&inputs);
+        // What happened, for the brains that react to it (a bot shoots back, `BotAttacking`).
+        for (&id, b) in &mut self.brains {
+            b.hear(&self.world, id, &events);
+        }
         let t = self.world.tick;
         for e in self.between.drain(..).chain(events) {
             // Only players count: dummies (Practice rules) are targets, not opponents.

@@ -37,12 +37,16 @@ const MODES: [&str; 21] = [
 /// Players in the test room: enough for `MinPlayers` and, in team modes, two teams.
 fn players(w: &World) -> usize {
     let m = &w.cfg.mode;
-    let per_team = if m.is_teams {
+    // Two sides at least: teams of `ResetPlayersPerTeam` when the number of teams follows the players
+    // (`Teams.ResetTeamsRequirements`), else of `MaxPlayers / NumberOfTeams`.
+    let per_team = if !m.is_teams {
+        1
+    } else if m.is_number_of_teams_constant {
         (m.max_players.max(1) as usize / m.number_of_teams.max(1) as usize).max(1)
     } else {
-        1
+        m.reset_players_per_team.max(1) as usize
     };
-    (m.min_players.max(1) as usize).max(per_team + 1).max(3)
+    (m.min_players.max(1) as usize).max(2 * per_team).max(3)
 }
 
 struct Played {
