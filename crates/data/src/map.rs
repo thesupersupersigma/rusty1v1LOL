@@ -52,6 +52,10 @@ pub struct MapLayout {
     /// `Map._spawnHeight`: the height of a respawn point inside the zone (`ZoneCircle.GetRandomSpawnPoint`).
     #[serde(default)]
     pub spawn_height: f32,
+    /// `Map._spawnEdgeOffset`: random spawn points keep this far inside the bounds on X and Z
+    /// (`Map.OffsettedMin/MaxGroundSize`, `Map.cs:97-98`).
+    #[serde(default)]
+    pub spawn_edge_offset: f32,
     /// `GameManager._gameStartDelay` of the scene when it is not NormalMap's (`modes.ron`
     /// `game_start_delay`): 1 s in most scenes, 3 s in NormalMap and the BR maps (`modes.md` §3.2).
     #[serde(default, skip_serializing_if = "Option::is_none")]

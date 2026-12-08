@@ -275,10 +275,19 @@ impl Zone {
         self.shrunk += dt;
     }
 
-    /// `ZoneCircle.GetRandomSpawnPoint`: a random point of the current circle (clamped to the map's
-    /// ground with the `_spawnEdgeOffset` inset, inferred as the bounds here), at `height`, facing the
-    /// centre.
+    /// `ZoneCircle.GetRandomSpawnPoint`: a random point of the current circle clamped to the map's
+    /// ground inset by `_spawnEdgeOffset` (`min`/`max`), or anywhere on that ground once the wall is
+    /// gone (`Map.GetRandomPoint`); at `height`, facing the centre.
     pub fn random_spawn(&self, rng: &mut Rng, min: Vec3, max: Vec3, height: f32) -> (Vec3, Vec3) {
+        if self.scale == 0.0 {
+            let (x, z) = (rng.next_f32(), rng.next_f32());
+            let p = Vec3::new(
+                min.x + (max.x - min.x) * x,
+                height,
+                min.z + (max.z - min.z) * z,
+            );
+            return (p, self.center - p);
+        }
         let p = loop {
             let (x, z) = (rng.range(1.0), rng.range(1.0));
             if x * x + z * z <= 1.0 {

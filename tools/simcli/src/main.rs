@@ -349,11 +349,15 @@ fn fmt_event(e: &SimEvent, names: &[String]) -> String {
             victim,
             killer,
             headshot,
-            ..
+            cause,
         } => {
+            let by = match cause {
+                rusty1v1_sim::event::DamageCause::Storm => "the storm",
+                _ => "the fall",
+            };
             format!(
                 "  #{victim} KILLED by {}{}",
-                killer.map_or("the fall".into(), |k| format!("#{k}")),
+                killer.map_or(by.into(), |k| format!("#{k}")),
                 if *headshot { " (headshot)" } else { "" }
             )
         }
