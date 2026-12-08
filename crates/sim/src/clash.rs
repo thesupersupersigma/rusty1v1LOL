@@ -1,17 +1,21 @@
 //! Clash rounds (`ignored/decompiled/1v1/Justplay/Gameplay/Modes/ClashModeManager.cs`, `docs/map/modes.md`
-//! §3.4; `docs/port/modes-box.md`): owned by the Box family. [`World::clash`] holds the state (in
-//! `WorldState` and the hash); [`after_step`] runs at the end of every [`World::step`].
+//! §3.4; `docs/port/modes-box.md` §4, `docs/port/modes-clashmaps.md`): the Box family wrote it (Task 11), the
+//! Clash-maps family carries it on (Task 12). [`World::clash`] holds the state (in `WorldState` and the
+//! hash); [`after_step`] runs at the end of every [`World::step`].
 //!
-//! A Clash match (`GameModeType::Clash`: `1v1_Clash_Box` .. `4v4_Clash_Box` here) is rounds inside one
+//! A Clash match (`GameModeType::Clash`: `1v1_Clash_Box` .. `4v4_Clash_Box` on the box maps; `1v1_Clash`,
+//! `1v1_Clash_Custom`, `2v2_Clash` .. `4v4_Clash`, `Clash_Custom` on Zombies, Clash_City and Clash_Western)
+//! is rounds inside one
 //! match: a round ends when at most one player (or one team) is alive (`ShouldRoundEnd`, :68-90); the
 //! survivor's side scores 1 (`EndRound`, :115-133), which may end the match (`ScoreToWin` 2, the
 //! shared `ScoreBased` handler); else, 3 s after the last death (`_delayUntilRespawn`), builds go,
 //! everyone respawns frozen, the zone resets, and the next round starts after `GameStartDelay` (7 s,
 //! `CustomGameStartDelay`) with the zone closing after `GameLength` (90 s).
 //!
-//! Kills never score in Clash (`ShouldRaiseScoreOnDeath` is 0 in all 10 Clash modes, so
-//! `GameScoreManager.ShouldUpdateScore` returns false before its Clash branch, `GameScoreManager.cs:157`):
-//! the round point is the only score.
+//! Kills score only in `1v1_Clash_Custom` and `Clash_Custom`, the two Clash modes with
+//! `ShouldRaiseScoreOnDeath` 1 ([`score_deaths`]); in the other eight it is 0, so
+//! `GameScoreManager.ShouldUpdateScore` returns false before its Clash branch (`GameScoreManager.cs:158`)
+//! and the round point is the only score.
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
@@ -104,7 +108,13 @@ pub fn after_step(w: &mut World, events: &mut Vec<SimEvent>) {
         return;
     }
     let stage = c.stage;
-    if matches!(g.phase, Phase::InProgress { .. }) {
+    if score_deaths(w, events) {
+        return;
+    }
+    if w.game
+        .as_ref()
+        .is_some_and(|g| matches!(g.phase, Phase::InProgress { .. }))
+    {
         match stage {
             Stage::Waiting { ticks: None } => start_round(w, false),
             Stage::Waiting { ticks: Some(t) } if t <= 1 => start_round(w, true),
@@ -175,7 +185,18 @@ fn end_round(w: &mut World, events: &mut Vec<SimEvent>) {
             ticks: ticks(DELAY_UNTIL_RESPAWN, dt).max(1),
         };
     }
-    // `CheckForGameOver` with the players in play (`IsInPlay`: Clash's dead stay in play).
+    if game_over(w, events) {
+        return;
+    }
+    if let Some(z) = &mut w.zone {
+        z.stage = ZoneStage::Idle;
+    }
+}
+
+/// `PlayerScoreChanged` / `TeamScoreChanged` → `CheckForGameOver` with the players in play (`IsInPlay`:
+/// Clash's dead stay in play). Returns whether the match ended.
+fn game_over(w: &mut World, events: &mut Vec<SimEvent>) -> bool {
+    let (mode, dt) = (w.cfg.mode.clone(), w.cfg.dt);
     let g = w.game.as_ref().expect("clash runs in a match");
     let in_play: Vec<EntityId> = g
         .players
@@ -186,21 +207,68 @@ fn end_round(w: &mut World, events: &mut Vec<SimEvent>) {
     let living = alive(w);
     let roll = Roll { alive: &living };
     let g = w.game.as_mut().expect("clash runs in a match");
-    if let Some(Change::Ended(o)) = g.check(&mode, &in_play, &roll, false) {
-        // `GameManager.EndGame`; the result screen's win/defeat transition is skipped in Clash
-        // (`ResultScreenManager.cs:491`), so only `DelayBeforeResultScreenDisplay` (5 s) is waited.
-        g.end(&mode, 0.0, dt);
-        events.push(SimEvent::RoundEnded {
-            round: g.round,
-            winners: o.winners,
-            tie: o.tie,
-            timed_out: o.timed_out,
-        });
-        return;
+    let Some(Change::Ended(o)) = g.check(&mode, &in_play, &roll, false) else {
+        return false;
+    };
+    // `GameManager.EndGame`; the result screen's win/defeat transition is skipped in Clash
+    // (`ResultScreenManager.cs:491`), so only `DelayBeforeResultScreenDisplay` (5 s) is waited.
+    g.end(&mode, 0.0, dt);
+    events.push(SimEvent::RoundEnded {
+        round: g.round,
+        winners: o.winners,
+        tie: o.tie,
+        timed_out: o.timed_out,
+    });
+    true
+}
+
+/// `GameScoreManager.UpdateScoreOnPlayerDeath` in the two Clash modes with `ShouldRaiseScoreOnDeath`
+/// (`1v1_Clash_Custom`, `Clash_Custom`; the other eight have 0). The shared `Match::on_death` already gave a
+/// kill +1 (`_pointsGainedOnKill`, 1 in all three Clash scenes) to the killer and its team. Clash differs in
+/// two ways: a killer without a controller (dead before its victim) scores nothing (`ShouldUpdateScore`,
+/// `GameScoreManager.cs:162-173`), so that point is taken back; and a death without a killer or by the
+/// victim's own hand (storm, fall) gives +1 to the first controller left (`:129-147`; the lowest id,
+/// (inferred) as in [`end_round`]). Deaths are this step's `Killed` events in order: the controllers at a
+/// death are the living plus those who die later in the step. Returns whether the match ended.
+fn score_deaths(w: &mut World, events: &mut Vec<SimEvent>) -> bool {
+    if !w.cfg.mode.should_raise_score_on_death {
+        return false;
     }
-    if let Some(z) = &mut w.zone {
-        z.stage = ZoneStage::Idle;
+    let deaths: Vec<(EntityId, Option<EntityId>)> = events
+        .iter()
+        .filter_map(|e| match e {
+            SimEvent::Killed { victim, killer, .. } => Some((*victim, *killer)),
+            _ => None,
+        })
+        .collect();
+    let living = alive(w);
+    let teams = w.cfg.mode.is_teams;
+    let mut scored = false;
+    for (i, &(victim, killer)) in deaths.iter().enumerate() {
+        let mut controllers: Vec<EntityId> = living
+            .iter()
+            .copied()
+            .chain(deaths[i + 1..].iter().map(|d| d.0))
+            .collect();
+        controllers.sort_unstable();
+        controllers.dedup();
+        let g = w.game.as_mut().expect("clash runs in a match");
+        let (who, add) = match killer.filter(|&k| k != victim) {
+            Some(k) if controllers.contains(&k) => continue,
+            Some(k) if g.players.contains(&k) => (k, -1),
+            Some(_) => continue,
+            None => match controllers.first() {
+                Some(&first) => (first, 1),
+                None => continue,
+            },
+        };
+        g.add_score(who, add);
+        if let Some(t) = g.team_of(who).filter(|_| teams) {
+            g.add_team_score(t, add);
+        }
+        scored |= add > 0;
     }
+    scored && game_over(w, events)
 }
 
 /// The rest of `EndRound` and `OnRoundReset` (:146-165): all player builds go
