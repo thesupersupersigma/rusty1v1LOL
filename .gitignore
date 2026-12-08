@@ -13,3 +13,6 @@ prompts/
 
 # Client build output (contains the original game's assets)
 dist/
+
+# Claude Code session files
+.claude/
