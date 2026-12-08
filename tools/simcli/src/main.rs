@@ -412,6 +412,13 @@ fn fmt_event(e: &SimEvent, names: &[String]) -> String {
         SimEvent::PickedUp { player, pickup } => format!("#{player} picked up {pickup}"),
         SimEvent::Dropped { player, pickup } => format!("#{player} dropped {pickup}"),
         SimEvent::CrateOpened { index } => format!("  crate {index} opened"),
+        SimEvent::BallPickedUp { player } => format!("#{player} picked up the ball"),
+        SimEvent::BallDropped { player } => format!("#{player} let go of the ball"),
+        SimEvent::GoalScored { team, scorer } => format!("  goal for team {team} by #{scorer}"),
+        SimEvent::BallReset { start } => format!("  ball reset (start {start})"),
+        SimEvent::TagCollected { player, scored } => {
+            format!("#{player} took a tag (scored {scored})")
+        }
     }
 }
 
