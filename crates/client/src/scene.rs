@@ -105,18 +105,105 @@ fn matte(color: Color) -> StandardMaterial {
     }
 }
 
+/// A map material as drawn (`MapLayout::materials`).
+#[derive(Clone)]
+enum PropMat {
+    Toon(Handle<ToonMaterial>),
+    Standard(Handle<StandardMaterial>),
+}
+
+impl PropMat {
+    fn insert(&self, e: &mut EntityCommands) {
+        match self {
+            Self::Toon(h) => e.insert(MeshMaterial3d(h.clone())),
+            Self::Standard(h) => e.insert(MeshMaterial3d(h.clone())),
+        };
+    }
+}
+
+/// Draws a map material with its own shader's model: the Toony Colors Pro 2 shaders (`BasicToonShader`,
+/// `FadeToonShader`, `PlayerToonShader`...) with the toon material and the material's numbers; URP's unlit
+/// and particle shaders unlit; URP Lit and anything else (shader graphs: inferred) as a lit standard
+/// material with its colour, texture, metal, smoothness and emission.
+fn prop_material(
+    m: &rusty1v1_data::map::MapMaterial,
+    server: &AssetServer,
+    toons: &mut Assets<ToonMaterial>,
+    materials: &mut Assets<StandardMaterial>,
+) -> PropMat {
+    let srgb = |c: [f32; 4]| Color::srgba(c[0], c[1], c[2], c[3]);
+    let texture = m
+        .texture
+        .as_ref()
+        .map(|t| crate::boot::map_texture(server, t));
+    let emission = m
+        .emission_texture
+        .as_ref()
+        .map(|t| crate::boot::map_texture(server, t));
+    let [sx, sy, ox, oy] = m.texture_st;
+    let transparent = m.floats.get("_Surface").is_some_and(|&v| v > 0.5)
+        || m.shader.contains("Transparent");
+    let toon = ["ToonShader", "Toony"].iter().any(|k| m.shader.contains(k));
+    if toon {
+        let mut props = serde_json::Map::new();
+        for (k, v) in &m.floats {
+            props.insert(k.clone(), serde_json::json!(v));
+        }
+        for (k, v) in &m.colors {
+            props.insert(k.clone(), serde_json::json!(v));
+        }
+        let extras = serde_json::json!({ "props": props });
+        let mut t = ToonMaterial::from_extras(
+            &extras,
+            srgb(m.color).to_linear(),
+            texture,
+            emission,
+            transparent,
+        )
+        .expect("props are set");
+        t.toon.uv = Vec4::new(sx, sy, ox, oy);
+        return PropMat::Toon(toons.add(t));
+    }
+    let unlit = m.shader.contains("Unlit") || m.shader.starts_with("UI_");
+    let emissive = m
+        .colors
+        .get("_EmissionColor")
+        .filter(|_| m.emission_texture.is_some())
+        .map_or(LinearRgba::BLACK, |&c| srgb(c).to_linear());
+    PropMat::Standard(materials.add(StandardMaterial {
+        base_color: srgb(m.color),
+        base_color_texture: texture,
+        uv_transform: bevy::math::Affine2::from_scale_angle_translation(
+            Vec2::new(sx, sy),
+            0.0,
+            Vec2::new(ox, oy),
+        ),
+        emissive,
+        emissive_texture: emission,
+        metallic: m.floats.get("_Metallic").copied().unwrap_or(0.0),
+        perceptual_roughness: 1.0 - m.floats.get("_Smoothness").copied().unwrap_or(0.5),
+        unlit,
+        alpha_mode: if transparent {
+            AlphaMode::Blend
+        } else {
+            AlphaMode::Opaque
+        },
+        ..default()
+    }))
+}
+
 /// A map prop waiting for its GLB.
 #[derive(Component)]
-struct PropMesh(Handle<Gltf>);
+struct PropMesh(Handle<Gltf>, PropMat);
 
 /// Props get their mesh (every primitive of the file's first mesh) once the GLB is in.
 fn prop_meshes(
     mut commands: Commands,
-    q: Query<(Entity, &PropMesh, &MeshMaterial3d<ToonMaterial>)>,
+    q: Query<(Entity, &PropMesh)>,
     gltfs: Res<Assets<Gltf>>,
     gltf_meshes: Res<Assets<bevy::gltf::GltfMesh>>,
 ) {
-    for (e, p, mat) in &q {
+    for (e, p) in &q {
         let Some(m) = gltfs
             .get(&p.0)
             .and_then(|g| g.meshes.first())
@@ -127,7 +214,8 @@ fn prop_meshes(
         let mut c = commands.entity(e);
         c.remove::<PropMesh>();
         for prim in &m.primitives {
-            c.with_child((Mesh3d(prim.mesh.clone()), mat.clone()));
+            let mut child = commands.spawn((Mesh3d(prim.mesh.clone()), ChildOf(e)));
+            p.1.insert(&mut child);
         }
     }
 }
@@ -197,22 +285,21 @@ fn setup(
     }
     // The other maps' meshes (`MapLayout::props`): Unity's cube and plane built here, the rest from
     // `maps/meshes/<name>.glb` (AssetRipper's GLBs are mirrored on X: turned half round, like every
-    // GLB here, `docs/port/coordinates.md`), with the material's colour and texture
-    // (`maps/textures/<name>.png`) on the ground's toon shading (inferred for other materials).
+    // GLB here, `docs/port/coordinates.md`), each with its own material ([`prop_material`]).
     let plane = meshes.add(Plane3d::new(Vec3::Y, Vec2::splat(5.0)));
+    let mats: Vec<PropMat> = cfg
+        .map
+        .materials
+        .iter()
+        .map(|m| prop_material(m, &server, &mut toons, &mut materials))
+        .collect();
+    let plain = PropMat::Standard(materials.add(matte(Color::WHITE)));
     for p in &cfg.map.props {
-        let color = Color::srgba(p.color[0], p.color[1], p.color[2], p.color[3]);
-        let texture = p
-            .texture
-            .as_ref()
-            .map(|t| server.load(format!("maps/textures/{t}.png")));
-        let [sx, sy, ox, oy] = p.texture_st;
-        let material = toons.add(ToonMaterial::ground(
-            texture,
-            color.to_linear(),
-            Vec2::new(sx, sy),
-            Vec2::new(ox, oy),
-        ));
+        let material = p
+            .material
+            .and_then(|i| mats.get(i as usize))
+            .unwrap_or(&plain)
+            .clone();
         let at = Transform {
             translation: p.position,
             rotation: p.rotation,
@@ -222,19 +309,16 @@ fn setup(
         match p.mesh.as_str() {
             "Cube" | "Plane" => {
                 let mesh = if p.mesh == "Cube" { &cube } else { &plane };
-                commands.spawn((
-                    Mesh3d(mesh.clone()),
-                    MeshMaterial3d(material),
-                    ChildOf(parent),
-                ));
+                let mut e = commands.spawn((Mesh3d(mesh.clone()), ChildOf(parent)));
+                material.insert(&mut e);
             }
             // A typed load: `boot::GlbBytesLoader` claims `.glb` too.
             name => {
                 let gltf: Handle<Gltf> = server.load(format!("maps/meshes/{name}.glb"));
                 commands.spawn((
-                    PropMesh(gltf),
-                    MeshMaterial3d(material),
+                    PropMesh(gltf, material),
                     Transform::from_rotation(Quat::from_rotation_y(std::f32::consts::PI)),
+                    Visibility::default(),
                     ChildOf(parent),
                 ));
             }

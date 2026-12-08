@@ -288,6 +288,20 @@ impl Library {
     }
 }
 
+/// A map texture (`maps/textures/<name>.png`), repeating: materials tile it (`_BaseMap_ST`).
+pub fn map_texture(server: &AssetServer, name: &str) -> Handle<Image> {
+    server
+        .load_builder()
+        .with_settings(|s: &mut ImageLoaderSettings| {
+            s.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+                address_mode_u: ImageAddressMode::Repeat,
+                address_mode_v: ImageAddressMode::Repeat,
+                ..ImageSamplerDescriptor::linear()
+            });
+        })
+        .load::<Image>(format!("maps/textures/{name}.png"))
+}
+
 /// Keeps every map's art loaded for the whole session.
 #[derive(Resource)]
 struct MapArt(#[allow(dead_code)] Vec<UntypedHandle>);
@@ -484,11 +498,11 @@ fn texts_then_art(
     }
     // The same paths `scene.rs` loads (a typed load: `GlbBytesLoader` claims `.glb` too).
     let mut map_files = std::collections::BTreeSet::new();
-    for p in std::iter::once(&data.practice_map).chain(&data.maps).flat_map(|m| &m.props) {
-        if !matches!(p.mesh.as_str(), "Cube" | "Plane") {
+    for m in std::iter::once(&data.practice_map).chain(&data.maps) {
+        for p in m.props.iter().filter(|p| !matches!(p.mesh.as_str(), "Cube" | "Plane")) {
             map_files.insert((true, p.mesh.clone()));
         }
-        if let Some(t) = &p.texture {
+        for t in m.materials.iter().flat_map(|m| m.texture.iter().chain(&m.emission_texture)) {
             map_files.insert((false, t.clone()));
         }
     }
@@ -500,9 +514,7 @@ fn texts_then_art(
                     .load::<Gltf>(format!("maps/meshes/{name}.glb"))
                     .untyped()
             } else {
-                server
-                    .load::<Image>(format!("maps/textures/{name}.png"))
-                    .untyped()
+                map_texture(&server, &name).untyped()
             }
         })
         .collect();
