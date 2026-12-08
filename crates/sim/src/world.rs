@@ -204,7 +204,21 @@ impl World {
         // The map's loot weapons after the starting ones, so the starting indices stay as they were.
         let starting = kit.len();
         let mut kit = kit;
-        for id in crate::items::loot_weapons(map) {
+        // The tutorials' spawned weapons (`training.ron`, `Effect::SpawnWeapon`).
+        let spawned = data
+            .training
+            .scene(&scene)
+            .and_then(|s| s.tutorial.as_ref())
+            .into_iter()
+            .flat_map(|t| &t.instructions)
+            .flat_map(|i| &i.on_activate)
+            .filter_map(|e| match e {
+                rusty1v1_data::training::Effect::SpawnWeapon(id) => {
+                    Some(id.trim_start_matches("lol.1v1.weapons.").to_owned())
+                }
+                _ => None,
+            });
+        for id in crate::items::loot_weapons(map).into_iter().chain(spawned) {
             let full = format!("lol.1v1.weapons.{id}");
             if kit.iter().any(|d| d.id == full) {
                 continue;

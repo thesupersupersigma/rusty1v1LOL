@@ -218,6 +218,6 @@ Practice tab's offline modes (Part D). The tutorials: move the mouse, walk, then
 | Mode | Status |
 |---|---|
 | `AimTrainer` | playable: 20 targets 1:1 (17 standing, 2 one-hit, 3 walking their paths, 5 s respawn in place) |
-| `WeaponTest` | playable: 18 targets, 6 slots, drop; **missing**: the 61 weapons (core datagen, §7.3; verified with it), the moving platform, the barrels, non-hitscan weapon families (core) |
-| `ShortTutorial` | sequence, bots, finish 1:1; instruction 3 needs the spawned AK in the kit (core, §7.2; verified with it): until then Skip |
+| `WeaponTest` | playable: 18 targets, 6 slots, drop, the 61 placed weapons (§7.3, done by the master); **missing**: the moving platform, the barrels, non-hitscan weapon families (core) |
+| `ShortTutorial` | sequence, bots, finish 1:1 (the spawned AK is in the kit since the master's core change, §7.2) |
 | `LongTutorial` | sequence and every effect ported; playable to instruction 3 (the wall: scene builds, §7.4), 8 needs healing items (§7.5); tested past them in the sim |
