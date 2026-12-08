@@ -46,6 +46,8 @@ pub enum ClientMsg {
         name: String,
         skin: String,
         mode: String,
+        /// The team picked in the lobby (`CanSelectTeamInLobby` modes; since 6).
+        team: Option<u8>,
     },
     /// Commands for consecutive ticks starting at `first`: `inputs[i]` is for the step that
     /// starts at world tick `first + i`. Every unconfirmed command is sent again each tick, so a
@@ -172,6 +174,7 @@ mod tests {
                 name: "Super".into(),
                 skin: "lol.1v1.playerskins.pack.quick.cyber".into(),
                 mode: "1v1".into(),
+                team: Some(2),
             },
             ClientMsg::Input {
                 ack: Some(77),

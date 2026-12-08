@@ -180,6 +180,7 @@ impl Lobby {
                             name,
                             skin: _,
                             mode,
+                            ..
                         }) if w.hello.is_none() => {
                             match Self::check(&self.data, &self.default_mode, version, &name, &mode)
                             {
@@ -395,6 +396,7 @@ mod tests {
             name,
             &data.skins.default,
             mode,
+            None,
             0,
         )
     }

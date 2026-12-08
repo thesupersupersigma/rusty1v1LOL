@@ -119,6 +119,8 @@ pub struct Profile {
     pub server: String,
     pub settings: Settings,
     pub stats: Stats,
+    /// The team picked in the lobby's team dropdown (`CanSelectTeamInLobby` modes); `None` = not picked.
+    pub team: Option<u8>,
 }
 
 impl Default for Profile {
@@ -129,6 +131,7 @@ impl Default for Profile {
             mode: DEFAULT_MODE.into(),
             server: String::new(),
             settings: Settings::default(),
+            team: None,
             stats: Stats::default(),
         }
     }

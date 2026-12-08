@@ -108,10 +108,11 @@ impl Joining {
         skin: &str,
         url: &str,
         mode: &str,
+        team: Option<u8>,
         script: Option<Vec<Step>>,
     ) -> Self {
         Self {
-            session: Session::queue(transport, data.clone(), name, skin, mode, 1),
+            session: Session::queue(transport, data.clone(), name, skin, mode, team, 1),
             local: None,
             script,
             server: Some(url.to_owned()),

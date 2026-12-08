@@ -132,7 +132,7 @@ included) closes the connection. The version is checked in `Hello`/`Welcome`.
 
 | Direction | Message | Fields |
 |---|---|---|
-| C → S | `Hello` | `version: u16`, `name: String`, `skin: String` (the string the original sends in `ChangeSkinsRPC`, `PlayerSkinManager.cs:361-364`), `mode: String` (since 4) |
+| C → S | `Hello` | `version: u16`, `name: String`, `skin: String` (the string the original sends in `ChangeSkinsRPC`, `PlayerSkinManager.cs:361-364`), `mode: String` (since 4), `team: Option<u8>` (since 6) |
 | C → S | `Input` | `ack: Option<u64>` (newest snapshot tick held), `first: u64` (label of `inputs[0]`), `inputs: Vec<PlayerInput>` (≤ 32; `player` is ignored) |
 | C → S | `Bye` | |
 | S → C | `Queued` | `players: u32`, `max: u32` (since 4: the original's matchmaking screen shows them as `players/max`, `LoaderUI.UpdateRoomInfo`) |
@@ -147,7 +147,7 @@ included) closes the connection. The version is checked in `Hello`/`Welcome`.
 Version 2 (Task 08): `Snapshot::game` and `PlayerInput::rematch`, and the match events in `SimEvent`.
 Version 4 (Task 10): `Hello::mode`, `Queued`; `PlayerInput::rematch`, `Match::rematch`, `Match::wins` and
 `SimEvent::RematchAsked` are gone (one match per room, section 11).
-Version 6 (Task 12): `PlayerInput::clear_builds`.
+Version 6 (Task 12): `PlayerInput::clear_builds`, `Hello::team` (the lobby's team pick), `Match::chosen`.
 
 ## 8. Modes
 

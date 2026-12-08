@@ -106,7 +106,11 @@ const LOBBY_HIDDEN: &[&str] = &[
     "TopLeftLayout/NewsButton",
     "TopLeftLayout/RetryConnection",
     "LeftLayoutHolder",
-    "RightSidePanel/LayoutHolder",
+    // `LayoutHolder` itself stays: its `InPartyPanel` holds the team dropdown (`show`).
+    "RightSidePanel/LayoutHolder/LobbyBanner",
+    "RightSidePanel/LayoutHolder/AlbumEventButton Variant",
+    "RightSidePanel/LayoutHolder/ProgressionEventsHolder",
+    "RightSidePanel/LayoutHolder/BottomRightLayout",
     "RightSidePanel/FriendlyBattleLayout",
     "RightSidePanel/MenuLootBoxes",
     "BottomPanel/BattlePassButton",
@@ -276,6 +280,7 @@ fn show(
     ui: Res<Ui>,
     game: Res<Game>,
     (mut images, server): (Query<&mut ImageNode>, Res<AssetServer>),
+    mut colors: Query<&mut TextColor>,
 ) {
     if !flow.dirty && !profile.is_changed() {
         return;
@@ -369,8 +374,41 @@ fn show(
             lobby.get("BottomPanel/ChangeModeButtonChapter2/Button/TitleStripe/ModeText (TMP)"),
             &mode_name,
         );
+        // The party room's team dropdown (`UiManager`: shown with `CanSelectTeamInLobby`). There are no
+        // party rooms here, so it shows alone in the lobby (the rest of `InPartyPanel` hidden) and the pick
+        // goes with the queue (`Hello::team`); without a pick the room gives the player its open team
+        // **(inferred)**.
+        let pick = game
+            .data
+            .modes
+            .mode(&profile.mode)
+            .filter(|m| rusty1v1_sim::game::can_select_team_in_lobby(m));
+        let panel = "RightSidePanel/LayoutHolder/InPartyPanel";
+        set_display(&mut nodes, lobby.get(panel), pick.is_some());
+        for x in ["CodePanel", "LeaveButton"] {
+            set_display(&mut nodes, lobby.get(&format!("{panel}/{x}")), false);
+        }
+        if let Some(m) = pick {
+            let n = m.number_of_teams.max(1) as u8;
+            let t = profile.team.unwrap_or(0) % n;
+            let label = lobby.get(&format!("{panel}/TeamSelectPanel/TeamDropdown/LabelBox/Label"));
+            set_text(&mut texts, &labels, label, &team_label(t));
+            if let Some(mut c) = label
+                .and_then(|e| labels.get(e).ok())
+                .and_then(|l| colors.get_mut(l.0).ok())
+            {
+                // `DropdownColors.SetCaptionColor`: `PlayerColors.GetPlayerColorByIndex(value)`.
+                c.0 = crate::arena_board::color(t as usize, false);
+            }
+        }
     }
     flow.dirty = false;
+}
+
+/// The team dropdown's item for a team (`DropdownColors`: `PlayerColors.GetAllLocalizedColorNames`, the colour
+/// of that index, as "<colour> Team" in the scene's options).
+fn team_label(t: u8) -> String {
+    crate::arena_board::team_name(t as usize)
 }
 
 /// A mode's name as the mode cards show it (`ModesMenuSettings`' display names).
@@ -430,6 +468,9 @@ fn play(
             &skin,
             &url,
             &mode.mode_name,
+            profile
+                .team
+                .filter(|_| rusty1v1_sim::game::can_select_team_in_lobby(mode)),
             None,
         )
     };
@@ -472,6 +513,13 @@ fn clicks(
                     None => commands.insert_resource(JoinFailed(format!(
                         "{mode} is not playable in this version"
                     ))),
+                }
+            }
+            ("lobby", "LabelBox" | "ArrowBox") if c.path.contains("TeamDropdown") => {
+                // The dropdown's next team (`PartyRoomConnector.OnPlayerTeamChanged`).
+                if let Some(m) = game.data.modes.mode(&profile.mode) {
+                    let n = m.number_of_teams.max(1) as u8;
+                    profile.team = Some(profile.team.map_or(0, |t| (t + 1) % n));
                 }
             }
             ("lobby", "ChangeModeButtonChapter2") => {
