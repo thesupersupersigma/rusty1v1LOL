@@ -6,8 +6,10 @@
 
 pub use rusty1v1_data as data;
 
+pub mod arena;
 pub mod building;
 pub mod camera;
+pub mod clash;
 pub mod collide;
 pub mod combat;
 pub mod event;
@@ -19,6 +21,7 @@ pub mod rng;
 pub mod script;
 pub mod world;
 pub mod zone;
+pub mod zonewars;
 
 pub use event::SimEvent;
 pub use input::PlayerInput;

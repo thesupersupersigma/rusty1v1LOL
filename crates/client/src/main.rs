@@ -11,6 +11,7 @@ mod boot;
 mod capture;
 mod character;
 mod choose_mode;
+mod clash_view;
 mod cli;
 mod debug;
 mod edit;
@@ -30,6 +31,7 @@ mod sim;
 mod skins;
 mod toon;
 mod ui;
+mod zone_view;
 
 use bevy::asset::io::AssetSourceBuilder;
 use bevy::asset::{AssetMetaCheck, AssetPlugin};
@@ -181,6 +183,8 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             autopilot::AutopilotPlugin,
             settings::SettingsPlugin,
             locker::LockerPlugin,
+            zone_view::ZoneViewPlugin,
+            clash_view::ClashViewPlugin,
         ))
         .add_systems(
             Update,

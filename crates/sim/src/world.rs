@@ -99,6 +99,8 @@ pub struct World {
     pub game: Option<Match>,
     /// The storm of maps that have one, in modes with a match flow (`zone.rs`).
     pub zone: Option<Zone>,
+    /// Clash rounds (`clash.rs`), `GameModeType::Clash` modes only.
+    pub clash: Option<crate::clash::Clash>,
     /// Colliders of every piece, rebuilt when it is placed, edited or its door moves (derived
     /// from `pieces`, so not hashed).
     shapes: BTreeMap<PieceId, Shape>,
@@ -116,6 +118,8 @@ pub struct WorldState {
     pub game: Option<Match>,
     #[serde(default)]
     pub zone: Option<Zone>,
+    #[serde(default)]
+    pub clash: Option<crate::clash::Clash>,
 }
 
 /// Where a placement would go right now ([`World::placement`]).
@@ -195,6 +199,9 @@ impl World {
                 .as_ref()
                 .filter(|_| Match::applies(m))
                 .map(Zone::new),
+            clash: (Match::applies(m)
+                && m.game_mode_type == rusty1v1_data::modes::GameModeType::Clash)
+                .then(crate::clash::Clash::default),
             shapes: BTreeMap::new(),
         };
         // The dummies are AimTrainer targets borrowed for offline practice (brainstorm.md §1.9).
@@ -480,6 +487,7 @@ impl World {
             next_piece: self.next_piece,
             game: self.game.clone(),
             zone: self.zone.clone(),
+            clash: self.clash.clone(),
         }
     }
 
@@ -504,7 +512,16 @@ impl World {
             self.next_piece,
             self.game,
             self.zone,
-        ) = (s.tick, s.rng, s.avatars, s.next_piece, s.game, s.zone);
+            self.clash,
+        ) = (
+            s.tick,
+            s.rng,
+            s.avatars,
+            s.next_piece,
+            s.game,
+            s.zone,
+            s.clash,
+        );
     }
 
     pub fn avatar(&self, id: EntityId) -> Option<&Avatar> {
@@ -587,6 +604,10 @@ impl World {
                 self.apply_match(change, &mut events);
             }
         }
+        // The families' own rules (`docs/port/modes-plan.md` §2, "Hooks").
+        crate::arena::after_step(self, &mut events);
+        crate::clash::after_step(self, &mut events);
+        crate::zonewars::after_step(self, &mut events);
         self.tick += 1;
         events
     }
@@ -1834,6 +1855,9 @@ impl World {
         }
         if let Some(z) = &self.zone {
             z.hash_into(&mut h);
+        }
+        if let Some(c) = &self.clash {
+            c.hash_into(&mut h);
         }
         h.0
     }
