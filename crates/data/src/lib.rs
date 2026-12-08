@@ -22,6 +22,7 @@ pub mod player;
 pub mod skins;
 pub mod training;
 pub mod ui;
+pub mod zombies;
 
 use error::ensure;
 pub use error::DataError;
@@ -46,6 +47,9 @@ pub mod files {
     pub const BOTS: &str = "bots.ron";
     /// The offline training scenes' targets and tutorials (Task 12).
     pub const TRAINING: &str = "training.ron";
+    /// The Zombies modes' waves and zombies (Task 12; read by `sim::zombies`, not part of
+    /// [`DataPack`](crate::DataPack)).
+    pub const ZOMBIES: &str = "zombies.ron";
     /// Client-only: the original's menu, HUD and result-screen layouts. Not part of
     /// [`DataPack`](crate::DataPack) (the server never draws).
     pub const UI: &str = "ui.ron";
