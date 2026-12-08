@@ -36,6 +36,9 @@ pub const PICKUP_DELAY: f32 = 0.5;
 /// Detection sphere radius: 2 m, weapons 3 m (prefabs).
 pub const TOUCH_RADIUS: f32 = 2.0;
 pub const WEAPON_RADIUS: f32 = 3.0;
+/// `DogTagPickupable.prefab`: a 1 m detection sphere (centred 0.5 m up: the distance is measured from there).
+pub const TAG_RADIUS: f32 = 1.0;
+pub const TAG_CENTRE: f32 = 0.5;
 /// `AmmoPickupable`: +15 % of every weapon's `MaxAmmoCapacity` (`AddPercentageAmmoToAllWeapons`).
 pub const AMMO_PERCENT: f32 = 15.0;
 /// `BuildingAmmoPickupable`: 100 materials (crates set their own amount).
@@ -43,6 +46,8 @@ pub const MATERIALS: i32 = 100;
 /// `WeaponsController.OnDeath`: drops thrown `dir * 4 + up * 3` on a ring.
 pub const DEATH_DROP_OUT: f32 = 4.0;
 pub const DEATH_DROP_UP: f32 = 3.0;
+/// The player's body height for the tags' touch (inferred: the standing capsule, 1.8 m).
+const BODY_HEIGHT: f32 = 1.8;
 /// Gravity on tossed pickups (Unity's default, `ProjectSettings/DynamicsManager.asset`).
 pub const GRAVITY: f32 = 9.81;
 /// A pickup rests this far above what it landed on (inferred: the prefab's collider half height).
@@ -210,10 +215,10 @@ pub fn roll_pool<'a>(pools: &'a [WeaponPool], rng: &mut Rng) -> Option<&'a str> 
 pub fn spawn(w: &mut World, kind: PickupKind, pos: Vec3, vel: Vec3) -> Option<PickupId> {
     let ready_at = w.tick + u64::from(ticks(PICKUP_DELAY, w.cfg.dt));
     let on_touch = !matches!(kind, PickupKind::Weapon { .. });
-    let radius = if on_touch {
-        TOUCH_RADIUS
-    } else {
-        WEAPON_RADIUS
+    let radius = match kind {
+        PickupKind::Weapon { .. } => WEAPON_RADIUS,
+        PickupKind::DogTag { .. } => TAG_RADIUS,
+        _ => TOUCH_RADIUS,
     };
     let items = w.items.as_mut()?;
     let id = items.next;
@@ -403,7 +408,21 @@ fn nearest(w: &World, player: EntityId, want: impl Fn(&Pickup) -> bool) -> Optio
         .pickups
         .iter()
         .filter(|(_, p)| p.ready_at <= w.tick && want(p))
-        .map(|(&id, p)| (id, p.pos.distance(a.pos)))
+        .map(|(&id, p)| {
+            // A tag's sphere sits 0.5 m up; the player's body reaches from the feet to the head.
+            let centre = match p.kind {
+                PickupKind::DogTag { .. } => p.pos + Vec3::Y * TAG_CENTRE,
+                _ => p.pos,
+            };
+            let lo = a.pos;
+            let hi = a.pos + Vec3::Y * BODY_HEIGHT;
+            let nearest = Vec3::new(lo.x, centre.y.clamp(lo.y, hi.y), lo.z);
+            let d = match p.kind {
+                PickupKind::DogTag { .. } => nearest.distance(centre),
+                _ => p.pos.distance(a.pos),
+            };
+            (id, d)
+        })
         .filter(|&(id, d)| d <= items.pickups[&id].radius)
         .min_by(|x, y| x.1.total_cmp(&y.1))
         .map(|x| x.0)
