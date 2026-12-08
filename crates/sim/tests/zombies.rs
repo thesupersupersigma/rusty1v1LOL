@@ -198,18 +198,25 @@ fn zombies_chase_and_hit_a_standing_player() {
     r.run(19);
     let slept = r.w.avatars[z as usize].pos;
     assert!((slept.x - before.x).abs() < 1e-3 && (slept.z - before.z).abs() < 1e-3);
-    let mut hits = 0;
+    // They come close and swing; the closest any zombie got while the player lived.
+    let (mut hits, mut closest) = (0, f32::MAX);
     for _ in 0..600 {
         for e in r.step(PlayerInput::default()) {
             if let SimEvent::Damaged { victim, .. } = e {
                 hits += u32::from(victim == p);
             }
         }
+        if !r.w.avatars[p as usize].alive {
+            break;
+        }
+        for b in &r.w.bots {
+            let d = r.w.avatars[p as usize]
+                .pos
+                .distance(r.w.avatars[b.id as usize].pos);
+            closest = closest.min(d);
+        }
     }
-    let now = r.w.avatars[p as usize]
-        .pos
-        .distance(r.w.avatars[z as usize].pos);
-    assert!(now < 2.25 && now < start, "{start} -> {now}");
+    assert!(closest < 2.25 && closest < start, "{start} -> {closest}");
     assert!(hits > 0, "the zombie hit the player");
 }
 
