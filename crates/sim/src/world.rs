@@ -18,6 +18,7 @@ use crate::game::{Change, Match, Phase};
 use crate::input::PlayerInput;
 use crate::player::{self, Avatar, AvatarKind};
 use crate::rng::Rng;
+use crate::zone::Zone;
 
 /// Avatar id: index into the avatar list (players and dummies share it).
 pub type EntityId = u32;
@@ -96,6 +97,8 @@ pub struct World {
     pub next_piece: PieceId,
     /// The match flow of online last-player-standing modes ([`Match::applies`]); `None` otherwise.
     pub game: Option<Match>,
+    /// The storm of maps that have one, in modes with a match flow (`zone.rs`).
+    pub zone: Option<Zone>,
     /// Colliders of every piece, rebuilt when it is placed, edited or its door moves (derived
     /// from `pieces`, so not hashed).
     shapes: BTreeMap<PieceId, Shape>,
@@ -111,6 +114,8 @@ pub struct WorldState {
     pub pieces: BTreeMap<PieceId, Piece>,
     pub next_piece: PieceId,
     pub game: Option<Match>,
+    #[serde(default)]
+    pub zone: Option<Zone>,
 }
 
 /// Where a placement would go right now ([`World::placement`]).
@@ -185,6 +190,11 @@ impl World {
             pieces: BTreeMap::new(),
             next_piece: 0,
             game: Match::applies(m).then(Match::new),
+            zone: map
+                .zone
+                .as_ref()
+                .filter(|_| Match::applies(m))
+                .map(Zone::new),
             shapes: BTreeMap::new(),
         };
         // The dummies are AimTrainer targets borrowed for offline practice (brainstorm.md §1.9).
@@ -335,9 +345,12 @@ impl World {
         (sp.position, yaw_of(sp.rotation))
     }
 
-    /// `ZoneCircle.GetRandomSpawnPoint`: none until the zone exists (Part B, zone step).
+    /// `ZoneCircle.GetRandomSpawnPoint(Map.SpawnHeight)`.
     fn zone_spawn(&mut self) -> Option<(Vec3, f32)> {
-        None
+        let z = self.zone.as_ref()?;
+        let b = self.cfg.map.bounds;
+        let (p, look) = z.random_spawn(&mut self.rng, b.min, b.max, self.cfg.map.spawn_height);
+        Some((p, crate::math::atan2(-look.x, -look.z)))
     }
 
     /// Carries out what the match flow decided ([`crate::game::Change`]).
@@ -357,6 +370,10 @@ impl World {
                     self.reset_avatar(p, pos, yaw, false);
                     events.push(SimEvent::Respawned { player: p, pos });
                 }
+                // `InitZone` (a new match is a new scene).
+                if let Some(def) = &self.cfg.map.zone {
+                    self.zone = Some(Zone::new(def));
+                }
                 let g = self.game.as_mut().expect("checked above");
                 g.start(&self.cfg.mode, self.cfg.game_start_delay, self.cfg.dt);
                 if let Phase::Starting { ticks } = g.phase {
@@ -366,7 +383,14 @@ impl World {
                     });
                 }
             }
-            Change::Started => events.push(SimEvent::RoundStarted { round: g.round }),
+            Change::Started => {
+                events.push(SimEvent::RoundStarted { round: g.round });
+                // `GameStarted` → `StartZoneLifecycle` (settings from `StartGame`).
+                if let (Some(z), Some(def)) = (&mut self.zone, &self.cfg.map.zone) {
+                    let half = (self.cfg.map.bounds.max.x - self.cfg.map.bounds.min.x) / 2.0;
+                    z.start(def, &self.cfg.mode, half, &mut self.rng);
+                }
+            }
             Change::Ended(o) => {
                 g.end(
                     &self.cfg.mode,
@@ -455,6 +479,7 @@ impl World {
             pieces: self.pieces.clone(),
             next_piece: self.next_piece,
             game: self.game.clone(),
+            zone: self.zone.clone(),
         }
     }
 
@@ -478,7 +503,8 @@ impl World {
             self.avatars,
             self.next_piece,
             self.game,
-        ) = (s.tick, s.rng, s.avatars, s.next_piece, s.game);
+            self.zone,
+        ) = (s.tick, s.rng, s.avatars, s.next_piece, s.game, s.zone);
     }
 
     pub fn avatar(&self, id: EntityId) -> Option<&Avatar> {
@@ -542,6 +568,7 @@ impl World {
         for id in 0..self.avatars.len() as EntityId {
             self.boundaries(id, &mut events);
         }
+        self.storm(&mut events);
         if self.game.is_some() {
             // `PlayerDied` (and `PlayerScoreChanged`) → `CheckForGameOver`, then the timers.
             let died = events[first_event..]
@@ -562,6 +589,47 @@ impl World {
         }
         self.tick += 1;
         events
+    }
+
+    /// The zone's step: damage ticks on players outside it (not once the match is decided,
+    /// `PlayerHealth.TakeHit`), then its lifecycle; and the final showdown.
+    fn storm(&mut self, events: &mut Vec<SimEvent>) {
+        let (Some(z), Some(def)) = (&mut self.zone, &self.cfg.map.zone) else {
+            return;
+        };
+        let radius = self.cfg.player.body.capsule.radius * self.cfg.player.body.root_scale;
+        let bodies: Vec<_> = self
+            .avatars
+            .iter()
+            .filter(|a| a.alive && a.kind == AvatarKind::Human)
+            .map(|a| (a.id, a.pos, radius, a.max_health))
+            .collect();
+        let tick = z.step(def, self.cfg.dt, &bodies);
+        if self.game.as_ref().is_some_and(Match::decided) {
+            return;
+        }
+        for (id, dmg) in tick.hits {
+            self.damage(id, None, DamageCause::Storm, dmg, true, false, events);
+        }
+        if self.cfg.mode.has_final_showdown {
+            let (in_play, _) = self.in_play();
+            let g = self.game.as_ref();
+            let mut sides: Vec<Option<u32>> = in_play
+                .iter()
+                .map(|&p| {
+                    if self.cfg.mode.is_teams {
+                        g.and_then(|g| g.team_of(p)).map(u32::from)
+                    } else {
+                        Some(p)
+                    }
+                })
+                .collect();
+            sides.sort_unstable();
+            sides.dedup();
+            if let Some(z) = &mut self.zone {
+                z.final_showdown(sides.len());
+            }
+        }
     }
 
     /// `PlayerBoundaries.GameBoundaries`: below or above the map box a body jumps back to where
@@ -1763,6 +1831,9 @@ impl World {
         // Only modes with a match flow: Practice hashes as before.
         if let Some(g) = &self.game {
             g.hash_into(&mut h);
+        }
+        if let Some(z) = &self.zone {
+            z.hash_into(&mut h);
         }
         h.0
     }

@@ -22,6 +22,8 @@ pub enum DamageCause {
     Weapon { slot: u8 },
     /// Landing after a long drop (pierces armor, `docs/map/player.md` §3.4).
     Fall,
+    /// Outside the zone (`DamagerType.Storm`: pierces armor, no killer; `ZoneCircle.UpdateDamageTick`).
+    Storm,
 }
 
 /// Why a placement was refused (`docs/map/building.md` §4 validity rules).
