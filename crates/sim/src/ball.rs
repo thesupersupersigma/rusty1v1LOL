@@ -907,3 +907,29 @@ fn lift_pad(w: &World, from: Vec3) -> Option<Vec3> {
         .map(|c| c.center)
         .min_by(|x, y| x.distance(from).total_cmp(&y.distance(from)))
 }
+
+/// A scripted DogTags player for tests and `--bots`: walks onto the nearest enemy tag within 20 m. `None`
+/// outside DogTags or with no tag near.
+pub fn tag_hunter(w: &World, me: EntityId) -> Option<crate::PlayerInput> {
+    let s = w.ball.as_ref().filter(|s| s.ball.is_none())?;
+    let a = w.avatar(me).filter(|a| a.alive)?;
+    let team = w.game.as_ref()?.team_of(me);
+    let pickups = &w.items.as_ref()?.pickups;
+    let tag = s
+        .tags
+        .iter()
+        .filter(|t| t.2 != team)
+        .filter_map(|t| pickups.get(&t.0))
+        .map(|p| p.pos)
+        .filter(|p| p.distance(a.pos) < 20.0)
+        .min_by(|x, y| x.distance(a.pos).total_cmp(&y.distance(a.pos)))?;
+    let (yaw, _) = w.look_to(me, tag)?;
+    Some(crate::PlayerInput {
+        player: me,
+        yaw,
+        pitch: a.pitch,
+        move_y: 1.0,
+        jump: a.grounded && Vec3::new(a.vel.x, 0.0, a.vel.z).length() < 1.0,
+        ..crate::PlayerInput::default()
+    })
+}
