@@ -1,4 +1,4 @@
-# Game modes: the plan (Task 11, v0.11.0)
+# Game modes: the plan (Task 11, v0.11.0; wave 2: Task 12)
 
 All 85 `ModeInfo` entries (`docs/map/modes.md` §2, `ignored/re/modes/modes_decoded.csv`) grouped into
 **families** by what they need, the shared core they stand on, and which families this task does (wave 1)
@@ -101,6 +101,48 @@ Core (maps → teams/spawns → rules → zone → lobby) first, then the three 
 (subagents, own worktrees): **Arena**, **Box**, **Zone**. Then Part D (menus, lobby counts, result screens,
 win counting) and the release. Wave 2 (Task 12): Battle Royale with bots, Clash maps, Farm, LOL Ball,
 DogTags, Zombies, AimTrainer/WeaponTest, tutorials, CityMap Zone Wars.
+
+## 4a. Wave 2 (Task 12, v0.12.0)
+
+The 43 remaining modes of §5 in **six families**, each a subagent in its own worktree made from the commit that
+finishes the shared core below; the 12 "not planned" modes stay out.
+
+| Family | Modes | Maps | What it adds (on the core) |
+|---|---|---|---|
+| **Battle Royale** (21) | Showdown, _Custom, _Duos, _Trios, _Squads, ShowdownZeroBuilds, ShowdownZeroBuilds_Duos, Showdown_Offline, Showdown_FTUE; GrandBattleRoyale, _Custom, _Duos, GrandBattleRoyaleZeroBuilds; MiniBattleRoyale, _Custom, _Duos; BattleRoyaleFirstMatch, BotsPracticeMatch, BotsPracticeMatchFTUE, MiniBattleRoyaleBots, MiniBattleRoyaleBotsTeams | BR_City, BR_Western, BR_Dragons_Island, Mini_BR_City, BR_Practice_City | waiting platform (and its dissolve), dive and glide, the 4-phase zone and final showdown, consumables (heal and shield items), loadout/ammo rules, power cubes and weapon levels, the BR HUD (alive count, the 6-slot hotbar's icons), pickup and crate art; `br.rs`, `hud.rs` |
+| **Bots** | the bots of every BR mode, the FTUE modes' bots | BR maps' waypoint graphs | `Justplay.Bots` ported 1:1: the 4-state machine (waiting platform → landing → wandering ↔ attacking: running / strafe), perception by `BotViewProperties`, Dijkstra paths and `NodePath`s, obstacle handling with the pickaxe, aim rolls by difficulty, loadouts by bot index, names; `brbots.rs`, the `BotsManager` data |
+| **Clash maps + CityMap Zone Wars** (8) | 1v1_Clash, 1v1_Clash_Custom, 2v2/3v3/4v4_Clash, Clash_Custom; City_ZoneWars_Custom, Teams_City_ZoneWars | Zombies (as an arena), Clash_City, Clash_Western; CityMap | the Clash rounds (Task 11) on the three Clash maps, their zones; CityMap's Zone Wars; `clash.rs`, `zonewars.rs`, `clash_view.rs` |
+| **LOL Ball + DogTags** (4) | LOLBall, LOLBall_Custom; TeamDogTags, TeamDogTags_Custom | LOLBall_Arena; LOLBall_City, LOLBall_Western | the server-side ball (pick up, carry, throw, goals, round reset), dog tags on death and their scoring; `ball.rs`, `ball_view.rs` |
+| **Zombies + Farm** (6) | Zombies, Zombies_Co-op, Zombies_Custom; Farm, Farm_2v2, Farm_Custom | Zombies; Farm | zombie waves and the zombies' `BotController` brain, the Zombies result; Farm's zone match; `zombies.rs`, `zombies_view.rs` |
+| **Offline training** (4) | AimTrainer, WeaponTest, ShortTutorial, LongTutorial | AimTrainer, WeaponTestOffline, ShortTutorial, LongTutorial | moving dummies on their paths, WeaponTest's placed weapons and platform, the tutorials' scripted steps, prompts and bots; `training.rs`, `training_view.rs` |
+
+**Maps** (A2): all 17 scenes are extracted into `data/original/maps/` (`tools/datagen/src/map.rs`): boxes, mesh,
+sphere and capsule colliders (those of moving things left out), props with their materials, spawns, the zone,
+the glide height, loot (weapon pickups, crates and their tables) and the bot graph. Collision data per map:
+BR_Western 1.9 MB, BR_City 1.8, BR_Dragons_Island 1.6, Mini_BR_City and BR_Practice_City 1.5, LOLBall_City and
+_Western 0.5, CityMap 0.5, Clash_Western 0.4, the others under 0.3: all under the ~5 MB of the commit rule, so
+none loads from `ignored/`. Their art (398 meshes, 104 textures, ~100 MB) is copied by
+`tools/scripts/map_assets.py` into `ignored/assets/maps/` and loads with its match, behind "Starting...".
+
+**Shared core** (Part B, master; read-only to the families, who report what they need changed):
+* `sim/items.rs`: pickups (weapons with their ammo and level, ammo, materials, power cubes, dog tags) tossed and
+  resting, taken by touch or the interact key after `_pickupDelay`; the hotbar (`MaxWeaponSlots`, consumable
+  stacks, swap and drop); supply crates (open range, `_timeToOpen`, drops on a ring); the scene's weapon roll at the
+  match start; death drops; the drop key (`PlayerInput::drop_weapon`). `World::items`.
+* `sim/bot.rs`: `World::bots` (avatars that are bots, `BotKind`), `World::add_bot`, the `Brain` trait (one
+  `PlayerInput` per step), perception (`line_of_sight`, `enemies`, `in_view`), `Nav` (Dijkstra over the map's
+  graph), `steer`, `fill_count` (15 offline, `MaxPlayers` minus the players online) and `bots.ron`
+  (Easy/Medium/Hard). Bots get `StartingBotHealth/Armor`. The room (`protocol/room.rs`) makes each bot's brain,
+  runs it before every step, and fills BR bot rooms once their humans are in (online and offline alike).
+* `World::solid_ray`, capsule solids, `Match::applies` for offline modes with a win condition, the kit
+  extended by the map's loot weapons (`Config::starting` = the starting weapons), `SimEvent::PickedUp / Dropped /
+  CrateOpened`, `client/items_view.rs` (pickups and crates drawn plainly), the solo result screen (Step 0).
+* Hooks: `br.rs`, `ball.rs`, `zombies.rs`, `training.rs` each have a `State` in `World` (`WorldState`, the hash
+  and the snapshot's `ext` only when `Some`), `init`, `on_start`, `after_step`, and a `brain` where the family
+  has bots.
+
+**Order**: core → the six families in parallel → Part D (mode select, lobby sizes and bot fill, result screens,
+win counting) → release. Families that do not finish go to Task 13.
 
 ## 5. Status of all 85 modes (end of Task 11, v0.11.0)
 
