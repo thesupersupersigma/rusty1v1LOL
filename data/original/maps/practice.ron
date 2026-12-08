@@ -440,4 +440,5 @@
     ),
   ],
   spawn_height: 5.0,
+  spawn_edge_offset: 5.0,
 )

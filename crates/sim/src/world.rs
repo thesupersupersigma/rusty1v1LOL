@@ -355,8 +355,14 @@ impl World {
     /// `ZoneCircle.GetRandomSpawnPoint(Map.SpawnHeight)`.
     fn zone_spawn(&mut self) -> Option<(Vec3, f32)> {
         let z = self.zone.as_ref()?;
-        let b = self.cfg.map.bounds;
-        let (p, look) = z.random_spawn(&mut self.rng, b.min, b.max, self.cfg.map.spawn_height);
+        let (b, inset) = (self.cfg.map.bounds, self.cfg.map.spawn_edge_offset);
+        let edge = Vec3::new(inset, 0.0, inset);
+        let (p, look) = z.random_spawn(
+            &mut self.rng,
+            b.min + edge,
+            b.max - edge,
+            self.cfg.map.spawn_height,
+        );
         Some((p, crate::math::atan2(-look.x, -look.z)))
     }
 
@@ -394,7 +400,8 @@ impl World {
                 events.push(SimEvent::RoundStarted { round: g.round });
                 // `GameStarted` → `StartZoneLifecycle` (settings from `StartGame`).
                 if let (Some(z), Some(def)) = (&mut self.zone, &self.cfg.map.zone) {
-                    let half = (self.cfg.map.bounds.max.x - self.cfg.map.bounds.min.x) / 2.0;
+                    // `Map.MaxGroundSize.x * 0.5` = `_mapMaxX / 2` (x keeps its sign in Bevy space).
+                    let half = self.cfg.map.bounds.max.x / 2.0;
                     z.start(def, &self.cfg.mode, half, &mut self.rng);
                 }
             }
@@ -1767,6 +1774,11 @@ impl World {
                 .then(|| ticks((m.respawn_delay as f32).max(self.cfg.min_respawn_time), dt)),
             AvatarKind::Dummy { respawn_delay, .. } => respawn_delay.map(|s| ticks(s, dt)),
         };
+        // A shot from a lower id lands before the victim's turn in this step's avatar loop, which
+        // would count the first respawn tick at once: one more keeps the delay whole.
+        if matches!(cause, DamageCause::Weapon { .. }) && attacker.is_some_and(|k| k < victim) {
+            a.respawn_ticks = a.respawn_ticks.map(|t| t + 1);
+        }
         if let Some(g) = &mut self.game {
             // `UpdatePlayerInfoOnDeath`: out of play without a respawn or when eliminated.
             if !m.respawn_on_death

@@ -591,6 +591,7 @@ fn common(re: &Path, map: &serde_json::Value, scene_label: &str) -> Res<Common> 
         dummies: Vec::new(),
         meshes: Vec::new(),
         spawn_height: num("_spawnHeight")?,
+        spawn_edge_offset: num("_spawnEdgeOffset")?,
         game_start_delay: None,
         zone: None,
         props: Vec::new(),

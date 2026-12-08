@@ -414,6 +414,7 @@
   ],
   dummies: [],
   spawn_height: 5.0,
+  spawn_edge_offset: 5.0,
   game_start_delay: Some(1.0),
   zone: Some((
     center: (47.5, 2.1, -42.5),

@@ -600,6 +600,7 @@
     ),
   ],
   spawn_height: 5.0,
+  spawn_edge_offset: 5.0,
   game_start_delay: Some(1.0),
   props: [
     (
