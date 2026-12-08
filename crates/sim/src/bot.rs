@@ -71,7 +71,7 @@ impl Brain for Idle {
 /// The brain for a bot of `kind`; `seed` makes its own random draws (aim rolls, wander picks) repeatable.
 pub fn brain(kind: &BotKind, seed: u64) -> Box<dyn Brain> {
     match kind {
-        BotKind::Br { index } => crate::br::brain(*index, seed),
+        BotKind::Br { index } => crate::brbots::brain(*index, seed),
         BotKind::Zombie { fast } => crate::zombies::brain(*fast, seed),
         BotKind::Tutorial { index } => crate::training::brain(*index, seed),
     }

@@ -139,7 +139,7 @@ none loads from `ignored/`. Their art (398 meshes, 104 textures, ~100 MB) is cop
   CrateOpened`, `client/items_view.rs` (pickups and crates drawn plainly), the solo result screen (Step 0).
 * Hooks: `br.rs`, `ball.rs`, `zombies.rs`, `training.rs` each have a `State` in `World` (`WorldState`, the hash
   and the snapshot's `ext` only when `Some`), `init`, `on_start`, `after_step`, and a `brain` where the family
-  has bots.
+  has bots (the BR bots' brain is `brbots.rs`, the Bots family's).
 
 **Order**: core → the six families in parallel → Part D (mode select, lobby sizes and bot fill, result screens,
 win counting) → release. Families that do not finish go to Task 13.
