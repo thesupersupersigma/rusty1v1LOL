@@ -96,8 +96,15 @@ The scene (`EXP/Scenes/Maps/Custom1v1Map.unity`) has two pads next to the sci-fi
   * Team board (`2v2`, `3v3`, `4v4`, `Teams_2v2`): `TeamsLeaderboardManager`: teams in order of their first player,
     `TeamLeaderboardItem`: header in the team's UI colour (my team Blue, the other Red,
     `GetTeamColorIndex`), "Blue Team" / "Red Team", winner / tie by the result of its first player, then its players.
-  * `1v1_Competitive` uses `SoloEndGameResults` (`SoloMatchResultScreen`: the player's 3D model, rank road, battle
-    pass, loot boxes, all backend). **Missing**: the 1v1 board stands in.
+  * `1v1_Competitive` uses `SoloEndGameResults` (`SoloMatchResultScreen.DisplayResults`, Task 12; the Battle Royale
+    modes use it too, `BotsPracticeEndGameResults` for the bots practice modes): the mode's card name, the result
+    ("Victory!" / "Defeat" / "Time's Up!") with at most two players, else the placement ("You are #n", "Your team
+    is #n", "No Placement" for a team leaver; `MatchResultInfo.GetPlayerPlacement`: score order, or death times
+    the client keeps from the `Killed` events, the living first), eliminations with `ShouldGainTrophiesForKills`
+    (mine and my team's), Play Again and Exit, and the player's own skin drawn by the locker's stage into
+    `PlayerTexture`. **Missing**: the victory/defeat emotes (not baked: the model idles), the win rays and
+    particles, and the backend panels (rank road, loot box, battle pass, XP events, challenges, play again as a
+    team), left out of `ui.ron`. Screenshot `ignored/screenshots/task12/step0/solo_1v1_competitive.{a,b}.png`.
   * A `ui.ron` without the team and default boards falls back to the 1v1 board (§6).
 * **Score counters** (`arena_hud.rs`), from NormalMap's `MainCanvas`:
   * `TeamScoreCounter` (`Counters/SafeArea/TeamsCanvas`): one box per team in the room, mine first, tinted

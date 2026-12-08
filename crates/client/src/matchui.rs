@@ -32,6 +32,73 @@ pub struct MatchUi {
     pub settings: bool,
     /// Ask the input to take the mouse (the pause menu's "click to resume").
     pub grab: bool,
+    /// When each player last died (tick), for the placements (`InGamePlayerInfo.DeathTime`).
+    deaths: Vec<(EntityId, u64)>,
+    /// The solo result screen's `PlayerTexture`, while it shows.
+    solo: Option<Entity>,
+}
+
+/// The solo result screen's player (`SoloMatchResultScreen.DisplayUserPlayerModel`): my skin on the
+/// locker's stage, drawn into `PlayerTexture`. The victory and defeat emotes (`_victoryAnimations`,
+/// `_defeatAnimations`) are not baked: it idles **(missing)**.
+#[derive(Resource)]
+struct SoloStage(crate::locker::Stage);
+
+#[allow(clippy::too_many_arguments)]
+fn solo_stage(
+    mut commands: Commands,
+    state: Res<MatchUi>,
+    stage: Option<ResMut<SoloStage>>,
+    sim: Option<Res<Sim>>,
+    mut skins: ResMut<crate::skins::Skins>,
+    art: Option<Res<crate::character::CharacterArt>>,
+    mut rigs: ResMut<crate::character::Rigs>,
+    mut players: Query<&mut AnimationPlayer>,
+    mut images: ResMut<Assets<Image>>,
+    mut nodes: Query<&mut ImageNode>,
+    server: Res<AssetServer>,
+    time: Res<Time>,
+) {
+    let texture = state.solo.filter(|_| sim.is_some());
+    let Some(mut stage) = stage else {
+        if let Some(e) = texture {
+            let size = crate::locker::TEXTURE_SIZE;
+            let image = images.add(Image::new_target_texture(
+                size,
+                size,
+                bevy::render::render_resource::TextureFormat::Rgba8UnormSrgb,
+                None,
+            ));
+            if let Ok(mut n) = nodes.get_mut(e) {
+                n.image = image.clone();
+            }
+            let s = crate::locker::spawn_stage(&mut commands, image);
+            commands.insert_resource(SoloStage(s));
+        }
+        return;
+    };
+    let (Some(_), Some(sim)) = (texture, sim) else {
+        crate::locker::drop_stage(&mut commands, &stage.0, &mut rigs);
+        commands.remove_resource::<SoloStage>();
+        return;
+    };
+    let skin = sim
+        .roster()
+        .iter()
+        .find(|r| r.player == sim.me)
+        .map_or_else(|| skins.data.default.clone(), |r| r.skin.clone());
+    crate::locker::show_skin(
+        &mut commands,
+        &mut stage.0,
+        &mut skins,
+        art.as_deref(),
+        &mut rigs,
+        &server,
+        &skin,
+    );
+    if let (Some(art), Some(rig)) = (&art, rigs.0.get_mut(&crate::locker::PREVIEW)) {
+        crate::character::idle(art, rig, time.delta_secs(), &mut players);
+    }
 }
 
 #[derive(Resource)]
@@ -53,6 +120,74 @@ const ELIMINATED: (u64, &str) = (
 
 fn entry(ui: &Ui, (key, english): (u64, &str)) -> String {
     crate::ui::text::plain(ui.texts.entry(RESULTS, key).unwrap_or(english))
+}
+
+/// `SoloMatchResultScreen.GetPlacementText`: the result (`Ok`, a "Results screens" entry) with at most two
+/// players (or in LOL Ball), else a placement entry (`Err`) and the place for its `{0}`.
+fn placement_text(
+    mode: &ModeInfo,
+    g: &Match,
+    me: EntityId,
+    mine: MatchResult,
+    deaths: &[(EntityId, u64)],
+) -> Result<(u64, &'static str), ((u64, &'static str), usize)> {
+    use rusty1v1_sim::data::modes::GameModeType;
+    if g.players.len() <= 2 || mode.game_mode_type == GameModeType::LOLBall {
+        return Ok(match mine {
+            MatchResult::Win => VICTORY,
+            MatchResult::Loss => DEFEAT,
+            _ => TIME_UP,
+        });
+    }
+    let place = placement(mode, g, me, deaths);
+    if !mode.is_teams {
+        Err((SOLO_PLACEMENT, place))
+    } else if !g.left.contains(&me) {
+        Err((TEAM_PLACEMENT, place))
+    } else {
+        Err((NO_PLACEMENT, place))
+    }
+}
+
+/// `MatchResultInfo.GetPlayerPlacement`: teams by score or by their last death (`GetTeamsSortedByScore`,
+/// `GetTeamsSortedByDeathTime(hasGameEnded)`), players by `GetPlayersSortedByTeamsAndScore` or by death time
+/// (the living first, then the latest death; `GetPlayersSortedByDeathTime`). From 1.
+pub fn placement(mode: &ModeInfo, g: &Match, me: EntityId, deaths: &[(EntityId, u64)]) -> usize {
+    let died = |p: EntityId| deaths.iter().find(|d| d.0 == p).map_or(u64::MAX, |d| d.1);
+    let winners = g.outcome.as_ref().map_or(&[][..], |o| &o.winners[..]);
+    if mode.is_teams {
+        let mut teams: Vec<u8> = g.players.iter().filter_map(|&p| g.team_of(p)).collect();
+        teams.sort_unstable();
+        teams.dedup();
+        let key = |t: u8| -> u64 {
+            if mode.win_condition_type == WinConditionType::ScoreBased {
+                u64::MAX - g.team_scores.get(t as usize).copied().unwrap_or(0).max(0) as u64
+            } else {
+                // The latest death of the team; a living member counts as never (the game has ended).
+                let last = g
+                    .players
+                    .iter()
+                    .filter(|&&p| g.team_of(p) == Some(t))
+                    .map(|&p| died(p))
+                    .max()
+                    .unwrap_or(0);
+                u64::MAX - last
+            }
+        };
+        teams.sort_by_key(|&t| key(t));
+        return g
+            .team_of(me)
+            .and_then(|t| teams.iter().position(|&x| x == t))
+            .map_or(0, |i| i + 1);
+    }
+    let mut ps = g.players.clone();
+    if mode.win_condition_type == WinConditionType::ScoreBased {
+        let score = |p: EntityId| g.scores.iter().find(|s| s.0 == p).map_or(0, |s| s.1);
+        ps.sort_by_key(|&p| (!winners.contains(&p), std::cmp::Reverse(score(p))));
+    } else {
+        ps.sort_by_key(|&p| std::cmp::Reverse(died(p)));
+    }
+    ps.iter().position(|&p| p == me).map_or(0, |i| i + 1)
 }
 
 /// `MatchResultInfo.GetMatchResult`.
@@ -211,6 +346,15 @@ impl Paint<'_, '_> {
 /// The boards under `ResultScreensContainer` (`ResultScreenManager._1v1Leaderboard`, `_teamsLeaderboard`,
 /// `_defaultLeaderboard`).
 const ONE_V_ONE: &str = "1v1LeaderboardResults";
+/// `SoloMatchResultScreen` (`UseSoloMatchResultScreen`), and its bots practice copy (`IsBotsPractice`:
+/// `BotsPracticeMatch`, `BotsPracticeMatchFTUE`, `ResultScreenManager.cs:249`).
+const SOLO: &str = "SoloEndGameResults";
+const BOTS_PRACTICE: &str = "BotsPracticeEndGameResults";
+/// The placement texts of `SoloMatchResultScreen` (table `097eeda1...`, `NormalMap` #6690).
+const PLACEMENTS: &str = "097eeda111407fb4ba4da0377d7c7774";
+const SOLO_PLACEMENT: (u64, &str) = (5557738438553600, "You are <size=80><color=#E7AE1A>#{0}");
+const TEAM_PLACEMENT: (u64, &str) = (5557789479038976, "Your team is <size=70><color=#E7AE1A>#{0}");
+const NO_PLACEMENT: (u64, &str) = (5557821573853184, "No Placement");
 const TEAMS: &str = "TeamLeaderboardResults";
 const DEFAULT: &str = "DefaultLeaderboardResults";
 
@@ -292,6 +436,13 @@ fn update(
     let game = w.game.as_ref();
     let phase = game.map(|g| g.phase);
     for e in &sim.events {
+        if let SimEvent::Killed { victim, .. } = e {
+            state.deaths.retain(|d| d.0 != *victim);
+            state.deaths.push((*victim, w.tick));
+        }
+        if let SimEvent::Respawned { player, .. } = e {
+            state.deaths.retain(|d| d.0 != *player);
+        }
         match e {
             SimEvent::Killed {
                 victim,
@@ -366,23 +517,55 @@ fn update(
     // default boards falls back to the 1v1 board.
     paint.show(at("ResultScreensContainer"), ended);
     let kind = arena_board::board(mode);
+    let bots_practice = ["BotsPracticeMatch", "BotsPracticeMatchFTUE"].contains(&mode.mode_name.as_str());
     let name = match kind {
         Board::Teams => TEAMS,
         Board::Default => DEFAULT,
-        Board::Solo | Board::OneVsOne => ONE_V_ONE,
+        Board::Solo if bots_practice => BOTS_PRACTICE,
+        Board::Solo => SOLO,
+        Board::OneVsOne => ONE_V_ONE,
     };
     let name = if at(&format!("ResultScreensContainer/{name}")).is_some() {
         name
     } else {
         ONE_V_ONE
     };
-    for b in [ONE_V_ONE, TEAMS, DEFAULT] {
+    state.solo = (ended && matches!(name, SOLO | BOTS_PRACTICE))
+        .then(|| at(&format!("ResultScreensContainer/{name}/LeftSidePanel/PlayerTexture")))
+        .flatten();
+    for b in [ONE_V_ONE, TEAMS, DEFAULT, SOLO, BOTS_PRACTICE] {
         paint.show(
             at(&format!("ResultScreensContainer/{b}")),
             ended && b == name,
         );
     }
-    if let (true, Some(g)) = (ended, game) {
+    if let (true, Some(g), true) = (ended, game, matches!(name, SOLO | BOTS_PRACTICE)) {
+        let b = |p: &str| at(&format!("ResultScreensContainer/{name}/{p}"));
+        let panel = "LeftSidePanel/ResultPanel/BG";
+        paint.text(
+            b(&format!("{panel}/ModeText (TMP)")),
+            &crate::menu::mode_display(&ui, &mode.mode_name),
+        );
+        let text = placement_text(mode, g, me, mine, &state.deaths).map_or_else(
+            |((key, english), place)| {
+                let t = ui.texts.entry(PLACEMENTS, key).unwrap_or(english);
+                crate::ui::text::plain(&t.replace("{0}", &place.to_string()))
+            },
+            |r| entry(&ui, r),
+        );
+        paint.text(b(&format!("{panel}/ResultText (TMP)")), &text);
+        paint.show(b(&format!("{panel}/LeaverBadge")), false);
+        // `ShouldGainTrophiesForKills`: my kills and my team's.
+        paint.show(b(&format!("{panel}/ElimsPanel")), mode.should_gain_trophies_for_kills);
+        let kills: u32 = sim
+            .roster()
+            .iter()
+            .filter(|r| r.player == me || (mode.is_teams && g.team_of(r.player) == g.team_of(me)))
+            .map(|r| r.kills)
+            .sum();
+        paint.text(b(&format!("{panel}/ElimsPanel/bg/ElimsCount (TMP)")), &kills.to_string());
+        paint.show(b("BottomPanel/BarContainer/PlayAgain"), true);
+    } else if let (true, Some(g)) = (ended, game) {
         let board = format!("ResultScreensContainer/{name}");
         let b = |p: &str| at(&format!("{board}/{p}"));
         let title = match mine {
@@ -483,6 +666,9 @@ fn clicks(
             ("results", "Continue") => {
                 leave.write(Leave::ToLobby);
             }
+            ("results", "Exit") => {
+                leave.write(Leave::ToLobby);
+            }
             ("results", "PlayAgain") => {
                 leave.write(Leave::PlayAgain);
             }
@@ -546,6 +732,12 @@ impl Plugin for MatchUiPlugin {
                     .chain()
                     .run_if(resource_exists::<Sim>)
                     .run_if(resource_exists::<Ui>),
+            )
+            .add_systems(
+                Update,
+                solo_stage
+                    .after(update)
+                    .run_if(resource_exists::<crate::skins::Skins>),
             );
     }
 }
@@ -631,5 +823,28 @@ mod tests {
         // I am on team 1 (Blue); team 0 is Red.
         assert_eq!(t[0].1[0].color, 0);
         assert_eq!(t[1].1[0].color, 8);
+    }
+
+    #[test]
+    fn solo_placements_follow_death_times() {
+        let data = crate::sim::tests::data();
+        let br = data.modes.mode("Showdown").unwrap();
+        let mut g = Match::new();
+        g.players = vec![0, 1, 2, 3];
+        let deaths = [(0, 5), (1, 10), (2, 20)];
+        let places: Vec<usize> = (0..4).map(|p| placement(br, &g, p, &deaths)).collect();
+        assert_eq!(places, [4, 3, 2, 1], "the living first, then the latest death");
+        // Two players: the result itself, not a placement (`GetPlacementText`).
+        let one = data.modes.mode("1v1_Competitive").unwrap();
+        g.players = vec![0, 1];
+        assert_eq!(
+            placement_text(one, &g, 0, MatchResult::Win, &[]),
+            Ok(VICTORY)
+        );
+        g.players = vec![0, 1, 2];
+        assert_eq!(
+            placement_text(br, &g, 1, MatchResult::Loss, &[(1, 3)]),
+            Err((SOLO_PLACEMENT, 3))
+        );
     }
 }

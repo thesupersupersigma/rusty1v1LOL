@@ -33,6 +33,8 @@ pub enum Step {
     Release,
     Quit,
     Dump(String, String),
+    /// `mode:<name>`: the mode the lobby plays, as a mode card click sets it (`ModeInfo` name).
+    Mode(String),
 }
 
 pub fn parse(s: &str) -> Result<Vec<Step>, String> {
@@ -70,6 +72,7 @@ pub fn parse(s: &str) -> Result<Vec<Step>, String> {
                     Step::Dump(a, b)
                 }
                 "quit" => Step::Quit,
+                "mode" => Step::Mode(v.to_owned()),
                 _ => return Err(format!("--auto: unknown step {x:?}")),
             })
         })
@@ -142,6 +145,7 @@ fn drive(
     computed: Query<&ComputedNode>,
     mut clicked: MessageWriter<Clicked>,
     mut exit: MessageWriter<AppExit>,
+    mut profile: ResMut<crate::profile::Profile>,
 ) {
     let mut sim = sim;
     if let (Some(role), Some(s)) = (pilot.bot, sim.as_mut()) {
@@ -180,6 +184,10 @@ fn drive(
         }
         Step::Until(screen, path) => find(&trees, &nodes, screen, path).is_some(),
         Step::UntilMatch => sim.is_some(),
+        Step::Mode(m) => {
+            profile.mode.clone_from(m);
+            true
+        }
         Step::Type(text) => {
             let target = fields.iter().map(|f| f.0).find(|&e| shown(e, &nodes));
             if let Some((_, mut f)) = target.and_then(|e| fields.get_mut(e).ok()) {

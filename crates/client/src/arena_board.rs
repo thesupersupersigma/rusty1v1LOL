@@ -10,8 +10,8 @@ use rusty1v1_sim::EntityId;
 /// `EndResultScreen` of the modes that have a result.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Board {
-    /// `SoloEndGameResults` (`UseSoloMatchResultScreen`): not ported (player model, rank road, battle
-    /// pass); the 1v1 board stands in for it.
+    /// `SoloEndGameResults` (`UseSoloMatchResultScreen`; `BotsPracticeEndGameResults` in the bots
+    /// practice modes): the player's model, the result or placement, the mode, eliminations.
     Solo,
     /// `1v1LeaderboardResults` (`MaxPlayers == 2`).
     OneVsOne,
