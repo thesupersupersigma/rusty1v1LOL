@@ -283,3 +283,21 @@ fn city_parasols_bounce_along_their_surface() {
     // `_bounceForce` 1000 on the 40 kg body: about 25 m/s away from the canopy.
     assert!(bounced > 15.0, "{bounced}");
 }
+
+#[test]
+fn the_scripted_tag_hunter_collects() {
+    let (mut w, ps) = started("TeamDogTags_Custom", 2, 7);
+    let (a, b) = (ps[0], ps[1]);
+    kill(&mut w, &ps, a, b);
+    let mut ev = Vec::new();
+    for _ in 0..200 {
+        let cmd = rusty1v1_sim::ball::tag_hunter(&w, a);
+        ev.extend(step(&mut w, &ps, cmd));
+        if w.ball.as_ref().unwrap().tags.is_empty() {
+            break;
+        }
+    }
+    assert!(ev
+        .iter()
+        .any(|e| matches!(e, SimEvent::TagCollected { player, scored: true } if *player == a)));
+}
