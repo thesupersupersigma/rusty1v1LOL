@@ -101,6 +101,7 @@ impl Joining {
     }
 
     /// Online over `transport`, to the server at `url`, queueing for `mode` (empty: the server's).
+    #[allow(clippy::too_many_arguments)]
     pub fn online(
         transport: Box<dyn Transport>,
         data: &DataPack,

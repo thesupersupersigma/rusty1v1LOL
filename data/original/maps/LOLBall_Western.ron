@@ -12782,14 +12782,6 @@
       scale: (2.0279, 2.0279, 2.0279),
       material: Some(16),
     ),
-    (
-      path: "SoccerBall",
-      mesh: "SM_Item_Ball_Soccer_01",
-      position: (50.55, 0.9, -49.89),
-      rotation: (0.0, 0.0, 0.0, 1.0),
-      scale: (2.0, 2.0, 2.0),
-      material: Some(17),
-    ),
   ],
   materials: [
     (
@@ -13175,27 +13167,6 @@
       colors: {
         "_Emission1": (0.0, 0.0, 0.0, 1.0),
         "_EmissionColor": (0.0, 0.0, 0.0, 0.0),
-        "_HColor": (0.7058824, 0.7058824, 0.7058824, 1.0),
-        "_SColor": (0.13725491, 0.13725491, 0.13725491, 1.0),
-        "_SpecularColor": (0.5, 0.5, 0.5, 1.0),
-      },
-    ),
-    (
-      name: "PolygonTown_01_A",
-      shader: "FadeToonShader",
-      color: (1.0, 1.0, 1.0, 1.0),
-      texture: Some("PolygonTown_Texture_01_A"),
-      texture_st: (1.0, 1.0, 0.0, 0.0),
-      floats: {
-        "_LightWrapFactor": 1.0,
-        "_Metallic": 0.0,
-        "_RampSmoothing": 1.0,
-        "_RampThreshold": 0.4,
-        "_SpecularRoughnessPBR": 0.9,
-        "_SpecularShadowAttenuation": 0.25,
-      },
-      colors: {
-        "_EmissionColor": (1.0, 1.0, 1.0, 1.0),
         "_HColor": (0.7058824, 0.7058824, 0.7058824, 1.0),
         "_SColor": (0.13725491, 0.13725491, 0.13725491, 1.0),
         "_SpecularColor": (0.5, 0.5, 0.5, 1.0),

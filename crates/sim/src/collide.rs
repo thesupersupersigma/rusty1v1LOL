@@ -252,6 +252,22 @@ fn corners(center: Vec3, half: Vec3, rot: Quat) -> [Vec3; 8] {
 pub enum Solid {
     Box(Obb),
     Mesh(TriMesh),
+    /// A map `CapsuleCollider` / `SphereCollider`: segment `a`-`b`, radius `r` (Task 12).
+    Capsule {
+        a: Vec3,
+        b: Vec3,
+        r: f32,
+    },
+}
+
+/// The point of segment `a`-`b` nearest to `p`.
+fn closest_on_segment(p: Vec3, a: Vec3, b: Vec3) -> Vec3 {
+    let ab = b - a;
+    let len2 = ab.length_squared();
+    if len2 < 1e-12 {
+        return a;
+    }
+    a + ab * ((p - a).dot(ab) / len2).clamp(0.0, 1.0)
 }
 
 impl Solid {
@@ -259,6 +275,7 @@ impl Solid {
         match self {
             Self::Box(b) => b.aabb(),
             Self::Mesh(m) => m.aabb,
+            Self::Capsule { a, b, r } => (a.min(*b) - Vec3::splat(*r), a.max(*b) + Vec3::splat(*r)),
         }
     }
 
@@ -266,6 +283,7 @@ impl Solid {
         match self {
             Self::Box(b) => b.ray(o, d, max),
             Self::Mesh(m) => m.ray(o, d, max),
+            Self::Capsule { a, b, r } => ray_capsule(o, d, *a, *b, *r, max),
         }
     }
 
@@ -273,6 +291,15 @@ impl Solid {
         match self {
             Self::Box(b) => b.sphere_contact(c, r),
             Self::Mesh(m) => m.sphere_contact(c, r),
+            Self::Capsule { a, b, r: cr } => {
+                let q = closest_on_segment(c, *a, *b);
+                let d = c - q;
+                let (dist, reach) = (d.length(), r + cr);
+                (dist < reach).then(|| {
+                    let n = if dist > 1e-6 { d / dist } else { Vec3::Y };
+                    (n, reach - dist)
+                })
+            }
         }
     }
 
@@ -296,6 +323,11 @@ impl Solid {
                     .collect();
                 if !faces.is_empty() {
                     out.push(Self::Mesh(TriMesh::new(faces)));
+                }
+            }
+            Self::Capsule { a, b, .. } => {
+                if below(closest_on_segment(c, *a, *b)) {
+                    out.push(self.clone());
                 }
             }
         }
@@ -326,6 +358,12 @@ impl Solid {
                     .flat_map(move |u| edges.map(|e| u.cross(e)));
                 !separated(&a, &t, world.into_iter().chain([normal(t)]).chain(crosses))
             }),
+            Self::Capsule { a: p, b: q, r } => {
+                // The segment's nearest point to the box, then a sphere test (close enough for builds).
+                let near = closest_on_segment(center, *p, *q);
+                let k = near.clamp(center - half, center + half);
+                k.distance_squared(near) <= r * r
+            }
         }
     }
 }

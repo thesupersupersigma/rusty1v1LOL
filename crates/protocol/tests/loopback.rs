@@ -308,3 +308,37 @@ fn players_see_each_others_skins() {
         assert_eq!(seen, want, "every client sees both skins");
     }
 }
+
+#[test]
+fn an_offline_bots_practice_room_fills_with_bots_that_play() {
+    // `BotsManager.UpdateNumberOfBots` offline: 15, counted among the players the match waits for; the
+    // room runs their brains and every client sees them (`World::bots`, the roster).
+    let data = data();
+    let mut host = Host::new(Room::new(&data, "BotsPracticeMatch", 5, 1).unwrap());
+    let (server_end, client_end) = pair(None, 1);
+    host.add(Box::new(server_end));
+    let skin = data.skins.default.clone();
+    let mut s = Session::connect(Box::new(client_end), data, "me", &skin, 0);
+    for _ in 0..80 {
+        s.update();
+        host.tick();
+    }
+    let w = host.room.world();
+    assert_eq!(w.bots.len(), 15);
+    assert_eq!(w.game.as_ref().unwrap().expected, 16);
+    assert_eq!(w.game.as_ref().unwrap().players.len(), 16);
+    assert!(
+        host.room
+            .roster()
+            .iter()
+            .filter(|r| r.name.starts_with("Bot "))
+            .count()
+            == 15
+    );
+    let seen = s.world().unwrap();
+    assert_eq!(
+        seen.bots.len(),
+        15,
+        "the client knows which avatars are bots"
+    );
+}

@@ -35650,20 +35650,12 @@
       material: Some(1),
     ),
     (
-      path: "BR_Waiting_Platform/SoccerBall",
-      mesh: "SM_Prop_Sport_Soccer_Ball_01",
-      position: (82.47, 201.0, -57.621),
-      rotation: (0.0, 0.0, 0.0, 1.0),
-      scale: (2.0, 2.0, 2.0),
-      material: Some(2),
-    ),
-    (
       path: "CityMap/Environment/Boats/SM_Prop_Boat_01",
       mesh: "Combined Mesh (root_ scene) 3_2",
       position: (142.05, 2.29, 43.079),
       rotation: (0.0, -0.92702454, 0.0, 0.37500077),
       scale: (1.2033, 1.2033, 1.2033),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "CityMap/Environment/Boats/SM_Prop_Boat_01 (1)",
@@ -35671,7 +35663,7 @@
       position: (70.7, 2.29, 46.87),
       rotation: (0.0, -0.47972164, 0.0, -0.8774208),
       scale: (1.2033, 1.2033, 1.2033),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "CityMap/Environment/Bones/SM_Env_BonePile_Small_01",
@@ -35679,7 +35671,7 @@
       position: (53.72, 3.475, -15.748),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (1.0, 1.0, 1.0),
-      material: Some(4),
+      material: Some(3),
     ),
     (
       path: "CityMap/Environment/Bones/SM_Env_BonePile_Small_02",
@@ -35687,7 +35679,7 @@
       position: (77.393, 3.459, -26.644),
       rotation: (0.0, 0.51577324, 0.0, 0.85672516),
       scale: (1.0, 1.0, 1.0),
-      material: Some(4),
+      material: Some(3),
     ),
     (
       path: "CityMap/Environment/Bones/SM_Env_Bone_Rib_02",
@@ -35695,7 +35687,7 @@
       position: (96.45, 3.5561, -8.01),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (2.0, 2.0, 2.0),
-      material: Some(4),
+      material: Some(3),
     ),
     (
       path: "CityMap/Environment/Bones/SM_Env_Bone_Rib_02 (1)",
@@ -35703,7 +35695,7 @@
       position: (105.72, 3.6008, -34.9),
       rotation: (0.0, 0.98671323, 0.0, 0.16247159),
       scale: (2.0, 2.0, 2.0),
-      material: Some(4),
+      material: Some(3),
     ),
     (
       path: "CityMap/Environment/Bones/SM_Env_Bone_Rib_02 (2)",
@@ -35711,7 +35703,7 @@
       position: (83.18, 3.5762, -53.2),
       rotation: (0.0, 0.8767121, 0.0, -0.48101556),
       scale: (2.0, 2.0, 2.0),
-      material: Some(4),
+      material: Some(3),
     ),
     (
       path: "CityMap/Environment/Bones/SM_Env_Bone_Rib_02 (3)",
@@ -35719,7 +35711,7 @@
       position: (140.21, 3.5561, 6.81),
       rotation: (0.0, -0.8982617, 0.0, 0.43946096),
       scale: (2.0, 2.0, 2.0),
-      material: Some(4),
+      material: Some(3),
     ),
     (
       path: "CityMap/Environment/Bones/SM_Env_Bone_Rigcage_01",
@@ -35727,7 +35719,7 @@
       position: (3.88, 3.4924, -48.72),
       rotation: (0.0, -0.88365555, 0.0, 0.46813762),
       scale: (1.5, 1.5, 1.5),
-      material: Some(4),
+      material: Some(3),
     ),
     (
       path: "CityMap/Environment/Bones/SM_Env_Bone_Rigcage_01 (1)",
@@ -35735,7 +35727,7 @@
       position: (95.08, 8.6, 35.69),
       rotation: (0.48869136, -0.17334004, -0.80907893, 0.27663204),
       scale: (2.0, 2.0, 2.0),
-      material: Some(4),
+      material: Some(3),
     ),
     (
       path: "CityMap/Environment/Bones/SM_Env_Bone_Skull_01 (1)",
@@ -35743,7 +35735,7 @@
       position: (11.7, 4.5, -9.7),
       rotation: (0.0070122774, 0.9809962, -0.036108676, 0.19050871),
       scale: (2.0, 2.0, 2.0),
-      material: Some(4),
+      material: Some(3),
     ),
     (
       path: "CityMap/Environment/Bones/SM_Env_Bone_Skull_Jaw_02",
@@ -35751,7 +35743,7 @@
       position: (88.84, 3.39, -94.66),
       rotation: (0.0, 0.4899827, 0.0, 0.8717322),
       scale: (1.0, 1.0, 1.0),
-      material: Some(4),
+      material: Some(3),
     ),
     (
       path: "CityMap/Environment/Bones/SM_Env_Bone_Spike_01",
@@ -35759,7 +35751,7 @@
       position: (62.5, 7.1109, -110.0),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
       scale: (2.5, 2.5, 2.5),
-      material: Some(4),
+      material: Some(3),
     ),
     (
       path: "CityMap/Environment/Bones/SM_Env_Bone_Spike_01 (1)",
@@ -35767,7 +35759,7 @@
       position: (52.5, 7.1109, -110.0),
       rotation: (0.0, 0.7071068, 0.0, -0.7071068),
       scale: (2.5, 2.5, 2.5),
-      material: Some(4),
+      material: Some(3),
     ),
     (
       path: "CityMap/Environment/Bones/SM_Env_Bone_Tail_01",
@@ -35775,7 +35767,7 @@
       position: (-20.0, -1.06, -7.5),
       rotation: (-0.059833772, -0.12145578, -0.014346927, 0.9906879),
       scale: (1.5, 1.5, 1.5),
-      material: Some(4),
+      material: Some(3),
     ),
     (
       path: "CityMap/Environment/Bridges/SM_Prop_Bridge_01 (3)",
@@ -35783,7 +35775,7 @@
       position: (57.5, 3.47, -53.0),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
       scale: (3.468, 1.3638, 5.0702),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "CityMap/Environment/Bridges/SM_Prop_Bridge_01 (3)/SM_Env_Bridge_Base",
@@ -35791,7 +35783,7 @@
       position: (57.4965, -6.42, -61.6224),
       rotation: (0.70703053, -0.010308062, 0.010308026, 0.70703286),
       scale: (0.6842, 0.4132, 3.7177),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "CityMap/Environment/Bridges/SM_Prop_Bridge_01 (8)",
@@ -35799,7 +35791,7 @@
       position: (57.5, 3.42, 58.7),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
       scale: (5.7702, 1.8209, 5.0702),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "CityMap/Environment/Bridges/SM_Prop_Bridge_01 (8)/SM_Env_Bridge_Base",
@@ -35807,7 +35799,7 @@
       position: (57.4965, -9.7851, 44.3535),
       rotation: (0.70703053, -0.010308062, 0.010308026, 0.70703286),
       scale: (1.1384, 0.5517, 3.7177),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (1)/Shop_Door_Favela_Roof_White 1/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -35815,7 +35807,7 @@
       position: (117.0518, 2.0905, -30.0003),
       rotation: (0.000000015457614, 0.70695585, -0.000000015451013, 0.70725775),
       scale: (0.0172, 0.0168, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (1)/Shop_Door_Favela_Roof_White 1/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Door_Favela_fixed 1",
@@ -35823,7 +35815,7 @@
       position: (117.5489, 3.5, -30.0),
       rotation: (0.000000015451064, -0.7072562, 0.000000015457557, 0.7069574),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (1)/Shop_Wall_Roof_White (1)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -35831,7 +35823,7 @@
       position: (114.9998, 2.089, -32.0539),
       rotation: (0.0000000000046687, 1.0, -0.0000000218557, 0.00021350384),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (1)/Shop_Wall_Roof_White (1)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -35839,7 +35831,7 @@
       position: (115.0, 3.5, -32.5511),
       rotation: (0.0, -0.00021070242, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (1)/Shop_Wall_Roof_White (2)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -35847,7 +35839,7 @@
       position: (112.9461, 2.089, -30.0019),
       rotation: (-0.000000015451018, 0.7072575, -0.00000001545761, -0.7069561),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (1)/Shop_Wall_Roof_White (2)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -35855,7 +35847,7 @@
       position: (112.4489, 3.5, -30.0021),
       rotation: (0.0, 0.70695806, 0.0, 0.70725554),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (1)/Shop_Wall_Roof_White/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -35863,7 +35855,7 @@
       position: (114.9981, 2.089, -27.9482),
       rotation: (-0.0000000218557, 0.00021314621, -0.0000000000046608837, -1.0),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (1)/Shop_Wall_Roof_White/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -35871,7 +35863,7 @@
       position: (114.9979, 3.5, -27.4511),
       rotation: (0.0, 1.0, 0.0, 0.00021034479),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (1)/Shops_Floor_White/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -35879,7 +35871,7 @@
       position: (114.9989, 3.5, -30.0011),
       rotation: (-0.000000021855694, -0.00021070242, -0.0000000000046050477, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (1)/Shops_Roof_Top_white/Shops_Roof_Top_white/Shop_Roof_Top_Fixed",
@@ -35887,7 +35879,7 @@
       position: (114.9989, 7.0, -30.0011),
       rotation: (-0.000000021855694, -0.00021070242, -0.0000000000046050477, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (2)/Shop_Door_Favela_Roof_White 1/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -35895,7 +35887,7 @@
       position: (147.9472, 2.0905, -34.9998),
       rotation: (-0.000000015454223, 0.7071108, -0.000000015454404, -0.7071027),
       scale: (0.0172, 0.0168, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (2)/Shop_Door_Favela_Roof_White 1/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Door_Favela_fixed 1",
@@ -35903,7 +35895,7 @@
       position: (147.45, 3.5, -35.0),
       rotation: (0.000000015454345, 0.70710427, -0.000000015454276, 0.7071093),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (2)/Shop_Wall_Roof_White (1)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -35911,7 +35903,7 @@
       position: (150.0, 2.089, -32.9472),
       rotation: (-0.0000000218557, 0.0000057518478, -0.00000000000012813481, -1.0),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (2)/Shop_Wall_Roof_White (1)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -35919,7 +35911,7 @@
       position: (150.0, 3.5, -32.45),
       rotation: (0.0, 1.0, 0.0, 0.0000029504295),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (2)/Shop_Wall_Roof_White (2)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -35927,7 +35919,7 @@
       position: (152.0528, 2.089, -35.0),
       rotation: (-0.000000015454399, -0.707103, 0.00000001545423, -0.7071106),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (2)/Shop_Wall_Roof_White (2)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -35935,7 +35927,7 @@
       position: (152.55, 3.5, -35.0),
       rotation: (0.0, 0.7071086, 0.0, -0.707105),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (2)/Shop_Wall_Roof_White/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -35943,7 +35935,7 @@
       position: (150.0, 2.089, -37.0528),
       rotation: (-0.00000000000012031859, -1.0, 0.0000000218557, -0.00000539422),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (2)/Shop_Wall_Roof_White/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -35951,7 +35943,7 @@
       position: (150.0, 3.5, -37.55),
       rotation: (0.0, 0.0000025928016, 0.0, -1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (2)/Shops_Floor_White/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -35959,7 +35951,7 @@
       position: (150.0, 3.5, -35.0),
       rotation: (-0.00000000000006448368, 1.0, 0.000000021855694, 0.0000029504295),
       scale: (0.01, 0.01, 0.01),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (2)/Shops_Roof_Top_white/Shops_Roof_Top_white/Shop_Roof_Top_Fixed",
@@ -35967,7 +35959,7 @@
       position: (150.0, 7.0, -35.0),
       rotation: (-0.00000000000006448368, 1.0, 0.000000021855694, 0.0000029504295),
       scale: (0.01, 0.01, 0.01),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (3)/Shop_Door_Favela_Roof_White 1/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -35975,7 +35967,7 @@
       position: (139.9998, 2.0905, 17.9472),
       rotation: (0.000000000000096259704, 1.0000001, -0.000000021855701, 0.000004293414),
       scale: (0.0172, 0.0168, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (3)/Shop_Door_Favela_Roof_White 1/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Door_Favela_fixed 1",
@@ -35983,7 +35975,7 @@
       position: (140.0, 3.5, 17.45),
       rotation: (0.000000021855698, -0.0000020880418, 0.000000000000018265886, 1.0000001),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (3)/Shop_Wall_Roof_White (1)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -35991,7 +35983,7 @@
       position: (137.9472, 2.089, 20.0),
       rotation: (-0.000000015454246, 0.70710987, -0.000000015454383, -0.7071038),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (3)/Shop_Wall_Roof_White (1)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -35999,7 +35991,7 @@
       position: (137.45, 3.5, 20.0),
       rotation: (0.0, 0.70710576, 0.0, 0.7071079),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (3)/Shop_Wall_Roof_White (2)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36007,7 +35999,7 @@
       position: (140.0, 2.089, 22.0528),
       rotation: (-0.000000021855701, 0.0000039327892, -0.00000000000008837801, -1.0000001),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (3)/Shop_Wall_Roof_White (2)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36015,7 +36007,7 @@
       position: (140.0, 3.5, 22.55),
       rotation: (0.0, 1.0000001, 0.0, 0.0000011313708),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (3)/Shop_Wall_Roof_White/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36023,7 +36015,7 @@
       position: (142.0528, 2.089, 20.0),
       rotation: (-0.000000015454377, -0.707104, 0.000000015454251, -0.70710963),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (3)/Shop_Wall_Roof_White/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36031,7 +36023,7 @@
       position: (142.55, 3.5, 20.0),
       rotation: (0.0, 0.70710766, 0.0, -0.707106),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (3)/Shops_Floor_White/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -36039,7 +36031,7 @@
       position: (140.0, 3.5, 20.0),
       rotation: (-0.000000015454335, 0.70710576, 0.000000015454287, 0.7071079),
       scale: (0.01, 0.01, 0.01),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (3)/Shops_Roof_Top_white/Shops_Roof_Top_white/Shop_Roof_Top_Fixed",
@@ -36047,7 +36039,7 @@
       position: (140.0, 7.0, 20.0),
       rotation: (-0.000000015454335, 0.70710576, 0.000000015454287, 0.7071079),
       scale: (0.01, 0.01, 0.01),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (4)/Shop_Door_Favela_Roof_White 1/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36055,7 +36047,7 @@
       position: (142.9472, 2.0905, 0.0002),
       rotation: (-0.000000015454223, 0.7071108, -0.000000015454404, -0.7071027),
       scale: (0.0172, 0.0168, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (4)/Shop_Door_Favela_Roof_White 1/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Door_Favela_fixed 1",
@@ -36063,7 +36055,7 @@
       position: (142.45, 3.5, 0.0),
       rotation: (0.000000015454345, 0.70710427, -0.000000015454276, 0.7071093),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (4)/Shop_Wall_Roof_White (1)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36071,7 +36063,7 @@
       position: (145.0, 2.089, 2.0528),
       rotation: (-0.0000000218557, 0.0000057518478, -0.00000000000012813481, -1.0),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (4)/Shop_Wall_Roof_White (1)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36079,7 +36071,7 @@
       position: (145.0, 3.5, 2.55),
       rotation: (0.0, 1.0, 0.0, 0.0000029504295),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (4)/Shop_Wall_Roof_White (2)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36087,7 +36079,7 @@
       position: (147.0528, 2.089, 0.0),
       rotation: (-0.000000015454399, -0.707103, 0.00000001545423, -0.7071106),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (4)/Shop_Wall_Roof_White (2)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36095,7 +36087,7 @@
       position: (147.55, 3.5, 0.0),
       rotation: (0.0, 0.7071086, 0.0, -0.707105),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (4)/Shop_Wall_Roof_White/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36103,7 +36095,7 @@
       position: (145.0, 2.089, -2.0528),
       rotation: (-0.00000000000012031859, -1.0, 0.0000000218557, -0.00000539422),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (4)/Shop_Wall_Roof_White/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36111,7 +36103,7 @@
       position: (145.0, 3.5, -2.55),
       rotation: (0.0, 0.0000025928016, 0.0, -1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (4)/Shops_Floor_White/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -36119,7 +36111,7 @@
       position: (145.0, 3.5, 0.0),
       rotation: (-0.00000000000006448368, 1.0, 0.000000021855694, 0.0000029504295),
       scale: (0.01, 0.01, 0.01),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (4)/Shops_Roof_Top_white/Shops_Roof_Top_white/Shop_Roof_Top_Fixed",
@@ -36127,7 +36119,7 @@
       position: (145.0, 7.0, 0.0),
       rotation: (-0.00000000000006448368, 1.0, 0.000000021855694, 0.0000029504295),
       scale: (0.01, 0.01, 0.01),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (5)/Shop_Door_Favela_Roof_White 1/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36135,7 +36127,7 @@
       position: (127.0528, 2.0905, -0.0001),
       rotation: (0.000000015454358, 0.7071048, -0.000000015454269, 0.70710874),
       scale: (0.0172, 0.0168, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (5)/Shop_Door_Favela_Roof_White 1/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Door_Favela_fixed 1",
@@ -36143,7 +36135,7 @@
       position: (127.55, 3.5, 0.0),
       rotation: (0.00000001545432, -0.7071072, 0.000000015454301, 0.70710635),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (5)/Shop_Wall_Roof_White (1)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36151,7 +36143,7 @@
       position: (125.0, 2.089, -2.0528),
       rotation: (0.00000000000006397678, 1.0, -0.0000000218557, 0.0000028163195),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (5)/Shop_Wall_Roof_White (1)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36159,7 +36151,7 @@
       position: (125.0, 3.5, -2.55),
       rotation: (0.0, -0.000000014901161, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (5)/Shop_Wall_Roof_White (2)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36167,7 +36159,7 @@
       position: (122.9472, 2.089, 0.0),
       rotation: (-0.000000015454274, 0.7071085, -0.000000015454354, -0.7071051),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (5)/Shop_Wall_Roof_White (2)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36175,7 +36167,7 @@
       position: (122.45, 3.5, 0.0),
       rotation: (0.0, 0.70710707, 0.0, 0.70710653),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (5)/Shop_Wall_Roof_White/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36183,7 +36175,7 @@
       position: (125.0, 2.089, 2.0528),
       rotation: (-0.0000000218557, 0.0000024586916, -0.000000000000056160568, -1.0),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (5)/Shop_Wall_Roof_White/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36191,7 +36183,7 @@
       position: (125.0, 3.5, 2.55),
       rotation: (0.0, 1.0, 0.0, -0.00000034272668),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (5)/Shops_Floor_White/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -36199,7 +36191,7 @@
       position: (125.0, 3.5, 0.0),
       rotation: (-0.000000021855694, -0.000000014901161, -0.00000000000000032567522, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (5)/Shops_Roof_Top_white/Shops_Roof_Top_white/Shop_Roof_Top_Fixed",
@@ -36207,7 +36199,7 @@
       position: (125.0, 7.0, 0.0),
       rotation: (-0.000000021855694, -0.000000014901161, -0.00000000000000032567522, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (6)/Shop_Door_Favela_Roof_White 1/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36215,7 +36207,7 @@
       position: (122.0518, 2.0905, -25.0003),
       rotation: (0.000000015457614, 0.70695585, -0.000000015451013, 0.70725775),
       scale: (0.0172, 0.0168, 0.0034),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (6)/Shop_Door_Favela_Roof_White 1/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Door_Favela_fixed 1",
@@ -36223,7 +36215,7 @@
       position: (122.5489, 3.5, -25.0),
       rotation: (0.000000015451064, -0.7072562, 0.000000015457557, 0.7069574),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (6)/Shop_Wall_Roof_White (1)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36231,7 +36223,7 @@
       position: (119.9998, 2.089, -27.0539),
       rotation: (0.0000000000046687, 1.0, -0.0000000218557, 0.00021350384),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (6)/Shop_Wall_Roof_White (1)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36239,7 +36231,7 @@
       position: (120.0, 3.5, -27.5511),
       rotation: (0.0, -0.00021070242, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (6)/Shop_Wall_Roof_White (2)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36247,7 +36239,7 @@
       position: (117.9461, 2.089, -25.0019),
       rotation: (-0.000000015451018, 0.7072575, -0.00000001545761, -0.7069561),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (6)/Shop_Wall_Roof_White (2)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36255,7 +36247,7 @@
       position: (117.4489, 3.5, -25.0021),
       rotation: (0.0, 0.70695806, 0.0, 0.70725554),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (6)/Shop_Wall_Roof_White/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36263,7 +36255,7 @@
       position: (119.9981, 2.089, -22.9482),
       rotation: (-0.0000000218557, 0.00021314621, -0.0000000000046608837, -1.0),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (6)/Shop_Wall_Roof_White/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36271,7 +36263,7 @@
       position: (119.9979, 3.5, -22.4511),
       rotation: (0.0, 1.0, 0.0, 0.00021034479),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (6)/Shops_Floor_White/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -36279,7 +36271,7 @@
       position: (119.9989, 3.5, -25.0011),
       rotation: (-0.000000021855694, -0.00021070242, -0.0000000000046050477, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (6)/Shops_Roof_Top_white/Shops_Roof_Top_white/Shop_Roof_Top_Fixed",
@@ -36287,7 +36279,7 @@
       position: (119.9989, 7.0, -25.0011),
       rotation: (-0.000000021855694, -0.00021070242, -0.0000000000046050477, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (7)/Shop_Door_Favela_Roof_White 1/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36295,7 +36287,7 @@
       position: (124.9998, 2.0905, 12.9472),
       rotation: (0.000000000000096259704, 1.0000001, -0.000000021855701, 0.000004293414),
       scale: (0.0172, 0.0168, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (7)/Shop_Door_Favela_Roof_White 1/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Door_Favela_fixed 1",
@@ -36303,7 +36295,7 @@
       position: (125.0, 3.5, 12.45),
       rotation: (0.000000021855698, -0.0000020880418, 0.000000000000018265886, 1.0000001),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (7)/Shop_Wall_Roof_White (1)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36311,7 +36303,7 @@
       position: (122.9472, 2.089, 15.0),
       rotation: (-0.000000015454246, 0.70710987, -0.000000015454383, -0.7071038),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (7)/Shop_Wall_Roof_White (1)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36319,7 +36311,7 @@
       position: (122.45, 3.5, 15.0),
       rotation: (0.0, 0.70710576, 0.0, 0.7071079),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (7)/Shop_Wall_Roof_White (2)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36327,7 +36319,7 @@
       position: (125.0, 2.089, 17.0528),
       rotation: (-0.000000021855701, 0.0000039327892, -0.00000000000008837801, -1.0000001),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (7)/Shop_Wall_Roof_White (2)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36335,7 +36327,7 @@
       position: (125.0, 3.5, 17.55),
       rotation: (0.0, 1.0000001, 0.0, 0.0000011313708),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (7)/Shop_Wall_Roof_White/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36343,7 +36335,7 @@
       position: (127.0528, 2.089, 15.0),
       rotation: (-0.000000015454377, -0.707104, 0.000000015454251, -0.70710963),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (7)/Shop_Wall_Roof_White/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36351,7 +36343,7 @@
       position: (127.55, 3.5, 15.0),
       rotation: (0.0, 0.70710766, 0.0, -0.707106),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (7)/Shops_Floor_White/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -36359,7 +36351,7 @@
       position: (125.0, 3.5, 15.0),
       rotation: (-0.000000015454335, 0.70710576, 0.000000015454287, 0.7071079),
       scale: (0.01, 0.01, 0.01),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01 (7)/Shops_Roof_Top_white/Shops_Roof_Top_white/Shop_Roof_Top_Fixed",
@@ -36367,7 +36359,7 @@
       position: (125.0, 7.0, 15.0),
       rotation: (-0.000000015454335, 0.70710576, 0.000000015454287, 0.7071079),
       scale: (0.01, 0.01, 0.01),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01/Shop_Door_Favela_Roof_White 1/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36375,7 +36367,7 @@
       position: (117.0528, 2.0905, -40.0001),
       rotation: (0.000000015454358, 0.7071048, -0.000000015454269, 0.70710874),
       scale: (0.0172, 0.0168, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01/Shop_Door_Favela_Roof_White 1/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Door_Favela_fixed 1",
@@ -36383,7 +36375,7 @@
       position: (117.55, 3.5, -40.0),
       rotation: (0.000000015454322, -0.7071072, 0.000000015454301, 0.70710635),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01/Shop_Wall_Roof_White (1)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36391,7 +36383,7 @@
       position: (115.0, 2.089, -42.0528),
       rotation: (0.0000000000000636511, 1.0, -0.0000000218557, 0.0000028014183),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01/Shop_Wall_Roof_White (1)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36399,7 +36391,7 @@
       position: (115.0, 3.5, -42.55),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01/Shop_Wall_Roof_White (2)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36407,7 +36399,7 @@
       position: (112.9472, 2.089, -40.0),
       rotation: (-0.000000015454274, 0.7071085, -0.000000015454352, -0.7071051),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01/Shop_Wall_Roof_White (2)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36415,7 +36407,7 @@
       position: (112.45, 3.5, -40.0),
       rotation: (0.0, 0.70710707, 0.0, 0.70710653),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01/Shop_Wall_Roof_White/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36423,7 +36415,7 @@
       position: (115.0, 2.089, -37.9472),
       rotation: (-0.0000000218557, 0.0000024437904, -0.000000000000055834894, -1.0),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01/Shop_Wall_Roof_White/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36431,7 +36423,7 @@
       position: (115.0, 3.5, -37.45),
       rotation: (0.0, 1.0, 0.0, -0.00000035762784),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01/Shops_Floor_White/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -36439,7 +36431,7 @@
       position: (115.0, 3.5, -40.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_01/Shops_Roof_Top_white/Shops_Roof_Top_white/Shop_Roof_Top_Fixed",
@@ -36447,7 +36439,7 @@
       position: (115.0, 7.0, -40.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_02/Shop_Door_Favela_Roof_White 1/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36455,7 +36447,7 @@
       position: (117.0528, 2.0905, 9.9999),
       rotation: (-0.000000015454354, -0.70710504, 0.000000015454274, -0.70710856),
       scale: (0.0172, 0.0168, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_02/Shop_Door_Favela_Roof_White 1/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Door_Favela_fixed 1",
@@ -36463,7 +36455,7 @@
       position: (117.55, 3.5, 10.0),
       rotation: (-0.000000015454326, 0.707107, -0.000000015454297, -0.7071066),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_02/Shop_Wall_Roof_White (1)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36471,7 +36463,7 @@
       position: (115.0, 2.089, 17.0528),
       rotation: (-0.0000000218557, 0.0000033825636, -0.00000000000007635244, -1.0),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_02/Shop_Wall_Roof_White (1)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36479,7 +36471,7 @@
       position: (115.0, 3.5, 17.55),
       rotation: (0.0, 1.0, 0.0, 0.00000058114523),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_02/Shop_Wall_Roof_White (2)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36487,7 +36479,7 @@
       position: (112.9472, 2.089, 15.0),
       rotation: (-0.000000015454269, 0.7071088, -0.00000001545436, -0.7071048),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_02/Shop_Wall_Roof_White (2)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36495,7 +36487,7 @@
       position: (112.45, 3.5, 15.0),
       rotation: (0.0, 0.70710677, 0.0, 0.7071068),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_02/Shop_Wall_Roof_White (3)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36503,7 +36495,7 @@
       position: (112.9472, 2.089, 10.0),
       rotation: (-0.000000015454269, 0.7071088, -0.00000001545436, -0.7071048),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_02/Shop_Wall_Roof_White (3)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36511,7 +36503,7 @@
       position: (112.45, 3.5, 10.0),
       rotation: (0.0, 0.70710677, 0.0, 0.7071068),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_02/Shop_Wall_Roof_White (4)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36519,7 +36511,7 @@
       position: (115.0, 2.089, 7.9472),
       rotation: (0.000000000000053229492, 1.0, -0.0000000218557, 0.0000023245811),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_02/Shop_Wall_Roof_White (4)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36527,7 +36519,7 @@
       position: (115.0, 3.5, 7.45),
       rotation: (0.0, 0.0000004768371, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_02/Shop_Wall_Roof_White/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36535,7 +36527,7 @@
       position: (117.0528, 2.089, 15.0),
       rotation: (-0.000000015454361, -0.70710474, 0.000000015454267, -0.70710886),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_02/Shop_Wall_Roof_White/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36543,7 +36535,7 @@
       position: (117.55, 3.5, 15.0),
       rotation: (0.0, 0.7071069, 0.0, -0.7071067),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_02/Shops_Floor_White (1)/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -36551,7 +36543,7 @@
       position: (115.0, 3.5, 15.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_02/Shops_Floor_White/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -36559,7 +36551,7 @@
       position: (115.0, 3.5, 10.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_02/Shops_Roof_Top_white (1)/Shops_Roof_Top_white/Shop_Roof_Top_Fixed",
@@ -36567,7 +36559,7 @@
       position: (115.0, 7.0, 15.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_02/Shops_Roof_Top_white/Shops_Roof_Top_white/Shop_Roof_Top_Fixed",
@@ -36575,7 +36567,7 @@
       position: (115.0, 7.0, 10.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_03/Shop_Door_Favela_Roof_White 1/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36583,7 +36575,7 @@
       position: (150.0001, 5.5905, 12.0528),
       rotation: (-0.0000000218557, 0.0000029802322, -0.000000000000067559206, -1.0),
       scale: (0.0172, 0.0168, 0.0034),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_03/Shop_Door_Favela_Roof_White 1/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Door_Favela_fixed 1",
@@ -36591,7 +36583,7 @@
       position: (150.0, 7.0, 12.55),
       rotation: (-0.0000000000000104346065, 1.0, -0.000000021855696, 0.0000007748603),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_03/Shop_Door_Favela_Roof_White/Shop_Door_Favela_Roof_White/Exterior_Wall_Door_Favela_fixed 1",
@@ -36599,7 +36591,7 @@
       position: (147.45, 3.5, 10.0),
       rotation: (0.000000015454305, -0.7071071, -0.000000015454317, -0.7071066),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_03/Shop_Wall_Roof_White (1)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36607,7 +36599,7 @@
       position: (150.0, 2.089, 17.0528),
       rotation: (-0.0000000218557, 0.0000037848947, -0.00000000000008514567, -1.0),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_03/Shop_Wall_Roof_White (1)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36615,7 +36607,7 @@
       position: (150.0, 3.5, 17.55),
       rotation: (0.0, 1.0, 0.0, 0.0000009834765),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_03/Shop_Wall_Roof_White (2)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36623,7 +36615,7 @@
       position: (152.0528, 2.089, 15.0),
       rotation: (-0.00000001545438, -0.70710385, 0.000000015454248, -0.7071098),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_03/Shop_Wall_Roof_White (2)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36631,7 +36623,7 @@
       position: (152.55, 3.5, 15.0),
       rotation: (0.0, 0.7071078, 0.0, -0.7071058),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_03/Shop_Wall_Roof_White (3)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36639,7 +36631,7 @@
       position: (152.0528, 5.589, 10.0),
       rotation: (0.000000015454358, 0.7071048, -0.000000015454269, 0.70710874),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_03/Shop_Wall_Roof_White (3)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36647,7 +36639,7 @@
       position: (152.55, 7.0, 10.0),
       rotation: (0.0, -0.70710677, 0.0, 0.7071068),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_03/Shop_Wall_Roof_White (4)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36655,7 +36647,7 @@
       position: (150.0, 5.589, 7.9472),
       rotation: (0.000000000000056160568, 1.0, -0.0000000218557, 0.0000024586916),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_03/Shop_Wall_Roof_White (4)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36663,7 +36655,7 @@
       position: (150.0, 7.0, 7.45),
       rotation: (0.0, 0.00000034272668, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_03/Shop_Wall_Roof_White (5)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36671,7 +36663,7 @@
       position: (147.9472, 5.589, 10.0),
       rotation: (-0.000000015454281, 0.70710826, -0.000000015454349, -0.7071054),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_03/Shop_Wall_Roof_White (5)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36679,7 +36671,7 @@
       position: (147.45, 7.0, 10.0),
       rotation: (0.0, 0.70710737, 0.0, 0.7071063),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_03/Shop_Wall_Roof_White/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36687,7 +36679,7 @@
       position: (147.9472, 2.089, 15.0),
       rotation: (-0.000000015454262, 0.7071091, -0.000000015454365, -0.7071045),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_03/Shop_Wall_Roof_White/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36695,7 +36687,7 @@
       position: (147.45, 3.5, 15.0),
       rotation: (0.0, 0.7071065, 0.0, 0.7071071),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_03/Shop_Wall_White (1)/Shop_Wall_White/Exterior_Wall_fixed",
@@ -36703,7 +36695,7 @@
       position: (152.55, 3.5, 10.0),
       rotation: (0.0, -0.70710677, 0.0, 0.7071068),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_03/Shop_Wall_White/Shop_Wall_White/Exterior_Wall_fixed",
@@ -36711,7 +36703,7 @@
       position: (150.0, 3.5, 7.45),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_03/Shops_Floor_White (1)/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -36719,7 +36711,7 @@
       position: (150.0, 3.5, 10.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_03/Shops_Floor_White/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -36727,7 +36719,7 @@
       position: (150.0, 3.5, 15.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_03/Shops_Roof_Top_white (1)/Shops_Roof_Top_white/Shop_Roof_Top_Fixed",
@@ -36735,7 +36727,7 @@
       position: (150.0, 7.0, 10.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_03/Shops_Roof_Top_white (2)/Shops_Roof_Top_white/Shop_Roof_Top_Fixed",
@@ -36743,7 +36735,7 @@
       position: (150.0, 10.5, 10.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_03/Shops_Roof_Top_white/Shops_Roof_Top_white/Shop_Roof_Top_Fixed",
@@ -36751,7 +36743,7 @@
       position: (150.0, 7.0, 15.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_04/Shop_Door_Favela_Roof_White 1/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36759,7 +36751,7 @@
       position: (142.9472, 2.0905, -9.9999),
       rotation: (-0.000000015454274, 0.7071085, -0.000000015454352, -0.7071051),
       scale: (0.0172, 0.0168, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_04/Shop_Door_Favela_Roof_White 1/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Door_Favela_fixed 1",
@@ -36767,7 +36759,7 @@
       position: (142.45, 3.5, -10.0),
       rotation: (0.000000015454296, 0.70710665, -0.000000015454328, 0.70710695),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_04/Shop_Wall_Roof_White (1)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36775,7 +36767,7 @@
       position: (150.0, 2.089, -7.9472),
       rotation: (-0.0000000218557, 0.0000033825636, -0.00000000000007635244, -1.0),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_04/Shop_Wall_Roof_White (1)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36783,7 +36775,7 @@
       position: (150.0, 3.5, -7.45),
       rotation: (0.0, 1.0, 0.0, 0.00000058114523),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_04/Shop_Wall_Roof_White (2)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36791,7 +36783,7 @@
       position: (152.0528, 2.089, -10.0),
       rotation: (-0.000000015454363, -0.7071047, 0.000000015454265, -0.707109),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_04/Shop_Wall_Roof_White (2)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36799,7 +36791,7 @@
       position: (152.55, 3.5, -10.0),
       rotation: (0.0, 0.707107, 0.0, -0.70710665),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_04/Shop_Wall_Roof_White (3)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36807,7 +36799,7 @@
       position: (150.0, 2.089, -12.0528),
       rotation: (0.0000000000000636511, 1.0, -0.0000000218557, 0.0000028014183),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_04/Shop_Wall_Roof_White (3)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36815,7 +36807,7 @@
       position: (150.0, 3.5, -12.55),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_04/Shop_Wall_Roof_White (4)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36823,7 +36815,7 @@
       position: (145.0, 2.089, -12.0528),
       rotation: (0.0000000000000636511, 1.0, -0.0000000218557, 0.0000028014183),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_04/Shop_Wall_Roof_White (4)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36831,7 +36823,7 @@
       position: (145.0, 3.5, -12.55),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_04/Shop_Wall_Roof_White/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36839,7 +36831,7 @@
       position: (145.0, 2.089, -7.9472),
       rotation: (-0.0000000218557, 0.0000033825636, -0.00000000000007635244, -1.0),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_04/Shop_Wall_Roof_White/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36847,7 +36839,7 @@
       position: (145.0, 3.5, -7.45),
       rotation: (0.0, 1.0, 0.0, 0.00000058114523),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_04/Shops_Floor_White (1)/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -36855,7 +36847,7 @@
       position: (150.0, 3.5, -10.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_04/Shops_Floor_White/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -36863,7 +36855,7 @@
       position: (145.0, 3.5, -10.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_04/Shops_Roof_Top_white (1)/Shops_Roof_Top_white/Shop_Roof_Top_Fixed",
@@ -36871,7 +36863,7 @@
       position: (150.0, 7.0, -10.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_04/Shops_Roof_Top_white/Shops_Roof_Top_white/Shop_Roof_Top_Fixed",
@@ -36879,7 +36871,7 @@
       position: (145.0, 7.0, -10.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_05/Shop_Door_Favela_Roof_White 1 (1)/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36887,7 +36879,7 @@
       position: (144.9999, 5.5905, -22.0528),
       rotation: (0.000000000000044761934, 1.0, -0.0000000218557, 0.000001937151),
       scale: (0.0172, 0.0168, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_05/Shop_Door_Favela_Roof_White 1 (1)/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Door_Favela_fixed 1",
@@ -36895,7 +36887,7 @@
       position: (145.0, 7.0, -22.55),
       rotation: (0.000000021855696, 0.00000026822084, -0.00000000000003323187, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_05/Shop_Door_Favela_Roof_White 1 (2)/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36903,7 +36895,7 @@
       position: (145.0001, 5.5905, -17.9472),
       rotation: (-0.0000000218557, 0.0000019818544, -0.00000000000004573896, -1.0),
       scale: (0.0172, 0.0168, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_05/Shop_Door_Favela_Roof_White 1 (2)/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Door_Favela_fixed 1",
@@ -36911,7 +36903,7 @@
       position: (145.0, 7.0, -17.45),
       rotation: (-0.000000000000032254845, 1.0, -0.000000021855696, -0.00000022351735),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_05/Shop_Door_Favela_Roof_White 1/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36919,7 +36911,7 @@
       position: (147.9472, 2.0905, -24.9999),
       rotation: (-0.000000015454274, 0.7071085, -0.000000015454352, -0.7071051),
       scale: (0.0172, 0.0168, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_05/Shop_Door_Favela_Roof_White 1/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Door_Favela_fixed 1",
@@ -36927,7 +36919,7 @@
       position: (147.45, 3.5, -25.0),
       rotation: (0.000000015454296, 0.70710665, -0.000000015454328, 0.70710695),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_05/Shop_Door_Favela_Roof_White/Shop_Door_Favela_Roof_White/Exterior_Wall_Door_Favela_fixed 1",
@@ -36935,7 +36927,7 @@
       position: (142.45, 3.5, -20.0),
       rotation: (0.000000015454308, -0.7071068, -0.00000001545431, -0.7071067),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_05/Shop_Wall_Roof_White (1)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36943,7 +36935,7 @@
       position: (150.0, 2.089, -17.9472),
       rotation: (-0.0000000218557, 0.0000033825636, -0.00000000000007635244, -1.0),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_05/Shop_Wall_Roof_White (1)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36951,7 +36943,7 @@
       position: (150.0, 3.5, -17.45),
       rotation: (0.0, 1.0, 0.0, 0.00000058114523),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_05/Shop_Wall_Roof_White (2)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36959,7 +36951,7 @@
       position: (152.0528, 2.089, -20.0),
       rotation: (-0.000000015454363, -0.7071047, 0.000000015454265, -0.707109),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_05/Shop_Wall_Roof_White (2)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36967,7 +36959,7 @@
       position: (152.55, 3.5, -20.0),
       rotation: (0.0, 0.707107, 0.0, -0.70710665),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_05/Shop_Wall_Roof_White (3)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36975,7 +36967,7 @@
       position: (152.0528, 2.089, -25.0),
       rotation: (0.000000015454358, 0.7071048, -0.000000015454269, 0.70710874),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_05/Shop_Wall_Roof_White (3)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36983,7 +36975,7 @@
       position: (152.55, 3.5, -25.0),
       rotation: (0.0, -0.70710677, 0.0, 0.7071068),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_05/Shop_Wall_Roof_White (5)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -36991,7 +36983,7 @@
       position: (150.0, 2.089, -27.0528),
       rotation: (0.00000000000007374703, 1.0, -0.0000000218557, 0.0000032633543),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_05/Shop_Wall_Roof_White (5)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -36999,7 +36991,7 @@
       position: (150.0, 3.5, -27.55),
       rotation: (0.0, -0.00000046193594, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_05/Shop_Wall_Roof_White (6)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -37007,7 +36999,7 @@
       position: (142.9472, 5.589, -20.0),
       rotation: (-0.00000001545426, 0.7071093, -0.00000001545437, -0.7071044),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_05/Shop_Wall_Roof_White (6)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -37015,7 +37007,7 @@
       position: (142.45, 7.0, -20.0),
       rotation: (0.0, 0.70710635, 0.0, 0.7071073),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_05/Shop_Wall_Roof_White/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -37023,7 +37015,7 @@
       position: (147.0528, 5.589, -20.0),
       rotation: (-0.000000015454363, -0.7071047, 0.000000015454265, -0.707109),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_05/Shop_Wall_Roof_White/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -37031,7 +37023,7 @@
       position: (147.55, 7.0, -20.0),
       rotation: (0.0, 0.707107, 0.0, -0.70710665),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_05/Shop_Wall_White (1)/Shop_Wall_White/Exterior_Wall_fixed",
@@ -37039,7 +37031,7 @@
       position: (145.0, 3.5, -22.55),
       rotation: (0.0, 0.00000058114523, 0.0, -1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_05/Shop_Wall_White/Shop_Wall_White/Exterior_Wall_fixed",
@@ -37047,7 +37039,7 @@
       position: (145.0, 3.5, -17.45),
       rotation: (0.0, 1.0, 0.0, 0.00000004470348),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_05/Shops_Floor_White (1)/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -37055,7 +37047,7 @@
       position: (150.0, 3.5, -20.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_05/Shops_Floor_White (2)/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -37063,7 +37055,7 @@
       position: (150.0, 3.5, -25.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_05/Shops_Floor_White/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -37071,7 +37063,7 @@
       position: (145.0, 3.5, -20.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_05/Shops_Roof_Top_white (1)/Shops_Roof_Top_white/Shop_Roof_Top_Fixed",
@@ -37079,7 +37071,7 @@
       position: (150.0, 7.0, -20.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_05/Shops_Roof_Top_white (2)/Shops_Roof_Top_white/Shop_Roof_Top_Fixed",
@@ -37087,7 +37079,7 @@
       position: (150.0, 7.0, -25.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_05/Shops_Roof_Top_white (3)/Shops_Roof_Top_white/Shop_Roof_Top_Fixed",
@@ -37095,7 +37087,7 @@
       position: (145.0, 10.5, -20.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_05/Shops_Roof_Top_white/Shops_Roof_Top_white/Shop_Roof_Top_Fixed",
@@ -37103,7 +37095,7 @@
       position: (145.0, 7.0, -20.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_06/Shop_Door_Favela_Roof_White 1 (1)/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -37111,7 +37103,7 @@
       position: (140.0001, 2.0905, -42.9472),
       rotation: (-0.000000021855701, 0.0000015498393, -0.000000000000036296968, -1.0),
       scale: (0.0172, 0.0168, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_06/Shop_Door_Favela_Roof_White 1 (1)/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Door_Favela_fixed 1",
@@ -37119,7 +37111,7 @@
       position: (140.0, 3.5, -42.45),
       rotation: (-0.00000000000004169684, 1.0, -0.000000021855696, -0.0000006555326),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_06/Shop_Door_Favela_Roof_White 1 (2)/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -37127,7 +37119,7 @@
       position: (135.0001, 5.5905, -42.9472),
       rotation: (-0.000000021855701, 0.0000017690425, -0.000000000000041087803, -1.0),
       scale: (0.0172, 0.0168, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_06/Shop_Door_Favela_Roof_White 1 (2)/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Door_Favela_fixed 1",
@@ -37135,7 +37127,7 @@
       position: (135.0, 7.0, -42.45),
       rotation: (-0.000000000000036906005, 1.0, -0.000000021855696, -0.0000004363295),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_06/Shop_Door_Favela_Roof_White 1/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -37143,7 +37135,7 @@
       position: (130.0001, 2.0905, -42.9472),
       rotation: (-0.000000021855701, 0.0000024407939, -0.0000000000000557694, -1.0),
       scale: (0.0172, 0.0168, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_06/Shop_Door_Favela_Roof_White 1/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Door_Favela_fixed 1",
@@ -37151,7 +37143,7 @@
       position: (130.0, 3.5, -42.45),
       rotation: (-0.000000000000022224408, 1.0, -0.000000021855696, 0.00000023542196),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_06/Shop_Wall_Roof_White (1)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -37159,7 +37151,7 @@
       position: (140.0, 2.089, -47.0528),
       rotation: (-0.00000000000008173265, -1.0, 0.000000021855701, -0.0000036287333),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_06/Shop_Wall_Roof_White (1)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -37167,7 +37159,7 @@
       position: (140.0, 3.5, -47.55),
       rotation: (0.0, 0.0000008273149, 0.0, -1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_06/Shop_Wall_Roof_White (3)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -37175,7 +37167,7 @@
       position: (130.0, 2.089, -47.0528),
       rotation: (0.000000000000063651104, 1.0, -0.0000000218557, 0.0000028014183),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_06/Shop_Wall_Roof_White (3)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -37183,7 +37175,7 @@
       position: (130.0, 3.5, -47.55),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_06/Shop_Wall_Roof_White (4)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -37191,7 +37183,7 @@
       position: (142.0528, 2.089, -45.0),
       rotation: (-0.000000015454365, -0.70710456, 0.000000015454264, -0.70710903),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_06/Shop_Wall_Roof_White (4)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -37199,7 +37191,7 @@
       position: (142.55, 3.5, -45.0),
       rotation: (0.0, 0.707107, 0.0, -0.70710653),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_06/Shop_Wall_Roof_White (5)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -37207,7 +37199,7 @@
       position: (127.9472, 2.089, -45.0),
       rotation: (-0.000000015454262, 0.7071091, -0.000000015454367, -0.70710444),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_06/Shop_Wall_Roof_White (5)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -37215,7 +37207,7 @@
       position: (127.45, 3.5, -45.0),
       rotation: (0.0, 0.7071065, 0.0, 0.7071071),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_06/Shop_Wall_Roof_White (6)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -37223,7 +37215,7 @@
       position: (137.0528, 5.589, -45.0),
       rotation: (-0.000000015454365, -0.70710456, 0.000000015454264, -0.70710903),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_06/Shop_Wall_Roof_White (6)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -37231,7 +37223,7 @@
       position: (137.55, 7.0, -45.0),
       rotation: (0.0, 0.707107, 0.0, -0.70710653),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_06/Shop_Wall_Roof_White (7)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -37239,7 +37231,7 @@
       position: (132.9472, 5.589, -45.0),
       rotation: (-0.000000015454257, 0.70710933, -0.000000015454372, -0.7071042),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_06/Shop_Wall_Roof_White (7)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -37247,7 +37239,7 @@
       position: (132.45, 7.0, -45.0),
       rotation: (0.0, 0.7071062, 0.0, 0.70710737),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_06/Shop_Wall_Roof_White/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -37255,7 +37247,7 @@
       position: (135.0, 5.589, -47.0528),
       rotation: (-0.000000000000069523746, -1.0000001, 0.000000021855701, -0.000003070119),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_06/Shop_Wall_Roof_White/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -37263,7 +37255,7 @@
       position: (135.0, 7.0, -47.55),
       rotation: (0.0, 0.00000026870057, 0.0, -1.0000001),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_06/Shop_Wall_White (1)/Shop_Wall_White/Exterior_Wall_fixed",
@@ -37271,7 +37263,7 @@
       position: (135.0, 3.5, -42.45),
       rotation: (0.0, -1.0, 0.0, -0.00000086974137),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_06/Shop_Wall_White/Shop_Wall_White/Exterior_Wall_fixed",
@@ -37279,7 +37271,7 @@
       position: (135.0, 3.5, -47.55),
       rotation: (0.0, 0.00000058689864, 0.0, -1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_06/Shops_Floor_White (1)/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -37287,7 +37279,7 @@
       position: (140.0, 3.5, -45.0),
       rotation: (-0.00000001545431, 0.70710677, 0.00000001545431, 0.7071068),
       scale: (0.01, 0.01, 0.01),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_06/Shops_Floor_White (2)/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -37295,7 +37287,7 @@
       position: (130.0, 3.5, -45.0),
       rotation: (-0.00000001545431, 0.70710677, 0.00000001545431, 0.7071068),
       scale: (0.01, 0.01, 0.01),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_06/Shops_Floor_White/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -37303,7 +37295,7 @@
       position: (135.0, 3.5, -45.0),
       rotation: (-0.00000001545431, 0.70710677, 0.00000001545431, 0.7071068),
       scale: (0.01, 0.01, 0.01),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_06/Shops_Roof_Top_white (2)/Shops_Roof_Top_white/Shop_Roof_Top_Fixed",
@@ -37311,7 +37303,7 @@
       position: (130.0, 7.0, -45.0),
       rotation: (-0.00000001545431, 0.70710677, 0.00000001545431, 0.7071068),
       scale: (0.01, 0.01, 0.01),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_06/Shops_Roof_Top_white (3)/Shops_Roof_Top_white/Shop_Roof_Top_Fixed",
@@ -37319,7 +37311,7 @@
       position: (135.0, 10.5, -45.0),
       rotation: (-0.00000001545431, 0.70710677, 0.00000001545431, 0.7071068),
       scale: (0.01, 0.01, 0.01),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_06/Shops_Roof_Top_white (4)/Shops_Roof_Top_white/Shop_Roof_Top_Fixed",
@@ -37327,7 +37319,7 @@
       position: (140.0, 7.0, -45.0),
       rotation: (-0.00000001545431, 0.70710677, 0.00000001545431, 0.7071068),
       scale: (0.01, 0.01, 0.01),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_06/Shops_Roof_Top_white/Shops_Roof_Top_white/Shop_Roof_Top_Fixed",
@@ -37335,7 +37327,7 @@
       position: (135.0, 7.0, -45.0),
       rotation: (-0.00000001545431, 0.70710677, 0.00000001545431, 0.7071068),
       scale: (0.01, 0.01, 0.01),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shop_Door_Favela_Roof_White 1 (1)/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -37343,7 +37335,7 @@
       position: (114.9999, 5.5905, -17.0528),
       rotation: (-0.000000000000049972738, -1.0, 0.0000000218557, -0.0000021755695),
       scale: (0.0172, 0.0168, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shop_Door_Favela_Roof_White 1 (1)/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Door_Favela_fixed 1",
@@ -37351,7 +37343,7 @@
       position: (115.0, 7.0, -17.55),
       rotation: (-0.000000021855696, -0.00000002980227, 0.000000000000028021068, -1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shop_Door_Favela_Roof_White 1 (2)/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -37359,7 +37351,7 @@
       position: (122.0528, 2.0905, -15.0001),
       rotation: (-0.000000015454361, -0.7071047, 0.000000015454265, -0.7071089),
       scale: (0.0172, 0.0168, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shop_Door_Favela_Roof_White 1 (2)/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Door_Favela_fixed 1",
@@ -37367,7 +37359,7 @@
       position: (122.55, 3.5, -15.0),
       rotation: (-0.000000015454319, 0.70710737, -0.000000015454305, -0.70710623),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shop_Door_Favela_Roof_White 1 (4)/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -37375,7 +37367,7 @@
       position: (120.0001, 2.0905, -7.9472),
       rotation: (-0.0000000218557, 0.000002503395, -0.0000000000000571376, -1.0),
       scale: (0.0172, 0.0168, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shop_Door_Favela_Roof_White 1 (4)/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Door_Favela_fixed 1",
@@ -37383,7 +37375,7 @@
       position: (120.0, 3.5, -7.45),
       rotation: (-0.000000000000020856213, 1.0, -0.000000021855696, 0.00000029802322),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shop_Door_Favela_Roof_White 1/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -37391,7 +37383,7 @@
       position: (117.0528, 5.5905, -10.0002),
       rotation: (-0.000000015454361, -0.7071047, 0.000000015454265, -0.7071089),
       scale: (0.0172, 0.0168, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shop_Door_Favela_Roof_White 1/Shop_Door_Favela_Roof_White 1/Exterior_Wall_Door_Favela_fixed 1",
@@ -37399,7 +37391,7 @@
       position: (117.55, 7.0, -10.0),
       rotation: (-0.000000015454319, 0.70710737, -0.000000015454305, -0.70710623),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shop_Wall_Roof_White (1)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -37407,7 +37399,7 @@
       position: (115.0, 5.589, -7.9472),
       rotation: (-0.0000000218557, 0.0000033825636, -0.00000000000007635244, -1.0),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shop_Wall_Roof_White (1)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -37415,7 +37407,7 @@
       position: (115.0, 7.0, -7.45),
       rotation: (0.0, 1.0, 0.0, 0.00000058114523),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shop_Wall_Roof_White (2)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -37423,7 +37415,7 @@
       position: (112.9472, 5.589, -15.0),
       rotation: (0.000000015454257, -0.7071094, 0.000000015454372, 0.70710427),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shop_Wall_Roof_White (2)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -37431,7 +37423,7 @@
       position: (112.45, 7.0, -15.0),
       rotation: (0.0, -0.70710623, 0.0, -0.7071074),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shop_Wall_Roof_White (3)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -37439,7 +37431,7 @@
       position: (112.9472, 5.589, -10.0),
       rotation: (-0.00000001545426, 0.70710915, -0.000000015454367, -0.7071044),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shop_Wall_Roof_White (3)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -37447,7 +37439,7 @@
       position: (112.45, 7.0, -10.0),
       rotation: (0.0, 0.7071064, 0.0, 0.7071072),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shop_Wall_Roof_White (5)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -37455,7 +37447,7 @@
       position: (122.0528, 2.089, -10.0),
       rotation: (-0.000000015454374, -0.7071041, 0.000000015454253, -0.7071095),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shop_Wall_Roof_White (5)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -37463,7 +37455,7 @@
       position: (122.55, 3.5, -10.0),
       rotation: (0.0, 0.7071075, 0.0, -0.7071061),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shop_Wall_Roof_White (6)/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -37471,7 +37463,7 @@
       position: (120.0, 2.089, -17.0528),
       rotation: (-0.00000000000008775107, -1.0, 0.0000000218557, -0.0000039041042),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shop_Wall_Roof_White (6)/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -37479,7 +37471,7 @@
       position: (120.0, 3.5, -17.55),
       rotation: (0.0, 0.0000011026858, 0.0, -1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shop_Wall_Roof_White/Shop_Wall_Roof_White/Exterior_Wall_Attach_Market_Apocalypse_Fixed",
@@ -37487,7 +37479,7 @@
       position: (117.0528, 5.589, -15.0),
       rotation: (0.00000001545438, 0.70710385, -0.000000015454248, 0.70710975),
       scale: (0.0171, 0.0168, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shop_Wall_Roof_White/Shop_Wall_Roof_White/Exterior_Wall_fixed",
@@ -37495,7 +37487,7 @@
       position: (117.55, 7.0, -15.0),
       rotation: (0.0, -0.7071078, 0.0, 0.7071058),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shop_Wall_White (1)/Shop_Wall_White/Exterior_Wall_fixed",
@@ -37503,7 +37495,7 @@
       position: (115.0, 3.5, -7.45),
       rotation: (0.0, 1.0, 0.0, 0.00000058114523),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shop_Wall_White (2)/Shop_Wall_White/Exterior_Wall_fixed",
@@ -37511,7 +37503,7 @@
       position: (115.0, 3.5, -17.55),
       rotation: (0.0, 0.0000006258487, 0.0, -1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shop_Wall_White (3)/Shop_Wall_White/Exterior_Wall_fixed",
@@ -37519,7 +37511,7 @@
       position: (112.45, 3.5, -15.0),
       rotation: (0.0, -0.7071064, 0.0, -0.7071072),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shop_Wall_White (4)/Shop_Wall_White/Exterior_Wall_fixed",
@@ -37527,7 +37519,7 @@
       position: (112.45, 3.5, -10.0),
       rotation: (0.0, -0.7071064, 0.0, -0.7071072),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shops_Floor_White (1)/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -37535,7 +37527,7 @@
       position: (115.0, 3.5, -15.0),
       rotation: (-0.000000000000012701333, 1.0, 0.000000021855694, 0.00000058114523),
       scale: (0.01, 0.01, 0.01),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shops_Floor_White (2)/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -37543,7 +37535,7 @@
       position: (115.0, 3.5, -10.0),
       rotation: (-0.000000000000012701333, 1.0, 0.000000021855694, 0.00000058114523),
       scale: (0.01, 0.01, 0.01),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shops_Floor_White (3)/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -37551,7 +37543,7 @@
       position: (120.0, 3.5, -10.0),
       rotation: (-0.000000000000012701333, 1.0, 0.000000021855694, 0.00000058114523),
       scale: (0.01, 0.01, 0.01),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shops_Floor_White/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -37559,7 +37551,7 @@
       position: (120.0, 3.5, -15.0),
       rotation: (-0.000000000000012701333, 1.0, 0.000000021855694, 0.00000058114523),
       scale: (0.01, 0.01, 0.01),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shops_Roof_Top_white (1)/Shops_Roof_Top_white/Shop_Roof_Top_Fixed",
@@ -37567,7 +37559,7 @@
       position: (115.0, 7.0, -15.0),
       rotation: (-0.000000000000012701333, 1.0, 0.000000021855694, 0.00000058114523),
       scale: (0.01, 0.01, 0.01),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shops_Roof_Top_white (2)/Shops_Roof_Top_white/Shop_Roof_Top_Fixed",
@@ -37575,7 +37567,7 @@
       position: (115.0, 7.0, -10.0),
       rotation: (-0.000000000000012701333, 1.0, 0.000000021855694, 0.00000058114523),
       scale: (0.01, 0.01, 0.01),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shops_Roof_Top_white (3)/Shops_Roof_Top_white/Shop_Roof_Top_Fixed",
@@ -37583,7 +37575,7 @@
       position: (115.0, 10.5, -15.0),
       rotation: (-0.000000000000012701333, 1.0, 0.000000021855694, 0.00000058114523),
       scale: (0.01, 0.01, 0.01),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shops_Roof_Top_white (4)/Shops_Roof_Top_white/Shop_Roof_Top_Fixed",
@@ -37591,7 +37583,7 @@
       position: (120.0, 7.0, -10.0),
       rotation: (-0.000000000000012701333, 1.0, 0.000000021855694, 0.00000058114523),
       scale: (0.01, 0.01, 0.01),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shops_Roof_Top_white (5)/Shops_Roof_Top_white/Shop_Roof_Top_Fixed",
@@ -37599,7 +37591,7 @@
       position: (115.0, 10.5, -10.0),
       rotation: (-0.000000000000012701333, 1.0, 0.000000021855694, 0.00000058114523),
       scale: (0.01, 0.01, 0.01),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Buildings/Favela_House_07/Shops_Roof_Top_white/Shops_Roof_Top_white/Shop_Roof_Top_Fixed",
@@ -37607,7 +37599,7 @@
       position: (120.0, 7.0, -15.0),
       rotation: (-0.000000000000012701333, 1.0, 0.000000021855694, 0.00000058114523),
       scale: (0.01, 0.01, 0.01),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "CityMap/Environment/Grass/SM_Env_Grass_01",
@@ -37615,7 +37607,7 @@
       position: (-8.08, 3.5409, 22.03),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.75, 0.75, 0.75),
-      material: Some(11),
+      material: Some(10),
     ),
     (
       path: "CityMap/Environment/Grass/SM_Env_Grass_01 (1)",
@@ -37623,7 +37615,7 @@
       position: (-7.93, 3.5409, 16.9),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.75, 0.75, 0.75),
-      material: Some(11),
+      material: Some(10),
     ),
     (
       path: "CityMap/Environment/Grass/SM_Env_Grass_01 (2)",
@@ -37631,7 +37623,7 @@
       position: (-5.23, 3.5409, 17.81),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.75, 0.75, 0.75),
-      material: Some(11),
+      material: Some(10),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Door_Extended_Island_Temple/Door_Thick_Extended_R_Island_Temple/Exterior_Door_Temple_Island_Fixed",
@@ -37639,7 +37631,7 @@
       position: (67.55, 3.5, -80.0),
       rotation: (-0.000000015454308, 0.7071062, 0.000000015454326, -0.70710754),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Door_Thick_Extended_L_Island_Temple/Door_Thick_Extended_L_Island_Temple/Exterior_Door_Temple_Island_Fixed",
@@ -37647,7 +37639,7 @@
       position: (47.45, 3.5, -80.0),
       rotation: (-0.000000015454336, 0.70710796, -0.000000015454296, 0.70710564),
       scale: (-0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Roof_Top_Island_Temple (1)/Roof_Top_Island_Temple/Roof_Top_Temple_Island_Fixed",
@@ -37655,7 +37647,7 @@
       position: (65.0, 7.0, -110.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Roof_Top_Island_Temple (2)/Roof_Top_Island_Temple/Roof_Top_Temple_Island_Fixed",
@@ -37663,7 +37655,7 @@
       position: (60.0, 7.0, -110.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Roof_Top_Island_Temple (3)/Roof_Top_Island_Temple/Roof_Top_Temple_Island_Fixed",
@@ -37671,7 +37663,7 @@
       position: (60.0, 7.0, -105.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Roof_Top_Island_Temple (4)/Roof_Top_Island_Temple/Roof_Top_Temple_Island_Fixed",
@@ -37679,7 +37671,7 @@
       position: (55.0, 7.0, -105.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Roof_Top_Island_Temple (5)/Roof_Top_Island_Temple/Roof_Top_Temple_Island_Fixed",
@@ -37687,7 +37679,7 @@
       position: (55.0, 7.0, -110.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Roof_Top_Island_Temple (6)/Roof_Top_Island_Temple/Roof_Top_Temple_Island_Fixed",
@@ -37695,7 +37687,7 @@
       position: (50.0, 7.0, -110.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Roof_Top_Island_Temple (7)/Roof_Top_Island_Temple/Roof_Top_Temple_Island_Fixed",
@@ -37703,7 +37695,7 @@
       position: (50.0, 7.0, -105.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Roof_Top_Island_Temple (8)/Roof_Top_Island_Temple/Roof_Top_Temple_Island_Fixed",
@@ -37711,7 +37703,7 @@
       position: (60.0, 7.0, -100.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Roof_Top_Island_Temple (9)/Roof_Top_Island_Temple/Roof_Top_Temple_Island_Fixed",
@@ -37719,7 +37711,7 @@
       position: (55.0, 7.0, -100.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Roof_Top_Island_Temple/Roof_Top_Island_Temple/Roof_Top_Temple_Island_Fixed",
@@ -37727,7 +37719,7 @@
       position: (65.0, 7.0, -105.0),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Roof_Triangle_Island_Temple (1)/Roof_Triangle_Island_Temple/Roof_Top_Triangle_Temple_Island_Fixed",
@@ -37735,7 +37727,7 @@
       position: (50.0, 7.0, -100.0),
       rotation: (0.000000015454308, 0.7071062, -0.000000015454315, 0.7071075),
       scale: (0.01, 0.01, 0.01),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Roof_Triangle_Island_Temple/Roof_Triangle_Island_Temple/Roof_Top_Triangle_Temple_Island_Fixed",
@@ -37743,7 +37735,7 @@
       position: (65.0, 7.0, -100.0),
       rotation: (-0.000000000000012824009, 1.0, -0.000000021855696, 0.00000058114523),
       scale: (0.01, 0.01, 0.01),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Stairs_Island_Temple (1)/Stairs_Island_Temple/Ramp_Temple_Island_Fixed (1)",
@@ -37751,7 +37743,7 @@
       position: (70.0, 3.5, -110.0),
       rotation: (0.49999994, -0.50000006, 0.50000024, 0.49999994),
       scale: (1.0, 1.0, 1.0),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Stairs_Island_Temple (2)/Stairs_Island_Temple/Ramp_Temple_Island_Fixed (1)",
@@ -37759,7 +37751,7 @@
       position: (60.0, 3.5, -95.0),
       rotation: (-0.00000015366497, -0.70710677, 0.7071069, -0.000000038001723),
       scale: (1.0, 1.0, 1.0),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Stairs_Island_Temple (3)/Stairs_Island_Temple/Ramp_Temple_Island_Fixed (1)",
@@ -37767,7 +37759,7 @@
       position: (55.0, 3.5, -95.0),
       rotation: (-0.00000015366497, -0.70710677, 0.7071069, -0.000000038001723),
       scale: (1.0, 1.0, 1.0),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Stairs_Island_Temple (4)/Stairs_Island_Temple/Ramp_Temple_Island_Fixed (1)",
@@ -37775,7 +37767,7 @@
       position: (45.0, 3.5, -110.0),
       rotation: (-0.5000002, -0.5, 0.5, -0.5),
       scale: (1.0, 1.0, 1.0),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Stairs_Island_Temple (5)/Stairs_Island_Temple/Ramp_Temple_Island_Fixed (1)",
@@ -37783,7 +37775,7 @@
       position: (45.0, 3.5, -105.0),
       rotation: (-0.5000002, -0.5, 0.5, -0.5),
       scale: (1.0, 1.0, 1.0),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Stairs_Island_Temple/Stairs_Island_Temple/Ramp_Temple_Island_Fixed (1)",
@@ -37791,7 +37783,7 @@
       position: (70.0, 3.5, -105.0),
       rotation: (0.49999994, -0.50000006, 0.50000024, 0.49999994),
       scale: (1.0, 1.0, 1.0),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Diagonal_Island_Temple (1)/Wall_Diagonal_Island_Temple/Exterior_Wall_Fixed/Exterior_Wall_Temple_Island_Diagonal_002",
@@ -37799,7 +37791,7 @@
       position: (50.0, 3.5, -100.0),
       rotation: (-0.000000020192045, -0.38268146, -0.000000008363768, 0.92388034),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Diagonal_Island_Temple/Wall_Diagonal_Island_Temple/Exterior_Wall_Fixed/Exterior_Wall_Temple_Island_Diagonal_002",
@@ -37807,7 +37799,7 @@
       position: (65.0, 3.5, -100.0),
       rotation: (-0.000000020192022, 0.38268408, 0.000000008363826, 0.92387927),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Island_Temple 1 (1)/Moss_02 (5)",
@@ -37815,7 +37807,7 @@
       position: (67.708, 7.103, -87.895),
       rotation: (0.0, 0.5082407, 0.0, -0.8612151),
       scale: (0.064, 0.1394, 0.1106),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Island_Temple 1 (1)/Wall_Thick_Island_Temple 1/Exterior_Wall_Temple_Island_Fixed",
@@ -37823,7 +37815,7 @@
       position: (70.0, 3.5, -87.45),
       rotation: (0.0, -1.0, 0.0, 0.00000037252897),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Island_Temple 1 (10)/Wall_Thick_Island_Temple 1/Exterior_Wall_Temple_Island_Fixed",
@@ -37831,7 +37823,7 @@
       position: (45.0, 3.5, -87.45),
       rotation: (0.0, 1.0, 0.0, 0.0000055879354),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Island_Temple 1 (11)/Wall_Thick_Island_Temple 1/Exterior_Wall_Temple_Island_Fixed",
@@ -37839,7 +37831,7 @@
       position: (47.45, 3.5, -85.0),
       rotation: (0.0, 0.70710486, 0.0, 0.70710874),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Island_Temple 1 (2)/Wall_Thick_Island_Temple 1/Exterior_Wall_Temple_Island_Fixed",
@@ -37847,7 +37839,7 @@
       position: (65.0, 3.5, -112.55),
       rotation: (0.0, -0.00000020861626, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Island_Temple 1 (3)/Wall_Thick_Island_Temple 1/Exterior_Wall_Temple_Island_Fixed",
@@ -37855,7 +37847,7 @@
       position: (60.0, 3.5, -112.55),
       rotation: (0.0, -0.00000020861626, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Island_Temple 1 (4)/Wall_Thick_Island_Temple 1/Exterior_Wall_Temple_Island_Fixed",
@@ -37863,7 +37855,7 @@
       position: (55.0, 3.5, -112.55),
       rotation: (0.0, -0.00000020861626, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Island_Temple 1 (5)/Wall_Thick_Island_Temple 1/Exterior_Wall_Temple_Island_Fixed",
@@ -37871,7 +37863,7 @@
       position: (50.0, 3.5, -112.55),
       rotation: (0.0, -0.00000020861626, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Island_Temple 1 (6)/Moss_02 (17)",
@@ -37879,7 +37871,7 @@
       position: (55.603, 7.1049, -77.367),
       rotation: (0.0, 0.78880954, 0.0, 0.6146378),
       scale: (0.0516, 0.1123, 0.0891),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Island_Temple 1 (6)/Moss_02 (21)",
@@ -37887,7 +37879,7 @@
       position: (56.23, 7.1049, -77.91),
       rotation: (0.0, 0.62579405, 0.0, -0.7799884),
       scale: (0.0479, 0.1123, 0.0891),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Island_Temple 1 (6)/Wall_Thick_Island_Temple 1/Exterior_Wall_Temple_Island_Fixed",
@@ -37895,7 +37887,7 @@
       position: (57.5, 3.5, -77.45),
       rotation: (0.0, -1.0, 0.0, 0.00000037252897),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Island_Temple 1 (7)/Wall_Thick_Island_Temple 1/Exterior_Wall_Temple_Island_Fixed",
@@ -37903,7 +37895,7 @@
       position: (75.0, 3.5, -92.55),
       rotation: (0.0, -0.0000009536742, 0.0, -1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Island_Temple 1 (8)/Wall_Thick_Island_Temple 1/Exterior_Wall_Temple_Island_Fixed",
@@ -37911,7 +37903,7 @@
       position: (25.0, 3.5, -92.55),
       rotation: (0.0, -0.0000009536742, 0.0, -1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Island_Temple 1 (9)/Wall_Thick_Island_Temple 1/Exterior_Wall_Temple_Island_Fixed",
@@ -37919,7 +37911,7 @@
       position: (90.0, 3.5, -87.55),
       rotation: (0.0, -0.0000009536742, 0.0, -1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Island_Temple 1/Moss_02 (4)",
@@ -37927,7 +37919,7 @@
       position: (67.079, 7.103, -87.171),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.064, 0.1394, 0.1106),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Island_Temple 1/Wall_Thick_Island_Temple 1/Exterior_Wall_Temple_Island_Fixed",
@@ -37935,7 +37927,7 @@
       position: (67.55, 3.5, -85.0),
       rotation: (0.0, -0.70710653, 0.0, 0.707107),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Short_Thick_Diagonal_Island_Temple/Wall_Short_Thick_Diagonal_R_Island_Temple/Exterior_Wall_Short_Temple_Island_Diagonal",
@@ -37943,7 +37935,7 @@
       position: (62.5, 3.5, -79.95),
       rotation: (-0.0000000083638225, -0.38268444, -0.000000020192024, -0.9238792),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Short_Thick_Diagonal_L_Island_Temple/Moss_02 (20)",
@@ -37951,7 +37943,7 @@
       position: (54.9025, 7.1049, -77.627),
       rotation: (0.0, -0.46704707, 0.0, -0.8842325),
       scale: (0.0516, 0.1123, 0.0891),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Short_Thick_Diagonal_L_Island_Temple/Wall_Short_Thick_Diagonal_L_Island_Temple/Exterior_Wall_Short_Temple_Island_Diagonal",
@@ -37959,7 +37951,7 @@
       position: (52.4999, 3.5, -79.95),
       rotation: (0.000000008363801, 0.38268247, -0.000000020192033, -0.92388004),
       scale: (-0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Thick_Diagonal_Island_Temple (1)/Wall_Thick_Diagonal_Island_Temple/Exterior_Wall_Temple_Island_Diagonal001",
@@ -37967,7 +37959,7 @@
       position: (50.0, 3.5, -75.0),
       rotation: (-0.00000002019201, -0.9238799, -0.000000008363857, -0.38268277),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Thick_Diagonal_Island_Temple/Wall_Thick_Diagonal_Island_Temple/Exterior_Wall_Temple_Island_Diagonal001",
@@ -37975,7 +37967,7 @@
       position: (65.0, 3.5, -75.0),
       rotation: (-0.000000020192058, -0.9238798, 0.000000008363737, 0.38268283),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Thick_Ruins_01_L_Island_Temple (1)/Wall_Thick_Ruins_01_L_Island_Temple/Exterior_Wall_Ruins_Temple_Island_Fixed_01",
@@ -37983,7 +37975,7 @@
       position: (25.0, 3.5, -82.45),
       rotation: (0.0, 1.0, 0.0, 0.00000058114523),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Thick_Ruins_01_L_Island_Temple/Wall_Thick_Ruins_01_L_Island_Temple/Exterior_Wall_Ruins_Temple_Island_Fixed_01",
@@ -37991,7 +37983,7 @@
       position: (80.0, 3.5, -82.45),
       rotation: (0.0, 1.0, 0.0, 0.0000005960464),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Thick_Ruins_01_R_Island_Temple (1)/Wall_Thick_Ruins_01_R_Island_Temple/Exterior_Wall_Ruins_Temple_Island_Fixed_01",
@@ -37999,7 +37991,7 @@
       position: (22.45, 3.5, -85.0),
       rotation: (0.0, 0.7071064, 0.0, 0.7071072),
       scale: (-0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Thick_Ruins_01_R_Island_Temple (2)/Wall_Thick_Ruins_01_R_Island_Temple/Exterior_Wall_Ruins_Temple_Island_Fixed_01",
@@ -38007,7 +37999,7 @@
       position: (85.0, 3.5, -102.55),
       rotation: (0.0, 0.0000035315747, 0.0, -1.0),
       scale: (-0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Thick_Ruins_01_R_Island_Temple (4)/Wall_Thick_Ruins_01_R_Island_Temple/Exterior_Wall_Ruins_Temple_Island_Fixed_01",
@@ -38015,7 +38007,7 @@
       position: (95.0, 3.5, -87.55),
       rotation: (0.0, 0.0000035315747, 0.0, -1.0),
       scale: (-0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Thick_Ruins_01_R_Island_Temple/Wall_Thick_Ruins_01_R_Island_Temple/Exterior_Wall_Ruins_Temple_Island_Fixed_01",
@@ -38023,7 +38015,7 @@
       position: (45.0, 3.5, -92.55),
       rotation: (0.0, 0.0000035315747, 0.0, -1.0),
       scale: (-0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Thick_Ruins_02_L_Island_Temple (1)/Wall_Thick_Ruins_02_L_Island_Temple/Exterior_Wall_Ruins_Temple_Island_Fixed_02",
@@ -38031,7 +38023,7 @@
       position: (20.0, 3.5, -92.55),
       rotation: (-0.000000000000049710348, 0.000003546476, 0.000000021855701, -1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Thick_Ruins_02_L_Island_Temple (2)/Wall_Thick_Ruins_02_L_Island_Temple/Exterior_Wall_Ruins_Temple_Island_Fixed_02",
@@ -38039,7 +38031,7 @@
       position: (37.45, 3.5, -80.0),
       rotation: (0.000000015454287, -0.70710456, 0.000000015454344, -0.70710903),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Thick_Ruins_02_L_Island_Temple/Wall_Thick_Ruins_02_L_Island_Temple/Exterior_Wall_Ruins_Temple_Island_Fixed_02",
@@ -38047,7 +38039,7 @@
       position: (40.0, 3.5, -92.55),
       rotation: (-0.000000000000049710348, 0.000003546476, 0.000000021855701, -1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Thick_Ruins_02_R_Island_Temple (1)/Wall_Thick_Ruins_02_R_Island_Temple/Exterior_Wall_Ruins_Temple_Island_Fixed_02",
@@ -38055,7 +38047,7 @@
       position: (77.45, 3.5, -85.0),
       rotation: (0.000000015454258, -0.7071033, 0.000000015454372, -0.7071103),
       scale: (-0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Thick_Ruins_Island_Temple/Moss_02 (22)",
@@ -38063,7 +38055,7 @@
       position: (71.1379, 6.98, -92.582),
       rotation: (-0.030809164, 0.66202766, -0.034811806, -0.7480364),
       scale: (0.0538, 0.1173, 0.1048),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Thick_Ruins_Island_Temple/Moss_02 (23)",
@@ -38071,7 +38063,7 @@
       position: (70.2088, 6.64, -92.0307),
       rotation: (0.23688668, -0.7103895, -0.20965248, -0.628711),
       scale: (0.0538, 0.1173, 0.1048),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Thick_Ruins_Island_Temple/Wall_Thick_Ruins_01_L_Island_Temple/Exterior_Wall_Ruins_Temple_Island_Fixed_01",
@@ -38079,7 +38071,7 @@
       position: (70.0, 3.5, -92.55),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Triangle_L_Thick_Island_Temple (1)/Wall_Triangle_L_Thick_Island_Temple/Exterior_Wall_Triangle_Temple_Island_Fixed",
@@ -38087,7 +38079,7 @@
       position: (52.45, 3.5, -95.0),
       rotation: (-0.000000015454324, -0.7071067, 0.000000015454301, 0.7071069),
       scale: (0.0171, 0.012, -0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Triangle_L_Thick_Island_Temple (2)/Wall_Triangle_L_Thick_Island_Temple/Exterior_Wall_Triangle_Temple_Island_Fixed",
@@ -38095,7 +38087,7 @@
       position: (45.0, 3.5, -112.55),
       rotation: (-0.000000021855698, -1.0, -0.000000000000018948152, -0.0000000447036),
       scale: (0.0171, 0.012, -0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Triangle_L_Thick_Island_Temple/Wall_Triangle_L_Thick_Island_Temple/Exterior_Wall_Triangle_Temple_Island_Fixed",
@@ -38103,7 +38095,7 @@
       position: (70.0, 3.5, -102.45),
       rotation: (-0.000000000000007549516, 0.0000004768371, 0.000000021855698, 1.0),
       scale: (0.0171, 0.012, -0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Triangle_R_Thick_Island_Temple (1)/Wall_Triangle_R_Thick_Island_Temple/Exterior_Wall_Triangle_Temple_Island_Fixed",
@@ -38111,7 +38103,7 @@
       position: (62.55, 3.5, -95.0),
       rotation: (-0.000000015454317, -0.70710754, -0.00000001545431, -0.70710605),
       scale: (-0.0171, 0.012, -0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Triangle_R_Thick_Island_Temple (2)/Wall_Triangle_R_Thick_Island_Temple/Exterior_Wall_Triangle_Temple_Island_Fixed",
@@ -38119,7 +38111,7 @@
       position: (45.0, 3.5, -102.45),
       rotation: (-0.00000000000000319777, -0.0000009685755, -0.000000021855698, -1.0),
       scale: (-0.0171, 0.012, -0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Island_Temple/Wall_Triangle_R_Thick_Island_Temple/Wall_Triangle_R_Thick_Island_Temple/Exterior_Wall_Triangle_Temple_Island_Fixed",
@@ -38127,7 +38119,7 @@
       position: (70.0, 3.5, -112.55),
       rotation: (-0.000000021855698, -1.0, 0.0000000000000051518187, 0.0000010579823),
       scale: (-0.0171, 0.012, -0.0034),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss",
@@ -38135,7 +38127,7 @@
       position: (62.26, 16.36, -30.55),
       rotation: (-0.19144528, -0.72008026, 0.21880262, 0.6300465),
       scale: (0.1699, 0.1656, 0.1356),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss (1)",
@@ -38143,7 +38135,7 @@
       position: (62.884, 15.083, -32.359),
       rotation: (-0.19144528, -0.72008026, 0.21880262, 0.6300465),
       scale: (0.1216, 0.1656, -0.098),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss (10)",
@@ -38151,7 +38143,7 @@
       position: (46.759, 12.998, -9.846),
       rotation: (-0.05866783, -0.32095444, -0.30099776, -0.896073),
       scale: (0.1939, 0.1891, 0.1548),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss (11)",
@@ -38159,7 +38151,7 @@
       position: (43.282, 12.859, -25.75),
       rotation: (-0.0004892796, 0.1420961, 0.3066615, 0.9411521),
       scale: (0.1699, 0.1656, -0.1082),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss (12)",
@@ -38167,7 +38159,7 @@
       position: (43.33, 9.56, -40.53),
       rotation: (-0.15375423, -0.34751633, 0.2653323, 0.88610995),
       scale: (0.1699, 0.1656, 0.1356),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss (13)",
@@ -38175,7 +38167,7 @@
       position: (42.1699, 8.173, -41.9523),
       rotation: (-0.15375423, -0.34751633, 0.2653323, 0.88610995),
       scale: (0.1216, 0.1656, -0.098),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss (2)",
@@ -38183,7 +38175,7 @@
       position: (67.8149, 12.8591, -36.0004),
       rotation: (-0.28350523, -0.81513226, 0.11690285, 0.49144483),
       scale: (0.1699, 0.1656, 0.1356),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss (3)",
@@ -38191,7 +38183,7 @@
       position: (68.8885, 11.4721, -37.4891),
       rotation: (-0.28350523, -0.81513226, 0.11690285, 0.49144483),
       scale: (0.1216, 0.1656, -0.098),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss (4)",
@@ -38199,7 +38191,7 @@
       position: (76.8548, 9.3061, -8.7799),
       rotation: (-0.26533267, -0.886111, -0.15375347, -0.34751377),
       scale: (0.1699, 0.1656, 0.1356),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss (5)",
@@ -38207,7 +38199,7 @@
       position: (78.0149, 7.9191, -7.3576),
       rotation: (-0.26533267, -0.886111, -0.15375347, -0.34751377),
       scale: (0.1216, 0.1656, -0.098),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss (6)",
@@ -38215,7 +38207,7 @@
       position: (65.421, 13.02, -8.633),
       rotation: (-0.18629666, -0.6856725, -0.24358794, -0.66016036),
       scale: (0.1699, 0.1656, 0.1356),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss (7)",
@@ -38223,7 +38215,7 @@
       position: (41.2283, 9.56, -6.771),
       rotation: (-0.10758762, -0.26738694, -0.2675478, -0.9194277),
       scale: (0.1699, 0.1656, 0.1356),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss (8)",
@@ -38231,7 +38223,7 @@
       position: (40.5, 8.4, -5.18),
       rotation: (-0.2763301, 0.89084893, 0.08245418, -0.35104296),
       scale: (0.1744, 0.1656, -0.101),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss (9)",
@@ -38239,7 +38231,7 @@
       position: (41.48, 6.01, 2.14),
       rotation: (-0.09519813, -0.42859736, -0.29151168, -0.84986037),
       scale: (0.1699, 0.1656, 0.1356),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss_02",
@@ -38247,7 +38239,7 @@
       position: (61.558, 17.353, -29.15),
       rotation: (-0.10410261, -0.35168487, 0.04493322, 0.9292262),
       scale: (0.123, 0.1394, 0.123),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss_02 (1)",
@@ -38255,7 +38247,7 @@
       position: (66.786, 13.973, -34.933),
       rotation: (-0.13048014, -0.52053636, -0.056433644, 0.8419217),
       scale: (0.123, 0.1394, 0.123),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss_02 (10)",
@@ -38263,7 +38255,7 @@
       position: (42.9374, 10.517, -7.1733),
       rotation: (0.012777626, -0.77617294, -0.04537546, -0.62875557),
       scale: (0.123, 0.1394, 0.123),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss_02 (11)",
@@ -38271,7 +38263,7 @@
       position: (42.6567, 7.026, 1.2407),
       rotation: (0.06301357, -0.8077389, -0.06047314, -0.58303535),
       scale: (0.123, 0.1394, 0.123),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss_02 (12)",
@@ -38279,7 +38271,7 @@
       position: (48.296, 14.11, -10.458),
       rotation: (0.041403573, -0.6658766, -0.04136194, -0.743763),
       scale: (0.1677, 0.1901, 0.1677),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss_02 (13)",
@@ -38287,7 +38279,7 @@
       position: (43.345, 10.597, -8.3072),
       rotation: (-0.1611134, -0.14457668, -0.2378357, -0.94687605),
       scale: (0.2282, 0.1828, 0.1473),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss_02 (14)",
@@ -38295,7 +38287,7 @@
       position: (46.584, 12.617, -9.2792),
       rotation: (-0.24625194, 0.95321965, 0.13074489, -0.11678183),
       scale: (0.1633, 0.1308, 0.1154),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss_02 (15)",
@@ -38303,7 +38295,7 @@
       position: (44.7653, 13.973, -25.6243),
       rotation: (-0.10207068, 0.5786319, 0.09895148, 0.80310357),
       scale: (0.123, 0.1394, 0.123),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss_02 (16)",
@@ -38311,7 +38303,7 @@
       position: (45.249, 14.111, -25.946),
       rotation: (-0.015664928, 0.5406713, -0.0015301167, 0.84108675),
       scale: (0.1621, 0.1429, 0.1621),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss_02 (18)",
@@ -38319,7 +38311,7 @@
       position: (45.3564, 10.558, -38.6154),
       rotation: (-0.0062310575, 0.9903747, 0.0106257275, -0.13786335),
       scale: (0.1621, 0.1429, 0.1621),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss_02 (19)",
@@ -38327,7 +38319,7 @@
       position: (46.13, 10.567, -40.01),
       rotation: (-0.009541826, -0.95137846, 0.0077899983, 0.30777818),
       scale: (0.1621, 0.1429, 0.1621),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss_02 (2)",
@@ -38335,7 +38327,7 @@
       position: (65.579, 14.111, -34.821),
       rotation: (-0.003585221, -0.5701824, -0.011784604, 0.82142574),
       scale: (0.1621, 0.1429, 0.1621),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss_02 (3)",
@@ -38343,7 +38335,7 @@
       position: (64.69, 14.12, -33.64),
       rotation: (-0.012312296, -0.94214314, 0.0003715438, -0.33498454),
       scale: (0.1621, 0.1429, 0.1621),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss_02 (6)",
@@ -38351,7 +38343,7 @@
       position: (76.09, 10.42, -10.05),
       rotation: (-0.034659702, -0.98482364, -0.13787141, 0.09956199),
       scale: (0.123, 0.1394, 0.123),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss_02 (7)",
@@ -38359,7 +38351,7 @@
       position: (76.4, 10.558, -11.26),
       rotation: (0.0071667996, -0.99878585, -0.01001838, 0.0476979),
       scale: (0.1621, 0.1429, 0.1621),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss_02 (8)",
@@ -38367,7 +38359,7 @@
       position: (73.33, 10.567, -9.31),
       rotation: (-0.0077900332, -0.30778086, -0.009541811, -0.9513776),
       scale: (0.1621, 0.1429, 0.1621),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Moss/Moss_02 (9)",
@@ -38375,7 +38367,7 @@
       position: (65.7784, 14.036, -10.0702),
       rotation: (0.039453045, -0.9551624, -0.07791763, -0.28290823),
       scale: (0.123, 0.1394, 0.123),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Mountains/SM_Env_Volcanic_01 (1)",
@@ -38383,7 +38375,7 @@
       position: (-56.96, -1.004, -26.83),
       rotation: (0.0, 0.9799208, 0.0, 0.19938743),
       scale: (14.0565, 19.732, 19.732),
-      material: Some(4),
+      material: Some(3),
     ),
     (
       path: "CityMap/Environment/Mountains/SM_Generic_Mountains_Grass_02",
@@ -38391,7 +38383,7 @@
       position: (-35.6, 1.72, 37.8),
       rotation: (0.0, -0.10281216, 0.0, 0.99470085),
       scale: (3.9664, 4.9364, 2.9545),
-      material: Some(4),
+      material: Some(3),
     ),
     (
       path: "CityMap/Environment/Mountains/SM_Generic_Mountains_Grass_02 (2)",
@@ -38399,7 +38391,7 @@
       position: (-67.3034, 0.4, 16.0915),
       rotation: (0.0, -0.8445197, 0.0, -0.5355246),
       scale: (6.726, 7.5082, 5.0102),
-      material: Some(4),
+      material: Some(3),
     ),
     (
       path: "CityMap/Environment/Parasol/ENV_Parasol_Blue_rework",
@@ -38407,7 +38399,7 @@
       position: (29.66, 2.7, -0.16),
       rotation: (0.5336674, -0.39523616, 0.3970521, 0.6335118),
       scale: (0.0091, 0.0091, 0.0091),
-      material: Some(13),
+      material: Some(12),
     ),
     (
       path: "CityMap/Environment/Parasol/ENV_Parasol_Red_rework",
@@ -38415,7 +38407,7 @@
       position: (8.91, 3.03, -89.94),
       rotation: (0.49992934, -0.4833341, 0.44202313, 0.56663436),
       scale: (0.0091, 0.0091, 0.0091),
-      material: Some(13),
+      material: Some(12),
     ),
     (
       path: "CityMap/Environment/Parasol/ENV_Parasol_Yellow_rework",
@@ -38423,7 +38415,7 @@
       position: (86.4, 3.04, -47.0),
       rotation: (0.7473006, -0.049697783, -0.00067534996, 0.6626247),
       scale: (0.0091, 0.0091, 0.0091),
-      material: Some(13),
+      material: Some(12),
     ),
     (
       path: "CityMap/Environment/Pavements/Pavement_Island",
@@ -38431,7 +38423,7 @@
       position: (64.9515, 3.5, -74.9539),
       rotation: (0.6532817, 0.27059764, -0.27059764, 0.6532817),
       scale: (1.55, 1.0, 1.0),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pavements/Pavement_Island (1)",
@@ -38439,7 +38431,7 @@
       position: (67.3255, 3.5, -82.86),
       rotation: (0.5000007, 0.49999934, -0.49999934, 0.5000007),
       scale: (2.42, 1.0, 1.0),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pavements/Pavement_Island (10)",
@@ -38447,7 +38439,7 @@
       position: (91.31, 3.5, -87.25),
       rotation: (0.000000543465, 0.7071068, -0.70710677, 0.00000061094755),
       scale: (1.8774, 1.0, 1.0),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pavements/Pavement_Island (11)",
@@ -38455,7 +38447,7 @@
       position: (37.66, 3.5, -80.0),
       rotation: (0.5000007, 0.49999934, -0.49999934, 0.5000007),
       scale: (1.35, 1.0, 1.0),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pavements/Pavement_Island (12)",
@@ -38463,7 +38455,7 @@
       position: (57.55, 3.5, -77.66),
       rotation: (0.7071068, 0.000000007450581, -0.000000007450581, 0.7071068),
       scale: (1.1378, 1.0, 1.0),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pavements/Pavement_Island (13)",
@@ -38471,7 +38463,7 @@
       position: (60.8352, 3.5, -78.6185),
       rotation: (0.6532817, 0.27059764, -0.27059764, 0.6532817),
       scale: (0.7493, 1.0, 1.0),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pavements/Pavement_Island (14)",
@@ -38479,7 +38471,7 @@
       position: (54.2649, 3.5, -78.6185),
       rotation: (0.2705994, 0.653281, -0.653281, 0.2705994),
       scale: (0.7493, 1.0, 1.0),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pavements/Pavement_Island (15)",
@@ -38487,7 +38479,7 @@
       position: (62.65, 3.5, -91.8),
       rotation: (0.000000543465, 0.7071068, -0.70710677, 0.00000061094755),
       scale: (0.5, 1.0, 1.0),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pavements/Pavement_Island (16)",
@@ -38495,7 +38487,7 @@
       position: (52.125, 3.5, -91.8),
       rotation: (0.000000543465, 0.7071068, -0.70710677, 0.00000061094755),
       scale: (0.5, 1.0, 1.0),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pavements/Pavement_Island (2)",
@@ -38503,7 +38495,7 @@
       position: (69.7005, 3.5, -87.66),
       rotation: (0.000000543465, 0.7071068, -0.70710677, 0.00000061094755),
       scale: (1.45, 1.0, 1.0),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pavements/Pavement_Island (3)",
@@ -38511,7 +38503,7 @@
       position: (50.0339, 3.5, -74.9539),
       rotation: (0.65328175, -0.27059758, 0.27059758, 0.65328175),
       scale: (1.55, 1.0, 1.0),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pavements/Pavement_Island (4)",
@@ -38519,7 +38511,7 @@
       position: (47.66, 3.5, -82.86),
       rotation: (0.5000007, 0.49999934, -0.49999934, 0.5000007),
       scale: (2.42, 1.0, 1.0),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pavements/Pavement_Island (5)",
@@ -38527,7 +38519,7 @@
       position: (45.285, 3.5, -87.66),
       rotation: (0.000000543465, 0.7071068, -0.70710677, 0.00000061094755),
       scale: (1.45, 1.0, 1.0),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pavements/Pavement_Island (6)",
@@ -38535,7 +38527,7 @@
       position: (72.5, 3.5, -92.25),
       rotation: (0.000000543465, 0.7071068, -0.70710677, 0.00000061094755),
       scale: (2.325, 1.0, 1.0),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pavements/Pavement_Island (7)",
@@ -38543,7 +38535,7 @@
       position: (42.5, 3.5, -92.25),
       rotation: (0.000000543465, 0.7071068, -0.70710677, 0.00000061094755),
       scale: (2.325, 1.0, 1.0),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pavements/Pavement_Island (8)",
@@ -38551,7 +38543,7 @@
       position: (77.725, 3.5, -84.785),
       rotation: (0.5000007, 0.49999934, -0.49999934, 0.5000007),
       scale: (1.35, 1.0, 1.0),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pavements/Pavement_Island (9)",
@@ -38559,7 +38551,7 @@
       position: (79.85, 3.5, -82.66),
       rotation: (0.7071068, 0.000000007450581, -0.000000007450581, 0.7071068),
       scale: (1.35, 1.0, 1.0),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pier_Island",
@@ -38567,7 +38559,7 @@
       position: (134.77, 2.74, 5.98),
       rotation: (0.040887054, -0.70592374, 0.70592374, 0.040887054),
       scale: (0.5724, 0.5724, 0.5724),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pillars/Pillar_Island_01 (1)/Pillar_Island_01/Pillar_Island_01",
@@ -38575,7 +38567,7 @@
       position: (84.007, 3.42, -72.377),
       rotation: (-0.00000016290859, 0.26363274, -0.000000044523112, 0.96462315),
       scale: (2.75, 2.75, 2.75),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pillars/Pillar_Island_01 (10)/Pillar_Island_01/Pillar_Island_01",
@@ -38583,7 +38575,7 @@
       position: (63.1988, 3.3922, -69.695),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (2.75, 2.75, 2.75),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pillars/Pillar_Island_01 (11)/Pillar_Island_01/Pillar_Island_01",
@@ -38591,7 +38583,7 @@
       position: (51.8465, 3.3856, -69.6915),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (2.75, 2.75, 2.75),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pillars/Pillar_Island_01 (12)/Pillar_Island_01/Pillar_Island_01",
@@ -38599,7 +38591,7 @@
       position: (26.8325, 3.3736, -16.8466),
       rotation: (0.0, 0.70710677, 0.0, 0.7071068),
       scale: (2.75, 2.75, 2.75),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pillars/Pillar_Island_01 (13)/Pillar_Island_01/Pillar_Island_01",
@@ -38607,7 +38599,7 @@
       position: (26.8289, 3.3801, -28.1989),
       rotation: (0.0, 0.70710677, 0.0, 0.7071068),
       scale: (2.75, 2.75, 2.75),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pillars/Pillar_Island_01 (14)/Pillar_Island_01/Pillar_Island_01",
@@ -38615,7 +38607,7 @@
       position: (88.1683, 3.3922, -28.1544),
       rotation: (0.0, 0.70710677, 0.0, 0.7071068),
       scale: (2.75, 2.75, 2.75),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pillars/Pillar_Island_01 (15)/Pillar_Island_01/Pillar_Island_01",
@@ -38623,7 +38615,7 @@
       position: (88.1718, 3.3856, -16.8021),
       rotation: (0.0, 0.70710677, 0.0, 0.7071068),
       scale: (2.75, 2.75, 2.75),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pillars/Pillar_Island_01 (16)/Pillar_Island_01/Pillar_Island_01",
@@ -38631,7 +38623,7 @@
       position: (63.2135, 3.3987, 8.1902),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (2.75, 2.75, 2.75),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pillars/Pillar_Island_01 (17)/Pillar_Island_01/Pillar_Island_01",
@@ -38639,7 +38631,7 @@
       position: (51.8612, 3.3922, 8.1937),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (2.75, 2.75, 2.75),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pillars/Pillar_Island_01 (2)/Pillar_Island_01/Pillar_Island_01",
@@ -38647,7 +38639,7 @@
       position: (62.6556, 3.3922, -91.8443),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (2.75, 2.75, 2.75),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pillars/Pillar_Island_01 (3)/Pillar_Island_01/Pillar_Island_01",
@@ -38655,7 +38647,7 @@
       position: (52.12, 3.3922, -91.8443),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (2.75, 2.75, 2.75),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pillars/Pillar_Island_01 (6)/Pillar_Island_01/Pillar_Island_01",
@@ -38663,7 +38655,7 @@
       position: (51.8465, 3.3856, -53.1684),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (2.75, 2.75, 2.75),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pillars/Pillar_Island_01 (7)/Pillar_Island_01/Pillar_Island_01",
@@ -38671,7 +38663,7 @@
       position: (63.1988, 3.3922, -53.1719),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (2.75, 2.75, 2.75),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pillars/Pillar_Island_01 (8)/Pillar_Island_01/Pillar_Island_01",
@@ -38679,7 +38671,7 @@
       position: (100.24, 3.42, -61.31),
       rotation: (-0.00000016290859, 0.26363274, -0.000000044523112, 0.96462315),
       scale: (2.75, 2.75, 2.75),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pillars/Pillar_Island_01 (9)/Pillar_Island_01/Pillar_Island_01",
@@ -38687,7 +38679,7 @@
       position: (94.53, 3.417, -58.39),
       rotation: (-0.00000016290859, 0.26363274, -0.000000044523112, 0.96462315),
       scale: (2.75, 2.75, 2.75),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pillars/Pillar_Island_01/Pillar_Island_01/Pillar_Island_01",
@@ -38695,7 +38687,7 @@
       position: (90.424, 3.423, -75.633),
       rotation: (-0.00000016290859, 0.26363274, -0.000000044523112, 0.96462315),
       scale: (2.75, 2.75, 2.75),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pillars/SM_Env_Rune_Pillar_05",
@@ -38703,7 +38695,7 @@
       position: (-35.5, 3.353, -10.2),
       rotation: (0.0, 0.7760456, 0.0, 0.63067687),
       scale: (4.0, 4.0, 4.0),
-      material: Some(4),
+      material: Some(3),
     ),
     (
       path: "CityMap/Environment/Pillars/SM_Env_Rune_Pillar_05 (1)",
@@ -38711,7 +38703,7 @@
       position: (-5.51, 3.0223, 21.3),
       rotation: (0.0, 0.9874135, 0.0, 0.15816034),
       scale: (4.0, 4.0, 4.0),
-      material: Some(4),
+      material: Some(3),
     ),
     (
       path: "CityMap/Environment/Pillars/SM_Env_Rune_Pillar_05 (2)",
@@ -38719,7 +38711,7 @@
       position: (35.12, 3.0223, -89.26),
       rotation: (0.0, 0.9993124, 0.0, -0.037077475),
       scale: (4.0, 4.0, 4.0),
-      material: Some(4),
+      material: Some(3),
     ),
     (
       path: "CityMap/Environment/Pillars/SM_Env_Rune_Pillar_05 (3)",
@@ -38727,7 +38719,7 @@
       position: (131.65, 3.0223, -28.61),
       rotation: (0.0, 0.8926888, 0.0, -0.4506736),
       scale: (4.0, 4.0, 4.0),
-      material: Some(4),
+      material: Some(3),
     ),
     (
       path: "CityMap/Environment/Plants/SM_Env_Plants_01 (1)",
@@ -38735,7 +38727,7 @@
       position: (44.74, 3.18, -121.2),
       rotation: (-0.018108476, 0.29340792, 0.039104067, 0.9550156),
       scale: (1.7251, 1.7251, 1.7251),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Plants/SM_Env_Plants_01 (10)",
@@ -38743,7 +38735,7 @@
       position: (57.9727, 3.162, -120.9403),
       rotation: (-0.020978177, 0.22126894, 0.03764256, 0.9742603),
       scale: (1.7251, 1.7251, 1.7251),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Plants/SM_Env_Plants_01 (11)",
@@ -38751,7 +38743,7 @@
       position: (67.6802, 3.185, -119.4984),
       rotation: (0.0, -0.5877549, 0.0, 0.8090391),
       scale: (2.0747, 2.0747, 2.0747),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Plants/SM_Env_Plants_01 (12)",
@@ -38759,7 +38751,7 @@
       position: (72.5005, 3.162, -118.2262),
       rotation: (0.0, -0.13472037, 0.0, 0.9908837),
       scale: (2.6087, 2.6087, 2.6087),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Plants/SM_Env_Plants_01 (13)",
@@ -38767,7 +38759,7 @@
       position: (84.35, 3.162, -112.94),
       rotation: (0.0, -0.060345847, 0.0, 0.9981775),
       scale: (2.6087, 2.6087, 2.6087),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Plants/SM_Env_Plants_01 (14)",
@@ -38775,7 +38767,7 @@
       position: (23.45, 3.162, -101.53),
       rotation: (0.0, 0.66944665, 0.0, 0.7428602),
       scale: (2.6087, 2.6087, 2.6087),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Plants/SM_Env_Plants_01 (15)",
@@ -38783,7 +38775,7 @@
       position: (19.984, 3.3608, -98.523),
       rotation: (0.0, 0.9524077, 0.0, 0.3048272),
       scale: (1.7786, 1.7786, 1.7786),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Plants/SM_Env_Plants_01 (16)",
@@ -38791,7 +38783,7 @@
       position: (94.95, 3.162, -96.75),
       rotation: (0.0, -0.060345847, 0.0, 0.9981775),
       scale: (2.6087, 2.6087, 2.6087),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Plants/SM_Env_Plants_01 (17)",
@@ -38799,7 +38791,7 @@
       position: (77.858, 3.3111, -76.816),
       rotation: (0.0, 0.34545025, 0.0, 0.9384371),
       scale: (1.9861, 1.9861, 1.9861),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Plants/SM_Env_Plants_01 (18)",
@@ -38807,7 +38799,7 @@
       position: (29.93, 3.34, -78.76),
       rotation: (0.0, 0.33524808, 0.0, 0.9421299),
       scale: (2.3551, 2.3551, 2.3551),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Plants/SM_Env_Plants_01 (19)",
@@ -38815,7 +38807,7 @@
       position: (40.933, 3.47, -69.737),
       rotation: (0.0, 0.33524808, 0.0, 0.9421299),
       scale: (2.4456, 2.4456, 2.4456),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Plants/SM_Env_Plants_01 (2)",
@@ -38823,7 +38815,7 @@
       position: (44.699, 3.162, -118.853),
       rotation: (0.0, -0.525695, 0.0, 0.85067314),
       scale: (2.1706, 2.1706, 2.1706),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Plants/SM_Env_Plants_01 (3)",
@@ -38831,7 +38823,7 @@
       position: (49.57, 3.162, -119.25),
       rotation: (0.0, -0.060345847, 0.0, 0.9981775),
       scale: (2.6087, 2.6087, 2.6087),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Plants/SM_Env_Plants_01 (4)",
@@ -38839,7 +38831,7 @@
       position: (38.4, 3.162, -118.84),
       rotation: (0.0, 0.23800781, 0.0, 0.97126323),
       scale: (2.1706, 2.1706, 2.1706),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Plants/SM_Env_Plants_01 (5)",
@@ -38847,7 +38839,7 @@
       position: (37.94, 3.162, -122.34),
       rotation: (0.0, 0.66944665, 0.0, 0.7428602),
       scale: (2.6087, 2.6087, 2.6087),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Plants/SM_Env_Plants_01 (6)",
@@ -38855,7 +38847,7 @@
       position: (33.69, 3.2172, -123.06),
       rotation: (0.0, 0.908095, 0.0, 0.41876423),
       scale: (2.3781, 2.3781, 2.3781),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Plants/SM_Env_Plants_01 (7)",
@@ -38863,7 +38855,7 @@
       position: (27.16, 3.162, -118.62),
       rotation: (0.0, 0.66944665, 0.0, 0.7428602),
       scale: (2.6087, 2.6087, 2.6087),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Plants/SM_Env_Plants_01 (8)",
@@ -38871,7 +38863,7 @@
       position: (30.24, 3.162, -118.11),
       rotation: (0.0, 0.66944665, 0.0, 0.7428602),
       scale: (2.6087, 2.6087, 2.6087),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Plants/SM_Env_Plants_01 (9)",
@@ -38879,7 +38871,7 @@
       position: (28.17, 3.162, -116.74),
       rotation: (0.015187375, 0.8866893, 0.040328544, 0.46035317),
       scale: (1.7251, 1.7251, 1.7251),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pyramid_Model/Pyramid_Platform",
@@ -38887,7 +38879,7 @@
       position: (57.0131, 12.1809, -23.4169),
       rotation: (0.6903455, 0.15304594, -0.15304594, 0.6903455),
       scale: (1.0, 1.0, 8.0),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pyramid_Model/Pyramid_base_01",
@@ -38895,7 +38887,7 @@
       position: (30.0, 17.5, -40.0),
       rotation: (0.00000015695824, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pyramid_Model/Pyramid_base_02",
@@ -38903,7 +38895,7 @@
       position: (30.0, 17.5, -40.0),
       rotation: (0.00000015695824, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pyramid_Model/Pyramid_base_03",
@@ -38911,7 +38903,7 @@
       position: (30.0, 17.5, -40.0),
       rotation: (0.00000015695824, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pyramid_Model/Terrain_Layer__5_",
@@ -38919,7 +38911,7 @@
       position: (42.5, 7.0, 2.5),
       rotation: (-0.0000003678831, 0.70672196, -0.000000000000009554372, 0.7074914),
       scale: (0.01, 0.01, 0.01),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pyramid_Model/Terrain_Layer__6_",
@@ -38927,7 +38919,7 @@
       position: (82.5, 7.0, -7.5),
       rotation: (0.00010923941, -0.9999999, -0.000000000000007746824, -0.0005454203),
       scale: (0.01, 0.01, 0.01),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pyramid_Model/Terrain_Layer__7_",
@@ -38935,7 +38927,7 @@
       position: (72.5, 7.0, -47.5),
       rotation: (-0.000000057601163, -0.7071067, -0.000000057601152, 0.7071068),
       scale: (0.01, 0.01, 0.01),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Pyramid_Model/Terrain_Layer__9_",
@@ -38943,7 +38935,7 @@
       position: (32.5, 7.0, -37.5),
       rotation: (0.00000015695824, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Rocks/Big_Rock_BR_rework",
@@ -38951,7 +38943,7 @@
       position: (-42.96, 2.8, 9.15),
       rotation: (0.55127436, -0.442828, 0.442828, 0.55127436),
       scale: (1.9422, 0.9032, 1.2362),
-      material: Some(14),
+      material: Some(13),
     ),
     (
       path: "CityMap/Environment/Rocks/Rock_BR_01_rework (10)",
@@ -38959,7 +38951,7 @@
       position: (3.22, 3.26, -27.23),
       rotation: (0.39567912, 0.5860359, -0.5860354, 0.39567974),
       scale: (0.9431, 0.4388, 0.358),
-      material: Some(14),
+      material: Some(13),
     ),
     (
       path: "CityMap/Environment/Rocks/Rock_BR_01_rework (11)",
@@ -38967,7 +38959,7 @@
       position: (-31.697, 2.6489, -57.5489),
       rotation: (0.39637327, 0.5855663, -0.5855665, 0.3963739),
       scale: (0.7979, 0.516, 0.421),
-      material: Some(14),
+      material: Some(13),
     ),
     (
       path: "CityMap/Environment/Rocks/Rock_BR_01_rework (9)",
@@ -38975,7 +38967,7 @@
       position: (15.05, 3.26, -55.33),
       rotation: (0.6677456, 0.23262721, -0.23262711, 0.66774625),
       scale: (0.5401, 0.3493, 0.285),
-      material: Some(14),
+      material: Some(13),
     ),
     (
       path: "CityMap/Environment/Rocks/Rock_BR_02_rework (18)",
@@ -38983,7 +38975,7 @@
       position: (-14.77, 3.34, -36.26),
       rotation: (-0.1623409, -0.688219, 0.688219, -0.1623409),
       scale: (0.7473, 0.1885, 0.2106),
-      material: Some(14),
+      material: Some(13),
     ),
     (
       path: "CityMap/Environment/Rocks/Rock_BR_02_rework (19)",
@@ -38991,7 +38983,7 @@
       position: (3.75, 3.38, -87.17),
       rotation: (0.44752517, -0.547468, 0.547468, 0.44752517),
       scale: (0.7473, 0.1885, 0.2106),
-      material: Some(14),
+      material: Some(13),
     ),
     (
       path: "CityMap/Environment/Rocks/Rock_BR_02_rework (20)",
@@ -38999,7 +38991,7 @@
       position: (-9.47, 3.29, -72.54),
       rotation: (0.6583745, 0.2579594, -0.2579594, 0.6583745),
       scale: (1.3347, 0.3627, 0.3258),
-      material: Some(14),
+      material: Some(13),
     ),
     (
       path: "CityMap/Environment/Rocks/Rock_BR_02_rework (21)",
@@ -39007,7 +38999,7 @@
       position: (26.01, 3.43, 6.51),
       rotation: (0.6668083, -0.23530126, 0.23530126, 0.6668083),
       scale: (0.9454, 0.2172, 0.2308),
-      material: Some(14),
+      material: Some(13),
     ),
     (
       path: "CityMap/Environment/Rocks/Rock_BR_02_rework (22)",
@@ -39015,7 +39007,7 @@
       position: (-2.09, 3.34, -11.11),
       rotation: (0.2911791, -0.64437157, 0.64437157, 0.2911791),
       scale: (1.4089, 0.3944, 0.2983),
-      material: Some(14),
+      material: Some(13),
     ),
     (
       path: "CityMap/Environment/Rocks/Rock_BR_02_rework (23)",
@@ -39023,7 +39015,7 @@
       position: (-3.77, 3.34, -41.62),
       rotation: (-0.70707476, -0.006734653, 0.006734653, -0.70707476),
       scale: (1.0379, 0.3047, 0.2428),
-      material: Some(14),
+      material: Some(13),
     ),
     (
       path: "CityMap/Environment/Rocks/Rock_BR_02_rework (24)",
@@ -39031,7 +39023,7 @@
       position: (-27.12, 3.34, -39.13),
       rotation: (-0.04116449, -0.7059076, 0.7059076, -0.04116449),
       scale: (0.9916, 0.351, 0.2795),
-      material: Some(14),
+      material: Some(13),
     ),
     (
       path: "CityMap/Environment/Rocks/Rock_BR_02_rework (25)",
@@ -39039,7 +39031,7 @@
       position: (-18.21, 3.34, -47.68),
       rotation: (0.13835774, -0.69343865, 0.69343865, 0.13835774),
       scale: (0.7473, 0.2497, 0.1905),
-      material: Some(14),
+      material: Some(13),
     ),
     (
       path: "CityMap/Environment/Rocks/Rock_BR_02_rework (26)",
@@ -39047,7 +39039,7 @@
       position: (3.67, 3.34, 17.63),
       rotation: (-0.66801625, -0.23184979, 0.23184979, -0.66801625),
       scale: (1.0379, 0.3047, 0.2428),
-      material: Some(14),
+      material: Some(13),
     ),
     (
       path: "CityMap/Environment/SM_Env_Fountain_01 1",
@@ -39055,7 +39047,7 @@
       position: (133.31, 3.87, -15.04),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (1.5, 1.5, 1.5),
-      material: Some(15),
+      material: Some(14),
     ),
     (
       path: "CityMap/Environment/SM_Env_Fountain_01 1/SM_Env_Fountain_Statue_01",
@@ -39063,7 +39055,7 @@
       position: (133.31, 3.87, -15.04),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (1.5, 1.5, 1.5),
-      material: Some(15),
+      material: Some(14),
     ),
     (
       path: "CityMap/Environment/SM_Env_Fountain_01 1/SM_Env_Fountain_Statue_01/SM_Env_Fountain_Statue_Water_01",
@@ -39071,7 +39063,7 @@
       position: (133.31, 3.87, -15.04),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (1.5, 1.5, 1.5),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "CityMap/Environment/SM_Env_Fountain_01 1/SM_Env_Fountain_Water_01",
@@ -39079,7 +39071,7 @@
       position: (133.31, 3.87, -15.04),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (1.5, 1.5, 1.5),
-      material: Some(15),
+      material: Some(14),
     ),
     (
       path: "CityMap/Environment/Terrain/Island_Terrain",
@@ -39087,7 +39079,7 @@
       position: (106.1, 3.5, -31.1),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/PalmTree_Curved",
@@ -39095,7 +39087,7 @@
       position: (93.97, 3.3, -19.47),
       rotation: (-0.00000007364655, -0.42736644, 0.000000034813414, 0.9040785),
       scale: (1.0, 1.0, 1.0),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/PalmTree_Curved (1)",
@@ -39103,7 +39095,7 @@
       position: (93.43, 3.3, 10.11),
       rotation: (-0.00000007364655, -0.42736644, 0.000000034813414, 0.9040785),
       scale: (1.0, 1.0, 1.0),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (1)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39111,7 +39103,7 @@
       position: (136.5, 3.5085, -56.15),
       rotation: (0.0, 0.99919057, 0.0, -0.040227704),
       scale: (0.9196, 0.9196, 0.9196),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (10)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39119,7 +39111,7 @@
       position: (47.96, 3.43, 26.7),
       rotation: (0.0, -0.6044808, 0.0, 0.7966197),
       scale: (1.0514, 1.0514, 1.0514),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (11)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39127,7 +39119,7 @@
       position: (40.818, 3.4, 21.472),
       rotation: (0.0, -0.99986815, 0.0, -0.01624079),
       scale: (0.9027, 0.9027, 0.9027),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (12)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39135,7 +39127,7 @@
       position: (-19.74, 3.47, -48.98),
       rotation: (0.0, 0.49123058, 0.0, 0.87102956),
       scale: (1.1059, 1.1059, 1.1059),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (13)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39143,7 +39135,7 @@
       position: (-30.77, 3.47, -41.35),
       rotation: (0.0, 0.99771667, 0.0, -0.06753972),
       scale: (1.1059, 1.1059, 1.1059),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (14)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39151,7 +39143,7 @@
       position: (-7.12, 3.42, -57.94),
       rotation: (0.0, 0.93154246, 0.0, 0.36363268),
       scale: (1.3275, 1.3275, 1.3275),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (15)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39159,7 +39151,7 @@
       position: (9.45, 3.42, 22.72),
       rotation: (0.0, -0.9970201, 0.0, 0.07714226),
       scale: (0.8216, 0.8216, 0.8216),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (16)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39167,7 +39159,7 @@
       position: (-5.81, 3.47, -87.26),
       rotation: (0.0, -0.4235571, 0.0, 0.9058694),
       scale: (0.9292, 0.9292, 0.9292),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (17)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39175,7 +39167,7 @@
       position: (2.46, 3.49, -69.35),
       rotation: (0.0, -0.8851017, 0.0, 0.46539775),
       scale: (0.8717, 0.8717, 0.8717),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (18)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39183,7 +39175,7 @@
       position: (-11.91, 3.43, -77.11),
       rotation: (0.0, -0.8851017, 0.0, 0.46539775),
       scale: (1.0798, 1.0798, 1.0798),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (19)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39191,7 +39183,7 @@
       position: (-20.28, 3.42, -35.48),
       rotation: (0.0, 0.8383514, 0.0, 0.54513025),
       scale: (0.93, 0.93, 0.93),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (2)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39199,7 +39191,7 @@
       position: (132.64, 3.53, -58.44),
       rotation: (0.0, 0.22296865, 0.0, 0.9748256),
       scale: (1.196, 1.196, 1.196),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (20)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39207,7 +39199,7 @@
       position: (147.56, 3.47, -53.38),
       rotation: (0.0, 0.96078235, 0.0, 0.2773036),
       scale: (0.7544, 0.7544, 0.7544),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (21)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39215,7 +39207,7 @@
       position: (115.54, 3.44, -56.14),
       rotation: (0.0, 0.048183538, 0.0, 0.9988385),
       scale: (1.0586, 1.0586, 1.0586),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (22)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39223,7 +39215,7 @@
       position: (-7.77, 3.4685, 9.92),
       rotation: (0.0, -0.35812426, 0.0, 0.933674),
       scale: (0.7859, 0.7859, 0.7859),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (23)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39231,7 +39223,7 @@
       position: (17.63, 3.41, -41.05),
       rotation: (0.0, -0.9605778, 0.0, -0.27801135),
       scale: (1.0191, 1.0191, 1.0191),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (24)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39239,7 +39231,7 @@
       position: (-5.87, 3.47, 2.93),
       rotation: (0.0, -0.87335193, 0.0, 0.48708978),
       scale: (0.7164, 0.7164, 0.7164),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (25)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39247,7 +39239,7 @@
       position: (-36.26, 3.42, -5.93),
       rotation: (0.0, 0.8383514, 0.0, 0.54513025),
       scale: (0.93, 0.93, 0.93),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (26)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39255,7 +39247,7 @@
       position: (11.2, 3.4685, -6.7),
       rotation: (0.0, -0.35812426, 0.0, 0.933674),
       scale: (0.7948, 0.7948, 0.7948),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (27)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39263,7 +39255,7 @@
       position: (32.74, 3.47, -120.16),
       rotation: (0.0, -0.8851017, 0.0, 0.46539775),
       scale: (1.0798, 1.0798, 1.0798),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (28)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39271,7 +39263,7 @@
       position: (68.6958, 3.4296, -117.07),
       rotation: (0.0, -0.19123624, 0.0, 0.981544),
       scale: (1.1275, 1.1275, 1.1275),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (29)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39279,7 +39271,7 @@
       position: (59.3727, 3.53, -119.6271),
       rotation: (0.0, -0.8849381, 0.0, 0.4657087),
       scale: (0.8883, 0.8883, 0.8883),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (3)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39287,7 +39279,7 @@
       position: (156.6, 3.5085, 7.9),
       rotation: (0.0, 0.8586889, 0.0, 0.5124972),
       scale: (1.0088, 1.0088, 1.0088),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (30)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39295,7 +39287,7 @@
       position: (46.88, 3.53, -120.01),
       rotation: (0.0, -0.8849381, 0.0, 0.4657087),
       scale: (0.8883, 0.8883, 0.8883),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (31)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39303,7 +39295,7 @@
       position: (81.66, 3.53, -113.7),
       rotation: (0.0, -0.8849381, 0.0, 0.4657087),
       scale: (0.8883, 0.8883, 0.8883),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (32)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39311,7 +39303,7 @@
       position: (-37.36, 3.47, -60.18),
       rotation: (0.0, 0.894488, 0.0, 0.44709206),
       scale: (0.9292, 0.9292, 0.9292),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (4)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39319,7 +39311,7 @@
       position: (21.95, 3.4685, -54.87),
       rotation: (0.0, -0.35812426, 0.0, 0.933674),
       scale: (1.0088, 1.0088, 1.0088),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (5)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39327,7 +39319,7 @@
       position: (1.7, 3.48, -38.46),
       rotation: (0.0, 0.894488, 0.0, 0.44709206),
       scale: (1.2495, 1.2495, 1.2495),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (6)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39335,7 +39327,7 @@
       position: (9.4, 3.43, -59.6),
       rotation: (0.0, 0.894488, 0.0, 0.44709206),
       scale: (0.9292, 0.9292, 0.9292),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (7)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39343,7 +39335,7 @@
       position: (-10.7, 3.4685, -34.5),
       rotation: (0.0, -0.35812426, 0.0, 0.933674),
       scale: (1.0088, 1.0088, 1.0088),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02 (8)/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39351,7 +39343,7 @@
       position: (17.52, 3.1902, 14.27),
       rotation: (0.0, 0.2707746, 0.0, 0.9626428),
       scale: (1.098, 1.098, 1.098),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_02/SM_Env_PalmTree_02/SM_Env_PalmTree_02",
@@ -39359,7 +39351,7 @@
       position: (104.5, 3.5085, -25.46),
       rotation: (0.0, 0.34808466, 0.0, 0.93746316),
       scale: (1.0088, 1.0088, 1.0088),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Trees/SM_Env_PalmTree_03/SM_Env_PalmTree_03/SM_Env_PalmTree_03",
@@ -39367,7 +39359,7 @@
       position: (97.31, 3.53, 4.69),
       rotation: (0.0, -0.7473364, 0.0, 0.6644459),
       scale: (1.5629, 1.5629, 1.5629),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "CityMap/Environment/Western_UFO_Water",
@@ -39375,7 +39367,7 @@
       position: (104.5, 2.5, -110.4),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (16.4791, 101.0045, 10.519),
-      material: Some(16),
+      material: Some(15),
     ),
     (
       path: "SM_Env_Stone_Throne_01",
@@ -39383,7 +39375,7 @@
       position: (57.5, 7.1, -110.0),
       rotation: (0.0, 1.0, 0.0, 0.0000029504295),
       scale: (2.5, 2.5, 2.5),
-      material: Some(4),
+      material: Some(3),
     ),
     (
       path: "SM_Prop_Skeleton_Knight_Throne_01",
@@ -39391,799 +39383,7 @@
       position: (57.47, 7.101, -110.001),
       rotation: (0.0, 1.0, 0.0, 0.0000029504295),
       scale: (2.5, 2.5, 2.5),
-      material: Some(4),
-    ),
-    (
-      path: "SoccerBall",
-      mesh: "SM_Prop_Sport_Soccer_Ball_01",
-      position: (4.86, 3.87, 3.74),
-      rotation: (0.0, 0.0, 0.0, 1.0),
-      scale: (1.5, 1.5, 1.5),
-      material: Some(2),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (1)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (52.5429, 17.9652, -17.4934),
-      rotation: (-0.65328056, 0.2706005, -0.2706005, -0.65328056),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (10)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (134.965, 7.4652, -44.9743),
-      rotation: (0.0000067000005, 0.7071068, -0.7071068, 0.0000067000005),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (11)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (57.465, 3.9652, 0.0257),
-      rotation: (0.000001, 0.7071068, -0.7071068, 0.000001),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (12)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (115.0257, 3.9652, -29.965),
-      rotation: (0.5, -0.5, 0.5, 0.5),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (13)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (150.035, 7.4652, -20.0257),
-      rotation: (-0.7071068, 0.000008700001, -0.000008700001, -0.7071068),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (14)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (115.0257, 10.9652, -14.965),
-      rotation: (0.5000008, -0.49999928, 0.49999928, 0.5000008),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (15)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (120.035, 3.9652, -10.0257),
-      rotation: (0.7071068, 0.000000015000001, -0.000000015000001, 0.7071068),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (16)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (149.9743, 7.4652, 9.965),
-      rotation: (0.5000007, 0.4999993, -0.4999993, 0.5000007),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (17)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (115.0257, 7.4652, 10.035),
-      rotation: (0.5, -0.5, 0.5, 0.5),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (19)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (133.0193, 3.9652, -56.6566),
-      rotation: (0.3145757, -0.6332789, 0.6332789, 0.3145757),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (2)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (62.5066, 17.9652, -17.5429),
-      rotation: (0.65328133, 0.27059856, -0.27059856, 0.65328133),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (20)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (142.4476, 3.0652, 43.4961),
-      rotation: (-0.65328056, -0.2706005, 0.2706005, -0.65328056),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (21)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (125.0257, 7.4652, 0.035),
-      rotation: (0.5, -0.5, 0.5, 0.5),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (22)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (-24.9743, 3.9652, -43.565),
-      rotation: (-0.49999854, 0.5000015, -0.5000015, -0.49999854),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (23)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (-34.8557, 3.9652, -3.145),
-      rotation: (0.5, 0.5, -0.5, 0.5),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (24)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (8.2343, 3.9652, 17.845),
-      rotation: (0.5, 0.5, -0.5, 0.5),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (25)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (0.3343, 3.9652, -87.975),
-      rotation: (0.5, 0.5, -0.5, 0.5),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (26)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (43.575, 3.9682, -93.9543),
-      rotation: (0.00000104, 0.7071068, -0.7071068, 0.00000104),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (27)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (57.465, 7.5692, -107.4743),
-      rotation: (0.000001, 0.7071068, -0.7071068, 0.000001),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (28)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (-4.0943, 3.9652, 5.965),
-      rotation: (-0.49992156, 0.5000785, -0.5000785, -0.49992156),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (29)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (-8.565, 3.9652, -38.4557),
-      rotation: (-0.7071068, 0.0000031000002, -0.0000031000002, -0.7071068),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (3)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (69.965, 3.9652, -119.9743),
-      rotation: (0.000001, 0.7071068, -0.7071068, 0.000001),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (30)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (120.0257, 3.9652, -24.965),
-      rotation: (0.5, -0.5, 0.5, 0.5),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (31)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (125.035, 3.9652, 14.9743),
-      rotation: (0.7071068, -0.00000102, 0.00000102, 0.7071068),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (32)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (149.9743, 3.9652, 14.965),
-      rotation: (0.5000007, 0.4999993, -0.4999993, 0.5000007),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (33)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (52.465, 3.9652, -107.4743),
-      rotation: (0.000001, 0.7071068, -0.7071068, 0.000001),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (34)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (62.465, 3.9652, -107.4743),
-      rotation: (0.000001, 0.7071068, -0.7071068, 0.000001),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (35)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (71.3764, 3.0652, 47.3416),
-      rotation: (-0.6209055, -0.3383437, 0.3383437, -0.6209055),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (4)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (115.0257, 7.4652, -39.965),
-      rotation: (-0.4999946, 0.5000054, -0.5000054, -0.4999946),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (5)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (62.4571, 17.9652, -27.5066),
-      rotation: (0.27059853, 0.65328133, -0.65328133, 0.27059853),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (6)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (57.535, 3.9652, -40.0257),
-      rotation: (0.7071069, 0.00000107, -0.00000107, 0.7071069),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (7)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (25.0257, 3.9652, -89.965),
-      rotation: (-0.49999857, 0.5000015, -0.5000015, -0.49999857),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (8)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (70.365, 4.1252, -85.2743),
-      rotation: (0.00000104, 0.7071068, -0.7071068, 0.00000104),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate (9)/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (52.4934, 17.9652, -27.4571),
-      rotation: (-0.27059662, 0.6532821, -0.6532821, -0.27059662),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "SupplyCrates/SupplyCrate/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (22.3743, 3.9652, -11.235),
-      rotation: (0.5, 0.5, -0.5, 0.5),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(17),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (1)/Renders/SM_Wep_Large_LOD_01",
-      mesh: "SM_Wep_Large_Lite_01",
-      position: (137.5, 4.0, -19.9),
-      rotation: (-0.000000027003644, -0.70710677, -0.000000027003642, 0.7071068),
-      scale: (1.0, 1.0, 0.5723),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (1)/Renders/SM_Wep_Medium_LOD_01",
-      mesh: "SM_Wep_Medium_Lite_01",
-      position: (137.5, 4.0, -19.9),
-      rotation: (0.7071068, 0.0, 0.0, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (1)/Renders/SM_Wep_Small_LOD_01",
-      mesh: "SM_Wep_Small_Lite_01",
-      position: (137.5, 4.0, -19.9),
-      rotation: (0.70710677, -0.00000006181724, -0.0000000000000027021173, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (10)/Renders/SM_Wep_Large_LOD_01",
-      mesh: "SM_Wep_Large_Lite_01",
-      position: (162.5, 4.0, 10.1),
-      rotation: (-0.000000027003644, -0.70710677, -0.000000027003642, 0.7071068),
-      scale: (1.0, 1.0, 0.5723),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (10)/Renders/SM_Wep_Medium_LOD_01",
-      mesh: "SM_Wep_Medium_Lite_01",
-      position: (162.5, 4.0, 10.1),
-      rotation: (0.7071068, 0.0, 0.0, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (10)/Renders/SM_Wep_Small_LOD_01",
-      mesh: "SM_Wep_Small_Lite_01",
-      position: (162.5, 4.0, 10.1),
-      rotation: (0.70710677, -0.00000006181724, -0.0000000000000027021173, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (11)/Renders/SM_Wep_Large_LOD_01",
-      mesh: "SM_Wep_Large_Lite_01",
-      position: (56.4, 4.0, 44.9),
-      rotation: (-0.000000027003644, -0.70710677, -0.000000027003642, 0.7071068),
-      scale: (1.0, 1.0, 0.5723),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (11)/Renders/SM_Wep_Medium_LOD_01",
-      mesh: "SM_Wep_Medium_Lite_01",
-      position: (56.4, 4.0, 44.9),
-      rotation: (0.7071068, 0.0, 0.0, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (11)/Renders/SM_Wep_Small_LOD_01",
-      mesh: "SM_Wep_Small_Lite_01",
-      position: (56.4, 4.0, 44.9),
-      rotation: (0.70710677, -0.00000006181724, -0.0000000000000027021173, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (12)/Renders/SM_Wep_Large_LOD_01",
-      mesh: "SM_Wep_Large_Lite_01",
-      position: (57.5, 4.0, -79.9),
-      rotation: (-0.000000027003644, -0.70710677, -0.000000027003642, 0.7071068),
-      scale: (1.0, 1.0, 0.5723),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (12)/Renders/SM_Wep_Medium_LOD_01",
-      mesh: "SM_Wep_Medium_Lite_01",
-      position: (57.5, 4.0, -79.9),
-      rotation: (0.7071068, 0.0, 0.0, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (12)/Renders/SM_Wep_Small_LOD_01",
-      mesh: "SM_Wep_Small_Lite_01",
-      position: (57.5, 4.0, -79.9),
-      rotation: (0.70710677, -0.00000006181724, -0.0000000000000027021173, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (13)/Renders/SM_Wep_Large_LOD_01",
-      mesh: "SM_Wep_Large_Lite_01",
-      position: (91.7724, 4.0, -67.3294),
-      rotation: (-0.00000003103104, -0.5828685, -0.000000022259117, 0.8125665),
-      scale: (1.0, 1.0, 0.5723),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (13)/Renders/SM_Wep_Medium_LOD_01",
-      mesh: "SM_Wep_Medium_Lite_01",
-      position: (91.7724, 4.0, -67.3294),
-      rotation: (0.69771755, 0.11484899, -0.11484899, 0.69771755),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (13)/Renders/SM_Wep_Small_LOD_01",
-      mesh: "SM_Wep_Small_Lite_01",
-      position: (91.7724, 4.0, -67.3294),
-      rotation: (0.69771755, 0.114848934, -0.114848986, 0.69771755),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (14)/Renders/SM_Wep_Large_LOD_01",
-      mesh: "SM_Wep_Large_Lite_01",
-      position: (47.69, 4.0, -123.02),
-      rotation: (-0.000000027003644, -0.70710677, -0.000000027003642, 0.7071068),
-      scale: (1.0, 1.0, 0.5723),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (14)/Renders/SM_Wep_Medium_LOD_01",
-      mesh: "SM_Wep_Medium_Lite_01",
-      position: (47.69, 4.0, -123.02),
-      rotation: (0.7071068, 0.0, 0.0, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (14)/Renders/SM_Wep_Small_LOD_01",
-      mesh: "SM_Wep_Small_Lite_01",
-      position: (47.69, 4.0, -123.02),
-      rotation: (0.70710677, -0.00000006181724, -0.0000000000000027021173, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (15)/Renders/SM_Wep_Large_LOD_01",
-      mesh: "SM_Wep_Large_Lite_01",
-      position: (5.0, 4.0, -36.0),
-      rotation: (-0.000000027003644, -0.70710677, -0.000000027003642, 0.7071068),
-      scale: (1.0, 1.0, 0.5723),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (15)/Renders/SM_Wep_Medium_LOD_01",
-      mesh: "SM_Wep_Medium_Lite_01",
-      position: (5.0, 4.0, -36.0),
-      rotation: (0.7071068, 0.0, 0.0, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (15)/Renders/SM_Wep_Small_LOD_01",
-      mesh: "SM_Wep_Small_Lite_01",
-      position: (5.0, 4.0, -36.0),
-      rotation: (0.70710677, -0.00000006181724, -0.0000000000000027021173, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (16)/Renders/SM_Wep_Large_LOD_01",
-      mesh: "SM_Wep_Large_Lite_01",
-      position: (-2.5, 4.0, -57.4),
-      rotation: (-0.000000027003644, -0.70710677, -0.000000027003642, 0.7071068),
-      scale: (1.0, 1.0, 0.5723),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (16)/Renders/SM_Wep_Medium_LOD_01",
-      mesh: "SM_Wep_Medium_Lite_01",
-      position: (-2.5, 4.0, -57.4),
-      rotation: (0.7071068, 0.0, 0.0, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (16)/Renders/SM_Wep_Small_LOD_01",
-      mesh: "SM_Wep_Small_Lite_01",
-      position: (-2.5, 4.0, -57.4),
-      rotation: (0.70710677, -0.00000006181724, -0.0000000000000027021173, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (17)/Renders/SM_Wep_Large_LOD_01",
-      mesh: "SM_Wep_Large_Lite_01",
-      position: (20.0, 4.0, -42.4),
-      rotation: (-0.000000027003644, -0.70710677, -0.000000027003642, 0.7071068),
-      scale: (1.0, 1.0, 0.5723),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (17)/Renders/SM_Wep_Medium_LOD_01",
-      mesh: "SM_Wep_Medium_Lite_01",
-      position: (20.0, 4.0, -42.4),
-      rotation: (0.7071068, 0.0, 0.0, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (17)/Renders/SM_Wep_Small_LOD_01",
-      mesh: "SM_Wep_Small_Lite_01",
-      position: (20.0, 4.0, -42.4),
-      rotation: (0.70710677, -0.00000006181724, -0.0000000000000027021173, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (18)/Renders/SM_Wep_Large_LOD_01",
-      mesh: "SM_Wep_Large_Lite_01",
-      position: (37.99, 7.5, -40.79),
-      rotation: (-0.000000027003644, -0.70710677, -0.000000027003642, 0.7071068),
-      scale: (1.0, 1.0, 0.5723),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (18)/Renders/SM_Wep_Medium_LOD_01",
-      mesh: "SM_Wep_Medium_Lite_01",
-      position: (37.99, 7.5, -40.79),
-      rotation: (0.7071068, 0.0, 0.0, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (18)/Renders/SM_Wep_Small_LOD_01",
-      mesh: "SM_Wep_Small_Lite_01",
-      position: (37.99, 7.5, -40.79),
-      rotation: (0.70710677, -0.00000006181724, -0.0000000000000027021173, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (19)/Renders/SM_Wep_Large_LOD_01",
-      mesh: "SM_Wep_Large_Lite_01",
-      position: (69.75, 11.0, -10.59),
-      rotation: (-0.000000027003644, -0.70710677, -0.000000027003642, 0.7071068),
-      scale: (1.0, 1.0, 0.5723),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (19)/Renders/SM_Wep_Medium_LOD_01",
-      mesh: "SM_Wep_Medium_Lite_01",
-      position: (69.75, 11.0, -10.59),
-      rotation: (0.7071068, 0.0, 0.0, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (19)/Renders/SM_Wep_Small_LOD_01",
-      mesh: "SM_Wep_Small_Lite_01",
-      position: (69.75, 11.0, -10.59),
-      rotation: (0.70710677, -0.00000006181724, -0.0000000000000027021173, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (2)/Renders/SM_Wep_Large_LOD_01",
-      mesh: "SM_Wep_Large_Lite_01",
-      position: (150.0, 4.0, -34.9),
-      rotation: (-0.000000027003644, -0.70710677, -0.000000027003642, 0.7071068),
-      scale: (1.0, 1.0, 0.5723),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (2)/Renders/SM_Wep_Medium_LOD_01",
-      mesh: "SM_Wep_Medium_Lite_01",
-      position: (150.0, 4.0, -34.9),
-      rotation: (0.7071068, 0.0, 0.0, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (2)/Renders/SM_Wep_Small_LOD_01",
-      mesh: "SM_Wep_Small_Lite_01",
-      position: (150.0, 4.0, -34.9),
-      rotation: (0.70710677, -0.00000006181724, -0.0000000000000027021173, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (20)/Renders/SM_Wep_Large_LOD_01",
-      mesh: "SM_Wep_Large_Lite_01",
-      position: (85.0, 4.0, -117.4),
-      rotation: (-0.000000027003644, -0.70710677, -0.000000027003642, 0.7071068),
-      scale: (1.0, 1.0, 0.5723),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (20)/Renders/SM_Wep_Medium_LOD_01",
-      mesh: "SM_Wep_Medium_Lite_01",
-      position: (85.0, 4.0, -117.4),
-      rotation: (0.7071068, 0.0, 0.0, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (20)/Renders/SM_Wep_Small_LOD_01",
-      mesh: "SM_Wep_Small_Lite_01",
-      position: (85.0, 4.0, -117.4),
-      rotation: (0.70710677, -0.00000006181724, -0.0000000000000027021173, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (3)/Renders/SM_Wep_Large_LOD_01",
-      mesh: "SM_Wep_Large_Lite_01",
-      position: (144.5497, 4.0, -51.0996),
-      rotation: (-0.000000036197527, -0.31870458, -0.0000000121709824, 0.94785416),
-      scale: (1.0, 1.0, 0.5723),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (3)/Renders/SM_Wep_Medium_LOD_01",
-      mesh: "SM_Wep_Medium_Lite_01",
-      position: (144.5497, 4.0, -51.0996),
-      rotation: (0.6332794, 0.3145748, -0.3145748, 0.6332794),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (3)/Renders/SM_Wep_Small_LOD_01",
-      mesh: "SM_Wep_Small_Lite_01",
-      position: (144.5497, 4.0, -51.0996),
-      rotation: (0.6332794, 0.31457475, -0.31457478, 0.63327944),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (4)/Renders/SM_Wep_Large_LOD_01",
-      mesh: "SM_Wep_Large_Lite_01",
-      position: (95.0, 4.0, -27.4),
-      rotation: (-0.000000027003644, -0.70710677, -0.000000027003642, 0.7071068),
-      scale: (1.0, 1.0, 0.5723),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (4)/Renders/SM_Wep_Medium_LOD_01",
-      mesh: "SM_Wep_Medium_Lite_01",
-      position: (95.0, 4.0, -27.4),
-      rotation: (0.7071068, 0.0, 0.0, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (4)/Renders/SM_Wep_Small_LOD_01",
-      mesh: "SM_Wep_Small_Lite_01",
-      position: (95.0, 4.0, -27.4),
-      rotation: (0.70710677, -0.00000006181724, -0.0000000000000027021173, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (5)/Renders/SM_Wep_Large_LOD_01",
-      mesh: "SM_Wep_Large_Lite_01",
-      position: (110.0, 4.0, -54.9),
-      rotation: (-0.000000027003644, -0.70710677, -0.000000027003642, 0.7071068),
-      scale: (1.0, 1.0, 0.5723),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (5)/Renders/SM_Wep_Medium_LOD_01",
-      mesh: "SM_Wep_Medium_Lite_01",
-      position: (110.0, 4.0, -54.9),
-      rotation: (0.7071068, 0.0, 0.0, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (5)/Renders/SM_Wep_Small_LOD_01",
-      mesh: "SM_Wep_Small_Lite_01",
-      position: (110.0, 4.0, -54.9),
-      rotation: (0.70710677, -0.00000006181724, -0.0000000000000027021173, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (6)/Renders/SM_Wep_Large_LOD_01",
-      mesh: "SM_Wep_Large_Lite_01",
-      position: (130.0, 4.0, -9.9),
-      rotation: (-0.000000027003644, -0.70710677, -0.000000027003642, 0.7071068),
-      scale: (1.0, 1.0, 0.5723),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (6)/Renders/SM_Wep_Medium_LOD_01",
-      mesh: "SM_Wep_Medium_Lite_01",
-      position: (130.0, 4.0, -9.9),
-      rotation: (0.7071068, 0.0, 0.0, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (6)/Renders/SM_Wep_Small_LOD_01",
-      mesh: "SM_Wep_Small_Lite_01",
-      position: (130.0, 4.0, -9.9),
-      rotation: (0.70710677, -0.00000006181724, -0.0000000000000027021173, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (7)/Renders/SM_Wep_Large_LOD_01",
-      mesh: "SM_Wep_Large_Lite_01",
-      position: (134.06, 4.0, 11.01),
-      rotation: (-0.000000027003644, -0.70710677, -0.000000027003642, 0.7071068),
-      scale: (1.0, 1.0, 0.5723),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (7)/Renders/SM_Wep_Medium_LOD_01",
-      mesh: "SM_Wep_Medium_Lite_01",
-      position: (134.06, 4.0, 11.01),
-      rotation: (0.7071068, 0.0, 0.0, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (7)/Renders/SM_Wep_Small_LOD_01",
-      mesh: "SM_Wep_Small_Lite_01",
-      position: (134.06, 4.0, 11.01),
-      rotation: (0.70710677, -0.00000006181724, -0.0000000000000027021173, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (8)/Renders/SM_Wep_Large_LOD_01",
-      mesh: "SM_Wep_Large_Lite_01",
-      position: (110.0, 4.0, 15.1),
-      rotation: (-0.000000027003644, -0.70710677, -0.000000027003642, 0.7071068),
-      scale: (1.0, 1.0, 0.5723),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (8)/Renders/SM_Wep_Medium_LOD_01",
-      mesh: "SM_Wep_Medium_Lite_01",
-      position: (110.0, 4.0, 15.1),
-      rotation: (0.7071068, 0.0, 0.0, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (8)/Renders/SM_Wep_Small_LOD_01",
-      mesh: "SM_Wep_Small_Lite_01",
-      position: (110.0, 4.0, 15.1),
-      rotation: (0.70710677, -0.00000006181724, -0.0000000000000027021173, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (9)/Renders/SM_Wep_Large_LOD_01",
-      mesh: "SM_Wep_Large_Lite_01",
-      position: (143.23, 4.0, 32.79),
-      rotation: (-0.000000027003644, -0.70710677, -0.000000027003642, 0.7071068),
-      scale: (1.0, 1.0, 0.5723),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (9)/Renders/SM_Wep_Medium_LOD_01",
-      mesh: "SM_Wep_Medium_Lite_01",
-      position: (143.23, 4.0, 32.79),
-      rotation: (0.7071068, 0.0, 0.0, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable (9)/Renders/SM_Wep_Small_LOD_01",
-      mesh: "SM_Wep_Small_Lite_01",
-      position: (143.23, 4.0, 32.79),
-      rotation: (0.70710677, -0.00000006181724, -0.0000000000000027021173, 0.7071068),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable/Renders/SM_Wep_Large_LOD_01",
-      mesh: "SM_Wep_Large_Lite_01",
-      position: (119.9, 7.5, -15.0),
-      rotation: (-0.000000000000057581794, -1.0, -0.00000003818892, 0.0000014919954),
-      scale: (1.0, 1.0, 0.5723),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable/Renders/SM_Wep_Medium_LOD_01",
-      mesh: "SM_Wep_Medium_Lite_01",
-      position: (119.9, 7.5, -15.0),
-      rotation: (0.5000008, -0.49999928, 0.49999928, 0.5000008),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
-    ),
-    (
-      path: "WeaponPickups/WeaponPickupable/Renders/SM_Wep_Small_LOD_01",
-      mesh: "SM_Wep_Small_Lite_01",
-      position: (119.9, 7.5, -15.0),
-      rotation: (0.5000007, -0.49999934, 0.49999928, 0.5000007),
-      scale: (1.0, 1.0, 1.0),
-      material: Some(18),
+      material: Some(3),
     ),
   ],
   materials: [
@@ -40233,28 +39433,6 @@
         "_HColor": (0.7058824, 0.7058824, 0.7058824, 1.0),
         "_SColor": (0.13725491, 0.13725491, 0.13725491, 1.0),
         "_SpecularColor": (1.0, 1.0, 1.0, 1.0),
-      },
-    ),
-    (
-      name: "PolygonShops_Mat_01_A_0",
-      shader: "BasicToonShader",
-      color: (1.0, 1.0, 1.0, 1.0),
-      texture: Some("PolygonShops_Texture_01_A"),
-      texture_st: (1.0, 1.0, 0.0, 0.0),
-      floats: {
-        "_LightWrapFactor": 1.0,
-        "_Metallic": 0.0,
-        "_RampSmoothing": 1.0,
-        "_RampThreshold": 0.4,
-        "_SpecularRoughnessPBR": 0.9,
-        "_SpecularShadowAttenuation": 0.25,
-      },
-      colors: {
-        "_Emission1": (0.0, 0.0, 0.0, 1.0),
-        "_EmissionColor": (1.0, 1.0, 1.0, 1.0),
-        "_HColor": (0.7058824, 0.7058824, 0.7058824, 1.0),
-        "_SColor": (0.13725491, 0.13725491, 0.13725491, 1.0),
-        "_SpecularColor": (0.5, 0.5, 0.5, 1.0),
       },
     ),
     (
@@ -40589,44 +39767,6 @@
         "_RimColor": (0.8, 0.8, 0.8, 0.5),
         "_SColor": (0.16037738, 0.09910112, 0.09910112, 1.0),
         "_SpecularColor": (0.5, 0.5, 0.5, 1.0),
-      },
-    ),
-    (
-      name: "LootboxesLite",
-      shader: "BasicToonShader",
-      color: (1.0, 1.0, 1.0, 1.0),
-      texture: Some("golden_lootboxes_lite_color_map"),
-      texture_st: (1.0, 1.0, 0.0, 0.0),
-      floats: {
-        "_LightWrapFactor": 1.33,
-        "_Metallic": 0.0,
-        "_RampSmoothing": 0.566,
-        "_RampThreshold": 0.456,
-        "_Smoothness": 0.5,
-        "_SpecularRoughnessPBR": 0.605,
-        "_SpecularShadowAttenuation": 0.25,
-        "_Surface": 0.0,
-      },
-      colors: {
-        "_Emission1": (0.0, 0.0, 0.0, 1.0),
-        "_EmissionColor": (0.0, 0.0, 0.0, 1.0),
-        "_HColor": (0.75, 0.75, 0.75, 1.0),
-        "_SColor": (0.5986354, 0.5694642, 0.6320754, 1.0),
-        "_SpecularColor": (0.5, 0.5, 0.5, 1.0),
-      },
-    ),
-    (
-      name: "01 - Default",
-      shader: "Shader Graphs_PhysicalMaterial3DsMax",
-      color: (1.0, 1.0, 1.0, 1.0),
-      texture_st: (1.0, 1.0, 0.0, 0.0),
-      floats: {
-        "_Metallic": 0.0,
-        "_Smoothness": 0.0,
-        "_Surface": 0.0,
-      },
-      colors: {
-        "_EmissionColor": (0.0, 0.0, 0.0, 1.0),
       },
     ),
   ],

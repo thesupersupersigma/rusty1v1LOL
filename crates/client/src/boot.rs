@@ -320,7 +320,7 @@ struct Art {
     /// Skin files to have before any match starts: every skin, so a player who joins does not load
     /// one mid-match (Task 11's lag spikes; the player's own skin first).
     skins: Vec<(String, Handle<Gltf>)>,
-    /// Every map's meshes and textures (`MapLayout::props`), kept loaded for the same reason.
+    /// Art to have before the menus (none: map art loads with its match).
     maps: Vec<UntypedHandle>,
     skin_paths: HashMap<String, String>,
     ground: Option<Handle<Image>>,
@@ -495,28 +495,8 @@ fn texts_then_art(
             skins.push((id.to_owned(), server.load::<Gltf>(p.clone())));
         }
     }
-    // The same paths `scene.rs` loads (a typed load: `GlbBytesLoader` claims `.glb` too).
-    let mut map_files = std::collections::BTreeSet::new();
-    for m in std::iter::once(&data.practice_map).chain(&data.maps) {
-        for p in m.props.iter().filter(|p| !matches!(p.mesh.as_str(), "Cube" | "Plane")) {
-            map_files.insert((true, p.mesh.clone()));
-        }
-        for t in m.materials.iter().flat_map(|m| m.texture.iter().chain(&m.emission_texture)) {
-            map_files.insert((false, t.clone()));
-        }
-    }
-    let maps = map_files
-        .into_iter()
-        .map(|(mesh, name)| {
-            if mesh {
-                server
-                    .load::<Gltf>(format!("maps/meshes/{name}.glb"))
-                    .untyped()
-            } else {
-                map_texture(&server, &name).untyped()
-            }
-        })
-        .collect();
+    // Map art loads with its match (`scene.rs`), behind "Starting..." (`main.rs`): all of it is ~100 MB.
+    let maps = Vec::new();
     // Optional: until the Unity bake exists (and in CI packages) players are capsules.
     let character = names
         .get(CHARACTER)

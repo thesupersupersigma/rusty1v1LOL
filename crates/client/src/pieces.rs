@@ -176,6 +176,8 @@ fn spawn_shape(
                         MeshMaterial3d(material.clone()),
                     ))
                     .id(),
+                // Pieces have no capsules (map colliders only).
+                Solid::Capsule { .. } => continue,
             };
             commands.entity(root).add_child(child);
         }

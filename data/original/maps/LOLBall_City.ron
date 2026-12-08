@@ -11194,20 +11194,12 @@
   game_start_delay: Some(1.0),
   props: [
     (
-      path: "LOLBallFieldBall/Mesh",
-      mesh: "Neon_Ball",
-      position: (76.1952, 1.2448, -62.6989),
-      rotation: (0.0, 0.0, 0.0, 1.0),
-      scale: (1.5, 1.5, 1.5),
-      material: Some(0),
-    ),
-    (
       path: "LOLBallGoal (1)/Model/Hoop/Cube.024",
       mesh: "Cube.024",
       position: (76.94, -1.1037, -8.98),
       rotation: (0.7071067, 0.000000030908616, 0.000000030908623, 0.7071068),
       scale: (3.3648, 3.3648, 3.3648),
-      material: Some(1),
+      material: Some(0),
     ),
     (
       path: "LOLBallGoal (1)/Model/Hoop/Torus",
@@ -11215,7 +11207,7 @@
       position: (76.94, -1.1037, -8.98),
       rotation: (0.00000003774895, -0.00000004371139, 0.0000000000000017112915, 1.0),
       scale: (3.3648, 3.3648, 3.3648),
-      material: Some(2),
+      material: Some(1),
     ),
     (
       path: "LOLBallGoal (1)/Model/Hoop/Torus.001",
@@ -11223,7 +11215,7 @@
       position: (76.94, -1.1037, -8.98),
       rotation: (0.00000003774895, -0.00000004371139, 0.0000000000000017112915, 1.0),
       scale: (3.6884, 3.6884, 3.6884),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "LOLBallGoal/Model/Hoop/Cube.024",
@@ -11231,7 +11223,7 @@
       position: (76.94, -1.1037, -118.72),
       rotation: (-0.000000030908623, -0.7071068, 0.7071067, 0.000000030908616),
       scale: (3.3648, 3.3648, 3.3648),
-      material: Some(1),
+      material: Some(0),
     ),
     (
       path: "LOLBallGoal/Model/Hoop/Torus",
@@ -11239,7 +11231,7 @@
       position: (76.94, -1.1037, -118.72),
       rotation: (-0.0000000000000017112915, -1.0, 0.00000003774895, -0.00000004371139),
       scale: (3.3648, 3.3648, 3.3648),
-      material: Some(2),
+      material: Some(1),
     ),
     (
       path: "LOLBallGoal/Model/Hoop/Torus.001",
@@ -11247,7 +11239,7 @@
       position: (76.94, -1.1037, -118.72),
       rotation: (-0.0000000000000017112915, -1.0, 0.00000003774895, -0.00000004371139),
       scale: (3.6884, 3.6884, 3.6884),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Environment/Basketball/Basketball_Field",
@@ -11255,7 +11247,7 @@
       position: (30.3076, 0.0022, -44.0292),
       rotation: (-0.4999979, 0.50000215, -0.50000215, -0.4999979),
       scale: (31.24, 31.23, 0.0),
-      material: Some(4),
+      material: Some(3),
     ),
     (
       path: "Map/Environment/Basketball/SM_Prop_Sport_BasketballHoop_01/SM_Prop_Sport_BasketballHoop_01/SM_Prop_Sport_BasketballHoop_01",
@@ -11263,7 +11255,7 @@
       position: (23.8097, -0.0001, -44.01),
       rotation: (0.0, -0.7071057, 0.0, 0.7071079),
       scale: (2.0, 2.0, 2.0),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "Map/Environment/Basketball/SM_Prop_Sport_Basketball_01",
@@ -11271,7 +11263,7 @@
       position: (30.2158, 0.208, -41.502),
       rotation: (0.23272713, 0.040821563, -0.1678758, 0.9570734),
       scale: (1.4, 1.4, 1.4),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "Map/Environment/Benches/SM_Prop_ParkBench_01 (10)/SM_Prop_ParkBench_01/SM_Prop_ParkBench_01",
@@ -11279,7 +11271,7 @@
       position: (103.6954, -0.003, -77.5229),
       rotation: (0.0, 0.7071592, 0.0, -0.7070544),
       scale: (0.01, 0.01, 0.01),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Benches/SM_Prop_ParkBench_01 (12)/SM_Prop_ParkBench_01/SM_Prop_ParkBench_01",
@@ -11287,7 +11279,7 @@
       position: (91.1826, -0.003, -35.1243),
       rotation: (0.0, 1.0, 0.0, 0.00007268786),
       scale: (0.01, 0.01, 0.01),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Benches/SM_Prop_ParkBench_01 (15)/SM_Prop_ParkBench_01/SM_Prop_ParkBench_01",
@@ -11295,7 +11287,7 @@
       position: (61.2397, -0.003, -35.1243),
       rotation: (0.0, 1.0, 0.0, 0.00007268786),
       scale: (0.01, 0.01, 0.01),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Benches/SM_Prop_ParkBench_01 (16)/SM_Prop_ParkBench_01/SM_Prop_ParkBench_01",
@@ -11303,7 +11295,7 @@
       position: (48.7841, -0.003, -77.58),
       rotation: (0.0, 0.7070564, 0.0, 0.7071572),
       scale: (0.01, 0.01, 0.01),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Benches/SM_Prop_ParkBench_01 (17)/SM_Prop_ParkBench_01/SM_Prop_ParkBench_01",
@@ -11311,7 +11303,7 @@
       position: (61.2397, -0.003, -90.08),
       rotation: (0.0, 0.00007551908, 0.0, -1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Benches/SM_Prop_ParkBench_01 (18)/SM_Prop_ParkBench_01/SM_Prop_ParkBench_01",
@@ -11319,7 +11311,7 @@
       position: (48.7841, -0.003, -47.6371),
       rotation: (0.0, 0.7070564, 0.0, 0.7071572),
       scale: (0.01, 0.01, 0.01),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Benches/SM_Prop_ParkBench_01 (20)/SM_Prop_ParkBench_01/SM_Prop_ParkBench_01",
@@ -11327,7 +11319,7 @@
       position: (91.2397, -0.003, -90.08),
       rotation: (0.0, 0.00007551908, 0.0, -1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Benches/SM_Prop_ParkBench_01 (23)/SM_Prop_ParkBench_01/SM_Prop_ParkBench_01",
@@ -11335,7 +11327,7 @@
       position: (103.6954, -0.003, -47.58),
       rotation: (0.0, 0.7071592, 0.0, -0.7070544),
       scale: (0.01, 0.01, 0.01),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Bushes/Bush_01_fixed (09)/Bush_01_fixed/Bush_01_fixed",
@@ -11343,7 +11335,7 @@
       position: (38.9197, -0.0741, -87.22),
       rotation: (0.000000007362261, -0.707107, 0.70710665, -0.0000000074505797),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Bushes/Bush_01_fixed (11)/Bush_01_fixed/Bush_01_fixed",
@@ -11351,7 +11343,7 @@
       position: (26.6297, -0.0741, -74.73),
       rotation: (0.000000007362261, -0.707107, 0.70710665, -0.0000000074505797),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Bushes/Bush_01_fixed (17)/Bush_01_fixed/Bush_01_fixed",
@@ -11359,7 +11351,7 @@
       position: (39.3997, -0.0741, -85.84),
       rotation: (0.000000007362261, -0.707107, 0.70710665, -0.0000000074505797),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Bushes/Bush_01_fixed (29)/Bush_01_fixed/Bush_01_fixed",
@@ -11367,7 +11359,7 @@
       position: (28.1897, -0.0741, -73.84),
       rotation: (0.000000007362261, -0.707107, 0.70710665, -0.0000000074505797),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (16)/Bush_Block/Bush_Block",
@@ -11375,7 +11367,7 @@
       position: (83.2396, 0.4452, -90.0798),
       rotation: (0.0, -1.0, 0.0, 0.0000013411044),
       scale: (8.0, 0.8008, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (17)/Bush_Block/Bush_Block",
@@ -11383,7 +11375,7 @@
       position: (54.2587, 0.36, -35.0986),
       rotation: (0.0, -1.0, 0.0, 0.0),
       scale: (6.0, 0.5005, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (18)/Bush_Block/Bush_Block",
@@ -11391,7 +11383,7 @@
       position: (49.654, 0.36, -80.8729),
       rotation: (0.0, -0.38268423, 0.0, 0.92387927),
       scale: (3.0, 0.5005, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (19)/Bush_Block/Bush_Block",
@@ -11399,7 +11391,7 @@
       position: (48.7398, 0.36, -71.2516),
       rotation: (0.0, -0.70710695, 0.0, 0.7071067),
       scale: (5.0, 0.5005, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (20)/Bush_Block/Bush_Block",
@@ -11407,7 +11399,7 @@
       position: (102.8061, 0.4452, -50.7008),
       rotation: (0.0, 0.38268134, 0.0, 0.92388046),
       scale: (3.0, 0.8008, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (21)/Bush_Block/Bush_Block",
@@ -11415,7 +11407,7 @@
       position: (48.7398, 0.36, -84.08),
       rotation: (0.0, -0.70710695, 0.0, 0.7071067),
       scale: (5.0, 0.5005, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (22)/Bush_Block/Bush_Block",
@@ -11423,7 +11415,7 @@
       position: (57.9658, 0.4452, -36.0128),
       rotation: (0.0, -0.92387956, 0.0, 0.38268343),
       scale: (3.0, 0.8008, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (23)/Bush_Block/Bush_Block",
@@ -11431,7 +11423,7 @@
       position: (94.3608, 0.4452, -89.1657),
       rotation: (0.0, -0.9238793, 0.0, 0.38268402),
       scale: (3.0, 0.8008, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (24)/Bush_Block/Bush_Block",
@@ -11439,7 +11431,7 @@
       position: (48.7587, 0.36, -40.5987),
       rotation: (0.0, 0.7071046, 0.0, 0.707109),
       scale: (6.0, 0.5005, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (25)/Bush_Block/Bush_Block",
@@ -11447,7 +11439,7 @@
       position: (102.8257, 0.4452, -74.2871),
       rotation: (0.0, -0.9238804, 0.0, -0.38268155),
       scale: (3.0, 0.8008, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (26)/Bush_Block/Bush_Block",
@@ -11455,7 +11447,7 @@
       position: (64.5326, 0.36, -89.1657),
       rotation: (0.0, -0.9238793, 0.0, 0.382684),
       scale: (3.0, 0.5005, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (28)/Bush_Block/Bush_Block",
@@ -11463,7 +11455,7 @@
       position: (102.8256, 0.4452, -80.7012),
       rotation: (0.0, -0.9238793, 0.0, 0.38268402),
       scale: (3.0, 0.8008, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (29)/Bush_Block/Bush_Block",
@@ -11471,7 +11463,7 @@
       position: (101.8919, 0.4452, -47.4937),
       rotation: (0.0, -0.7071068, 0.0, 0.70710677),
       scale: (5.0, 0.8008, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (32)/Bush_Block/Bush_Block",
@@ -11479,7 +11471,7 @@
       position: (101.9114, 0.4452, -77.4942),
       rotation: (0.0, -0.70710886, 0.0, -0.7071048),
       scale: (5.0, 0.8008, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (36)/Bush_Block/Bush_Block",
@@ -11487,7 +11479,7 @@
       position: (103.7203, 0.4452, -55.9079),
       rotation: (0.0, -0.70710695, 0.0, 0.7071067),
       scale: (9.0, 0.8008, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (37)/Bush_Block/Bush_Block",
@@ -11495,7 +11487,7 @@
       position: (91.1537, 0.4452, -88.2514),
       rotation: (0.0, -1.0, 0.0, 0.0000014603136),
       scale: (5.0, 0.8008, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (41)/Bush_Block/Bush_Block",
@@ -11503,7 +11495,7 @@
       position: (58.1185, 0.36, -89.1657),
       rotation: (0.0, -0.38268423, 0.0, 0.92387927),
       scale: (3.0, 0.5005, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (48)/Bush_Block/Bush_Block",
@@ -11511,7 +11503,7 @@
       position: (50.5682, 0.36, -77.6657),
       rotation: (0.0, -0.70710695, 0.0, 0.7071067),
       scale: (5.0, 0.5005, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (49)/Bush_Block/Bush_Block",
@@ -11519,7 +11511,7 @@
       position: (61.3255, 0.36, -88.2515),
       rotation: (0.0, -1.0, 0.0, 0.0000014156103),
       scale: (5.0, 0.5005, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (50)/Bush_Block/Bush_Block",
@@ -11527,7 +11519,7 @@
       position: (54.9114, 0.36, -90.0799),
       rotation: (0.0, -1.0, 0.0, 0.0000014156103),
       scale: (5.0, 0.5005, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (53)/Bush_Block/Bush_Block",
@@ -11535,7 +11527,7 @@
       position: (64.38, 0.4452, -36.0128),
       rotation: (0.0, -0.38268477, 0.0, 0.92387897),
       scale: (3.0, 0.8008, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (56)/Bush_Block/Bush_Block",
@@ -11543,7 +11535,7 @@
       position: (103.7203, 0.4452, -40.5795),
       rotation: (0.0, -0.70710695, 0.0, 0.7071067),
       scale: (6.0, 0.8008, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (58)/Bush_Block/Bush_Block",
@@ -11551,7 +11543,7 @@
       position: (83.3919, 0.4452, -35.0794),
       rotation: (0.0, -1.0, 0.0, 0.0000013411044),
       scale: (8.0, 0.8008, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (59)/Bush_Block/Bush_Block",
@@ -11559,7 +11551,7 @@
       position: (49.654, 0.36, -74.4587),
       rotation: (0.0, 0.38268137, 0.0, 0.9238804),
       scale: (3.0, 0.5005, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (61)/Bush_Block/Bush_Block",
@@ -11567,7 +11559,7 @@
       position: (61.1729, 0.4452, -36.927),
       rotation: (0.0, -1.0, 0.0, 0.0),
       scale: (5.0, 0.8008, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (63)/Bush_Block/Bush_Block",
@@ -11575,7 +11567,7 @@
       position: (50.5872, 0.36, -47.5129),
       rotation: (0.0, 0.7071047, 0.0, 0.7071089),
       scale: (5.0, 0.5005, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (64)/Bush_Block/Bush_Block",
@@ -11583,7 +11575,7 @@
       position: (87.9467, 0.4452, -89.1656),
       rotation: (0.0, -0.3826842, 0.0, 0.92387927),
       scale: (3.0, 0.8008, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (66)/Bush_Block/Bush_Block",
@@ -11591,7 +11583,7 @@
       position: (102.8061, 0.4452, -44.2866),
       rotation: (0.0, -0.38268423, 0.0, 0.92387927),
       scale: (3.0, 0.8008, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (68)/Bush_Block/Bush_Block",
@@ -11599,7 +11591,7 @@
       position: (49.673, 0.36, -50.72),
       rotation: (0.0, 0.92387813, 0.0, 0.3826869),
       scale: (3.0, 0.5005, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (75)/Bush_Block/Bush_Block",
@@ -11607,7 +11599,7 @@
       position: (94.5132, 0.4452, -35.9936),
       rotation: (0.0, -0.38268423, 0.0, 0.92387927),
       scale: (3.0, 0.8008, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (82)/Bush_Block/Bush_Block",
@@ -11615,7 +11607,7 @@
       position: (91.3061, 0.4452, -36.9079),
       rotation: (0.0, -1.0, 0.0, 0.0000014603138),
       scale: (5.0, 0.8008, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (85)/Bush_Block/Bush_Block",
@@ -11623,7 +11615,7 @@
       position: (49.6729, 0.36, -44.3058),
       rotation: (0.0, -0.92387956, 0.0, 0.38268343),
       scale: (3.0, 0.5005, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (86)/Bush_Block/Bush_Block",
@@ -11631,7 +11623,7 @@
       position: (88.099, 0.4452, -35.9936),
       rotation: (0.0, 0.38268134, 0.0, 0.92388046),
       scale: (3.0, 0.8008, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (87)/Bush_Block/Bush_Block",
@@ -11639,7 +11631,7 @@
       position: (97.568, 0.4452, -90.0799),
       rotation: (0.0, -1.0, 0.0, 0.0000014603136),
       scale: (5.0, 0.8008, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (88)/Bush_Block/Bush_Block",
@@ -11647,7 +11639,7 @@
       position: (103.7399, 0.4452, -69.58),
       rotation: (0.0, -0.7071088, 0.0, -0.70710486),
       scale: (8.0, 0.8008, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (89)/Bush_Block/Bush_Block",
@@ -11655,7 +11647,7 @@
       position: (103.7398, 0.4452, -83.9083),
       rotation: (0.0, -0.70710886, 0.0, -0.7071048),
       scale: (5.0, 0.8008, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (92)/Bush_Block/Bush_Block",
@@ -11663,7 +11655,7 @@
       position: (48.7588, 0.36, -55.4271),
       rotation: (0.0, 0.7071046, 0.0, 0.707109),
       scale: (8.0, 0.5005, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (93)/Bush_Block/Bush_Block",
@@ -11671,7 +11663,7 @@
       position: (98.2203, 0.4452, -35.0794),
       rotation: (0.0, -1.0, 0.0, 0.0000013411044),
       scale: (6.0, 0.8008, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (95)/Bush_Block/Bush_Block",
@@ -11679,7 +11671,7 @@
       position: (69.5871, 0.4452, -35.0985),
       rotation: (0.0, -1.0, 0.0, 0.0),
       scale: (9.0, 0.8008, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Bushes/Bush_Block (96)/Bush_Block/Bush_Block",
@@ -11687,7 +11679,7 @@
       position: (69.7397, 0.36, -90.08),
       rotation: (0.0, -1.0, 0.0, 0.0000012964009),
       scale: (9.0, 0.5005, 1.0),
-      material: Some(7),
+      material: Some(6),
     ),
     (
       path: "Map/Environment/Cars/Ambo_Explosive/DamageZoneIndicator/Container/Mesh",
@@ -11695,7 +11687,7 @@
       position: (38.7397, 0.0749, -25.08),
       rotation: (0.0, -0.72255695, 0.0, 0.6913114),
       scale: (0.0, 0.0075, 0.0),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "Map/Environment/Cars/Ambo_Explosive/Render/ambo_fl_wheel_mesh",
@@ -11703,7 +11695,7 @@
       position: (37.6079, 0.2722, -24.1736),
       rotation: (0.0, -0.72255695, 0.0, 0.6913114),
       scale: (0.75, 0.75, 0.75),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "Map/Environment/Cars/Ambo_Explosive/Render/ambo_fr_wheel_mesh",
@@ -11711,7 +11703,7 @@
       position: (37.6924, 0.2722, -26.0827),
       rotation: (0.0, -0.72255695, 0.0, 0.6913114),
       scale: (0.75, 0.75, 0.75),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "Map/Environment/Cars/Ambo_Explosive/Render/ambo_rl_wheel_mesh",
@@ -11719,7 +11711,7 @@
       position: (40.4911, 0.2722, -24.0461),
       rotation: (0.0, -0.72255695, 0.0, 0.6913114),
       scale: (0.75, 0.75, 0.75),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "Map/Environment/Cars/Ambo_Explosive/Render/ambo_rr_wheel_mesh",
@@ -11727,7 +11719,7 @@
       position: (40.5756, 0.2722, -25.9552),
       rotation: (0.0, -0.72255695, 0.0, 0.6913114),
       scale: (0.75, 0.75, 0.75),
-      material: Some(9),
+      material: Some(8),
     ),
     (
       path: "Map/Environment/Cars/Ambo_Explosive/Render/ambo_seperate",
@@ -11735,7 +11727,7 @@
       position: (38.7397, -0.0001, -25.08),
       rotation: (0.0, -0.72255695, 0.0, 0.6913114),
       scale: (0.75, 0.75, 0.75),
-      material: Some(10),
+      material: Some(9),
     ),
     (
       path: "Map/Environment/Cars/Bus_Brown_Explosive/DamageZoneIndicator/Container/Mesh",
@@ -11743,7 +11735,7 @@
       position: (113.5242, 0.087, -83.03),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.0, 0.009, 0.0),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "Map/Environment/Cars/Bus_Brown_Explosive/Render/bus_brown",
@@ -11751,7 +11743,7 @@
       position: (113.5242, -0.003, -83.03),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.9, 0.9, 0.9),
-      material: Some(11),
+      material: Some(10),
     ),
     (
       path: "Map/Environment/Cars/Bus_Grey_Explosive/DamageZoneIndicator/Container/Mesh",
@@ -11759,7 +11751,7 @@
       position: (68.1997, 0.087, -104.67),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (0.0, 0.009, 0.0),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "Map/Environment/Cars/Bus_Grey_Explosive/Render/bus_grey",
@@ -11767,7 +11759,7 @@
       position: (68.1997, -0.003, -104.67),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (0.9, 0.9, 0.9),
-      material: Some(12),
+      material: Some(11),
     ),
     (
       path: "Map/Environment/Cars/Car_Red_Explosive (1)/DamageZoneIndicator/Container/Mesh",
@@ -11775,7 +11767,7 @@
       position: (13.7242, 0.079, -47.39),
       rotation: (0.0, -0.99999887, 0.0, -0.0015258625),
       scale: (0.0, 0.008, 0.0),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "Map/Environment/Cars/Car_Red_Explosive (1)/Render/car_fl_wheel_mesh",
@@ -11783,7 +11775,7 @@
       position: (12.8388, 0.2898, -48.6905),
       rotation: (0.0, -0.99999887, 0.0, -0.0015258625),
       scale: (0.8, 0.8, 0.8),
-      material: Some(13),
+      material: Some(12),
     ),
     (
       path: "Map/Environment/Cars/Car_Red_Explosive (1)/Render/car_fr_wheel_mesh",
@@ -11791,7 +11783,7 @@
       position: (14.6175, 0.2898, -48.6851),
       rotation: (0.0, -0.99999887, 0.0, -0.0015258625),
       scale: (0.8, 0.8, 0.8),
-      material: Some(13),
+      material: Some(12),
     ),
     (
       path: "Map/Environment/Cars/Car_Red_Explosive (1)/Render/car_rl_wheel_mesh",
@@ -11799,7 +11791,7 @@
       position: (12.8306, 0.2898, -46.0054),
       rotation: (0.0, -0.99999887, 0.0, -0.0015258625),
       scale: (0.8, 0.8, 0.8),
-      material: Some(13),
+      material: Some(12),
     ),
     (
       path: "Map/Environment/Cars/Car_Red_Explosive (1)/Render/car_rr_wheel_mesh",
@@ -11807,7 +11799,7 @@
       position: (14.6093, 0.2898, -45.9999),
       rotation: (0.0, -0.99999887, 0.0, -0.0015258625),
       scale: (0.8, 0.8, 0.8),
-      material: Some(13),
+      material: Some(12),
     ),
     (
       path: "Map/Environment/Cars/Car_Red_Explosive (1)/Render/car_seperate_red",
@@ -11815,7 +11807,7 @@
       position: (13.7242, -0.001, -47.39),
       rotation: (0.0, -0.99999887, 0.0, -0.0015258625),
       scale: (0.8, 0.8, 0.8),
-      material: Some(14),
+      material: Some(13),
     ),
     (
       path: "Map/Environment/Cars/Car_Red_Explosive/DamageZoneIndicator/Container/Mesh",
@@ -11823,7 +11815,7 @@
       position: (91.1097, 0.079, -100.16),
       rotation: (0.0, 0.7227954, 0.0, 0.6910621),
       scale: (0.0, 0.008, 0.0),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "Map/Environment/Cars/Car_Red_Explosive/Render/car_fl_wheel_mesh",
@@ -11831,7 +11823,7 @@
       position: (92.3664, 0.2898, -101.1067),
       rotation: (0.0, 0.7227954, 0.0, 0.6910621),
       scale: (0.8, 0.8, 0.8),
-      material: Some(13),
+      material: Some(12),
     ),
     (
       path: "Map/Environment/Cars/Car_Red_Explosive/Render/car_fr_wheel_mesh",
@@ -11839,7 +11831,7 @@
       position: (92.4462, 0.2898, -99.3297),
       rotation: (0.0, 0.7227954, 0.0, 0.6910621),
       scale: (0.8, 0.8, 0.8),
-      material: Some(13),
+      material: Some(12),
     ),
     (
       path: "Map/Environment/Cars/Car_Red_Explosive/Render/car_rl_wheel_mesh",
@@ -11847,7 +11839,7 @@
       position: (89.6839, 0.2898, -100.9862),
       rotation: (0.0, 0.7227954, 0.0, 0.6910621),
       scale: (0.8, 0.8, 0.8),
-      material: Some(13),
+      material: Some(12),
     ),
     (
       path: "Map/Environment/Cars/Car_Red_Explosive/Render/car_rr_wheel_mesh",
@@ -11855,7 +11847,7 @@
       position: (89.7637, 0.2898, -99.2093),
       rotation: (0.0, 0.7227954, 0.0, 0.6910621),
       scale: (0.8, 0.8, 0.8),
-      material: Some(13),
+      material: Some(12),
     ),
     (
       path: "Map/Environment/Cars/Car_Red_Explosive/Render/car_seperate_red",
@@ -11863,7 +11855,7 @@
       position: (91.1097, -0.001, -100.16),
       rotation: (0.0, 0.7227954, 0.0, 0.6910621),
       scale: (0.8, 0.8, 0.8),
-      material: Some(14),
+      material: Some(13),
     ),
     (
       path: "Map/Environment/Cars/Fire_Truck_Explosive/DamageZoneIndicator/Container/Mesh",
@@ -11871,7 +11863,7 @@
       position: (80.8697, 0.079, -25.0258),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (0.0, 0.009, 0.0),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "Map/Environment/Cars/Fire_Truck_Explosive/Render/fire_truck_mesh",
@@ -11879,7 +11871,7 @@
       position: (80.8697, -0.011, -25.0258),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (0.9, 0.9, 0.9),
-      material: Some(15),
+      material: Some(14),
     ),
     (
       path: "Map/Environment/Cars/Ute_Blue_Explosive/DamageZoneIndicator/Container/Mesh",
@@ -11887,7 +11879,7 @@
       position: (38.1497, 0.077, -99.78),
       rotation: (0.0, 0.7231975, 0.0, 0.6906412),
       scale: (0.0, 0.008, 0.0),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "Map/Environment/Cars/Ute_Blue_Explosive/Render/ute_fl_wheel_mesh",
@@ -11895,7 +11887,7 @@
       position: (39.428, 0.2844, -100.6963),
       rotation: (0.0, 0.7231975, 0.0, 0.6906412),
       scale: (0.8, 0.8, 0.8),
-      material: Some(16),
+      material: Some(15),
     ),
     (
       path: "Map/Environment/Cars/Ute_Blue_Explosive/Render/ute_fr_wheel_mesh",
@@ -11903,7 +11895,7 @@
       position: (39.5069, 0.2844, -98.9851),
       rotation: (0.0, 0.7231975, 0.0, 0.6906412),
       scale: (0.8, 0.8, 0.8),
-      material: Some(16),
+      material: Some(15),
     ),
     (
       path: "Map/Environment/Cars/Ute_Blue_Explosive/Render/ute_rl_wheel_mesh",
@@ -11911,7 +11903,7 @@
       position: (36.7457, 0.2844, -100.5727),
       rotation: (0.0, 0.7231975, 0.0, 0.6906412),
       scale: (0.8, 0.8, 0.8),
-      material: Some(16),
+      material: Some(15),
     ),
     (
       path: "Map/Environment/Cars/Ute_Blue_Explosive/Render/ute_rr_wheel_mesh",
@@ -11919,7 +11911,7 @@
       position: (36.8245, 0.2844, -98.8615),
       rotation: (0.0, 0.7231975, 0.0, 0.6906412),
       scale: (0.8, 0.8, 0.8),
-      material: Some(16),
+      material: Some(15),
     ),
     (
       path: "Map/Environment/Cars/Ute_Blue_Explosive/Render/ute_seperate_blue",
@@ -11927,7 +11919,7 @@
       position: (38.1497, -0.003, -99.78),
       rotation: (0.0, 0.7231975, 0.0, 0.6906412),
       scale: (0.8, 0.8, 0.8),
-      material: Some(17),
+      material: Some(16),
     ),
     (
       path: "Map/Environment/Cars/Van_Green_Explosive/DamageZoneIndicator/Container/Mesh",
@@ -11935,7 +11927,7 @@
       position: (113.7497, 0.072, -40.61),
       rotation: (0.0, -0.011967919, 0.0, 0.9999284),
       scale: (0.0, 0.0075, 0.0),
-      material: Some(8),
+      material: Some(7),
     ),
     (
       path: "Map/Environment/Cars/Van_Green_Explosive/Render/van_fl_wheel_mesh",
@@ -11943,7 +11935,7 @@
       position: (114.6797, 0.2669, -39.3319),
       rotation: (0.0, -0.011967919, 0.0, 0.9999284),
       scale: (0.75, 0.75, 0.75),
-      material: Some(18),
+      material: Some(17),
     ),
     (
       path: "Map/Environment/Cars/Van_Green_Explosive/Render/van_fr_wheel_mesh",
@@ -11951,7 +11943,7 @@
       position: (112.7597, 0.2669, -39.3779),
       rotation: (0.0, -0.011967919, 0.0, 0.9999284),
       scale: (0.75, 0.75, 0.75),
-      material: Some(18),
+      material: Some(17),
     ),
     (
       path: "Map/Environment/Cars/Van_Green_Explosive/Render/van_rl_wheel_mesh",
@@ -11959,7 +11951,7 @@
       position: (114.7488, 0.2669, -42.2171),
       rotation: (0.0, -0.011967919, 0.0, 0.9999284),
       scale: (0.75, 0.75, 0.75),
-      material: Some(18),
+      material: Some(17),
     ),
     (
       path: "Map/Environment/Cars/Van_Green_Explosive/Render/van_rr_wheel_mesh",
@@ -11967,7 +11959,7 @@
       position: (112.8287, 0.2669, -42.2631),
       rotation: (0.0, -0.011967919, 0.0, 0.9999284),
       scale: (0.75, 0.75, 0.75),
-      material: Some(18),
+      material: Some(17),
     ),
     (
       path: "Map/Environment/Cars/Van_Green_Explosive/Render/van_seperate_green",
@@ -11975,7 +11967,7 @@
       position: (113.7497, -0.003, -40.61),
       rotation: (0.0, -0.011967919, 0.0, 0.9999284),
       scale: (0.75, 0.75, 0.75),
-      material: Some(19),
+      material: Some(18),
     ),
     (
       path: "Map/Environment/Deck Chairs/SM_Prop_Deckchair_03 (1)/SM_Prop_Deckchair_03/SM_Prop_Deckchair_03",
@@ -11983,7 +11975,7 @@
       position: (135.27, -0.182, -72.11),
       rotation: (0.0, 0.73174936, 0.0, -0.6815738),
       scale: (1.0, 1.0, 1.0),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "Map/Environment/Deck Chairs/SM_Prop_Deckchair_03 (2)/SM_Prop_Deckchair_03/SM_Prop_Deckchair_03",
@@ -11991,7 +11983,7 @@
       position: (135.0, -0.182, -68.07),
       rotation: (0.0, 0.68056035, 0.0, -0.7326921),
       scale: (1.0, 1.0, 1.0),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "Map/Environment/Deck Chairs/SM_Prop_Deckchair_03 (3)/SM_Prop_Deckchair_03/SM_Prop_Deckchair_03",
@@ -11999,7 +11991,7 @@
       position: (135.2665, -0.182, -64.7844),
       rotation: (0.0, 0.684166, 0.0, -0.7293263),
       scale: (1.0, 1.0, 1.0),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "Map/Environment/Deck Chairs/SM_Prop_Deckchair_03 (4)/SM_Prop_Deckchair_03/SM_Prop_Deckchair_03",
@@ -12007,7 +11999,7 @@
       position: (84.8205, -0.182, -121.6239),
       rotation: (0.0, 0.059761908, 0.0, -0.99821264),
       scale: (1.0, 1.0, 1.0),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "Map/Environment/Deck Chairs/SM_Prop_Deckchair_03 (5)/SM_Prop_Deckchair_03/SM_Prop_Deckchair_03",
@@ -12015,7 +12007,7 @@
       position: (88.8529, -0.182, -121.7518),
       rotation: (0.0, -0.11113598, 0.0, -0.9938052),
       scale: (1.0, 1.0, 1.0),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "Map/Environment/Deck Chairs/SM_Prop_Deckchair_03 (6)/SM_Prop_Deckchair_03/SM_Prop_Deckchair_03",
@@ -12023,7 +12015,7 @@
       position: (-3.09, -0.182, -63.29),
       rotation: (0.0, -0.6807051, 0.0, -0.7325576),
       scale: (1.0, 1.0, 1.0),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "Map/Environment/Deck Chairs/SM_Prop_Deckchair_03 (7)/SM_Prop_Deckchair_03/SM_Prop_Deckchair_03",
@@ -12031,7 +12023,7 @@
       position: (-1.2091, -0.182, -81.8155),
       rotation: (0.0, -0.7285142, 0.0, -0.68503076),
       scale: (1.0, 1.0, 1.0),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (04)/Fence_Playground_01/Fence_Playground_01",
@@ -12039,7 +12031,7 @@
       position: (36.9357, -0.0001, -89.5019),
       rotation: (0.49999928, -0.5000009, 0.5000007, 0.49999917),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (05)/Fence_Playground_01/Fence_Playground_01",
@@ -12047,7 +12039,7 @@
       position: (30.8457, -0.0001, -89.502),
       rotation: (0.49999928, -0.5000009, 0.5000007, 0.49999917),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (06)/Fence_Playground_01/Fence_Playground_01",
@@ -12055,7 +12047,7 @@
       position: (28.8247, -0.0001, -71.09),
       rotation: (0.49999928, -0.5000009, 0.5000008, 0.49999905),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (08)/Fence_Playground_01/Fence_Playground_01",
@@ -12063,7 +12055,7 @@
       position: (22.7049, -0.0001, -83.2985),
       rotation: (0.7071069, -0.0000021234152, 0.0000021092872, 0.70710677),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (09)/Fence_Playground_01/Fence_Playground_01",
@@ -12071,7 +12063,7 @@
       position: (22.7049, -0.0001, -75.1785),
       rotation: (0.7071069, -0.0000021234152, 0.0000021092872, 0.70710677),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (1)/Fence_Playground_01/Fence_Playground_01",
@@ -12079,7 +12071,7 @@
       position: (41.0197, -0.0001, -75.17),
       rotation: (0.000000007362261, -0.707107, 0.70710665, -0.0000000074505797),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (10)/Fence_Playground_01/Fence_Playground_01",
@@ -12087,7 +12079,7 @@
       position: (22.7049, -0.0001, -73.1485),
       rotation: (0.7071069, -0.0000021234152, 0.0000021092872, 0.70710677),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (11)/Fence_Playground_01/Fence_Playground_01",
@@ -12095,7 +12087,7 @@
       position: (22.705, -0.0001, -89.3985),
       rotation: (0.7071069, -0.0000021234152, 0.0000021092872, 0.70710677),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (12)/Fence_Playground_01/Fence_Playground_01",
@@ -12103,7 +12095,7 @@
       position: (41.0197, -0.0001, -77.2),
       rotation: (0.000000007362261, -0.707107, 0.70710665, -0.0000000074505797),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (13)/Fence_Playground_01/Fence_Playground_01",
@@ -12111,7 +12103,7 @@
       position: (41.0197, -0.0001, -87.35),
       rotation: (0.000000007362261, -0.707107, 0.70710665, -0.0000000074505797),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (14)/Fence_Playground_01/Fence_Playground_01",
@@ -12119,7 +12111,7 @@
       position: (38.9657, -0.0001, -89.5019),
       rotation: (0.49999928, -0.5000009, 0.5000007, 0.49999917),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (15)/Fence_Playground_01/Fence_Playground_01",
@@ -12127,7 +12119,7 @@
       position: (41.0197, -0.0001, -83.29),
       rotation: (0.000000007362261, -0.707107, 0.70710665, -0.0000000074505797),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (16)/Fence_Playground_01/Fence_Playground_01",
@@ -12135,7 +12127,7 @@
       position: (41.0197, -0.0001, -85.32),
       rotation: (0.000000007362261, -0.707107, 0.70710665, -0.0000000074505797),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (17)/Fence_Playground_01/Fence_Playground_01",
@@ -12143,7 +12135,7 @@
       position: (32.8757, -0.0001, -89.502),
       rotation: (0.49999928, -0.5000009, 0.5000007, 0.49999917),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (18)/Fence_Playground_01/Fence_Playground_01",
@@ -12151,7 +12143,7 @@
       position: (28.8157, -0.0001, -89.502),
       rotation: (0.49999928, -0.5000009, 0.5000007, 0.49999917),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (19)/Fence_Playground_01/Fence_Playground_01",
@@ -12159,7 +12151,7 @@
       position: (26.7857, -0.0001, -89.502),
       rotation: (0.49999928, -0.5000009, 0.5000007, 0.49999917),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (2)/Fence_Playground_01/Fence_Playground_01",
@@ -12167,7 +12159,7 @@
       position: (41.0197, -0.0001, -81.26),
       rotation: (0.000000007362261, -0.707107, 0.70710665, -0.0000000074505797),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (20)/Fence_Playground_01/Fence_Playground_01",
@@ -12175,7 +12167,7 @@
       position: (36.8337, -0.0001, -71.09),
       rotation: (-0.49999943, -0.50000083, 0.5000006, -0.49999923),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (21)/Fence_Playground_01/Fence_Playground_01",
@@ -12183,7 +12175,7 @@
       position: (41.0197, -0.0001, -71.1),
       rotation: (0.000000007362261, -0.707107, 0.70710665, -0.0000000074505797),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (22)/Fence_Playground_01/Fence_Playground_01",
@@ -12191,7 +12183,7 @@
       position: (34.8037, -0.0001, -71.09),
       rotation: (-0.49999943, -0.50000083, 0.5000006, -0.49999923),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (23)/Fence_Playground_01/Fence_Playground_01",
@@ -12199,7 +12191,7 @@
       position: (32.7737, -0.0001, -71.09),
       rotation: (-0.49999943, -0.50000083, 0.5000006, -0.49999923),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (24)/Fence_Playground_01/Fence_Playground_01",
@@ -12207,7 +12199,7 @@
       position: (22.7049, -0.0001, -85.3285),
       rotation: (0.7071069, -0.0000021234152, 0.0000021092872, 0.70710677),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (25)/Fence_Playground_01/Fence_Playground_01",
@@ -12215,7 +12207,7 @@
       position: (22.7049, -0.0001, -79.2385),
       rotation: (0.7071069, -0.0000021234152, 0.0000021092872, 0.70710677),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (26)/Fence_Playground_01/Fence_Playground_01",
@@ -12223,7 +12215,7 @@
       position: (38.8737, -0.0001, -71.09),
       rotation: (-0.49999943, -0.50000083, 0.5000006, -0.49999923),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (27)/Fence_Playground_01/Fence_Playground_01",
@@ -12231,7 +12223,7 @@
       position: (22.705, -0.0001, -87.3685),
       rotation: (0.7071069, -0.0000021234152, 0.0000021092872, 0.70710677),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (28)/Fence_Playground_01/Fence_Playground_01",
@@ -12239,7 +12231,7 @@
       position: (22.7049, -0.0001, -81.2685),
       rotation: (0.7071069, -0.0000021234152, 0.0000021092872, 0.70710677),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (29)/Fence_Playground_01/Fence_Playground_01",
@@ -12247,7 +12239,7 @@
       position: (34.9057, -0.0001, -89.5019),
       rotation: (0.49999928, -0.5000009, 0.5000007, 0.49999917),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (3)/Fence_Playground_01/Fence_Playground_01",
@@ -12255,7 +12247,7 @@
       position: (41.0058, -0.0001, -89.5019),
       rotation: (0.49999928, -0.5000009, 0.5000007, 0.49999917),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (30)/Fence_Playground_01/Fence_Playground_01",
@@ -12263,7 +12255,7 @@
       position: (26.7947, -0.0001, -71.09),
       rotation: (0.49999928, -0.5000009, 0.5000008, 0.49999905),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (31)/Fence_Playground_01/Fence_Playground_01",
@@ -12271,7 +12263,7 @@
       position: (24.7557, -0.0001, -89.502),
       rotation: (0.49999928, -0.5000009, 0.5000007, 0.49999917),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (32)/Fence_Playground_01/Fence_Playground_01",
@@ -12279,7 +12271,7 @@
       position: (24.7647, -0.0001, -71.09),
       rotation: (0.49999928, -0.5000009, 0.5000008, 0.49999905),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (33)/Fence_Playground_01/Fence_Playground_01",
@@ -12287,7 +12279,7 @@
       position: (22.7049, -0.0001, -77.2085),
       rotation: (0.7071069, -0.0000021234152, 0.0000021092872, 0.70710677),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01 (7)/Fence_Playground_01/Fence_Playground_01",
@@ -12295,7 +12287,7 @@
       position: (41.0197, -0.0001, -79.23),
       rotation: (0.000000007362261, -0.707107, 0.70710665, -0.0000000074505797),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fences/Fence_Playground_01/Fence_Playground_01/Fence_Playground_01",
@@ -12303,7 +12295,7 @@
       position: (41.0197, -0.0001, -73.13),
       rotation: (0.000000007362261, -0.707107, 0.70710665, -0.0000000074505797),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework (1)/Pool_Triangle_Water_rework",
@@ -12311,7 +12303,7 @@
       position: (63.8373, -0.0042, -45.4505),
       rotation: (-0.000000053385083, -0.7071068, 0.7071068, -0.000000053385083),
       scale: (1.1548, 1.1548, 1.1548),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework (1)/Pool_Triangle_rework",
@@ -12319,7 +12311,7 @@
       position: (63.8373, -0.0042, -45.4505),
       rotation: (-0.000000030908623, -0.7071068, 0.7071068, -0.000000030908623),
       scale: (1.1548, 1.1548, 1.1548),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework (1)/SM_Env_Fountain_Statue_Water_rework",
@@ -12327,7 +12319,7 @@
       position: (65.9376, 0.1401, -43.3517),
       rotation: (0.00000004371139, -1.0, 0.000000000000000390888, 0.00000008146034),
       scale: (0.013, 0.013, 0.013),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework (1)/SM_Env_Fountain_Statue_rework",
@@ -12335,7 +12327,7 @@
       position: (65.9376, 0.1216, -43.3822),
       rotation: (0.00000004371139, -1.0, -0.00000008146034, -0.000000000000003605915),
       scale: (0.013, 0.013, 0.013),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework (2)/Pool_Triangle_Water_rework",
@@ -12343,7 +12335,7 @@
       position: (58.6721, -0.0042, -49.7697),
       rotation: (0.7071068, -0.0000021396538, 0.0000021396538, 0.7071068),
       scale: (1.1548, 1.1548, 1.1548),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework (2)/Pool_Triangle_rework",
@@ -12351,7 +12343,7 @@
       position: (58.6721, -0.0042, -49.7697),
       rotation: (0.7071068, -0.0000021171775, 0.0000021171775, 0.7071068),
       scale: (1.1548, 1.1548, 1.1548),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework (2)/SM_Env_Fountain_Statue_Water_rework",
@@ -12359,7 +12351,7 @@
       position: (56.5718, 0.1401, -51.8685),
       rotation: (0.00000000000012935826, -0.0000028689692, -0.00000004371139, 1.0),
       scale: (0.013, 0.013, 0.013),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework (2)/SM_Env_Fountain_Statue_rework",
@@ -12367,7 +12359,7 @@
       position: (56.5718, 0.1216, -51.838),
       rotation: (-0.000000081460215, -0.0000029504295, -0.00000004371163, 1.0),
       scale: (0.013, 0.013, 0.013),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework (3)/Pool_Triangle_Water_rework",
@@ -12375,7 +12367,7 @@
       position: (63.3842, -0.0042, -80.1826),
       rotation: (0.49999925, -0.50000083, 0.50000083, 0.49999925),
       scale: (1.1548, 1.1548, 1.1548),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework (3)/Pool_Triangle_rework",
@@ -12383,7 +12375,7 @@
       position: (63.3842, -0.0042, -80.1826),
       rotation: (0.49999925, -0.50000083, 0.50000083, 0.49999925),
       scale: (1.1548, 1.1548, 1.1548),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework (3)/SM_Env_Fountain_Statue_Water_rework",
@@ -12391,7 +12383,7 @@
       position: (65.4831, 0.1401, -82.283),
       rotation: (0.00000003090867, -0.70710784, -0.000000030908577, 0.7071058),
       scale: (0.013, 0.013, 0.013),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework (3)/SM_Env_Fountain_Statue_rework",
@@ -12399,7 +12391,7 @@
       position: (65.4525, 0.1216, -82.2829),
       rotation: (-0.000000026692407, -0.7071079, -0.00000008850983, 0.70710576),
       scale: (0.013, 0.013, 0.013),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework (4)/Pool_Triangle_Water_rework",
@@ -12407,7 +12399,7 @@
       position: (89.0852, -0.0042, -45.0575),
       rotation: (-0.4999993, -0.5000007, 0.5000007, -0.4999993),
       scale: (1.1548, 1.1548, 1.1548),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework (4)/Pool_Triangle_rework",
@@ -12415,7 +12407,7 @@
       position: (89.0852, -0.0042, -45.0575),
       rotation: (-0.4999993, -0.5000007, 0.5000007, -0.4999993),
       scale: (1.1548, 1.1548, 1.1548),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework (4)/SM_Env_Fountain_Statue_Water_rework",
@@ -12423,7 +12415,7 @@
       position: (86.9863, 0.1401, -42.9572),
       rotation: (0.000000030908666, -0.7071079, 0.000000030908577, -0.7071057),
       scale: (0.013, 0.013, 0.013),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework (4)/SM_Env_Fountain_Statue_rework",
@@ -12431,7 +12423,7 @@
       position: (87.0169, 0.1216, -42.9572),
       rotation: (0.00000008850974, -0.70710784, -0.00000002669267, -0.70710576),
       scale: (0.013, 0.013, 0.013),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework (5)/Pool_Triangle_Water_rework",
@@ -12439,7 +12431,7 @@
       position: (93.4043, -0.0042, -50.2227),
       rotation: (0.49999925, -0.50000083, 0.50000083, 0.49999925),
       scale: (1.1548, 1.1548, 1.1548),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework (5)/Pool_Triangle_rework",
@@ -12447,7 +12439,7 @@
       position: (93.4043, -0.0042, -50.2227),
       rotation: (0.49999925, -0.50000083, 0.50000083, 0.49999925),
       scale: (1.1548, 1.1548, 1.1548),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework (5)/SM_Env_Fountain_Statue_Water_rework",
@@ -12455,7 +12447,7 @@
       position: (95.5031, 0.1401, -52.323),
       rotation: (0.00000003090867, -0.70710784, -0.000000030908577, 0.7071058),
       scale: (0.013, 0.013, 0.013),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework (5)/SM_Env_Fountain_Statue_rework",
@@ -12463,7 +12455,7 @@
       position: (95.4726, 0.1216, -52.323),
       rotation: (-0.000000026692407, -0.7071079, -0.00000008850983, 0.70710576),
       scale: (0.013, 0.013, 0.013),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework (6)/Pool_Triangle_Water_rework",
@@ -12471,7 +12463,7 @@
       position: (59.0651, -0.0042, -75.0175),
       rotation: (-0.4999993, -0.5000007, 0.5000007, -0.4999993),
       scale: (1.1548, 1.1548, 1.1548),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework (6)/Pool_Triangle_rework",
@@ -12479,7 +12471,7 @@
       position: (59.0651, -0.0042, -75.0175),
       rotation: (-0.4999993, -0.5000007, 0.5000007, -0.4999993),
       scale: (1.1548, 1.1548, 1.1548),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework (6)/SM_Env_Fountain_Statue_Water_rework",
@@ -12487,7 +12479,7 @@
       position: (56.9663, 0.1401, -72.9171),
       rotation: (0.000000030908666, -0.7071079, 0.000000030908577, -0.7071057),
       scale: (0.013, 0.013, 0.013),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework (6)/SM_Env_Fountain_Statue_rework",
@@ -12495,7 +12487,7 @@
       position: (56.9968, 0.1216, -72.9172),
       rotation: (0.00000008850974, -0.70710784, -0.00000002669267, -0.70710576),
       scale: (0.013, 0.013, 0.013),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework (7)/Pool_Triangle_Water_rework",
@@ -12503,7 +12495,7 @@
       position: (88.6321, -0.0042, -79.7897),
       rotation: (0.7071068, -0.0000021396538, 0.0000021396538, 0.7071068),
       scale: (1.1548, 1.1548, 1.1548),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework (7)/Pool_Triangle_rework",
@@ -12511,7 +12503,7 @@
       position: (88.6321, -0.0042, -79.7897),
       rotation: (0.7071068, -0.0000021171775, 0.0000021171775, 0.7071068),
       scale: (1.1548, 1.1548, 1.1548),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework (7)/SM_Env_Fountain_Statue_Water_rework",
@@ -12519,7 +12511,7 @@
       position: (86.5318, 0.1401, -81.8885),
       rotation: (0.00000000000012935826, -0.0000028689692, -0.00000004371139, 1.0),
       scale: (0.013, 0.013, 0.013),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework (7)/SM_Env_Fountain_Statue_rework",
@@ -12527,7 +12519,7 @@
       position: (86.5319, 0.1216, -81.858),
       rotation: (-0.000000081460215, -0.0000029504295, -0.00000004371163, 1.0),
       scale: (0.013, 0.013, 0.013),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework/Pool_Triangle_Water_rework",
@@ -12535,7 +12527,7 @@
       position: (93.7973, -0.0042, -75.4705),
       rotation: (-0.000000053385083, -0.7071068, 0.7071068, -0.000000053385083),
       scale: (1.1548, 1.1548, 1.1548),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework/Pool_Triangle_rework",
@@ -12543,7 +12535,7 @@
       position: (93.7973, -0.0042, -75.4705),
       rotation: (-0.000000030908623, -0.7071068, 0.7071068, -0.000000030908623),
       scale: (1.1548, 1.1548, 1.1548),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework/SM_Env_Fountain_Statue_Water_rework",
@@ -12551,7 +12543,7 @@
       position: (95.8976, 0.1401, -73.3717),
       rotation: (0.00000004371139, -1.0, 0.000000000000000390888, 0.00000008146034),
       scale: (0.013, 0.013, 0.013),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Fountains/Pool_Triangle_rework/SM_Env_Fountain_Statue_rework",
@@ -12559,7 +12551,7 @@
       position: (95.8976, 0.1216, -73.4022),
       rotation: (0.00000004371139, -1.0, -0.00000008146034, -0.000000000000003605915),
       scale: (0.013, 0.013, 0.013),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Ocean/OceanModels/OceanModel",
@@ -12567,7 +12559,7 @@
       position: (65.257, -0.7014, -63.789),
       rotation: (0.0, -1.0, 0.0, 0.00017695129),
       scale: (806.2883, 0.8063, 806.2883),
-      material: Some(20),
+      material: Some(19),
     ),
     (
       path: "Map/Environment/Parasols/ENV_Parasol_Blue_rework",
@@ -12575,7 +12567,7 @@
       position: (134.9, -0.64, -63.47),
       rotation: (0.69414467, 0.015689028, 0.039687816, 0.7185694),
       scale: (0.0091, 0.0091, 0.0091),
-      material: Some(21),
+      material: Some(20),
     ),
     (
       path: "Map/Environment/Parasols/ENV_Parasol_Blue_rework (1)",
@@ -12583,7 +12575,7 @@
       position: (58.4997, -0.6404, -9.7203),
       rotation: (0.6765677, -0.011314376, 0.011703596, 0.7362006),
       scale: (0.0091, 0.0091, 0.0091),
-      material: Some(21),
+      material: Some(20),
     ),
     (
       path: "Map/Environment/Parasols/ENV_Parasol_Blue_rework (2)",
@@ -12591,7 +12583,7 @@
       position: (38.5, -0.6405, -123.8885),
       rotation: (0.71326727, 0.014613214, 0.040096406, 0.69959176),
       scale: (0.0091, 0.0091, 0.0091),
-      material: Some(21),
+      material: Some(20),
     ),
     (
       path: "Map/Environment/Parasols/ENV_Parasol_Blue_rework (3)",
@@ -12599,7 +12591,7 @@
       position: (91.03, -0.6405, -121.41),
       rotation: (0.71326727, 0.014613214, 0.040096406, 0.69959176),
       scale: (0.0091, 0.0091, 0.0091),
-      material: Some(21),
+      material: Some(20),
     ),
     (
       path: "Map/Environment/Parasols/ENV_Parasol_Blue_rework (4)",
@@ -12607,7 +12599,7 @@
       position: (-2.4552, -0.6405, -64.1906),
       rotation: (0.20706563, 0.6833298, -0.68372625, 0.15067415),
       scale: (0.0091, 0.0091, 0.0091),
-      material: Some(21),
+      material: Some(20),
     ),
     (
       path: "Map/Environment/Parasols/ENV_Parasol_Red_rework",
@@ -12615,7 +12607,7 @@
       position: (135.79, -0.66, -73.08),
       rotation: (0.70821506, 0.053929772, 0.015141092, 0.7037712),
       scale: (0.0091, 0.0091, 0.0091),
-      material: Some(21),
+      material: Some(20),
     ),
     (
       path: "Map/Environment/Parasols/ENV_Parasol_Red_rework (1)",
@@ -12623,7 +12615,7 @@
       position: (134.4676, -0.5468, -68.7),
       rotation: (0.7092511, 0.031509545, -0.007121593, 0.7042154),
       scale: (0.0091, 0.0091, 0.0091),
-      material: Some(21),
+      material: Some(20),
     ),
     (
       path: "Map/Environment/Parasols/ENV_Parasol_Red_rework (2)",
@@ -12631,7 +12623,7 @@
       position: (31.2997, -0.5477, -9.2),
       rotation: (0.70974886, 0.016925463, -0.02159402, 0.7039203),
       scale: (0.0091, 0.0091, 0.0091),
-      material: Some(21),
+      material: Some(20),
     ),
     (
       path: "Map/Environment/Parasols/ENV_Parasol_Red_rework (3)",
@@ -12639,7 +12631,7 @@
       position: (83.74, -0.6562, -121.65),
       rotation: (0.72774786, 0.05348211, 0.016653394, 0.6835536),
       scale: (0.0091, 0.0091, 0.0091),
-      material: Some(21),
+      material: Some(20),
     ),
     (
       path: "Map/Environment/Parasols/ENV_Parasol_Yellow_rework",
@@ -12647,7 +12639,7 @@
       position: (51.1897, -0.5254, -7.4809),
       rotation: (0.6768623, -0.013337695, 0.039788842, 0.7349125),
       scale: (0.0091, 0.0091, 0.0091),
-      material: Some(21),
+      material: Some(20),
     ),
     (
       path: "Map/Environment/Parasols/ENV_Parasol_Yellow_rework (1)",
@@ -12655,7 +12647,7 @@
       position: (108.4155, -0.5132, -5.6),
       rotation: (0.6561665, -0.01222622, 0.04014433, 0.7534484),
       scale: (0.0091, 0.0091, 0.0091),
-      material: Some(21),
+      material: Some(20),
     ),
     (
       path: "Map/Environment/Parasols/ENV_Parasol_Yellow_rework (2)",
@@ -12663,7 +12655,7 @@
       position: (-0.7747, -0.5155, -82.557),
       rotation: (0.44623363, -0.52984744, 0.48274308, 0.53581375),
       scale: (0.0091, 0.0091, 0.0091),
-      material: Some(21),
+      material: Some(20),
     ),
     (
       path: "Map/Environment/Playground/SM_Prop_Playground_Fort_01/SM_Prop_Playground_Fort_01/SM_Prop_Playground_Fort_01",
@@ -12671,7 +12663,7 @@
       position: (31.1297, -0.0171, -83.28),
       rotation: (0.00000016645238, -0.0000030398362, 0.000000006191114, 1.0),
       scale: (1.5, 1.5, 1.5),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Playground/SM_Prop_Playground_Roundabout_01_fixed/SM_Prop_Playground_Roundabout_01_fixed/SM_Prop_Playground_Roundabout_01_fixed",
@@ -12679,7 +12671,7 @@
       position: (36.9597, -0.124, -80.834),
       rotation: (-0.000000010122297, -0.9952031, -0.00000016625967, -0.097830996),
       scale: (0.5906, 0.5906, 0.5906),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Playground/SM_Prop_Playground_Table_01 (1)/SM_Prop_Playground_Table_01/SM_Prop_Playground_Table_01",
@@ -12687,7 +12679,7 @@
       position: (28.5147, -0.0371, -77.5),
       rotation: (-0.00000008287261, -0.8483522, -0.00000014448831, -0.52943236),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Playground/SM_Prop_Playground_Table_01 (2)/SM_Prop_Playground_Table_01/SM_Prop_Playground_Table_01",
@@ -12695,7 +12687,7 @@
       position: (31.3997, -0.0371, -75.83),
       rotation: (0.00000001006362, -0.9997292, -0.00000016626325, 0.023272082),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (05)",
@@ -12703,7 +12695,7 @@
       position: (116.2397, 0.0, -97.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (06)",
@@ -12711,7 +12703,7 @@
       position: (116.2397, 0.0, -92.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (07)",
@@ -12719,7 +12711,7 @@
       position: (116.2397, 0.0, -82.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (08)",
@@ -12727,7 +12719,7 @@
       position: (116.2397, 0.0, -77.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (081)",
@@ -12735,7 +12727,7 @@
       position: (61.2397, 0.0, -102.58),
       rotation: (0.0, -0.000000014901161, 0.0, 1.0),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (084)",
@@ -12743,7 +12735,7 @@
       position: (81.2398, 0.0, -102.5799),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (085)",
@@ -12751,7 +12743,7 @@
       position: (71.2397, 0.0, -97.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (086)",
@@ -12759,7 +12751,7 @@
       position: (71.2398, 0.0, -102.5799),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (09)",
@@ -12767,7 +12759,7 @@
       position: (116.2397, 0.0, -72.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (093)",
@@ -12775,7 +12767,7 @@
       position: (76.2397, 0.0, -97.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (094)",
@@ -12783,7 +12775,7 @@
       position: (81.2397, 0.0, -97.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (10)",
@@ -12791,7 +12783,7 @@
       position: (116.2397, 0.0, -62.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (101)",
@@ -12799,7 +12791,7 @@
       position: (21.2397, 0.0, -102.58),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (102)",
@@ -12807,7 +12799,7 @@
       position: (56.2397, 0.0, -22.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (103)",
@@ -12815,7 +12807,7 @@
       position: (116.2397, 0.0, -27.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (105)",
@@ -12823,7 +12815,7 @@
       position: (61.2397, 0.0, -102.58),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (108)",
@@ -12831,7 +12823,7 @@
       position: (91.2397, 0.0, -22.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (11)",
@@ -12839,7 +12831,7 @@
       position: (116.2397, 0.0, -57.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (111)",
@@ -12847,7 +12839,7 @@
       position: (36.2397, 0.0, -102.58),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (115)",
@@ -12855,7 +12847,7 @@
       position: (16.2397, 0.0, -27.58),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (116)",
@@ -12863,7 +12855,7 @@
       position: (11.2397, 0.0, -92.58),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (12)",
@@ -12871,7 +12863,7 @@
       position: (91.2397, 0.0, -97.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (120)",
@@ -12879,7 +12871,7 @@
       position: (51.2397, 0.0, -102.58),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (121)",
@@ -12887,7 +12879,7 @@
       position: (116.2397, 0.0, -22.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (129)",
@@ -12895,7 +12887,7 @@
       position: (86.2397, 0.0, -97.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (13)",
@@ -12903,7 +12895,7 @@
       position: (96.2397, 0.0, -97.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (134)",
@@ -12911,7 +12903,7 @@
       position: (11.2397, 0.0, -67.58),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (135)",
@@ -12919,7 +12911,7 @@
       position: (26.2397, 0.0, -27.58),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (137)",
@@ -12927,7 +12919,7 @@
       position: (101.2397, 0.0, -22.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (139)",
@@ -12935,7 +12927,7 @@
       position: (21.2397, 0.0, -27.58),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (14)",
@@ -12943,7 +12935,7 @@
       position: (106.2397, 0.0, -97.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (140)",
@@ -12951,7 +12943,7 @@
       position: (61.2398, 0.0, -107.5799),
       rotation: (0.0, -0.000000014901161, 0.0, 1.0),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (141)",
@@ -12959,7 +12951,7 @@
       position: (11.2398, 0.0, -107.5799),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (142)",
@@ -12967,7 +12959,7 @@
       position: (16.2398, 0.0, -107.5799),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (143)",
@@ -12975,7 +12967,7 @@
       position: (51.2398, 0.0, -107.5799),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (144)",
@@ -12983,7 +12975,7 @@
       position: (21.2398, 0.0, -107.5799),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (145)",
@@ -12991,7 +12983,7 @@
       position: (26.2398, 0.0, -107.5799),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (146)",
@@ -12999,7 +12991,7 @@
       position: (76.2398, 0.0, -102.5799),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (147)",
@@ -13007,7 +12999,7 @@
       position: (41.2398, 0.0, -107.5799),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (148)",
@@ -13015,7 +13007,7 @@
       position: (86.2398, 0.0, -102.5799),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (149)",
@@ -13023,7 +13015,7 @@
       position: (61.2398, 0.0, -107.5799),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (15)",
@@ -13031,7 +13023,7 @@
       position: (111.2397, 0.0, -97.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (150)",
@@ -13039,7 +13031,7 @@
       position: (36.2398, 0.0, -107.5799),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (151)",
@@ -13047,7 +13039,7 @@
       position: (11.2401, 0.0, -47.5799),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (152)",
@@ -13055,7 +13047,7 @@
       position: (11.2401, 0.0, -52.5799),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (16)",
@@ -13063,7 +13055,7 @@
       position: (116.2398, 0.0, -102.5799),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (17)",
@@ -13071,7 +13063,7 @@
       position: (116.2397, 0.0, -52.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (18)",
@@ -13079,7 +13071,7 @@
       position: (111.2397, 0.0, -22.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (19)",
@@ -13087,7 +13079,7 @@
       position: (116.2397, 0.0, -47.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (20)",
@@ -13095,7 +13087,7 @@
       position: (116.2397, 0.0, -42.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (21)",
@@ -13103,7 +13095,7 @@
       position: (116.2397, 0.0, -37.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (22)",
@@ -13111,7 +13103,7 @@
       position: (116.2397, 0.0, -32.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (23)",
@@ -13119,7 +13111,7 @@
       position: (106.2397, 0.0, -22.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (24)",
@@ -13127,7 +13119,7 @@
       position: (96.2397, 0.0, -22.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (25)",
@@ -13135,7 +13127,7 @@
       position: (81.2397, 0.0, -22.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (26)",
@@ -13143,7 +13135,7 @@
       position: (71.2397, 0.0, -22.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (27)",
@@ -13151,7 +13143,7 @@
       position: (61.2398, 0.0, -22.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (29)",
@@ -13159,7 +13151,7 @@
       position: (11.2397, 0.0, -72.58),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (3)",
@@ -13167,7 +13159,7 @@
       position: (36.2397, 0.0, -22.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (33)",
@@ -13175,7 +13167,7 @@
       position: (11.2397, 0.0, -77.58),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (34)",
@@ -13183,7 +13175,7 @@
       position: (16.2397, 0.0, -102.58),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (35)",
@@ -13191,7 +13183,7 @@
       position: (26.2397, 0.0, -102.58),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (36)",
@@ -13199,7 +13191,7 @@
       position: (46.2397, 0.0, -102.58),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (38)",
@@ -13207,7 +13199,7 @@
       position: (11.2397, 0.0, -102.58),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (47)",
@@ -13215,7 +13207,7 @@
       position: (16.2397, 0.0, -32.58),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (51)",
@@ -13223,7 +13215,7 @@
       position: (31.2397, 0.0, -27.58),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (64)",
@@ -13231,7 +13223,7 @@
       position: (41.2397, 0.0, -22.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (68)",
@@ -13239,7 +13231,7 @@
       position: (66.2397, 0.0, -22.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (69)",
@@ -13247,7 +13239,7 @@
       position: (51.2397, 0.0, -22.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (70)",
@@ -13255,7 +13247,7 @@
       position: (11.2397, 0.0, -57.58),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (75)",
@@ -13263,7 +13255,7 @@
       position: (11.2397, 0.0, -97.58),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (76)",
@@ -13271,7 +13263,7 @@
       position: (106.2398, 0.0, -102.5799),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (77)",
@@ -13279,7 +13271,7 @@
       position: (96.2398, 0.0, -102.5799),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (78)",
@@ -13287,7 +13279,7 @@
       position: (91.2398, 0.0, -102.5799),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (79)",
@@ -13295,7 +13287,7 @@
       position: (111.2398, 0.0, -102.5799),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (80)",
@@ -13303,7 +13295,7 @@
       position: (101.2397, 0.0, -97.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (84)",
@@ -13311,7 +13303,7 @@
       position: (86.2397, 0.0, -22.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (85)",
@@ -13319,7 +13311,7 @@
       position: (31.2397, 0.0, -102.58),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (86)",
@@ -13327,7 +13319,7 @@
       position: (41.2397, 0.0, -102.58),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (87)",
@@ -13335,7 +13327,7 @@
       position: (11.2397, 0.0, -87.58),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (88)",
@@ -13343,7 +13335,7 @@
       position: (11.2397, 0.0, -82.58),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (89)",
@@ -13351,7 +13343,7 @@
       position: (11.2397, 0.0, -62.58),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (90)",
@@ -13359,7 +13351,7 @@
       position: (76.2397, 0.0, -22.58),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (93)",
@@ -13367,7 +13359,7 @@
       position: (31.2398, 0.0, -107.5799),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (94)",
@@ -13375,7 +13367,7 @@
       position: (46.2398, 0.0, -107.5799),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (95)",
@@ -13383,7 +13375,7 @@
       position: (101.2398, 0.0, -102.5799),
       rotation: (0.0, -0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (96)",
@@ -13391,7 +13383,7 @@
       position: (11.2401, 0.0, -42.5799),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_01 (97)",
@@ -13399,7 +13391,7 @@
       position: (11.2401, 0.0, -37.5799),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_Crossing_02 (09)",
@@ -13407,7 +13399,7 @@
       position: (111.2397, 0.0, -72.58),
       rotation: (0.0, 0.7071048, 0.0, 0.70710886),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_Crossing_02 (6)",
@@ -13415,7 +13407,7 @@
       position: (41.2397, 0.0, -22.58),
       rotation: (0.0, 1.0, 0.0, 0.000002905726),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Road_Crossing_02 (8)",
@@ -13423,7 +13415,7 @@
       position: (111.2397, 0.0, -92.58),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(22),
+      material: Some(21),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Corner_01 (2)",
@@ -13431,7 +13423,7 @@
       position: (16.2397, 0.0, -97.58),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
       scale: (0.01, 0.01, 0.01),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Corner_01 (8)",
@@ -13439,7 +13431,7 @@
       position: (16.2397, 0.0, -27.58),
       rotation: (0.0, 1.0, 0.0, 0.0000028312204),
       scale: (0.01, 0.01, 0.01),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Corner_End_01 (4)",
@@ -13447,7 +13439,7 @@
       position: (116.2397, 0.0, -22.58),
       rotation: (0.0, 0.70710576, 0.0, 0.70710784),
       scale: (0.01, 0.01, 0.01),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Corner_End_01 (5)",
@@ -13455,7 +13447,7 @@
       position: (116.2399, 0.0, -107.58),
       rotation: (0.0, 1.0, 0.0, 0.0000019073486),
       scale: (0.01, 0.01, 0.01),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Corner_End_01 (6)",
@@ -13463,7 +13455,7 @@
       position: (11.2556, 0.0, -107.58),
       rotation: (0.0, 0.7071083, 0.0, -0.70710534),
       scale: (0.01, 0.01, 0.01),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Corner_End_01 (7)",
@@ -13471,7 +13463,7 @@
       position: (11.2403, 0.0, -22.58),
       rotation: (0.0, 0.0000024735925, 0.0, -1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Crossing_02 (2)",
@@ -13479,7 +13471,7 @@
       position: (116.2399, 0.0, -72.58),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Crossing_02 (3)",
@@ -13487,7 +13479,7 @@
       position: (116.2397, 0.0, -92.58),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (137)",
@@ -13495,7 +13487,7 @@
       position: (16.2397, 0.0, -42.58),
       rotation: (0.0, -0.7071071, 0.0, -0.7071065),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (138)",
@@ -13503,7 +13495,7 @@
       position: (16.2397, 0.0, -47.58),
       rotation: (0.0, -0.7071071, 0.0, -0.7071065),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (139)",
@@ -13511,7 +13503,7 @@
       position: (16.2397, 0.0, -52.58),
       rotation: (0.0, -0.7071071, 0.0, -0.7071065),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (140)",
@@ -13519,7 +13511,7 @@
       position: (16.2397, 0.0, -57.58),
       rotation: (0.0, -0.7071071, 0.0, -0.7071065),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (141)",
@@ -13527,7 +13519,7 @@
       position: (16.2397, 0.0, -62.58),
       rotation: (0.0, -0.7071071, 0.0, -0.7071065),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (142)",
@@ -13535,7 +13527,7 @@
       position: (16.2397, 0.0, -37.58),
       rotation: (0.0, -0.7071071, 0.0, -0.7071065),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (147)",
@@ -13543,7 +13535,7 @@
       position: (116.2397, 0.0, -82.58),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (148)",
@@ -13551,7 +13543,7 @@
       position: (116.2399, 0.0, -77.58),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (149)",
@@ -13559,7 +13551,7 @@
       position: (116.2397, 0.0, -67.58),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (150)",
@@ -13567,7 +13559,7 @@
       position: (41.2397, 0.0, -97.58),
       rotation: (0.0, -0.00000041723246, 0.0, -1.0),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (151)",
@@ -13575,7 +13567,7 @@
       position: (36.2397, 0.0, -97.58),
       rotation: (0.0, -0.00000041723246, 0.0, -1.0),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (158)",
@@ -13583,7 +13575,7 @@
       position: (106.2397, 0.0, -22.58),
       rotation: (0.0, 0.0000026226041, 0.0, -1.0),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (159)",
@@ -13591,7 +13583,7 @@
       position: (101.2397, 0.0, -22.58),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (160)",
@@ -13599,7 +13591,7 @@
       position: (71.2397, 0.0, -22.58),
       rotation: (0.0, 0.0000026226041, 0.0, -1.0),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (161)",
@@ -13607,7 +13599,7 @@
       position: (76.2397, 0.0, -22.58),
       rotation: (0.0, 0.0000026226041, 0.0, -1.0),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (162)",
@@ -13615,7 +13607,7 @@
       position: (66.2397, 0.0, -22.58),
       rotation: (0.0, 0.0000026226041, 0.0, -1.0),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (163)",
@@ -13623,7 +13615,7 @@
       position: (51.2397, 0.0, -22.58),
       rotation: (0.0, 0.0000026226041, 0.0, -1.0),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (164)",
@@ -13631,7 +13623,7 @@
       position: (116.2397, 0.0, -47.58),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (170)",
@@ -13639,7 +13631,7 @@
       position: (116.2397, 0.0, -42.58),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (171)",
@@ -13647,7 +13639,7 @@
       position: (116.2397, 0.0, -37.58),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (172)",
@@ -13655,7 +13647,7 @@
       position: (16.2397, 0.0, -82.58),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (173)",
@@ -13663,7 +13655,7 @@
       position: (31.2397, 0.0, -97.58),
       rotation: (0.0, -0.00000041723246, 0.0, -1.0),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (174)",
@@ -13671,7 +13663,7 @@
       position: (26.2397, 0.0, -27.58),
       rotation: (0.0, 1.0, 0.0, -0.00000020861623),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (175)",
@@ -13679,7 +13671,7 @@
       position: (21.2397, 0.0, -27.58),
       rotation: (0.0, 1.0, 0.0, -0.00000020861623),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (176)",
@@ -13687,7 +13679,7 @@
       position: (26.2397, 0.0, -97.58),
       rotation: (0.0, -0.00000041723246, 0.0, -1.0),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (177)",
@@ -13695,7 +13687,7 @@
       position: (116.2397, 0.0, -22.58),
       rotation: (0.0, -0.0000018328426, 0.0, -1.0),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (178)",
@@ -13703,7 +13695,7 @@
       position: (111.2397, 0.0, -22.58),
       rotation: (0.0, 0.0000026226041, 0.0, -1.0),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (179)",
@@ -13711,7 +13703,7 @@
       position: (16.2397, 0.0, -77.58),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (180)",
@@ -13719,7 +13711,7 @@
       position: (116.2397, 0.0, -32.58),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (181)",
@@ -13727,7 +13719,7 @@
       position: (16.2397, 0.0, -67.58),
       rotation: (0.0, -0.7071071, 0.0, -0.7071065),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (182)",
@@ -13735,7 +13727,7 @@
       position: (116.2397, 0.0, -27.58),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (184)",
@@ -13743,7 +13735,7 @@
       position: (61.2397, 0.0, -22.58),
       rotation: (0.0, 0.0000026226041, 0.0, -1.0),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (188)",
@@ -13751,7 +13743,7 @@
       position: (16.2397, 0.0, -92.58),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (190)",
@@ -13759,7 +13751,7 @@
       position: (86.2397, 0.0, -22.58),
       rotation: (0.0, 0.0000026226041, 0.0, -1.0),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (191)",
@@ -13767,7 +13759,7 @@
       position: (81.2397, 0.0, -22.58),
       rotation: (0.0, 0.0000026226041, 0.0, -1.0),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (192)",
@@ -13775,7 +13767,7 @@
       position: (56.2397, 0.0, -22.58),
       rotation: (0.0, 0.0000026226041, 0.0, -1.0),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (193)",
@@ -13783,7 +13775,7 @@
       position: (116.2398, 0.0, -52.58),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (194)",
@@ -13791,7 +13783,7 @@
       position: (116.2398, 0.0, -57.58),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (195)",
@@ -13799,7 +13791,7 @@
       position: (16.2397, 0.0, -72.58),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (199)",
@@ -13807,7 +13799,7 @@
       position: (31.2398, 0.0, -27.58),
       rotation: (0.0, 1.0, 0.0, -0.00000020861623),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (200)",
@@ -13815,7 +13807,7 @@
       position: (96.2397, 0.0, -22.58),
       rotation: (0.0, 0.0000026226041, 0.0, -1.0),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (201)",
@@ -13823,7 +13815,7 @@
       position: (16.2397, 0.0, -87.58),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (203)",
@@ -13831,7 +13823,7 @@
       position: (36.2398, 0.0, -27.58),
       rotation: (0.0, 1.0, 0.0, -0.00000020861623),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (204)",
@@ -13839,7 +13831,7 @@
       position: (116.2397, 0.0, -62.58),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (206)",
@@ -13847,7 +13839,7 @@
       position: (116.2397, 0.0, -87.58),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (207)",
@@ -13855,7 +13847,7 @@
       position: (116.2397, 0.0, -102.58),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (208)",
@@ -13863,7 +13855,7 @@
       position: (116.2397, 0.0, -97.58),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (209)",
@@ -13871,7 +13863,7 @@
       position: (91.2397, 0.0, -22.58),
       rotation: (0.0, 0.0000026226041, 0.0, -1.0),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (210)",
@@ -13879,7 +13871,7 @@
       position: (71.2398, 0.0, -107.58),
       rotation: (0.0, 1.0, 0.0, 0.00000037252897),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (211)",
@@ -13887,7 +13879,7 @@
       position: (111.2398, 0.0, -107.58),
       rotation: (0.0, -1.0, 0.0, -0.000000014901161),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (212)",
@@ -13895,7 +13887,7 @@
       position: (101.2398, 0.0, -107.58),
       rotation: (0.0, 1.0, 0.0, 0.0000017285347),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (213)",
@@ -13903,7 +13895,7 @@
       position: (81.2398, 0.0, -107.58),
       rotation: (0.0, 1.0, 0.0, 0.00000037252897),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (214)",
@@ -13911,7 +13903,7 @@
       position: (106.2398, 0.0, -107.58),
       rotation: (0.0, 1.0, 0.0, 0.0000017285347),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (215)",
@@ -13919,7 +13911,7 @@
       position: (86.2398, 0.0, -107.58),
       rotation: (0.0, 1.0, 0.0, 0.00000037252897),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (216)",
@@ -13927,7 +13919,7 @@
       position: (91.2398, 0.0, -107.58),
       rotation: (0.0, 1.0, 0.0, 0.00000037252897),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (217)",
@@ -13935,7 +13927,7 @@
       position: (96.2398, 0.0, -107.58),
       rotation: (0.0, 1.0, 0.0, 0.00000037252897),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (218)",
@@ -13943,7 +13935,7 @@
       position: (76.2398, 0.0, -107.58),
       rotation: (0.0, 1.0, 0.0, 0.00000037252897),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (219)",
@@ -13951,7 +13943,7 @@
       position: (116.2397, 0.0, -107.58),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (220)",
@@ -13959,7 +13951,7 @@
       position: (66.2398, 0.0, -107.58),
       rotation: (0.0, -1.0, 0.0, -0.000000014901161),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (221)",
@@ -13967,7 +13959,7 @@
       position: (36.2398, 0.0, -107.58),
       rotation: (0.0, 1.0, 0.0, 0.00000037252897),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (222)",
@@ -13975,7 +13967,7 @@
       position: (26.2398, 0.0, -107.58),
       rotation: (0.0, 1.0, 0.0, 0.00000037252897),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (223)",
@@ -13983,7 +13975,7 @@
       position: (41.2398, 0.0, -107.58),
       rotation: (0.0, 1.0, 0.0, 0.00000037252897),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (224)",
@@ -13991,7 +13983,7 @@
       position: (46.2398, 0.0, -107.58),
       rotation: (0.0, 1.0, 0.0, 0.00000037252897),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (225)",
@@ -13999,7 +13991,7 @@
       position: (61.2398, 0.0, -107.58),
       rotation: (0.0, 1.0, 0.0, 0.0000017285347),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (226)",
@@ -14007,7 +13999,7 @@
       position: (56.2398, 0.0, -107.58),
       rotation: (0.0, 1.0, 0.0, 0.0000017285347),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (227)",
@@ -14015,7 +14007,7 @@
       position: (51.2398, 0.0, -107.58),
       rotation: (0.0, 1.0, 0.0, 0.00000037252897),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (228)",
@@ -14023,7 +14015,7 @@
       position: (31.2398, 0.0, -107.58),
       rotation: (0.0, 1.0, 0.0, 0.00000037252897),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (229)",
@@ -14031,7 +14023,7 @@
       position: (16.2398, 0.0, -107.58),
       rotation: (0.0, 1.0, 0.0, 0.00000037252897),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (230)",
@@ -14039,7 +14031,7 @@
       position: (11.2398, 0.0, -107.58),
       rotation: (0.0, 1.0, 0.0, 0.00000037252897),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (231)",
@@ -14047,7 +14039,7 @@
       position: (21.2398, 0.0, -107.58),
       rotation: (0.0, 1.0, 0.0, 0.00000037252897),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (232)",
@@ -14055,7 +14047,7 @@
       position: (21.2397, 0.0, -22.58),
       rotation: (0.0, 0.0000026226041, 0.0, -1.0),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (233)",
@@ -14063,7 +14055,7 @@
       position: (31.2397, 0.0, -22.58),
       rotation: (0.0, 0.0000026226041, 0.0, -1.0),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (234)",
@@ -14071,7 +14063,7 @@
       position: (16.2397, 0.0, -22.58),
       rotation: (0.0, 0.0000026226041, 0.0, -1.0),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (235)",
@@ -14079,7 +14071,7 @@
       position: (36.2397, 0.0, -22.58),
       rotation: (0.0, 0.0000026226041, 0.0, -1.0),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (236)",
@@ -14087,7 +14079,7 @@
       position: (41.2397, 0.0, -22.58),
       rotation: (0.0, 0.0000026226041, 0.0, -1.0),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (237)",
@@ -14095,7 +14087,7 @@
       position: (46.2397, 0.0, -22.58),
       rotation: (0.0, 0.0000026226041, 0.0, -1.0),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (238)",
@@ -14103,7 +14095,7 @@
       position: (26.2397, 0.0, -22.58),
       rotation: (0.0, 0.0000026226041, 0.0, -1.0),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (239)",
@@ -14111,7 +14103,7 @@
       position: (11.2401, 0.0, -47.5799),
       rotation: (0.0, 0.7071072, 0.0, -0.7071065),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (240)",
@@ -14119,7 +14111,7 @@
       position: (11.2401, 0.0, -37.5799),
       rotation: (0.0, 0.7071072, 0.0, -0.7071065),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (241)",
@@ -14127,7 +14119,7 @@
       position: (11.2401, 0.0, -62.5799),
       rotation: (0.0, 0.7071072, 0.0, -0.7071065),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (242)",
@@ -14135,7 +14127,7 @@
       position: (11.2401, 0.0, -52.5799),
       rotation: (0.0, 0.7071072, 0.0, -0.7071065),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (243)",
@@ -14143,7 +14135,7 @@
       position: (11.2557, 0.0, -102.5799),
       rotation: (0.0, -0.7071069, 0.0, 0.70710677),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (244)",
@@ -14151,7 +14143,7 @@
       position: (11.2556, 0.0, -92.5799),
       rotation: (0.0, 0.7071082, 0.0, -0.70710546),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (245)",
@@ -14159,7 +14151,7 @@
       position: (11.2556, 0.0, -72.5799),
       rotation: (0.0, 0.7071072, 0.0, -0.7071065),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (246)",
@@ -14167,7 +14159,7 @@
       position: (11.2556, 0.0, -97.58),
       rotation: (0.0, 0.7071082, 0.0, -0.70710546),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (247)",
@@ -14175,7 +14167,7 @@
       position: (11.2556, 0.0, -77.5799),
       rotation: (0.0, 0.7071072, 0.0, -0.7071065),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (248)",
@@ -14183,7 +14175,7 @@
       position: (11.2556, 0.0, -82.5799),
       rotation: (0.0, 0.7071072, 0.0, -0.7071065),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (249)",
@@ -14191,7 +14183,7 @@
       position: (11.2556, 0.0, -87.58),
       rotation: (0.0, 0.7071072, 0.0, -0.7071065),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (250)",
@@ -14199,7 +14191,7 @@
       position: (11.2401, 0.0, -67.5799),
       rotation: (0.0, 0.7071072, 0.0, -0.7071065),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (251)",
@@ -14207,7 +14199,7 @@
       position: (11.2401, 0.0, -42.5799),
       rotation: (0.0, 0.7071072, 0.0, -0.7071065),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (252)",
@@ -14215,7 +14207,7 @@
       position: (11.2401, 0.0, -27.5799),
       rotation: (0.0, 0.7071072, 0.0, -0.7071065),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (253)",
@@ -14223,7 +14215,7 @@
       position: (11.2401, 0.0, -32.5799),
       rotation: (0.0, 0.7071072, 0.0, -0.7071065),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (254)",
@@ -14231,7 +14223,7 @@
       position: (11.24, 0.0, -22.5799),
       rotation: (0.0, 0.7071072, 0.0, -0.7071065),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Roads/SM_Env_Sidewalk_Straight_01 (255)",
@@ -14239,7 +14231,7 @@
       position: (11.2401, 0.0, -57.5799),
       rotation: (0.0, 0.7071072, 0.0, -0.7071065),
       scale: (0.0001, 0.0001, 0.0001),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Rocks/Rock_BR_01_rework",
@@ -14247,7 +14239,7 @@
       position: (10.95, -0.5371, -4.91),
       rotation: (0.6731973, -0.21634546, 0.21634546, 0.6731973),
       scale: (0.6337, 0.3752, 0.4389),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Rocks/Rock_BR_01_rework (1)",
@@ -14255,7 +14247,7 @@
       position: (133.73, -0.7471, -7.7),
       rotation: (0.6980042, -0.11309379, 0.11309379, 0.6980042),
       scale: (0.8802, 0.5211, 0.6096),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Rocks/Rock_BR_01_rework (2)",
@@ -14263,7 +14255,7 @@
       position: (74.982, -0.2579, -5.8222),
       rotation: (0.5729145, 0.41445023, -0.41445023, 0.5729145),
       scale: (0.7401, 0.4382, 0.5126),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Rocks/Rock_BR_02_rework",
@@ -14271,7 +14263,7 @@
       position: (18.0, -0.3871, -3.41),
       rotation: (-0.696712, -0.12079911, 0.12079911, -0.696712),
       scale: (0.8162, 0.2023, 0.2056),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Rocks/Rock_BR_02_rework (1)",
@@ -14279,7 +14271,7 @@
       position: (128.48, -0.28, -123.12),
       rotation: (-0.619556, -0.34080833, 0.34080833, -0.61955607),
       scale: (0.8162, 0.2023, 0.2056),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Rocks/Rock_BR_02_rework (2)",
@@ -14287,7 +14279,7 @@
       position: (138.9, -0.4609, -45.2),
       rotation: (-0.59365183, 0.3841581, -0.3841578, -0.5936522),
       scale: (0.9605, 0.2381, 0.242),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Rocks/Rock_BR_02_rework (3)",
@@ -14295,7 +14287,7 @@
       position: (140.62, -0.4271, -16.57),
       rotation: (-0.5921448, 0.38647705, -0.386477, -0.59214497),
       scale: (1.1727, 0.2907, 0.2954),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Rocks/Rock_BR_02_rework (4)",
@@ -14303,7 +14295,7 @@
       position: (-5.09, -0.28, -41.94),
       rotation: (-0.619556, -0.34080833, 0.34080833, -0.61955607),
       scale: (0.8162, 0.2023, 0.2056),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Rocks/Rock_BR_03_rework (2)",
@@ -14311,7 +14303,7 @@
       position: (136.57, -0.21, -103.47),
       rotation: (0.32771206, -0.6265819, 0.6265819, 0.32771206),
       scale: (0.6624, 0.1642, 0.1669),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Rocks/Rock_BR_03_rework (4)",
@@ -14319,7 +14311,7 @@
       position: (72.53, -0.28, -120.7),
       rotation: (0.026841778, -0.70242566, 0.71124214, -0.0035274955),
       scale: (0.9961, 0.247, 0.2509),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Rocks/Rock_BR_03_rework (5)",
@@ -14327,7 +14319,7 @@
       position: (-1.4525, -0.26, -110.6051),
       rotation: (0.52967834, -0.46844518, 0.46844518, 0.52967834),
       scale: (0.6624, 0.1642, 0.1669),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Signs/SM_Prop_Sign_Stop_01 (1)/SM_Prop_Sign_Stop_01/SM_Prop_Sign_Stop_01",
@@ -14335,7 +14327,7 @@
       position: (18.8097, 0.0399, -29.93),
       rotation: (0.0, 0.7071099, 0.0, -0.7071037),
       scale: (1.5, 1.5, 1.5),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Signs/SM_Prop_Sign_Stop_01/SM_Prop_Sign_Stop_01/SM_Prop_Sign_Stop_01",
@@ -14343,7 +14335,7 @@
       position: (19.0097, 0.0399, -95.26),
       rotation: (0.0, 0.7071099, 0.0, -0.7071037),
       scale: (1.5, 1.5, 1.5),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Street Lamps/SM_Prop_Streetlamp_02 (19)/SM_Prop_Streetlamp_02/SM_Prop_Streetlamp_02",
@@ -14351,7 +14343,7 @@
       position: (105.6397, -0.003, -72.77),
       rotation: (0.0, 0.000076889984, 0.0, -1.0),
       scale: (0.015, 0.015, 0.015),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Street Lamps/SM_Prop_Streetlamp_02 (20)/SM_Prop_Streetlamp_02/SM_Prop_Streetlamp_02",
@@ -14359,7 +14351,7 @@
       position: (86.8797, -0.003, -91.93),
       rotation: (0.0, 0.000076889984, 0.0, -1.0),
       scale: (0.015, 0.015, 0.015),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Street Lamps/SM_Prop_Streetlamp_02 (21)/SM_Prop_Streetlamp_02/SM_Prop_Streetlamp_02",
@@ -14367,7 +14359,7 @@
       position: (75.2397, -0.003, -20.73),
       rotation: (0.0, 0.000076889984, 0.0, -1.0),
       scale: (0.015, 0.015, 0.015),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Street Lamps/SM_Prop_Streetlamp_02 (22)/SM_Prop_Streetlamp_02/SM_Prop_Streetlamp_02",
@@ -14375,7 +14367,7 @@
       position: (15.1598, -0.003, -20.73),
       rotation: (0.0, 0.000076889984, 0.0, -1.0),
       scale: (0.015, 0.015, 0.015),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Street Lamps/SM_Prop_Streetlamp_02 (23)/SM_Prop_Streetlamp_02/SM_Prop_Streetlamp_02",
@@ -14383,7 +14375,7 @@
       position: (118.3154, -0.0007, -81.05),
       rotation: (0.0, 0.000076889984, 0.0, -1.0),
       scale: (0.015, 0.015, 0.015),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Street Lamps/SM_Prop_Streetlamp_02 (25)/SM_Prop_Streetlamp_02/SM_Prop_Streetlamp_02",
@@ -14391,7 +14383,7 @@
       position: (58.1797, -0.003, -20.73),
       rotation: (0.0, 0.000076889984, 0.0, -1.0),
       scale: (0.015, 0.015, 0.015),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Street Lamps/SM_Prop_Streetlamp_02 (27)/SM_Prop_Streetlamp_02/SM_Prop_Streetlamp_02",
@@ -14399,7 +14391,7 @@
       position: (118.2998, -0.003, -34.82),
       rotation: (0.0, 0.000076889984, 0.0, -1.0),
       scale: (0.015, 0.015, 0.015),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Street Lamps/SM_Prop_Streetlamp_02 (28)/SM_Prop_Streetlamp_02/SM_Prop_Streetlamp_02",
@@ -14407,7 +14399,7 @@
       position: (65.6497, -0.003, -91.93),
       rotation: (0.0, 0.000076889984, 0.0, -1.0),
       scale: (0.015, 0.015, 0.015),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Street Lamps/SM_Prop_Streetlamp_02 (29)/SM_Prop_Streetlamp_02/SM_Prop_Streetlamp_02",
@@ -14415,7 +14407,7 @@
       position: (110.3498, -0.003, -20.73),
       rotation: (0.0, 0.000076889984, 0.0, -1.0),
       scale: (0.015, 0.015, 0.015),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Street Lamps/SM_Prop_Streetlamp_02 (33)/SM_Prop_Streetlamp_02/SM_Prop_Streetlamp_02",
@@ -14423,7 +14415,7 @@
       position: (105.6397, -0.003, -51.48),
       rotation: (0.0, 0.000076889984, 0.0, -1.0),
       scale: (0.015, 0.015, 0.015),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Street Lamps/SM_Prop_Streetlamp_02 (34)/SM_Prop_Streetlamp_02/SM_Prop_Streetlamp_02",
@@ -14431,7 +14423,7 @@
       position: (47.1497, -0.003, -50.91),
       rotation: (0.0, 0.000076889984, 0.0, -1.0),
       scale: (0.015, 0.015, 0.015),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Street Lamps/SM_Prop_Streetlamp_02 (35)/SM_Prop_Streetlamp_02/SM_Prop_Streetlamp_02",
@@ -14439,7 +14431,7 @@
       position: (86.5297, -0.003, -33.35),
       rotation: (0.0, 0.70716023, 0.0, -0.7070534),
       scale: (0.015, 0.015, 0.015),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Street Lamps/SM_Prop_Streetlamp_02 (36)/SM_Prop_Streetlamp_02/SM_Prop_Streetlamp_02",
@@ -14447,7 +14439,7 @@
       position: (47.1497, -0.003, -72.83),
       rotation: (0.0, 0.000076889984, 0.0, -1.0),
       scale: (0.015, 0.015, 0.015),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Street Lamps/SM_Prop_Streetlamp_02 (37)/SM_Prop_Streetlamp_02/SM_Prop_Streetlamp_02",
@@ -14455,7 +14447,7 @@
       position: (118.3154, -0.0007, -55.79),
       rotation: (0.0, 0.000076889984, 0.0, -1.0),
       scale: (0.015, 0.015, 0.015),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Street Lamps/SM_Prop_Streetlamp_02 (38)/SM_Prop_Streetlamp_02/SM_Prop_Streetlamp_02",
@@ -14463,7 +14455,7 @@
       position: (93.7098, -0.003, -20.73),
       rotation: (0.0, 0.000076889984, 0.0, -1.0),
       scale: (0.015, 0.015, 0.015),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Street Lamps/SM_Prop_Streetlamp_02 (39)/SM_Prop_Streetlamp_02/SM_Prop_Streetlamp_02",
@@ -14471,7 +14463,7 @@
       position: (65.2398, -0.003, -33.3499),
       rotation: (0.0, 0.70716023, 0.0, -0.7070534),
       scale: (0.015, 0.015, 0.015),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Street Lamps/SM_Prop_Streetlamp_02 (41)/SM_Prop_Streetlamp_02/SM_Prop_Streetlamp_02",
@@ -14479,7 +14471,7 @@
       position: (31.7998, -0.003, -20.73),
       rotation: (0.0, 0.000076889984, 0.0, -1.0),
       scale: (0.015, 0.015, 0.015),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/TableTennis",
@@ -14487,7 +14479,7 @@
       position: (29.3397, -0.0021, -55.66),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (1.0, 1.0, 1.0),
-      material: Some(23),
+      material: Some(22),
     ),
     (
       path: "Map/Environment/TableTennis/SM_Prop_TableTennis_Ball_01",
@@ -14495,7 +14487,7 @@
       position: (28.2697, 0.8983, -55.46),
       rotation: (-0.17986369, -0.0058446, 0.049467035, 0.9824296),
       scale: (1.0, 1.0, 1.0),
-      material: Some(23),
+      material: Some(22),
     ),
     (
       path: "Map/Environment/TableTennis/SM_Prop_TableTennis_Paddle_01",
@@ -14503,7 +14495,7 @@
       position: (27.7697, 0.876, -55.427),
       rotation: (-0.6659584, -0.2561495, -0.26261938, 0.6495521),
       scale: (1.0, 1.0, 1.0),
-      material: Some(23),
+      material: Some(22),
     ),
     (
       path: "Map/Environment/TableTennis/SM_Prop_TableTennis_Paddle_01 (1)",
@@ -14511,7 +14503,7 @@
       position: (28.0797, 0.876, -54.951),
       rotation: (-0.7123265, 0.069385014, 0.071137264, 0.69477785),
       scale: (1.0, 1.0, 1.0),
-      material: Some(23),
+      material: Some(22),
     ),
     (
       path: "Map/Environment/TableTennis/SM_Prop_TableTennis_Paddle_01 (2)",
@@ -14519,7 +14511,7 @@
       position: (30.2667, 0.876, -56.272),
       rotation: (-0.22725722, -0.6621162, -0.6788399, 0.22165895),
       scale: (1.0, 1.0, 1.0),
-      material: Some(23),
+      material: Some(22),
     ),
     (
       path: "Map/Environment/TableTennis/SM_Prop_TableTennis_Paddle_01 (3)",
@@ -14527,7 +14519,7 @@
       position: (30.2468, 0.876, -55.064),
       rotation: (-0.5956274, 0.3873284, 0.39711115, 0.58095396),
       scale: (1.0, 1.0, 1.0),
-      material: Some(23),
+      material: Some(22),
     ),
     (
       path: "Map/Environment/Terrain/CityLOLBall_Terrain",
@@ -14535,7 +14527,7 @@
       position: (121.2553, 0.0043, -17.58),
       rotation: (-0.000000021855694, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Terrain/Ground_Town_Fixed_Rework/Ground_Town_Fixed_Rework",
@@ -14543,7 +14535,7 @@
       position: (31.2397, 0.0, -71.28),
       rotation: (0.70710677, 0.0, 0.0, 0.7071068),
       scale: (0.04, 0.0, 0.01),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Terrain/Plaza_Ground_Fixed",
@@ -14551,7 +14543,7 @@
       position: (111.2397, -0.0023, -97.58),
       rotation: (0.0, -0.7071068, 0.7071068, 0.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/SM_Env_Tree_Base_01 (15)",
@@ -14559,7 +14551,7 @@
       position: (38.7397, 0.081, -35.08),
       rotation: (0.0, 0.70710784, 0.0, -0.70710576),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/SM_Env_Tree_Base_01 (16)",
@@ -14567,7 +14559,7 @@
       position: (31.2397, 0.081, -35.08),
       rotation: (0.0, 0.70710784, 0.0, -0.70710576),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/SM_Env_Tree_Base_01 (20)",
@@ -14575,7 +14567,7 @@
       position: (72.4997, 0.081, -52.5),
       rotation: (0.0, 0.70710784, 0.0, -0.70710576),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/SM_Env_Tree_Base_01 (21)",
@@ -14583,7 +14575,7 @@
       position: (23.7397, 0.081, -35.08),
       rotation: (0.0, 0.70710784, 0.0, -0.70710576),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/SM_Env_Tree_Base_01 (25)",
@@ -14591,7 +14583,7 @@
       position: (64.9997, 0.081, -57.5),
       rotation: (0.0, 0.70710784, 0.0, -0.70710576),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/SM_Env_Tree_Base_01 (27)",
@@ -14599,7 +14591,7 @@
       position: (64.9997, 0.081, -67.5),
       rotation: (0.0, 0.70710784, 0.0, -0.70710576),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/SM_Env_Tree_Base_01 (28)",
@@ -14607,7 +14599,7 @@
       position: (72.4997, 0.081, -72.5),
       rotation: (0.0, 0.70710784, 0.0, -0.70710576),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/SM_Env_Tree_Base_01 (29)",
@@ -14615,7 +14607,7 @@
       position: (79.9997, 0.081, -72.5),
       rotation: (0.0, 0.70710784, 0.0, -0.70710576),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/SM_Env_Tree_Base_01 (30)",
@@ -14623,7 +14615,7 @@
       position: (87.4997, 0.081, -67.5),
       rotation: (0.0, 0.70710784, 0.0, -0.70710576),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/SM_Env_Tree_Base_01 (31)",
@@ -14631,7 +14623,7 @@
       position: (87.4997, 0.081, -57.5),
       rotation: (0.0, 0.70710784, 0.0, -0.70710576),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/SM_Env_Tree_Base_01 (32)",
@@ -14639,7 +14631,7 @@
       position: (79.9997, 0.081, -52.5),
       rotation: (0.0, 0.70710784, 0.0, -0.70710576),
       scale: (1.0, 1.0, 1.0),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (1)/Tree_01_fixed/Tree_01_fixed",
@@ -14647,7 +14639,7 @@
       position: (72.4842, -0.04, -72.5),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (10)/Tree_01_fixed/Tree_01_fixed",
@@ -14655,7 +14647,7 @@
       position: (51.8742, -0.04, -72.07),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (11)/Tree_01_fixed/Tree_01_fixed",
@@ -14663,7 +14655,7 @@
       position: (56.5342, -0.04, -85.65),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (13)/Tree_01_fixed/Tree_01_fixed",
@@ -14671,7 +14663,7 @@
       position: (37.3942, -0.04, -86.06),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (15)/Tree_01_fixed/Tree_01_fixed",
@@ -14679,7 +14671,7 @@
       position: (27.5942, -0.04, -83.91),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (16)/Tree_01_fixed/Tree_01_fixed",
@@ -14687,7 +14679,7 @@
       position: (39.1542, -0.04, -76.29),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (17)/Tree_01_fixed/Tree_01_fixed",
@@ -14695,7 +14687,7 @@
       position: (37.7942, -0.04, -73.6),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (2)/Tree_01_fixed/Tree_01_fixed",
@@ -14703,7 +14695,7 @@
       position: (79.9842, -0.04, -72.5),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (21)/Tree_01_fixed/Tree_01_fixed",
@@ -14711,7 +14703,7 @@
       position: (35.0542, -0.04, -68.43),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (24)/Tree_01_fixed/Tree_01_fixed",
@@ -14719,7 +14711,7 @@
       position: (30.0342, -0.04, -65.02),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (27)/Tree_01_fixed/Tree_01_fixed",
@@ -14727,7 +14719,7 @@
       position: (25.8342, -0.04, -68.26),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (28)/Tree_01_fixed/Tree_01_fixed",
@@ -14735,7 +14727,7 @@
       position: (84.8142, -0.04, -87.38),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (3)/Tree_01_fixed/Tree_01_fixed",
@@ -14743,7 +14735,7 @@
       position: (87.4842, -0.04, -67.5),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (30)/Tree_01_fixed/Tree_01_fixed",
@@ -14751,7 +14743,7 @@
       position: (101.2542, -0.04, -69.18),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (31)/Tree_01_fixed/Tree_01_fixed",
@@ -14759,7 +14751,7 @@
       position: (94.7442, -0.04, -39.15),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (32)/Tree_01_fixed/Tree_01_fixed",
@@ -14767,7 +14759,7 @@
       position: (62.1542, -0.04, -38.81),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (34)/Tree_01_fixed/Tree_01_fixed",
@@ -14775,7 +14767,7 @@
       position: (52.0842, -0.04, -54.72),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (35)/Tree_01_fixed/Tree_01_fixed",
@@ -14783,7 +14775,7 @@
       position: (37.5842, -0.04, -54.7),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (36)/Tree_01_fixed/Tree_01_fixed",
@@ -14791,7 +14783,7 @@
       position: (27.6742, -0.04, -52.29),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (37)/Tree_01_fixed/Tree_01_fixed",
@@ -14799,7 +14791,7 @@
       position: (22.9142, -0.04, -55.77),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (38)/Tree_01_fixed/Tree_01_fixed",
@@ -14807,7 +14799,7 @@
       position: (38.7442, -0.04, -35.0),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (39)/Tree_01_fixed/Tree_01_fixed",
@@ -14815,7 +14807,7 @@
       position: (31.2442, -0.04, -35.0),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (4)/Tree_01_fixed/Tree_01_fixed",
@@ -14823,7 +14815,7 @@
       position: (87.4842, -0.04, -57.5),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (40)/Tree_01_fixed/Tree_01_fixed",
@@ -14831,7 +14823,7 @@
       position: (23.7442, -0.04, -35.0),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (41)/Tree_01_fixed/Tree_01_fixed",
@@ -14839,7 +14831,7 @@
       position: (20.6242, -0.04, -14.7),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (42)/Tree_01_fixed/Tree_01_fixed",
@@ -14847,7 +14839,7 @@
       position: (29.0542, -0.04, -17.03),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (43)/Tree_01_fixed/Tree_01_fixed",
@@ -14855,7 +14847,7 @@
       position: (27.3742, -0.04, -13.28),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (44)/Tree_01_fixed/Tree_01_fixed",
@@ -14863,7 +14855,7 @@
       position: (85.7442, -0.04, -16.46),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (45)/Tree_01_fixed/Tree_01_fixed",
@@ -14871,7 +14863,7 @@
       position: (122.65, -0.04, -22.27),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (46)/Tree_01_fixed/Tree_01_fixed",
@@ -14879,7 +14871,7 @@
       position: (124.9442, -0.04, -28.04),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (47)/Tree_01_fixed/Tree_01_fixed",
@@ -14887,7 +14879,7 @@
       position: (52.6842, -0.04, -113.4),
       rotation: (0.12576717, 0.6958324, -0.6958324, 0.12576717),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (48)/Tree_01_fixed/Tree_01_fixed",
@@ -14895,7 +14887,7 @@
       position: (43.9842, -0.04, -113.8),
       rotation: (0.12576717, 0.6958324, -0.6958324, 0.12576717),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (49)/Tree_01_fixed/Tree_01_fixed",
@@ -14903,7 +14895,7 @@
       position: (46.8584, -0.04, -117.0929),
       rotation: (0.12576717, 0.6958324, -0.6958324, 0.12576717),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (5)/Tree_01_fixed/Tree_01_fixed",
@@ -14911,7 +14903,7 @@
       position: (79.9842, -0.04, -52.5),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (50)/Tree_01_fixed/Tree_01_fixed",
@@ -14919,7 +14911,7 @@
       position: (125.1842, -0.04, -79.5),
       rotation: (0.12576717, 0.6958324, -0.6958324, 0.12576717),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (51)/Tree_01_fixed/Tree_01_fixed",
@@ -14927,7 +14919,7 @@
       position: (118.9842, -0.04, -113.5),
       rotation: (0.12576717, 0.6958324, -0.6958324, 0.12576717),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (52)/Tree_01_fixed/Tree_01_fixed",
@@ -14935,7 +14927,7 @@
       position: (10.7842, -0.04, -113.9),
       rotation: (0.12576717, 0.6958324, -0.6958324, 0.12576717),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (53)/Tree_01_fixed/Tree_01_fixed",
@@ -14943,7 +14935,7 @@
       position: (3.8842, -0.04, -53.0),
       rotation: (0.12576717, 0.6958324, -0.6958324, 0.12576717),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (8)/Tree_01_fixed/Tree_01_fixed",
@@ -14951,7 +14943,7 @@
       position: (72.4842, -0.04, -52.5),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed (9)/Tree_01_fixed/Tree_01_fixed",
@@ -14959,7 +14951,7 @@
       position: (64.9842, -0.04, -57.5),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
     (
       path: "Map/Environment/Trees/Tree_01_fixed/Tree_01_fixed/Tree_01_fixed",
@@ -14967,38 +14959,10 @@
       position: (64.9842, -0.04, -67.5),
       rotation: (0.7071068, 0.0, 0.0, 0.7071068),
       scale: (1.96, 1.96, 1.96),
-      material: Some(6),
+      material: Some(5),
     ),
   ],
   materials: [
-    (
-      name: "Baked_Neon_Ball",
-      shader: "BasicToonShader",
-      color: (0.0, 0.0, 0.0, 1.0),
-      texture_st: (1.0, 1.0, 0.0, 0.0),
-      emission_texture: Some("Baked_Neon_Ball"),
-      floats: {
-        "_LightWrapFactor": 0.5,
-        "_Metallic": 0.0,
-        "_RampSmoothing": 0.5,
-        "_RampThreshold": 0.5,
-        "_RimMax": 1.0,
-        "_RimMin": 0.5,
-        "_Smoothness": 0.5,
-        "_SpecularRoughnessPBR": 0.664,
-        "_SpecularShadowAttenuation": 0.25,
-        "_Surface": 0.0,
-        "_UseRim": 0.0,
-      },
-      colors: {
-        "_Emission1": (1.0, 1.0, 1.0, 1.0),
-        "_EmissionColor": (1.0, 1.0, 1.0, 1.0),
-        "_HColor": (0.75, 0.75, 0.75, 1.0),
-        "_RimColor": (0.8, 0.8, 0.8, 0.5),
-        "_SColor": (0.2, 0.2, 0.2, 1.0),
-        "_SpecularColor": (0.5, 0.5, 0.5, 1.0),
-      },
-    ),
     (
       name: "Hoop Blue",
       shader: "LolBallGround",

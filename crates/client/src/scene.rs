@@ -141,8 +141,8 @@ fn prop_material(
         .as_ref()
         .map(|t| crate::boot::map_texture(server, t));
     let [sx, sy, ox, oy] = m.texture_st;
-    let transparent = m.floats.get("_Surface").is_some_and(|&v| v > 0.5)
-        || m.shader.contains("Transparent");
+    let transparent =
+        m.floats.get("_Surface").is_some_and(|&v| v > 0.5) || m.shader.contains("Transparent");
     let toon = ["ToonShader", "Toony"].iter().any(|k| m.shader.contains(k));
     if toon {
         let mut props = serde_json::Map::new();
@@ -192,9 +192,9 @@ fn prop_material(
     }))
 }
 
-/// A map prop waiting for its GLB.
+/// A map prop waiting for its GLB ("Starting..." waits for these, `main.rs`).
 #[derive(Component)]
-struct PropMesh(Handle<Gltf>, PropMat);
+pub(crate) struct PropMesh(Handle<Gltf>, PropMat);
 
 /// Props get their mesh (every primitive of the file's first mesh) once the GLB is in.
 fn prop_meshes(
@@ -202,8 +202,14 @@ fn prop_meshes(
     q: Query<(Entity, &PropMesh)>,
     gltfs: Res<Assets<Gltf>>,
     gltf_meshes: Res<Assets<bevy::gltf::GltfMesh>>,
+    server: Res<AssetServer>,
 ) {
     for (e, p) in &q {
+        if server.load_state(p.0.id()).is_failed() {
+            warn!("a map mesh failed to load; it is left out");
+            commands.entity(e).remove::<PropMesh>();
+            continue;
+        }
         let Some(m) = gltfs
             .get(&p.0)
             .and_then(|g| g.meshes.first())

@@ -80,7 +80,10 @@ fn spawn(
     }
     let cube = meshes.add(Cuboid::new(1.0, 1.0, 1.0));
     let ids: Vec<_> = standard.ids().collect();
-    for h in ids.into_iter().filter_map(|id| standard.get_strong_handle(id)) {
+    for h in ids
+        .into_iter()
+        .filter_map(|id| standard.get_strong_handle(id))
+    {
         commands.spawn((
             Warmup,
             Mesh3d(cube.clone()),

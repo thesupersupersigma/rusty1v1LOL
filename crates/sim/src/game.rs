@@ -98,10 +98,12 @@ pub struct Roll<'a> {
 }
 
 impl Match {
-    /// Whether `mode` runs the match flow: every online mode (`GameManager` runs in every map scene;
-    /// offline Practice has no win condition and is left as it was).
+    /// Whether `mode` runs the match flow: every online mode (`GameManager` runs in every map scene),
+    /// and the offline ones with a win condition; offline Practice has none and is left as it was.
     pub fn applies(mode: &ModeInfo) -> bool {
-        !mode.is_offline
+        // Offline modes with a win condition (bots practice, offline Showdown, Zombies; Task 12) run the
+        // match flow too; Practice, the trainers and the tutorials (`Undefined`) do not.
+        !mode.is_offline || mode.win_condition_type != WinConditionType::Undefined
     }
 
     pub fn new() -> Self {
@@ -537,6 +539,11 @@ impl Default for Match {
     }
 }
 
+/// `ModeInfo.CanSelectTeamInLobby`: `IsTeams && IsCustomGame && CanSelectTeamsInMode` (`ModeInfo.cs`).
+pub fn can_select_team_in_lobby(mode: &ModeInfo) -> bool {
+    mode.is_teams && mode.is_custom_game && mode.can_select_teams_in_mode
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -654,9 +661,4 @@ mod tests {
         };
         assert!(o.tie && o.winners == [0, 2], "{o:?}");
     }
-}
-
-/// `ModeInfo.CanSelectTeamInLobby`: `IsTeams && IsCustomGame && CanSelectTeamsInMode` (`ModeInfo.cs`).
-pub fn can_select_team_in_lobby(mode: &ModeInfo) -> bool {
-    mode.is_teams && mode.is_custom_game && mode.can_select_teams_in_mode
 }

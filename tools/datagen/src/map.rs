@@ -69,23 +69,83 @@ const MAPS: &[(&str, &str, &str)] = &[
         "Maps/BoxFight_Big",
     ),
     ("maps/Cubes.ron", "ZoneWars__Cubes", "Maps/ZoneWars/Cubes"),
-    ("maps/BR_City.ron", "Battle_Royale__BR_City", "Maps/Battle_Royale/BR_City"),
-    ("maps/BR_Western.ron", "Battle_Royale__BR_Western", "Maps/Battle_Royale/BR_Western"),
-    ("maps/BR_Dragons_Island.ron", "Battle_Royale__BR_Dragons_Island", "Maps/Battle_Royale/BR_Dragons_Island"),
-    ("maps/Mini_BR_City.ron", "Battle_Royale__Mini_BR_City", "Maps/Battle_Royale/Mini_BR_City"),
-    ("maps/BR_Practice_City.ron", "Battle_Royale__BR_Practice_City", "Maps/Battle_Royale/BR_Practice_City"),
-    ("maps/Clash_City.ron", "1v1_Clash__Clash_City", "Maps/1v1_Clash/Clash_City"),
-    ("maps/Clash_Western.ron", "1v1_Clash__Clash_Western", "Maps/1v1_Clash/Clash_Western"),
+    (
+        "maps/BR_City.ron",
+        "Battle_Royale__BR_City",
+        "Maps/Battle_Royale/BR_City",
+    ),
+    (
+        "maps/BR_Western.ron",
+        "Battle_Royale__BR_Western",
+        "Maps/Battle_Royale/BR_Western",
+    ),
+    (
+        "maps/BR_Dragons_Island.ron",
+        "Battle_Royale__BR_Dragons_Island",
+        "Maps/Battle_Royale/BR_Dragons_Island",
+    ),
+    (
+        "maps/Mini_BR_City.ron",
+        "Battle_Royale__Mini_BR_City",
+        "Maps/Battle_Royale/Mini_BR_City",
+    ),
+    (
+        "maps/BR_Practice_City.ron",
+        "Battle_Royale__BR_Practice_City",
+        "Maps/Battle_Royale/BR_Practice_City",
+    ),
+    (
+        "maps/Clash_City.ron",
+        "1v1_Clash__Clash_City",
+        "Maps/1v1_Clash/Clash_City",
+    ),
+    (
+        "maps/Clash_Western.ron",
+        "1v1_Clash__Clash_Western",
+        "Maps/1v1_Clash/Clash_Western",
+    ),
     ("maps/Zombies.ron", "Maps__Zombies", "Maps/Zombies"),
-    ("maps/LOLBall_Arena.ron", "LOL_Ball__LOLBall_Arena", "Maps/LOL_Ball/LOLBall_Arena"),
-    ("maps/LOLBall_City.ron", "LOL_Ball__LOLBall_City", "Maps/LOL_Ball/LOLBall_City"),
-    ("maps/LOLBall_Western.ron", "LOL_Ball__LOLBall_Western", "Maps/LOL_Ball/LOLBall_Western"),
+    (
+        "maps/LOLBall_Arena.ron",
+        "LOL_Ball__LOLBall_Arena",
+        "Maps/LOL_Ball/LOLBall_Arena",
+    ),
+    (
+        "maps/LOLBall_City.ron",
+        "LOL_Ball__LOLBall_City",
+        "Maps/LOL_Ball/LOLBall_City",
+    ),
+    (
+        "maps/LOLBall_Western.ron",
+        "LOL_Ball__LOLBall_Western",
+        "Maps/LOL_Ball/LOLBall_Western",
+    ),
     ("maps/Farm.ron", "Maps__Farm", "Maps/Farm"),
-    ("maps/CityMap.ron", "ZoneWars__CityMap", "Maps/ZoneWars/CityMap"),
-    ("maps/AimTrainer.ron", "Offline__AimTrainer", "Maps/Offline/AimTrainer"),
-    ("maps/WeaponTestOffline.ron", "Offline__WeaponTestOffline", "Maps/Offline/WeaponTestOffline"),
-    ("maps/ShortTutorial.ron", "Other__ShortTutorial", "Other/ShortTutorial"),
-    ("maps/LongTutorial.ron", "Other__LongTutorial", "Other/LongTutorial"),
+    (
+        "maps/CityMap.ron",
+        "ZoneWars__CityMap",
+        "Maps/ZoneWars/CityMap",
+    ),
+    (
+        "maps/AimTrainer.ron",
+        "Offline__AimTrainer",
+        "Maps/Offline/AimTrainer",
+    ),
+    (
+        "maps/WeaponTestOffline.ron",
+        "Offline__WeaponTestOffline",
+        "Maps/Offline/WeaponTestOffline",
+    ),
+    (
+        "maps/ShortTutorial.ron",
+        "Other__ShortTutorial",
+        "Other/ShortTutorial",
+    ),
+    (
+        "maps/LongTutorial.ron",
+        "Other__LongTutorial",
+        "Other/LongTutorial",
+    ),
 ];
 
 /// Unity's built-in meshes by fileID (`Library/unity default resources`).
@@ -394,6 +454,10 @@ fn extract(re: &Path, dump: &str, scene: &str, modes: &Table, guids: &Guids) -> 
         if !r.enabled || !s.active(r.go)? || common.ui(t)? || s.gos[&r.go].layer == ZONE_LAYER {
             continue;
         }
+        // Moving things (crates, pickups, bots, balls) are drawn by their own code.
+        if dynamic(&s.path(r.go)?) {
+            continue;
+        }
         let (p, q, scl) = s.world(t)?;
         let material = match r.materials.first() {
             Some(g) => Some(match material_index.get(g) {
@@ -598,7 +662,10 @@ fn loot(lines: &[serde_json::Value], s: &Scene, guids: &Guids) -> Res<Option<Loo
             weapons: range("_minWeaponsToSpawn", "_maxWeaponsToSpawn")?,
             restorative_count: range("_minRestorativesToSpawn", "_maxRestorativesToSpawn")?,
             ammo_chance: n("_weaponAmmoDropChance")?,
-            ammo_count: range("_minWeaponAmmoPickupsToSpawn", "_maxWeaponAmmoPickupsToSpawn")?,
+            ammo_count: range(
+                "_minWeaponAmmoPickupsToSpawn",
+                "_maxWeaponAmmoPickupsToSpawn",
+            )?,
             materials_chance: n("_buildingAmmoDropChance")?,
             materials_count: range(
                 "_minBuildingAmmoPickupsToSpawn",
@@ -611,13 +678,15 @@ fn loot(lines: &[serde_json::Value], s: &Scene, guids: &Guids) -> Res<Option<Loo
         });
     }
     crates.sort_by(|a, b| a.path.cmp(&b.path));
-    Ok((!weapon_pools.is_empty() || !weapon_pickups.is_empty() || !crates.is_empty()).then_some(
-        Loot {
-            weapon_pools,
-            weapon_pickups,
-            crates,
-        },
-    ))
+    Ok(
+        (!weapon_pools.is_empty() || !weapon_pickups.is_empty() || !crates.is_empty()).then_some(
+            Loot {
+                weapon_pools,
+                weapon_pickups,
+                crates,
+            },
+        ),
+    )
 }
 
 /// `JustPlay.Bots.Graph`: its nodes (`_nodes`, the `Node` scripts) at their GameObjects' world positions, and
@@ -638,13 +707,25 @@ fn bot_graph(lines: &[serde_json::Value], s: &Scene) -> Res<Option<BotGraph>> {
     let by_go: HashMap<i64, &serde_json::Value> = lines
         .iter()
         .filter(|v| v["class"] == "Node")
-        .filter_map(|v| Some((v["fields"]["m_GameObject"]["fileID"].as_str()?.parse().ok()?, v)))
+        .filter_map(|v| {
+            Some((
+                v["fields"]["m_GameObject"]["fileID"]
+                    .as_str()?
+                    .parse()
+                    .ok()?,
+                v,
+            ))
+        })
         .collect();
     let gos: Vec<i64> = ids
         .iter()
         .filter_map(|id| s.behaviours.get(id).copied())
         .collect();
-    let index: HashMap<i64, u32> = gos.iter().enumerate().map(|(i, &g)| (g, i as u32)).collect();
+    let index: HashMap<i64, u32> = gos
+        .iter()
+        .enumerate()
+        .map(|(i, &g)| (g, i as u32))
+        .collect();
     let mut nodes = Vec::new();
     for &go in &gos {
         let (p, _, _) = s.world(s.go_tr[&go])?;
@@ -811,7 +892,11 @@ fn common(re: &Path, map: &serde_json::Value, scene_label: &str) -> Res<Common> 
         let path = s.path(c.go)?;
         let go = &s.gos[&c.go];
         // A crate's no-build box stays (inferred: it goes away with the opened crate in the original).
-        if dynamic(&path) && layer_names.get(&go.layer).is_none_or(|l| l != "NonBuildable") {
+        if dynamic(&path)
+            && layer_names
+                .get(&go.layer)
+                .is_none_or(|l| l != "NonBuildable")
+        {
             continue;
         }
         let (p, q, scl) = s.world(s.go_tr[&c.go])?;
@@ -884,7 +969,11 @@ fn common(re: &Path, map: &serde_json::Value, scene_label: &str) -> Res<Common> 
         .colliders
         .iter()
         .filter(|c| c.box_shape.is_some())
-        .filter(|c| layer_names.get(&s.gos[&c.go].layer).is_some_and(|l| l == "NonBuildable"))
+        .filter(|c| {
+            layer_names
+                .get(&s.gos[&c.go].layer)
+                .is_some_and(|l| l == "NonBuildable")
+        })
         .count();
     if nb_csv != non_buildable.len() && nb_csv != nb_all {
         return Err(format!(

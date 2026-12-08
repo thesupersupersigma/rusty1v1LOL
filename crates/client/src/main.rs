@@ -21,6 +21,7 @@ mod fx;
 mod hud;
 mod ik;
 mod input;
+mod items_view;
 mod locker;
 mod matchui;
 mod menu;
@@ -190,6 +191,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             zone_view::ZoneViewPlugin,
             clash_view::ClashViewPlugin,
             warmup::WarmupPlugin,
+            items_view::ItemsViewPlugin,
         ))
         .add_systems(
             Update,
@@ -233,7 +235,13 @@ fn tick(
     mut controls: ResMut<input::Controls>,
     look: Res<input::Look>,
     capture: Res<capture::Capture>,
+    props: Query<(), With<scene::PropMesh>>,
 ) {
+    // The map's art first (it loads with the match): no time limit, a failed file stops waiting too.
+    if !lockstep.0 && warm.0 < WARM_FRAMES && !props.is_empty() {
+        sim.advance(std::time::Duration::ZERO, Some(0), default);
+        return;
+    }
     if !lockstep.0 && warm.0 < WARM_FRAMES {
         warm.0 = if real.delta() < WARM_FRAME {
             warm.0 + 1

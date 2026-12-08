@@ -59,7 +59,11 @@ pub fn vs_shown(phase: Phase, others: bool, m: &ModeInfo, dt: f32) -> bool {
 pub fn vs_sides(g: &rusty1v1_sim::game::Match, m: &ModeInfo, me: u32) -> (Vec<u32>, Vec<u32>) {
     let mut left = vec![me];
     let mut right = Vec::new();
-    for &p in g.players.iter().filter(|&&p| p != me && !g.left.contains(&p)) {
+    for &p in g
+        .players
+        .iter()
+        .filter(|&&p| p != me && !g.left.contains(&p))
+    {
         if m.is_teams && g.team_of(p) == g.team_of(me) {
             left.push(p);
         } else {
@@ -224,7 +228,11 @@ fn update(
     set_display(&mut nodes, t.get("Container"), vs);
     let won = g.outcome.as_ref().map(|o| o.winners.contains(&sim.me));
     for (side, players) in [("l", &left), ("r", &right)] {
-        let panel_side = if side == "l" { "LeftPanel" } else { "RightPanel" };
+        let panel_side = if side == "l" {
+            "LeftPanel"
+        } else {
+            "RightPanel"
+        };
         let first = format!("Container/{panel_side}/PlayerPanel-{side}");
         for i in 0..4 {
             // The other three panels are children of the first.
@@ -239,8 +247,13 @@ fn update(
             set_display(&mut nodes, at("PlayerNameText (TMP)"), p.is_some());
             // No ranks without accounts (`GetRankByXP`).
             set_display(&mut nodes, at("RankIcon"), false);
-            let winner = matches!((g.phase, won), (Phase::Ending { .. }, Some(w)) if w == (side == "l"));
-            set_display(&mut nodes, at(&format!("WinnerContainer-{side}")), p.is_some() && winner);
+            let winner =
+                matches!((g.phase, won), (Phase::Ending { .. }, Some(w)) if w == (side == "l"));
+            set_display(
+                &mut nodes,
+                at(&format!("WinnerContainer-{side}")),
+                p.is_some() && winner,
+            );
             if let Some(r) = p.and_then(|&p| sim.roster().iter().find(|r| r.player == p)) {
                 set_text(&mut texts, &labels, at("PlayerNameText (TMP)"), &r.name);
             }
@@ -292,7 +305,10 @@ fn vs_stages(
                 bevy::render::render_resource::TextureFormat::Rgba8UnormSrgb,
                 None,
             ));
-            let texture = t.get(&format!("Container/{panel}/CharacterDisplay-{}/PlayerTexture", ["l", "r"][i]));
+            let texture = t.get(&format!(
+                "Container/{panel}/CharacterDisplay-{}/PlayerTexture",
+                ["l", "r"][i]
+            ));
             if let Some(mut n) = texture.and_then(|e| images.get_mut(e).ok()) {
                 n.image = image.clone();
             }
@@ -308,8 +324,22 @@ fn vs_stages(
             .and_then(|&p| sim.roster().iter().find(|r| r.player == p))
             .map_or_else(|| skins.data.default.clone(), |r| r.skin.clone());
         let st = &mut stages.0[i];
-        crate::locker::show_skin(&mut commands, st, &mut skins, art.as_deref(), &mut rigs, &server, &skin);
-        crate::locker::idle_stage(st, art.as_deref(), &mut rigs, time.delta_secs(), &mut players);
+        crate::locker::show_skin(
+            &mut commands,
+            st,
+            &mut skins,
+            art.as_deref(),
+            &mut rigs,
+            &server,
+            &skin,
+        );
+        crate::locker::idle_stage(
+            st,
+            art.as_deref(),
+            &mut rigs,
+            time.delta_secs(),
+            &mut players,
+        );
     }
 }
 
@@ -377,11 +407,19 @@ mod tests {
         let m = data.modes.mode("1v1_Clash_Box").unwrap();
         let dt = 0.05;
         assert!(vs_shown(Phase::Waiting, true, m, dt));
-        assert!(!vs_shown(Phase::Waiting, false, m, dt), "alone: no VS screen");
+        assert!(
+            !vs_shown(Phase::Waiting, false, m, dt),
+            "alone: no VS screen"
+        );
         // 7 s countdown: shown for 1 + 0.333 s of it.
         assert!(vs_shown(Phase::Starting { ticks: 120 }, true, m, dt));
         assert!(!vs_shown(Phase::Starting { ticks: 110 }, true, m, dt));
-        assert!(!vs_shown(Phase::InProgress { ticks: Some(10) }, true, m, dt));
+        assert!(!vs_shown(
+            Phase::InProgress { ticks: Some(10) },
+            true,
+            m,
+            dt
+        ));
         // The end: 3.5 s of the 5 s before the result screen.
         assert!(vs_shown(Phase::Ending { ticks: 100 }, true, m, dt));
         assert!(!vs_shown(Phase::Ending { ticks: 20 }, true, m, dt));

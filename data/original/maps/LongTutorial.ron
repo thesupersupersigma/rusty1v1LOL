@@ -2968,20 +2968,12 @@
       material: Some(1),
     ),
     (
-      path: "Map/SupplyCrate/Renders/golden_lootboxes_animation/gold_lootbox_lite",
-      mesh: "gold_lootbox_lite",
-      position: (60.287, 11.0362, -57.5967),
-      rotation: (0.7071068, 0.0, 0.0, 0.7071068),
-      scale: (0.7216, 0.7516, 0.75),
-      material: Some(2),
-    ),
-    (
       path: "Map/Walls/2Windows_Shutters_fixed_Brown_House (1)/2Windows_Shutters_fixed/Exterior_Wall_2Windows_fixed",
       mesh: "Exterior_Wall_2Windows_fixed",
       position: (60.0, 10.5, -52.45),
       rotation: (0.0, 1.0, 0.0, 0.0000029504295),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/2Windows_Shutters_fixed_Brown_House (1)/2Windows_Shutters_fixed/SM_Bld_House_Window_Shutters_Open_01",
@@ -2989,7 +2981,7 @@
       position: (57.5, 10.848, -52.646),
       rotation: (0.0, 1.0, 0.0, 0.0000029504295),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/2Windows_Shutters_fixed_Brown_House (1)/2Windows_Shutters_fixed/SM_Bld_House_Window_Shutters_Open_01 (1)",
@@ -2997,7 +2989,7 @@
       position: (59.966, 10.848, -52.646),
       rotation: (0.0, 1.0, 0.0, 0.0000029504295),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/2Windows_Shutters_fixed_Brown_House/2Windows_Shutters_fixed/Exterior_Wall_2Windows_fixed",
@@ -3005,7 +2997,7 @@
       position: (65.0, 10.5, -52.45),
       rotation: (0.0, 1.0, 0.0, 0.0000029504295),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/2Windows_Shutters_fixed_Brown_House/2Windows_Shutters_fixed/SM_Bld_House_Window_Shutters_Open_01",
@@ -3013,7 +3005,7 @@
       position: (62.5, 10.848, -52.646),
       rotation: (0.0, 1.0, 0.0, 0.0000029504295),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/2Windows_Shutters_fixed_Brown_House/2Windows_Shutters_fixed/SM_Bld_House_Window_Shutters_Open_01 (1)",
@@ -3021,7 +3013,7 @@
       position: (64.966, 10.848, -52.646),
       rotation: (0.0, 1.0, 0.0, 0.0000029504295),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Door_Center_fixed_Brown_House/Door_Center_fixed/Exterior_Wall_Door_Center_fixed",
@@ -3029,7 +3021,7 @@
       position: (55.0, 10.5, -52.45),
       rotation: (0.0, 1.0, 0.0, 0.0000029504295),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (1)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3037,7 +3029,7 @@
       position: (67.55, 0.0001, -60.0),
       rotation: (0.0, -0.70710576, 0.0, 0.70710784),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (10)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3045,7 +3037,7 @@
       position: (60.0, 3.5001, -52.45),
       rotation: (0.0, -1.0, 0.0, 0.0000029504295),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (100)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3053,7 +3045,7 @@
       position: (60.93, 10.5001, -28.1301),
       rotation: (0.0, -0.70710576, 0.0, 0.7071079),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (101)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3061,7 +3053,7 @@
       position: (55.83, 10.5001, -28.13),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (102)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3069,7 +3061,7 @@
       position: (58.3799, 10.5001, -30.68),
       rotation: (0.0, 0.000000014901161, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (11)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3077,7 +3069,7 @@
       position: (64.9999, 3.5001, -62.55),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (12)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3085,7 +3077,7 @@
       position: (67.55, 3.5001, -55.0),
       rotation: (0.0, -0.70710576, 0.0, 0.70710784),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (13)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3093,7 +3085,7 @@
       position: (54.9999, 3.5001, -62.55),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (14)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3101,7 +3093,7 @@
       position: (52.45, 3.5001, -54.9999),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (15)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3109,7 +3101,7 @@
       position: (65.0, 3.5001, -52.45),
       rotation: (0.0, -1.0, 0.0, 0.0000029504295),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (16)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3117,7 +3109,7 @@
       position: (64.9999, 7.0001, -62.55),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (17)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3125,7 +3117,7 @@
       position: (67.55, 7.0001, -55.0),
       rotation: (0.0, -0.70710576, 0.0, 0.70710784),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (18)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3133,7 +3125,7 @@
       position: (54.9999, 7.0001, -62.55),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (19)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3141,7 +3133,7 @@
       position: (67.55, 7.0001, -60.0),
       rotation: (0.0, -0.70710576, 0.0, 0.70710784),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (2)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3149,7 +3141,7 @@
       position: (67.55, 0.0001, -55.0),
       rotation: (0.0, -0.70710576, 0.0, 0.70710784),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (20)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3157,7 +3149,7 @@
       position: (52.45, 7.0001, -54.9999),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (21)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3165,7 +3157,7 @@
       position: (52.45, 7.0001, -60.0),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (22)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3173,7 +3165,7 @@
       position: (65.0, 7.0001, -52.45),
       rotation: (0.0, -1.0, 0.0, 0.0000029504295),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (23)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3181,7 +3173,7 @@
       position: (60.0, 7.0001, -52.45),
       rotation: (0.0, -1.0, 0.0, 0.0000029504295),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (24)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3189,7 +3181,7 @@
       position: (49.82, 3.5001, -36.9199),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (25)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3197,7 +3189,7 @@
       position: (49.82, 0.0001, -36.9199),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (26)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3205,7 +3197,7 @@
       position: (52.45, 10.5001, -60.0),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (27)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3213,7 +3205,7 @@
       position: (52.45, 10.5001, -54.9999),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (28)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3221,7 +3213,7 @@
       position: (49.82, 7.0001, -36.9199),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (29)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3229,7 +3221,7 @@
       position: (67.55, 10.5001, -60.0),
       rotation: (0.0, -0.70710576, 0.0, 0.70710784),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (3)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3237,7 +3229,7 @@
       position: (52.45, 0.0001, -54.9999),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (30)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3245,7 +3237,7 @@
       position: (67.55, 10.5001, -55.0),
       rotation: (0.0, -0.70710576, 0.0, 0.70710784),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (31)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3253,7 +3245,7 @@
       position: (52.37, 0.0001, -34.37),
       rotation: (0.0, 1.0, 0.0, 0.0000028461216),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (32) - destroy/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3261,7 +3253,7 @@
       position: (59.9999, 10.5001, -62.55),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (32) - destroy/Exterior_Wall_Fixed/Exterior_Wall_fixed/Plane",
@@ -3269,7 +3261,7 @@
       position: (59.9999, 12.2359, -62.5843),
       rotation: (-0.7071068, 0.0, 0.0, 0.7071068),
       scale: (0.4973, 0.3481, 0.0995),
-      material: Some(4),
+      material: Some(3),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (33)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3277,7 +3269,7 @@
       position: (59.9999, 3.5001, -77.55),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (34)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3285,7 +3277,7 @@
       position: (59.9999, 0.0001, -77.55),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (35)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3293,7 +3285,7 @@
       position: (59.9999, 7.0001, -77.55),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (36)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3301,7 +3293,7 @@
       position: (62.55, 0.0001, -75.0),
       rotation: (0.0, -0.70710576, 0.0, 0.70710784),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (37)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3309,7 +3301,7 @@
       position: (62.55, 7.0001, -75.0),
       rotation: (0.0, -0.70710576, 0.0, 0.70710784),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (38)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3317,7 +3309,7 @@
       position: (62.55, 3.5001, -75.0),
       rotation: (0.0, -0.70710576, 0.0, 0.70710784),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (39)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3325,7 +3317,7 @@
       position: (62.55, 3.5001, -70.0),
       rotation: (0.0, -0.70710576, 0.0, 0.70710784),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (4)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3333,7 +3325,7 @@
       position: (54.9999, 0.0001, -62.55),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (40)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3341,7 +3333,7 @@
       position: (62.55, 7.0001, -70.0),
       rotation: (0.0, -0.70710576, 0.0, 0.70710784),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (41)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3349,7 +3341,7 @@
       position: (62.55, 0.0001, -70.0),
       rotation: (0.0, -0.70710576, 0.0, 0.70710784),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (42)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3357,7 +3349,7 @@
       position: (62.55, 0.0001, -65.0),
       rotation: (0.0, -0.70710576, 0.0, 0.70710784),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (43)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3365,7 +3357,7 @@
       position: (62.55, 3.5001, -65.0),
       rotation: (0.0, -0.70710576, 0.0, 0.70710784),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (44)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3373,7 +3365,7 @@
       position: (62.55, 7.0001, -65.0),
       rotation: (0.0, -0.70710576, 0.0, 0.70710784),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (45)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3381,7 +3373,7 @@
       position: (57.45, 0.0001, -70.0),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (46)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3389,7 +3381,7 @@
       position: (57.45, 7.0001, -65.0),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (47)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3397,7 +3389,7 @@
       position: (57.45, 3.5001, -65.0),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (48)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3405,7 +3397,7 @@
       position: (57.45, 0.0001, -65.0),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (49)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3413,7 +3405,7 @@
       position: (57.45, 3.5001, -70.0),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (5)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3421,7 +3413,7 @@
       position: (52.45, 0.0001, -60.0),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (50)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3429,7 +3421,7 @@
       position: (57.45, 7.0001, -70.0),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (51)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3437,7 +3429,7 @@
       position: (57.45, 7.0001, -74.9999),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (52)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3445,7 +3437,7 @@
       position: (57.45, 3.5001, -74.9999),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (53)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3453,7 +3445,7 @@
       position: (57.45, 0.0001, -74.9999),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (54)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3461,7 +3453,7 @@
       position: (55.0, 0.0001, -47.45),
       rotation: (0.0, 1.0, 0.0, 0.0000029504295),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (55)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3469,7 +3461,7 @@
       position: (55.0, 7.0001, -47.45),
       rotation: (0.0, 1.0, 0.0, 0.0000029504295),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (56)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3477,7 +3469,7 @@
       position: (57.5499, 0.0001, -50.0),
       rotation: (0.0, 0.7071098, 0.0, -0.70710385),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (57)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3485,7 +3477,7 @@
       position: (55.0, 3.5001, -47.45),
       rotation: (0.0, 1.0, 0.0, 0.0000029504295),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (58)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3493,7 +3485,7 @@
       position: (52.45, 7.0001, -50.0),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (59)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3501,7 +3493,7 @@
       position: (52.45, 3.5001, -50.0),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (6)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3509,7 +3501,7 @@
       position: (65.0, 0.0001, -52.45),
       rotation: (0.0, -1.0, 0.0, 0.0000029504295),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (60)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3517,7 +3509,7 @@
       position: (52.45, 0.0001, -50.0),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (61)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3525,7 +3517,7 @@
       position: (57.5499, 3.5001, -50.0),
       rotation: (0.0, 0.7071098, 0.0, -0.70710385),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (62)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3533,7 +3525,7 @@
       position: (57.5499, 7.0001, -50.0),
       rotation: (0.0, 0.7071098, 0.0, -0.70710385),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (63)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3541,7 +3533,7 @@
       position: (52.37, 7.0001, -34.37),
       rotation: (0.0, 1.0, 0.0, 0.0000028461216),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (64)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3549,7 +3541,7 @@
       position: (52.37, 3.5001, -34.37),
       rotation: (0.0, 1.0, 0.0, 0.0000028461216),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (65)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3557,7 +3549,7 @@
       position: (54.92, 0.0001, -36.92),
       rotation: (0.0, -0.70710576, 0.0, 0.7071079),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (66)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3565,7 +3557,7 @@
       position: (54.92, 7.0001, -36.92),
       rotation: (0.0, -0.70710576, 0.0, 0.7071079),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (67)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3573,7 +3565,7 @@
       position: (54.92, 3.5001, -36.92),
       rotation: (0.0, -0.70710576, 0.0, 0.7071079),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (68)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3581,7 +3573,7 @@
       position: (52.3699, 3.5001, -39.47),
       rotation: (0.0, 0.000000014901161, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (69)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3589,7 +3581,7 @@
       position: (52.37, 7.0001, -39.47),
       rotation: (0.0, 0.000000014901161, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (7)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3597,7 +3589,7 @@
       position: (60.0, 0.0001, -52.45),
       rotation: (0.0, -1.0, 0.0, 0.0000029504295),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (70)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3605,7 +3597,7 @@
       position: (52.3699, 0.0001, -39.47),
       rotation: (0.0, 0.000000014901161, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (8)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3613,7 +3605,7 @@
       position: (67.55, 3.5001, -60.0),
       rotation: (0.0, -0.70710576, 0.0, 0.70710784),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (87)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3621,7 +3613,7 @@
       position: (58.38, 7.0001, -25.58),
       rotation: (0.0, 1.0, 0.0, 0.0000028461216),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (88)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3629,7 +3621,7 @@
       position: (58.38, 0.0001, -25.58),
       rotation: (0.0, 1.0, 0.0, 0.0000028461216),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (89)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3637,7 +3629,7 @@
       position: (60.93, 7.0001, -28.1301),
       rotation: (0.0, -0.70710576, 0.0, 0.7071079),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (9)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3645,7 +3637,7 @@
       position: (52.45, 3.5001, -60.0),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (90)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3653,7 +3645,7 @@
       position: (58.3799, 3.5001, -30.68),
       rotation: (0.0, 0.000000014901161, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (91)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3661,7 +3653,7 @@
       position: (55.83, 0.0001, -28.13),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (92)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3669,7 +3661,7 @@
       position: (55.83, 3.5001, -28.13),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (93)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3677,7 +3669,7 @@
       position: (55.83, 7.0001, -28.13),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (94)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3685,7 +3677,7 @@
       position: (58.3799, 0.0001, -30.68),
       rotation: (0.0, 0.000000014901161, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (95)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3693,7 +3685,7 @@
       position: (58.38, 3.5001, -25.58),
       rotation: (0.0, 1.0, 0.0, 0.0000028461216),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (96)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3701,7 +3693,7 @@
       position: (60.93, 0.0001, -28.1301),
       rotation: (0.0, -0.70710576, 0.0, 0.7071079),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (97)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3709,7 +3701,7 @@
       position: (60.93, 3.5001, -28.1301),
       rotation: (0.0, -0.70710576, 0.0, 0.7071079),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (98)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3717,7 +3709,7 @@
       position: (58.3799, 7.0001, -30.68),
       rotation: (0.0, 0.000000014901161, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House (99)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3725,7 +3717,7 @@
       position: (58.38, 10.5001, -25.58),
       rotation: (0.0, 1.0, 0.0, 0.0000028461216),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Exterior_Wall_Fixed_Brown_House/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -3733,7 +3725,7 @@
       position: (64.9999, 0.0001, -62.55),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.0171, 0.012, 0.0034),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Interior_Floor_Fixed_Brown_House (1)/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -3741,7 +3733,7 @@
       position: (60.0, 10.5, -70.0),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Interior_Floor_Fixed_Brown_House (10)/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -3749,7 +3741,7 @@
       position: (60.0, 14.0, -55.0),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Interior_Floor_Fixed_Brown_House (11)/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -3757,7 +3749,7 @@
       position: (65.0, 14.0, -60.0),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Interior_Floor_Fixed_Brown_House (12)/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -3765,7 +3757,7 @@
       position: (60.0, 14.0, -60.0),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Interior_Floor_Fixed_Brown_House (13)/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -3773,7 +3765,7 @@
       position: (55.0, 14.0, -55.0),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Interior_Floor_Fixed_Brown_House (14)/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -3781,7 +3773,7 @@
       position: (65.0, 14.0, -55.0),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Interior_Floor_Fixed_Brown_House (15)/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -3789,7 +3781,7 @@
       position: (55.0, 10.5, -50.0),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Interior_Floor_Fixed_Brown_House (16)/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -3797,7 +3789,7 @@
       position: (52.37, 10.5, -36.92),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Interior_Floor_Fixed_Brown_House (18)/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -3805,7 +3797,7 @@
       position: (58.38, 14.0, -28.13),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Interior_Floor_Fixed_Brown_House (2)/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -3813,7 +3805,7 @@
       position: (60.0, 10.5, -65.0),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Interior_Floor_Fixed_Brown_House (3)/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -3821,7 +3813,7 @@
       position: (60.0, 10.5, -60.0),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Interior_Floor_Fixed_Brown_House (4)/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -3829,7 +3821,7 @@
       position: (55.0, 10.5, -60.0),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Interior_Floor_Fixed_Brown_House (5)/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -3837,7 +3829,7 @@
       position: (55.0, 10.5, -55.0),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Interior_Floor_Fixed_Brown_House (6)/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -3845,7 +3837,7 @@
       position: (60.0, 10.5, -55.0),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Interior_Floor_Fixed_Brown_House (7)/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -3853,7 +3845,7 @@
       position: (65.0, 10.5, -55.0),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Interior_Floor_Fixed_Brown_House (8)/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -3861,7 +3853,7 @@
       position: (65.0, 10.5, -60.0),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Interior_Floor_Fixed_Brown_House (9)/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -3869,7 +3861,7 @@
       position: (55.0, 14.0, -60.0),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Interior_Floor_Fixed_Brown_House/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -3877,7 +3869,7 @@
       position: (60.0, 10.5, -75.0),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Roof_End_Right_Fixed_Brown_House (1)/Roof_End_Right_Fixed/Roof_Ramp_End_Cap_Fixed",
@@ -3885,7 +3877,7 @@
       position: (52.45, 14.0, -55.0954),
       rotation: (0.000000021855696, 0.0000015061376, 0.00000000000003090862, -1.0000001),
       scale: (-0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Roof_End_Right_Fixed_Brown_House/Roof_End_Right_Fixed/Roof_Ramp_End_Cap_Fixed",
@@ -3893,7 +3885,7 @@
       position: (67.55, 14.0, -60.0),
       rotation: (0.000000000000032144965, 1.0000001, 0.000000021855696, -0.0000013788583),
       scale: (-0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Roof_End_without_end_Left_Fixed_Brown_House (1)/Roof_End_without_end_Left_Fixed/Roof_Ramp_End_without_buttom_Fixed",
@@ -3901,7 +3893,7 @@
       position: (52.45, 14.0, -60.0954),
       rotation: (0.0, 1.0000001, 0.0, 0.0000015132085),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Roof_End_without_end_Left_Fixed_Brown_House/Roof_End_without_end_Left_Fixed/Roof_Ramp_End_without_buttom_Fixed",
@@ -3909,7 +3901,7 @@
       position: (67.55, 14.0, -55.0),
       rotation: (0.0, 0.0000014142136, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Roof_Middle_Fixed_Brown_House (1)/Roof_Middle_Fixed/Roof_Ramp_Fixed",
@@ -3917,7 +3909,7 @@
       position: (60.0, 15.75, -60.0),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Roof_Middle_Fixed_Brown_House (2)/Roof_Middle_Fixed/Roof_Ramp_Fixed",
@@ -3925,7 +3917,7 @@
       position: (65.0, 15.75, -60.0),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Roof_Middle_Fixed_Brown_House (3)/Roof_Middle_Fixed/Roof_Ramp_Fixed",
@@ -3933,7 +3925,7 @@
       position: (60.0, 15.75, -55.0),
       rotation: (0.0, 1.0, 0.0, 0.0000029504295),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Roof_Middle_Fixed_Brown_House (4)/Roof_Middle_Fixed/Roof_Ramp_Fixed",
@@ -3941,7 +3933,7 @@
       position: (65.0, 15.75, -55.0),
       rotation: (0.0, 1.0, 0.0, 0.0000029504295),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Roof_Middle_Fixed_Brown_House (5)/Roof_Middle_Fixed/Roof_Ramp_Fixed",
@@ -3949,7 +3941,7 @@
       position: (55.0, 15.75, -55.0),
       rotation: (0.0, 1.0, 0.0, 0.0000029504295),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Roof_Middle_Fixed_Brown_House/Roof_Middle_Fixed/Roof_Ramp_Fixed",
@@ -3957,7 +3949,7 @@
       position: (55.0, 15.75, -60.0),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/SM_Env_Fence_White_Straight_01 (1)/SM_Env_Fence_White_Straight_01/SM_Env_Fence_White_Straight_01",
@@ -3965,7 +3957,7 @@
       position: (62.5, 10.6, -72.5),
       rotation: (0.0, -0.70710576, 0.0, 0.7071079),
       scale: (0.01, 0.01, 0.01),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "Map/Walls/SM_Env_Fence_White_Straight_01 (10)/SM_Env_Fence_White_Straight_01/SM_Env_Fence_White_Straight_01",
@@ -3973,7 +3965,7 @@
       position: (57.5001, 10.6, -77.5),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.01, 0.01, 0.01),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "Map/Walls/SM_Env_Fence_White_Straight_01 (11)/SM_Env_Fence_White_Straight_01/SM_Env_Fence_White_Straight_01",
@@ -3981,7 +3973,7 @@
       position: (57.5, 10.6, -75.0),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.01, 0.01, 0.01),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "Map/Walls/SM_Env_Fence_White_Straight_01 (2)/SM_Env_Fence_White_Straight_01/SM_Env_Fence_White_Straight_01",
@@ -3989,7 +3981,7 @@
       position: (62.5, 10.6, -70.0),
       rotation: (0.0, -0.70710576, 0.0, 0.7071079),
       scale: (0.01, 0.01, 0.01),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "Map/Walls/SM_Env_Fence_White_Straight_01 (28)/SM_Env_Fence_White_Straight_01/SM_Env_Fence_White_Straight_01",
@@ -3997,7 +3989,7 @@
       position: (60.0, 10.6, -77.41),
       rotation: (0.0, 0.0000057518473, 0.0, -1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "Map/Walls/SM_Env_Fence_White_Straight_01 (29)/SM_Env_Fence_White_Straight_01/SM_Env_Fence_White_Straight_01",
@@ -4005,7 +3997,7 @@
       position: (62.5, 10.6, -77.41),
       rotation: (0.0, 0.0000057518473, 0.0, -1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "Map/Walls/SM_Env_Fence_White_Straight_01 (3)/SM_Env_Fence_White_Straight_01/SM_Env_Fence_White_Straight_01",
@@ -4013,7 +4005,7 @@
       position: (62.5, 10.6, -67.5),
       rotation: (0.0, -0.70710576, 0.0, 0.7071079),
       scale: (0.01, 0.01, 0.01),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "Map/Walls/SM_Env_Fence_White_Straight_01 (4)/SM_Env_Fence_White_Straight_01/SM_Env_Fence_White_Straight_01",
@@ -4021,7 +4013,7 @@
       position: (62.5, 10.6, -65.0),
       rotation: (0.0, -0.70710576, 0.0, 0.7071079),
       scale: (0.01, 0.01, 0.01),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "Map/Walls/SM_Env_Fence_White_Straight_01 (46)/SM_Env_Fence_White_Straight_01/SM_Env_Fence_White_Straight_01",
@@ -4029,7 +4021,7 @@
       position: (57.5, 10.6, -47.5),
       rotation: (0.0, -0.70710576, 0.0, 0.7071079),
       scale: (0.01, 0.01, 0.01),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "Map/Walls/SM_Env_Fence_White_Straight_01 (47)/SM_Env_Fence_White_Straight_01/SM_Env_Fence_White_Straight_01",
@@ -4037,7 +4029,7 @@
       position: (57.5, 10.6, -50.0),
       rotation: (0.0, -0.70710576, 0.0, 0.7071079),
       scale: (0.01, 0.01, 0.01),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "Map/Walls/SM_Env_Fence_White_Straight_01 (48)/SM_Env_Fence_White_Straight_01/SM_Env_Fence_White_Straight_01",
@@ -4045,7 +4037,7 @@
       position: (52.5, 10.6, -50.0),
       rotation: (0.0, -0.70710576, 0.0, 0.7071079),
       scale: (0.01, 0.01, 0.01),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "Map/Walls/SM_Env_Fence_White_Straight_01 (49)/SM_Env_Fence_White_Straight_01/SM_Env_Fence_White_Straight_01",
@@ -4053,7 +4045,7 @@
       position: (52.5, 10.6, -47.5),
       rotation: (0.0, -0.70710576, 0.0, 0.7071079),
       scale: (0.01, 0.01, 0.01),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "Map/Walls/SM_Env_Fence_White_Straight_01 (5)/SM_Env_Fence_White_Straight_01/SM_Env_Fence_White_Straight_01",
@@ -4061,7 +4053,7 @@
       position: (62.5, 10.6, -62.5),
       rotation: (0.0, -0.70710576, 0.0, 0.7071079),
       scale: (0.01, 0.01, 0.01),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "Map/Walls/SM_Env_Fence_White_Straight_01 (6)/SM_Env_Fence_White_Straight_01/SM_Env_Fence_White_Straight_01",
@@ -4069,7 +4061,7 @@
       position: (57.5, 10.6, -65.0),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.01, 0.01, 0.01),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "Map/Walls/SM_Env_Fence_White_Straight_01 (63)/SM_Env_Fence_White_Straight_01/SM_Env_Fence_White_Straight_01",
@@ -4077,7 +4069,7 @@
       position: (55.03, 10.6, -47.5),
       rotation: (0.0, -1.0, 0.0, 0.0000029504295),
       scale: (0.01, 0.01, 0.01),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "Map/Walls/SM_Env_Fence_White_Straight_01 (64)/SM_Env_Fence_White_Straight_01/SM_Env_Fence_White_Straight_01",
@@ -4085,7 +4077,7 @@
       position: (52.53, 10.6, -47.5),
       rotation: (0.0, -1.0, 0.0, 0.0000029504295),
       scale: (0.01, 0.01, 0.01),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "Map/Walls/SM_Env_Fence_White_Straight_01 (7)/SM_Env_Fence_White_Straight_01/SM_Env_Fence_White_Straight_01",
@@ -4093,7 +4085,7 @@
       position: (57.5, 10.6, -67.5),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.01, 0.01, 0.01),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "Map/Walls/SM_Env_Fence_White_Straight_01 (8)/SM_Env_Fence_White_Straight_01/SM_Env_Fence_White_Straight_01",
@@ -4101,7 +4093,7 @@
       position: (57.5, 10.6, -70.0),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.01, 0.01, 0.01),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "Map/Walls/SM_Env_Fence_White_Straight_01 (9)/SM_Env_Fence_White_Straight_01/SM_Env_Fence_White_Straight_01",
@@ -4109,7 +4101,7 @@
       position: (57.5, 10.6, -72.5),
       rotation: (0.0, 0.7071058, 0.0, 0.7071078),
       scale: (0.01, 0.01, 0.01),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "Map/Walls/SM_Env_Fence_White_Straight_01/SM_Env_Fence_White_Straight_01/SM_Env_Fence_White_Straight_01",
@@ -4117,7 +4109,7 @@
       position: (62.5, 10.6, -75.0),
       rotation: (0.0, -0.70710576, 0.0, 0.7071079),
       scale: (0.01, 0.01, 0.01),
-      material: Some(5),
+      material: Some(4),
     ),
     (
       path: "Map/Walls/Window_Center_fixed_Brown_House (1)/Window_Center_fixed/Exterior_Wall_Window_Center_fixed",
@@ -4125,7 +4117,7 @@
       position: (55.0, 10.5, -62.55),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
     (
       path: "Map/Walls/Window_Center_fixed_Brown_House/Window_Center_fixed/Exterior_Wall_Window_Center_fixed",
@@ -4133,7 +4125,7 @@
       position: (65.0, 10.5, -62.55),
       rotation: (0.0, 0.0, 0.0, 1.0),
       scale: (0.01, 0.01, 0.01),
-      material: Some(3),
+      material: Some(2),
     ),
   ],
   materials: [
@@ -4173,30 +4165,6 @@
       },
       colors: {
         "_EmissionColor": (0.0, 0.0, 0.0, 1.0),
-      },
-    ),
-    (
-      name: "LootboxesLite",
-      shader: "BasicToonShader",
-      color: (1.0, 1.0, 1.0, 1.0),
-      texture: Some("golden_lootboxes_lite_color_map"),
-      texture_st: (1.0, 1.0, 0.0, 0.0),
-      floats: {
-        "_LightWrapFactor": 1.33,
-        "_Metallic": 0.0,
-        "_RampSmoothing": 0.566,
-        "_RampThreshold": 0.456,
-        "_Smoothness": 0.5,
-        "_SpecularRoughnessPBR": 0.605,
-        "_SpecularShadowAttenuation": 0.25,
-        "_Surface": 0.0,
-      },
-      colors: {
-        "_Emission1": (0.0, 0.0, 0.0, 1.0),
-        "_EmissionColor": (0.0, 0.0, 0.0, 1.0),
-        "_HColor": (0.75, 0.75, 0.75, 1.0),
-        "_SColor": (0.5986354, 0.5694642, 0.6320754, 1.0),
-        "_SpecularColor": (0.5, 0.5, 0.5, 1.0),
       },
     ),
     (

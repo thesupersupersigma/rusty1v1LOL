@@ -43,6 +43,33 @@ pub struct Snapshot {
     pub zone: Option<Zone>,
     /// Clash rounds (small, so always whole).
     pub clash: Option<rusty1v1_sim::clash::Clash>,
+    /// Task 12's state (`World::items`, `bots` and the families'), each only when it changed since the
+    /// baseline: pickups can be many, and most of the time they lie still.
+    pub ext: Option<Box<Ext>>,
+}
+
+/// The parts of [`WorldState`] Task 12 added, sent whole when one changed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Ext {
+    pub items: Option<rusty1v1_sim::items::Items>,
+    pub bots: Vec<rusty1v1_sim::bot::Bot>,
+    pub br: Option<rusty1v1_sim::br::State>,
+    pub ball: Option<rusty1v1_sim::ball::State>,
+    pub zombies: Option<rusty1v1_sim::zombies::State>,
+    pub training: Option<rusty1v1_sim::training::State>,
+}
+
+impl Ext {
+    fn of(s: &WorldState) -> Self {
+        Self {
+            items: s.items.clone(),
+            bots: s.bots.clone(),
+            br: s.br.clone(),
+            ball: s.ball.clone(),
+            zombies: s.zombies.clone(),
+            training: s.training.clone(),
+        }
+    }
 }
 
 impl Snapshot {
@@ -76,7 +103,13 @@ impl Snapshot {
                     .collect(),
             ),
         };
+        let ext = Ext::of(now);
+        let ext = match base {
+            Some(b) if Ext::of(b) == ext => None,
+            _ => Some(Box::new(ext)),
+        };
         Self {
+            ext,
             tick: now.tick,
             baseline,
             last_input: None,
@@ -114,6 +147,12 @@ impl Snapshot {
                 game: None,
                 zone: None,
                 clash: None,
+                items: None,
+                bots: Vec::new(),
+                br: None,
+                ball: None,
+                zombies: None,
+                training: None,
             },
             (Some(t), Some(b)) if b.tick == t => b.clone(),
             (Some(t), _) => return Err(ProtocolError::MissingBaseline(t)),
@@ -148,6 +187,11 @@ impl Snapshot {
             self.zone.clone(),
             self.clash.clone(),
         );
+        if let Some(e) = &self.ext {
+            let e = (**e).clone();
+            (s.items, s.bots, s.br, s.ball, s.zombies, s.training) =
+                (e.items, e.bots, e.br, e.ball, e.zombies, e.training);
+        }
         Ok(s)
     }
 }

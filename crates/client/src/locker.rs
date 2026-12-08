@@ -708,8 +708,9 @@ pub(crate) fn show_skin(
 
 /// Drops a stage and its rig.
 pub(crate) fn drop_stage(commands: &mut Commands, stage: &Stage, rigs: &mut Rigs) {
+    // Leaving a match despawns its entities first (`menu::leave`): these may be gone already.
     for e in stage.entities {
-        commands.entity(e).despawn();
+        commands.entity(e).try_despawn();
     }
     rigs.0.remove(&stage.rig);
 }

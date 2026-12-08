@@ -8,6 +8,7 @@
 #![forbid(unsafe_code)]
 
 pub mod animator;
+pub mod bots;
 pub mod building;
 pub mod combat;
 pub mod coords;
@@ -40,6 +41,8 @@ pub mod files {
     pub const ANIMATOR: &str = "animator.ron";
     /// The player skins (ids and numbers; the art is not data).
     pub const SKINS: &str = "skins.ron";
+    /// The bots' difficulty tables (Task 12).
+    pub const BOTS: &str = "bots.ron";
     /// Client-only: the original's menu, HUD and result-screen layouts. Not part of
     /// [`DataPack`](crate::DataPack) (the server never draws).
     pub const UI: &str = "ui.ron";
@@ -70,7 +73,7 @@ pub mod files {
         "maps/LongTutorial.ron",
     ];
     /// Every file [`DataPack`](crate::DataPack) loads but the maps.
-    pub const TABLES: [&str; 10] = [
+    pub const TABLES: [&str; 11] = [
         MODES,
         WEAPONS,
         ARMOR,
@@ -81,6 +84,7 @@ pub mod files {
         PRACTICE_MAP,
         ANIMATOR,
         SKINS,
+        BOTS,
     ];
     /// Every file [`DataPack`](crate::DataPack) loads.
     pub fn all() -> impl Iterator<Item = &'static str> {
@@ -105,6 +109,7 @@ pub struct DataPack {
     pub animator: animator::AnimatorFile,
     /// The player skins: drawing only, but the server checks the id a player asks for.
     pub skins: skins::SkinsFile,
+    pub bots: bots::BotsFile,
 }
 
 impl DataPack {
@@ -143,6 +148,7 @@ impl DataPack {
                 .collect::<Result<_, _>>()?,
             animator: parse(r, files::ANIMATOR)?,
             skins: parse(r, files::SKINS)?,
+            bots: parse(r, files::BOTS)?,
         })
     }
 

@@ -67,8 +67,14 @@ pub struct Config {
     /// Static solid map colliders: the ground box and every non-trigger map box or mesh on a layer
     /// that collides with the player (`OurPlayer` in the layer matrix).
     pub static_solids: Vec<Solid>,
-    /// The starting weapons, one per hotbar slot (slot 0 = pickaxe).
+    /// The starting weapons, one per hotbar slot (slot 0 = pickaxe), then every other weapon the map's
+    /// loot can give (`items::loot_weapons`, Task 12): `WeaponState::def` indexes this list.
     pub kit: Vec<WeaponDef>,
+    /// How many of `kit` are the starting weapons (every player's hotbar at a (re)spawn).
+    pub starting: usize,
+    /// `ModeInfo.UsesLoadout`: the mode's flag and the remote `AreLoadoutsEnabled` (off, brainstorm.md
+    /// §1.16).
+    pub uses_loadout: bool,
     pub building: BuildingFile,
 }
 
@@ -101,6 +107,15 @@ pub struct World {
     pub zone: Option<Zone>,
     /// Clash rounds (`clash.rs`), `GameModeType::Clash` modes only.
     pub clash: Option<crate::clash::Clash>,
+    /// Pickups and crates (`items.rs`), in matches that have them (Task 12).
+    pub items: Option<crate::items::Items>,
+    /// Which avatars are bots, and of what kind (`bot.rs`).
+    pub bots: Vec<crate::bot::Bot>,
+    /// The wave-2 families' own state (`br.rs`, `ball.rs`, `zombies.rs`, `training.rs`).
+    pub br: Option<crate::br::State>,
+    pub ball: Option<crate::ball::State>,
+    pub zombies: Option<crate::zombies::State>,
+    pub training: Option<crate::training::State>,
     /// Colliders of every piece, rebuilt when it is placed, edited or its door moves (derived
     /// from `pieces`, so not hashed).
     shapes: BTreeMap<PieceId, Shape>,
@@ -120,6 +135,18 @@ pub struct WorldState {
     pub zone: Option<Zone>,
     #[serde(default)]
     pub clash: Option<crate::clash::Clash>,
+    #[serde(default)]
+    pub items: Option<crate::items::Items>,
+    #[serde(default)]
+    pub bots: Vec<crate::bot::Bot>,
+    #[serde(default)]
+    pub br: Option<crate::br::State>,
+    #[serde(default)]
+    pub ball: Option<crate::ball::State>,
+    #[serde(default)]
+    pub zombies: Option<crate::zombies::State>,
+    #[serde(default)]
+    pub training: Option<crate::training::State>,
 }
 
 /// Where a placement would go right now ([`World::placement`]).
@@ -174,6 +201,22 @@ impl World {
                     .ok_or_else(|| SimError::UnknownWeapon(id.to_owned()))
             })
             .collect::<Result<Vec<_>, _>>()?;
+        // The map's loot weapons after the starting ones, so the starting indices stay as they were.
+        let starting = kit.len();
+        let mut kit = kit;
+        for id in crate::items::loot_weapons(map) {
+            let full = format!("lol.1v1.weapons.{id}");
+            if kit.iter().any(|d| d.id == full) {
+                continue;
+            }
+            let def = data
+                .weapons
+                .by_id(&full)
+                .or_else(|| data.weapons.by_id(&id))
+                .cloned()
+                .ok_or_else(|| SimError::UnknownWeapon(id.clone()))?;
+            kit.push(def);
+        }
         let cfg = Config {
             dt: data.player.time.fixed_delta_time,
             player: data.player.clone(),
@@ -184,6 +227,8 @@ impl World {
             map: map.clone(),
             static_solids: static_solids(map),
             kit,
+            starting,
+            uses_loadout: m.uses_loadout && data.modes.loadout.loadouts_enabled,
             building: data.building.clone(),
         };
         let mut w = Self {
@@ -202,8 +247,22 @@ impl World {
             clash: (Match::applies(m)
                 && m.game_mode_type == rusty1v1_data::modes::GameModeType::Clash)
                 .then(crate::clash::Clash::default),
+            items: None,
+            bots: Vec::new(),
+            br: None,
+            ball: None,
+            zombies: None,
+            training: None,
             shapes: BTreeMap::new(),
         };
+        w.br = crate::br::init(&w);
+        w.ball = crate::ball::init(&w);
+        w.zombies = crate::zombies::init(&w);
+        w.training = crate::training::init(&w);
+        // Offline modes without a match flow start at once: their items too.
+        if w.game.is_none() {
+            crate::items::on_start(&mut w);
+        }
         // The dummies are AimTrainer targets borrowed for offline practice (brainstorm.md §1.9).
         let dummies = if w.cfg.mode.is_offline {
             w.cfg.map.dummies.clone()
@@ -387,6 +446,11 @@ impl World {
                 if let Some(def) = &self.cfg.map.zone {
                     self.zone = Some(Zone::new(def));
                 }
+                crate::items::on_start(self);
+                crate::br::on_start(self, events);
+                crate::ball::on_start(self, events);
+                crate::zombies::on_start(self, events);
+                crate::training::on_start(self, events);
                 let g = self.game.as_mut().expect("checked above");
                 g.start(&self.cfg.mode, self.cfg.game_start_delay, self.cfg.dt);
                 if let Phase::Starting { ticks } = g.phase {
@@ -436,7 +500,10 @@ impl World {
         *a = Avatar::new(id, a.kind, pos, yaw);
         a.max_health = h.max_health;
         a.max_armor = h.max_armor;
+        let bot = self.bots.iter().any(|b| b.id == id);
         let (hp, ar) = match (a.kind, respawn) {
+            // Bots: `StartingBotHealth` / `StartingBotArmor` (`BattleRoyaleBotController.InitializeBot`).
+            (AvatarKind::Human, _) if bot => (m.starting_bot_health, m.starting_bot_armor),
             (AvatarKind::Human, false) => (m.starting_health, m.starting_armor),
             (AvatarKind::Human, true) => (100, m.respawn_starting_armor),
             (AvatarKind::Dummy { .. }, _) => (m.starting_bot_health, m.starting_bot_armor),
@@ -447,8 +514,7 @@ impl World {
         if a.kind == AvatarKind::Human {
             a.materials = m.starting_building_material_amount;
             a.immune_ticks = ticks(m.immunity_time, cfg.dt);
-            a.weapons = cfg
-                .kit
+            a.weapons = cfg.kit[..cfg.starting]
                 .iter()
                 .enumerate()
                 .map(|(i, d)| {
@@ -461,6 +527,46 @@ impl World {
                 })
                 .collect();
         }
+    }
+
+    /// Adds a bot player of `kind` (`BotsManager.CreateBot`, a zombie of a wave...): a player like any other
+    /// ([`World::add_player`]), whose commands the room's brain for it gives ([`crate::bot::brain`]).
+    pub fn add_bot(
+        &mut self,
+        kind: crate::bot::BotKind,
+        name: &str,
+        events: &mut Vec<SimEvent>,
+    ) -> EntityId {
+        // Registered first, so its first reset already takes the bots' health and armor.
+        let id = self.avatars.len() as EntityId;
+        self.bots.push(crate::bot::Bot {
+            id,
+            kind,
+            name: name.to_owned(),
+        });
+        let got = self.add_player(events);
+        debug_assert_eq!(got, id);
+        id
+    }
+
+    /// The first solid map collider or build piece along the ray `o + t d` (`d` unit, `t <= max`).
+    pub fn solid_ray(&self, o: Vec3, d: Vec3, max: f32) -> Option<f32> {
+        let mut best: Option<f32> = None;
+        for s in &self.cfg.static_solids {
+            let (lo, hi) = s.aabb();
+            if !collide::ray_near(o, d, max, (lo, hi)) {
+                continue;
+            }
+            if let Some(t) = s.ray(o, d, best.unwrap_or(max)) {
+                best = Some(t);
+            }
+        }
+        for (t, _) in self.piece_hits(o, d, best.unwrap_or(max)) {
+            if best.is_none_or(|b| t < b) {
+                best = Some(t);
+            }
+        }
+        best
     }
 
     /// A player left: the body goes away for good (dead, no respawn); its id is not reused.
@@ -499,6 +605,12 @@ impl World {
             game: self.game.clone(),
             zone: self.zone.clone(),
             clash: self.clash.clone(),
+            items: self.items.clone(),
+            bots: self.bots.clone(),
+            br: self.br.clone(),
+            ball: self.ball.clone(),
+            zombies: self.zombies.clone(),
+            training: self.training.clone(),
         }
     }
 
@@ -533,6 +645,8 @@ impl World {
             s.zone,
             s.clash,
         );
+        (self.items, self.bots) = (s.items, s.bots);
+        (self.br, self.ball, self.zombies, self.training) = (s.br, s.ball, s.zombies, s.training);
     }
 
     pub fn avatar(&self, id: EntityId) -> Option<&Avatar> {
@@ -628,10 +742,15 @@ impl World {
                 self.apply_match(change, &mut events);
             }
         }
+        crate::items::step(self, &cmd, &mut events);
         // The families' own rules (`docs/port/modes-plan.md` §2, "Hooks").
         crate::arena::after_step(self, &mut events);
         crate::clash::after_step(self, &mut events);
         crate::zonewars::after_step(self, &mut events);
+        crate::br::after_step(self, &mut events);
+        crate::ball::after_step(self, &mut events);
+        crate::zombies::after_step(self, &mut events);
+        crate::training::after_step(self, &mut events);
         self.tick += 1;
         events
     }
@@ -1831,6 +1950,7 @@ impl World {
             cause,
             headshot,
         });
+        crate::items::on_death(self, victim);
         // `Siphon`: the killer heals (`player.md` §6.1; 0 in Practice).
         if let Some(k) = attacker.filter(|&k| k != victim) {
             let siphon = self.cfg.mode.siphon;
@@ -1908,6 +2028,25 @@ impl World {
         if let Some(c) = &self.clash {
             c.hash_into(&mut h);
         }
+        // Task 12's state, only where it exists: earlier modes hash as before.
+        if let Some(i) = &self.items {
+            i.hash_into(&mut h);
+        }
+        for b in &self.bots {
+            b.hash_into(&mut h);
+        }
+        if let Some(s) = &self.br {
+            s.hash_into(&mut h);
+        }
+        if let Some(s) = &self.ball {
+            s.hash_into(&mut h);
+        }
+        if let Some(s) = &self.zombies {
+            s.hash_into(&mut h);
+        }
+        if let Some(s) = &self.training {
+            s.hash_into(&mut h);
+        }
         h.0
     }
 }
@@ -1967,7 +2106,16 @@ fn static_solids(map: &MapLayout) -> Vec<Solid> {
                 m.triangles.iter().map(|t| t.map(v)).collect(),
             ))
         });
-    boxes.chain(meshes).collect()
+    let capsules = map
+        .capsules
+        .iter()
+        .filter(|c| solid(&c.layer, c.is_trigger))
+        .map(|c| Solid::Capsule {
+            a: c.a,
+            b: c.b,
+            r: c.radius,
+        });
+    boxes.chain(meshes).chain(capsules).collect()
 }
 
 /// Yaw (Bevy convention, see [`PlayerInput::yaw`]) of a rotation's forward (-Z).

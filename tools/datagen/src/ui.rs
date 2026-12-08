@@ -179,10 +179,8 @@ fn xy(v: &Value) -> [f32; 2] {
 /// and font assets' `m_PointSize` by guid, read once from the export (`Material/`, `MonoBehaviour/`,
 /// `Resources/`).
 #[allow(clippy::type_complexity)]
-static TMP: std::sync::OnceLock<(
-    HashMap<String, ([f32; 2], [f32; 4])>,
-    HashMap<String, f32>,
-)> = std::sync::OnceLock::new();
+static TMP: std::sync::OnceLock<(HashMap<String, ([f32; 2], [f32; 4])>, HashMap<String, f32>)> =
+    std::sync::OnceLock::new();
 
 fn read_tmp(assets: &Path) -> Res<()> {
     let mut mats = HashMap::new();
@@ -197,7 +195,10 @@ fn read_tmp(assets: &Path) -> Res<()> {
             let path = e?.path();
             if path.is_dir() {
                 dirs.push(path);
-            } else if matches!(path.extension().and_then(|x| x.to_str()), Some("mat" | "asset")) {
+            } else if matches!(
+                path.extension().and_then(|x| x.to_str()),
+                Some("mat" | "asset")
+            ) {
                 files.push(path);
             }
         }
@@ -210,7 +211,8 @@ fn read_tmp(assets: &Path) -> Res<()> {
                 "asset"
             };
             let text = std::fs::read_to_string(&path)?;
-            let Ok(meta) = std::fs::read_to_string(path.with_extension(format!("{ext}.meta"))) else {
+            let Ok(meta) = std::fs::read_to_string(path.with_extension(format!("{ext}.meta")))
+            else {
                 continue;
             };
             let Some(guid) = meta.lines().find_map(|l| l.strip_prefix("guid: ")) else {
@@ -239,7 +241,8 @@ fn read_tmp(assets: &Path) -> Res<()> {
                 // draws nothing either way.
                 let on = text.contains("UNDERLAY_ON") && color[3] > 0.0 && (x != 0.0 || y != 0.0);
                 if on {
-                    let scale = f("_GradientScale:").unwrap_or(5.0) * f("_ScaleRatioC:").unwrap_or(1.0);
+                    let scale =
+                        f("_GradientScale:").unwrap_or(5.0) * f("_ScaleRatioC:").unwrap_or(1.0);
                     mats.insert(guid.trim().to_owned(), ([x * scale, y * scale], color));
                 }
             }
@@ -434,7 +437,11 @@ fn convert(
                     ],
                     style: num(&f["m_fontStyle"]) as u16,
                     wrap: flag(&f["m_enableWordWrapping"]) || flag(&f["m_TextWrappingMode"]),
-                    shadow: underlay(&f["m_sharedMaterial"], &f["m_fontAsset"], num(&f["m_fontSize"])),
+                    shadow: underlay(
+                        &f["m_sharedMaterial"],
+                        &f["m_fontAsset"],
+                        num(&f["m_fontSize"]),
+                    ),
                 });
             }
             "JustPlay.Localization.LocalizedTextMeshPro" => {

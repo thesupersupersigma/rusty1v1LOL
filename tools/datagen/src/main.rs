@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 mod animator;
+mod bots;
 mod building;
 mod combat;
 mod map;
@@ -66,6 +67,7 @@ fn run() -> Res<ExitCode> {
     outputs.extend(map::generate(&re)?);
     outputs.extend(animator::generate(&re)?);
     outputs.extend(skins::generate(&re)?);
+    outputs.extend(bots::generate(&re)?);
     outputs.extend(ui::generate(&re)?);
 
     let mut stale = 0;

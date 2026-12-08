@@ -391,7 +391,9 @@ fn show(
         if let Some(m) = pick {
             let n = m.number_of_teams.max(1) as u8;
             let t = profile.team.unwrap_or(0) % n;
-            let label = lobby.get(&format!("{panel}/TeamSelectPanel/TeamDropdown/LabelBox/Label"));
+            let label = lobby.get(&format!(
+                "{panel}/TeamSelectPanel/TeamDropdown/LabelBox/Label"
+            ));
             set_text(&mut texts, &labels, label, &team_label(t));
             if let Some(mut c) = label
                 .and_then(|e| labels.get(e).ok())

@@ -21,6 +21,13 @@ pub struct WeaponState {
     pub cooldown: f32,
     /// Ticks left in the current reload (or shell, for gradual reloads).
     pub reload_ticks: Option<u32>,
+    /// The weapon's level (1; power cubes raise it, `WeaponLevelBoosterPickup`). Task 12.
+    #[serde(default = "first_level")]
+    pub level: i32,
+}
+
+fn first_level() -> i32 {
+    1
 }
 
 impl WeaponState {
@@ -37,6 +44,7 @@ impl WeaponState {
             reserve: total - magazine,
             cooldown: 0.0,
             reload_ticks: None,
+            level: 1,
         }
     }
 
@@ -46,6 +54,10 @@ impl WeaponState {
         h.u64(self.reserve as u64);
         h.f32(self.cooldown);
         h.u64(self.reload_ticks.map_or(u64::MAX, |t| t as u64));
+        // Only a raised level: earlier modes hash as before.
+        if self.level != 1 {
+            h.u64(self.level as u64);
+        }
     }
 }
 
