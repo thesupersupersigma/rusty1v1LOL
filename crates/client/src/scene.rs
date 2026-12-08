@@ -3,6 +3,7 @@
 //! ([`crate::character`]), else capsules (`--capsules`, builds without the art).
 use bevy::camera::PerspectiveProjection;
 use bevy::core_pipeline::tonemapping::Tonemapping;
+use bevy::gltf::Gltf;
 use bevy::prelude::*;
 use bevy::world_serialization::WorldAsset;
 use rusty1v1_sim::player::{body_spheres, Avatar, AvatarKind};
@@ -104,6 +105,33 @@ fn matte(color: Color) -> StandardMaterial {
     }
 }
 
+/// A map prop waiting for its GLB.
+#[derive(Component)]
+struct PropMesh(Handle<Gltf>);
+
+/// Props get their mesh (every primitive of the file's first mesh) once the GLB is in.
+fn prop_meshes(
+    mut commands: Commands,
+    q: Query<(Entity, &PropMesh, &MeshMaterial3d<ToonMaterial>)>,
+    gltfs: Res<Assets<Gltf>>,
+    gltf_meshes: Res<Assets<bevy::gltf::GltfMesh>>,
+) {
+    for (e, p, mat) in &q {
+        let Some(m) = gltfs
+            .get(&p.0)
+            .and_then(|g| g.meshes.first())
+            .and_then(|m| gltf_meshes.get(m))
+        else {
+            continue;
+        };
+        let mut c = commands.entity(e);
+        c.remove::<PropMesh>();
+        for prim in &m.primitives {
+            c.with_child((Mesh3d(prim.mesh.clone()), mat.clone()));
+        }
+    }
+}
+
 fn setup(
     mut commands: Commands,
     sim: Res<Sim>,
@@ -111,6 +139,7 @@ fn setup(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut toons: ResMut<Assets<ToonMaterial>>,
+    server: Res<AssetServer>,
 ) {
     let cfg = &sim.world().cfg;
     commands.spawn((
@@ -141,32 +170,80 @@ fn setup(
         Transform::from_rotation(Quat::from_euler(EulerRot::YXZ, -2.2, -0.9, 0.0)),
     ));
 
-    // The ground cube of the scene, toon-shaded with `Ground08.mat`'s numbers and tiling
+    // The ground cube of NormalMap, toon-shaded with `Ground08.mat`'s numbers and tiling
     // (`docs/port/assets.md`).
-    let ground = &cfg.map.ground;
-    let tint = if lib.ground.is_some() {
-        Color::WHITE
-    } else {
-        Color::srgb(0.35, 0.55, 0.28)
-    };
-    let surface = ToonMaterial::ground(
-        lib.ground.clone(),
-        tint.to_linear(),
-        Vec2::splat(10.0),
-        Vec2::splat(0.25),
-    );
     let cube = meshes.add(Cuboid::new(1.0, 1.0, 1.0));
-    commands.spawn((
-        Mesh3d(cube.clone()),
-        MeshMaterial3d(toons.add(surface)),
-        Transform {
-            translation: ground.position,
-            rotation: ground.rotation,
-            scale: ground.scale,
-        },
-    ));
+    if let Some(ground) = &cfg.map.ground {
+        let tint = if lib.ground.is_some() {
+            Color::WHITE
+        } else {
+            Color::srgb(0.35, 0.55, 0.28)
+        };
+        let surface = ToonMaterial::ground(
+            lib.ground.clone(),
+            tint.to_linear(),
+            Vec2::splat(10.0),
+            Vec2::splat(0.25),
+        );
+        commands.spawn((
+            Mesh3d(cube.clone()),
+            MeshMaterial3d(toons.add(surface)),
+            Transform {
+                translation: ground.position,
+                rotation: ground.rotation,
+                scale: ground.scale,
+            },
+        ));
+    }
+    // The other maps' meshes (`MapLayout::props`): Unity's cube and plane built here, the rest from
+    // `maps/meshes/<name>.glb` (AssetRipper's GLBs are mirrored on X: turned half round, like every
+    // GLB here, `docs/port/coordinates.md`), with the material's colour and texture
+    // (`maps/textures/<name>.png`) on the ground's toon shading (inferred for other materials).
+    let plane = meshes.add(Plane3d::new(Vec3::Y, Vec2::splat(5.0)));
+    for p in &cfg.map.props {
+        let color = Color::srgba(p.color[0], p.color[1], p.color[2], p.color[3]);
+        let texture = p
+            .texture
+            .as_ref()
+            .map(|t| server.load(format!("maps/textures/{t}.png")));
+        let [sx, sy, ox, oy] = p.texture_st;
+        let material = toons.add(ToonMaterial::ground(
+            texture,
+            color.to_linear(),
+            Vec2::new(sx, sy),
+            Vec2::new(ox, oy),
+        ));
+        let at = Transform {
+            translation: p.position,
+            rotation: p.rotation,
+            scale: p.scale,
+        };
+        let parent = commands.spawn((at, Visibility::default())).id();
+        match p.mesh.as_str() {
+            "Cube" | "Plane" => {
+                let mesh = if p.mesh == "Cube" { &cube } else { &plane };
+                commands.spawn((
+                    Mesh3d(mesh.clone()),
+                    MeshMaterial3d(material),
+                    ChildOf(parent),
+                ));
+            }
+            // A typed load: `boot::GlbBytesLoader` claims `.glb` too.
+            name => {
+                let gltf: Handle<Gltf> = server.load(format!("maps/meshes/{name}.glb"));
+                commands.spawn((
+                    PropMesh(gltf),
+                    MeshMaterial3d(material),
+                    Transform::from_rotation(Quat::from_rotation_y(std::f32::consts::PI)),
+                    ChildOf(parent),
+                ));
+            }
+        }
+    }
     let wall = materials.add(matte(Color::srgb(0.55, 0.55, 0.58)));
-    for c in cfg.map.colliders.iter().filter(|c| !c.is_trigger) {
+    // Maps without art: their solid boxes as grey blocks.
+    let drawn = !cfg.map.props.is_empty();
+    for c in cfg.map.colliders.iter().filter(|c| !c.is_trigger && !drawn) {
         commands.spawn((
             Mesh3d(cube.clone()),
             MeshMaterial3d(wall.clone()),
@@ -551,6 +628,7 @@ impl Plugin for ScenePlugin {
             )
             .add_systems(Update, setup.run_if(resource_added::<Sim>))
             .add_systems(Update, begin_frame.in_set(SceneSet::Sync))
+            .add_systems(Update, prop_meshes)
             // The camera first: it decides whether the own player is drawn.
             .add_systems(Update, (camera, avatars).chain().in_set(SceneSet::Draw));
     }

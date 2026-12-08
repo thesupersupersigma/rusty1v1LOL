@@ -96,7 +96,7 @@ fn hex(s: &str) -> Res<Vec<u8>> {
 
 /// Positions and triangles of a Unity `Mesh` asset (uncompressed, 16-bit indices, float
 /// positions in the first channel).
-fn mesh_asset(path: &Path) -> Res<(Vec<DVec3>, Vec<[usize; 3]>)> {
+pub(crate) fn mesh_asset(path: &Path) -> Res<(Vec<DVec3>, Vec<[usize; 3]>)> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let err = |what: &str| format!("{}: {what}", path.display());
     let lines: Vec<&str> = text.lines().map(str::trim).collect();

@@ -1,7 +1,7 @@
 (
   scene: "Maps/NormalMap",
   mode: "Practice",
-  ground: (
+  ground: Some((
     position: (50.0, -0.5, -50.0),
     rotation: (0.0, 0.0, 0.0, 1.0),
     scale: (100.0, 1.0, 100.0),
@@ -15,7 +15,7 @@
       rotation: (0.0, 0.0, 0.0, 1.0),
     ),
     walkable_y: 0.09,
-  ),
+  )),
   bounds: (
     min: (0.0, -1.0, -100.0),
     max: (100.0, 500.0, 0.0),
@@ -439,4 +439,5 @@
       die_in_one_hit: false,
     ),
   ],
+  spawn_height: 5.0,
 )

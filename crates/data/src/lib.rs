@@ -43,8 +43,23 @@ pub mod files {
     /// Client-only: the original's menu, HUD and result-screen layouts. Not part of
     /// [`DataPack`](crate::DataPack) (the server never draws).
     pub const UI: &str = "ui.ron";
+    /// The other playable map scenes (`docs/port/modes-plan.md` §3), `maps/<Scene>.ron`.
+    pub const MAPS: [&str; 6] = [
+        "maps/NormalMapZone.ron",
+        "maps/Custom1v1Map.ron",
+        "maps/BoxFight.ron",
+        "maps/BoxFight_Teams.ron",
+        "maps/BoxFight_Big.ron",
+        "maps/Cubes.ron",
+    ];
     /// Every file [`DataPack`](crate::DataPack) loads.
-    pub const ALL: [&str; 10] = [
+    pub const ALL: [&str; 16] = [
+        MAPS[0],
+        MAPS[1],
+        MAPS[2],
+        MAPS[3],
+        MAPS[4],
+        MAPS[5],
         MODES,
         WEAPONS,
         ARMOR,
@@ -69,6 +84,8 @@ pub struct DataPack {
     pub player: player::PlayerFile,
     pub input_actions: input::InputActionsFile,
     pub practice_map: map::MapLayout,
+    /// The other maps ([`files::MAPS`]), in that order.
+    pub maps: Vec<map::MapLayout>,
     /// The player's Animator (drawing only; the sim never reads it).
     pub animator: animator::AnimatorFile,
     /// The player skins: drawing only, but the server checks the id a player asks for.
@@ -105,6 +122,10 @@ impl DataPack {
             player: parse(r, files::PLAYER)?,
             input_actions: parse(r, files::INPUT_ACTIONS)?,
             practice_map: parse(r, files::PRACTICE_MAP)?,
+            maps: files::MAPS
+                .iter()
+                .map(|f| parse(r, f))
+                .collect::<Result<_, _>>()?,
             animator: parse(r, files::ANIMATOR)?,
             skins: parse(r, files::SKINS)?,
         })
@@ -120,6 +141,9 @@ impl DataPack {
         self.player.validate()?;
         self.input_actions.validate()?;
         self.practice_map.validate()?;
+        for m in &self.maps {
+            m.validate()?;
+        }
         self.animator.validate()?;
         self.skins.validate()?;
         self.validate_cross()
@@ -167,7 +191,21 @@ impl DataPack {
             },
         )?;
 
-        let map = &self.practice_map;
+        for map in std::iter::once(&self.practice_map).chain(&self.maps) {
+            self.validate_map(map)?;
+        }
+        Ok(())
+    }
+
+    /// The layout of a scene (`ScenePool` names: `NormalMap`, `BoxFight`...), if it is in the pack.
+    pub fn map(&self, scene: &str) -> Option<&map::MapLayout> {
+        std::iter::once(&self.practice_map)
+            .chain(&self.maps)
+            .find(|m| m.scene.rsplit('/').next() == Some(scene))
+    }
+
+    fn validate_map(&self, map: &map::MapLayout) -> Result<(), DataError> {
+        let m = &self.modes;
         let mode = m.mode(&map.mode).ok_or_else(|| {
             DataError::Invalid(format!("maps: mode {:?} not in modes.ron", map.mode))
         })?;
