@@ -33,6 +33,7 @@ mod settings;
 mod sim;
 mod skins;
 mod toon;
+mod training_view;
 mod ui;
 mod warmup;
 mod zone_view;
@@ -192,6 +193,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             clash_view::ClashViewPlugin,
             warmup::WarmupPlugin,
             items_view::ItemsViewPlugin,
+            training_view::TrainingViewPlugin,
         ))
         .add_systems(
             Update,
