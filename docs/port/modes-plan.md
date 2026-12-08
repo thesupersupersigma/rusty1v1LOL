@@ -2,8 +2,7 @@
 
 All 85 `ModeInfo` entries (`docs/map/modes.md` §2, `ignored/re/modes/modes_decoded.csv`) grouped into
 **families** by what they need, the shared core they stand on, and which families this task does (wave 1)
-and which wait for Task 12 (wave 2). Guesses are marked **(inferred)**. The status column is updated at the
-end of the task (§5).
+and which wait for Task 12 (wave 2). Guesses are marked **(inferred)**. Final status: §5.
 
 ## 1. Families and what each needs
 
@@ -103,42 +102,45 @@ Core (maps → teams/spawns → rules → zone → lobby) first, then the three 
 win counting) and the release. Wave 2 (Task 12): Battle Royale with bots, Clash maps, Farm, LOL Ball,
 DogTags, Zombies, AimTrainer/WeaponTest, tutorials, CityMap Zone Wars.
 
-## 5. Status of all 85 modes
+## 5. Status of all 85 modes (end of Task 11, v0.11.0)
 
-(Updated at the end of Task 11.)
+Wave 1 is done: 30 modes play (Practice and 29 online; 26 have a card in the menus, `Teams_2v2`,
+`FreeForAll` and `Party` have none in the original either and start with `--mode`). Per-family detail
+(1:1 / inferred / missing, with citations): [modes-arena.md](modes-arena.md), [modes-box.md](modes-box.md),
+[modes-zone.md](modes-zone.md). Wave 2 (Task 12) and the not-planned modes as in §1.
 
 | Mode | Family | Win | Players | Scene pool | Status |
 |---|---|---|---|---|---|
-| `1v1` | Arena | LastPlayersStanding | 2-2 | NormalMap:1 | done (v0.8.0); stats rule changed 2026-12-08 |
-| `1v1_Competitive` | Arena | LastPlayersStanding | 2-2 | NormalMap:1 | wave 1 |
-| `1v1_Custom` | Arena | ScoreBased | 2-8 | Custom1v1Map:1 | wave 1 |
-| `2v2` | Arena | LastPlayersStanding | 4-4 | NormalMap:1 | wave 1 |
-| `3v3` | Arena | LastPlayersStanding | 6-6 | NormalMap:1 | wave 1 |
-| `4v4` | Arena | LastPlayersStanding | 8-8 | NormalMap:1 | wave 1 |
-| `Arena` | Arena | ScoreBased | 2-2 | Custom1v1Map:1 | wave 1 |
-| `Deathmatch_Custom` | Arena | ScoreBased | 2-8 | NormalMap:1 | wave 1 |
-| `FFA_Normal` | Arena | ScoreBased | 2-8 | NormalMap:1 | wave 1 |
+| `1v1` | Arena | LastPlayersStanding | 2-2 | NormalMap:1 | done (v0.8.0); wins not counted since v0.11.0 |
+| `1v1_Competitive` | Arena | LastPlayersStanding | 2-2 | NormalMap:1 | done v0.11.0 (Arena); solo result screen missing (1v1 board) |
+| `1v1_Custom` | Arena | ScoreBased | 2-8 | Custom1v1Map:1 | done v0.11.0 (Arena); bounce pad, delete-builds button; team picking missing |
+| `2v2` | Arena | LastPlayersStanding | 4-4 | NormalMap:1 | done v0.11.0 (Arena) |
+| `3v3` | Arena | LastPlayersStanding | 6-6 | NormalMap:1 | done v0.11.0 (Arena) |
+| `4v4` | Arena | LastPlayersStanding | 8-8 | NormalMap:1 | done v0.11.0 (Arena) |
+| `Arena` | Arena | ScoreBased | 2-2 | Custom1v1Map:1 | done v0.11.0 (Arena) |
+| `Deathmatch_Custom` | Arena | ScoreBased | 2-8 | NormalMap:1 | done v0.11.0 (Arena); team picking missing |
+| `FFA_Normal` | Arena | ScoreBased | 2-8 | NormalMap:1 | done v0.11.0 (Arena) |
 | `FFA_Winter` | No scene | ScoreBased | 4-8 | FFA_Winter:1 | not planned: its scene is not in the build |
-| `FreeForAll` | Arena | ScoreBased | 3-4 | NormalMap:1 | wave 1 |
-| `Party` | Arena | Undefined | 2-15 | NormalMap:1 | wave 1 |
-| `Teams_2v2` | Arena | LastPlayersStanding | 4-4 | NormalMap:1 | wave 1 |
+| `FreeForAll` | Arena | ScoreBased | 3-4 | NormalMap:1 | done v0.11.0 (Arena); no card in the original menus: `--mode` only |
+| `Party` | Arena | Undefined | 2-15 | NormalMap:1 | done v0.11.0 (Arena); no card (party mode): `--mode` only; host button missing |
+| `Teams_2v2` | Arena | LastPlayersStanding | 4-4 | NormalMap:1 | done v0.11.0 (Arena); no card in the original menus: `--mode` only |
 | `1v1_Clash` | Clash | ScoreBased | 2-2 | Zombies:1, Clash_City:1, Clash_Western:1 | wave 2: Clash_City/Western/Zombies maps (1063 mesh colliders in Western) |
 | `1v1_Clash_Custom` | Clash | ScoreBased | 2-2 | Zombies:1, Clash_City:1, Clash_Western:1 | wave 2: Clash_City/Western/Zombies maps (1063 mesh colliders in Western) |
 | `2v2_Clash` | Clash | ScoreBased | 4-4 | Zombies:1, Clash_City:1, Clash_Western:1 | wave 2: Clash_City/Western/Zombies maps (1063 mesh colliders in Western) |
 | `3v3_Clash` | Clash | ScoreBased | 6-6 | Zombies:1, Clash_City:1, Clash_Western:1 | wave 2: Clash_City/Western/Zombies maps (1063 mesh colliders in Western) |
 | `4v4_Clash` | Clash | ScoreBased | 8-8 | Zombies:1, Clash_City:1, Clash_Western:1 | wave 2: Clash_City/Western/Zombies maps (1063 mesh colliders in Western) |
 | `Clash_Custom` | Clash | ScoreBased | 2-8 | Zombies:1, Clash_City:1, Clash_Western:1 | wave 2: Clash_City/Western/Zombies maps (1063 mesh colliders in Western) |
-| `1v1_Clash_Box` | Box | ScoreBased | 2-2 | BoxFight:1 | wave 1 |
-| `2v2_Clash_Box` | Box | ScoreBased | 4-4 | BoxFight_Teams:1 | wave 1 |
-| `3v3_Clash_Box` | Box | ScoreBased | 6-6 | BoxFight_Big:1 | wave 1 |
-| `4v4_Clash_Box` | Box | ScoreBased | 8-8 | BoxFight_Big:1 | wave 1 |
+| `1v1_Clash_Box` | Box | ScoreBased | 2-2 | BoxFight:1 | done v0.11.0 (Box); VS intro screen missing |
+| `2v2_Clash_Box` | Box | ScoreBased | 4-4 | BoxFight_Teams:1 | done v0.11.0 (Box); VS intro screen missing |
+| `3v3_Clash_Box` | Box | ScoreBased | 6-6 | BoxFight_Big:1 | done v0.11.0 (Box); VS intro screen missing |
+| `4v4_Clash_Box` | Box | ScoreBased | 8-8 | BoxFight_Big:1 | done v0.11.0 (Box); VS intro screen missing |
 | `AimTrainer` | Offline tools | Undefined | 1-1 | AimTrainer:1 | wave 2: moving dummies, weapon pickups, all weapon families |
 | `Practice` | Offline tools | Undefined | 1-1 | NormalMap:1 | done (v0.3.0+) |
 | `WeaponTest` | Offline tools | Undefined | 1-1 | WeaponTestOffline:1 | wave 2: moving dummies, weapon pickups, all weapon families |
-| `BattleRoyale` | Zone | LastPlayersStanding | 1-1 | NormalMapZone:1 | wave 1 |
-| `BattleRoyale_Custom` | Zone | LastPlayersStanding | 2-8 | NormalMapZone:1 | wave 1 |
-| `BattleRoyale_Teams_2v2` | Zone | LastPlayersStanding | 4-8 | NormalMapZone:1 | wave 1 |
-| `Teams_2v2_Competitive` | Zone | LastPlayersStanding | 4-4 | NormalMapZone:1 | wave 1 |
+| `BattleRoyale` | Zone | LastPlayersStanding | 1-1 | NormalMapZone:1 | done v0.11.0 (Zone) |
+| `BattleRoyale_Custom` | Zone | LastPlayersStanding | 2-8 | NormalMapZone:1 | done v0.11.0 (Zone) |
+| `BattleRoyale_Teams_2v2` | Zone | LastPlayersStanding | 4-8 | NormalMapZone:1 | done v0.11.0 (Zone) |
+| `Teams_2v2_Competitive` | Zone | LastPlayersStanding | 4-4 | NormalMapZone:1 | done v0.11.0 (Zone) |
 | `BattleRoyaleFirstMatch` | Battle Royale | LastPlayersStanding | 1-16 | BR_City:1 | wave 2: BR maps, loot, crates, inventory, dive/glide, bots |
 | `BotsPracticeMatch` | Battle Royale | LastPlayersStanding | 1-1 | BR_Western:1, BR_City:9 | wave 2: BR maps, loot, crates, inventory, dive/glide, bots |
 | `BotsPracticeMatchFTUE` | Battle Royale | LastPlayersStanding | 1-1 | BR_Practice_City:1 | wave 2: BR maps, loot, crates, inventory, dive/glide, bots |
@@ -146,17 +148,17 @@ DogTags, Zombies, AimTrainer/WeaponTest, tutorials, CityMap Zone Wars.
 | `MiniBattleRoyaleBotsTeams` | Battle Royale | LastPlayersStanding | 2-16 | BR_Practice_City:1 | wave 2: BR maps, loot, crates, inventory, dive/glide, bots |
 | `Showdown_FTUE` | Battle Royale | LastPlayersStanding | 1-16 | BR_City:1 | wave 2: BR maps, loot, crates, inventory, dive/glide, bots |
 | `Showdown_Offline` | Battle Royale | LastPlayersStanding | 1-1 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | wave 2: BR maps, loot, crates, inventory, dive/glide, bots |
-| `BattleRoyale_ZoneWars` | Zone | LastPlayersStanding | 4-8 | Cubes:1 | wave 1 |
+| `BattleRoyale_ZoneWars` | Zone | LastPlayersStanding | 4-8 | Cubes:1 | done v0.11.0 (Zone) |
 | `City_ZoneWars_Custom` | Zone (CityMap) | LastPlayersStanding | 2-8 | CityMap:1 | wave 2: CityMap has 66 mesh colliders and 222 render meshes |
 | `Teams_City_ZoneWars` | Zone (CityMap) | LastPlayersStanding | 4-8 | CityMap:1 | wave 2: CityMap has 66 mesh colliders and 222 render meshes |
-| `Zone_Custom` | Zone | LastPlayersStanding | 2-8 | Cubes:1 | wave 1 |
-| `BoxFight_1v1` | Box | LastPlayersStanding | 2-2 | BoxFight:1 | wave 1 |
-| `BoxFight_1v1_Competitive` | Box | LastPlayersStanding | 2-2 | BoxFight:1 | wave 1 |
-| `BoxFight_Big` | Box | LastPlayersStanding | 4-8 | BoxFight_Big:1 | wave 1 |
-| `BoxFight_Big_Custom` | Box | LastPlayersStanding | 2-8 | BoxFight_Big:1 | wave 1 |
-| `BoxFight_Custom` | Box | LastPlayersStanding | 2-8 | BoxFight_Teams:1 | wave 1 |
-| `BoxFight_Teams_2v2` | Box | LastPlayersStanding | 4-4 | BoxFight_Teams:1 | wave 1 |
-| `MiniBoxFight_Custom` | Box | LastPlayersStanding | 2-8 | BoxFight:1 | wave 1 |
+| `Zone_Custom` | Zone | LastPlayersStanding | 2-8 | Cubes:1 | done v0.11.0 (Zone) |
+| `BoxFight_1v1` | Box | LastPlayersStanding | 2-2 | BoxFight:1 | done v0.11.0 (Box) |
+| `BoxFight_1v1_Competitive` | Box | LastPlayersStanding | 2-2 | BoxFight:1 | done v0.11.0 (Box) |
+| `BoxFight_Big` | Box | LastPlayersStanding | 4-8 | BoxFight_Big:1 | done v0.11.0 (Box) |
+| `BoxFight_Big_Custom` | Box | LastPlayersStanding | 2-8 | BoxFight_Big:1 | done v0.11.0 (Box) |
+| `BoxFight_Custom` | Box | LastPlayersStanding | 2-8 | BoxFight_Teams:1 | done v0.11.0 (Box) |
+| `BoxFight_Teams_2v2` | Box | LastPlayersStanding | 4-4 | BoxFight_Teams:1 | done v0.11.0 (Box) |
+| `MiniBoxFight_Custom` | Box | LastPlayersStanding | 2-8 | BoxFight:1 | done v0.11.0 (Box) |
 | `Farm` | Farm | LastPlayersStanding | 2-2 | Farm:1 | wave 2: Farm scene art (283 meshes) |
 | `Farm_2v2` | Farm | LastPlayersStanding | 4-4 | Farm:1 | wave 2: Farm scene art (283 meshes) |
 | `Farm_Custom` | Farm | LastPlayersStanding | 2-8 | Farm:1 | wave 2: Farm scene art (283 meshes) |

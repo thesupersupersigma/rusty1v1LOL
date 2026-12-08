@@ -120,8 +120,15 @@ categories are skins, pickaxes, emotes and stickers; `PlayerSkinManager.ChangeHe
 a skin entry names, and none of the 27 names one (`docs/port/skins.md` §1). So the 39 hats and masks stay out.
 
 **Mode select** shows the original's categories and cards; which modes the online categories list is the
-original's remote config (not on disk), so they list a set of the original's modes (inferred), locked with
-"To be unlocked" except `1v1`. Card art keeps its aspect (`Image.preserveAspect`, `ui::Contain`, since
+original's remote config (not on disk), so (inferred, since v0.11.0) Trophy lists the playable modes with
+`IsCompetitive`, Custom those with `IsCustomGame`, Casual the rest (and Showdown, locked "To be unlocked").
+The scene has 2 large, 2 medium and 4 small cards per category and `ModeMenuManager.SetCategoryModes` fills
+them by index; where a category has more modes, copies of the scene's card (a pair for small ones) are added
+to its grid (a deviation: the original's daily rotation never needed more). The tabs scroll to their category
+and show the others inactive (on click; the original follows the scroll position). The Arena family converted
+the default (FFA) and team result boards, the team score boxes and the scoreboard (`team_scores`,
+`scoreboard` screens), the Box family the Clash round screen (`clash`): [modes-arena.md](modes-arena.md),
+[modes-box.md](modes-box.md). Card art keeps its aspect (`Image.preserveAspect`, `ui::Contain`, since
 2026-12-08): before that the art was stretched over its rect and spilled across the neighbouring cards and the
 lobby's mode button (play test 4). Only childless preserve-aspect images are fitted (a scale on the node); the
 159 with children stay stretched. Empty grids are 10-15 px off Unity's width (`padding - spacing` there).
