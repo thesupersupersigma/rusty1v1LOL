@@ -351,9 +351,10 @@ fn short_tutorial_plays_through() {
     assert!(r.state().tutorial.as_ref().unwrap().finished);
 }
 
-/// Without the spawned weapon in the kit (the core as it is), the pickup step cannot complete.
+/// The pickup step spawns its weapon (`SpawnWeaponPickup`, `lol.1v1.weapons.ak_br_4`): the core puts the
+/// tutorials' spawned weapons in the kit (`World::new`).
 #[test]
-fn short_tutorial_waits_without_the_spawned_weapon() {
+fn short_tutorial_spawns_its_weapon() {
     let mut r = Run::new("ShortTutorial", 9);
     r.run(45);
     let mut look = r.idle();
@@ -366,9 +367,7 @@ fn short_tutorial_waits_without_the_spawned_weapon() {
     });
     r.run(10);
     assert_eq!(r.index(), Some(2));
-    assert!(r.state().tutorial.as_ref().unwrap().tracked.is_empty());
-    r.run(100);
-    assert_eq!(r.index(), Some(2));
+    assert!(!r.state().tutorial.as_ref().unwrap().tracked.is_empty());
 }
 
 /// Jumps the long tutorial to the end of instruction `i` (as if it had just been completed).

@@ -525,7 +525,7 @@ fn extract(re: &Path, dump: &str, scene: &str, modes: &Table, guids: &Guids) -> 
     layout.game_start_delay = Some(num_field(&gm, "_gameStartDelay")?);
     layout.glide_height = num_field(&map, "_glideStartingHeight").ok();
     let lines = scene_lines(re, dump)?;
-    layout.loot = loot(&lines, s, guids)?;
+    layout.loot = loot(re, &lines, s)?;
     layout.bot_graph = bot_graph(&lines, s)?;
     Ok(Extracted { layout })
 }
@@ -596,13 +596,19 @@ fn spheres_under(s: &Scene, go: i64) -> Res<Vec<f32>> {
 }
 
 /// `WeaponPickupRandomizer`, `WeaponPickup`s and `SupplyCrate`s of the scene (`docs/map/modes.md` §6).
-fn loot(lines: &[serde_json::Value], s: &Scene, guids: &Guids) -> Res<Option<Loot>> {
+fn loot(re: &Path, lines: &[serde_json::Value], s: &Scene) -> Res<Option<Loot>> {
     let of = |class: &'static str| lines.iter().filter(move |v| v["class"] == class);
     let weapon_pools = of("WeaponPickupRandomizer")
         .next()
         .map(|r| pools(&r["fields"]["_possibleWeapons"]))
         .transpose()?
         .unwrap_or_default();
+    // A placed weapon (`_defaultWeapon`) only counts without a randomizer, which overrides it (the BR maps).
+    let ids = if weapon_pools.is_empty() {
+        weapon_ids(re)?
+    } else {
+        HashMap::new()
+    };
     let mut weapon_pickups = Vec::new();
     for w in of("WeaponPickup") {
         let path = w["path"].as_str().ok_or("pickup without path")?.to_owned();
@@ -612,11 +618,11 @@ fn loot(lines: &[serde_json::Value], s: &Scene, guids: &Guids) -> Res<Option<Loo
         }
         let (p, q, _) = s.world(s.go_tr[&go])?;
         let f = &w["fields"];
-        // `_defaultWeapon`: a `WeaponBaseData` asset; its file is named after the weapon id.
-        let weapon = crate::scene::guid(&f["_defaultWeapon"].to_string().replace('"', ""))
-            .and_then(|g| guids.get(&g).ok().map(Path::to_path_buf))
-            .map(|p| stem(&p))
-            .transpose()?;
+        // `_defaultWeapon`: a `WeaponBaseData` asset; its `Id`.
+        let weapon = f["_defaultWeapon"]["guid"]
+            .as_str()
+            .and_then(|g| ids.get(g))
+            .map(|id| id.trim_start_matches("lol.1v1.weapons.").to_owned());
         weapon_pickups.push(WeaponPickupDef {
             position: bevy_pos(p),
             rotation: bevy_rot(q),
@@ -687,6 +693,31 @@ fn loot(lines: &[serde_json::Value], s: &Scene, guids: &Guids) -> Res<Option<Loo
             },
         ),
     )
+}
+
+/// Weapon ids (`Id:` of the `WeaponBaseData` assets in `MonoBehaviour/`) by asset guid.
+fn weapon_ids(re: &Path) -> Res<HashMap<String, String>> {
+    let dir = crate::util::export(re).join("Assets/MonoBehaviour");
+    let mut out = HashMap::new();
+    for e in std::fs::read_dir(&dir)? {
+        let path = e?.path();
+        if path.extension().and_then(|x| x.to_str()) != Some("asset") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path)?;
+        let Some(id) = text
+            .lines()
+            .find_map(|l| l.strip_prefix("  Id: "))
+            .filter(|id| id.starts_with("lol.1v1.weapons."))
+        else {
+            continue;
+        };
+        let meta = std::fs::read_to_string(path.with_extension("asset.meta"))?;
+        if let Some(g) = meta.lines().find_map(|l| l.strip_prefix("guid: ")) {
+            out.insert(g.trim().to_owned(), id.trim().to_owned());
+        }
+    }
+    Ok(out)
 }
 
 /// `JustPlay.Bots.Graph`: its nodes (`_nodes`, the `Node` scripts) at their GameObjects' world positions, and
