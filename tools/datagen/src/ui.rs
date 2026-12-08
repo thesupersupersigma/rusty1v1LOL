@@ -37,13 +37,18 @@ const SCREENS: &[(&str, &str, i64, &[i64])] = &[
     ("hud", "NormalMap", 5114, &[12206]),
     // PauseCanvas/Pause Menu without its own copy of the settings page (the menu's is used).
     ("pause", "NormalMap", 4843, &[1223]),
-    // The 1v1 result and what leads to it; the other modes' result screens and the report popup are left out.
+    // The 1v1, default (FFA) and team results and what leads to them; the Zombies, parkour, solo, bots
+    // practice and unranked-progress screens and the report popup are left out.
     (
         "results",
         "NormalMap",
         11318,
-        &[1589, 11451, 9589, 5134, 6690, 7488, 7672, 8970],
+        &[11451, 5134, 6690, 7488, 7672, 8970],
     ),
+    // MainCanvas/Counters/SafeArea/TeamsCanvas (`TeamScoreCounter`'s team boxes) and
+    // MainCanvas/PlayerScoreboard (`ScoreboardUIManager`).
+    ("team_scores", "NormalMap", 1621, &[]),
+    ("scoreboard", "NormalMap", 6355, &[]),
     // The locker's list (`LockerScrollerController._scrollerRow`): a row prefab (`ScrollerRow`), its item
     // (`ScrollerViewItem`) and the placeholder that fills a short row. Prefabs, read like scenes.
     ("locker_row", "Row", 1709254077376921, &[]),

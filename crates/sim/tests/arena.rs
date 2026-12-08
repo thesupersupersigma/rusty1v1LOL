@@ -303,7 +303,6 @@ fn score_modes_respawn_and_time_out_on_the_top_score() {
 /// for dead avatars after the killer acted), so the respawn comes after 39 steps (1.95 s) instead of 40
 /// (`PlayersManager.PlayerDiedRemote`: `max(RespawnDelay, MinRespawnTime)` = 2 s, whoever kills).
 #[test]
-#[ignore = "core: respawn one tick early when the killer's id is lower than the victim's"]
 fn respawn_takes_exactly_two_seconds_whoever_kills() {
     let (mut w, p, _) = started("FFA_Normal", 2, 22);
     let two = (2.0 / w.cfg.dt).round() as u64;
