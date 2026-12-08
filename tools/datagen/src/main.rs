@@ -15,6 +15,7 @@ mod player;
 mod prefab;
 mod scene;
 mod skins;
+mod training;
 mod ui;
 mod util;
 
@@ -69,6 +70,7 @@ fn run() -> Res<ExitCode> {
     outputs.extend(skins::generate(&re)?);
     outputs.extend(bots::generate(&re)?);
     outputs.extend(ui::generate(&re)?);
+    outputs.extend(training::generate(&re)?);
 
     let mut stale = 0;
     for o in &outputs {
