@@ -332,7 +332,17 @@ types a name, and:
 * **1v1 online:** press **PLAY!** (the mode button shows `1v1`). The loader says *Matchmaking... 1/2* until a
   second player presses Play; the match starts in its own room, a kill (or 100 s, a tie) ends it, the result
   screen counts it (*Victory!* / *Defeat* / *Time's Up!*, kills/deaths) and offers **Continue** (back to the
-  menu) and **Play Again** (straight back into matchmaking). Wins show on the mode button (*Wins: N*).
+  menu) and **Play Again** (straight back into matchmaking). `1v1` wins are not counted (a custom game in the
+  original); the modes that count show *Wins: N* on their card and the mode button.
+* **Other modes (v0.11.0):** the mode button opens *Change mode*; the tabs at the bottom jump to *Trophies*
+  (`1v1` Competitive, the Box Clash modes, Box 1v1 Competitive, Teams 2v2 Competitive), *Casual* (2v2, 3v3, 4v4,
+  Normal FFA, 1v1 Arena, Box 1v1, Box Teams 2v2, Big Box, Battle Royale, BR Teams 2v2, Zone Wars) and *Custom*
+  (1v1, 1v1 Arena (Custom1v1Map), Deathmatch, Box, Mini Box, Big Box, Battle Royale, Zone). Pick a card, then
+  **PLAY!**. A room starts when the mode's `MaxPlayers` are queued, or with its `MinPlayers` after 15-20 s
+  (e.g. `2v2` needs 4 players, `FFA_Normal` 2-8, Zone Wars 4-8). To fill a room without friends, start the server
+  with scripted players for that mode: `cd ~/rusty1v1LOL && target/release/rusty1v1-server --bind 10.0.0.140:9800
+  --mode 2v2 --bots 2` (they queue for `--mode`). Per-mode notes: [modes-plan.md](modes-plan.md) §5 and the
+  family pages ([modes-arena.md](modes-arena.md), [modes-box.md](modes-box.md), [modes-zone.md](modes-zone.md)).
 * **Practice:** the mode button → *Practice* → *Free Build*, then **PLAY!**.
 * Settings (gear, top right): mouse sensitivity, key bindings, sound, and the **Server** field if the game server
   is not on the page's host. The locker (lobby) picks the skin you play in. Escape in a match: the pause menu.

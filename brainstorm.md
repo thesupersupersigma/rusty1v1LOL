@@ -13,25 +13,23 @@ Last updated: 2026-12-08
 
 ---
 
-## ROADMAP (read this first, updated 2026-12-07)
+## ROADMAP (read this first, updated 2026-12-08)
 
 A plan, not set in stone. Task numbers ahead are rough; each phase may take more
 tasks than listed. Versions: `v0.N.0` = after task N, side quests and fixes take the
 patch number (`v0.2.1`, `v0.5.2`...), `v1.0.0` = the revival is fully done (see 1.11).
 
-**Where we are (2026-12-07):** Tasks 01–10 done on tsss-server (1.19), latest tag **v0.10.0**.
-The game opens in **the original's menus** (`docs/port/ui.md`): its layouts converted from the scene files
-(`tools/scripts/ui_tree.py` → `datagen` → `data/original/ui.ron`, art and English texts in
-`ignored/assets/ui/`): boot screen, name entry, lobby, mode select, settings (applied live, key bindings,
-the server address), locker (the 27 skins with a 3D preview, equip), the matchmaking loader, the in-match
-HUD, pause menu, and the 1v1 result screen with the original's counting and **Play again**, which queues
-again through the server's new **lobby** (rooms per match, several at once; protocol 4; `docs/port/netcode.md`
-§11). The name, skin, mode, settings and stats are kept locally (`profile.rs`) until there is a backend. The
-map and building pieces are toon-shaded too. Players are the real character in any of the 27 skins with
-`PlayerIK` (Task 09). To play: open `http://10.0.0.140:8787/` (`docs/port/client.md`, "How to play").
-Still open: Super's play test of the menus, the Windows build on real Windows, Violet's own three clips
-(optional), whether `1v1` should count wins (the original's `1v1` is a custom game and does not; ui.md §4).
-Next (Super, play test 3): **Task 11+** more modes; then Super tests over his Cloudflare Tunnel.
+**Where we are (2026-12-08):** Tasks 01–11 done on tsss-server (1.19), latest tag **v0.11.0**.
+The game opens in **the original's menus** (`docs/port/ui.md`) and now plays **30 modes** (`docs/port/modes-plan.md`
+§5): offline Practice and 29 online modes on 7 of the original's maps (NormalMap, NormalMapZone, Custom1v1Map, the
+three BoxFight maps, Cubes; their collision and numbers in `data/original/maps/`, their art copied to
+`ignored/assets/maps/`): 1v1s, 2v2-4v4 and team modes, FFA and deathmatch, Box Fight, Clash Box rounds, zone modes
+and Zone Wars, with the original's win conditions, teams, scores, respawns and storm, the team and FFA result
+boards, and the lobby matching rooms of each mode's size (protocol 5). `1v1` wins are no longer counted (1.25).
+To play: open `http://10.0.0.140:8787/` (`docs/port/client.md`, "How to play"); `--bots N` on the server fills a
+mode's room with scripted players. Still open: Super's play test of the new modes, the lag spikes (needs an F4
+recording, Task 11 report), the Windows build on real Windows, Violet's own three clips (optional).
+Next: **Task 12**, game modes wave 2 (Battle Royale with bots first); then the Cloudflare Tunnel play test.
 
 ### Phase 1: first playable — Practice, offline (Tasks 01–06)
 | Task | What you get | State |
@@ -66,8 +64,8 @@ Next (Super, play test 3): **Task 11+** more modes; then Super tests over his Cl
 | 09 | **Skins + character polish:** every player skin (the plain default one too) on the shared rig, aim IK, mirrored crouch clips, toon shading, weapon grips | ✅ v0.9.0 |
 | 10 | **UI and menus ported 1:1**, with the original result screen, win counting and "Play again" flow (replaces our in-place rematch, 1.23) | ✅ v0.10.0 |
 | ~~11+~~ | **More modes:** Box Fight, Zone Wars, then zone, loot and bots for Battle Royale | → re-planned 2026-12-08 after play test 4: rows below |
-| 11 | **Game modes, wave 1** (shared core + families by subagents, `docs/port/modes-plan.md`): *Arena* (2v2-4v4, Teams, FFA, Deathmatch, Arena/1v1_Custom on Custom1v1Map), *Box* (Box Fight maps, Clash Box rounds), *Zone* (zone modes on NormalMapZone, Zone Wars on Cubes) | in progress |
-| 12 | **Game modes, wave 2:** Battle Royale (loot, crates, inventory, bots, dive), Clash on its own maps, Farm, LOL Ball, DogTags, Zombies, AimTrainer, WeaponTest, tutorials | planned |
+| 11 | **Game modes, wave 1** (shared core + three families by subagents, `docs/port/modes-plan.md`): *Arena* (1v1_Competitive, 1v1_Custom, 2v2-4v4, Teams_2v2, FFA_Normal, FreeForAll, Deathmatch_Custom, Arena, Party), *Box* (the 7 Box Fight modes, the 4 Clash Box modes with rounds), *Zone* (BattleRoyale, _Custom, _Teams_2v2, Teams_2v2_Competitive, Zone Wars on Cubes, Zone_Custom) | ✅ v0.11.0 |
+| 12 | **Game modes, wave 2:** Battle Royale (loot, crates, inventory, dive/glide, waiting platform, 4-phase zone, **bots**), Clash on its own maps, CityMap Zone Wars, Farm, LOL Ball, DogTags, Zombies, AimTrainer, WeaponTest, tutorials; leftovers of wave 1 (`modes-plan.md` §5) | planned |
 | – | **Cloudflare Tunnel play test** (Super and friends, behind Cloudflare Access, section 2) | after Task 11 |
 | ~~08~~ | Local server loopback + `rusty1v1-protocol` (online becomes a transport swap) | → re-scoped 2026-12-04: part of 07+ |
 | ~~09~~ | Dedicated server + rooms/matchmaking for 1v1 on tsss-server | → re-scoped 2026-12-04: part of 07+ |
@@ -467,3 +465,4 @@ art on the lobby's mode button is stretched and misplaced, and the mode-select c
 - **2026-12-07**: Super answered Task 09's questions (1.24): toon shading for the map and pieces, Violet's own clips later and optional, the unused hats and masks only if the original UI equips them. Task 10 (UI and menus 1:1) started.
 - **2026-12-07**: Task 10 done (v0.10.0): the original's menus, HUD, locker, settings and result screen, converted from its scene files and drawn as Bevy UI, with a local profile; Play again through the server's new lobby and rooms (the in-place rematch is gone, 1.23); toon-shaded map and pieces; three subagents ported settings, locker and HUD.
 - **2026-12-08**: Fourth play test (v0.10.0): everything works, slight lag spikes, the lobby's mode art stretched and the mode cards overlapping; `1v1` wins stop counting like the original, map collision data may be committed (1.25). Task 11 (game modes, wave 1: Arena, Box, Zone families) started.
+- **2026-12-08**: Task 11 done (v0.11.0): a shared mode core (any map scene extracted, the match flow for every online mode with teams, scores, spawns and respawns, the zone, rooms per mode size) and three subagent families (Arena, Box with Clash rounds, Zone) make 29 online modes playable; the lobby's mode art and the mode cards keep their aspect; the server logs late ticks; Task 12 = wave 2.
