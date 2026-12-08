@@ -18,6 +18,7 @@ mod skins;
 mod training;
 mod ui;
 mod util;
+mod zombies;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -71,6 +72,7 @@ fn run() -> Res<ExitCode> {
     outputs.extend(bots::generate(&re)?);
     outputs.extend(ui::generate(&re)?);
     outputs.extend(training::generate(&re)?);
+    outputs.extend(zombies::generate(&re)?);
 
     let mut stale = 0;
     for o in &outputs {
