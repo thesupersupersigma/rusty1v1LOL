@@ -78,6 +78,7 @@ fn with_presses(now: PlayerInput, late: PlayerInput) -> PlayerInput {
         rotate: now.rotate || late.rotate,
         interact: now.interact || late.interact,
         edit: now.edit.or(late.edit),
+        clear_builds: now.clear_builds || late.clear_builds,
         ..now
     }
 }
@@ -94,6 +95,7 @@ pub fn held(i: PlayerInput) -> PlayerInput {
         rotate: false,
         interact: false,
         edit: None,
+        clear_builds: false,
         ..i
     }
 }

@@ -116,9 +116,13 @@ The scene (`EXP/Scenes/Maps/Custom1v1Map.unity`) has two pads next to the sci-fi
 * Win counting: `matchui::counts` (`ShouldUpdateProgressAndStats`): not custom, not Undefined. Counted:
   `1v1_Competitive`, `2v2`, `3v3`, `4v4`, `Teams_2v2`, `FFA_Normal`, `FreeForAll`, `Arena`; not counted: `1v1`,
   `1v1_Custom`, `Deathmatch_Custom` (custom), `Party` (Undefined).
+* Party's host button (Task 12): the pause menu's "Destroy All Buildings" (`PartyIngameSettings`, a legacy `Text`
+  given the UI's fallback font, inferred) shows only for `ActorNumber` 1 (our first player, inferred) in an
+  `IsSpecialPartyMode` mode; a press is `PlayerInput::clear_builds`, and the sim kills every build for everyone (the
+  host is the master client: `Building.DieOnlyMe` → `KillBuilding`, `Building.cs:317-325`). Test
+  `the_party_host_destroys_all_buildings`.
 * Not done here: the match timer (`TimerCounter`), team colours on the 3D players (`PlayerColors.GetPlayerColor` on
-  the character; character drawing is not this family's), Party's host tool `PartyIngameSettings.DestroyAllBuildings`
-  in the pause menu, the report button.
+  the character; character drawing is not this family's), the report button.
 
 ## 5. Tests
 

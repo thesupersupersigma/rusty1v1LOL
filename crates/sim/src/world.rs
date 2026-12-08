@@ -570,6 +570,18 @@ impl World {
                 };
             }
         }
+        // `PartyIngameSettings`: the button shows for `ActorNumber` 1 (the first to join; inferred: our
+        // first player) in `IsSpecialPartyMode`; the host is the master client, so `Building.DieOnlyMe` →
+        // `KillBuilding` kills every build for everyone (`PartyIngameSettings.cs`, `Building.cs:317-325`).
+        let host = self.game.as_ref().and_then(|g| g.players.first().copied());
+        if self.cfg.mode.is_special_party_mode
+            && cmd
+                .iter()
+                .flatten()
+                .any(|i| i.clear_builds && Some(i.player) == host)
+        {
+            self.kill_all_pieces(&mut events);
+        }
         let first_event = events.len();
         for id in 0..self.avatars.len() {
             let eid = id as EntityId;
@@ -622,6 +634,21 @@ impl World {
         crate::zonewars::after_step(self, &mut events);
         self.tick += 1;
         events
+    }
+
+    /// Every build dies (`BuildingNetworkController.KillAllBuildings(false)`: this map has no scene builds).
+    pub(crate) fn kill_all_pieces(&mut self, events: &mut Vec<SimEvent>) {
+        if self.pieces.is_empty() {
+            return;
+        }
+        // `set_state` drops the colliders of removed pieces with them.
+        let mut s = self.state();
+        let gone: Vec<_> = std::mem::take(&mut s.pieces).into_keys().collect();
+        self.set_state(s);
+        events.extend(gone.into_iter().map(|piece| SimEvent::PieceRemoved {
+            piece,
+            why: PieceEnd::Destroyed,
+        }));
     }
 
     /// The zone's step: damage ticks on players outside it (not once the match is decided,

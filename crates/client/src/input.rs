@@ -32,6 +32,8 @@ pub enum Action {
     ResetEdit,
     Interact,
     Release,
+    /// The pause menu's host button (Party).
+    ClearBuilds,
 }
 
 pub const BUILD_ORDER: [BuildingType; 4] = [
@@ -307,6 +309,7 @@ impl Controls {
             rotate: hit(Action::Rotate),
             interact: hit(Action::Interact),
             edit: self.edit.take(),
+            clear_builds: hit(Action::ClearBuilds),
         };
         self.latched.clear();
         input

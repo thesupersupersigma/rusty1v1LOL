@@ -47,6 +47,9 @@ pub struct PlayerInput {
     /// `Edit` 7 / `Place` / `ResetEdit` 8 is client UX; the server validates the final mask against
     /// the piece's edit table, `building.md` §5.1). The full mask resets the piece.
     pub edit: Option<u32>,
+    /// The pause menu's "Destroy All Buildings" (`PartyIngameSettings.DestroyAllBuildings`): only the room's
+    /// first player in a party mode has it.
+    pub clear_builds: bool,
 }
 
 impl Default for PlayerInput {
@@ -68,6 +71,7 @@ impl Default for PlayerInput {
             rotate: false,
             interact: false,
             edit: None,
+            clear_builds: false,
         }
     }
 }

@@ -243,10 +243,31 @@ fn spawn(
     };
     let (r, p) = (root(&mut commands, 20), root(&mut commands, 21));
     let results = ui.spawn(&mut commands, &server, "results", r, true);
-    let pause = ui.spawn(&mut commands, &server, "pause", p, true);
+    let pause = ui.spawn_part(&mut commands, &server, "pause", "", "pause", p, party_button_text);
     if let (Some(results), Some(pause)) = (results, pause) {
         commands.insert_resource(Screens { results, pause });
     }
+}
+
+/// The host button's label is a legacy `UnityEngine.UI.Text` ("Destroy All\nBuildings", 30, white;
+/// `NormalMap` #5582) that `ui.ron` does not convert. Font: the UI's fallback **(inferred)**.
+fn party_button_text(n: &mut rusty1v1_data::ui::UiNode) {
+    if n.name == "PartyIngameSettings" {
+        if let Some(t) = n.children.iter_mut().find(|c| c.name == "Text") {
+            t.text = Some(rusty1v1_data::ui::UiText {
+                key: None,
+                font: "Blinker-Bold SDF".into(),
+                size: 30.0,
+                auto_size: None,
+                color: [1.0, 1.0, 1.0, 1.0],
+                align: [2, 512],
+                style: 0,
+                wrap: true,
+            });
+        }
+        return;
+    }
+    n.children.iter_mut().for_each(party_button_text);
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -401,7 +422,16 @@ fn update(
         }
     }
     paint.show(pause.get("Container"), state.paused && !state.settings);
-    paint.show(pause.get("Container/Container/PartyIngameSettings"), false);
+    // `PartyIngameSettings.Start`: only `ActorNumber` 1 (our first player, inferred) in a party mode.
+    let host = game.and_then(|g| g.players.first().copied()) == Some(me);
+    paint.show(
+        pause.get("Container/Container/PartyIngameSettings"),
+        mode.is_special_party_mode && host,
+    );
+    paint.text(
+        pause.get("Container/Container/PartyIngameSettings/Text"),
+        "Destroy All\nBuildings",
+    );
     paint.show(pause.get("Container/Container/ColorSettings"), false);
 }
 
@@ -446,6 +476,7 @@ fn clicks(
     mut leave: MessageWriter<Leave>,
     mut state: ResMut<MatchUi>,
     mut flow: ResMut<Flow>,
+    mut controls: ResMut<crate::input::Controls>,
 ) {
     for c in clicked.read() {
         match (c.screen.as_str(), c.name()) {
@@ -459,6 +490,9 @@ fn clicks(
                 leave.write(Leave::ToLobby);
             }
             ("pause", "ClickToResumeArea") => state.grab = true,
+            ("pause", "PartyIngameSettings") => {
+                controls.observe(crate::input::Action::ClearBuilds, false, true);
+            }
             ("pause", "Settings") => {
                 state.settings = true;
                 flow.show_settings_over_match(true);
