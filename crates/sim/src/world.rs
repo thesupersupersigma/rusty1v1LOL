@@ -406,11 +406,15 @@ impl World {
                 }
             }
             Change::Ended(o) => {
-                g.end(
-                    &self.cfg.mode,
-                    self.cfg.result_transition_duration,
-                    self.cfg.dt,
-                );
+                // Clash shows no win/defeat transition (`ResultScreenManager.cs:491`).
+                let clash =
+                    self.cfg.mode.game_mode_type == rusty1v1_data::modes::GameModeType::Clash;
+                let transition = if clash {
+                    0.0
+                } else {
+                    self.cfg.result_transition_duration
+                };
+                g.end(&self.cfg.mode, transition, self.cfg.dt);
                 events.push(SimEvent::RoundEnded {
                     round: g.round,
                     winners: o.winners,
@@ -550,13 +554,14 @@ impl World {
                 }
             }
         }
-        // `CanPlayersAct`: outside a running match only the look goes through.
-        if self
+        // `CanPlayersAct`: outside a running match only the look goes through; so for a player frozen
+        // between Clash rounds (`PlayerController.SetFrozen`, `clash::frozen`).
+        let all = self
             .game
             .as_ref()
-            .is_some_and(|g| !g.can_act(&self.cfg.mode))
-        {
-            for i in cmd.iter_mut().flatten() {
+            .is_some_and(|g| !g.can_act(&self.cfg.mode));
+        for i in cmd.iter_mut().flatten() {
+            if all || crate::clash::frozen(self, i.player) {
                 *i = PlayerInput {
                     player: i.player,
                     yaw: i.yaw,
