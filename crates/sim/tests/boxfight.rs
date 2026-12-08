@@ -223,8 +223,8 @@ fn box_fights_have_no_sniper() {
     for mode in BOX_MODES {
         let (mut w, ps) = room(mode, 2, 1);
         steps(&mut w, &ps, 1);
-        assert!(!sniper(&w, ps[0]), "{mode}");
-        // The sniper's key (slot 4) does nothing.
+        // The sniper stays in its slot (the HUD hides it, `HudManager.cs:243`), but its key (slot 4)
+        // does nothing (`WeaponsController.cs:1558`).
         let held = w.avatar(ps[0]).unwrap().slot;
         let i = PlayerInput {
             slot: Some(3),
