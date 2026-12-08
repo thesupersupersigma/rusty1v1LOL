@@ -12,13 +12,20 @@ use crate::ui::nav::Screen;
 use crate::ui::{Clicked, Disabled, Label, Tree, Ui};
 
 /// (category node, its tab, the modes listed). Practice lists `ModesMenuSettings._offlineModeUis`
-/// (`ModeMenuManager.SetCategoryModes` falls back to them without remote config).
+/// (`ModeMenuManager.SetCategoryModes` falls back to them without remote config). The online lists are the
+/// original's remote config (`GameModesV5`), not on disk: here (inferred) Trophy = the modes with
+/// `IsCompetitive`, Custom = those with `IsCustomGame`, Casual = the others, each with the modes this
+/// version plays (`docs/port/modes-plan.md`) plus Showdown, locked.
 const CATEGORIES: [(&str, &str, &[&str]); 4] = [
     (
         "Competitive",
         "CompButton",
         &[
             "1v1_Competitive",
+            "1v1_Clash_Box",
+            "2v2_Clash_Box",
+            "3v3_Clash_Box",
+            "4v4_Clash_Box",
             "BoxFight_1v1_Competitive",
             "Teams_2v2_Competitive",
         ],
@@ -30,12 +37,32 @@ const CATEGORIES: [(&str, &str, &[&str]); 4] = [
             "Showdown",
             "BoxFight_1v1",
             "2v2",
-            "BoxFight_Teams_2v2",
+            "3v3",
+            "4v4",
             "FFA_Normal",
+            "Arena",
+            "BoxFight_Teams_2v2",
+            "BoxFight_Big",
+            "BattleRoyale",
+            "BattleRoyale_Teams_2v2",
+            "BattleRoyale_ZoneWars",
         ],
     ),
     ("Practice", "PracticeButton", &[]),
-    ("Custom", "CustomButton", &["1v1"]),
+    (
+        "Custom",
+        "CustomButton",
+        &[
+            "1v1",
+            "1v1_Custom",
+            "Deathmatch_Custom",
+            "BoxFight_Custom",
+            "MiniBoxFight_Custom",
+            "BoxFight_Big_Custom",
+            "BattleRoyale_Custom",
+            "Zone_Custom",
+        ],
+    ),
 ];
 
 const ITEMS: &str = "Content/Items/Content";
@@ -47,8 +74,10 @@ const LOCKED: (&str, u64) = ("99b7569e4a621624ea34206fead8240e", 15667141177344)
 #[derive(Component)]
 struct Card(String);
 
+/// Whether the cards are filled, and the extra cards made for categories with more modes than the
+/// scene has cards: (category, layout, root of the copy).
 #[derive(Resource, Default)]
-struct Filled(bool);
+struct Filled(bool, Vec<(String, u8, Entity)>);
 
 /// The card slots of a category's grid, in order: (path, entity).
 fn slots(tree: &Tree, grid: &str) -> Vec<(String, Entity)> {
@@ -66,6 +95,19 @@ fn slots(tree: &Tree, grid: &str) -> Vec<(String, Entity)> {
         k
     });
     v
+}
+
+/// The card slots of one layout in a category: (tree, card path in it, card), scene cards first.
+type Slots = Vec<(Entity, String, Entity)>;
+
+/// Where a card node is: its tree and its path there (`""` = the tree's root).
+fn at_card(trees: &Query<&Tree>, tree: Entity, card: &str, p: &str) -> Option<Entity> {
+    let path = if card.is_empty() {
+        p.to_owned()
+    } else {
+        format!("{card}/{p}")
+    };
+    trees.get(tree).ok()?.get(&path)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -87,10 +129,12 @@ fn fill(
     if filled.0 && !profile.is_changed() || flow.nav.current() != Screen::ChooseMode {
         return;
     }
-    let Some(tree) = screens.get("choose_mode").and_then(|e| trees.get(e).ok()) else {
+    let Some(screen) = screens.get("choose_mode") else {
         return;
     };
-    filled.0 = true;
+    let Ok(tree) = trees.get(screen) else {
+        return;
+    };
     // Event badges belong to the backend's progression events (`ProgressionEventModeBadge`).
     for (_, e) in tree.named("ProgressionEventBadge") {
         set_display(&mut nodes, Some(e), false);
@@ -108,6 +152,57 @@ fn fill(
         .get(LOCKED.0)
         .and_then(|t| t.get(&LOCKED.1))
         .map_or("To be unlocked", String::as_str);
+    let layout_of = |mode: &str| {
+        ui.file
+            .modes
+            .iter()
+            .find(|m| m.mode == mode)
+            .map(|m| m.layout)
+    };
+    // First pass: categories with more modes of a layout than the scene has cards get copies of that
+    // layout's card (a pair for small cards) in its grid; they are filled on the next frame.
+    if filled.1.is_empty() {
+        let mut made = false;
+        for (category, _, listed) in CATEGORIES {
+            let base = format!("{ITEMS}/{category}");
+            for (layout, grid, unit, per) in [
+                (2u8, "LargeButtons", "ChangeModeButton", 1usize),
+                (1, "MediumButtons", "ChangeModeButton", 1),
+                (0, "SmallButtons", "ButtonPair", 2),
+            ] {
+                let have = slots(tree, &format!("{base}/{grid}")).len() * per;
+                let want = listed
+                    .iter()
+                    .filter(|m| layout_of(m) == Some(layout))
+                    .count();
+                let Some(parent) = tree.get(&format!("{base}/{grid}")) else {
+                    continue;
+                };
+                let group = ui
+                    .node("choose_mode", &format!("{base}/{grid}"))
+                    .and_then(|n| n.layout.clone());
+                for k in 0..want.saturating_sub(have).div_ceil(per) {
+                    let name = format!("choose_mode/{category}/{grid}/extra{k}");
+                    if let Some(e) = ui.spawn_copy(
+                        &mut commands,
+                        &server,
+                        "choose_mode",
+                        &format!("{base}/{grid}/{unit}"),
+                        parent,
+                        group.as_ref(),
+                        &name,
+                    ) {
+                        filled.1.push((category.to_owned(), layout, e));
+                        made = true;
+                    }
+                }
+            }
+        }
+        if made {
+            return;
+        }
+    }
+    filled.0 = true;
     for (category, _, listed) in CATEGORIES {
         let list: &[&str] = if category == "Practice" {
             &offline
@@ -115,14 +210,39 @@ fn fill(
             listed
         };
         let base = format!("{ITEMS}/{category}");
+        let scene = |grid: &str| -> Slots {
+            slots(tree, &format!("{base}/{grid}"))
+                .into_iter()
+                .map(|(p, e)| (screen, p, e))
+                .collect()
+        };
+        let extra = |layout: u8| -> Slots {
+            let mut v = Vec::new();
+            for (_, _, root) in filled.1.iter().filter(|x| x.0 == category && x.1 == layout) {
+                let Ok(t) = trees.get(*root) else { continue };
+                if layout == 0 {
+                    // A copied pair: its two cards, in the scene's order.
+                    for p in ["ChangeModeButton", "ChangeModeButton (1)"] {
+                        v.extend(t.get(p).map(|e| (*root, p.to_owned(), e)));
+                    }
+                } else {
+                    v.push((*root, String::new(), *root));
+                }
+            }
+            v
+        };
         // Cards by layout: small ones sit in pairs.
-        let large = slots(tree, &format!("{base}/LargeButtons"));
-        let medium = slots(tree, &format!("{base}/MediumButtons"));
-        let small: Vec<(String, Entity)> = slots(tree, &format!("{base}/SmallButtons"))
+        let mut large = scene("LargeButtons");
+        large.extend(extra(2));
+        let mut medium = scene("MediumButtons");
+        medium.extend(extra(1));
+        let mut small: Slots = slots(tree, &format!("{base}/SmallButtons"))
             .iter()
             .flat_map(|(pair, _)| slots(tree, pair))
+            .map(|(p, e)| (screen, p, e))
             .collect();
-        for (_, e) in large.iter().chain(&medium).chain(&small) {
+        small.extend(extra(0));
+        for (_, _, e) in large.iter().chain(&medium).chain(&small) {
             set_display(&mut nodes, Some(*e), false);
         }
         let mut next = [0usize; 3];
@@ -136,21 +256,20 @@ fn fill(
                 _ => &small,
             };
             let i = &mut next[usize::from(ui_mode.layout.min(2))];
-            let Some((card, e)) = pool.get(*i) else {
+            let Some((t, card, e)) = pool.get(*i) else {
                 warn!("mode select: no card left for {mode}");
                 continue;
             };
             *i += 1;
-            // The pair a small card sits in shows too.
-            if let Some(pair) = card
-                .rsplit_once('/')
-                .map(|(p, _)| p)
-                .and_then(|p| tree.get(p))
-            {
-                set_display(&mut nodes, Some(pair), true);
-            }
+            // The pair a small card sits in shows too (a copied pair is its tree's root).
+            let pair = match card.rsplit_once('/') {
+                Some((p, _)) => at_card(&trees, *t, "", p),
+                None if *t != screen => Some(*t),
+                None => None,
+            };
+            set_display(&mut nodes, pair, true);
             set_display(&mut nodes, Some(*e), true);
-            let at = |p: &str| tree.get(&format!("{card}/Button/{p}"));
+            let at = |p: &str| at_card(&trees, *t, card, &format!("Button/{p}"));
             set_text(
                 &mut texts,
                 &labels,
@@ -163,6 +282,12 @@ fn fill(
                     i.image = server.load(format!("ui/sprites/{sprite}.png"));
                 }
             }
+            // A copied card's event badge (the scene's are hidden above).
+            set_display(
+                &mut nodes,
+                at_card(&trees, *t, card, "ProgressionEventBadge"),
+                false,
+            );
             let info = game.data.modes.mode(mode);
             set_display(
                 &mut nodes,
@@ -205,19 +330,53 @@ fn fill(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn clicks(
     mut clicked: MessageReader<Clicked>,
+    cards: Query<&Card>,
     screens: Res<Screens>,
     trees: Query<&Tree>,
-    cards: Query<&Card>,
+    mut scrolls: Query<&mut crate::ui::Scroll>,
+    places: Query<(&ComputedNode, &bevy::ui::UiGlobalTransform)>,
+    mut nodes: Query<&mut Node>,
     mut profile: ResMut<Profile>,
     mut flow: ResMut<Flow>,
 ) {
-    let Some(tree) = screens.get("choose_mode").and_then(|e| trees.get(e).ok()) else {
-        return;
-    };
-    for c in clicked.read().filter(|c| c.screen == "choose_mode") {
-        if let Some(card) = tree.get(&c.path).and_then(|e| cards.get(e).ok()) {
+    // Cards of the scene and their copies (`choose_mode/...` trees); the tabs (`ModeMenuManager`'s nav
+    // buttons) scroll the list to their category's left edge (inferred: the original scrolls to the
+    // category's position plus the layout's spacing and padding).
+    for c in clicked
+        .read()
+        .filter(|c| c.screen.starts_with("choose_mode"))
+    {
+        let tree = screens.get("choose_mode").and_then(|e| trees.get(e).ok());
+        if let Some((category, _, _)) = CATEGORIES
+            .iter()
+            .find(|(_, tab, _)| c.path.starts_with(&format!("Content/BottomTabs/{tab}")))
+        {
+            let items = tree.and_then(|t| t.get("Content/Items"));
+            let target = tree.and_then(|t| t.get(&format!("{ITEMS}/{category}")));
+            if let (Some(items), Some(target)) = (items, target) {
+                if let Ok(mut s) = scrolls.get_mut(items) {
+                    let left = |e: Entity| {
+                        places.get(e).ok().map(|(n, g)| {
+                            (g.translation.x - n.size().x / 2.0) * n.inverse_scale_factor()
+                        })
+                    };
+                    if let (Some(a), Some(b)) = (left(s.content()), left(target)) {
+                        s.scroll_x(b - a);
+                    }
+                }
+            }
+            // `ModeMenuManager.Update`: every other tab shows its inactive look (set on the click
+            // here, not from the scroll position).
+            for (cat, tab, _) in CATEGORIES {
+                let off = tree.and_then(|t| t.get(&format!("Content/BottomTabs/{tab}/InActive")));
+                set_display(&mut nodes, off, cat != *category);
+            }
+            continue;
+        }
+        if let Ok(card) = cards.get(c.entity) {
             if playable(&card.0) {
                 profile.mode.clone_from(&card.0);
                 flow.go(Screen::Lobby);
