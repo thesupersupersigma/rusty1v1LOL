@@ -496,9 +496,10 @@ fn spawner_run(seed: u64) -> u64 {
     put(&mut w, p, defs[i].position + Vec3::new(20.0, 0.0, 0.0));
     while w.ball.as_ref().unwrap().spawners[i].0.is_none() {
         step(&mut w, &ps, None);
-        assert!(w.tick <= taken + 600, "back after 30 s");
+        assert!(w.tick <= taken + 601, "back after 30 s");
     }
-    assert_eq!(w.tick, taken + 600);
+    // Taken during the step of tick `taken`, out again during the step of tick `taken + 600` (30 s).
+    assert_eq!(w.ball.as_ref().unwrap().spawners[i].1, taken + 600);
     let id = w.ball.as_ref().unwrap().spawners[i].0.unwrap();
     let back = &w.items.as_ref().unwrap().pickups[&id];
     assert_eq!((back.pos, &back.kind), (defs[i].position, &health));
