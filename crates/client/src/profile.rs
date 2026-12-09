@@ -113,6 +113,11 @@ pub struct Profile {
     pub name: Option<String>,
     /// The equipped skin, an id of `skins.ron`; `None` is the starting default.
     pub skin: Option<String>,
+    /// The equipped pickaxe, an id of `locker.ron`; `None` is the default (`EquippedWeaponSkins`).
+    pub pickaxe: Option<String>,
+    /// The emote wheel's slots, ids of `locker.ron` (`""`: empty); `None` is the default wheel
+    /// (`ServerUser.Skins.EquippedEmotes`).
+    pub emotes: Option<Vec<String>>,
     /// The selected mode (`ChangeModeButton.LAST_USED_MODE_KEY`).
     pub mode: String,
     /// The game server (web: set in the settings; empty = the page's host, port 9800).
@@ -128,6 +133,8 @@ impl Default for Profile {
         Self {
             name: None,
             skin: None,
+            pickaxe: None,
+            emotes: None,
             mode: DEFAULT_MODE.into(),
             server: String::new(),
             settings: Settings::default(),

@@ -137,6 +137,8 @@ pub struct MatchSetup {
     pub name: String,
     /// `--skin`: what the player typed; `None` wears the default skin.
     pub skin: Option<String>,
+    /// The profile's pickaxe (`locker.ron` id); `None` holds the default.
+    pub pickaxe: Option<String>,
     /// Offline: simulated network on the in-process pipe.
     pub netsim: Option<NetSim>,
     /// `--capsules`: no character model.
@@ -247,6 +249,8 @@ pub struct Library {
     pieces: HashMap<(BuildingType, usize), Vec<Part>>,
     doors: HashMap<(BuildingType, usize), Vec<Part>>,
     weapons: HashMap<&'static str, Vec<Part>>,
+    /// Each pickaxe skin of `locker.ron`, by id: its `WeaponSkinPack` node of the pickaxe prefab (Task 13).
+    pickaxes: HashMap<String, Vec<Part>>,
     sounds: HashMap<&'static str, Handle<AudioSource>>,
     /// `None` without the character GLB (CI builds) or with `--capsules`: capsules.
     pub character: Option<CharacterSource>,
@@ -276,10 +280,30 @@ impl Library {
             .map_or(&[], Vec::as_slice)
     }
 
+    /// The meshes of pickaxe skin `id` (empty when its node is missing).
+    pub fn pickaxe_parts(&self, id: &str) -> &[Part] {
+        self.pickaxes.get(id).map_or(&[], Vec::as_slice)
+    }
+
+    /// The weapon as a player holds it: the pickaxe in the skin `pickaxe` (`WeaponSkinManager.InitSkin`
+    /// turns that `WeaponSkinPack` on), anything else as [`Library::weapon`].
+    pub fn held(&self, def: &WeaponDef, pickaxe: &str) -> &[Part] {
+        match weapon_model(def) {
+            Some("weapons/pickaxe") => self
+                .pickaxes
+                .get(pickaxe)
+                .map_or_else(|| self.weapon(def), Vec::as_slice),
+            _ => self.weapon(def),
+        }
+    }
+
     /// Every model part: pieces, doors and weapons.
     pub fn parts(&self) -> impl Iterator<Item = &Part> {
         let pieces = self.pieces.values().chain(self.doors.values());
-        pieces.chain(self.weapons.values()).flatten()
+        pieces
+            .chain(self.weapons.values())
+            .chain(self.pickaxes.values())
+            .flatten()
     }
 
     pub fn sound(&self, name: &str) -> Option<(Handle<AudioSource>, f32)> {
@@ -720,6 +744,20 @@ impl Models<'_> {
                             self.gather(node, at, &mut raw);
                         }
                     }
+                    // Every skin's node (`WeaponSkinPack._weaponSkinID`, `locker.ron`), for the locker and
+                    // the other players' pickaxes.
+                    for p in &art.data.locker.pickaxes {
+                        let mut skin = Vec::new();
+                        for root in roots.iter().filter_map(|h| self.nodes.get(h)) {
+                            if let Some((node, at)) = self.find_in(root, &p.node) {
+                                self.gather(node, at, &mut skin);
+                            }
+                        }
+                        if !skin.is_empty() {
+                            let parts = self.finish(skin, false, &mut cache);
+                            lib.pickaxes.insert(p.id.clone(), parts);
+                        }
+                    }
                 } else {
                     for node in roots.iter().filter_map(|h| self.nodes.get(h)) {
                         self.gather_children(node, &mut raw);
@@ -832,7 +870,7 @@ fn finish(
             crate::net::connect(url),
             &data,
             &setup.name,
-            &art.skin,
+            (&art.skin, setup.pickaxe.as_deref().unwrap_or_default()),
             url,
             "",
             None,
@@ -855,7 +893,7 @@ fn finish(
             steps,
             setup.netsim,
             &setup.name,
-            &art.skin,
+            (&art.skin, setup.pickaxe.as_deref().unwrap_or_default()),
         ) {
             Ok(j) => {
                 info!("match: mode {mode}, seed {seed}");

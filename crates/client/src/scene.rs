@@ -73,6 +73,8 @@ pub struct AvatarView {
     crouched: bool,
     /// Kit index of the weapon model in the holder.
     weapon: Option<usize>,
+    /// The pickaxe skin it was drawn in (the roster's, Task 13).
+    pickaxe: String,
 }
 
 #[derive(Resource)]
@@ -409,6 +411,7 @@ fn spawn_view(
             head: None,
             holder,
             in_hand: false,
+            pickaxe: String::new(),
             socket: None,
             hold: Transform::IDENTITY,
             material,
@@ -447,6 +450,7 @@ fn spawn_view(
         head: Some(head),
         holder,
         in_hand: false,
+        pickaxe: String::new(),
         socket: None,
         hold: Transform::IDENTITY,
         material,
@@ -603,14 +607,20 @@ fn avatars(
             .get(usize::from(a.slot))
             .filter(|_| a.building.is_none())
             .map(|w| w.def);
-        if held != view.weapon || respawn_weapon {
+        let pickaxe = sim
+            .roster()
+            .iter()
+            .find(|r| r.player == a.id)
+            .map_or("", |r| r.pickaxe.as_str());
+        if held != view.weapon || respawn_weapon || pickaxe != view.pickaxe {
             view.weapon = held;
+            view.pickaxe = pickaxe.to_owned();
             view.hold = held
                 .and_then(|i| lib.grip(&cfg.kit[i]))
                 .map_or(Transform::IDENTITY, character::hold);
             commands.entity(view.holder).despawn_related::<Children>();
             if let Some(def) = held.map(|i| &cfg.kit[i]) {
-                let parts = lib.weapon(def);
+                let parts = lib.held(def, pickaxe);
                 if parts.is_empty() {
                     commands.spawn((
                         Mesh3d(placeholder_weapon.0.clone()),

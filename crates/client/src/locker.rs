@@ -1,14 +1,24 @@
 //! The Locker (`docs/port/ui.md` §3, `LockerScreenHolder/LockerScreen` #79492, `DEC/Locker/**`): the
 //! category buttons, the skins as the original's list items, the item details, and the animated
-//! character in the selected skin turning under a drag. Equip sets [`Profile::skin`], which `menu::play`
-//! sends when joining. Drawing and the profile only: the client decides no gameplay.
+//! character in the selected skin turning under a drag. Equip sets [`Profile::skin`] / [`Profile::pickaxe`],
+//! which `menu::play` sends when joining, or a slot of [`Profile::emotes`] (the in-match wheel, `emote_view.rs`).
+//! Drawing and the profile only: the client decides no gameplay.
 //!
 //! Decisions and differences:
 //! * **The Skins category is switched on.** In this build its button (`Button_Category_Skins` #43218) is
 //!   off and the screen opens on `Special` (the Pickaxes button, `_defaultCategory: 4`): skins moved to
 //!   the champion screens, which need the backend. Here the locker opens on Skins and lists the 27 skins
-//!   of `skins.ron`, every one owned (no backend, no store). Pickaxes, Emotes and Stickers are shown,
-//!   disabled: not ported.
+//!   of `skins.ron`, every one owned (no backend, no store).
+//! * **Pickaxes** (`SpecialCategoryController`: the weapon skins of type `Melee`), **Emotes** and **Stickers**
+//!   (`EmotesCategoryController` with `_emoteType` Dance / Sticker) list `locker.ron` (Task 13), every item owned
+//!   **(inferred**: ownership is the backend's). A pickaxe is equipped like a skin (select, then press again;
+//!   `EquipProduct`); an emote or sticker is selected, then a slot of the wheel panel (`LockerChoiceWheel`,
+//!   `EmoteMenuController`) is clicked (`OnEmoteSlotClicked` → `EquipEmote(id, slot)`); clicking the slot that
+//!   already holds it clears the selection. Drag and drop and the customization mode's animations are not ported.
+//! * The 3D preview: a pickaxe is shown in the character's hand (the original shows the weapon alone,
+//!   `WeaponSkinsPreviewController`) **(inferred)**; an emote plays on the character (`EmotePreviewPresenter`); a
+//!   sticker plays its `Sticker` hold with the picture beside the head (`_menuSticker`'s place is not converted)
+//!   **(inferred)**.
 //! * Rarity: the build has it only in the backend's data; a skin without one (`None` in `skins.ron`)
 //!   draws and sorts as `Common`, `RarityType`'s first value **(inferred)**.
 //! * The champion tabs under the screen (`BottomAnchor`, `ChampionsNavigationBar`) need the backend:
@@ -20,7 +30,9 @@ use bevy::prelude::*;
 use bevy::render::render_resource::TextureFormat;
 use bevy::ui::RelativeCursorPosition;
 use bevy::world_serialization::WorldInstanceReady;
+use rusty1v1_data::locker::EmoteKind;
 use rusty1v1_data::skins::{Rarity, Skin, SkinsFile};
+use rusty1v1_data::DataPack;
 use rusty1v1_sim::EntityId;
 
 use crate::boot::Game;
@@ -29,7 +41,7 @@ use crate::menu::{set_display, set_text, Flow, MenuSet, Phase, Screens};
 use crate::profile::Profile;
 use crate::skins::{Pick, Skins};
 use crate::ui::nav::Screen;
-use crate::ui::{subtree, Clickable, Clicked, Disabled, Label, Scroll, Tree, Ui};
+use crate::ui::{subtree, Clickable, Clicked, Label, Scroll, Tree, Ui};
 
 /// `LockerScrollerController._itemsPerRow` (#79492's `LockerScreenController`).
 const PER_ROW: usize = 4;
@@ -47,13 +59,117 @@ const FILTER: &str = "SafeArea/RightPanelHolder/ItemsFilterHolder";
 const DETAILS: &str = "SafeArea/LeftPanelHolder/ItemDetailsHolder";
 const TEXTURE: &str = "SafeArea/ProductHolder/PlayerTexture";
 
-/// The category buttons (`CategoryButtonsUIController._buttons`); only Skins is ported.
-const CATEGORIES: [&str; 4] = [
-    "Button_Category_Skins",
-    "Button_Category_Pickaxes",
-    "Button_Category_Emotes",
-    "Button_Category_Stickers",
+/// The emote menu (`LockerUI.EmoteMenuController`) and its slots (`WheelOption_<i>`).
+const EMOTE_MENU: &str = "SafeArea/LockerChoiceWheel";
+const SLOTS: &str = "SafeArea/LockerChoiceWheel/WheelContainer/Wheel/Frames";
+
+/// A locker category (`Locker.CategoryType`: Skins, Special = pickaxes, Emotes, Stickers).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Category {
+    #[default]
+    Skins,
+    Pickaxes,
+    Emotes,
+    Stickers,
+}
+
+/// The category buttons (`CategoryButtonsUIController._buttons`).
+const CATEGORIES: [(&str, Category); 4] = [
+    ("Button_Category_Skins", Category::Skins),
+    ("Button_Category_Pickaxes", Category::Pickaxes),
+    ("Button_Category_Emotes", Category::Emotes),
+    ("Button_Category_Stickers", Category::Stickers),
 ];
+
+impl Category {
+    fn emotes(self) -> Option<EmoteKind> {
+        match self {
+            Category::Emotes => Some(EmoteKind::Dance),
+            Category::Stickers => Some(EmoteKind::Sticker),
+            _ => None,
+        }
+    }
+
+    /// `ScrollerViewItem._productImages` by `ProductType`: Skin (0), WeaponSkin (13), the default for the rest.
+    fn picture_node(self) -> &'static str {
+        match self {
+            Category::Skins => "Image_BG/Skin_Sprite",
+            Category::Pickaxes => "Image_BG/Pickaxe_Sprite",
+            _ => "Image_BG/Image_Sprite",
+        }
+    }
+}
+
+/// One item of a category's list.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Entry {
+    pub id: String,
+    pub name: String,
+    /// The picture's asset path.
+    pub picture: String,
+    pub rarity: Rarity,
+}
+
+/// A category's list in the original's order, of `filter`'s rarity. Skins: [`items`]; the others in `locker.ron`'s
+/// order (`GetAllProducts`; with one rarity the rarity sort keeps it).
+pub fn entries(data: &DataPack, cat: Category, filter: Filter) -> Vec<Entry> {
+    let all: Vec<Entry> = match cat {
+        Category::Skins => items(&data.skins, None)
+            .into_iter()
+            .map(|s| Entry {
+                id: s.id.clone(),
+                name: s.name.clone(),
+                picture: format!("ui/skins/{}.png", s.thumbnail),
+                rarity: rarity(s),
+            })
+            .collect(),
+        Category::Pickaxes => data
+            .locker
+            .pickaxes
+            .iter()
+            .map(|p| Entry {
+                id: p.id.clone(),
+                name: p.name.clone(),
+                picture: crate::emote_view::thumbnail(&p.thumbnail),
+                rarity: Rarity::Common,
+            })
+            .collect(),
+        Category::Emotes | Category::Stickers => data
+            .locker
+            .emotes
+            .iter()
+            .filter(|e| Some(e.kind) == cat.emotes())
+            .map(|e| Entry {
+                id: e.id.clone(),
+                name: e.name.clone(),
+                picture: crate::emote_view::thumbnail(&e.thumbnail),
+                rarity: Rarity::Common,
+            })
+            .collect(),
+    };
+    all.into_iter()
+        .filter(|e| filter.is_none_or(|f| e.rarity == f))
+        .collect()
+}
+
+/// The equipped pickaxe: the profile's, else the default (`WeaponSkinManager._defaultSkinPack`).
+pub fn pickaxe<'a>(data: &'a DataPack, profile: &Profile) -> &'a str {
+    &data
+        .locker
+        .resolve_pickaxe(profile.pickaxe.as_deref().unwrap_or_default())
+        .id
+}
+
+/// `IsProductEquipped` in a category.
+pub fn is_equipped(data: &DataPack, profile: &Profile, cat: Category, id: &str) -> bool {
+    match cat {
+        Category::Skins => equipped(&data.skins, profile) == id,
+        Category::Pickaxes => pickaxe(data, profile) == id,
+        Category::Emotes | Category::Stickers => crate::emote_view::slots(&data.locker, profile)
+            .iter()
+            .any(|s| s == id),
+    }
+}
 
 /// `LocalProductsData._rarityDefinitions`, by `RarityType` (`EXP/Resources/LocalProductsData.asset`
 /// lines 3547-3559): an item's background and the details' colour (`ProductData.GetRarityColor`).
@@ -131,21 +247,27 @@ pub fn items(skins: &SkinsFile, filter: Filter) -> Vec<&Skin> {
 }
 
 /// Which rarity filters show (`CategoryController.HandleFilterButtonActivation`, `:146-165`): the ones
-/// some skin has. `All` always shows.
-pub fn filter_shown(skins: &SkinsFile, filter: Filter) -> bool {
-    filter.is_none_or(|f| skins.skins.iter().any(|s| rarity(s) == f))
+/// some item of the category has. `All` always shows.
+pub fn filter_shown(data: &DataPack, cat: Category, filter: Filter) -> bool {
+    filter.is_none_or(|f| entries(data, cat, None).iter().any(|e| e.rarity == f))
 }
 
 /// The locker's state (`LockerScreenController`, `CategoryController`, `LockerScrollerController`).
 #[derive(Resource, Default)]
 pub struct Locker {
     open: bool,
+    category: Category,
     filter: Filter,
     /// The selected item (`_selectedItem`): a second click on it equips.
     selected: Option<String>,
-    /// The skin of the item details (`SetUIPreview`) and of the 3D preview (`ShowPreview`).
-    details: String,
+    /// The item of the details (`SetUIPreview`; `None`: hidden, `DisableProductDetails`) and the skin of the 3D
+    /// preview (`ShowPreview`).
+    details: Option<String>,
     preview: String,
+    /// What the preview shows on the character besides its skin (a pickaxe, an emote, a sticker), and how often
+    /// it was asked to start it (an emote plays again on each click).
+    item: Option<String>,
+    plays: u32,
     /// The list must be filled again; `true`: scrolled back to the top too.
     refill: Option<bool>,
     /// The items' look changed.
@@ -158,37 +280,89 @@ pub struct Locker {
 }
 
 impl Locker {
-    /// `OnEnable` → `SwitchCategory(Skins)` → `CategoryController.Show` (`:47-63`): filter All, the
-    /// equipped skin in the details and the preview, nothing selected.
-    fn show(&mut self, equipped: &str) {
+    /// `OnEnable` → `SwitchCategory(Skins)`, and a category button (`SwitchCategory`) →
+    /// `CategoryController.Show` (`:47-63`): filter All, nothing selected; the details and the preview show the
+    /// equipped skin or pickaxe; the emote categories hide the details until an item is selected
+    /// (`EmotesCategoryController.OnCategoryShow`).
+    fn show(&mut self, cat: Category, data: &DataPack, profile: &Profile) {
         self.open = true;
+        self.category = cat;
         self.filter = None;
         self.selected = None;
-        self.details = equipped.to_owned();
-        self.preview = equipped.to_owned();
+        self.preview = equipped(&data.skins, profile).to_owned();
+        (self.details, self.item) = match cat {
+            Category::Skins => (Some(self.preview.clone()), None),
+            Category::Pickaxes => {
+                let p = pickaxe(data, profile).to_owned();
+                (Some(p.clone()), Some(p))
+            }
+            Category::Emotes | Category::Stickers => (None, None),
+        };
         self.refill = Some(true);
     }
 
     /// A click on an item (`ScrollerViewItem.OnSelected`, `DEC/Locker/UI/ScrollerViewItem.cs:415-424`):
     /// the first selects it (details and preview follow), a click on the selected one presses Equip
-    /// (`SkinsCategoryController.OnScrollerItemEquipPressed` → `EquipSkin`, `:241-260`), which equips it
-    /// unless it already is, shows it and fills the list again (`ResetView`, no scroll reset).
-    pub fn press(&mut self, id: &str, skins: &SkinsFile, profile: &mut Profile) {
-        if self.selected.as_deref() != Some(id) {
+    /// (`SkinsCategoryController.OnScrollerItemEquipPressed` → `EquipSkin`, `:241-260`;
+    /// `SpecialCategoryController.EquipProduct`), which equips it unless it already is, shows it and fills the
+    /// list again (`ResetView`, no scroll reset). An emote or sticker is only selected and played
+    /// (`OnScrollerItemSelected` → `ShowPreview`, `PrepareEquip`): a wheel slot equips it ([`Locker::slot`]).
+    pub fn press(&mut self, id: &str, data: &DataPack, profile: &mut Profile) {
+        let cat = self.category;
+        if cat.emotes().is_some() {
             self.selected = Some(id.to_owned());
-            self.details = id.to_owned();
-            self.preview = id.to_owned();
+            self.details = Some(id.to_owned());
+            self.item = Some(id.to_owned());
+            self.plays += 1;
             self.paint = true;
             return;
         }
-        if equipped(skins, profile) == id {
+        if self.selected.as_deref() != Some(id) {
+            self.selected = Some(id.to_owned());
+            self.details = Some(id.to_owned());
+            match cat {
+                Category::Skins => self.preview = id.to_owned(),
+                _ => self.item = Some(id.to_owned()),
+            }
+            self.paint = true;
             return;
         }
-        // `PlayerSkinService.EquipSkin` sets the server's equipped skin; here the profile (saved).
-        profile.skin = Some(id.to_owned());
-        self.preview = id.to_owned();
+        if is_equipped(data, profile, cat, id) {
+            return;
+        }
+        // `PlayerSkinService.EquipSkin` / `PlayerWeaponSkinService.EquipWeaponSkin` set the server's equipped
+        // item; here the profile (saved).
+        match cat {
+            Category::Skins => {
+                profile.skin = Some(id.to_owned());
+                self.preview = id.to_owned();
+            }
+            _ => profile.pickaxe = Some(id.to_owned()),
+        }
         self.selected = None;
         self.refill = Some(false);
+    }
+
+    /// A click on wheel slot `i` (`OnEmoteSlotClicked`): the selected emote goes there (`EquipEmote`,
+    /// `EmotesDataHelper.UpdateEmote`), unless the slot holds it already, which clears the selection.
+    pub fn slot(&mut self, i: usize, data: &DataPack, profile: &mut Profile) {
+        let Some(id) = self
+            .selected
+            .clone()
+            .filter(|_| self.category.emotes().is_some())
+        else {
+            return;
+        };
+        let mut slots = crate::emote_view::slots(&data.locker, profile);
+        if slots.get(i) != Some(&id) {
+            if let Some(s) = slots.get_mut(i) {
+                *s = id;
+            }
+            profile.emotes = Some(slots);
+            self.refill = Some(false);
+        }
+        self.selected = None;
+        self.paint = true;
     }
 
     /// A filter button (`OnProductFilterClicked`; the focused one does nothing,
@@ -218,17 +392,28 @@ fn clicks(
             continue;
         }
         if let Some(id) = item_id(&c.screen).filter(|_| c.name() == "Image_BG") {
-            locker.press(id, &game.data.skins, &mut profile);
+            locker.press(id, &game.data, &mut profile);
         } else if c.screen == "locker" {
             if let Some(&(_, f)) = FILTERS.iter().find(|(n, _)| *n == c.name()) {
                 locker.filter(f);
+            } else if let Some(&(_, cat)) = CATEGORIES.iter().find(|(n, _)| *n == c.name()) {
+                // `LockerButtonsController.OnCategoryButtonClicked`: the focused one does nothing.
+                if cat != locker.category {
+                    locker.show(cat, &game.data, &profile);
+                }
+            } else if let Some(i) = c
+                .name()
+                .strip_prefix("WheelOption_")
+                .and_then(|i| i.parse().ok())
+            {
+                locker.slot(i, &game.data, &mut profile);
             }
         }
     }
 }
 
-/// Opens and closes with the screen, fills the list, and shows the categories, the filters and the
-/// details.
+/// Opens and closes with the screen, fills the list, and shows the categories, the filters, the details and
+/// the emote menu.
 #[allow(clippy::too_many_arguments)]
 fn sync(
     mut commands: Commands,
@@ -250,26 +435,20 @@ fn sync(
     let Some(tree) = screens.get("locker").and_then(|e| trees.get(e).ok()) else {
         return;
     };
-    let skins = &game.data.skins;
+    let data = &game.data;
     let open =
         matches!(flow.phase, Phase::Menu | Phase::Queue) && flow.nav.current() == Screen::Locker;
     if open != locker.open {
         if open {
-            locker.show(equipped(skins, &profile));
-            // The parts this port changes once: Skins on (and focused, `ToggableHighlightedGraphics`),
-            // the others disabled; no new-item counters (`LockerQuntityNotifierUI` hides at 0); the
-            // champion tabs hidden; the list's mask graphic not drawn (`Scroll View` #49857:
-            // `Mask.m_ShowMaskGraphic` 0); the content sized by its fitter from the top
-            // (`ContentSizeFitter` vertical preferred, pivot y 1).
-            for (i, b) in CATEGORIES.iter().enumerate() {
+            locker.show(Category::Skins, data, &profile);
+            // The parts this port changes once: Skins on, no new-item counters (`LockerQuntityNotifierUI` hides
+            // at 0); the champion tabs hidden; the list's mask graphic not drawn (`Scroll View` #49857:
+            // `Mask.m_ShowMaskGraphic` 0); the content sized by its fitter from the top (`ContentSizeFitter`
+            // vertical preferred, pivot y 1); the wheel's slots take clicks (`DragClickHandler`).
+            for (b, _) in CATEGORIES {
                 let at = |p: &str| tree.get(&format!("{CATEGORY}/{b}{p}"));
                 set_display(&mut nodes, at(""), true);
-                set_display(&mut nodes, at("/Image_BG"), i != 0);
-                set_display(&mut nodes, at("/Image_Highlighted"), i == 0);
                 set_display(&mut nodes, at("/LockerNofication"), false);
-                if let (true, Some(e)) = (i != 0, at("")) {
-                    commands.entity(e).insert(Disabled);
-                }
             }
             set_display(&mut nodes, tree.get("SafeArea/BottomAnchor"), false);
             if let Some(e) = tree.get(SCROLL) {
@@ -283,6 +462,13 @@ fn sync(
             if let Some(e) = locker.texture {
                 commands.entity(e).insert(RelativeCursorPosition::default());
             }
+            for i in 0..usize::from(data.locker.wheel_slots) {
+                if let Some(e) = tree.get(&format!("{SLOTS}/WheelOption_{i}")) {
+                    commands
+                        .entity(e)
+                        .insert((Clickable::default(), RelativeCursorPosition::default()));
+                }
+            }
         } else {
             // `OnDisable`: the list goes back to the pool, nothing selected, the preview off.
             for r in locker.rows.drain(..) {
@@ -294,6 +480,7 @@ fn sync(
     if !locker.open || !locker.is_changed() {
         return;
     }
+    let cat = locker.category;
     if let Some(reset) = locker.refill.take() {
         let locker = &mut *locker;
         for r in locker.rows.drain(..) {
@@ -311,7 +498,7 @@ fn sync(
         };
         let (in_content, in_row) = (layout("locker", CONTENT), layout(ROW, ""));
         // `FillScroller`: rows of four (`ScrollerRow.Show`), placeholders after a short row's items.
-        for chunk in items(skins, locker.filter).chunks(PER_ROW) {
+        for chunk in entries(data, cat, locker.filter).chunks(PER_ROW) {
             let Some(row) =
                 ui.spawn_copy(&mut commands, &server, ROW, "", content, in_content, ROW)
             else {
@@ -344,20 +531,57 @@ fn sync(
         }
         locker.paint = true;
     }
+    // The category buttons: the shown one focused (`ToggableHighlightedGraphics`).
+    for (b, c) in CATEGORIES {
+        let at = |p: &str| tree.get(&format!("{CATEGORY}/{b}{p}"));
+        set_display(&mut nodes, at("/Image_BG"), c != cat);
+        set_display(&mut nodes, at("/Image_Highlighted"), c == cat);
+    }
     // The filters (`HandleFilterButtonActivation`, `FocusOnFilter`).
     for (name, f) in FILTERS {
         let e = tree.get(&format!("{FILTER}/{name}"));
-        set_display(&mut nodes, e, filter_shown(skins, f));
+        set_display(&mut nodes, e, filter_shown(data, cat, f));
         let [r, g, b] = FILTER_COLORS[usize::from(f == locker.filter)];
         recolor(e, Color::srgb(r, g, b), &mut looks);
     }
+    // The emote menu (`EmoteMenuController.Enabled`, `Init(GetEquippedEmotes())`): the slots' pictures; while an
+    // item waits for a slot the slots are highlighted (`PlayHighlightAnimation`, still here) **(inferred)**.
+    let menu = cat.emotes().is_some();
+    set_display(&mut nodes, tree.get(EMOTE_MENU), menu);
+    set_display(
+        &mut nodes,
+        tree.get(&format!("{EMOTE_MENU}/WheelContainer")),
+        menu,
+    );
+    if menu {
+        let slots = crate::emote_view::slots(&data.locker, &profile);
+        for (i, id) in slots.iter().enumerate() {
+            let at = |p: &str| tree.get(&format!("{SLOTS}/WheelOption_{i}/{p}"));
+            set_display(&mut nodes, at("Image_Highlight"), locker.selected.is_some());
+            let pic = data.locker.emotes.iter().find(|e| e.id == *id);
+            let product = at("Image_Bg/Image_Product");
+            set_display(&mut nodes, product, pic.is_some());
+            if let (Some(e), Some(p)) = (product, pic) {
+                commands
+                    .entity(e)
+                    .remove::<BackgroundColor>()
+                    .insert(ImageNode::new(
+                        server.load(crate::emote_view::thumbnail(&p.thumbnail)),
+                    ));
+            }
+        }
+    }
     // The details (`LockerUI.SetProductPreview`, `EnableProductDetails`): name and tier in the rarity's
     // colour, the tick (owned), no lock, no limited-edition badge.
-    if let Some(s) = skins.by_id(&locker.details) {
-        let r = rarity(s);
+    let at = |p: &str| tree.get(&format!("{DETAILS}/{p}"));
+    let shown = locker
+        .details
+        .as_deref()
+        .and_then(|id| entries(data, cat, None).into_iter().find(|e| e.id == id));
+    set_display(&mut nodes, at(""), shown.is_some());
+    if let Some(s) = shown {
+        let r = s.rarity;
         let color = rarity_color(r);
-        let at = |p: &str| tree.get(&format!("{DETAILS}/{p}"));
-        set_display(&mut nodes, at(""), true);
         let title = at("ProductTitle/Text (TMP)");
         set_text(&mut texts, &labels, title, &s.name);
         if let Some(mut c) = title
@@ -370,10 +594,18 @@ fn sync(
             .texts
             .entry("Products rarity", RARITY_NAMES[r as usize])
             .map_or_else(|| format!("{r:?}"), str::to_owned);
-        let tier = ui
-            .texts
-            .entry("Products skins", SKIN_TITLE)
-            .unwrap_or("{0} Skin");
+        // `GetProductTypeName`: skins from the string table; the other categories' defaults
+        // (`EmotesCategoryController`: "{0} Emote", "{0} Sticker"; a pickaxe's type name is the backend's,
+        // `WeaponTypeName`: "{0} Pickaxe" **(inferred)**).
+        let tier = match cat {
+            Category::Skins => ui
+                .texts
+                .entry("Products skins", SKIN_TITLE)
+                .unwrap_or("{0} Skin"),
+            Category::Pickaxes => "{0} Pickaxe",
+            Category::Emotes => "{0} Emote",
+            Category::Stickers => "{0} Sticker",
+        };
         set_text(
             &mut texts,
             &labels,
@@ -423,8 +655,10 @@ fn setup_copies(
     added: Query<(Entity, &Tree), Added<Tree>>,
     mut nodes: Query<&mut Node>,
     game: Res<Game>,
+    locker: Res<Locker>,
     server: Res<AssetServer>,
 ) {
+    let mut list = None;
     for (root, t) in &added {
         let Ok(mut n) = nodes.get_mut(root) else {
             continue;
@@ -434,10 +668,13 @@ fn setup_copies(
             n.height = Val::Auto;
             continue;
         }
-        let id = item_id(&t.screen);
-        let (Some(skin), Some(sprite)) = (
-            id.and_then(|id| game.data.skins.by_id(id)),
-            t.get("Image_BG/Skin_Sprite"),
+        let Some(id) = item_id(&t.screen) else {
+            continue;
+        };
+        let list = list.get_or_insert_with(|| entries(&game.data, locker.category, None));
+        let (Some(item), Some(sprite)) = (
+            list.iter().find(|e| e.id == id),
+            t.get(locker.category.picture_node()),
         ) else {
             continue;
         };
@@ -450,7 +687,7 @@ fn setup_copies(
             .entity(sprite)
             .remove::<BackgroundColor>()
             .with_child((
-                ImageNode::new(server.load(format!("ui/skins/{}.png", skin.thumbnail))),
+                ImageNode::new(server.load(item.picture.clone())),
                 Node {
                     height: Val::Percent(100.0),
                     max_width: Val::Percent(100.0),
@@ -529,26 +766,29 @@ fn paint(
     if !locker.paint && !profile.is_changed() {
         return;
     }
-    let skins = &game.data.skins;
-    let on = equipped(skins, &profile);
+    let cat = locker.category;
+    let list = entries(&game.data, cat, None);
+    // `_showEquipStateGraphics`: on for Skins and Special, off for Emotes and Stickers
+    // (`EXP/MonoBehaviour/*CategoryController.asset`).
+    let equip_graphics = cat.emotes().is_none();
     for (id, root) in &locker.items {
-        let (Ok(t), Some(s)) = (trees.get(*root), skins.by_id(id)) else {
+        let (Ok(t), Some(s)) = (trees.get(*root), list.iter().find(|e| e.id == *id)) else {
             return;
         };
         let selected = locker.selected.as_deref() == Some(id.as_str());
-        let equipped = on == id;
-        recolor(t.get("Image_BG"), rarity_color(rarity(s)), &mut looks);
+        let equipped = is_equipped(&game.data, &profile, cat, id);
+        recolor(t.get("Image_BG"), rarity_color(s.rarity), &mut looks);
         set_display(&mut nodes, t.get("Image_BG/Image_V"), equipped);
         set_display(&mut nodes, t.get("Image_Highlight"), selected);
         set_display(
             &mut nodes,
             t.get("Image_BG/Button_Equip"),
-            selected && !equipped,
+            equip_graphics && selected && !equipped,
         );
         set_display(
             &mut nodes,
             t.get("Image_BG/EquippedGraphics"),
-            selected && equipped,
+            equip_graphics && selected && equipped,
         );
     }
     locker.paint = false;
@@ -578,6 +818,9 @@ pub(crate) struct Stage {
     rig: EntityId,
     /// The pointer's last position while dragging (`DragToRotate`).
     drag: Option<Vec2>,
+    /// The locker item on the model: (item, plays, model) it was set up for, and its pickaxe or sticker.
+    extra: Option<(Option<String>, u32, Entity)>,
+    extra_entity: Option<Entity>,
 }
 
 /// A stage's model (its scene gets the stage's render layer).
@@ -709,7 +952,7 @@ pub(crate) fn show_skin(
 /// Drops a stage and its rig.
 pub(crate) fn drop_stage(commands: &mut Commands, stage: &Stage, rigs: &mut Rigs) {
     // Leaving a match despawns its entities first (`menu::leave`): these may be gone already.
-    for e in stage.entities {
+    for e in stage.entities.into_iter().chain(stage.extra_entity) {
         commands.entity(e).try_despawn();
     }
     rigs.0.remove(&stage.rig);
@@ -780,9 +1023,100 @@ pub(crate) fn spawn_stage(
         turn,
         model: None,
         drag: None,
+        extra: None,
+        extra_entity: None,
         layer: layer_index,
         rig,
     }
+}
+
+/// Beside the head, facing the camera: where the preview's sticker shows **(inferred)**.
+const STAGE_STICKER: Vec3 = Vec3::new(0.55, 1.6, 0.2);
+/// The stickers' pictures are 512 pixels, at 100 per unit (`m_PixelsToUnits`).
+const STICKER_UNITS: f32 = 5.12;
+
+/// Puts the locker's item on the preview's model once it is there: the pickaxe in its hand, the emote played
+/// (`EmotePreviewPresenter.ShowPreview` → `EmoteManager.PlayEmoteInGame`; again on each click), the sticker's
+/// hold with its picture.
+#[allow(clippy::too_many_arguments)]
+fn stage_item(
+    mut commands: Commands,
+    locker: Res<Locker>,
+    stage: Option<ResMut<Stage>>,
+    art: Option<Res<CharacterArt>>,
+    lib: Option<Res<crate::boot::Library>>,
+    game: Res<Game>,
+    mut rigs: ResMut<Rigs>,
+    server: Res<AssetServer>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    let (Some(mut stage), Some(art), Some(lib)) = (stage, art, lib) else {
+        return;
+    };
+    if !locker.open {
+        return;
+    }
+    let Some(model) = stage.model.as_ref().map(|m| m.1) else {
+        return;
+    };
+    let key = (locker.item.clone(), locker.plays, model);
+    if stage.extra.as_ref() == Some(&key) {
+        return;
+    }
+    let Some(rig) = rigs.0.get_mut(&stage.rig) else {
+        return; // the model is still loading
+    };
+    if let Some(e) = stage.extra_entity.take() {
+        commands.entity(e).try_despawn();
+    }
+    let layer = RenderLayers::layer(stage.layer);
+    let data = &game.data.locker;
+    let item = locker.item.as_deref().unwrap_or_default();
+    let emote = data.emotes.iter().find(|e| e.id == item);
+    character::stage_emote(&art, rig, emote);
+    if let Some(p) = data.pickaxe(item) {
+        // `WeaponModel.AddToPlayerLoadout`: the pickaxe prefab's root under the hand at its grip.
+        let grip = lib.animator.grips.iter().find(|g| g.prefab == "Pickaxe_0");
+        let holder = commands
+            .spawn((
+                grip.map_or(Transform::IDENTITY, character::hold),
+                Visibility::default(),
+                layer.clone(),
+                ChildOf(rig.hand),
+            ))
+            .id();
+        for part in lib.pickaxe_parts(&p.id) {
+            commands.spawn((
+                Mesh3d(part.mesh.clone()),
+                MeshMaterial3d(part.material.clone()),
+                part.transform,
+                layer.clone(),
+                ChildOf(holder),
+            ));
+        }
+        stage.extra_entity = Some(holder);
+    } else if let Some(e) = emote.filter(|e| e.kind == EmoteKind::Sticker) {
+        let quad = commands
+            .spawn((
+                Mesh3d(meshes.add(Rectangle::new(1.0, 1.0))),
+                MeshMaterial3d(materials.add(StandardMaterial {
+                    base_color_texture: Some(
+                        server.load(crate::emote_view::thumbnail(&e.thumbnail)),
+                    ),
+                    unlit: true,
+                    alpha_mode: AlphaMode::Blend,
+                    cull_mode: None,
+                    ..default()
+                })),
+                Transform::from_translation(STAGE_STICKER)
+                    .with_scale(Vec3::splat(STICKER_UNITS * e.scale)),
+                layer,
+            ))
+            .id();
+        stage.extra_entity = Some(quad);
+    }
+    stage.extra = Some(key);
 }
 
 pub struct LockerPlugin;
@@ -793,7 +1127,15 @@ impl Plugin for LockerPlugin {
             .add_observer(on_stage)
             .add_systems(
                 Update,
-                (clicks, sync, setup_copies, paint, fit_cells, stage)
+                (
+                    clicks,
+                    sync,
+                    setup_copies,
+                    paint,
+                    fit_cells,
+                    stage,
+                    stage_item,
+                )
                     .chain()
                     .after(MenuSet)
                     .run_if(resource_exists::<Screens>)
@@ -830,43 +1172,113 @@ mod tests {
         assert_eq!(got.last(), Some(&"lol.1v1.playerskins.pack.293"));
         // The Mythic filter: those six; only All and Mythic have skins to show.
         assert_eq!(items(&s, Some(Rarity::Mythic)).len(), 6);
-        let shown: Vec<bool> = FILTERS.iter().map(|f| filter_shown(&s, f.1)).collect();
+        let d = crate::sim::tests::data();
+        let shown: Vec<bool> = FILTERS
+            .iter()
+            .map(|f| filter_shown(&d, Category::Skins, f.1))
+            .collect();
         assert_eq!(shown, [true, false, false, false, true]);
+        // The other categories: everything Common (inferred), so only All.
+        for c in [Category::Pickaxes, Category::Emotes, Category::Stickers] {
+            assert!(FILTERS[1..].iter().all(|f| !filter_shown(&d, c, f.1)));
+        }
     }
 
     #[test]
     fn select_then_equip_sets_the_profile() {
-        let s = skins();
+        let d = crate::sim::tests::data();
+        let s = &d.skins;
         let mut p = Profile::default();
         let mut l = Locker::default();
-        assert_eq!(equipped(&s, &p), s.default);
-        l.show(equipped(&s, &p));
+        assert_eq!(equipped(s, &p), s.default);
+        l.show(Category::Skins, &d, &p);
         assert_eq!(
-            (l.details.as_str(), l.refill),
-            (s.default.as_str(), Some(true))
+            (l.details.as_deref(), l.refill),
+            (Some(s.default.as_str()), Some(true))
         );
         l.refill = None;
         let ninja = "lol.1v1.playerskins.pack.69";
         // A first click selects: details and preview follow, nothing is equipped.
-        l.press(ninja, &s, &mut p);
+        l.press(ninja, &d, &mut p);
         assert_eq!(
             (l.selected.as_deref(), l.preview.as_str()),
             (Some(ninja), ninja)
         );
         assert_eq!(p.skin, None);
         // A second click equips: the profile (what joining sends), the list again without a scroll reset.
-        l.press(ninja, &s, &mut p);
+        l.press(ninja, &d, &mut p);
         assert_eq!(p.skin.as_deref(), Some(ninja));
-        assert_eq!(equipped(&s, &p), ninja);
+        assert_eq!(equipped(s, &p), ninja);
         assert_eq!((l.selected.clone(), l.refill), (None, Some(false)));
         // Pressing the equipped one again changes nothing.
         l.refill = None;
-        l.press(ninja, &s, &mut p);
-        l.press(ninja, &s, &mut p);
+        l.press(ninja, &d, &mut p);
+        l.press(ninja, &d, &mut p);
         assert_eq!((p.skin.as_deref(), l.refill), (Some(ninja), None));
         // An unknown equipped id falls back to the default.
         p.skin = Some("gone".into());
-        assert_eq!(equipped(&s, &p), s.default);
+        assert_eq!(equipped(s, &p), s.default);
+    }
+
+    #[test]
+    fn pickaxes_equip_like_skins() {
+        let d = crate::sim::tests::data();
+        let mut p = Profile::default();
+        let mut l = Locker::default();
+        l.show(Category::Pickaxes, &d, &p);
+        let list = entries(&d, Category::Pickaxes, None);
+        assert_eq!(list.len(), 13);
+        assert_eq!(list[0].id, d.locker.default_pickaxe);
+        assert_eq!(
+            l.details.as_deref(),
+            Some(d.locker.default_pickaxe.as_str())
+        );
+        let fang = "lol.1v1.weaponskins.melee.pickaxe.fang";
+        l.press(fang, &d, &mut p);
+        assert_eq!(
+            (l.item.as_deref(), p.pickaxe.as_deref()),
+            (Some(fang), None)
+        );
+        l.press(fang, &d, &mut p);
+        assert_eq!(p.pickaxe.as_deref(), Some(fang));
+        assert!(is_equipped(&d, &p, Category::Pickaxes, fang));
+        assert_eq!(pickaxe(&d, &p), fang);
+    }
+
+    #[test]
+    fn emotes_go_into_the_clicked_wheel_slot() {
+        let d = crate::sim::tests::data();
+        let mut p = Profile::default();
+        let mut l = Locker::default();
+        l.show(Category::Stickers, &d, &p);
+        assert_eq!(
+            l.details, None,
+            "details hidden until something is selected"
+        );
+        let stickers = entries(&d, Category::Stickers, None);
+        assert_eq!(stickers.len(), 76);
+        assert_eq!(entries(&d, Category::Emotes, None).len(), 24);
+        // A slot click with nothing selected does nothing.
+        l.slot(2, &d, &mut p);
+        assert_eq!(p.emotes, None);
+        // Select (it plays), then a slot: it goes there.
+        let id = stickers[10].id.clone();
+        l.press(&id, &d, &mut p);
+        assert_eq!((l.item.as_deref(), l.plays), (Some(id.as_str()), 1));
+        l.slot(2, &d, &mut p);
+        let slots = p.emotes.clone().unwrap();
+        assert_eq!(slots.len(), 8);
+        assert_eq!(slots[2], id);
+        assert_eq!(slots[0], d.locker.default_wheel[0], "the others stay");
+        assert!(is_equipped(&d, &p, Category::Stickers, &id));
+        assert_eq!(l.selected, None);
+        // The slot that holds it already: only the selection clears.
+        l.press(&id, &d, &mut p);
+        l.slot(2, &d, &mut p);
+        assert_eq!(
+            (p.emotes.clone().unwrap(), l.selected.clone()),
+            (slots, None)
+        );
     }
 
     #[test]

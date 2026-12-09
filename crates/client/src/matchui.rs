@@ -788,6 +788,7 @@ mod tests {
             player,
             name: name.into(),
             skin: String::new(),
+            pickaxe: String::new(),
             kills,
             deaths,
             connected: true,
