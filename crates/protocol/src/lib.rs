@@ -25,7 +25,7 @@ use serde::{Deserialize, Serialize};
 pub use snapshot::Snapshot;
 
 /// Bumped on every change to a message or to anything a message carries (sim state included).
-pub const PROTOCOL_VERSION: u16 = 6;
+pub const PROTOCOL_VERSION: u16 = 7;
 /// Default server port (`rusty1v1-server --bind`).
 pub const DEFAULT_PORT: u16 = 9800;
 /// Most inputs one [`ClientMsg::Input`] carries (the oldest unconfirmed first).
@@ -48,6 +48,9 @@ pub enum ClientMsg {
         mode: String,
         /// The team picked in the lobby (`CanSelectTeamInLobby` modes; since 6).
         team: Option<u8>,
+        /// The pickaxe held, an id of `locker.ron` (the original's `EquippedWeaponSkins` player property;
+        /// since 7); unknown or empty is the default pickaxe.
+        pickaxe: String,
     },
     /// Commands for consecutive ticks starting at `first`: `inputs[i]` is for the step that
     /// starts at world tick `first + i`. Every unconfirmed command is sent again each tick, so a
@@ -97,6 +100,8 @@ pub struct RosterEntry {
     pub name: String,
     /// The skin id the room accepted for the player (always a known one).
     pub skin: String,
+    /// The pickaxe id the room accepted (always a known one; bots hold the default, since 7).
+    pub pickaxe: String,
     pub kills: u32,
     pub deaths: u32,
     pub connected: bool,
@@ -175,6 +180,7 @@ mod tests {
                 skin: "lol.1v1.playerskins.pack.quick.cyber".into(),
                 mode: "1v1".into(),
                 team: Some(2),
+                pickaxe: "lol.1v1.weaponskins.melee.pickaxe.fang".into(),
             },
             ClientMsg::Input {
                 ack: Some(77),

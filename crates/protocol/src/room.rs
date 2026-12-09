@@ -4,6 +4,7 @@
 //! all come out of the sim. Transport-agnostic (bytes in, bytes out), so the dedicated server
 //! and offline Practice (`LocalServer` in the client) share it.
 use glam::Vec3;
+use rusty1v1_data::locker::LockerFile;
 use rusty1v1_data::skins::SkinsFile;
 use rusty1v1_data::DataPack;
 use rusty1v1_sim::world::WorldState;
@@ -56,6 +57,8 @@ pub struct Room {
     max_players: usize,
     /// The skins a player may ask for (`skins.ron`); anything else becomes the default.
     skins: SkinsFile,
+    /// The pickaxes likewise (`locker.ron`).
+    locker: LockerFile,
     clients: BTreeMap<ClientId, Client>,
     next_client: ClientId,
     history: VecDeque<WorldState>,
@@ -144,6 +147,7 @@ impl Room {
             seed,
             max_players,
             skins: data.skins.clone(),
+            locker: data.locker.clone(),
             clients: BTreeMap::new(),
             next_client: 0,
             log: VecDeque::new(),
@@ -182,6 +186,8 @@ impl Room {
                     player: b.id,
                     name: b.name.clone(),
                     skin: self.skins.default.clone(),
+                    // `WeaponModel.InitWeaponSkin`: a bot's weapons wear their default skin.
+                    pickaxe: self.locker.default_pickaxe.clone(),
                     kills: 0,
                     deaths: 0,
                     connected: true,
@@ -261,11 +267,12 @@ impl Room {
                     name,
                     skin,
                     team,
+                    pickaxe,
                     ..
                 }),
                 false,
             ) => {
-                self.hello(c, version, &name, &skin, team);
+                self.hello(c, version, &name, (&skin, &pickaxe), team);
                 Ok(())
             }
             (Ok(ClientMsg::Input { ack, first, inputs }), true) => {
@@ -283,7 +290,14 @@ impl Room {
         result
     }
 
-    fn hello(&mut self, c: ClientId, version: u16, name: &str, skin: &str, team: Option<u8>) {
+    fn hello(
+        &mut self,
+        c: ClientId,
+        version: u16,
+        name: &str,
+        (skin, pickaxe): (&str, &str),
+        team: Option<u8>,
+    ) {
         let reject = if version != PROTOCOL_VERSION {
             Some(format!(
                 "protocol version {version}, the server speaks {PROTOCOL_VERSION}"
@@ -317,6 +331,7 @@ impl Room {
             player,
             name: clean_name(name).expect("checked above"),
             skin: self.skins.resolve(skin).id.clone(),
+            pickaxe: self.locker.resolve_pickaxe(pickaxe).id.clone(),
             kills: 0,
             deaths: 0,
             connected: true,

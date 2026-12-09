@@ -394,7 +394,7 @@ mod tests {
             Box::new(client),
             data.clone(),
             name,
-            &data.skins.default,
+            (&data.skins.default, ""),
             mode,
             None,
             0,

@@ -52,6 +52,12 @@ pub struct PlayerInput {
     pub clear_builds: bool,
     /// `DropWeapon` (48) pressed: drops the held weapon where the mode allows it (`items.rs`).
     pub drop_weapon: bool,
+    /// An emote or sticker picked on the wheel (`OpenWheel` 32 released, `EmoteManager.EmotePressed`): an
+    /// index into `locker.ron`'s `emotes` (`emote.rs`).
+    pub emote: Option<u16>,
+    /// `EmoteManager.StopEmote` from code (bots: `BotWaitingPlatform.StopEmote`); players stop by moving,
+    /// shooting, reloading or aiming (`emote.rs`).
+    pub stop_emote: bool,
 }
 
 impl Default for PlayerInput {
@@ -75,6 +81,8 @@ impl Default for PlayerInput {
             edit: None,
             clear_builds: false,
             drop_weapon: false,
+            emote: None,
+            stop_emote: false,
         }
     }
 }
