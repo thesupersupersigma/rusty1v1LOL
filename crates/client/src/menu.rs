@@ -96,6 +96,8 @@ const MENU_SCREENS: &[(&str, Option<Screen>)] = &[
     ("locker_background", Some(Screen::Locker)),
     ("locker", Some(Screen::Locker)),
     ("enter_name", Some(Screen::EnterName)),
+    ("profile_background", Some(Screen::Profile)),
+    ("profile", Some(Screen::Profile)),
     ("top_panel", None),
     ("loader", None),
 ];
@@ -603,8 +605,8 @@ fn clicks(
                 flow.nav.switch(Screen::Locker);
             }
             ("lobby", "ProfilePanel") => {
-                // The PC original renames in place; here the name screen does it.
-                flow.nav.switch(Screen::EnterName);
+                // `ProfilePanelHandler.SwitchToProfileScreen` (`profile_screen.rs`).
+                flow.nav.switch(Screen::Profile);
             }
             ("lobby", "QuitButton") => {
                 exit.write(AppExit::Success);

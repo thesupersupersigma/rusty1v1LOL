@@ -32,6 +32,9 @@ const SCREENS: &[(&str, &str, i64, &[i64])] = &[
     ("locker", "MainMenu", 79492, &[]),
     ("locker_background", "MainMenu", 46812, &[]),
     ("enter_name", "MainMenu", 60753, &[]),
+    // OverlayCanvas/ProfileScreen and its BackgroundCanvas background (Task 14, the profile and stats).
+    ("profile", "MainMenu", 147, &[]),
+    ("profile_background", "MainMenu", 54895, &[]),
     ("loader", "MainMenu", 11445, &[]),
     // MainCanvas/HudCanvas/Hud without the touch controls (MobileControls).
     ("hud", "NormalMap", 5114, &[12206]),
