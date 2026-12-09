@@ -81,6 +81,28 @@ const SCREENS: &[(&str, &str, i64, &[i64])] = &[
     // Battle Royale (Task 13): PauseCanvas/SpectateScreen (`SpectateManager`: the spectated player's name and
     // bars, the players / teams left, "You placed", Continue), without its kill feed (#10680).
     ("spectate", "NormalMap", 5023, &[10680]),
+    // Friends and party (Task 14 Part C.3): OverlayCanvas's FriendsScreen (`FriendsScreen`) with one of its 20
+    // pooled rows (`FriendDisplayItem`, copied per friend) and its background, the Party Up screen and its
+    // background, the lobby's party member names (`PlayScreen/PartyNameContainers`), the party member menu
+    // (`PartyMemberClickedUI`, `PlayerPressedUiManager`), the confirmation popup (`ConfirmationPopup`), the toast
+    // (`UiManager._toastMessage`) and the party error popup (`PartyPopupScreen`, `PartyPopup`).
+    (
+        "friends",
+        "MainMenu",
+        96165,
+        &[
+            102417, 33128, 90312, 62711, 7932, 81051, 73054, 80988, 53148, 60219, 101711, 128231,
+            98510, 129564, 105567, 68207, 73884, 79197, 34134,
+        ],
+    ),
+    ("friends_background", "MainMenu", 73311, &[]),
+    ("party_up", "MainMenu", 223, &[]),
+    ("party_up_background", "MainMenu", 65801, &[]),
+    ("party_names", "MainMenu", 53, &[]),
+    ("party_member", "MainMenu", 45660, &[]),
+    ("confirmation", "MainMenu", 70112, &[]),
+    ("toast", "MainMenu", 87585, &[]),
+    ("party_popup", "MainMenu", 128263, &[]),
 ];
 
 /// Containers of pre-built copies (the mode cards of every category): only this many of their children

@@ -9,6 +9,9 @@ pub enum Screen {
     Locker,
     ChooseMode,
     EnterName,
+    /// Task 14: `FriendsScreen` and the Party Up screen (`ScreenName.Party`), signed in only.
+    Friends,
+    PartyUp,
 }
 
 impl Screen {
@@ -17,7 +20,11 @@ impl Screen {
     pub fn flags(self) -> ScreenFlags {
         let (nav, back, home, settings) = match self {
             Screen::Lobby => (false, true, true, true),
-            Screen::Settings | Screen::Locker | Screen::ChooseMode => (true, true, true, false),
+            Screen::Settings
+            | Screen::Locker
+            | Screen::ChooseMode
+            | Screen::Friends
+            | Screen::PartyUp => (true, true, true, false),
             Screen::EnterName => (false, true, true, false),
         };
         ScreenFlags {
