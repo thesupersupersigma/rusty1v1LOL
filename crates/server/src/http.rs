@@ -125,7 +125,9 @@ pub fn handle(
                     peer = peer,
                     method = method,
                     path = path,
-                    status = status
+                    status = status,
+                    // `{"error": "..."}`: which check failed (Access's audience, an expired token...).
+                    answer = json
                 );
             }
             if respond(
