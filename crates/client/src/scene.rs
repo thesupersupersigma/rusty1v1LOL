@@ -35,6 +35,10 @@ pub struct Hidden(pub bool);
 #[derive(Resource, Default)]
 pub struct Alpha(pub f32);
 
+/// A map mesh (`MapLayout::props` index): `fx.rs` hides exploded props and moves platforms (Task 13).
+#[derive(Component)]
+pub struct MapProp(pub usize);
+
 /// One tick per frame: render the tick itself.
 #[derive(Resource)]
 pub struct Lockstep(pub bool);
@@ -310,7 +314,7 @@ fn setup(
         .map(|m| prop_material(m, &server, &mut toons, &mut materials))
         .collect();
     let plain = PropMat::Standard(materials.add(matte(Color::WHITE)));
-    for p in &cfg.map.props {
+    for (index, p) in cfg.map.props.iter().enumerate() {
         let material = p
             .material
             .and_then(|i| mats.get(i as usize))
@@ -321,7 +325,9 @@ fn setup(
             rotation: p.rotation,
             scale: p.scale,
         };
-        let parent = commands.spawn((at, Visibility::default())).id();
+        let parent = commands
+            .spawn((at, Visibility::default(), MapProp(index)))
+            .id();
         match p.mesh.as_str() {
             "Cube" | "Plane" => {
                 let mesh = if p.mesh == "Cube" { &cube } else { &plane };
