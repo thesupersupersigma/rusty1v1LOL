@@ -86,12 +86,7 @@ the round ends. That is the original's data, kept. Tested: `the_custom_clash_mod
 
 ### 2.3 Map objects that do not work yet (core, reported)
 
-* **Scene buildings**: Clash_City has 72 pre-placed `WallBuilding`/`FloorBuilding` pieces (24 floors, 48 walls; 150
-  health, some 75/225/450; 24 walls `IsProp`), Clash_Western 16 (`RE/building/scene_buildings.csv`,
-  `docs/map/building.md` §3.3): the pizza shop, the yellow shop, the western UFO shop. In the original they are
-  `Building`s registered by `BuildingNetworkController.InitializeSceneBuildings`: they take damage and break, and
-  `KillAllBuildings(shouldKillSceneBuildings: false)` at each Clash reset leaves them (broken ones stay broken,
-  **inferred**: nothing restores them). The extraction keeps their colliders as static boxes: indestructible here.
+* **Scene buildings** (Task 13, done, §2.4).
 * **Explosive props** (`DEC/Justplay/Gameplay/Props/ExplosiveProp.cs`, `DestructibleProp.cs`,
   `Justplay/Explosions/ExplosionProcessor.cs`): Clash_City's 4 cars (`Car_Red_Explosive`, `Ute_Blue_Explosive`,
   `Ice_Cream_Truck_Explosive`, `Van_Mesh_Blue`: 225 health, primed 2.5 s, radius 10, force 500 + up 400, 100 % of max
@@ -107,6 +102,39 @@ the round ends. That is the original's data, kept. Tested: `the_custom_clash_mod
   Zombies and CityMap have no static batching and draw right.
 
 The exact core changes are in §6.
+
+### 2.4 Scene buildings (Task 13)
+
+Clash_City has 72 pre-placed `WallBuilding`/`FloorBuilding` pieces (24 floors, 48 walls; 150 health, some
+75/225/450; 24 walls `IsProp`), Clash_Western 16 (`RE/building/scene_buildings.csv`, `docs/map/building.md` §3.3):
+the pizza shop, the yellow shop, the western UFO shop. The same code covers every extracted scene with them: BR_City
+1,015, Mini_BR_City and BR_Practice_City 886, BR_Western 366, BR_Dragons_Island 249, LOLBall_City 158,
+LOLBall_Western 82, LongTutorial 140 (Zombies and CityMap have none).
+
+* **Which**: `BuildingNetworkController._sceneBuildings` in list order, those with `IsSceneBuilding` (and active at
+  load), registered by `InitializeSceneBuildings` (`DEC/BuildingNetworkController.cs:312-322`) at
+  `GetGridSnappedPosition` (rounded to the mm, `:403-410`). Datagen: `MapLayout::scene_builds` (path, type,
+  position, rotation, `MaxHealth`, `AmountOfMaterialInBuilding`, `IsProp`, `DropsBuildingMaterialsOnHit`); the
+  colliders and props under each one carry `build: Some(i)`.
+* **As pieces**: piece `i` of the world (`World::add_scene_pieces`, creator `building::SCENE`: `creatorId` -1,
+  `:303`), with its own colliders from the scene (not a prefab shape; they leave the static solids), `Health =
+  MaxHealth` (`AwakeInternal`, `DEC/Building.cs:273`; `placeAtStart` false: no initial-health regen; the material's
+  health is skipped for scene buildings, `:230`). Shots and the pickaxe damage them through the core's
+  `damage_piece` (`Building.TakeHit`, `:946`), so explosions (area `weapons`) do too; the pickaxe's material refund
+  uses their own `AmountOfMaterialInBuilding` when > 0 (`:980`) and `DropsBuildingMaterialsOnHit`. At 0 health
+  they go with their colliders; the client hides their props (`scene.rs` `ScenePart`). Nobody edits them (no
+  `EditLayout`, not the player's); they have no doors.
+* **Support**: a broken non-prop one re-checks the support of the others (`DestroyBuildingRemote`: not for
+  `IsProp`). One with a collider on `Ground` or `InvisibleWall` holds itself up (`GetCollidingNeighbors` skips only
+  the building's own GameObject, `DEC/BuildingManager.cs:254`, and their colliders are on children); the few the
+  sim's support test finds unheld at load (BR_City's school door frames, BR_Western's satellite dishes) stand as
+  placed **(inferred**: the original checks only around a building that died, with probe points the sim's bounds
+  stand in for).
+* **Rounds**: `KillAllBuildings(shouldKillSceneBuildings: false)` at each Clash reset (`ClashModeManager.cs:146`,
+  `KillAllBuildingsRemote` `:204-215`) leaves them as they are: broken ones stay broken for the rest of the match;
+  a new match (a new scene) restores them all. `kill_all_pieces` (LOL Ball's pads, Party's clear, the tutorial's
+  `DestroyAllBuildings`) keeps them too.
+* Tested: `a_clash_city_scene_wall_is_shot_down_and_stays_down_across_rounds`; screenshot `clash_wall_*` (§5).
 
 ## 3. Zone Wars on CityMap (`EXP/Scenes/Maps/ZoneWars/CityMap.unity`, `data/original/maps/CityMap.ron`)
 
@@ -124,10 +152,13 @@ last-player/team-standing match with the scene's zone. Checked against the scene
   the spawns lie up to x 188, outside them; neither mode has `IsBoxMode`, so only y -1..500 is used.
 * **Collision**: 534 boxes (516 Ground), 66 convex mesh colliders (two have no mesh and collide with nothing; one more
   extracts empty), 47 foliage spheres (trees): 645 solids. Tested: `citymap_collision_is_what_the_player_meets`,
-  `players_walk_and_build_on_citymap`. **Convex hulls**: Unity collides with the convex hull of a convex
-  `MeshCollider`; the port collides with its triangles. 9 of the 63 meshes are concave by more than 0.5 m (worst:
-  `Building_House_08 #3`, 6.2 m; `Building_House_09` 2.4 m; two roundabouts 0.5-0.7 m): a player can step into a
-  recess that is solid in the original (§6).
+  `players_walk_and_build_on_citymap`. **Convex hulls** (Task 13): Unity (PhysX) collides with the convex hull of a
+  `MeshCollider` with `m_Convex` 1, so the datagen writes each such mesh's hull (`tools/datagen/src/hull.rs`:
+  quickhull order, closed and around every vertex, tolerance 1e-6 of the mesh's size, coarser up to 1e-3 when
+  rounding opens it) in place of its triangles, with `convex: true`. All 63 CityMap meshes (the recess of
+  `Building_House_08 #3`, 6.2 m deep, is solid now), Clash_City's 6, the BR maps' (BR_City 41), LongTutorial's 4 and
+  Farm's ground (`SM_Generic_Ground_Flat_01`, its hull's top 0.07-0.19 m above the low spots). PhysX's 255-polygon
+  cap is not applied **(inferred**: no hull here comes near it). Tested: `citymap_mesh_colliders_are_their_convex_hulls`.
 * **Drawing**: 221 props with their materials, no static batching: draws right (screenshots §5).
 * Deterministic matches: `both_city_modes_play_to_a_winner_deterministically`.
 
@@ -176,7 +207,7 @@ PlayButton;until:match;bot:shooter;…"` (`docs/port/ui.md` §9). Tests: `cargo 
    `firstSubMesh` 38 is the glTF mesh around Bevy (46.9, -23)), each with the renderer's `m_Materials[i]`, under the
    usual GLB turn. 12 extracted maps have combined meshes (both Clash maps, the BR maps, the LOL Ball maps, the
    tutorials).
-2. **Scene buildings** (`BuildingNetworkController.InitializeSceneBuildings`; extraction + `World`): the pre-placed
+2. **Scene buildings** (done, Task 13, §2.4) (`BuildingNetworkController.InitializeSceneBuildings`; extraction + `World`): the pre-placed
    `WallBuilding`/`FloorBuilding`/`RampBuilding`/`RoofBuilding` pieces as world pieces with their serialized
    `MaxHealth`, `IsProp`, `AmountOfMaterialInBuilding`, kept by `KillAllBuildings(false)`; their colliders out of the
    static solids. Clash_City 72, Clash_Western 16, BR_City 1,015 (`docs/map/building.md` §3.3).
@@ -184,7 +215,7 @@ PlayButton;until:match;bot:shooter;…"` (`docs/port/ui.md` §9). Tests: `cargo 
    primed at 0, an explosion after `_explosionDelay` with `GetExplosionDamage` and knockback (`ExplosionsConfig`
    curves), removed with their colliders. In 8 extracted scenes (Clash_City 4, Clash_Western 8, BR_City 15, BR_Western
    19, LOLBall_City 8, LOLBall_Western 7, WeaponTestOffline 12; BR_Mega, BR_City_Christmas not extracted).
-4. **Convex mesh colliders** (`map.rs` meshes or `world::static_solids`): `m_Convex` 1 (all 66 on CityMap, all 6 on
+4. **Convex mesh colliders** (done, Task 13, §3) (`map.rs` meshes or `world::static_solids`): `m_Convex` 1 (all 66 on CityMap, all 6 on
    Clash_City) collides as the convex hull of the mesh's vertices; use the hull's faces instead of the triangles.
 5. **Result transition in Clash** (`crates/client/src/matchui.rs`, Arena family): `WinFxHolder` / `DefeatFxHolder`
    show at the end of a Clash match ("Victory!" with light sweeps over the VS outro, also in the Box family's
@@ -201,12 +232,12 @@ PlayButton;until:match;bot:shooter;…"` (`docs/port/ui.md` §9). Tests: `cargo 
 
 | Mode | 1:1 | Inferred | Missing |
 |---|---|---|---|
-| `1v1_Clash` | rounds, freeze, round point, reset, spawns per round, zone 90 + 20 s on all three maps, Zombies' `Infinity` close time replaced, box clamp, scene pick | first living controller = lowest id; actor number = id + 1 | Clash_City/Western drawing (static batching), scene buildings, explosive props (core §6.1-6.3); the win transition over the VS outro (§6.5) |
+| `1v1_Clash` | rounds, freeze, round point, reset, spawns per round, zone 90 + 20 s on all three maps, Zombies' `Infinity` close time replaced, box clamp, scene pick; scene buildings (health, breaking, kept broken across rounds, §2.4); convex hulls | first living controller = lowest id; actor number = id + 1; scene buildings unheld at load stand | explosive props (area `weapons`); the win transition over the VS outro (§6.5) |
 | `1v1_Clash_Custom` | as `1v1_Clash` without the clamp; kill and no-killer scores | as above | as above |
 | `2v2_Clash`, `3v3_Clash`, `4v4_Clash` | as `1v1_Clash` with team groups swapping every reset after the first | as above | as above |
 | `Clash_Custom` | as the custom 1v1 with teams picked in the lobby (core) | as above | as above |
-| `City_ZoneWars_Custom` | zone (R 70, 110 s, sliding), FFA spawns, 8 picked teams, last standing, time-out, siphon 50 | — | convex hulls (core §6.4); the board's title (§6.7); `IsPlayerCustomColor` |
-| `Teams_City_ZoneWars` | as above with 4 teams of 2 in their groups | — | convex hulls (core §6.4) |
+| `City_ZoneWars_Custom` | zone (R 70, 110 s, sliding), FFA spawns, 8 picked teams, last standing, time-out, siphon 50; convex hulls (§3) | PhysX's 255-polygon hull cap not applied | the board's title (§6.7); `IsPlayerCustomColor` |
+| `Teams_City_ZoneWars` | as above with 4 teams of 2 in their groups | as above | — |
 
 Client: no change in `clash_view.rs` was needed for these maps (the board, countdown and "GO!" show on all three,
 screenshots §5); the eight modes were added to `menu::PLAYABLE` so the lobby can start them.

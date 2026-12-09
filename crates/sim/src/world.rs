@@ -273,6 +273,16 @@ impl World {
             shapes: BTreeMap::new(),
         };
         w.add_scene_pieces();
+        // A scene build the sim's support test finds unheld as the scene loads (a few on the BR maps: the
+        // school's door frames, satellite dishes) stands as placed: the original checks support only around a
+        // building that died (`DestroyBuildingRemote`), with probe points the sim's bounds stand in for
+        // (inferred).
+        w.check_support();
+        for p in w.pieces.values_mut() {
+            if p.collapse_ticks.take().is_some() {
+                w.cfg.scene[p.id as usize].grounded = true;
+            }
+        }
         w.br = crate::br::init(&w);
         w.ball = crate::ball::init(&w);
         w.zombies = crate::zombies::init(&w);
@@ -818,7 +828,11 @@ impl World {
         }
         // `set_state` drops the colliders of removed pieces with them.
         let mut s = self.state();
-        let gone: Vec<_> = s.pieces.extract_if(.., |_, p| !p.is_scene()).map(|(id, _)| id).collect();
+        let gone: Vec<_> = s
+            .pieces
+            .extract_if(.., |_, p| !p.is_scene())
+            .map(|(id, _)| id)
+            .collect();
         self.set_state(s);
         events.extend(gone.into_iter().map(|piece| SimEvent::PieceRemoved {
             piece,
@@ -1475,10 +1489,7 @@ impl World {
             damage: dmg,
             health,
         });
-        if melee
-            && !self.cfg.mode.is_building_ammo_unlimited
-            && scene.is_none_or(|b| b.1)
-        {
+        if melee && !self.cfg.mode.is_building_ammo_unlimited && scene.is_none_or(|b| b.1) {
             let budget = match scene.map_or(0, |b| b.0) {
                 0 => self.cfg.mode.default_building_materials_per_building,
                 own => own,
@@ -1509,7 +1520,12 @@ impl World {
             .map(|i| self.piece_bounds(&self.pieces[i]))
             .collect();
         let grounded = |p: &Piece| {
-            p.is_scene() && self.cfg.scene.get(p.id as usize).is_some_and(|s| s.grounded)
+            p.is_scene()
+                && self
+                    .cfg
+                    .scene
+                    .get(p.id as usize)
+                    .is_some_and(|s| s.grounded)
         };
         let mut supported: Vec<bool> = ids
             .iter()
