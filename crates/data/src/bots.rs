@@ -10,6 +10,9 @@ pub struct BotsFile {
     /// The `BotsManager` of each Battle Royale scene that has one (Mini_BR_City has none).
     #[serde(default)]
     pub managers: Vec<BotsManager>,
+    /// `NicknamesGenerator._nicknames` (`EXP/Resources/NicknamesGenerator.asset`): the bots' names.
+    #[serde(default)]
+    pub nicknames: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]

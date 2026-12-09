@@ -7,7 +7,7 @@
 //! project root (`<re>/../..`), i.e. `ignored/ripped/unity/AssetRipper_export_*/
 //! ExportedProject/Assets/Scenes/Maps/NormalMap.unity`. Same logic as
 //! `tools/scripts/modes_scene_extract.py` / `building_nonbuildable_boxes.py`.
-use crate::scene::{MeshRef, Scene};
+use crate::scene::{self, MeshRef, Scene};
 use crate::util::{read_csv, ron, Table};
 use crate::{Output, Res};
 use glam::{DQuat, DVec3, Quat, Vec3};
@@ -182,7 +182,7 @@ struct Guids(HashMap<String, PathBuf>);
 impl Guids {
     fn index(assets: &Path) -> Res<Self> {
         let mut map = HashMap::new();
-        for dir in ["Mesh", "Material", "Texture2D", "Shader"] {
+        for dir in ["Mesh", "Material", "Texture2D", "Shader", "GameObject"] {
             let d = assets.join(dir);
             for e in std::fs::read_dir(&d).map_err(|e| format!("{}: {e}", d.display()))? {
                 let path = e?.path();
@@ -541,7 +541,55 @@ fn extract(re: &Path, dump: &str, scene: &str, modes: &Table, guids: &Guids) -> 
     let lines = scene_lines(re, dump)?;
     layout.loot = loot(re, &lines, s)?;
     layout.bot_graph = bot_graph(&lines, s)?;
+    let scene_path = map["scene"].as_str().ok_or("Map line has no scene")?;
+    layout.pickup_spawners = pickup_spawners(&re.join("../..").join(scene_path), s, guids)?;
     Ok(Extracted { layout })
+}
+
+/// The active, enabled `PickupableSpawner`s of the scene (script fileID 1516420007, `RE/script_guids.csv`),
+/// read from its YAML, with their prefab's `RestorativePickup` percentages.
+fn pickup_spawners(path: &Path, s: &Scene, guids: &Guids) -> Res<Vec<PickupSpawnerDef>> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut out = Vec::new();
+    for doc in text.split("\n--- ") {
+        if !doc.contains("m_Script: {fileID: 1516420007, guid: 9df183ffaacd11bd1b4053c4bb2066d3") {
+            continue;
+        }
+        let field = |k: &str| -> Res<&str> {
+            let key = format!("  {k}:");
+            doc.lines()
+                .find_map(|l| l.strip_prefix(key.as_str()))
+                .map(str::trim)
+                .ok_or_else(|| format!("PickupableSpawner without {k}").into())
+        };
+        let id = |k: &str| -> Res<i64> { Ok(scene::flow(field(k)?)?["fileID"] as i64) };
+        let go = id("m_GameObject")?;
+        if field("m_Enabled")? != "1" || !s.active(go)? {
+            continue;
+        }
+        let prefab =
+            guids.get(&scene::guid(field("_pickupablePrefab")?).ok_or("no prefab guid")?)?;
+        let ptext =
+            std::fs::read_to_string(prefab).map_err(|e| format!("{}: {e}", prefab.display()))?;
+        let percent = |k: &str| -> Res<f32> {
+            let key = format!("{k}:");
+            Ok(ptext
+                .lines()
+                .find_map(|l| l.trim().strip_prefix(key.as_str()))
+                .map_or(Ok(0.0), |v| v.trim().parse())?)
+        };
+        let (p, _, _) = s.world(id("_pickupablePosition")?)?;
+        out.push(PickupSpawnerDef {
+            path: s.path(go)?,
+            prefab: stem(prefab)?,
+            position: bevy_pos(p),
+            respawn_time: field("_respawnTime")?.parse()?,
+            health_percent: percent("_healthHealPercentage")?,
+            armor_percent: percent("_armorHealPercentage")?,
+        });
+    }
+    out.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok(out)
 }
 
 /// Every component line of a scene dump.
@@ -1086,6 +1134,7 @@ fn common(re: &Path, map: &serde_json::Value, scene_label: &str) -> Res<Common> 
         glide_height: None,
         loot: None,
         bot_graph: None,
+        pickup_spawners: Vec::new(),
     };
     Ok(Common {
         scene: s,

@@ -450,3 +450,62 @@ fn the_pit_pads_throw_players_up_the_corner_pads_across() {
     let v = w.avatar(p).unwrap().vel;
     assert!(v.z > 30.0 && v.y > 10.0, "{v:?}");
 }
+
+/// LOLBall_Arena's 18 `PickupableSpawner`s (`PickupableSpawner.cs`, `RestorativePickup.cs`): every pickup out
+/// from the start, a health pack heals 75 % of the max only below it, the spawner puts a new one out 30 s
+/// after it was taken. Returns the state hash.
+fn spawner_run(seed: u64) -> u64 {
+    use rusty1v1_sim::items::PickupKind;
+    let (mut w, ps, _) = started("LOLBall_Custom", 2, seed);
+    steps(&mut w, &ps, 10);
+    let defs = w.cfg.map.pickup_spawners.clone();
+    assert_eq!(defs.len(), 18);
+    let kinds: Vec<PickupKind> = {
+        let s = &w.ball.as_ref().unwrap().spawners;
+        let items = &w.items.as_ref().unwrap().pickups;
+        s.iter()
+            .map(|(id, _)| items[&id.unwrap()].kind.clone())
+            .collect()
+    };
+    let count = |f: &dyn Fn(&PickupKind) -> bool| kinds.iter().filter(|k| f(k)).count();
+    let health = PickupKind::Restorative {
+        health: 75.0,
+        armor: 0.0,
+    };
+    let armor = PickupKind::Restorative {
+        health: 0.0,
+        armor: 75.0,
+    };
+    assert_eq!(count(&|k| *k == health), 8);
+    assert_eq!(count(&|k| *k == armor), 2);
+    assert_eq!(count(&|k| *k == PickupKind::Materials(0)), 4);
+    assert_eq!(count(&|k| *k == PickupKind::PowerCube), 4);
+    let i = kinds.iter().position(|k| *k == health).unwrap();
+    let j = kinds.iter().rposition(|k| *k == health).unwrap();
+    let (p, q) = (ps[0], ps[1]);
+    // Full health: the pack stays. Hurt: 10 + 75.
+    put(&mut w, q, defs[j].position);
+    w.avatars[p as usize].health = 10;
+    put(&mut w, p, defs[i].position);
+    step(&mut w, &ps, None);
+    let s = w.ball.as_ref().unwrap().spawners.clone();
+    assert_eq!(w.avatar(p).unwrap().health, 85);
+    assert_eq!(s[i].0, None, "taken");
+    assert!(s[j].0.is_some(), "a full player leaves it");
+    let taken = s[i].1;
+    put(&mut w, p, defs[i].position + Vec3::new(20.0, 0.0, 0.0));
+    while w.ball.as_ref().unwrap().spawners[i].0.is_none() {
+        step(&mut w, &ps, None);
+        assert!(w.tick <= taken + 600, "back after 30 s");
+    }
+    assert_eq!(w.tick, taken + 600);
+    let id = w.ball.as_ref().unwrap().spawners[i].0.unwrap();
+    let back = &w.items.as_ref().unwrap().pickups[&id];
+    assert_eq!((back.pos, &back.kind), (defs[i].position, &health));
+    w.state_hash()
+}
+
+#[test]
+fn the_arenas_spawners_put_out_packs_and_bring_them_back_after_30_s() {
+    assert_eq!(spawner_run(21), spawner_run(21));
+}
