@@ -271,7 +271,7 @@ Ability maths (all from code, `DEC/Justplay/Gameplay/Abilities/*`):
 ### 3.8 Port: projectiles, explosions, explosive props (Task 13)
 
 Code: `crates/sim/src/projectile.rs`, tests `crates/sim/tests/projectile.rs`, scenario
-`tools/simcli/scenarios/weapons_rpg_barrels.ron`; data `data/original/props.ron` (`tools/datagen/src/props.rs`):
+`crates/sim/tests/weapons_rpg_barrels.ron`; data `data/original/props.ron` (`tools/datagen/src/props.rs`):
 the scenes' `ExplosionSpawner` config, the projectile prefabs, the explosive props and moving platforms.
 
 The non-hitscan weapons of `weapons.ron` (every other weapon, Flamethrower and Tesla Cannon included, is

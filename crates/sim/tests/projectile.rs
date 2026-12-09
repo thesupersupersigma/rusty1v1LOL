@@ -407,3 +407,39 @@ fn the_scenario_is_deterministic() {
 }
 
 const SCENARIO_HASH: u64 = 0xd418_0800_873f_bdea;
+
+/// `tests/weapons_rpg_barrels.ron` (a simcli scenario, kept out of `tools/simcli/scenarios/`: WeaponTest's
+/// walking targets are moved by the room's brains, which the bare sim of simcli and of the client's loopback test
+/// does not run), its world swapped every `every` ticks for a fresh one given its state (as a client
+/// applies snapshots): the same end as played straight.
+fn scripted(every: Option<u64>) -> u64 {
+    let file =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/weapons_rpg_barrels.ron");
+    let sc: rusty1v1_sim::script::Scenario =
+        rusty1v1_sim::data::io::from_ron(&std::fs::read_to_string(&file).unwrap(), &file).unwrap();
+    let mut data = data().clone();
+    sc.configure(&mut data);
+    let mut w = World::new(&data, &sc.mode, sc.seed).unwrap();
+    let p = w.add_player(&mut Vec::new());
+    let mut script = rusty1v1_sim::script::Script::new(sc.steps.clone(), w.avatar(p).unwrap().yaw);
+    while let Some(t) = script.next_tick(&mut w, p) {
+        if every.is_some_and(|n| w.tick % n == n - 1) {
+            let mut fresh = World::new(&data, &sc.mode, sc.seed).unwrap();
+            fresh.set_state(w.state());
+            w = fresh;
+        }
+        w.step(&[t.input]);
+    }
+    w.state_hash()
+}
+
+#[test]
+fn restoring_through_the_scenario_changes_nothing() {
+    let straight = scripted(None);
+    assert_eq!(straight, SCRIPT_HASH, "{straight:#018x}");
+    for n in [1, 3, 7] {
+        assert_eq!(scripted(Some(n)), straight, "restored every {n}");
+    }
+}
+
+const SCRIPT_HASH: u64 = 0x3582_979c_14ac_fac3;
