@@ -179,6 +179,11 @@ PlayButton;until:match;bot:shooter;…"` (`docs/port/ui.md` §9). Tests: `cargo 
 
 ## 5. Screenshots
 
+Task 13 (`ignored/screenshots/task13/world/`, Xvfb + lavapipe; a server `--mode 1v1_Clash --seed 6 --bots 1` on
+Clash_City and a client `--connect` driven by `clash_wall.script.ron`, kept beside the pictures):
+`clash_wall_before.png` (the yellow shop's front, a scene `WallBuilding` with its window, from the second spawn),
+`clash_wall_down.png` (after a magazine of the AR: the wall is gone and the shop's inside shows through).
+
 `ignored/screenshots/task12/clashmaps/` (Xvfb + lavapipe, two clients, `bot:shooter` against `bot:builder`):
 
 * `zombies.match_a.png`, `zombies.match_b.png`: 1v1_Clash on Zombies, the arena, its fence and props drawn right;

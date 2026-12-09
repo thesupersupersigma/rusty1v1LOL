@@ -226,6 +226,13 @@ Practice tab's offline modes (Part D). The tutorials: move the mouse, walk, then
   Complete", Continue, the half-black screen), `corefix_weapontest_weapons.png` (the weapon rows),
   `corefix_weapontest_pickup.png` (three picked up: slots 4 and 5 filled of 6).
 
+Task 13 (`ignored/screenshots/task13/world/`, `rusty1v1 --script tools/simcli/scenarios/long_tutorial.ron`: the
+inputs of `long_tutorial_plays_through` recorded tick by tick; `simcli scenario` plays it to the end too):
+`long_house_wall.png` (tick 75: "Destroy the wall", the scene wall with its highlight plane, the first swing's 75),
+`long_wall_down.png` (tick 90: the wall gone, the crate behind it, "Stand near loot crates"),
+`long_balcony_bots.png` (tick 260: on the balcony with the crate's AR, "Drag to shoot", the two `TutorialBot`s),
+`long_finish.png` (tick 592: "Tutorial Complete" and Continue over the half-black screen).
+
 ## 10. Status
 
 | Mode | Status |
