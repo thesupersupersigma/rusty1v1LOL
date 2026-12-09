@@ -105,6 +105,9 @@ pub struct PlayerResult {
     pub result: MatchResult,
     pub kills: u32,
     pub deaths: u32,
+    /// Left mid-match (`GameEndedData.HasLeftMidGame`): such a match is not a played one for quests.
+    #[serde(default)]
+    pub left: bool,
 }
 
 /// The results of the players of `roster` that have an account (`accounts`: player → account). A player whose
@@ -124,6 +127,7 @@ pub fn results(
                 result: result_of(mode, Some(outcome), player, !row.connected),
                 kills: row.kills,
                 deaths: row.deaths,
+                left: !row.connected,
             })
         })
         .collect()
