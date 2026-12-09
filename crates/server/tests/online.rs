@@ -24,6 +24,7 @@ fn two_clients_over_websocket_converge() {
         max_players: 2,
         tick_log: false,
         bots: 0,
+        web_root: None,
     };
     let stop = Arc::new(AtomicBool::new(false));
     let (ready, addr) = channel();
@@ -73,4 +74,105 @@ fn two_clients_over_websocket_converge() {
         assert_eq!(pieces(drawn), pieces(server), "piece sets differ");
         assert_eq!(s.roster(), roster, "scoreboards differ");
     }
+}
+
+/// One port for everything (`docs/port/deploy.md`): the web build's files over HTTP with their types,
+/// revalidation and precompressed copies, and the game's WebSocket on `/ws` beside them.
+#[test]
+fn one_port_serves_the_page_and_the_game() {
+    use std::io::{Read, Write};
+    let data =
+        DataPack::load_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/original"))
+            .unwrap();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/test-web-root");
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("assets/audio")).unwrap();
+    std::fs::write(root.join("index.html"), "<!doctype html>hi").unwrap();
+    std::fs::write(root.join("rusty1v1_bg.wasm"), b"\0asm-plain").unwrap();
+    std::fs::write(root.join("rusty1v1_bg.wasm.gz"), b"gz-bytes").unwrap();
+    std::fs::write(root.join("assets/audio/A b.ogg"), b"ogg").unwrap();
+    let opts = Options {
+        bind: ([127, 0, 0, 1], 0).into(),
+        mode: "Practice".into(),
+        seed: 1,
+        max_players: 1,
+        tick_log: false,
+        bots: 0,
+        web_root: Some(root),
+    };
+    let stop = Arc::new(AtomicBool::new(false));
+    let (ready, addr) = channel();
+    let server = {
+        let (data, stop) = (data.clone(), stop.clone());
+        std::thread::spawn(move || serve(&data, &opts, stop, Some(ready)))
+    };
+    let addr = addr.recv().unwrap();
+    // Several requests on one keep-alive connection, as a browser sends them.
+    let mut c = std::net::TcpStream::connect(addr).unwrap();
+    let mut get = |path: &str, extra: &str| -> String {
+        write!(c, "GET {path} HTTP/1.1\r\nHost: x\r\n{extra}\r\n").unwrap();
+        let mut got = Vec::new();
+        let mut b = [0u8; 4096];
+        // Head, then exactly Content-Length bytes.
+        loop {
+            let n = c.read(&mut b).unwrap();
+            assert!(n > 0, "closed early: {}", String::from_utf8_lossy(&got));
+            got.extend_from_slice(&b[..n]);
+            let text = String::from_utf8_lossy(&got).to_string();
+            if let Some(i) = text.find("\r\n\r\n") {
+                let len: usize = text
+                    .lines()
+                    .find_map(|l| l.strip_prefix("Content-Length: "))
+                    .map_or(0, |v| v.trim().parse().unwrap());
+                if got.len() >= i + 4 + len || text.starts_with("HTTP/1.1 304") {
+                    return text;
+                }
+            }
+        }
+    };
+    let page = get("/", "");
+    assert!(page.starts_with("HTTP/1.1 200"), "{page}");
+    assert!(
+        page.contains("Content-Type: text/html; charset=utf-8"),
+        "{page}"
+    );
+    assert!(page.ends_with("<!doctype html>hi"), "{page}");
+    let etag = page
+        .lines()
+        .find_map(|l| l.strip_prefix("ETag: "))
+        .unwrap()
+        .to_owned();
+    let again = get("/index.html", &format!("If-None-Match: {etag}\r\n"));
+    assert!(again.starts_with("HTTP/1.1 304"), "{again}");
+    let wasm = get(
+        "/rusty1v1_bg.wasm",
+        "Accept-Encoding: gzip, deflate, br\r\n",
+    );
+    assert!(wasm.contains("Content-Type: application/wasm"), "{wasm}");
+    assert!(wasm.contains("Content-Encoding: gzip"), "{wasm}");
+    assert!(wasm.ends_with("gz-bytes"), "{wasm}");
+    let plain = get("/rusty1v1_bg.wasm", "");
+    assert!(plain.ends_with("asm-plain") && !plain.contains("Content-Encoding"));
+    let spaced = get("/assets/audio/A%20b.ogg", "");
+    assert!(spaced.contains("Content-Type: audio/ogg") && spaced.ends_with("ogg"));
+    assert!(get("/../Cargo.toml", "").starts_with("HTTP/1.1 404"));
+    assert!(get("/missing.js", "").starts_with("HTTP/1.1 404"));
+    // The game on /ws of the same port, and a WebSocket elsewhere is refused.
+    let bot = spawn_bot(
+        format!("ws://{addr}/ws"),
+        data.clone(),
+        Role::Shooter,
+        "web".into(),
+    );
+    assert!(rusty1v1_protocol::ws::connect(&format!("ws://{addr}/nope")).is_err());
+    std::thread::sleep(Duration::from_secs(3));
+    let s = bot.stop().unwrap();
+    assert!(
+        s.world().is_some(),
+        "joined a room over /ws: {:?}",
+        s.status()
+    );
+    stop.store(true, Ordering::Relaxed);
+    let lobby = server.join().unwrap().unwrap();
+    assert_eq!(lobby.rooms().len(), 1);
 }

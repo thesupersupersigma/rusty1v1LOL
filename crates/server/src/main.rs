@@ -1,5 +1,5 @@
 //! `rusty1v1-server [--bind <addr:port>] [--mode <name>] [--seed <n>] [--max-players <n>]
-//! [--tick-log] [--bots <n>] [--data <dir>]`
+//! [--tick-log] [--bots <n>] [--data <dir>] [--web-root <dir>]`
 #![forbid(unsafe_code)]
 
 use rusty1v1_data::DataPack;
@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 const USAGE: &str = "usage: rusty1v1-server [--bind <addr:port>] [--mode <name>] [--seed <n>]
                        [--max-players <n>] [--tick-log] [--bots <n>] [--data <dir>]
+                       [--web-root <dir>]
 
   --bind         address to listen on (default 127.0.0.1:9800; use the tailnet IP to play
                  over Tailscale; never a public address)
@@ -23,7 +24,11 @@ const USAGE: &str = "usage: rusty1v1-server [--bind <addr:port>] [--mode <name>]
   --bots         scripted players that join like real clients (builder, shooter, ...)
   --data         data folder with modes.ron etc. (default: data/ next to the binary, else
                  data/original of the source tree)
-Stops cleanly on Ctrl-C.";
+  --web-root     also serve the web build (dist/web) over HTTP on the same port; the game's
+                 WebSocket is on /ws (and on / for older clients). It ships the original
+                 game's assets: only behind Cloudflare Access or on the LAN/tailnet
+                 (docs/port/deploy.md)
+Stops cleanly on Ctrl-C and SIGTERM.";
 
 fn main() -> ExitCode {
     match run() {
@@ -43,6 +48,7 @@ fn run() -> Result<(), String> {
         max_players: 0,
         tick_log: false,
         bots: 0,
+        web_root: None,
     };
     let mut data_dir = None;
     let mut args = std::env::args().skip(1);
@@ -64,6 +70,16 @@ fn run() -> Result<(), String> {
             "--tick-log" => opts.tick_log = true,
             "--bots" => opts.bots = number(value()?)? as usize,
             "--data" => data_dir = Some(PathBuf::from(value()?)),
+            "--web-root" => {
+                let dir = PathBuf::from(value()?);
+                if !dir.join("index.html").is_file() {
+                    return Err(format!(
+                        "--web-root {}: no index.html (build it with tools/build-web.sh)",
+                        dir.display()
+                    ));
+                }
+                opts.web_root = Some(dir);
+            }
             _ => return Err(format!("unknown argument {flag:?}\n{USAGE}")),
         }
     }

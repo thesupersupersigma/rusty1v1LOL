@@ -15,4 +15,10 @@ glam.workspace = true
 postcard = { version = "1", default-features = false, features = ["use-std"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+tungstenite = { version = "0.30", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
+# `wss://` for a native client through the Cloudflare Tunnel; ring is the one crypto provider.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+# A self-signed certificate for the `wss://` test.
+rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
