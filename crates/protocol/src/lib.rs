@@ -14,6 +14,8 @@ pub mod bot;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod http;
 pub mod lobby;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod quic;
 pub mod record;
 pub mod room;
 pub mod session;
@@ -27,6 +29,20 @@ use serde::{Deserialize, Serialize};
 
 pub use snapshot::Snapshot;
 
+/// A game connection to `url`, blocking until it is up: `ws://host:port[/ws]`, `wss://host/ws`, or `udp://host:port`
+/// (QUIC, [`quic`]). A `?token=` in the address signs in (the WebSocket sends it in its URL, QUIC in its first frame).
+#[cfg(not(target_arch = "wasm32"))]
+pub fn connect(url: &str) -> Result<Box<dyn transport::Transport>, String> {
+    if url.starts_with("udp://") {
+        let token = url
+            .split_once('?')
+            .and_then(|(_, q)| q.split('&').find_map(|kv| kv.strip_prefix("token=")));
+        Ok(Box::new(quic::connect(url, token)?))
+    } else {
+        Ok(Box::new(ws::connect(url)?))
+    }
+}
+
 /// Bumped on every change to a message or to anything a message carries (sim state included).
 pub const PROTOCOL_VERSION: u16 = 8;
 /// Default server port (`rusty1v1-server --bind`).
@@ -35,6 +51,8 @@ pub const DEFAULT_PORT: u16 = 9800;
 pub const MAX_INPUTS: usize = 32;
 /// Longest player name, in characters.
 pub const MAX_NAME: usize = 24;
+/// Largest message a server accepts from a client, on any transport (a full `Input` is about 1.5 KiB).
+pub const MAX_CLIENT_MSG: usize = 16 * 1024;
 
 /// Client to server.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -239,6 +257,36 @@ mod tests {
             let _ = decode::<ClientMsg>(&bytes);
             let _ = decode::<ServerMsg>(&bytes);
         }
+    }
+
+    /// QUIC sends these as datagrams by their first byte (`quic::droppable`): the variant order is pinned here.
+    #[test]
+    fn droppable_messages_are_recognised() {
+        let input = encode(&ClientMsg::Input {
+            ack: None,
+            first: 0,
+            inputs: vec![PlayerInput::default(); MAX_INPUTS],
+        });
+        assert_eq!(input[0], 1);
+        assert!(
+            input.len() < MAX_CLIENT_MSG / 4,
+            "a full Input is {} bytes",
+            input.len()
+        );
+        let data = rusty1v1_data::DataPack::load_dir(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/original"),
+        )
+        .unwrap();
+        let w = rusty1v1_sim::World::new(&data, "1v1", 0).unwrap();
+        let snap = encode(&ServerMsg::Snapshot(Box::new(Snapshot::of(
+            &w.state(),
+            None,
+        ))));
+        assert_eq!(snap[0], 3);
+        let hello = encode(&ClientMsg::Bye);
+        assert_ne!(hello[0], 1);
+        let q = encode(&ServerMsg::Queued { players: 1, max: 2 });
+        assert_ne!(q[0], 3);
     }
 
     #[test]

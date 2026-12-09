@@ -41,7 +41,9 @@ is needed at runtime. The settings, as environment variables (flags of `rusty1v1
 | `RUSTY1V1_PROFANITY` | `/srv/profanity.txt` | the name filter's word list (unset or missing file: no filter) |
 | `RUSTY1V1_ACCESS_TEAM` | set in Coolify | your Zero Trust team domain, e.g. `yourteam.cloudflareaccess.com` (section 3) |
 | `RUSTY1V1_ACCESS_AUD` | set in Coolify | the Access application's **Application Audience (AUD) Tag** (section 3) |
-| `RUSTY1V1_DEV_ACCOUNTS` | `0` | `1` = LAN/tailnet guest accounts without Access (never behind the tunnel) |
+| `RUSTY1V1_TRUST_PROXY` | `private` | believe `CF-Connecting-IP` from Traefik (the Docker network), for the per-address limits (`backend.md` §3a) |
+| `RUSTY1V1_GUESTS` | (unset) | guest accounts are the default without Access; `1` keeps them on even with Access |
+| `RUSTY1V1_MAX_CONNECTIONS` | (unset: 256) | game connections at once |
 
 Every block below starts with `cd`, so it can be pasted as it is.
 

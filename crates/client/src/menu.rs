@@ -247,6 +247,8 @@ pub fn server_url(setup: &MatchSetup, profile: &Profile) -> String {
 /// The game's WebSocket next to the page (`rusty1v1-server --web-root`, `docs/port/deploy.md`): `https://host`
 /// (the Cloudflare Tunnel) → `wss://host/ws`, `http://host:port` → `ws://host:port/ws`. `host` is the page's
 /// `location.host` (with its port, if any); a page with no host (a file) plays on this machine.
+// The web build's (natively only its tests use it).
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 pub fn page_server(protocol: &str, host: &str) -> String {
     match (protocol, host) {
         (_, "") => format!("ws://127.0.0.1:{}", rusty1v1_protocol::DEFAULT_PORT),
@@ -266,10 +268,16 @@ fn default_server() -> String {
     page_server(&protocol, &host)
 }
 
+/// Native clients play on our server by default, through the Cloudflare Tunnel like the web build (brainstorm 1.27);
+/// the settings' server field or `--server` picks another (`udp://host:port` for a self-hosted one over QUIC).
 #[cfg(not(target_arch = "wasm32"))]
 fn default_server() -> String {
-    page_server("", "")
+    OUR_SERVER.into()
 }
+
+/// Our public server (the web build plays on its page's own server instead).
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+pub const OUR_SERVER: &str = "wss://1v1.thesupersupersigma.com/ws";
 
 /// Shows or hides a whole screen: `MenuScreen.SetScreenActive` (the root GameObject of most screens is
 /// inactive in the scene until then).
@@ -1018,10 +1026,12 @@ mod tests {
     }
 
     #[test]
-    fn the_server_is_the_flag_else_the_setting_else_this_host() {
+    fn the_server_is_the_flag_else_the_setting_else_ours() {
         let setup = MatchSetup::default();
         let mut p = Profile::default();
-        assert_eq!(server_url(&setup, &p), "ws://127.0.0.1:9800");
+        assert_eq!(server_url(&setup, &p), OUR_SERVER);
+        p.server = "udp://203.0.113.5:9800".into();
+        assert_eq!(server_url(&setup, &p), "udp://203.0.113.5:9800");
         p.server = "10.0.0.140:9800".into();
         assert_eq!(server_url(&setup, &p), "ws://10.0.0.140:9800");
         p.server = "wss://example.test/game".into();

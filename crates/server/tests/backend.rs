@@ -66,7 +66,7 @@ fn the_game_server_writes_the_results_of_a_match() {
         max_players: 2,
         backend: Some(rusty1v1_backend::Config {
             db,
-            dev_accounts: true,
+            guests: true,
             ..Default::default()
         }),
         ..Options::default()

@@ -1,5 +1,4 @@
-//! `rusty1v1-server [--bind <addr:port>] [--mode <name>] [--seed <n>] [--max-players <n>]
-//! [--tick-log] [--bots <n>] [--data <dir>] [--web-root <dir>]`
+//! `rusty1v1-server [--bind <addr:port>] [--udp-bind <addr:port>] [--mode <name>] ...` (`--help`)
 #![forbid(unsafe_code)]
 
 use rusty1v1_data::DataPack;
@@ -9,12 +8,17 @@ use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-const USAGE: &str = "usage: rusty1v1-server [--bind <addr:port>] [--mode <name>] [--seed <n>]
-                       [--max-players <n>] [--tick-log] [--bots <n>] [--data <dir>]
-                       [--web-root <dir>]
+const USAGE: &str =
+    "usage: rusty1v1-server [--bind <addr:port>] [--udp-bind <addr:port>] [--mode <name>]
+                       [--seed <n>] [--max-players <n>] [--tick-log] [--bots <n>] [--data <dir>]
+                       [--web-root <dir>] [--db <file> [--access-team <t> --access-aud <a>]
+                       [--guests] [--profanity <file>]] [--trust-proxy <list>]
+                       [--max-connections <n>]
 
-  --bind         address to listen on (default 127.0.0.1:9800; use the tailnet IP to play
-                 over Tailscale; never a public address)
+  --bind         TCP address for the web build, the game's WebSocket (/ws) and the API
+                 (default 127.0.0.1:9800; 0.0.0.0:9800 to accept other machines)
+  --udp-bind     also accept native clients over QUIC (encrypted UDP) on this address, e.g.
+                 0.0.0.0:9800 (off by default; for self-hosted servers, docs/port/selfhost.md)
   --mode         the mode a client that names none queues for (default 1v1: the original's
                  match; Practice: respawns and no end, docs/port/netcode.md); clients pick
                  their mode in the menu and are matched per mode
@@ -26,24 +30,31 @@ const USAGE: &str = "usage: rusty1v1-server [--bind <addr:port>] [--mode <name>]
                  data/original of the source tree)
   --web-root     also serve the web build (dist/web) over HTTP on the same port; the game's
                  WebSocket is on /ws (and on / for older clients). It ships the original
-                 game's assets: only behind Cloudflare Access or on the LAN/tailnet
-                 (docs/port/deploy.md)
+                 game's assets (docs/port/deploy.md, docs/port/selfhost.md)
   --db           our backend (docs/port/backend.md) with its SQLite file (made if missing):
-                 accounts, profiles, stats, under /api/v1 on the same port
-  --access-team  Cloudflare Access team domain (yourteam.cloudflareaccess.com): accounts from
-                 Access's signed token; needs --access-aud (the application's AUD tag)
+                 accounts, profiles, stats, under /api/v1 on the same port; players get device
+                 guest accounts (a token on the device that is also their recovery code)
+  --access-team  gate the server with Cloudflare Access (yourteam.cloudflareaccess.com):
+                 accounts from Access's signed token instead of guests; needs --access-aud
   --access-certs where Access's certificates are (default: the team's; a file for tests)
-  --dev-accounts LAN/tailnet guest accounts with a token on the device (never behind the tunnel)
+  --guests       guest accounts even with Access (they are on by default without it)
   --profanity    the original's word list for display names (a missing file: no filter)
+  --trust-proxy  proxies whose CF-Connecting-IP header names the real client, for the rate
+                 limits: addresses, CIDR ranges or `private` (behind Coolify + Cloudflare
+                 Tunnel). Default: none, the connecting address is the client
+  --max-connections  game connections at once, queues and rooms included (default 256)
 Every option can also come from the environment (a container's settings): RUSTY1V1_BIND,
-RUSTY1V1_MODE, RUSTY1V1_DATA, RUSTY1V1_WEB_ROOT, RUSTY1V1_DB, RUSTY1V1_ACCESS_TEAM,
-RUSTY1V1_ACCESS_AUD, RUSTY1V1_ACCESS_CERTS, RUSTY1V1_DEV_ACCOUNTS (1 = on), RUSTY1V1_PROFANITY;
-flags win.
+RUSTY1V1_UDP_BIND, RUSTY1V1_MODE, RUSTY1V1_DATA, RUSTY1V1_WEB_ROOT, RUSTY1V1_DB,
+RUSTY1V1_ACCESS_TEAM, RUSTY1V1_ACCESS_AUD, RUSTY1V1_ACCESS_CERTS, RUSTY1V1_GUESTS (1 = on),
+RUSTY1V1_PROFANITY, RUSTY1V1_TRUST_PROXY, RUSTY1V1_MAX_CONNECTIONS; flags win.
 Stops cleanly on Ctrl-C and SIGTERM. GET /healthz answers 200 \"ok\" while it runs.";
 
 /// Environment variables read as the flag next to them.
-const ENV: [(&str, &str); 10] = [
+const ENV: [(&str, &str); 13] = [
     ("RUSTY1V1_BIND", "--bind"),
+    ("RUSTY1V1_UDP_BIND", "--udp-bind"),
+    ("RUSTY1V1_TRUST_PROXY", "--trust-proxy"),
+    ("RUSTY1V1_MAX_CONNECTIONS", "--max-connections"),
     ("RUSTY1V1_MODE", "--mode"),
     ("RUSTY1V1_DATA", "--data"),
     ("RUSTY1V1_WEB_ROOT", "--web-root"),
@@ -51,7 +62,7 @@ const ENV: [(&str, &str); 10] = [
     ("RUSTY1V1_ACCESS_TEAM", "--access-team"),
     ("RUSTY1V1_ACCESS_AUD", "--access-aud"),
     ("RUSTY1V1_ACCESS_CERTS", "--access-certs"),
-    ("RUSTY1V1_DEV_ACCOUNTS", "--dev-accounts"),
+    ("RUSTY1V1_GUESTS", "--guests"),
     ("RUSTY1V1_PROFANITY", "--profanity"),
 ];
 
@@ -71,7 +82,7 @@ fn run() -> Result<(), String> {
     // `RUSTY1V1_*` variables (a container's settings) come first, so a flag on the command line wins.
     let from_env = ENV.iter().flat_map(|(var, flag)| match std::env::var(var) {
         // The one switch: on with 1/true, off with anything else.
-        Ok(v) if *flag == "--dev-accounts" => {
+        Ok(v) if *flag == "--guests" => {
             if matches!(v.as_str(), "1" | "true") {
                 vec![flag.to_string()]
             } else {
@@ -96,6 +107,14 @@ fn run() -> Result<(), String> {
                 let v = value()?;
                 opts.bind = v.parse().map_err(|e| format!("--bind {v:?}: {e}"))?;
             }
+            "--udp-bind" => {
+                let v = value()?;
+                opts.udp_bind = Some(v.parse().map_err(|e| format!("--udp-bind {v:?}: {e}"))?);
+            }
+            "--trust-proxy" => {
+                opts.trust_proxy = rusty1v1_backend::limit::Proxies::parse(&value()?)?
+            }
+            "--max-connections" => opts.max_connections = number(value()?)? as usize,
             "--mode" => opts.mode = value()?,
             "--seed" => opts.seed = number(value()?)?,
             "--max-players" => opts.max_players = number(value()?)? as usize,
@@ -116,7 +135,8 @@ fn run() -> Result<(), String> {
             "--access-team" => team = Some(value()?),
             "--access-aud" => aud = Some(value()?),
             "--access-certs" => certs = Some(value()?),
-            "--dev-accounts" => dev = true,
+            // `--dev-accounts`: Task 14's name for guests.
+            "--guests" | "--dev-accounts" => dev = true,
             "--profanity" => profanity = Some(PathBuf::from(value()?)),
             _ => return Err(format!("unknown argument {flag:?}\n{USAGE}")),
         }
@@ -140,12 +160,13 @@ fn run() -> Result<(), String> {
         });
         opts.backend = Some(rusty1v1_backend::Config {
             db,
+            // Guests unless Access gates the server (then only with --guests).
+            guests: dev || access.is_none(),
             access,
-            dev_accounts: dev,
             profanity,
         });
     } else if access.is_some() || dev {
-        return Err("--access-team / --dev-accounts need --db".into());
+        return Err("--access-team / --guests need --db".into());
     }
     let dir = data_dir.unwrap_or_else(default_data);
     let data = DataPack::load_dir(&dir).map_err(|e| e.to_string())?;
