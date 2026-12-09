@@ -466,10 +466,11 @@ pub fn move_avatar(
     } else {
         m.ground_min_distance
     };
-    // A grounded body pushed up a ramp keeps an upward residual velocity; it stays grounded.
+    // A grounded body pushed up a ramp keeps an upward residual velocity; it stays grounded. A body
+    // resting on a turned box keeps a float-error residue of its push-out (~1e-6 m/s up): not a rise.
     a.grounded = match gap {
         Some(g)
-            if (g <= m.fall_stop_distance && (a.vel.y <= 0.0 || was_grounded))
+            if (g <= m.fall_stop_distance && (a.vel.y <= 1e-4 || was_grounded))
                 || (was_grounded && g < keep) =>
         {
             a.pos.y -= g;
