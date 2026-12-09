@@ -70,6 +70,9 @@ pub fn handle(
         let head_only = method == "HEAD";
         let status = if method != "GET" && !head_only {
             respond(&mut stream, 405, "text/plain", b"GET only\n", keep)
+        } else if path == "/healthz" {
+            // The container's health check (deploy/Dockerfile): answering at all means the accept loop runs.
+            respond(&mut stream, 200, "text/plain", b"ok\n", keep)
         } else if let Some(root) = root {
             serve_file(
                 &mut stream,

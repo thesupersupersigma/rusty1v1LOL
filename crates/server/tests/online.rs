@@ -22,9 +22,7 @@ fn two_clients_over_websocket_converge() {
         mode: "Practice".into(),
         seed: 5,
         max_players: 2,
-        tick_log: false,
-        bots: 0,
-        web_root: None,
+        ..Options::default()
     };
     let stop = Arc::new(AtomicBool::new(false));
     let (ready, addr) = channel();
@@ -96,9 +94,8 @@ fn one_port_serves_the_page_and_the_game() {
         mode: "Practice".into(),
         seed: 1,
         max_players: 1,
-        tick_log: false,
-        bots: 0,
         web_root: Some(root),
+        ..Options::default()
     };
     let stop = Arc::new(AtomicBool::new(false));
     let (ready, addr) = channel();
@@ -157,6 +154,7 @@ fn one_port_serves_the_page_and_the_game() {
     assert!(spaced.contains("Content-Type: audio/ogg") && spaced.ends_with("ogg"));
     assert!(get("/../Cargo.toml", "").starts_with("HTTP/1.1 404"));
     assert!(get("/missing.js", "").starts_with("HTTP/1.1 404"));
+    assert!(get("/healthz", "").ends_with("\r\n\r\nok\n"));
     // The game on /ws of the same port, and a WebSocket elsewhere is refused.
     let bot = spawn_bot(
         format!("ws://{addr}/ws"),

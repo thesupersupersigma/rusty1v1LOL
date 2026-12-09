@@ -35,6 +35,20 @@ pub struct Options {
     pub web_root: Option<PathBuf>,
 }
 
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            bind: ([127, 0, 0, 1], rusty1v1_protocol::DEFAULT_PORT).into(),
+            mode: "1v1".into(),
+            seed: 0,
+            max_players: 0,
+            tick_log: false,
+            bots: 0,
+            web_root: None,
+        }
+    }
+}
+
 /// A structured log line: `t=<s> level=<l> event=<e> key=value...` on stderr.
 #[macro_export]
 macro_rules! log {

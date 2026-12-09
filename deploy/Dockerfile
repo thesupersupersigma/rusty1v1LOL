@@ -1,0 +1,29 @@
+# rusty1v1LOL's server as a container image, for Coolify's Docker Compose resource (docs/port/deploy.md).
+# Only the server is built (no Bevy). The image holds no game art or audio: the web build comes in as a
+# read-only bind mount on /srv/web, the backend's database lives in /data (a bind mount or volume), and the
+# game data (data/original, numbers only) is copied in from the repo. Build context: the repo's root.
+FROM rust:1.100.1-bookworm AS build
+WORKDIR /src
+COPY . .
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/src/target \
+    cargo build --release --locked -p rusty1v1-server \
+    && cp target/release/rusty1v1-server /usr/local/bin/
+
+FROM debian:bookworm-slim
+# curl for the health check only.
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+# uid 1000 owns the host folders the compose file mounts (thesupersupersigma on tsss-server).
+RUN useradd --uid 1000 --create-home rusty1v1 && mkdir /data && chown rusty1v1 /data
+WORKDIR /app
+COPY --from=build /usr/local/bin/rusty1v1-server /app/
+# The binary finds data/ next to itself (`--data`/RUSTY1V1_DATA to use a mounted copy instead).
+COPY data/original /app/data
+USER rusty1v1
+ENV RUSTY1V1_BIND=0.0.0.0:9800 \
+    RUSTY1V1_WEB_ROOT=/srv/web
+EXPOSE 9800
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+    CMD curl -fsS http://127.0.0.1:9800/healthz || exit 1
+# SIGTERM (docker stop, a Coolify redeploy) stops the server cleanly.
+ENTRYPOINT ["/app/rusty1v1-server"]
