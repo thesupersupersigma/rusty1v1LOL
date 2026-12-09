@@ -383,7 +383,7 @@ fn long_tutorial_build_heal_and_boss_steps() {
     let mut r = Run::new("LongTutorial", 10);
     r.run(45);
     assert_eq!(r.index(), Some(0));
-    // The scene builds (the wall of instruction 3) are not in the port yet: from the bots' end on.
+    // From the bots' end on (the whole run: `long_tutorial_plays_through`).
     complete(&mut r, 5);
     assert_eq!(r.index(), Some(6), "Build a wall to protect yourself");
     // `BuildInstruction1` on: `LargeTutorialBot` appears with `InfiniteHealth`, `DecreasePlayerHealth` starts.
@@ -416,7 +416,7 @@ fn long_tutorial_build_heal_and_boss_steps() {
     // Deactivate: the boss loses `InfiniteHealth` and its brain; `DecreaseHealth(150)` clamps to 0 here.
     assert!(!r.state().bots[0].immune && !r.state().bots[0].on);
     assert_eq!(r.w.avatars[r.me as usize].health, 50);
-    // No healing items can be used yet: the step waits.
+    // Without a healing item in the hotbar the step waits.
     r.run(60);
     assert_eq!(r.index(), Some(7));
     complete(&mut r, 7);
@@ -433,33 +433,200 @@ fn long_tutorial_build_heal_and_boss_steps() {
     });
     r.run(5);
     assert_eq!(r.index(), Some(9), "Now come fight me!");
-    assert!(r.w.pieces.is_empty(), "`DestroyAllBuildings`");
+    assert!(
+        r.w.pieces.values().all(|p| p.is_scene()),
+        "`DestroyAllBuildings`: the player's builds, not the scene's"
+    );
     r.run(20);
     r.kill(boss);
     r.run(5);
     assert!(r.state().tutorial.as_ref().unwrap().finished);
 }
 
-/// LongTutorial's first two steps work; the third (a scene build) waits for the core.
-#[test]
-fn long_tutorial_waits_at_the_wall() {
-    let mut r = Run::new("LongTutorial", 11);
-    r.run(45);
-    let mut look = r.idle();
-    look.pitch -= 0.2;
-    r.step(look);
-    r.run(4);
-    assert_eq!(r.index(), Some(1));
-    for _ in 0..5 {
+/// Steering for the playthrough: walk at `to` (flat) until within `near`, at most `max` ticks.
+fn walk_to(r: &mut Run, to: Vec3, near: f32, max: usize) {
+    for _ in 0..max {
+        let d = to - r.w.avatars[r.me as usize].pos;
+        if Vec3::new(d.x, 0.0, d.z).length() < near {
+            return;
+        }
+        let yaw = d.x.atan2(d.z) + std::f32::consts::PI;
         r.step(PlayerInput {
+            yaw,
+            pitch: 0.0,
             move_y: 1.0,
             ..r.idle()
         });
     }
+    panic!("did not reach {to}: at {}", r.w.avatars[r.me as usize].pos);
+}
+
+/// Takes every pickup lying around (walking onto it, the interact key on weapons).
+fn pick_up_all(r: &mut Run) {
+    for _ in 0..20 {
+        let Some(at) = r.w.items.as_ref().and_then(|i| {
+            let me = r.w.avatars[r.me as usize].pos;
+            i.pickups
+                .values()
+                .map(|p| p.pos)
+                .min_by(|a, b| a.distance(me).total_cmp(&b.distance(me)))
+        }) else {
+            return;
+        };
+        walk_to(r, at, 0.5, 200);
+        for _ in 0..30 {
+            r.step(PlayerInput {
+                interact: true,
+                ..r.idle()
+            });
+        }
+    }
+}
+
+/// The hotbar slot holding a weapon of this type.
+fn slot_of(r: &Run, ty: rusty1v1_sim::data::combat::WeaponType) -> u8 {
+    let a = &r.w.avatars[r.me as usize];
+    a.weapons
+        .iter()
+        .position(|x| r.w.cfg.kit[x.def].weapon_type == ty)
+        .unwrap_or_else(|| panic!("no {ty:?} in the hotbar")) as u8
+}
+
+/// Fires at avatar `v`'s chest until it dies.
+fn shoot_down(r: &mut Run, v: EntityId, max: usize) {
+    for _ in 0..max {
+        let a = &r.w.avatars[v as usize];
+        if !a.alive {
+            return;
+        }
+        let aim = aim_input(&r.w, r.me, a.pos + Vec3::Y * 1.2);
+        r.step(PlayerInput { fire: true, ..aim });
+    }
+    panic!("{v} still alive");
+}
+
+/// LongTutorial (`TutorialManager` #46639) played to "Tutorial Complete" with the player's inputs only: look,
+/// walk, pickaxe the house's scene wall down, open the crate and take its loot, walk out to the balcony, shoot
+/// the two bots, build, heal, take the AR, shoot the boss. Deterministic: the same hash twice.
+fn long_tutorial_playthrough(seed: u64) -> u64 {
+    use rusty1v1_sim::data::combat::WeaponType;
+    let mut r = Run::new("LongTutorial", seed);
+    r.run(45);
+    assert_eq!(r.index(), Some(0), "Swipe to look around");
+    let mut look = r.idle();
+    look.pitch -= 0.2;
+    r.step(look);
+    r.run(5);
+    assert_eq!(r.index(), Some(1), "Drag to move");
+    walk_to(&mut r, Vec3::new(60.0, 0.0, -66.0), 0.3, 200);
     r.run(5);
     assert_eq!(r.index(), Some(2), "Destroy the wall");
-    r.run(100);
-    assert_eq!(r.index(), Some(2));
+    // The scene's `WallBuilding` (`MaxHealth` 150): two pickaxe swings of 75.
+    let wall =
+        r.w.cfg
+            .map
+            .scene_builds
+            .iter()
+            .position(|b| b.path.ends_with("(32) - destroy"))
+            .unwrap() as u32;
+    assert_eq!(r.w.pieces[&wall].health, 150);
+    for _ in 0..100 {
+        if !r.w.pieces.contains_key(&wall) {
+            break;
+        }
+        let aim = aim_input(&r.w, r.me, Vec3::new(60.0, 11.5, -62.5));
+        r.step(PlayerInput { fire: true, ..aim });
+    }
+    assert!(!r.w.pieces.contains_key(&wall), "the wall broke");
+    r.run(5);
+    assert_eq!(r.index(), Some(3), "Stand near loot crates");
+    walk_to(&mut r, Vec3::new(60.3, 0.0, -58.6), 0.4, 200);
+    for _ in 0..200 {
+        if r.index() == Some(4) {
+            break;
+        }
+        r.step(r.idle());
+    }
+    assert_eq!(r.index(), Some(4), "Walk outside");
+    pick_up_all(&mut r);
+    // Out through the door (`Door_Center_fixed_Brown_House`'s opening) onto the balcony.
+    walk_to(&mut r, Vec3::new(55.0, 0.0, -54.5), 0.3, 300);
+    walk_to(&mut r, Vec3::new(55.0, 0.0, -50.0), 0.3, 300);
+    r.run(5);
+    assert_eq!(r.index(), Some(5), "Drag to shoot");
+    // `Block Door2` is up now, and the door wall gone.
+    let door =
+        r.w.cfg
+            .map
+            .scene_builds
+            .iter()
+            .position(|b| b.path == "Map/Walls/Door_Center_fixed_Brown_House")
+            .unwrap() as u32;
+    assert!(!r.w.pieces.contains_key(&door));
+    let ar = slot_of(&r, WeaponType::AssaultRifle);
+    r.step(PlayerInput {
+        slot: Some(ar),
+        ..r.idle()
+    });
+    r.run(20);
+    for b in [Source::Tutor(0), Source::Tutor(1)] {
+        r.run(25); // the bots' `initalSleepTime`
+        let id = r.bot(b);
+        shoot_down(&mut r, id, 600);
+    }
+    r.run(5);
+    assert_eq!(r.index(), Some(6), "Build a wall");
+    r.run(60); // `DecreasePlayerHealth`
+    r.step(PlayerInput {
+        build: Some(BuildingType::Wall),
+        ..r.idle()
+    });
+    r.step(PlayerInput {
+        place: true,
+        ..r.idle()
+    });
+    r.run(5);
+    assert_eq!(r.index(), Some(7), "Use a healing potion");
+    let heal = slot_of(&r, WeaponType::Recovery);
+    r.step(PlayerInput {
+        slot: Some(heal),
+        ..r.idle()
+    });
+    r.run(20);
+    for _ in 0..200 {
+        if r.index() == Some(8) {
+            break;
+        }
+        r.step(PlayerInput {
+            fire: true,
+            ..r.idle()
+        });
+    }
+    assert_eq!(r.index(), Some(8), "Now come fight me! (the AR)");
+    let ar = slot_of(&r, WeaponType::AssaultRifle);
+    r.step(PlayerInput {
+        slot: Some(ar),
+        ..r.idle()
+    });
+    r.run(20);
+    assert_eq!(r.index(), Some(9), "Now come fight me! (the boss)");
+    assert!(
+        r.w.pieces.values().all(|p| p.is_scene()),
+        "`DestroyAllBuildings`: the player's"
+    );
+    let boss = r.bot(Source::Tutor(2));
+    shoot_down(&mut r, boss, 1200);
+    r.run(10);
+    assert!(
+        r.state().tutorial.as_ref().unwrap().finished,
+        "Tutorial Complete"
+    );
+    r.w.state_hash()
+}
+
+#[test]
+fn long_tutorial_plays_through() {
+    assert_eq!(long_tutorial_playthrough(11), long_tutorial_playthrough(11));
 }
 
 /// One seeded scenario per mode, run twice: same hashes.

@@ -467,3 +467,64 @@ fn a_clash_round_on_zombies_is_ended_by_its_zone() {
     let c = w.clash.as_ref().unwrap();
     assert_eq!((c.round, &c.results[..]), (2, &[Some(ps[0])][..]));
 }
+
+/// Clash_City's scene buildings (`BuildingNetworkController._sceneBuildings`, `docs/map/building.md` §3.3):
+/// pieces with their serialized health that shots break, gone with their colliders; the round reset
+/// (`KillAllBuildings(shouldKillSceneBuildings: false)`, `ClashModeManager.cs:146`) leaves them as they are,
+/// the broken one broken.
+#[test]
+fn a_clash_city_scene_wall_is_shot_down_and_stays_down_across_rounds() {
+    let scene = "Maps/1v1_Clash/Clash_City";
+    let (mut w, ps) = room("1v1_Clash", 2, seed_for("1v1_Clash", scene));
+    let builds = w.cfg.map.scene_builds.clone();
+    assert_eq!(builds.len(), 72, "24 floors, 48 walls");
+    assert_eq!(w.pieces.values().filter(|p| p.is_scene()).count(), 72);
+    start(&mut w, &ps);
+    // A plain 150-health wall (not a prop).
+    let i = builds
+        .iter()
+        .position(|b| b.kind == BuildingType::Wall && !b.is_prop && b.max_health == 150)
+        .unwrap();
+    let (b, id) = (&builds[i], i as u32);
+    assert_eq!(w.pieces[&id].health, 150);
+    let centre = {
+        let (lo, hi) = w.piece_shape(id).unwrap().aabb;
+        (lo + hi) / 2.0
+    };
+    let normal = b.rotation * Vec3::Z;
+    let mut ev = Vec::new();
+    'sides: for side in [1.0, -1.0] {
+        for _ in 0..120 {
+            if !w.pieces.contains_key(&id) {
+                break 'sides;
+            }
+            let a = &mut w.avatars[ps[0] as usize];
+            (a.pos, a.vel, a.immune_ticks) =
+                (centre + normal * side * 4.0 - Vec3::Y, Vec3::ZERO, 99);
+            let fire = PlayerInput {
+                fire: true,
+                slot: Some(1),
+                ..aim_input(&w, ps[0], centre)
+            };
+            ev.extend(step_with(&mut w, &ps, Some(fire)));
+        }
+    }
+    assert!(!w.pieces.contains_key(&id), "the wall broke");
+    assert!(ev.iter().any(|e| matches!(
+        e,
+        SimEvent::PieceDamaged { piece, attacker, .. } if *piece == id && *attacker == ps[0]
+    )));
+    assert!(ev
+        .iter()
+        .any(|e| matches!(e, SimEvent::PieceRemoved { piece, .. } if *piece == id)));
+    assert!(w.piece_shape(id).is_none(), "its colliders went with it");
+    let left = w.pieces.values().filter(|p| p.is_scene()).count();
+    // The round: a kill, the reset.
+    let a = &mut w.avatars[ps[0] as usize];
+    a.immune_ticks = 0;
+    kill(&mut w, &ps, ps[0], ps[1]);
+    steps(&mut w, &ps, 61);
+    assert_eq!(w.clash.as_ref().unwrap().round, 2);
+    assert!(!w.pieces.contains_key(&id), "still broken in round 2");
+    assert_eq!(w.pieces.values().filter(|p| p.is_scene()).count(), left);
+}

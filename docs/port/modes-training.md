@@ -112,7 +112,7 @@ UnityEvent calls as `Effect`s (HUD-only ones, such as `DarkenerController.Highli
 | 5 | Walk outside to fight the enemies | the player enters `BalconyTrigger` (`TriggerManager`) | end: `Door_Center_fixed_Brown_House` off |
 | 6 | Drag to shoot and eliminate the enemies | both `TutorialBot`s dead | start: the bots, `Block Door2` on; end: `BuildInstruction1` on |
 | 7 | Build a wall to protect yourself from incoming fire | a build is placed (`MonitorBuildingUse`, `BuildingsUsed > 0`) | start: `LargeTutorialBot` (with `InfiniteHealth`), `DecreasePlayerHealth` runs, weapons off; end: `InfiniteHealth` off, `DecreaseHealth(150)`, the boss's `BotController` off, weapons on |
-| 8 | Use a healing potion to restore HP | a healing item's ammo changes (`HealingInstruction`) | end: the boss's `BotController` on |
+| 8 | Use a healing potion to restore HP | a healing item's ammo changes (`HealingInstruction`: whenever it happens, so a potion used earlier completes it at once) | end: the boss's `BotController` on |
 | 9 | Now come fight me! | the held weapon is an assault rifle (`MonitorUsedWeapon`, `WeaponType` 2) | end: `DestroyAllBuildings` |
 | 10 | Now come fight me! | `LargeTutorialBot` dead | start: its health and armor to max |
 
@@ -142,6 +142,23 @@ GameObject (or a parent) is activated. `Shoot` (:282) would `SwitchToRandomWeapo
   more than 5 cm flat since then **(inferred: the PC's mouse and keys stand in for the touch controls; the
   original only forces the tutorial on phones, `DidFinishTutorial`)**; `Enter` = the player's centre inside the
   trigger box grown by the capsule radius **(inferred)**; `Gone` = a tutorial bot dead or a crate `Gone`.
+* **LongTutorial's house** (Task 13): its 140 active scene `WallBuilding`/`FloorBuilding`/`RoofBuilding`s are
+  pieces of the world (`docs/port/modes-clashmaps.md` §2.4); the destroy wall
+  (`Exterior_Wall_Fixed_Brown_House (32) - destroy`, 150 health, two pickaxe swings) is `Gone` once its piece is
+  (`MonitorObjectsActivation` on `activeSelf`). The house's walls have their colliders on `Ground`, so they hold
+  themselves up.
+* **Switched GameObjects** (Task 13): `TutorialInstruction.Start` turns every `_objectsToActivate` off
+  (`DEC/Tutorial/TutorialInstruction.cs:28-34`), `Activate` on, `_objectsToDeactivate` off. The map colliders under
+  them follow (`training::sync_colliders`): `Map/InvisWalls/Block Door2` is off until the bots' step closes the door
+  behind the player. A scene build switched off (`Door_Center_fixed_Brown_House` at the balcony step's end) leaves
+  the world without a destruction event. **(inferred)** the data merges `OnActivate`'s `SetActive(true)` calls into
+  the same list as `_objectsToActivate`; none of them has a collider. The highlight plane under the destroy wall is
+  part of that scene build and stays with it.
+* **Healing** (Task 13): `Done::Heal` holds once a channelled consumable was used up (`ChannelEnded { used }`, the
+  core's `SelfUse` items; `HealingInstruction` subscribes to the first `Recovery` weapon's `AmmoQuantityChanged`
+  on any pickup; **inferred**: any used consumable counts, the registration on pickup is not modelled).
+* `DestroyAllBuildings` (instruction 9's end) kills the builds placed since (`OnCreateBuilding`: the player's), not
+  the house (`DEC/Tutorial/DestroyBuildings.cs`).
 * The client draws the `Tutorial Canvas` in plain Bevy UI with the scene's texts (`training_view.rs`); the
   black fade follows the sim's clock.
 
@@ -193,12 +210,8 @@ GameObject (or a parent) is activated. `Shoot` (:282) would `SwitchToRandomWeapo
    today only WeaponTestOffline changes). All 61 resolve (12 families × 5 tiers + `flamethrower`); checked
    locally with the patched map file (not committed): they lie in their rows and can be picked up into the 6
    slots (`corefix_weapontest_*.png`).
-4. **Scene builds** (`IsSceneBuilding` `WallBuilding`s: LongTutorial's whole house, 300+ pieces; the destroy wall
-   has `MaxHealth` 150) as destructible pieces, and **switchable colliders** (`GameObject.SetActive` on `Block
-   Door2`, `Door_Center_fixed`): without them LongTutorial's 3rd instruction cannot complete, and `Block Door2`
-   blocks from the start (the datagen kept it as the scene saved it, active; `TutorialInstruction.Start` turns
-   it off until instruction 6).
-5. **Healing items** (`AttackType::SelfUse`, `healingitemmed`): LongTutorial's 8th instruction.
+4. **Scene builds** and **switchable colliders**: done (Task 13, §5).
+5. **Healing items**: done (the core's `SelfUse` items; Task 13 wired `Done::Heal`, §5).
 6. Done in Task 13: moving solids, destructible props and explosions, projectile and explosive weapons (§3).
 7. A scripted damage cause (`DamageCause` has none; adding one breaks `hud.rs`'s exhaustive matches), and a way to
    hold back a player's `fire` (`SetWeaponControllerState`).
@@ -226,6 +239,13 @@ Task 13 (`ignored/screenshots/task13/weapons/`): see `docs/map/combat.md` §3.8 
   Complete", Continue, the half-black screen), `corefix_weapontest_weapons.png` (the weapon rows),
   `corefix_weapontest_pickup.png` (three picked up: slots 4 and 5 filled of 6).
 
+Task 13 (`ignored/screenshots/task13/world/`, `rusty1v1 --script tools/simcli/scenarios/long_tutorial.ron`: the
+inputs of `long_tutorial_plays_through` recorded tick by tick; `simcli scenario` plays it to the end too):
+`long_house_wall.png` (tick 75: "Destroy the wall", the scene wall with its highlight plane, the first swing's 75),
+`long_wall_down.png` (tick 90: the wall gone, the crate behind it, "Stand near loot crates"),
+`long_balcony_bots.png` (tick 260: on the balcony with the crate's AR, "Drag to shoot", the two `TutorialBot`s),
+`long_finish.png` (tick 592: "Tutorial Complete" and Continue over the half-black screen).
+
 ## 10. Status
 
 | Mode | Status |
@@ -233,4 +253,4 @@ Task 13 (`ignored/screenshots/task13/weapons/`): see `docs/map/combat.md` §3.8 
 | `AimTrainer` | playable: 20 targets 1:1 (17 standing, 2 one-hit, 3 walking their paths, 5 s respawn in place) |
 | `WeaponTest` | playable: 18 targets, 6 slots, drop, the 61 placed weapons (§7.3, done by the master); the moving platform, the 12 barrels and the non-hitscan weapons (Task 13, §3) |
 | `ShortTutorial` | sequence, bots, finish 1:1 (the spawned AK is in the kit since the master's core change, §7.2) |
-| `LongTutorial` | sequence and every effect ported; playable to instruction 3 (the wall: scene builds, §7.4), 8 needs healing items (§7.5); tested past them in the sim |
+| `LongTutorial` | playable to "Tutorial Complete": all 10 instructions with the player's inputs only (`long_tutorial_plays_through`, seed 11, run twice for the same hash): the house's scene wall pickaxed down, the crate, the balcony, the two bots, a build, a potion, the AR, the boss (Task 13) |

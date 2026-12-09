@@ -171,12 +171,12 @@ tutorials).
 | `FreeForAll` | Arena | ScoreBased | 3-4 | NormalMap:1 | done v0.11.0 (Arena); no card in the original menus: `--mode` only |
 | `Party` | Arena | Undefined | 2-15 | NormalMap:1 | done v0.11.0 (Arena); no card (party mode): `--mode` only; host button since v0.12.0 |
 | `Teams_2v2` | Arena | LastPlayersStanding | 4-4 | NormalMap:1 | done v0.11.0 (Arena); no card in the original menus: `--mode` only |
-| `1v1_Clash` | Clash | ScoreBased | 2-2 | Zombies:1, Clash_City:1, Clash_Western:1 | done v0.12.0 (Clash maps): rounds on Zombies, Clash_City, Clash_Western; scene builds and explosive props inert |
-| `1v1_Clash_Custom` | Clash | ScoreBased | 2-2 | Zombies:1, Clash_City:1, Clash_Western:1 | done v0.12.0 (Clash maps): rounds on Zombies, Clash_City, Clash_Western; scene builds and explosive props inert; kill scores |
-| `2v2_Clash` | Clash | ScoreBased | 4-4 | Zombies:1, Clash_City:1, Clash_Western:1 | done v0.12.0 (Clash maps): rounds on Zombies, Clash_City, Clash_Western; scene builds and explosive props inert |
-| `3v3_Clash` | Clash | ScoreBased | 6-6 | Zombies:1, Clash_City:1, Clash_Western:1 | done v0.12.0 (Clash maps): rounds on Zombies, Clash_City, Clash_Western; scene builds and explosive props inert |
-| `4v4_Clash` | Clash | ScoreBased | 8-8 | Zombies:1, Clash_City:1, Clash_Western:1 | done v0.12.0 (Clash maps): rounds on Zombies, Clash_City, Clash_Western; scene builds and explosive props inert |
-| `Clash_Custom` | Clash | ScoreBased | 2-8 | Zombies:1, Clash_City:1, Clash_Western:1 | done v0.12.0 (Clash maps): rounds on Zombies, Clash_City, Clash_Western; scene builds and explosive props inert; kill scores |
+| `1v1_Clash` | Clash | ScoreBased | 2-2 | Zombies:1, Clash_City:1, Clash_Western:1 | done v0.12.0 (Clash maps): rounds on Zombies, Clash_City, Clash_Western; scene builds destructible, kept broken across rounds (Task 13); explosive props inert |
+| `1v1_Clash_Custom` | Clash | ScoreBased | 2-2 | Zombies:1, Clash_City:1, Clash_Western:1 | done v0.12.0 (Clash maps): rounds on Zombies, Clash_City, Clash_Western; scene builds destructible, kept broken across rounds (Task 13); explosive props inert; kill scores |
+| `2v2_Clash` | Clash | ScoreBased | 4-4 | Zombies:1, Clash_City:1, Clash_Western:1 | done v0.12.0 (Clash maps): rounds on Zombies, Clash_City, Clash_Western; scene builds destructible, kept broken across rounds (Task 13); explosive props inert |
+| `3v3_Clash` | Clash | ScoreBased | 6-6 | Zombies:1, Clash_City:1, Clash_Western:1 | done v0.12.0 (Clash maps): rounds on Zombies, Clash_City, Clash_Western; scene builds destructible, kept broken across rounds (Task 13); explosive props inert |
+| `4v4_Clash` | Clash | ScoreBased | 8-8 | Zombies:1, Clash_City:1, Clash_Western:1 | done v0.12.0 (Clash maps): rounds on Zombies, Clash_City, Clash_Western; scene builds destructible, kept broken across rounds (Task 13); explosive props inert |
+| `Clash_Custom` | Clash | ScoreBased | 2-8 | Zombies:1, Clash_City:1, Clash_Western:1 | done v0.12.0 (Clash maps): rounds on Zombies, Clash_City, Clash_Western; scene builds destructible, kept broken across rounds (Task 13); explosive props inert; kill scores |
 | `1v1_Clash_Box` | Box | ScoreBased | 2-2 | BoxFight:1 | done v0.11.0 (Box); VS screen since v0.12.0 |
 | `2v2_Clash_Box` | Box | ScoreBased | 4-4 | BoxFight_Teams:1 | done v0.11.0 (Box); VS screen since v0.12.0 |
 | `3v3_Clash_Box` | Box | ScoreBased | 6-6 | BoxFight_Big:1 | done v0.11.0 (Box); VS screen since v0.12.0 |
@@ -196,8 +196,8 @@ tutorials).
 | `Showdown_FTUE` | Battle Royale | LastPlayersStanding | 1-16 | BR_City:1 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots (the original's names and skins since Task 13) |
 | `Showdown_Offline` | Battle Royale | LastPlayersStanding | 1-1 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots (the original's names and skins since Task 13) |
 | `BattleRoyale_ZoneWars` | Zone | LastPlayersStanding | 4-8 | Cubes:1 | done v0.11.0 (Zone) |
-| `City_ZoneWars_Custom` | Zone (CityMap) | LastPlayersStanding | 2-8 | CityMap:1 | done v0.12.0 (Clash maps): CityMap's zone and spawns; concave mesh colliders (convex in the original); the winner's board reads Victory! (Task 13, the "Defeat" report was the loser's screen) |
-| `Teams_City_ZoneWars` | Zone (CityMap) | LastPlayersStanding | 4-8 | CityMap:1 | done v0.12.0 (Clash maps): CityMap's zone and spawns; concave mesh colliders (convex in the original) |
+| `City_ZoneWars_Custom` | Zone (CityMap) | LastPlayersStanding | 2-8 | CityMap:1 | done v0.12.0 (Clash maps): CityMap's zone and spawns; convex hull mesh colliders as the original (Task 13); the winner's board reads Victory! (Task 13, the "Defeat" report was the loser's screen) |
+| `Teams_City_ZoneWars` | Zone (CityMap) | LastPlayersStanding | 4-8 | CityMap:1 | done v0.12.0 (Clash maps): CityMap's zone and spawns; convex hull mesh colliders as the original (Task 13) |
 | `Zone_Custom` | Zone | LastPlayersStanding | 2-8 | Cubes:1 | done v0.11.0 (Zone) |
 | `BoxFight_1v1` | Box | LastPlayersStanding | 2-2 | BoxFight:1 | done v0.11.0 (Box) |
 | `BoxFight_1v1_Competitive` | Box | LastPlayersStanding | 2-2 | BoxFight:1 | done v0.11.0 (Box) |
@@ -220,7 +220,7 @@ tutorials).
 | `LOLBall_Custom` | LOL Ball | ScoreBased | 2-8 | LOLBall_Arena:1 | done v0.12.0 (Ball): server ball, goals, round reset, bounce pads; the arena's 18 pickup spawners (Task 13) |
 | `TeamDogTags` | DogTags | ScoreBased | 4-8 | LOLBall_Western:1, LOLBall_City:1 | done v0.12.0 (Ball): tags on death and their scoring |
 | `TeamDogTags_Custom` | DogTags | ScoreBased | 2-8 | LOLBall_Western:1, LOLBall_City:1 | done v0.12.0 (Ball): tags on death and their scoring |
-| `LongTutorial` | Tutorials | Undefined | 1-1 | LongTutorial:1 | partly v0.12.0 (Training): all 10 steps ported, playable to step 3 (the house's scene builds are missing) |
+| `LongTutorial` | Tutorials | Undefined | 1-1 | LongTutorial:1 | done (Training, Task 13): all 10 steps playable to the finish (the house's scene builds, switched colliders, healing) |
 | `ShortTutorial` | Tutorials | Undefined | 1-1 | ShortTutorial:1 | done v0.12.0 (Training): the 4 steps, bots, crate, finish |
 | `MiniBattleRoyale` | Battle Royale | LastPlayersStanding | 4-10 | Mini_BR_City:1 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots (the original's names and skins since Task 13) |
 | `MiniBattleRoyale_Custom` | Battle Royale | LastPlayersStanding | 2-8 | Mini_BR_City:1 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots (the original's names and skins since Task 13) |

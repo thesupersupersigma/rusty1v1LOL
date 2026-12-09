@@ -286,3 +286,57 @@ fn both_city_modes_play_to_a_winner_deterministically() {
         assert_eq!(w1, winners, "{mode}");
     }
 }
+
+/// CityMap's `MeshCollider`s are all `m_Convex` 1: the data holds each one's convex hull (datagen), closed and
+/// convex, so a recess of the render mesh (`Building_House_08 #3`, 6.2 m deep) is solid as in Unity.
+#[test]
+fn citymap_mesh_colliders_are_their_convex_hulls() {
+    let (w, _) = world_with_player("City_ZoneWars_Custom", 1);
+    let meshes = &w.cfg.map.meshes;
+    assert!(meshes.iter().filter(|m| m.convex).count() >= 60);
+    for m in meshes.iter().filter(|m| m.convex) {
+        let mut edges = std::collections::HashSet::new();
+        for t in &m.triangles {
+            for e in 0..3 {
+                assert!(
+                    edges.insert((t[e], t[(e + 1) % 3])),
+                    "{}: an edge twice",
+                    m.path
+                );
+            }
+        }
+        let size = m
+            .vertices
+            .iter()
+            .fold(0.0f32, |s, v| s.max(v.distance(m.vertices[0])));
+        let mid = m.vertices.iter().copied().sum::<Vec3>() / m.vertices.len() as f32;
+        for t in &m.triangles {
+            assert!(edges.contains(&(t[1], t[0])), "{}: open", m.path);
+            let [a, b, c] = t.map(|i| m.vertices[i as usize]);
+            let n = (b - a).cross(c - a);
+            if n.length() < 1e-4 {
+                continue; // a sliver
+            }
+            let n = n.normalize();
+            assert!(n.dot(a - mid) > 0.0, "{}: a face looks inwards", m.path);
+            for v in &m.vertices {
+                assert!(
+                    n.dot(*v - a) < 2e-3 * size.max(1.0),
+                    "{}: not convex",
+                    m.path
+                );
+            }
+        }
+    }
+    // The house: from every side a shot at its middle stops on the hull, as on a solid block.
+    let house = meshes
+        .iter()
+        .find(|m| m.path == "CityMap/Environment/Buildings/Building_House_08 #3")
+        .unwrap();
+    let mid = house.vertices.iter().copied().sum::<Vec3>() / house.vertices.len() as f32;
+    for d in [Vec3::X, Vec3::NEG_X, Vec3::Z, Vec3::NEG_Z, Vec3::NEG_Y] {
+        let from = mid - d * 40.0;
+        let t = w.solid_ray(from, d, 40.0).expect("hits the house");
+        assert!(t < 40.0 - 1.0, "{d}: {t}");
+    }
+}
