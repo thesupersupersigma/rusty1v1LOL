@@ -59,7 +59,12 @@ pub fn accept_after(stream: TcpStream, head: Vec<u8>) -> Result<WsTransport, Str
         .map_err(|e| e.to_string())?;
     let writer = stream.try_clone().map_err(|e| e.to_string())?;
     let head = Cursor::new(head);
-    let ws = tungstenite::accept(Replay { head, stream }).map_err(|e| e.to_string())?;
+    // A client sends inputs of a few hundred bytes: anything near this is an attack, not a game.
+    let limits = tungstenite::protocol::WebSocketConfig::default()
+        .max_message_size(Some(crate::MAX_CLIENT_MSG))
+        .max_frame_size(Some(crate::MAX_CLIENT_MSG));
+    let ws = tungstenite::accept_with_config(Replay { head, stream }, Some(limits))
+        .map_err(|e| e.to_string())?;
     ws.get_ref()
         .stream
         .set_read_timeout(None)
@@ -274,7 +279,7 @@ pub fn connect_in_background(url: &str) -> Pending {
     let (tx, rx) = channel();
     let url = url.to_owned();
     thread::spawn(move || {
-        let _ = tx.send(connect(&url));
+        let _ = tx.send(crate::connect(&url));
     });
     Pending {
         rx: Mutex::new(rx),
@@ -283,14 +288,14 @@ pub fn connect_in_background(url: &str) -> Pending {
 }
 
 pub struct Pending {
-    rx: Mutex<Receiver<Result<WsTransport, String>>>,
+    rx: Mutex<Receiver<Result<Box<dyn Transport>, String>>>,
     state: State,
 }
 
 enum State {
     /// With the messages sent meanwhile.
     Waiting(Vec<Vec<u8>>),
-    Ready(WsTransport),
+    Ready(Box<dyn Transport>),
     Failed(String),
 }
 

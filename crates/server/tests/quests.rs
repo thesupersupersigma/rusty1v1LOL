@@ -68,7 +68,7 @@ fn a_match_moves_the_quests_the_game_server_saw() {
         max_players: 2,
         backend: Some(rusty1v1_backend::Config {
             db,
-            dev_accounts: true,
+            guests: true,
             ..Default::default()
         }),
         ..Options::default()

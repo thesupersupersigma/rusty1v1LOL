@@ -1,6 +1,6 @@
 # rusty1v1LOL for Coolify's "Docker Compose" resource (docs/port/deploy.md §2). One service and no host ports:
 # Coolify's Traefik reaches the container on port 9800 (domain field: https://1v1.thesupersupersigma.com:9800),
-# and Cloudflare Access stands in front of the hostname. The host paths below are tsss-server's; change them
+# reached through the Cloudflare Tunnel (a public site since Task 15). The host paths below are tsss-server's; change them
 # here if the checkout or the storage folder moves.
 services:
   rusty1v1:
@@ -15,11 +15,12 @@ services:
       RUSTY1V1_WEB_ROOT: /srv/web
       RUSTY1V1_DB: /data/rusty1v1.sqlite
       RUSTY1V1_PROFANITY: /srv/profanity.txt
-      # Cloudflare Access (docs/port/deploy.md §3): set both in Coolify's environment variables.
+      # The client's address for the rate limits comes from CF-Connecting-IP, believed only from Traefik on the
+      # Docker network (docs/port/backend.md §3a).
+      RUSTY1V1_TRUST_PROXY: private
+      # Optional: gate the site with Cloudflare Access (then accounts come from Access instead of device guests).
       RUSTY1V1_ACCESS_TEAM: ${RUSTY1V1_ACCESS_TEAM:-}
       RUSTY1V1_ACCESS_AUD: ${RUSTY1V1_ACCESS_AUD:-}
-      # LAN/tailnet guests without Access: never behind the tunnel.
-      RUSTY1V1_DEV_ACCOUNTS: ${RUSTY1V1_DEV_ACCOUNTS:-0}
     volumes:
       # The web build, made on the host with tools/build-web.sh: it ships the original game's assets, so it is
       # never copied into the image.

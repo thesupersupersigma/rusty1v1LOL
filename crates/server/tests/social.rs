@@ -54,7 +54,7 @@ fn a_party_queues_into_one_room_and_one_team() {
         mode: "2v2".into(),
         backend: Some(rusty1v1_backend::Config {
             db,
-            dev_accounts: true,
+            guests: true,
             ..Default::default()
         }),
         ..Options::default()

@@ -20,7 +20,11 @@ tungstenite = { version = "0.30", default-features = false, features = ["handsha
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 # The roots tungstenite's `wss://` already uses, for `http::request` over https.
 webpki-roots = "1"
-
-[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
-# A self-signed certificate for the `wss://` test.
+# QUIC (encrypted UDP) for native clients and self-hosted servers (`quic`, docs/port/netcode.md §2a): reliable
+# stream + unreliable datagrams, TLS on the same ring provider; a small tokio runtime runs it off the game loop.
+quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-ring"] }
+tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "sync", "time"] }
+bytes = "1"
+# The server's self-signed QUIC certificate (made at start).
 rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
+

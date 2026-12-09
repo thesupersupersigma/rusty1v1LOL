@@ -9,11 +9,13 @@ brainstorm 1.26. The original's backend is mapped in [`docs/map/backend.md`](../
 * **Same port, same process.** `rusty1v1-server --db <file>` answers JSON under `/api/v1/...` next to the page and
   the game (`/ws`); the crate is `rusty1v1-backend` (sync, one SQLite connection behind a lock, no async runtime: a
   handful of friends). No backend (`--db` unset) = the game as before.
-* **Who you are:** behind the Cloudflare Tunnel, Cloudflare Access's signed JWT (§3); on a LAN/tailnet server with
-  `--dev-accounts`, a guest token kept on the device. The game's WebSocket is signed in the same way, and a
-  signed-in player plays under the account's display name, whatever the client says.
-* **What is stored:** an account id, the Access email **only as the login key** (never shown or returned), the display
-  name, what the player wears, their settings, the stats (and, with Part C, progression). No analytics, no IPs.
+* **Who you are** (since Task 15, the site is public, brainstorm 1.26 update): by default a **device guest account**,
+  a random token kept on the device that is also the player's **recovery code** (§3); on a deployment gated by
+  Cloudflare Access, Access's signed JWT. The game's WebSocket (and QUIC) is signed in the same way, and a signed-in
+  player plays under the account's display name, whatever the client says.
+* **What is stored:** an account id, the login key (the SHA-256 of a guest token, or the Access email; never shown or
+  returned), the display name, what the player wears, their settings, the stats and progression. No analytics, no IPs
+  (rate limits keep addresses in memory only, §3a).
 * **Results are the game server's.** When a room's match is decided, the lobby reports every signed-in player's
   result (`lobby::MatchRecord`) and the server writes it (`Backend::record`). There is no endpoint a client could
   report a result or a stat with; the original's clients did (`map §0.7`, `player/updateProgressAndStats`).
@@ -28,7 +30,7 @@ brainstorm 1.26. The original's backend is mapped in [`docs/map/backend.md`](../
 | `userSettings`, `userSettings/group` | controls sync (Rewired) | `PUT /me/profile` `settings` (the port's whole `Settings`) |
 | `player/skins/*`, `player/emotes/*`, `equipment/equipItem` | equip owned items | `PUT /me/profile` `cosmetics`, any known id (all unlocked) |
 | `player/updateProgressAndStats` (client-reported `MatchSummary`) | stats, trophies, rank XP | written by the game server (§7) |
-| `rating/updateMMR`, `rating/guestMMR` (Elo 1000, OpenSkill) | matchmaking rating | not ported: the lobby matches by mode only (Task 10); open question |
+| `rating/updateMMR`, `rating/guestMMR` (Elo 1000, OpenSkill) | matchmaking rating | Task 15, Part B.2 (§9.5) |
 | `rankRoad/*`, `trophyRoad/*`, `challenges/*` | progression | Part C (§9) |
 | `friends/*`, Photon Chat | friends, party | Part C (§9) |
 | `product/*`, `lootBox/*`, `dailySpins/*`, `battlePass/buyPremium`, Steam/Xsolla payments | store, gacha, real money | **out** (brainstorm 1.26) |
@@ -38,7 +40,16 @@ brainstorm 1.26. The original's backend is mapped in [`docs/map/backend.md`](../
 
 ## 3. Identity
 
-**Behind the tunnel (Cloudflare Access).** Access sits in front of the whole hostname (`docs/port/deploy.md` §3) and
+**Device guests (the default since Task 15).** Without `--access-team` (or with `--guests`), `POST /api/v1/guest`
+makes an account and returns a token of 128 random bits in 26 lowercase base32 characters; the database keeps only
+its SHA-256 (`guest:<hex>`). The client keeps the token in its local profile, one per server
+(`Profile::guest_tokens`), and sends it as `Authorization: Bearer` (API), `?token=` (WebSocket: a browser cannot set
+headers on one) or in its first frame (QUIC). **The token is the recovery code**: the Profile screen shows it in
+groups of four (`account::recovery_code`) and another device signs in with it (`Account::recover`; a wrong code keeps
+the current account). No emails, passwords or third-party logins (an OAuth login can come later). Anyone may make a
+guest, so the HTTP layer limits how often one address may (§3a). Task 14's 64-character hex tokens keep working.
+
+**A gated deployment (Cloudflare Access, optional).** Access sits in front of the whole hostname (`docs/port/deploy.md` §3) and
 adds `Cf-Access-Jwt-Assertion` to every request it lets through, the WebSocket upgrade included. The server does not
 trust the header's presence; `access::Verifier` checks it (`--access-team`, `--access-aud`):
 
@@ -53,14 +64,32 @@ The first valid token of an email makes its account. Tested with a locally signe
 (`crates/backend/src/tests.rs`: valid, expired, other audience, other issuer, unknown key, no email, tampered
 signature, `alg: none`).
 
-**LAN/tailnet (`--dev-accounts`, off by default).** `POST /api/v1/guest` makes an account and returns a random
-256-bit token; the database keeps only its SHA-256 (`guest:<hex>`). The client keeps the token in its local profile,
-one per server (`Profile::guest_tokens`), and sends it as `Authorization: Bearer` (API) or `?token=` (WebSocket: a
-browser cannot set headers on one). Never turn this on behind the tunnel: anyone through Access could make guests.
+With Access configured, guests are off unless `--guests` is given too (`--dev-accounts`, Task 14's name, still works).
 
 **The game.** With any way of signing in configured, the WebSocket upgrade needs a valid identity (else `401`), and
 the lobby refuses a hello from an account without a name ("choose a display name first"). A signed-in player's hello
 is rewritten with the account's name (`lobby.rs`), so names on the scoreboard are the unique ones.
+
+## 3a. A public server: limits (Task 15)
+
+The site is public (brainstorm 1.20 update), so everything is written for the open internet
+(`crates/server/src/lib.rs` `Guard`, `crates/backend/src/limit.rs`):
+
+| What | Limit | Where |
+|---|---|---|
+| Who the client is | the connecting address, or `CF-Connecting-IP` **only** when the connection came from a proxy in `--trust-proxy` (`private` = loopback and private ranges: Coolify's Traefik behind the tunnel); IPv6 counts per /64 | `limit::Proxies` |
+| Guest accounts | 5 at once, then 10 an hour, per address (`429`) | `http.rs` |
+| API requests | 60 at once, then 10/s per address; 40 at once, then 5/s per account (the menus poll `/social` every 2 s) | `http.rs`, `Backend::handle` |
+| Game connects (WebSocket, QUIC) | 10 at once, then one per 2 s per address (`429` before the handshake) | `http.rs`, `server/src/quic.rs` |
+| Game connections open | 8 per address, `--max-connections` (256) in all, queues and rooms included, so rooms are capped too; the next one is told why (`Rejected`) and closed | `Guard::admit` |
+| HTTP connections being served | 512 (a thread each); more are closed at once | `serve` |
+| Sizes | request head 16 KiB, API body 64 KiB, a client's game message 16 KiB (WebSocket frame and message, QUIC frame), a QUIC token 256 bytes | `http.rs`, `ws.rs`, `quic.rs` |
+| Names | the original's filter, unique (§4) | `names.rs` |
+| Listing accounts | no endpoint does; everything but `POST /guest` needs a signed-in player, and a player only sees their own account, friends and party | §8 |
+
+This machine (loopback: the server's own bots, tests) is not limited per address, only by the caps. Tests:
+`crates/server/tests/public.rs` (limits with a trusted and an untrusted proxy, a full server, a 20 KB frame, no
+listing), `limit.rs` unit tests.
 
 ## 4. Display names
 
@@ -111,7 +140,7 @@ in `crates/server/tests/backend.rs`.
 | Method, path | Who | Body → answer |
 |---|---|---|
 | `GET /healthz` (not under `/api`) | anyone | `ok` |
-| `POST /guest` | anyone, `--dev-accounts` only | → `{token}` |
+| `POST /guest` | anyone (guests on, §3; rate limited per address, §3a) | → `{token}` |
 | `GET /me` | signed in | → `Me {id, name, cosmetics, settings, stats, imported}` |
 | `PUT /me/name` | signed in | `{name}` → `Me`; `400` empty, `409` taken |
 | `PUT /me/profile` | signed in | `{cosmetics, settings}` → `Me`; `400` unknown item; other fields ignored |

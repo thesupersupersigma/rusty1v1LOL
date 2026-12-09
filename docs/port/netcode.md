@@ -43,6 +43,33 @@ Crates, chosen for the fewest moving parts:
 No game-networking framework: those pull Bevy into the server or the network layer into the
 gameplay. The sim stays engine-free; the server binary has no Bevy.
 
+## 2a. QUIC for native clients and self-hosted servers (Task 15, brainstorm 1.27)
+
+**What the original did:** Photon's realtime UDP through Photon's cloud relays (`docs/map/network.md` §0-§1): every
+client talked UDP to a relay, reliable RPCs and unreliable serialization on one connection.
+
+**What we do:** WebSocket stays the default for every client (Super's server sits behind the Cloudflare Tunnel, which
+carries HTTP/WebSocket only: no inbound ports, no UDP), and native clients default to it too
+(`wss://1v1.thesupersupersigma.com/ws`, `menu::OUR_SERVER`). For **self-hosted servers**, one server binary also
+listens on **QUIC** (`rusty1v1-server --udp-bind 0.0.0.0:9800`, off by default) and a native client joins with
+`--connect udp://host:9800` or by typing `udp://host:9800` as the server in the settings (`docs/port/selfhost.md`).
+
+| | |
+|---|---|
+| Crate | `quinn` 0.11 (`runtime-tokio`, `rustls-ring`) in `crates/protocol/src/quic.rs`; a 2-thread tokio runtime of its own, whole messages handed to the sync game loop through channels like `ws.rs` |
+| Why QUIC, not `renet` + netcode tokens | TLS 1.3 built in, so any self-hoster gets encryption with no shared key between an auth server and the game server (netcode's connect tokens need one, or run unencrypted); a reliable stream and unreliable datagrams in one connection; congestion control and NAT keep-alives done; pure Rust on the `ring` the build already uses |
+| Messages | the same `ClientMsg`/`ServerMsg` as over WebSocket. The control messages (`Hello`, `Welcome`, `Queued`, `Rejected`, `Bye`) go on one reliable ordered stream (`u32` length + bytes); the client's `Input` and the server's `Snapshot` go as **datagrams** when they fit (~1,200 bytes), else on the stream. Both already tolerate loss and reordering (inputs are resent until confirmed, snapshots are deltas against what the client acknowledged, events repeat until confirmed; a snapshot before the `Welcome` is ignored). The transport tells them apart by their first byte (postcard's variant index, pinned by `droppable_messages_are_recognised`) |
+| Sign-in | the stream's first frame is the client's account token (`?token=` in the `udp://` address, from the profile), checked exactly like the WebSocket's (`server/src/quic.rs` → `http::identify`); the same rate limits and caps (`docs/port/backend.md` §3a) |
+| Certificate | self-signed, made at every start; the client does not check it (encrypted, not authenticated: tokens are per server, so a man in the middle could only take a token for that self-hosted server). `shortcut:` in `quic.rs`: pin a fingerprint if self-hosters need it |
+| Limits | 10 s idle timeout, keep-alive every 2 s, one bidirectional stream, no unidirectional ones, a client message at most 16 KiB, a token at most 256 bytes, a hello within 5 s |
+| Backend | a self-hosted server's API stays HTTP on its TCP port: the client asks `http://host:<same port>/api/v1` for `udp://host:port` (`account::api_base`), so run TCP and UDP on the same port number |
+
+Tests: `cargo test -p rusty1v1-protocol quic` (loopback both ways with the token, oversized messages and tokens
+refused, and a UDP relay over real sockets with 40 ms ± 10 ms one way and 10 % loss: the stream arrives whole and in
+order, most datagrams arrive, the RTT is measured), `crates/server/tests/public.rs` (a WebSocket and a QUIC client play
+one match on one server and both hold the server's state; QUIC sign-in refused without or with a bad token, queued
+with a good one). Measurements: §9b.
+
 ## 3. The tick, inputs and the clock
 
 - The server steps at the sim's fixed rate, 20 Hz (`fixed_delta_time` 0.05 s).

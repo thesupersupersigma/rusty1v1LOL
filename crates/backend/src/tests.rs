@@ -22,7 +22,7 @@ pub fn temp_db(name: &str) -> PathBuf {
 pub fn dev(name: &str) -> Backend {
     let cfg = Config {
         db: temp_db(name),
-        dev_accounts: true,
+        guests: true,
         ..Config::default()
     };
     Backend::open(&cfg, &data()).unwrap()
@@ -186,7 +186,7 @@ fn the_profile_is_imported_once_and_clients_cannot_write_stats() {
 fn migrations_run_once() {
     let cfg = Config {
         db: temp_db("migrate"),
-        dev_accounts: true,
+        guests: true,
         ..Config::default()
     };
     let t = guest(&Backend::open(&cfg, &data()).unwrap());

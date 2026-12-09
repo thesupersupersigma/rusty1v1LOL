@@ -1,7 +1,7 @@
 //! Signing in to our backend (`docs/port/backend.md` §5): when the menus open, the client asks the game server's
-//! `/api/v1/me`. Behind Cloudflare Access the browser's Access cookie already says who it is; on a LAN server with
-//! guest accounts (`--dev-accounts`) the client gets a guest token once and keeps it in the local profile, one per
-//! server. The first time, the local profile is imported (name, what the player wears, settings); from then on the
+//! `/api/v1/me`. By default the server gives this device a guest account: a token kept in the local profile, one per
+//! server, which is also the player's **recovery code** ([`recovery_code`], [`Account::recover`]: the same account on
+//! another device). Behind Cloudflare Access (a gated deployment) the browser's Access cookie says who it is. The first time, the local profile is imported (name, what the player wears, settings); from then on the
 //! server's copy is the player's: changes go up, the stats the game server wrote come down after every match.
 //! Without a backend (none, unreachable, or nobody signed in) the local profile works as before (offline play).
 use bevy::prelude::*;
@@ -89,12 +89,13 @@ async fn fetch(
 }
 
 /// The backend's address next to a game server's: `wss://host/ws` → `https://host/api/v1`, `ws://h:p` →
-/// `http://h:p/api/v1`.
+/// `http://h:p/api/v1`, and for a self-hosted QUIC server `udp://h:p` → `http://h:p/api/v1` (its TCP port has the
+/// same number, `docs/port/selfhost.md`).
 pub fn api_base(game: &str) -> Option<String> {
     let (scheme, rest) = game.split_once("://")?;
     let scheme = match scheme {
         "wss" => "https",
-        "ws" => "http",
+        "ws" | "udp" => "http",
         _ => return None,
     };
     let host = rest.split('/').next().filter(|h| !h.is_empty())?;
@@ -107,10 +108,11 @@ pub fn api_base(game: &str) -> Option<String> {
 /// The game's WebSocket with the guest token, if this server gave one.
 pub fn with_token(url: &str, profile: &Profile) -> String {
     let token = api_base(url).and_then(|b| profile.guest_tokens.get(&b).cloned());
-    // `ws://host:port?token=` would ask for no path at all: the game is on `/ws`.
-    let bare = url
-        .split_once("://")
-        .is_some_and(|(_, rest)| !rest.contains('/'));
+    // `ws://host:port?token=` would ask for no path at all: the game is on `/ws`. QUIC has no paths.
+    let bare = !url.starts_with("udp://")
+        && url
+            .split_once("://")
+            .is_some_and(|(_, rest)| !rest.contains('/'));
     let url = &if bare {
         format!("{url}/ws")
     } else {
@@ -134,6 +136,8 @@ enum Step {
     Idle,
     Push,
     Name,
+    /// Trying a recovery code typed by the player.
+    Recover,
     /// No backend: the local profile.
     Offline,
 }
@@ -151,6 +155,10 @@ pub struct Account {
     rename: Option<String>,
     /// Why the last name was refused (shown on the name screen).
     pub name_error: Option<String>,
+    /// The token in use before a recovery code was tried (kept if the code is wrong).
+    recovering: Option<Option<String>>,
+    /// Why the last recovery code did not work (`None`: it did, or none was tried).
+    pub recover_error: Option<String>,
     refresh: bool,
     last_phase: Option<Phase>,
 }
@@ -165,6 +173,8 @@ impl Default for Account {
             pushed: None,
             rename: None,
             name_error: None,
+            recovering: None,
+            recover_error: None,
             refresh: false,
             last_phase: None,
         }
@@ -181,8 +191,29 @@ impl Account {
     pub fn settling(&self) -> bool {
         matches!(
             self.step,
-            Step::Start | Step::Me | Step::Guest | Step::Import | Step::Name
+            Step::Start | Step::Me | Step::Guest | Step::Import | Step::Name | Step::Recover
         ) || self.rename.is_some()
+    }
+
+    /// Signs this device in with a recovery code (another device's token on this server); a wrong code keeps the
+    /// current account and sets [`Account::recover_error`].
+    #[allow(dead_code)] // the recovery code UI comes in Task 15 B3, which drops this allow
+    pub fn recover(&mut self, profile: &mut Profile, code: &str) {
+        let code = normalize_code(code);
+        if self.base.is_empty() || self.pending.is_some() || code.is_empty() {
+            self.recover_error = Some("not now: no server, or busy signing in".into());
+            return;
+        }
+        self.recovering = Some(profile.guest_tokens.insert(self.base.clone(), code.clone()));
+        self.recover_error = None;
+        self.step = Step::Recover;
+        self.pending = Some(send("GET", format!("{}/me", self.base), Some(code), None));
+    }
+
+    /// The backend's address (`https://host/api/v1`), the key of this server's token in the profile.
+    #[allow(dead_code)] // the recovery code UI comes in Task 15 B3, which drops this allow
+    pub fn base(&self) -> &str {
+        &self.base
     }
 
     /// The name screen's OK while signed in: the server decides (unique, filtered).
@@ -204,6 +235,28 @@ impl Account {
             send(method, format!("{}{path}", self.base), token, body)
         })
     }
+}
+
+/// This device's recovery code on the server at `base` (its guest token, in groups of four), if it has one.
+#[allow(dead_code)] // the recovery code UI comes in Task 15 B3, which drops this allow
+pub fn recovery_code(profile: &Profile, base: &str) -> Option<String> {
+    let t = profile.guest_tokens.get(base)?;
+    let chars: Vec<char> = t.chars().collect();
+    Some(
+        chars
+            .chunks(4)
+            .map(|c| c.iter().collect::<String>())
+            .collect::<Vec<_>>()
+            .join("-"),
+    )
+}
+
+/// A typed recovery code as the token it stands for: lowercase, without the dashes and spaces.
+pub fn normalize_code(code: &str) -> String {
+    code.chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|c| c.to_ascii_lowercase())
+        .collect()
 }
 
 /// The local profile as the server keeps it.
@@ -317,6 +370,31 @@ fn answered(acc: &mut Account, profile: &mut Profile, flow: &mut Flow, answer: A
     };
     let me = || serde_json::from_str::<Me>(&body).ok();
     let base = acc.base.clone();
+    if acc.step == Step::Recover {
+        let before = acc.recovering.take().flatten();
+        if status == 200 && me().is_some() {
+            // Another device's account: its profile replaces this one's (the `Me` answer below applies it).
+            info!("account: signed in with a recovery code");
+            acc.me = None;
+            acc.step = Step::Me;
+        } else {
+            match before {
+                Some(t) => profile.guest_tokens.insert(base, t),
+                None => profile.guest_tokens.remove(&base),
+            };
+            acc.recover_error = Some(if status == 401 {
+                "that code is not known on this server".into()
+            } else {
+                format!("could not check the code (HTTP {status})")
+            });
+            acc.step = if acc.me.is_some() {
+                Step::Idle
+            } else {
+                Step::Offline
+            };
+            return;
+        }
+    }
     let (step, pending) = match (acc.step, status) {
         (Step::Me | Step::Import | Step::Name, 200) => {
             let Some(me) = me() else {
@@ -423,6 +501,31 @@ mod tests {
         assert_eq!(with_token("ws://h:1/ws", &p), "ws://h:1/ws?token=abc");
         assert_eq!(with_token("ws://h:1", &p), "ws://h:1/ws?token=abc");
         assert_eq!(with_token("ws://other:1/ws", &p), "ws://other:1/ws");
+        assert_eq!(
+            with_token("udp://h:1", &p),
+            "udp://h:1?token=abc",
+            "QUIC: same port, no path"
+        );
+        assert_eq!(api_base("udp://h:1").unwrap(), "http://h:1/api/v1");
+    }
+
+    #[test]
+    fn recovery_codes_are_the_token_in_groups() {
+        let mut p = Profile::default();
+        let base = "https://h/api/v1";
+        assert_eq!(recovery_code(&p, base), None);
+        p.guest_tokens
+            .insert(base.into(), "abcdefghijklmnopqrstuvwxyz".into());
+        let code = recovery_code(&p, base).unwrap();
+        assert_eq!(code, "abcd-efgh-ijkl-mnop-qrst-uvwx-yz");
+        assert_eq!(normalize_code(&code), "abcdefghijklmnopqrstuvwxyz");
+        assert_eq!(
+            normalize_code(" ABCD efgh-ijkl "),
+            "abcdefghijkl",
+            "typed sloppily"
+        );
+        // Task 14's hex tokens survive the round trip too.
+        assert_eq!(normalize_code("0a1b-2c3d"), "0a1b2c3d");
     }
 
     #[test]

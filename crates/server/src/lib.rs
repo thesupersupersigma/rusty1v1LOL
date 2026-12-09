@@ -1,27 +1,37 @@
-//! `rusty1v1-server`: a lobby of authoritative rooms over WebSocket (`docs/port/netcode.md` §11). No
-//! Bevy: clients queue for a mode, every full queue gets a room that steps `rusty1v1-sim` at its fixed
-//! rate, and clients only send their commands.
+//! `rusty1v1-server`: a lobby of authoritative rooms over WebSocket, and optionally QUIC (`docs/port/netcode.md` §2a,
+//! §11). No Bevy: clients queue for a mode, every full queue gets a room that steps `rusty1v1-sim` at its fixed
+//! rate, and clients only send their commands. Public-safe (brainstorm 1.26): see [`Guard`].
 #![forbid(unsafe_code)]
 
 pub mod http;
+pub mod quic;
 
+use rusty1v1_backend::limit::{ip_key, Limiter, Proxies};
 use rusty1v1_data::DataPack;
 use rusty1v1_protocol::bot::{Bot, Role};
 use rusty1v1_protocol::lobby::{Lobby, Signed};
 use rusty1v1_protocol::session::{Session, Status};
-use rusty1v1_protocol::ws;
+use rusty1v1_protocol::transport::Transport;
+use rusty1v1_protocol::{encode, ServerMsg};
 use rusty1v1_sim::SimEvent;
-use std::net::{SocketAddr, TcpListener};
+use std::collections::HashMap;
+use std::net::{IpAddr, SocketAddr, TcpListener};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone)]
 pub struct Options {
     pub bind: SocketAddr,
+    /// QUIC for native clients (`--udp-bind`, off by default).
+    pub udp_bind: Option<SocketAddr>,
+    /// Proxies whose `CF-Connecting-IP` is believed (`--trust-proxy`).
+    pub trust_proxy: Proxies,
+    /// Game connections at once (`--max-connections`), queues and rooms included: it also caps the rooms.
+    pub max_connections: usize,
     /// The mode a hello without one queues for.
     pub mode: String,
     pub seed: u64,
@@ -41,6 +51,9 @@ impl Default for Options {
     fn default() -> Self {
         Self {
             bind: ([127, 0, 0, 1], rusty1v1_protocol::DEFAULT_PORT).into(),
+            udp_bind: None,
+            trust_proxy: Proxies::default(),
+            max_connections: 256,
             mode: "1v1".into(),
             seed: 0,
             max_players: 0,
@@ -48,6 +61,120 @@ impl Default for Options {
             bots: 0,
             web_root: None,
             backend: None,
+        }
+    }
+}
+
+/// Game connections one address may hold at once (a household behind one NAT plays a few at a time).
+pub const MAX_PER_IP: usize = 8;
+/// HTTP/WebSocket connections being served at once (a thread each); more are closed at once.
+pub const MAX_HTTP: usize = 512;
+
+/// What keeps a public server usable (`docs/port/backend.md` §3a): per-address rate limits on API requests, guest
+/// accounts and game connects, and caps on game connections (in all, and per address). This machine (loopback: the
+/// server's own bots, tests) is not rate limited per address.
+pub struct Guard {
+    pub proxies: Proxies,
+    pub api: Limiter,
+    pub guests: Limiter,
+    pub connects: Limiter,
+    slots: Arc<Slots>,
+    /// HTTP connections being served.
+    pub http_open: AtomicUsize,
+}
+
+#[derive(Default)]
+struct Slots {
+    max: usize,
+    taken: Mutex<(usize, HashMap<String, usize>)>,
+}
+
+impl Guard {
+    pub fn new(proxies: Proxies, max_connections: usize) -> Self {
+        Self {
+            proxies,
+            api: Limiter::new(10.0, 60.0),
+            // 10 an hour, 5 at once (a family on one address).
+            guests: Limiter::new(10.0 / 3600.0, 5.0),
+            connects: Limiter::new(0.5, 10.0),
+            slots: Arc::new(Slots {
+                max: max_connections,
+                ..Default::default()
+            }),
+            http_open: AtomicUsize::new(0),
+        }
+    }
+
+    /// Who is asking (the tunnel's header only from a trusted proxy) and whether per-address limits apply.
+    pub fn client(&self, peer: IpAddr, cf_connecting_ip: &str) -> (String, bool) {
+        let ip = self.proxies.client(peer, cf_connecting_ip);
+        (ip_key(ip), !ip.is_loopback())
+    }
+
+    /// A game connection from `key`, counted until the lobby drops it; refused (told why, then closed) when the
+    /// server or that address is full.
+    pub fn admit(
+        &self,
+        mut t: Box<dyn Transport>,
+        key: String,
+        limited: bool,
+    ) -> Result<Box<dyn Transport>, String> {
+        let mut g = self.slots.taken.lock().unwrap_or_else(|e| e.into_inner());
+        let mine = g.1.get(&key).copied().unwrap_or(0);
+        let why = if g.0 >= self.slots.max {
+            "the server is full, try again later"
+        } else if limited && mine >= MAX_PER_IP {
+            "too many connections from your address"
+        } else {
+            g.0 += 1;
+            *g.1.entry(key.clone()).or_default() += 1;
+            return Ok(Box::new(Counted {
+                t,
+                key,
+                slots: self.slots.clone(),
+            }));
+        };
+        t.send(encode(&ServerMsg::Rejected { reason: why.into() }));
+        Err(why.into())
+    }
+
+    /// Game connections now.
+    pub fn connections(&self) -> usize {
+        self.slots.taken.lock().unwrap_or_else(|e| e.into_inner()).0
+    }
+}
+
+/// A game connection that gives its slot back when the lobby drops it.
+struct Counted {
+    t: Box<dyn Transport>,
+    key: String,
+    slots: Arc<Slots>,
+}
+
+impl Transport for Counted {
+    fn send(&mut self, msg: Vec<u8>) {
+        self.t.send(msg)
+    }
+    fn recv(&mut self) -> Option<Vec<u8>> {
+        self.t.recv()
+    }
+    fn closed(&self) -> Option<String> {
+        self.t.closed()
+    }
+    fn close(&mut self) {
+        self.t.close()
+    }
+}
+
+impl Drop for Counted {
+    fn drop(&mut self) {
+        let mut g = self.slots.taken.lock().unwrap_or_else(|e| e.into_inner());
+        g.0 = g.0.saturating_sub(1);
+        if let Some(n) = g.1.get_mut(&self.key) {
+            *n -= 1;
+            if *n == 0 {
+                g.1.remove(&self.key);
+            }
         }
     }
 }
@@ -83,17 +210,32 @@ pub fn serve(
     };
     let listener = TcpListener::bind(opts.bind).map_err(|e| format!("bind {}: {e}", opts.bind))?;
     let addr = listener.local_addr().map_err(|e| e.to_string())?;
+    let guard = Arc::new(Guard::new(opts.trust_proxy.clone(), opts.max_connections));
+    let (new_conn, conns) = channel();
+    let udp = match opts.udp_bind {
+        Some(a) => Some(quic::listen(
+            a,
+            start,
+            backend.clone(),
+            guard.clone(),
+            new_conn.clone(),
+        )?),
+        None => None,
+    };
     log!(
         start,
         "info",
         "listening",
         addr = addr.to_string(),
+        udp = udp.as_ref().map(|u| u.addr.to_string()),
         mode = &opts.mode,
         room_size = opts.max_players,
         web_root = opts.web_root.as_ref().map(|p| p.display().to_string()),
         db = opts.backend.as_ref().map(|b| b.db.display().to_string()),
         access = opts.backend.as_ref().is_some_and(|b| b.access.is_some()),
-        dev_accounts = opts.backend.as_ref().is_some_and(|b| b.dev_accounts)
+        guests = opts.backend.as_ref().is_some_and(|b| b.guests),
+        trust_proxy = format!("{:?}", opts.trust_proxy),
+        max_connections = opts.max_connections
     );
     if let Some(r) = ready {
         let _ = r.send(addr);
@@ -117,28 +259,41 @@ pub fn serve(
     // Connections are accepted on their own thread; handshakes may block up to 5 s, so each one
     // gets its own thread too, which also serves the web build's files over plain HTTP. The loop
     // below sleeps until the next tick or a new connection.
-    let (new_conn, conns) = channel();
     let accepting = {
         let stop = stop.clone();
         let root = opts.web_root.clone();
         let backend = backend.clone();
+        let guard = guard.clone();
         thread::spawn(move || {
             for stream in listener.incoming() {
                 if stop.load(Ordering::Relaxed) {
                     break;
                 }
                 let Ok(stream) = stream else { continue };
-                let peer = stream
-                    .peer_addr()
-                    .map_or_else(|_| "?".into(), |p| p.to_string());
+                let Ok(peer) = stream.peer_addr() else {
+                    continue;
+                };
+                // A flood of connections must not become a flood of threads.
+                if guard.http_open.fetch_add(1, Ordering::Relaxed) >= MAX_HTTP {
+                    guard.http_open.fetch_sub(1, Ordering::Relaxed);
+                    continue;
+                }
                 let tx = new_conn.clone();
                 let root = root.clone();
                 let backend = backend.clone();
+                let guard = guard.clone();
                 thread::spawn(move || {
-                    if let Some(game) =
-                        http::handle(stream, root.as_deref(), start, &peer, backend.as_deref())
-                    {
-                        let _ = tx.send((peer, game));
+                    let game = http::handle(
+                        stream,
+                        root.as_deref(),
+                        start,
+                        peer,
+                        backend.as_deref(),
+                        &guard,
+                    );
+                    guard.http_open.fetch_sub(1, Ordering::Relaxed);
+                    if let Some((who, game)) = game {
+                        let _ = tx.send((who, game));
                     }
                 });
             }
@@ -156,6 +311,7 @@ pub fn serve(
         if let Ok((peer, t)) = got {
             match t {
                 Ok((t, who)) => {
+                    let t: Box<dyn Transport> = t;
                     let account = who.as_ref().map(|a| a.id);
                     // The party it queues with, if its leader pressed Play (`docs/port/backend.md` §9.3).
                     let signed = who.map(|a| Signed {
@@ -166,7 +322,7 @@ pub fn serve(
                         name: a.name,
                     });
                     let party = signed.as_ref().and_then(|s| s.party);
-                    let id = lobby.add_signed(Box::new(t), signed);
+                    let id = lobby.add_signed(t, signed);
                     log!(
                         start,
                         "info",
@@ -296,6 +452,9 @@ pub fn serve(
     // Wake the accepting thread so it sees the stop.
     let _ = std::net::TcpStream::connect(addr);
     let _ = accepting.join();
+    if let Some(u) = udp {
+        u.stop();
+    }
     for b in bots {
         if let Err(e) = b.stop() {
             log!(start, "warn", "bot_failed", error = e);
@@ -446,10 +605,10 @@ pub fn spawn_bot(url: String, data: DataPack, role: Role, name: String) -> BotHa
     let phase = Arc::new(AtomicU8::new(0));
     let p = phase.clone();
     let join = thread::spawn(move || {
-        let t = ws::connect(&url)?;
+        let t = rusty1v1_protocol::connect(&url)?;
         let dt = Duration::from_secs_f32(data.player.time.fixed_delta_time);
         let skin = data.skins.default.clone();
-        let mut s = Session::connect(Box::new(t), data, &name, &skin, 1);
+        let mut s = Session::connect(t, data, &name, &skin, 1);
         s.steer_smoothly();
         let mut bot = Bot::new(role);
         let mut next = Instant::now();

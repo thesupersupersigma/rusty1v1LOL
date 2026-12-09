@@ -2,13 +2,14 @@
 //! in one SQLite file, answered as JSON under `/api/v1` on the game server's own port. Synchronous like the
 //! server (a thread per connection, one database connection behind a lock: a handful of friends, not a fleet).
 //!
-//! Who is asking: behind the Cloudflare Tunnel, Cloudflare Access's signed JWT ([`access`]); on the LAN/tailnet
-//! with `--dev-accounts`, a guest token kept on the device. Nothing a client sends changes stats or progression:
+//! Who is asking: by default a guest token kept on the device (`POST /guest`; the token is also the player's recovery
+//! code); on a deployment gated by Cloudflare Access, Access's signed JWT ([`access`]). Nothing a client sends changes stats or progression:
 //! those are written by [`Backend::record`], which only the game server calls.
 #![forbid(unsafe_code)]
 
 pub mod access;
 pub mod db;
+pub mod limit;
 pub mod names;
 pub mod progression;
 pub mod quests;
@@ -24,15 +25,16 @@ use serde::de::DeserializeOwned;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
-/// How the backend is set up (`rusty1v1-server --db ... --access-team ... --dev-accounts`).
+/// How the backend is set up (`rusty1v1-server --db ... [--access-team ...] [--guests]`).
 #[derive(Debug, Clone, Default)]
 pub struct Config {
     /// The SQLite file (made with its folder if missing).
     pub db: PathBuf,
     /// Cloudflare Access in front of the server: accounts from its JWT.
     pub access: Option<access::Config>,
-    /// LAN/tailnet guests: `POST /api/v1/guest` makes an account and a token for the device.
-    pub dev_accounts: bool,
+    /// Device guests: `POST /api/v1/guest` makes an account and a token for the device (the server's default
+    /// without Access).
+    pub guests: bool,
     /// The original's word list for names (`ProfanityHandler._profanityText`), read at start; none: no filter.
     pub profanity: Option<PathBuf>,
 }
@@ -62,8 +64,10 @@ pub struct Request<'a> {
 pub struct Backend {
     db: Mutex<Connection>,
     access: Option<access::Verifier>,
-    dev_accounts: bool,
+    guests: bool,
     names: names::Filter,
+    /// API requests per account (the menus poll `/social` every 2 s).
+    per_account: limit::Limiter,
     data: DataPack,
 }
 
@@ -103,8 +107,9 @@ impl Backend {
         Ok(Self {
             db: Mutex::new(conn),
             access: cfg.access.clone().map(access::Verifier::new),
-            dev_accounts: cfg.dev_accounts,
+            guests: cfg.guests,
             names,
+            per_account: limit::Limiter::new(5.0, 40.0),
             data: data.clone(),
         })
     }
@@ -116,10 +121,10 @@ impl Backend {
 
     /// Whether the game needs a signed-in player (any way of signing in is set up).
     pub fn login_required(&self) -> bool {
-        self.access.is_some() || self.dev_accounts
+        self.access.is_some() || self.guests
     }
 
-    /// Who sent a request: Access's JWT header, else (dev mode) `Authorization: Bearer <token>` or `?token=`.
+    /// Who sent a request: Access's JWT header, else (guests) `Authorization: Bearer <token>` or `?token=`.
     /// `Ok(None)`: nobody (no credentials); `Err`: credentials that do not check out.
     pub fn identify(
         &self,
@@ -133,7 +138,7 @@ impl Backend {
                 return self.login(&format!("access:{email}"), true).map(Some);
             }
         }
-        if self.dev_accounts {
+        if self.guests {
             let auth = header("authorization");
             let token = auth
                 .strip_prefix("Bearer ")
@@ -182,6 +187,9 @@ impl Backend {
             Ok(None) => return error(401, "not signed in"),
             Err(e) => return error(401, &e),
         };
+        if !self.per_account.allow(&me.id.to_string()) {
+            return error(429, "too many requests");
+        }
         let r = match (req.method, req.path) {
             ("GET", "/me") => Ok(()),
             ("PUT", "/me/name") => {
@@ -207,16 +215,21 @@ impl Backend {
         }
     }
 
-    /// `POST /guest`: a new LAN guest and its token (dev mode only).
+    /// `POST /guest`: a new device guest and its token, 128 random bits in 26 lowercase base32 characters: short
+    /// enough to write down, so the token is also the player's recovery code (`docs/port/backend.md` §3).
+    /// The HTTP layer limits how often one address may call it.
     fn new_guest(&self) -> Reply {
-        if !self.dev_accounts {
-            return error(404, "guest accounts are off (--dev-accounts)");
+        if !self.guests {
+            return error(
+                404,
+                "guest accounts are off (this server signs in with Cloudflare Access)",
+            );
         }
-        let mut bytes = [0u8; 32];
+        let mut bytes = [0u8; 16];
         if ring::rand::SecureRandom::fill(&ring::rand::SystemRandom::new(), &mut bytes).is_err() {
             return error(500, "no randomness");
         }
-        let token = data_encoding::HEXLOWER.encode(&bytes);
+        let token = data_encoding::BASE32_NOPAD.encode(&bytes).to_lowercase();
         match self.db().execute(
             "INSERT INTO accounts (login, created) VALUES (?1, ?2)",
             params![guest_login(&token), db::now()],
