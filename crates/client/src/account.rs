@@ -107,6 +107,15 @@ pub fn api_base(game: &str) -> Option<String> {
 /// The game's WebSocket with the guest token, if this server gave one.
 pub fn with_token(url: &str, profile: &Profile) -> String {
     let token = api_base(url).and_then(|b| profile.guest_tokens.get(&b).cloned());
+    // `ws://host:port?token=` would ask for no path at all: the game is on `/ws`.
+    let bare = url
+        .split_once("://")
+        .is_some_and(|(_, rest)| !rest.contains('/'));
+    let url = &if bare {
+        format!("{url}/ws")
+    } else {
+        url.to_owned()
+    };
     match token {
         Some(t) if url.contains('?') => format!("{url}&token={t}"),
         Some(t) => format!("{url}?token={t}"),
@@ -399,6 +408,7 @@ mod tests {
         p.guest_tokens
             .insert("http://h:1/api/v1".into(), "abc".into());
         assert_eq!(with_token("ws://h:1/ws", &p), "ws://h:1/ws?token=abc");
+        assert_eq!(with_token("ws://h:1", &p), "ws://h:1/ws?token=abc");
         assert_eq!(with_token("ws://other:1/ws", &p), "ws://other:1/ws");
     }
 
