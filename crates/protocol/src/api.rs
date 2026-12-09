@@ -8,6 +8,10 @@ use rusty1v1_sim::EntityId;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+pub mod progression;
+pub mod quests;
+pub mod social;
+
 /// The API's path prefix; a breaking change gets a new version beside it.
 pub const PREFIX: &str = "/api/v1";
 

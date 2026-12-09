@@ -22,7 +22,12 @@ pub const CORE: &[(&str, &str)] = &[(
 
 /// Every migration list, in order.
 pub fn all() -> Vec<&'static [(&'static str, &'static str)]> {
-    vec![CORE]
+    vec![
+        CORE,
+        crate::progression::MIGRATIONS,
+        crate::quests::MIGRATIONS,
+        crate::social::MIGRATIONS,
+    ]
 }
 
 /// Applies the migrations the file has not had, each in its own transaction.
