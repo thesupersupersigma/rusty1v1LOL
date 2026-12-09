@@ -53,12 +53,24 @@ WeaponTest has the same targets without `Moving Bots (3)` (18).
   5 tiers and a flamethrower) are in the map's `loot.weapon_pickups`, but their `weapon` is empty: the datagen
   does not resolve `_defaultWeapon` (a `MonoBehaviour/<Weapon> N.asset` guid). Requested of the core (§7); until
   then WeaponTest has no weapons on the floor.
-* **`MovingPlatform`** (`DEC/Justplay/Gameplay/Props/MovingPlatform.cs`; `_speed` 3, 6 waypoints, carries the
-  players standing on it, `_leavePlatformForceMult` 1200): **missing**: the core's colliders are static.
-* **Explosive barrels** (`ExplosiveProp`: a `DestructibleProp` that primes and explodes `_explosionDelay` after
-  its health is gone): **missing**: no destructible props and no explosions in the core.
-* Weapon families the core does not fire as the original (projectiles, explosions, the flamethrower, healing
-  items) fire as hitscan or not at all: the core's combat (§7).
+* **`MovingPlatform`** (`DEC/Justplay/Gameplay/Props/MovingPlatform.cs`; `_speed` 3, `_leavePlatformForceMult`
+  1200, waypoints (Unity → Bevy) (20, 0.5, -75), (85, 0.5, -75), (85, 0.5, -50), (85, 10.5, -25), (20, 10.5, -25),
+  (20, 10.5, -50), closed back to the first (`Start`): 234 m a lap, 78 s): done (Task 13,
+  `sim::projectile`): the `MovingPlatform` colliders follow `CalculatePosition(time * speed / total % 1)` on the
+  world clock (`tick * dt`; the original's `Time.timeSinceLevelLoad` offline); players whose body touches the
+  trigger box are moved with it every step (`Rigidbody.MovePosition`, `LateUpdate`); leaving it adds
+  `AddForce(dir * 3 * 1200)` for one step (4.5 m/s), `dir` towards `CalculatePosition(GetTimestamp() + dt)` (the
+  original adds the frame time to the normalised timestamp; kept). The same code moves BR_Dragons_Island's
+  pyramid lift (`_speed` 1). **(inferred)**: the order (contacts of the last movement, then the platform moves
+  and carries) stands for the original's physics callbacks and `LateUpdate`.
+* **Explosive barrels** (12 `ExplosiveProp`s: 50 hp, explode 1 s after, radius 5, force 400 / up 300, 100 % of
+  max health to players and 300 to builds with fall-off 0.25): done (Task 13, `docs/map/combat.md` §3.8): shot,
+  primed, exploded, chained, never respawn. The six at y 0 lie under the zero-thick `Map/GroundFloor` (y 0.09):
+  their blasts push players on the floor but are obscured for damage, as the scene makes them.
+* Non-hitscan weapons (RPG, Grenade Launcher, Kunai, Plasma Rifle, Seeker): done (`combat.md` §3.8). WeaponTest's
+  placed weapons are the BR families and the flamethrower (hitscan), so the scene itself has none of them; they
+  come with loadouts (`loadouts_enabled` is off, brainstorm.md §1.16), or a script's `weapons` list
+  (`tools/simcli/scenarios/weapons_rpg_barrels.ron`). The flamethrower is hitscan (sphere cast) in the original.
 
 ## 4. The tutorials (`DEC/TutorialManager.cs`, `DEC/Tutorial/*`)
 
@@ -187,9 +199,7 @@ GameObject (or a parent) is activated. `Shoot` (:282) would `SwitchToRandomWeapo
    blocks from the start (the datagen kept it as the scene saved it, active; `TutorialInstruction.Start` turns
    it off until instruction 6).
 5. **Healing items** (`AttackType::SelfUse`, `healingitemmed`): LongTutorial's 8th instruction.
-6. **Moving solids** (WeaponTest's `MovingPlatform`), **destructible props and explosions** (its 12
-   `ExplosiveBarrels`, today plain static colliders), **projectile, explosive and flame weapons** (WeaponTest's
-   families as the original fires them).
+6. Done in Task 13: moving solids, destructible props and explosions, projectile and explosive weapons (§3).
 7. A scripted damage cause (`DamageCause` has none; adding one breaks `hud.rs`'s exhaustive matches), and a way to
    hold back a player's `fire` (`SetWeaponControllerState`).
 
@@ -200,6 +210,9 @@ Practice tab's offline modes (Part D). The tutorials: move the mouse, walk, then
 (top right; Escape first frees the mouse) or Continue at the end goes back to the menu.
 
 ## 9. Screenshots (`ignored/screenshots/task12/training/`, Xvfb + lavapipe, each opened and checked)
+
+Task 13 (`ignored/screenshots/task13/weapons/`): see `docs/map/combat.md` §3.8 and the Task 13 report.
+
 
 * `aimtrainer_overview.png`: held camera over the arena at tick 120: the 20 targets, the three walkers on the
   ground and the two `Moving Bots` floors, the side clusters on theirs.
@@ -218,6 +231,6 @@ Practice tab's offline modes (Part D). The tutorials: move the mouse, walk, then
 | Mode | Status |
 |---|---|
 | `AimTrainer` | playable: 20 targets 1:1 (17 standing, 2 one-hit, 3 walking their paths, 5 s respawn in place) |
-| `WeaponTest` | playable: 18 targets, 6 slots, drop, the 61 placed weapons (§7.3, done by the master); **missing**: the moving platform, the barrels, non-hitscan weapon families (core) |
+| `WeaponTest` | playable: 18 targets, 6 slots, drop, the 61 placed weapons (§7.3, done by the master); the moving platform, the 12 barrels and the non-hitscan weapons (Task 13, §3) |
 | `ShortTutorial` | sequence, bots, finish 1:1 (the spawned AK is in the kit since the master's core change, §7.2) |
 | `LongTutorial` | sequence and every effect ported; playable to instruction 3 (the wall: scene builds, §7.4), 8 needs healing items (§7.5); tested past them in the sim |
