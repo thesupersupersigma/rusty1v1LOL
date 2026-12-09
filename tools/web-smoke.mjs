@@ -2,15 +2,23 @@
 // "Click to play", walks for two seconds and fails on any panic, page error, shader error or a game
 // that never starts playing (the online run wears a non-default skin, `&skin=`). Needs Node 22+ (built-in WebSocket) and a Chromium; no npm packages.
 //
-//   cd ~/rusty1v1LOL && node tools/web-smoke.mjs [--chrome <path>] [--shots <dir>] [--only offline|online|offline-wave2|online-wave2|flow]
+//   cd ~/rusty1v1LOL && node tools/web-smoke.mjs [--chrome <path>] [--shots <dir>] [--web <dir>]
+//        [--only boot|offline|online|offline-wave2|online-wave2|flow|flow-tls]
 //
 // Since v0.10.0 a third run, `flow`, opens two pages on the original's menus and plays the online 1v1 through
 // the server's lobby twice (Play again), driven by the client's `&auto=` test steps.
 //
-// It serves dist/web on 127.0.0.1 and starts target/release/rusty1v1-server on 127.0.0.1 for the
-// online run (build both first: tools/build-web.sh, cargo build --release -p rusty1v1-server).
+// Since v0.13.0 every page comes from target/release/rusty1v1-server itself (`--web-root`, one port for the
+// page and the game, docs/port/deploy.md), and the flow pages find their server from the page's address.
+// `boot` measures the time and bytes from opening the page to the menus (`--web <dir>`: another build, e.g.
+// an older one, to compare). `flow-tls` (only when named) is the tunnel's dress rehearsal: the flow through
+// a local TLS endpoint with a self-signed certificate (openssl), so the pages are `https://` and play over
+// `wss://`, as behind Cloudflare. Build first: tools/build-web.sh, cargo build --release -p rusty1v1-server.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { connect as tcpConnect } from 'node:net';
+import { createServer as tlsServer } from 'node:tls';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -19,7 +27,7 @@ const args = process.argv.slice(2);
 const arg = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
 const shots = arg('--shots');
 const chrome = arg('--chrome') ?? findChrome();
-const WEB_PORT = 8791, GAME_PORT = 9891, FLOW_PORT = 9892;
+const GAME_PORT = 9891, FLOW_PORT = 9892, BOOT_PORT = 9894, TLS_PORT = 9895;
 // Wave 2 (Task 12): a Battle Royale room of one player, filled with bots.
 const WAVE2_PORT = 9893;
 const children = [];
@@ -37,6 +45,11 @@ function findChrome() {
 function run(cmd, argv, label) {
   const c = spawn(cmd, argv, { stdio: ['ignore', 'pipe', 'pipe'] });
   c.on('exit', (code) => { if (!c.killedOnPurpose && code) console.error(`${label} exited with ${code}`); });
+  // Always drain the child's output: an unread pipe fills up (~64 KB) and then blocks the child's next log
+  // line. That froze tools/serve-web.sh (a log line per request) during the second page's load and was why
+  // the two-page `flow` run failed 3/3 in Task 12 (Task 13, docs/port/client.md).
+  c.stdout.on('data', () => {});
+  c.stderr.on('data', () => {});
   children.push(c);
   return c;
 }
@@ -53,11 +66,11 @@ async function waitHttp(url) {
 }
 
 // One Chromium per run: a minimal CDP client over the browser's WebSocket.
-async function open(url, label) {
+async function open(url, label, extraFlags = []) {
   const profile = join(root, 'target', `web-smoke-${label}`);
   const c = run(chrome, ['--headless=new', '--no-sandbox', `--user-data-dir=${profile}`,
     '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,720',
-    '--remote-debugging-port=0', '--autoplay-policy=no-user-gesture-required', 'about:blank'], 'chromium');
+    '--remote-debugging-port=0', '--autoplay-policy=no-user-gesture-required', ...extraFlags, 'about:blank'], 'chromium');
   const wsUrl = await new Promise((ok, fail) => {
     let buf = '';
     c.stderr.on('data', (d) => {
@@ -71,6 +84,8 @@ async function open(url, label) {
   await new Promise((ok) => ws.addEventListener('open', ok));
   let id = 0;
   const pending = new Map(), logs = [], errors = [];
+  // Bytes over the wire and unpacked, per URL (the `boot` measurement).
+  const net = { requests: 0, wire: 0, unpacked: 0, byUrl: new Map() };
   ws.addEventListener('message', (e) => {
     const m = JSON.parse(e.data);
     if (m.id && pending.has(m.id)) {
@@ -82,6 +97,13 @@ async function open(url, label) {
       logs.push(text);
       // A shader or pipeline wgpu refuses is logged, not thrown: the skins' toon material is one.
       if (/panicked at|failed to create shader module|Validation Error/.test(text)) errors.push(text);
+    } else if (m.method === 'Network.dataReceived') {
+      net.unpacked += m.params.dataLength;
+    } else if (m.method === 'Network.responseReceived') {
+      net.byUrl.set(m.params.requestId, m.params.response.url);
+    } else if (m.method === 'Network.loadingFinished') {
+      net.requests++;
+      net.wire += m.params.encodedDataLength;
     } else if (m.method === 'Runtime.exceptionThrown') {
       const text = m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text;
       if (!text.includes('Using exceptions for control flow')) errors.push(text);
@@ -96,6 +118,9 @@ async function open(url, label) {
   const page = (method, params) => send(method, params, sessionId);
   await page('Runtime.enable');
   await page('Page.enable');
+  await page('Network.enable');
+  // A fresh profile per run already has an empty cache; this keeps it that way for the measurement.
+  await page('Network.setCacheDisabled', { cacheDisabled: true });
   await page('Page.navigate', { url });
   const evaluate = async (expr) => (await page('Runtime.evaluate', { expression: expr, returnByValue: true })).result.value;
   const screenshot = async (name) => {
@@ -116,7 +141,49 @@ async function open(url, label) {
     if (!ready) throw new Error(`never ready: ${await evaluate("document.getElementById('status').textContent")}`);
     await evaluate("document.getElementById('play').click()");
   };
-  return { page, evaluate, screenshot, logs, errors, close, start };
+  return { page, evaluate, screenshot, logs, errors, close, start, net };
+}
+
+// From opening the page to the menus (the client logs `menu`), with what came over the wire.
+async function boot(url) {
+  const t0 = Date.now();
+  const { logs, errors, close, start, net } = await open(url, 'boot');
+  try {
+    await start();
+    const ready = Date.now() - t0;
+    const inMenus = () => logs.some((l) => /menu\.rs:\d+ menu\b/.test(l));
+    for (let t = 0; t < 1200 && !inMenus() && !errors.length; t++) await sleep(100);
+    if (errors.length) throw new Error(`page error: ${errors[0]}`);
+    if (!inMenus()) throw new Error(`the menus never came up; last lines:\n  ${logs.slice(-8).join('\n  ')}`);
+    const menus = Date.now() - t0;
+    await sleep(500);
+    const skins = [...net.byUrl.values()].filter((u) => u.includes('/player/skins/')).length;
+    const mb = (b) => (b / 1e6).toFixed(1);
+    console.log(`ok   boot: wasm started ${(ready / 1000).toFixed(1)} s, menus ${(menus / 1000).toFixed(1)} s; ` +
+      `${net.requests} requests, ${mb(net.wire)} MB over the wire (${mb(net.unpacked)} MB unpacked), ${skins} skin files`);
+  } finally {
+    close();
+  }
+}
+
+// The tunnel's TLS end (cloudflared's job): https/wss on TLS_PORT into the server's plain port.
+function tlsProxy(target) {
+  const dir = join(root, 'target', 'web-smoke-tls');
+  mkdirSync(dir, { recursive: true });
+  const [key, cert] = [join(dir, 'key.pem'), join(dir, 'cert.pem')];
+  if (!existsSync(cert)) {
+    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', cert,
+      '-days', '30', '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1'], { stdio: 'ignore' });
+  }
+  const server = tlsServer({ key: readFileSync(key), cert: readFileSync(cert) }, (c) => {
+    const up = tcpConnect(target, '127.0.0.1');
+    c.pipe(up).pipe(c);
+    const end = () => { c.destroy(); up.destroy(); };
+    c.on('error', end);
+    up.on('error', end);
+  });
+  server.listen(TLS_PORT, '127.0.0.1');
+  return server;
 }
 
 async function browse(url, label) {
@@ -153,8 +220,8 @@ async function browse(url, label) {
 // The original's menus (`docs/port/ui.md`): a page driven by `&auto=` steps (the client's test driver,
 // crates/client/src/autopilot.rs) until it logs `--auto: done`; `shot:` steps log `--auto: mark <file>`
 // and this takes the picture. Fails on page errors or a step that never happens.
-async function flow(url, label) {
-  const { screenshot, logs, errors, close, start } = await open(url, label);
+async function flow(url, label, extraFlags) {
+  const { screenshot, logs, errors, close, start } = await open(url, label, extraFlags);
   try {
     await start();
     let seen = 0;
@@ -175,33 +242,47 @@ async function flow(url, label) {
   }
 }
 
-const web = join(root, 'dist/web');
-if (!existsSync(join(web, 'index.html'))) throw new Error('no dist/web; run tools/build-web.sh');
+const web = resolve(arg('--web') ?? join(root, 'dist/web'));
+if (!existsSync(join(web, 'index.html'))) throw new Error(`no ${web}/index.html; run tools/build-web.sh`);
 const server = join(root, 'target/release/rusty1v1-server');
 if (!existsSync(server)) throw new Error('no target/release/rusty1v1-server; cargo build --release -p rusty1v1-server');
+const only = arg('--only');
+const wanted = (label) => (only ? only === label : label !== 'flow-tls');
 
-run(join(root, 'tools/serve-web.sh'), ['--bind', '127.0.0.1', '--port', String(WEB_PORT)], 'serve-web');
+// Every server serves the page too (`--web-root`): one port for the page and the game.
+const serve = (port, extra, label) => run(server, ['--bind', `127.0.0.1:${port}`, '--web-root', web, ...extra], label);
 // One player per room: the developer URL plays Practice online alone.
-run(server, ['--bind', `127.0.0.1:${GAME_PORT}`, '--mode', 'Practice', '--max-players', '1'], 'rusty1v1-server');
-run(server, ['--bind', `127.0.0.1:${WAVE2_PORT}`, '--mode', 'GrandBattleRoyale', '--max-players', '1'], 'rusty1v1-server (BR)');
+serve(GAME_PORT, ['--mode', 'Practice', '--max-players', '1'], 'rusty1v1-server');
+serve(WAVE2_PORT, ['--mode', 'GrandBattleRoyale', '--max-players', '1'], 'rusty1v1-server (BR)');
+serve(BOOT_PORT, [], 'rusty1v1-server (boot)');
 // The menus' online flow plays the default `1v1` through the lobby.
-const lobby = run(server, ['--bind', `127.0.0.1:${FLOW_PORT}`], 'rusty1v1-server (lobby)');
+const lobby = serve(FLOW_PORT, [], 'rusty1v1-server (lobby)');
 const lobbyLog = [];
 lobby.stderr.on('data', (d) => lobbyLog.push(...String(d).split('\n').filter(Boolean)));
-await waitHttp(`http://127.0.0.1:${WEB_PORT}/index.html`);
+for (const p of [GAME_PORT, WAVE2_PORT, BOOT_PORT, FLOW_PORT]) await waitHttp(`http://127.0.0.1:${p}/index.html`);
 let failed = 0;
+if (wanted('boot')) {
+  try {
+    await boot(`http://127.0.0.1:${BOOT_PORT}/`);
+  } catch (e) {
+    failed++;
+    console.error(`FAIL boot: ${e.message}`);
+  }
+}
+const at = `http://127.0.0.1:${GAME_PORT}`;
 for (const [label, url] of [
   // Through the menus: name, the mode select's Free Build (Practice), Play.
-  ['offline', `http://127.0.0.1:${WEB_PORT}/?auto=${encodeURIComponent(['type:Smoke', 'click:enter_name/Ok (Button)',
+  ['offline', `${at}/?auto=${encodeURIComponent(['type:Smoke', 'click:enter_name/Ok (Button)',
     'click:lobby/BottomPanel/ChangeModeButtonChapter2', 'click:choose_mode/Content/Items/Content/Practice/MediumButtons/ChangeModeButton',
     'click:lobby/BottomPanel/PlayButtonParent/PlayButton'].join(';'))}`],
-  ['online', `http://127.0.0.1:${WEB_PORT}/?connect=ws://127.0.0.1:${GAME_PORT}&name=Smoke&skin=quick.cyber`],
+  // `?connect=` still overrides the page's own server.
+  ['online', `${at}/?connect=ws://127.0.0.1:${GAME_PORT}/ws&name=Smoke&skin=quick.cyber`],
   // Wave 2 (Task 12): AimTrainer offline through the menus, a Battle Royale room online (15 bots).
-  ['offline-wave2', `http://127.0.0.1:${WEB_PORT}/?auto=${encodeURIComponent(['type:Smoke', 'click:enter_name/Ok (Button)',
+  ['offline-wave2', `${at}/?auto=${encodeURIComponent(['type:Smoke', 'click:enter_name/Ok (Button)',
     'mode:AimTrainer', 'click:lobby/BottomPanel/PlayButtonParent/PlayButton'].join(';'))}`],
-  ['online-wave2', `http://127.0.0.1:${WEB_PORT}/?connect=ws://127.0.0.1:${WAVE2_PORT}&name=Smoke`],
+  ['online-wave2', `http://127.0.0.1:${WAVE2_PORT}/?connect=ws://127.0.0.1:${WAVE2_PORT}/ws&name=Smoke`],
 ]) {
-  if (arg('--only') && arg('--only') !== label) continue;
+  if (!wanted(label)) continue;
   try {
     await browse(url, label);
   } catch (e) {
@@ -210,30 +291,41 @@ for (const [label, url] of [
   }
 }
 // Two pages from the main menu: matchmaking, the match (scripted players), the result screen, Play
-// again, matched again.
-if (!arg('--only') || arg('--only') === 'flow') {
+// again, matched again. The pages name no server: they play on the one that served them.
+for (const label of ['flow', 'flow-tls']) {
+  if (!wanted(label)) continue;
+  const tls = label === 'flow-tls';
+  const proxy = tls ? tlsProxy(FLOW_PORT) : null;
+  const base = tls ? `https://127.0.0.1:${TLS_PORT}` : `http://127.0.0.1:${FLOW_PORT}`;
+  const flags = tls ? ['--ignore-certificate-errors'] : [];
+  const tag = tls ? 'tls_' : '';
   const R = 'results/Container/ResultScreensContainer/1v1LeaderboardResults/BottomPanel/BarContainer';
   const steps = (name, bot) => [`type:${name}`, 'click:enter_name/Ok (Button)',
-    'click:lobby/BottomPanel/PlayButtonParent/PlayButton', `shot:web_flow_queue_${name}.png`, 'until:match',
-    `bot:${bot}`, `shot:web_flow_match_${name}.png`, `until:${R}/Continue`, `shot:web_flow_result_${name}.png`,
-    `click:${R}/PlayAgain`, 'until:match', 'wait:3', `shot:web_flow_again_${name}.png`, 'wait:15',
-    `shot:web_flow_again_later_${name}.png`, 'quit'].join(';');
-  const page = (name, bot) => `http://127.0.0.1:${WEB_PORT}/?server=127.0.0.1:${FLOW_PORT}&auto=${encodeURIComponent(steps(name, bot))}`;
+    'click:lobby/BottomPanel/PlayButtonParent/PlayButton', `shot:web_${tag}flow_queue_${name}.png`, 'until:match',
+    `bot:${bot}`, `shot:web_${tag}flow_match_${name}.png`, `until:${R}/Continue`, `shot:web_${tag}flow_result_${name}.png`,
+    `click:${R}/PlayAgain`, 'until:match', 'wait:3', `shot:web_${tag}flow_again_${name}.png`, 'wait:15',
+    `shot:web_${tag}flow_again_later_${name}.png`, 'quit'].join(';');
+  const page = (name, bot) => `${base}/?auto=${encodeURIComponent(steps(name, bot))}`;
+  const before = lobbyLog.filter((l) => /event=room_opened/.test(l)).length;
   try {
-    const a = flow(page('WebA', 'shooter'), 'flowA');
+    const a = flow(page('WebA', 'shooter'), `${label}A`, flags);
     await sleep(20000);
-    const b = flow(page('WebB', 'builder'), 'flowB');
+    const b = flow(page('WebB', 'builder'), `${label}B`, flags);
     const [la, lb] = await Promise.all([a, b]);
     for (const [n, l] of [['WebA', la], ['WebB', lb]]) {
       const matches = l.filter((x) => /match: 1v1/.test(x)).length;
       if (matches < 2) throw new Error(`${n} played ${matches} matches, expected 2 (Play again)`);
+      const want = tls ? `wss://127.0.0.1:${TLS_PORT}/ws` : `ws://127.0.0.1:${FLOW_PORT}/ws`;
+      if (!l.some((x) => x.includes(`at ${want}`))) throw new Error(`${n} did not queue at ${want}`);
     }
-    const rooms = lobbyLog.filter((l) => /event=room_opened/.test(l));
-    if (rooms.length < 2) throw new Error(`the server opened ${rooms.length} rooms, expected 2:\n  ${lobbyLog.slice(-10).join('\n  ')}`);
-    console.log(`ok   flow: two pages, matched, result, Play again, matched again (${rooms.length} rooms)`);
+    const rooms = lobbyLog.filter((l) => /event=room_opened/.test(l)).length - before;
+    if (rooms < 2) throw new Error(`the server opened ${rooms} rooms, expected 2:\n  ${lobbyLog.slice(-10).join('\n  ')}`);
+    console.log(`ok   ${label}: two pages${tls ? ' over https/wss' : ''}, matched, result, Play again, matched again (${rooms} rooms)`);
   } catch (e) {
     failed++;
-    console.error(`FAIL flow: ${e.message}`);
+    console.error(`FAIL ${label}: ${e.message}`);
+  } finally {
+    proxy?.close();
   }
 }
 cleanup();
