@@ -70,7 +70,7 @@ WeaponTest has the same targets without `Moving Bots (3)` (18).
 * Non-hitscan weapons (RPG, Grenade Launcher, Kunai, Plasma Rifle, Seeker): done (`combat.md` §3.8). WeaponTest's
   placed weapons are the BR families and the flamethrower (hitscan), so the scene itself has none of them; they
   come with loadouts (`loadouts_enabled` is off, brainstorm.md §1.16), or a script's `weapons` list
-  (`tools/simcli/scenarios/weapons_rpg_barrels.ron`). The flamethrower is hitscan (sphere cast) in the original.
+  (`crates/sim/tests/weapons_rpg_barrels.ron`). The flamethrower is hitscan (sphere cast) in the original.
 
 ## 4. The tutorials (`DEC/TutorialManager.cs`, `DEC/Tutorial/*`)
 
