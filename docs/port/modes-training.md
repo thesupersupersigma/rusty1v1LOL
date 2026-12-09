@@ -239,8 +239,11 @@ Task 13 (`ignored/screenshots/task13/weapons/`): see `docs/map/combat.md` §3.8 
   Complete", Continue, the half-black screen), `corefix_weapontest_weapons.png` (the weapon rows),
   `corefix_weapontest_pickup.png` (three picked up: slots 4 and 5 filled of 6).
 
-Task 13 (`ignored/screenshots/task13/world/`, `rusty1v1 --script tools/simcli/scenarios/long_tutorial.ron`: the
-inputs of `long_tutorial_plays_through` recorded tick by tick; `simcli scenario` plays it to the end too):
+Task 13 (`ignored/screenshots/task13/world/`, `rusty1v1 --script crates/sim/tests/long_tutorial.ron`: the
+inputs of `long_tutorial_plays_through` recorded tick by tick; `simcli scenario` plays it to the end too. It lives with
+the sim tests, not in `tools/simcli/scenarios/`: in the game the tutorial bots walk their paths (`training::brain`, run
+by the room), which simcli's bare sim does not do, so the client's loopback-equals-bare-sim test cannot compare it, as
+for WeaponTest's `weapons_rpg_barrels.ron`):
 `long_house_wall.png` (tick 75: "Destroy the wall", the scene wall with its highlight plane, the first swing's 75),
 `long_wall_down.png` (tick 90: the wall gone, the crate behind it, "Stand near loot crates"),
 `long_balcony_bots.png` (tick 260: on the balcony with the crate's AR, "Drag to shoot", the two `TutorialBot`s),
