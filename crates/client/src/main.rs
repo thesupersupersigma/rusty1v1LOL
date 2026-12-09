@@ -5,6 +5,7 @@
 #[cfg(all(feature = "dev", not(target_os = "linux")))]
 compile_error!("the `dev` feature (Bevy dynamic linking) is for native Linux only");
 
+mod account;
 mod animator;
 mod arena_board;
 mod arena_hud;
@@ -191,6 +192,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             arena_hud::ArenaHudPlugin,
             choose_mode::ChooseModePlugin,
             profile::ProfilePlugin,
+            account::AccountPlugin,
             autopilot::AutopilotPlugin,
             settings::SettingsPlugin,
             locker::LockerPlugin,
