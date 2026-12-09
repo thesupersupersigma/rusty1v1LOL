@@ -3,7 +3,7 @@
 // that never starts playing (the online run wears a non-default skin, `&skin=`). Needs Node 22+ (built-in WebSocket) and a Chromium; no npm packages.
 //
 //   cd ~/rusty1v1LOL && node tools/web-smoke.mjs [--chrome <path>] [--shots <dir>] [--web <dir>]
-//        [--only boot|offline|online|offline-wave2|online-wave2|flow|flow-tls]
+//        [--only boot|offline|online|offline-wave2|online-wave2|flow|flow-tls] [--docker <image>] [--lobby <url>]
 //
 // Since v0.10.0 a third run, `flow`, opens two pages on the original's menus and plays the online 1v1 through
 // the server's lobby twice (Play again), driven by the client's `&auto=` test steps.
@@ -14,6 +14,10 @@
 // an older one, to compare). `flow-tls` (only when named) is the tunnel's dress rehearsal: the flow through
 // a local TLS endpoint with a self-signed certificate (openssl), so the pages are `https://` and play over
 // `wss://`, as behind Cloudflare. Build first: tools/build-web.sh, cargo build --release -p rusty1v1-server.
+//
+// Since v0.14.0 (Coolify, docs/port/deploy.md): `--docker <image>` runs every server as a container of that image
+// (deploy/Dockerfile; the web build mounted read-only, the port on 127.0.0.1 only), and `--lobby <url>` sends the
+// boot and flow runs to a server that is already running, e.g. the compose test project on http://127.0.0.1:19800.
 import { spawn } from 'node:child_process';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -244,13 +248,17 @@ async function flow(url, label, extraFlags) {
 
 const web = resolve(arg('--web') ?? join(root, 'dist/web'));
 if (!existsSync(join(web, 'index.html'))) throw new Error(`no ${web}/index.html; run tools/build-web.sh`);
+const docker = arg('--docker');
+const external = arg('--lobby')?.replace(/\/$/, '');
 const server = join(root, 'target/release/rusty1v1-server');
-if (!existsSync(server)) throw new Error('no target/release/rusty1v1-server; cargo build --release -p rusty1v1-server');
+if (!docker && !existsSync(server)) throw new Error('no target/release/rusty1v1-server; cargo build --release -p rusty1v1-server');
 const only = arg('--only');
 const wanted = (label) => (only ? only === label : label !== 'flow-tls');
 
 // Every server serves the page too (`--web-root`): one port for the page and the game.
-const serve = (port, extra, label) => run(server, ['--bind', `127.0.0.1:${port}`, '--web-root', web, ...extra], label);
+const serve = (port, extra, label) => docker
+  ? run('docker', ['run', '--rm', '-p', `127.0.0.1:${port}:9800`, '-v', `${web}:/srv/web:ro`, docker, ...extra], label)
+  : run(server, ['--bind', `127.0.0.1:${port}`, '--web-root', web, ...extra], label);
 // One player per room: the developer URL plays Practice online alone.
 serve(GAME_PORT, ['--mode', 'Practice', '--max-players', '1'], 'rusty1v1-server');
 serve(WAVE2_PORT, ['--mode', 'GrandBattleRoyale', '--max-players', '1'], 'rusty1v1-server (BR)');
@@ -260,10 +268,11 @@ const lobby = serve(FLOW_PORT, [], 'rusty1v1-server (lobby)');
 const lobbyLog = [];
 lobby.stderr.on('data', (d) => lobbyLog.push(...String(d).split('\n').filter(Boolean)));
 for (const p of [GAME_PORT, WAVE2_PORT, BOOT_PORT, FLOW_PORT]) await waitHttp(`http://127.0.0.1:${p}/index.html`);
+if (external) await waitHttp(`${external}/healthz`);
 let failed = 0;
 if (wanted('boot')) {
   try {
-    await boot(`http://127.0.0.1:${BOOT_PORT}/`);
+    await boot(`${external ?? `http://127.0.0.1:${BOOT_PORT}`}/`);
   } catch (e) {
     failed++;
     console.error(`FAIL boot: ${e.message}`);
@@ -295,8 +304,9 @@ for (const [label, url] of [
 for (const label of ['flow', 'flow-tls']) {
   if (!wanted(label)) continue;
   const tls = label === 'flow-tls';
-  const proxy = tls ? tlsProxy(FLOW_PORT) : null;
-  const base = tls ? `https://127.0.0.1:${TLS_PORT}` : `http://127.0.0.1:${FLOW_PORT}`;
+  const proxy = tls ? tlsProxy(Number(new URL(external ?? `http://127.0.0.1:${FLOW_PORT}`).port)) : null;
+  const plain = external ?? `http://127.0.0.1:${FLOW_PORT}`;
+  const base = tls ? `https://127.0.0.1:${TLS_PORT}` : plain;
   const flags = tls ? ['--ignore-certificate-errors'] : [];
   const tag = tls ? 'tls_' : '';
   const R = 'results/Container/ResultScreensContainer/1v1LeaderboardResults/BottomPanel/BarContainer';
@@ -315,10 +325,11 @@ for (const label of ['flow', 'flow-tls']) {
     for (const [n, l] of [['WebA', la], ['WebB', lb]]) {
       const matches = l.filter((x) => /match: 1v1/.test(x)).length;
       if (matches < 2) throw new Error(`${n} played ${matches} matches, expected 2 (Play again)`);
-      const want = tls ? `wss://127.0.0.1:${TLS_PORT}/ws` : `ws://127.0.0.1:${FLOW_PORT}/ws`;
+      const want = tls ? `wss://127.0.0.1:${TLS_PORT}/ws` : `${plain.replace(/^http/, 'ws')}/ws`;
       if (!l.some((x) => x.includes(`at ${want}`))) throw new Error(`${n} did not queue at ${want}`);
     }
-    const rooms = lobbyLog.filter((l) => /event=room_opened/.test(l)).length - before;
+    // An external server's log is not ours to read: the two matches each page played are the check then.
+    const rooms = external ? 2 : lobbyLog.filter((l) => /event=room_opened/.test(l)).length - before;
     if (rooms < 2) throw new Error(`the server opened ${rooms} rooms, expected 2:\n  ${lobbyLog.slice(-10).join('\n  ')}`);
     console.log(`ok   ${label}: two pages${tls ? ' over https/wss' : ''}, matched, result, Play again, matched again (${rooms} rooms)`);
   } catch (e) {

@@ -1,0 +1,24 @@
+# A local test of the image, never Coolify's (Task 14): its own project, network and volume, reachable only from
+# this machine on 127.0.0.1:19800.
+#   cd ~/rusty1v1LOL/deploy
+#   docker compose -p rusty1v1-test -f docker-compose.yml -f compose.test.yml up -d --build
+#   curl -s http://127.0.0.1:19800/healthz
+#   docker compose -p rusty1v1-test -f docker-compose.yml -f compose.test.yml down -v --rmi local
+services:
+  rusty1v1:
+    image: rusty1v1-test:latest
+    ports:
+      - "127.0.0.1:19800:9800"
+    environment:
+      # Guests as on a LAN: the test has no Cloudflare Access in front.
+      RUSTY1V1_DEV_ACCOUNTS: "1"
+    volumes: !override
+      - ../dist/web:/srv/web:ro
+      - ../ignored/ripped/unity/AssetRipper_export_20261111_234728/ExportedProject/Assets/TextAsset/base-list-of-bad-words_text-file_2018_07_30.txt:/srv/profanity.txt:ro
+      - test-data:/data
+    networks:
+      - test
+networks:
+  test: {}
+volumes:
+  test-data: {}

@@ -1,0 +1,12 @@
+# The image build (deploy/Dockerfile) needs the sources and data/original only: never game files, builds or
+# prompts. rust-toolchain.toml would make rustup in the build image fetch the wasm and Windows targets.
+.git/
+.claude/
+target/
+ignored/
+/ignored
+dist/
+prompts/
+tools/AssetRipper_*/
+tools/ILSpy_*/
+rust-toolchain.toml
