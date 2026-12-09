@@ -16,3 +16,6 @@ dist/
 
 # Claude Code session files
 .claude/
+
+# A worktree's symlink to the main checkout's ignored/ (the pattern above only matches a directory)
+/ignored
