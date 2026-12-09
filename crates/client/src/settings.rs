@@ -495,7 +495,7 @@ fn fields(
                 if ended && f.value.trim() != s.server {
                     s.server = f.value.trim().to_owned();
                 }
-                // B5: empty is this page's host on the default port (`menu::server_url`), shown as
+                // B5: empty is the server that served this page (`menu::page_server`), shown as
                 // such (the copied field has no placeholder text).
                 if s.server.is_empty() {
                     crate::menu::server_url(&MatchSetup::default(), &Profile::default())

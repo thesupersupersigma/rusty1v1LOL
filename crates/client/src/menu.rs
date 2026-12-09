@@ -217,8 +217,8 @@ pub const PLAYABLE: &[&str] = &[
     "LongTutorial",
 ];
 
-/// The game server: the command line's (`--connect`), else the one set in the settings, else this page's
-/// host on the default port (web) or this machine (native).
+/// The game server: the command line's (`--connect`), else the one set in the settings, else the server
+/// that served this page (web, [`page_server`]) or this machine (native).
 pub fn server_url(setup: &MatchSetup, profile: &Profile) -> String {
     if let Some(c) = &setup.connect {
         return c.clone();
@@ -231,20 +231,34 @@ pub fn server_url(setup: &MatchSetup, profile: &Profile) -> String {
             format!("ws://{set}")
         };
     }
-    format!("ws://{}:{}", page_host(), rusty1v1_protocol::DEFAULT_PORT)
+    default_server()
+}
+
+/// The game's WebSocket next to the page (`rusty1v1-server --web-root`, `docs/port/deploy.md`): `https://host`
+/// (the Cloudflare Tunnel) → `wss://host/ws`, `http://host:port` → `ws://host:port/ws`. `host` is the page's
+/// `location.host` (with its port, if any); a page with no host (a file) plays on this machine.
+pub fn page_server(protocol: &str, host: &str) -> String {
+    match (protocol, host) {
+        (_, "") => format!("ws://127.0.0.1:{}", rusty1v1_protocol::DEFAULT_PORT),
+        ("https:", h) => format!("wss://{h}/ws"),
+        (_, h) => format!("ws://{h}/ws"),
+    }
 }
 
 #[cfg(target_arch = "wasm32")]
-fn page_host() -> String {
-    web_sys::window()
-        .and_then(|w| w.location().hostname().ok())
-        .filter(|h| !h.is_empty())
-        .unwrap_or_else(|| "127.0.0.1".into())
+fn default_server() -> String {
+    let at = web_sys::window().map(|w| w.location());
+    let protocol = at
+        .as_ref()
+        .and_then(|l| l.protocol().ok())
+        .unwrap_or_default();
+    let host = at.as_ref().and_then(|l| l.host().ok()).unwrap_or_default();
+    page_server(&protocol, &host)
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn page_host() -> String {
-    "127.0.0.1".into()
+fn default_server() -> String {
+    page_server("", "")
 }
 
 /// Shows or hides a whole screen: `MenuScreen.SetScreenActive` (the root GameObject of most screens is
@@ -942,6 +956,21 @@ impl Plugin for MenuPlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_page_names_its_server() {
+        assert_eq!(
+            page_server("https:", "1v1.example.test"),
+            "wss://1v1.example.test/ws"
+        );
+        assert_eq!(page_server("https:", "h.test:8443"), "wss://h.test:8443/ws");
+        assert_eq!(
+            page_server("http:", "10.0.0.140:9800"),
+            "ws://10.0.0.140:9800/ws"
+        );
+        assert_eq!(page_server("http:", "localhost"), "ws://localhost/ws");
+        assert_eq!(page_server("file:", ""), "ws://127.0.0.1:9800");
+    }
 
     #[test]
     fn the_server_is_the_flag_else_the_setting_else_this_host() {
