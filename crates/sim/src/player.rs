@@ -96,6 +96,9 @@ pub struct Avatar {
     /// `PlayerChannelType.Potion`).
     #[serde(default)]
     pub channel: Option<(u8, u32)>,
+    /// The emote or sticker playing (Task 13, `emote.rs`; `EmoteManager._isPlaying`).
+    #[serde(default)]
+    pub emote: Option<crate::emote::Playing>,
 }
 
 /// `vThirdPersonMotor.IsDiving` / `IsGliding` and `divingStrength` (`player.md` §3.3).
@@ -144,6 +147,7 @@ impl Avatar {
             materials: 0,
             dive: Dive::None,
             channel: None,
+            emote: None,
         }
     }
 
@@ -302,6 +306,12 @@ impl Avatar {
         if let Some((slot, t)) = self.channel {
             h.u64(slot as u64);
             h.u64(t as u64);
+        }
+        if let Some(e) = self.emote {
+            h.u64(0xE307E);
+            h.u64(e.emote as u64);
+            h.u64(e.start);
+            h.u64(e.end);
         }
     }
 }

@@ -100,15 +100,16 @@ impl Session {
         skin: &str,
         min_lead: i32,
     ) -> Self {
-        Self::queue(transport, data, name, skin, "", None, min_lead)
+        Self::queue(transport, data, name, (skin, ""), "", None, min_lead)
     }
 
-    /// [`Session::connect`] for the matchmaking queue of `mode` (`docs/port/netcode.md` §11).
+    /// [`Session::connect`] for the matchmaking queue of `mode` (`docs/port/netcode.md` §11), wearing
+    /// `(skin, pickaxe)`.
     pub fn queue(
         mut transport: Box<dyn Transport>,
         data: DataPack,
         name: &str,
-        skin: &str,
+        (skin, pickaxe): (&str, &str),
         mode: &str,
         team: Option<u8>,
         min_lead: i32,
@@ -119,6 +120,7 @@ impl Session {
             skin: skin.to_owned(),
             mode: mode.to_owned(),
             team,
+            pickaxe: pickaxe.to_owned(),
         });
         let counters = Counters {
             bytes_out: hello.len() as u64,
