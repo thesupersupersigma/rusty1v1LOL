@@ -13,6 +13,7 @@ mod map;
 mod modes;
 mod player;
 mod prefab;
+mod props;
 mod scene;
 mod skins;
 mod training;
@@ -73,6 +74,7 @@ fn run() -> Res<ExitCode> {
     outputs.extend(ui::generate(&re)?);
     outputs.extend(training::generate(&re)?);
     outputs.extend(zombies::generate(&re)?);
+    outputs.extend(props::generate(&re)?);
 
     let mut stale = 0;
     for o in &outputs {
