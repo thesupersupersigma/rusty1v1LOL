@@ -379,7 +379,8 @@ impl Lobby {
         let (max, min, wait) = self.sizes(mode);
         let party_wait = (PARTY_WAIT / self.data.player.time.fixed_delta_time).round() as u64;
         // (members, party and its size)
-        let mut units: Vec<(Vec<usize>, Option<(u64, usize)>)> = Vec::new();
+        type Unit = (Vec<usize>, Option<(u64, usize)>);
+        let mut units: Vec<Unit> = Vec::new();
         for (i, w) in self.waiting.iter().enumerate() {
             if !w.hello.as_ref().is_some_and(|h| h.1 == mode) {
                 continue;
