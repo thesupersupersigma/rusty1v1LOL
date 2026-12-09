@@ -304,10 +304,11 @@ with `Ui::spawn_copy` (a copy of a converted subtree under a parent, as its own 
   (`SwitchCategory`; the focused one does nothing) to `locker.ron`'s pickaxes, dances or stickers, each with its
   picture in the item's `Pickaxe_Sprite` / `Image_Sprite` (`_productImages` by product type). A pickaxe equips like a
   skin and shows in the preview character's hand **(inferred)**. Emotes and stickers: the details are hidden until an
-  item is selected (`OnCategoryShow` → `DisableProductDetails`), selecting plays it on the character, the
-  `LockerChoiceWheel` panel shows the eight slots with their pictures (highlighted while an item waits for a slot)
-  and a click on a slot equips it there (`OnEmoteSlotClicked`); no Equip graphics on the items
-  (`_showEquipStateGraphics` 0). Drag and drop is not ported.
+  item is selected (`OnCategoryShow` → `DisableProductDetails`), selecting plays it on the character; Customize
+  (`LockerChoiceWheel/Button_Customize`) or a second click on the item opens the wheel (`WheelContainer`, eight slots
+  with their pictures, highlighted while an item waits for a slot; the preview and details hidden), where a click on
+  a slot equips the selected item there (`OnEmoteSlotClicked`) and Back leaves; no Equip graphics on the items
+  (`_showEquipStateGraphics` 0). Drag and drop and swapping slots are not ported.
 * List order (`CategoryController.GetScrollerItemsOfCategory`): the locker's default skin (`_lockerDefaultSkins` =
   Quick) first, then by rarity (stable); skins without a rarity count as Common (inferred). Rows of 4
   (`_itemsPerRow`); cells shrink to fit as the `HorizontalLayoutGroup` does, height from the `AspectRatioFitter`

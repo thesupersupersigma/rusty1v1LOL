@@ -278,7 +278,8 @@ again (`EquipProduct`) → `Profile::pickaxe`. The join sends it (`ClientMsg::He
 original's `EquippedWeaponSkins` player property); the room turns an unknown id into the default and puts the
 accepted one in the roster (`RosterEntry::pickaxe`); bots hold the default (`WeaponModel.InitWeaponSkin`:
 `Init(string.Empty)` for a bot). Every client draws each player's pickaxe from the skin's node of the pickaxe model
-(`Library::held`, `WeaponSkinManager.InitSkin`). Not sim state: it changes nothing in play.
+(`Library::held`, `WeaponSkinManager.InitSkin`). Not sim state: it changes nothing in play. The hotbar keeps the
+default pickaxe's icon (the skin's `HudThumbnailIconPath` is not used yet).
 
 **Emotes** (`crates/sim/src/emote.rs`, the server decides who emotes, `EmoteManager.cs`):
 
@@ -311,5 +312,5 @@ per platform stop and emote (`crates/sim/tests/brbots.rs` checks only that a see
 | | 1:1 | (inferred) | missing |
 |---|---|---|---|
 | Pickaxes | ids, nodes, default, join/roster, bots' default | names, all owned, `test` not listed, preview in the hand | rarity, the weapon-alone preview |
-| Emotes | ids, states, durations, start/stop rules, wheel keys and selection, bots' emotes | names, all owned, the default wheel, virtual pointer | drag and drop in the locker, customization-mode animations, loop flag (`LoopEmote` is not a parameter of this controller) |
+| Emotes | ids, states, durations, start/stop rules, wheel keys and selection, the locker's Customize / slot / Back flow, bots' emotes | names, all owned, the default wheel, virtual pointer | drag and drop and slot swaps in the locker, the highlight animations, loop flag (`LoopEmote` is not a parameter of this controller), the HUD's pickaxe icon per skin (`HudThumbnailIconPath`) |
 | Stickers | ids, pictures, scale, display time, place over the head | locker preview place | pop-in animation, sound |

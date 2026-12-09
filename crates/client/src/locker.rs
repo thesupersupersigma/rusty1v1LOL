@@ -12,9 +12,12 @@
 //! * **Pickaxes** (`SpecialCategoryController`: the weapon skins of type `Melee`), **Emotes** and **Stickers**
 //!   (`EmotesCategoryController` with `_emoteType` Dance / Sticker) list `locker.ron` (Task 13), every item owned
 //!   **(inferred**: ownership is the backend's). A pickaxe is equipped like a skin (select, then press again;
-//!   `EquipProduct`); an emote or sticker is selected, then a slot of the wheel panel (`LockerChoiceWheel`,
-//!   `EmoteMenuController`) is clicked (`OnEmoteSlotClicked` → `EquipEmote(id, slot)`); clicking the slot that
-//!   already holds it clears the selection. Drag and drop and the customization mode's animations are not ported.
+//!   `EquipProduct`). Emotes and stickers: a click selects and plays one; Customize (`EmoteMenuController.
+//!   _customizeButton`) or a second click on it (`OnScrollerItemEquipPressed` → `EnableCustomizations`) opens the
+//!   wheel (`LockerChoiceWheel/WheelContainer`, the preview and details hidden); there a selected item goes into the
+//!   clicked slot (`OnEmoteSlotClicked` → `EquipEmote(id, slot)`; the slot that holds it already only clears the
+//!   selection); Back leaves (`OnExitCustomizationClicked`). Drag and drop, swapping two slots and the highlight
+//!   animations are not ported.
 //! * The 3D preview: a pickaxe is shown in the character's hand (the original shows the weapon alone,
 //!   `WeaponSkinsPreviewController`) **(inferred)**; an emote plays on the character (`EmotePreviewPresenter`); a
 //!   sticker plays its `Sticker` hold with the picture beside the head (`_menuSticker`'s place is not converted)
@@ -260,6 +263,8 @@ pub struct Locker {
     filter: Filter,
     /// The selected item (`_selectedItem`): a second click on it equips.
     selected: Option<String>,
+    /// The emote wheel is being customized (`EmotesCategoryController._isInCustomizationMode`).
+    customizing: bool,
     /// The item of the details (`SetUIPreview`; `None`: hidden, `DisableProductDetails`) and the skin of the 3D
     /// preview (`ShowPreview`).
     details: Option<String>,
@@ -289,6 +294,7 @@ impl Locker {
         self.category = cat;
         self.filter = None;
         self.selected = None;
+        self.customizing = false;
         self.preview = equipped(&data.skins, profile).to_owned();
         (self.details, self.item) = match cat {
             Category::Skins => (Some(self.preview.clone()), None),
@@ -310,11 +316,17 @@ impl Locker {
     pub fn press(&mut self, id: &str, data: &DataPack, profile: &mut Profile) {
         let cat = self.category;
         if cat.emotes().is_some() {
-            self.selected = Some(id.to_owned());
-            self.details = Some(id.to_owned());
-            self.item = Some(id.to_owned());
-            self.plays += 1;
             self.paint = true;
+            if !self.customizing && self.selected.as_deref() == Some(id) {
+                self.customize(true);
+                return;
+            }
+            self.selected = Some(id.to_owned());
+            if !self.customizing {
+                self.details = Some(id.to_owned());
+                self.item = Some(id.to_owned());
+                self.plays += 1;
+            }
             return;
         }
         if self.selected.as_deref() != Some(id) {
@@ -341,6 +353,18 @@ impl Locker {
         }
         self.selected = None;
         self.refill = Some(false);
+    }
+
+    /// Customize on (`OnEnableCustomizations`: the preview and the details hide, the wheel shows) or Back
+    /// (`OnExitCustomizationClicked`: the preview again, with the selected item and its details).
+    pub fn customize(&mut self, on: bool) {
+        self.customizing = on;
+        self.details = if on { None } else { self.selected.clone() };
+        if !on && self.selected.is_some() {
+            self.item.clone_from(&self.selected);
+            self.plays += 1;
+        }
+        self.paint = true;
     }
 
     /// A click on wheel slot `i` (`OnEmoteSlotClicked`): the selected emote goes there (`EquipEmote`,
@@ -401,6 +425,10 @@ fn clicks(
                 if cat != locker.category {
                     locker.show(cat, &game.data, &profile);
                 }
+            } else if c.name() == "Button_Customize" {
+                locker.customize(true);
+            } else if c.name() == "Button_Back" {
+                locker.customize(false);
             } else if let Some(i) = c
                 .name()
                 .strip_prefix("WheelOption_")
@@ -547,13 +575,15 @@ fn sync(
     // The emote menu (`EmoteMenuController.Enabled`, `Init(GetEquippedEmotes())`): the slots' pictures; while an
     // item waits for a slot the slots are highlighted (`PlayHighlightAnimation`, still here) **(inferred)**.
     let menu = cat.emotes().is_some();
+    let wheel = menu && locker.customizing;
+    let part = |p: &str| tree.get(&format!("{EMOTE_MENU}/{p}"));
     set_display(&mut nodes, tree.get(EMOTE_MENU), menu);
-    set_display(
-        &mut nodes,
-        tree.get(&format!("{EMOTE_MENU}/WheelContainer")),
-        menu,
-    );
-    if menu {
+    set_display(&mut nodes, part("WheelContainer"), wheel);
+    set_display(&mut nodes, part("Button_Back"), wheel);
+    set_display(&mut nodes, part("Button_Customize"), menu && !wheel);
+    // `_product3DPreviewController.Hide()` while customizing.
+    set_display(&mut nodes, locker.texture, !wheel);
+    if wheel {
         let slots = crate::emote_view::slots(&data.locker, &profile);
         for (i, id) in slots.iter().enumerate() {
             let at = |p: &str| tree.get(&format!("{SLOTS}/WheelOption_{i}/{p}"));
@@ -578,7 +608,7 @@ fn sync(
         .details
         .as_deref()
         .and_then(|id| entries(data, cat, None).into_iter().find(|e| e.id == id));
-    set_display(&mut nodes, at(""), shown.is_some());
+    set_display(&mut nodes, tree.get(DETAILS), shown.is_some());
     if let Some(s) = shown {
         let r = s.rarity;
         let color = rarity_color(r);
@@ -1259,12 +1289,17 @@ mod tests {
         assert_eq!(stickers.len(), 76);
         assert_eq!(entries(&d, Category::Emotes, None).len(), 24);
         // A slot click with nothing selected does nothing.
+        l.customize(true);
         l.slot(2, &d, &mut p);
         assert_eq!(p.emotes, None);
-        // Select (it plays), then a slot: it goes there.
+        // Out of the wheel a click selects and plays it, a second opens the wheel; there a slot takes it.
+        l.customize(false);
         let id = stickers[10].id.clone();
         l.press(&id, &d, &mut p);
         assert_eq!((l.item.as_deref(), l.plays), (Some(id.as_str()), 1));
+        assert_eq!(l.details.as_deref(), Some(id.as_str()));
+        l.press(&id, &d, &mut p);
+        assert!(l.customizing && l.details.is_none());
         l.slot(2, &d, &mut p);
         let slots = p.emotes.clone().unwrap();
         assert_eq!(slots.len(), 8);
@@ -1274,10 +1309,18 @@ mod tests {
         assert_eq!(l.selected, None);
         // The slot that holds it already: only the selection clears.
         l.press(&id, &d, &mut p);
+        assert_eq!(l.plays, 1, "selecting in the wheel does not play");
         l.slot(2, &d, &mut p);
         assert_eq!(
             (p.emotes.clone().unwrap(), l.selected.clone()),
             (slots, None)
+        );
+        // Back: the preview again.
+        l.press(&id, &d, &mut p);
+        l.customize(false);
+        assert_eq!(
+            (l.customizing, l.details.as_deref()),
+            (false, Some(id.as_str()))
         );
     }
 
