@@ -13,6 +13,7 @@ pub enum Screen {
     TrophyRoad,
     /// Signed in only (Task 14, `quests.rs`).
     Quests,
+    Profile,
 }
 
 impl Screen {
@@ -21,9 +22,11 @@ impl Screen {
     pub fn flags(self) -> ScreenFlags {
         let (nav, back, home, settings) = match self {
             Screen::Lobby => (false, true, true, true),
-            Screen::Settings | Screen::Locker | Screen::ChooseMode | Screen::TrophyRoad => {
-                (true, true, true, false)
-            }
+            Screen::Settings
+            | Screen::Locker
+            | Screen::ChooseMode
+            | Screen::TrophyRoad
+            | Screen::Profile => (true, true, true, false),
             Screen::EnterName => (false, true, true, false),
             Screen::Quests => (true, false, true, false),
         };

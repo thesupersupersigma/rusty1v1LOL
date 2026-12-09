@@ -100,6 +100,8 @@ const MENU_SCREENS: &[(&str, Option<Screen>)] = &[
     ("trophy_road", Some(Screen::TrophyRoad)),
     ("quests_background", Some(Screen::Quests)),
     ("quests", Some(Screen::Quests)),
+    ("profile_background", Some(Screen::Profile)),
+    ("profile", Some(Screen::Profile)),
     ("top_panel", None),
     ("loader", None),
 ];
@@ -608,8 +610,8 @@ fn clicks(
                 flow.nav.switch(Screen::Locker);
             }
             ("lobby", "ProfilePanel") => {
-                // The PC original renames in place; here the name screen does it.
-                flow.nav.switch(Screen::EnterName);
+                // `ProfilePanelHandler.SwitchToProfileScreen` (`profile_screen.rs`).
+                flow.nav.switch(Screen::Profile);
             }
             ("lobby", "QuestsButton") if account.signed_in() => {
                 flow.nav.switch(Screen::Quests);

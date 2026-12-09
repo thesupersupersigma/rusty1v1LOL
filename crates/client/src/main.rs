@@ -32,6 +32,7 @@ mod menu;
 mod net;
 mod pieces;
 mod profile;
+mod profile_screen;
 mod progression;
 mod quests;
 mod scene;
@@ -194,6 +195,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             arena_hud::ArenaHudPlugin,
             choose_mode::ChooseModePlugin,
             profile::ProfilePlugin,
+            profile_screen::ProfileScreenPlugin,
             account::AccountPlugin,
             progression::ProgressionPlugin,
             autopilot::AutopilotPlugin,
