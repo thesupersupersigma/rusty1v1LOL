@@ -445,7 +445,11 @@ fn extract(re: &Path, dump: &str, scene: &str, modes: &Table, guids: &Guids) -> 
             let mut used: Vec<usize> = h.iter().flatten().copied().collect();
             used.sort_unstable();
             used.dedup();
-            let at: HashMap<usize, u32> = used.iter().enumerate().map(|(k, &i)| (i, k as u32)).collect();
+            let at: HashMap<usize, u32> = used
+                .iter()
+                .enumerate()
+                .map(|(k, &i)| (i, k as u32))
+                .collect();
             triangles = h.iter().map(|t| t.map(|i| at[&i])).collect();
             vertices = used.iter().map(|&i| vertices[i]).collect();
         }
