@@ -96,6 +96,10 @@ const MENU_SCREENS: &[(&str, Option<Screen>)] = &[
     ("locker_background", Some(Screen::Locker)),
     ("locker", Some(Screen::Locker)),
     ("enter_name", Some(Screen::EnterName)),
+    ("friends_background", Some(Screen::Friends)),
+    ("friends", Some(Screen::Friends)),
+    ("party_up_background", Some(Screen::PartyUp)),
+    ("party_up", Some(Screen::PartyUp)),
     ("top_panel", None),
     ("loader", None),
 ];
@@ -116,15 +120,15 @@ const LOBBY_HIDDEN: &[&str] = &[
     "BottomPanel/BattlePassButton",
     "BottomPanel/RvBoosterLobbyButton",
     "BottomPanel/PlayButtonParent/BattlePassXPBankUI",
-    "PartyUpButton",
     "TopInfoLayout/OnlinePlayers",
 ];
 
 /// "Wins: {0}" of the `Change mode` table (`ChangeModeButton._winCountString`).
 pub const WINS: u64 = 12801669228294144;
 
-/// Top-panel parts for the backend (currencies, friends).
-const TOP_HIDDEN: &[&str] = &["CurrenicesHolder", "FriendsButton"];
+/// Top-panel parts for the backend (currencies). The friends button and the lobby's party parts are
+/// `social.rs`'s (signed in only).
+const TOP_HIDDEN: &[&str] = &["CurrenicesHolder"];
 
 /// Modes this port can start (`docs/port/ui.md` §3).
 pub fn playable(mode: &str) -> bool {
@@ -493,7 +497,7 @@ pub fn mode_display(ui: &Ui, mode: &str) -> String {
 }
 
 /// Starts the selected mode: offline at once, online through the server's queue.
-fn play(
+pub fn play(
     commands: &mut Commands,
     flow: &mut Flow,
     game: &Game,
@@ -566,6 +570,7 @@ fn clicks(
     joining: Option<ResMut<Joining>>,
     mut exit: MessageWriter<AppExit>,
     mut account: ResMut<crate::account::Account>,
+    social: Res<crate::social::Social>,
 ) {
     let mut joining = joining;
     for c in clicked.read() {
@@ -580,7 +585,8 @@ fn clicks(
             ("top_panel", "SettingsButton") => {
                 flow.nav.switch(Screen::Settings);
             }
-            ("lobby", "PlayButton") if flow.phase == Phase::Menu => {
+            // In a party the leader's Play goes through the backend first (`social.rs`).
+            ("lobby", "PlayButton") if flow.phase == Phase::Menu && !social.in_party() => {
                 let mode = profile.mode.clone();
                 match game.data.modes.mode(&mode).filter(|_| playable(&mode)) {
                     Some(m) => play(&mut commands, &mut flow, &game, &setup, &profile, m),

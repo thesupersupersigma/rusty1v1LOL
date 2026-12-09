@@ -36,6 +36,7 @@ mod scene;
 mod settings;
 mod sim;
 mod skins;
+mod social;
 mod toon;
 mod training_view;
 mod ui;
@@ -207,7 +208,11 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             zombies_view::ZombiesViewPlugin,
             br_view::BrViewPlugin,
         ))
-        .add_plugins((ball_view::BallViewPlugin, emote_view::EmoteViewPlugin))
+        .add_plugins((
+            ball_view::BallViewPlugin,
+            emote_view::EmoteViewPlugin,
+            social::SocialPlugin,
+        ))
         .add_systems(
             Update,
             tick.before(scene::SceneSet::Sync)
