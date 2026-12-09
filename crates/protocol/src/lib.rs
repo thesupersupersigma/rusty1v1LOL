@@ -9,7 +9,10 @@
 //!   prediction, reconciliation and interpolation. Offline Practice runs both in one process.
 #![forbid(unsafe_code)]
 
+pub mod api;
 pub mod bot;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod http;
 pub mod lobby;
 pub mod record;
 pub mod room;

@@ -238,6 +238,11 @@ impl Room {
         self.clients.values().filter(|c| c.player.is_some()).count()
     }
 
+    /// The player a connection plays (once its hello was accepted).
+    pub fn player_of(&self, c: ClientId) -> Option<EntityId> {
+        self.clients.get(&c).and_then(|c| c.player)
+    }
+
     pub fn connect(&mut self) -> ClientId {
         let id = self.next_client;
         self.next_client += 1;

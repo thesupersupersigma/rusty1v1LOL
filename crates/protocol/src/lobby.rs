@@ -4,9 +4,15 @@
 //! again" is a new connection in the queue, as the original leaves its Photon room and matchmakes
 //! again (`MatchResultScreen.PlayAgainPressed`, `Connector.cs:404-414`). Rooms run side by side and
 //! close when their last player has left. Transport-agnostic, like the room.
+//!
+//! Since Task 14 a connection may be signed in (the backend's account, `docs/port/backend.md`): it plays under the
+//! account's display name, whatever its hello says, and when its match is decided the lobby reports every signed-in
+//! player's result ([`LobbyReport::results`]) for the server to write. Results never come from a client.
 use rusty1v1_data::DataPack;
-use rusty1v1_sim::SimEvent;
+use rusty1v1_sim::{EntityId, SimEvent};
 use std::collections::VecDeque;
+
+use crate::api::{self, PlayerResult};
 
 use crate::room::{ClientId, Host, Room, TickReport};
 use crate::transport::Transport;
@@ -19,9 +25,26 @@ pub type RoomId = u64;
 /// Rooms kept after they closed, for logs and tests.
 const KEEP_CLOSED: usize = 8;
 
+/// The backend's account behind a connection.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Signed {
+    pub account: u64,
+    /// The display name; `None` until chosen (such a player cannot queue yet).
+    pub name: Option<String>,
+}
+
+/// The decided match of a room, for the backend.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MatchRecord {
+    pub room: RoomId,
+    pub mode: String,
+    pub players: Vec<PlayerResult>,
+}
+
 struct Waiting {
     id: ConnId,
     transport: Box<dyn Transport>,
+    signed: Option<Signed>,
     /// The accepted `Hello` (as sent, the room reads it again) and the mode it queues for.
     hello: Option<(Vec<u8>, String, String)>,
     /// The lobby tick the hello came in (for the autostart wait).
@@ -32,6 +55,10 @@ pub struct Slot {
     pub id: RoomId,
     pub mode: String,
     pub host: Host,
+    /// Signed-in players of the room: (player, account).
+    pub accounts: Vec<(EntityId, u64)>,
+    /// The match's results were reported.
+    pub recorded: bool,
 }
 
 /// What happened in one [`Lobby::tick`].
@@ -46,6 +73,8 @@ pub struct LobbyReport {
     pub queued: Vec<(ConnId, String, usize)>,
     /// (connection, why) of connections that left before a room.
     pub left: Vec<(ConnId, String)>,
+    /// Matches decided this tick with signed-in players.
+    pub results: Vec<MatchRecord>,
 }
 
 pub struct Lobby {
@@ -83,11 +112,17 @@ impl Lobby {
     }
 
     pub fn add(&mut self, transport: Box<dyn Transport>) -> ConnId {
+        self.add_signed(transport, None)
+    }
+
+    /// A connection of a signed-in player (or not: `None`).
+    pub fn add_signed(&mut self, transport: Box<dyn Transport>, signed: Option<Signed>) -> ConnId {
         let id = self.next_conn;
         self.next_conn += 1;
         self.waiting.push(Waiting {
             id,
             transport,
+            signed,
             hello: None,
             since: 0,
         });
@@ -177,13 +212,34 @@ impl Lobby {
                     match decode::<ClientMsg>(&bytes) {
                         Ok(ClientMsg::Hello {
                             version,
-                            name,
-                            skin: _,
+                            mut name,
+                            skin,
                             mode,
-                            ..
+                            team,
+                            pickaxe,
                         }) if w.hello.is_none() => {
-                            match Self::check(&self.data, &self.default_mode, version, &name, &mode)
-                            {
+                            // A signed-in player is the account's name (`api`: names are unique).
+                            let bytes = match &w.signed {
+                                None => bytes,
+                                Some(Signed { name: None, .. }) => Vec::new(),
+                                Some(Signed { name: Some(n), .. }) => {
+                                    name.clone_from(n);
+                                    encode(&ClientMsg::Hello {
+                                        version,
+                                        name: name.clone(),
+                                        skin,
+                                        mode: mode.clone(),
+                                        team,
+                                        pickaxe,
+                                    })
+                                }
+                            };
+                            let checked = if bytes.is_empty() {
+                                Err("choose a display name first".to_owned())
+                            } else {
+                                Self::check(&self.data, &self.default_mode, version, &name, &mode)
+                            };
+                            match checked {
                                 Ok(mode) => {
                                     changed.push(mode.clone());
                                     w.hello = Some((bytes, mode, name));
@@ -280,6 +336,21 @@ impl Lobby {
             let r = slot.host.tick();
             self.bytes_sent += slot.host.bytes_sent - before;
             report.rooms.push((slot.id, r));
+            // `GameManager.PostGameUpdates`, once per match, for the players with an account.
+            let room = &slot.host.room;
+            let outcome = room.world().game.as_ref().and_then(|g| g.outcome.as_ref());
+            if let (false, Some(o), Some(m)) =
+                (slot.recorded, outcome, self.data.modes.mode(&slot.mode))
+            {
+                slot.recorded = true;
+                if !slot.accounts.is_empty() {
+                    report.results.push(MatchRecord {
+                        room: slot.id,
+                        mode: slot.mode.clone(),
+                        players: api::results(m, o, room.roster(), &slot.accounts),
+                    });
+                }
+            }
         }
         let mut k = 0;
         while k < self.rooms.len() {
@@ -326,13 +397,17 @@ impl Lobby {
         };
         let mut host = Host::new(room);
         let mut names = Vec::new();
+        let mut accounts = Vec::new();
         let mut taken = 0;
         let mut i = 0;
         while i < self.waiting.len() && taken < size {
             if self.waiting[i].hello.as_ref().is_some_and(|h| h.1 == mode) {
                 let w = self.waiting.remove(i);
                 let (hello, _, name) = w.hello.expect("checked");
-                host.join(w.transport, &hello);
+                let client = host.join(w.transport, &hello);
+                if let (Some(s), Some(p)) = (w.signed, host.room.player_of(client)) {
+                    accounts.push((p, s.account));
+                }
                 names.push(name);
                 taken += 1;
             } else {
@@ -348,6 +423,8 @@ impl Lobby {
             id,
             mode: mode.to_owned(),
             host,
+            accounts,
+            recorded: false,
         });
     }
 }

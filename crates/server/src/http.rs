@@ -2,6 +2,10 @@
 //! upgrade on `/ws`, or on `/` for older clients) or plain HTTP for the web build's files under
 //! `--web-root`. HTTP/1.1 with keep-alive, `GET`/`HEAD` only, `ETag` revalidation, and a `.br`/`.gz`
 //! file next to the original served when the browser accepts it (`tools/build-web.sh` makes them).
+//! Since Task 14 also `/healthz` and the backend's JSON API under `/api/v1` (`docs/port/backend.md`), the only
+//! requests with a body.
+use rusty1v1_backend::{Account, Backend, Request};
+use rusty1v1_protocol::api::PREFIX;
 use rusty1v1_protocol::ws::{self, WsTransport};
 use std::fs::File;
 use std::io::{self, Read, Write};
@@ -15,6 +19,11 @@ const MAX_HEAD: usize = 16 * 1024;
 const FIRST_WAIT: Duration = Duration::from_secs(5);
 /// How long an idle keep-alive connection is kept for the browser's next request.
 const IDLE_WAIT: Duration = Duration::from_secs(30);
+/// The largest API request body (a profile with its settings is ~2 KiB).
+const MAX_BODY: usize = 64 * 1024;
+
+/// A game connection and who it is (with a backend that knows them).
+pub type Game = (WsTransport, Option<Account>);
 
 /// Serves `stream` until it closes; returns the game connection if it asked for one.
 pub fn handle(
@@ -22,7 +31,8 @@ pub fn handle(
     root: Option<&Path>,
     start: Instant,
     peer: &str,
-) -> Option<Result<WsTransport, String>> {
+    backend: Option<&Backend>,
+) -> Option<Result<Game, String>> {
     let mut buf = Vec::new();
     let mut wait = FIRST_WAIT;
     loop {
@@ -43,28 +53,105 @@ pub fn handle(
             let _ = respond(&mut stream, 400, "text/plain", b"bad request\n", false);
             return Some(Err("not an HTTP request".into()));
         };
+        // Owned, so the API can read the request's body into `buf` after the head.
+        let (method, target) = (method.to_owned(), target.to_owned());
+        let (method, target) = (method.as_str(), target.as_str());
+        let fields: Vec<(String, String)> = req
+            .headers
+            .iter()
+            .map(|h| {
+                let value = String::from_utf8_lossy(h.value).into_owned();
+                (h.name.to_ascii_lowercase(), value)
+            })
+            .collect();
+        // `name` in lowercase.
         let header = |name: &str| {
-            req.headers
+            fields
                 .iter()
-                .find(|h| h.name.eq_ignore_ascii_case(name))
-                .and_then(|h| std::str::from_utf8(h.value).ok())
-                .unwrap_or("")
+                .find(|h| h.0 == name)
+                .map_or("", |h| h.1.as_str())
         };
         let path = target.split(['?', '#']).next().unwrap_or("/");
+        let query = target.split_once('?').map_or("", |q| q.1);
+        let owned = |name: &str| header(name).to_owned();
         if header("upgrade").eq_ignore_ascii_case("websocket") {
             if path != "/" && path != "/ws" {
                 let _ = respond(&mut stream, 404, "text/plain", b"not found\n", false);
                 return Some(Err(format!("WebSocket on {path:?}: only /ws")));
             }
+            // The game connection is the identity's too (`docs/port/backend.md` §3).
+            let who = match backend.map(|b| (b.login_required(), b.identify(&owned, query))) {
+                None | Some((false, Ok(None))) => None,
+                Some((_, Ok(Some(a)))) => Some(a),
+                Some((_, Err(e))) => return refuse(stream, e),
+                Some((true, Ok(None))) => return refuse(stream, "not signed in".into()),
+            };
             // tungstenite reads the request again from what we already took off the socket.
-            return Some(ws::accept_after(stream, buf));
+            return Some(ws::accept_after(stream, buf).map(|t| (t, who)));
         }
         let keep = req.version == Some(1) && !header("connection").eq_ignore_ascii_case("close");
-        // No request bodies: anything that announces one is not ours.
-        if !header("content-length").trim_start_matches('0').is_empty()
-            || !header("transfer-encoding").is_empty()
+        let length: usize = header("content-length").trim().parse().unwrap_or(0);
+        let api = path
+            .strip_prefix(PREFIX)
+            .filter(|r| r.is_empty() || r.starts_with('/'));
+        // Bodies only for the API, and only announced by their length.
+        if !header("transfer-encoding").is_empty()
+            || length > 0 && api.is_none()
+            || length > MAX_BODY
         {
-            let _ = respond(&mut stream, 400, "text/plain", b"no bodies\n", false);
+            let _ = respond(&mut stream, 400, "text/plain", b"bad body\n", false);
+            return None;
+        }
+        if let (Some(rest), Some(b)) = (api, backend) {
+            while buf.len() < end + length {
+                let mut chunk = [0u8; 4096];
+                match stream.read(&mut chunk) {
+                    Ok(0) | Err(_) => return None,
+                    Ok(n) => buf.extend_from_slice(&chunk[..n]),
+                }
+            }
+            let (status, json) = b.handle(&Request {
+                method,
+                path: rest,
+                query,
+                header: &owned,
+                body: &buf[end..end + length],
+            });
+            if status >= 400 {
+                crate::log!(
+                    start,
+                    "info",
+                    "api",
+                    peer = peer,
+                    method = method,
+                    path = path,
+                    status = status
+                );
+            }
+            if respond(
+                &mut stream,
+                status,
+                "application/json",
+                json.as_bytes(),
+                keep,
+            )
+            .is_err()
+                || !keep
+            {
+                return None;
+            }
+            buf.drain(..end + length);
+            continue;
+        }
+        if api.is_some() {
+            // No backend (no --db): an answer, then close (a body may still be on its way).
+            let _ = respond(
+                &mut stream,
+                404,
+                "application/json",
+                b"{\"error\":\"no backend (--db)\"}",
+                false,
+            );
             return None;
         }
         let head_only = method == "HEAD";
@@ -131,6 +218,18 @@ fn read_head(
     }
 }
 
+/// A WebSocket upgrade without a valid identity, where one is required.
+fn refuse(mut stream: TcpStream, why: String) -> Option<Result<Game, String>> {
+    let _ = respond(
+        &mut stream,
+        401,
+        "text/plain",
+        format!("{why}\n").as_bytes(),
+        false,
+    );
+    Some(Err(format!("not signed in: {why}")))
+}
+
 fn respond(s: &mut TcpStream, status: u16, kind: &str, body: &[u8], keep: bool) -> io::Result<u16> {
     let head = format!(
         "HTTP/1.1 {status} {}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nCache-Control: no-cache\r\n{}\r\n",
@@ -156,8 +255,10 @@ fn reason(status: u16) -> &'static str {
         200 => "OK",
         304 => "Not Modified",
         400 => "Bad Request",
+        401 => "Unauthorized",
         404 => "Not Found",
         405 => "Method Not Allowed",
+        409 => "Conflict",
         _ => "Error",
     }
 }

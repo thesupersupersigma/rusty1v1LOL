@@ -1,0 +1,18 @@
+[package]
+name = "rusty1v1-backend"
+description = "Our backend for rusty1v1LOL: accounts behind Cloudflare Access (or LAN guests), profiles and the stats the game server writes, in one SQLite file. Served by rusty1v1-server on its own port under /api/v1."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+rusty1v1-data.workspace = true
+rusty1v1-protocol.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# SQLite compiled in: no system library in the container.
+rusqlite = { version = "0.43", features = ["bundled", "fallible_uint"] }
+# Cloudflare Access's RS256 signatures, SHA-256 and random guest tokens: the crypto the build already has.
+ring = "0.17"
+data-encoding = "2"
