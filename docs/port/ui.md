@@ -98,7 +98,16 @@ from the converted layout, works), **disabled** (shown as the original shows it 
 | TrophyRoad | `AccountRoadScreen` #128412 | 1 1 1 0 1 | The rank road: a tier item per rank (icon, `<DIVISION> <n>`, trophies needed, bar, rewards) | rank road (`backend.md` §9.1) | done (Task 14) when signed in, opened from the lobby's rank bar; rewards left out (none here) |
 | Quests | `ChallengesScreen` #101764, `QuestsContent` #2743 | 1 0 1 0 0 | Daily / Seasonal tabs, quests with progress and claim, daily bonus, streak, countdown | `challenges/*`, `ChallengesV2` | done when signed in (Task 14, `backend.md` §9.2), from the lobby's `QuestsButton` #60940; offline hidden |
 | BattlePass, Leaderboards, ProgressionEvent, AlbumScreen, SetScreen | | | Progression | `battlePass/*`, `leaderboards/*` | hidden: backend |
-| Party, Friends, GuardianEmail | | | Social, age gate | Photon Chat, `friends/*`, `ageGate/*` | hidden: backend |
+| Party (Party Up) | `PartyUpScreen` #223 | 1 1 1 0 0 | "Create party", party code field, "Join with code", "Play with friends" → Friends | `friends/*`, Photon party rooms | done when signed in (Task 14, `backend.md` §9.3): create, join with the 5-digit code, Go to Friends; copy/share hidden (no clipboard) |
+| Friends | `FriendsScreen` #96165 | 1 1 1 0 0 | Tabs Friends / Recent / Invites, "Online (n)", rows (`FriendDisplayItem`: name, status, last online, Invite, Join, Full, Accept, Reject, options → Remove with a confirmation), add by id | `UserFriends`, Photon Chat status | done when signed in: friends added **by display name** (the field still says "Enter friend ID"); Recent stays empty (no history kept); copy id, paste, invite link hidden |
+| GuardianEmail | | | Age gate | `ageGate/*` | hidden: backend |
+
+Task 14 social overlays (signed in only): the top panel's friends button (online count, requests badge), the lobby's
+Party Up button with `OnlineFriendsTooltip`, the party panel (`InPartyPanel`: code, Leave), the members' names
+(`PartyNameContainers`, up to 8; a click opens `PartyMemberClickedUI` with Add as Friend / KICK, inferred: the original
+clicks the 3D character), Play and the mode button disabled for members, the toast (`ToastMessage` #87585), the
+party invite popup (`ConfirmationPopup` #70112, in the menu only; invites during a match or the queue are declined as
+in `OnPartyInviteReceived`) and the party error popup (`PartyPopupScreen` #128263). `crates/client/src/social.rs`.
 | Loadout, EquipmentEquipSelection, Armory, ChampionsOverview, ChampionSelection, ChampionAbilitiesDetails | | | Loadouts and champions (abilities) | `EquipmentV2`, `ChampionsConfig`, `equipment/*`, `champions/*` | hidden: backend (loadouts are off, `brainstorm.md` §1.16; abilities are not ported) |
 | PracticeBattle | (no object) | | | | hidden: no object in the scene |
 | News | `NewsScreen` #110326 | | PSF carousel | Playtika gateway | hidden |

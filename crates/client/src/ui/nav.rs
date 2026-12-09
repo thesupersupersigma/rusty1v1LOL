@@ -14,6 +14,9 @@ pub enum Screen {
     /// Signed in only (Task 14, `quests.rs`).
     Quests,
     Profile,
+    /// Task 14: `FriendsScreen` and the Party Up screen (`ScreenName.Party`), signed in only.
+    Friends,
+    PartyUp,
 }
 
 impl Screen {
@@ -26,7 +29,9 @@ impl Screen {
             | Screen::Locker
             | Screen::ChooseMode
             | Screen::TrophyRoad
-            | Screen::Profile => (true, true, true, false),
+            | Screen::Profile
+            | Screen::Friends
+            | Screen::PartyUp => (true, true, true, false),
             Screen::EnterName => (false, true, true, false),
             Screen::Quests => (true, false, true, false),
         };

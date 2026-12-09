@@ -103,6 +103,28 @@ const SCREENS: &[(&str, &str, i64, &[i64])] = &[
             116531, // ButtonPair (5) to (16)
         ],
     ),
+    // Friends and party (Task 14 Part C.3): OverlayCanvas's FriendsScreen (`FriendsScreen`) with one of its 20
+    // pooled rows (`FriendDisplayItem`, copied per friend) and its background, the Party Up screen and its
+    // background, the lobby's party member names (`PlayScreen/PartyNameContainers`), the party member menu
+    // (`PartyMemberClickedUI`, `PlayerPressedUiManager`), the confirmation popup (`ConfirmationPopup`), the toast
+    // (`UiManager._toastMessage`) and the party error popup (`PartyPopupScreen`, `PartyPopup`).
+    (
+        "friends",
+        "MainMenu",
+        96165,
+        &[
+            102417, 33128, 90312, 62711, 7932, 81051, 73054, 80988, 53148, 60219, 101711, 128231,
+            98510, 129564, 105567, 68207, 73884, 79197, 34134,
+        ],
+    ),
+    ("friends_background", "MainMenu", 73311, &[]),
+    ("party_up", "MainMenu", 223, &[]),
+    ("party_up_background", "MainMenu", 65801, &[]),
+    ("party_names", "MainMenu", 53, &[]),
+    ("party_member", "MainMenu", 45660, &[]),
+    ("confirmation", "MainMenu", 70112, &[]),
+    ("toast", "MainMenu", 87585, &[]),
+    ("party_popup", "MainMenu", 128263, &[]),
 ];
 
 /// Like `KEEP_FIRST`, by GameObject: the trophy road's `Content` #42652 (a spacer and 74 tier items).

@@ -79,6 +79,14 @@ pub struct Match {
     /// `PartyRoomConnector.OnPlayerTeamChanged`), kept in `CanSelectTeamInLobby` modes.
     #[serde(default)]
     pub chosen: Vec<(EntityId, u8)>,
+    /// The party each player came with (`Player.Party`, the backend's party; `TeamUtils.UpdateTeams` keeps a
+    /// party on one team).
+    #[serde(default)]
+    pub parties: Vec<(EntityId, u64)>,
+    /// The party of the next player to join (set by the lobby just before its hello, so a match that starts with
+    /// that join already knows it).
+    #[serde(default)]
+    pub next_party: Option<u64>,
 }
 
 /// What the match did this step, for [`crate::SimEvent`]s and the world.
@@ -119,6 +127,8 @@ impl Match {
             out_of_play: Vec::new(),
             left: Vec::new(),
             chosen: Vec::new(),
+            parties: Vec::new(),
+            next_party: None,
         }
     }
 
@@ -160,6 +170,9 @@ impl Match {
     /// decided.
     pub fn join(&mut self, id: EntityId, mode: &ModeInfo) -> Option<Change> {
         self.players.push(id);
+        if let Some(p) = self.next_party.take() {
+            self.parties.push((id, p));
+        }
         (self.phase == Phase::Waiting && self.enough(mode)).then_some(Change::Start)
     }
 
@@ -184,7 +197,7 @@ impl Match {
         }
     }
 
-    /// `TeamUtils.UpdateTeams` without parties or ranks (no backend: every rank is 0, so the
+    /// `TeamUtils.UpdateTeams` with parties and without ranks (no backend ranks: every rank is 0, so the
     /// `OrderBy(RankXP)` keeps join order): an odd player out goes first to a random open team, then
     /// the first and the last of the rest in turn (`AssignTeamForPlayerByRank`). A team is full at
     /// `MaxPlayers / NumberOfTeams` (`IsTeamFull`).
@@ -245,7 +258,38 @@ impl Match {
             counts[t] += 1;
             Some(t as u8)
         };
-        let mut list = self.players.clone();
+        // `TeamUtils.UpdateTeams` (`DEC/Justplay/Utils/TeamUtils.cs:65-90`): a party member not placed yet goes to
+        // the team with the fewest players (the first on a tie) and takes the rest of its party there while the team
+        // has room. Only the mode's teams are looked at (the original's dictionary holds every `Teams.Team`).
+        let parties = self.parties.clone();
+        let party = |p: EntityId| parties.iter().find(|x| x.0 == p).map(|x| x.1);
+        for &p in &self.players {
+            let Some(id) = party(p) else { continue };
+            if self.teams.iter().any(|t| t.0 == p) {
+                continue;
+            }
+            let least = counts.iter().copied().min().unwrap_or(0);
+            let t = counts.iter().position(|&c| c == least).unwrap_or(0);
+            if least >= per_team {
+                continue;
+            }
+            for &q in &self.players {
+                if counts[t] >= per_team {
+                    break;
+                }
+                if party(q) == Some(id) && !self.teams.iter().any(|x| x.0 == q) {
+                    counts[t] += 1;
+                    self.teams.push((q, t as u8));
+                }
+            }
+        }
+        // The rest by rank (`AssignTeamForPlayerByRank`).
+        let mut list: Vec<EntityId> = self
+            .players
+            .iter()
+            .copied()
+            .filter(|p| !self.teams.iter().any(|t| t.0 == *p))
+            .collect();
         if !list.len().is_multiple_of(2) {
             let p = list.remove(rng.index(list.len()));
             if let Some(t) = open(&mut counts) {
@@ -623,6 +667,27 @@ mod tests {
             panic!("time out ends the match")
         };
         assert!(o.tie && o.timed_out && o.winners == [1, 2]);
+    }
+
+    #[test]
+    fn a_party_plays_on_one_team() {
+        let d = data();
+        let m2 = d.modes.mode("2v2").unwrap();
+        let mut m = Match::new();
+        m.players = vec![0, 1, 2, 3];
+        // Without the party, 0 and 1 would be split (0,3 / 1,2).
+        m.parties = vec![(1, 7), (0, 7)];
+        m.assign_teams(m2, &mut Rng::new(1));
+        assert_eq!(m.teams, [(0, 0), (1, 0), (2, 1), (3, 1)]);
+        // A party bigger than a team fills it; the rest go by rank.
+        let mut m = Match::new();
+        m.players = vec![0, 1, 2, 3];
+        m.parties = vec![(1, 7), (2, 7), (3, 7)];
+        m.assign_teams(m2, &mut Rng::new(1));
+        let on = |t: u8| m.teams.iter().filter(|x| x.1 == t).count();
+        assert_eq!((on(0), on(1)), (2, 2));
+        assert_eq!(m.teams.iter().find(|x| x.0 == 1).unwrap().1, 0);
+        assert_eq!(m.teams.iter().find(|x| x.0 == 2).unwrap().1, 0);
     }
 
     #[test]
