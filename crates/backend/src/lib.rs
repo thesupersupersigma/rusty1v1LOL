@@ -10,6 +10,9 @@
 pub mod access;
 pub mod db;
 pub mod names;
+pub mod progression;
+pub mod quests;
+pub mod social;
 
 use rusqlite::{params, Connection, OptionalExtension};
 use rusty1v1_data::modes::ModeInfo;
@@ -190,7 +193,13 @@ impl Backend {
             ("POST", "/me/import") => {
                 parse::<ProfileUpdate>(req.body).and_then(|u| self.import(me.id, &u))
             }
-            _ => return error(404, "no such endpoint"),
+            // The features' own endpoints (Part C), each in its module.
+            _ => {
+                return progression::route(self, &me, req)
+                    .or_else(|| quests::route(self, &me, req))
+                    .or_else(|| social::route(self, &me, req))
+                    .unwrap_or_else(|| error(404, "no such endpoint"))
+            }
         };
         match r.and_then(|()| self.me(me.id).map_err(|e| error(500, &e))) {
             Ok(m) => json(200, &m),
@@ -346,6 +355,8 @@ impl Backend {
                 ],
             )
             .map_err(|e| e.to_string())?;
+            progression::on_result(&tx, mode, r).map_err(|e| e.to_string())?;
+            quests::on_result(&tx, mode, r).map_err(|e| e.to_string())?;
         }
         tx.commit().map_err(|e| e.to_string())
     }
