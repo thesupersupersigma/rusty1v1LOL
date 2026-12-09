@@ -163,10 +163,12 @@ curl -sI https://1v1.thesupersupersigma.com/ | head -5
 ```
 
 The last one, from anywhere, is a **`200`** (the public page; with Access, a `302` to `….cloudflareaccess.com`). The
-rate limits, from your PC (60 answers `401`, then `429`: the limit works and counts your address, not Traefik's):
+rate limits, from your PC: 100 requests, 20 at a time, are faster than the 10 a second one address may keep up after
+a burst of 60, so about 60 answer `401` (not signed in) and the rest `429`; all `401` would mean the server counts
+Traefik's address or none:
 
 ```sh
-for i in $(seq 61); do curl -s -o /dev/null -w '%{http_code}\n' https://1v1.thesupersupersigma.com/api/v1/me; done | sort | uniq -c
+seq 100 | xargs -P 20 -I{} curl -s -o /dev/null -w '%{http_code}\n' https://1v1.thesupersupersigma.com/api/v1/me | sort | uniq -c
 ```
  Coolify shows the same logs under the app → **Logs**. In the game, **F3** shows the connection: `ping`,
 snapshots per second, corrections.
@@ -239,8 +241,7 @@ file up first). Task 14's guest tokens keep working.
    and `RUSTY1V1_DEV_ACCOUNTS` if they are there (with Access variables set but no Access in front, nobody could sign
    in). Nothing to add.
 5. **Coolify** → **Redeploy** (matches in progress end; players come back from the menu).
-6. Check it (section 5): `healthy`, `curl -sI https://1v1.thesupersupersigma.com/` → `200`, the rate-limit loop → `60 401` and
-   `1 429`, and in the logs `listening … guests=true trust_proxy=…` and players' real addresses in
+6. Check it (section 5): `healthy`, `curl -sI https://1v1.thesupersupersigma.com/` → `200`, the rate-limit check → some `429`, and in the logs `listening … guests=true trust_proxy=…` and players' real addresses in
    `event=http` / `event=connect` lines.
 
 ## Appendix: without Coolify (the Task 13 systemd route, an alternative)
