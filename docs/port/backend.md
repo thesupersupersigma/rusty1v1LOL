@@ -129,3 +129,35 @@ no long-lived connection to keep alive through Access; a few friends polling eve
 
 Filled in by Part C: progression (trophies, trophy road, rank road), quests, friends and party, the profile and stats
 screens.
+
+### 9.1 Progression: trophies and the rank road
+
+**What the original has.** "Trophies" are the rank road's XP (`DEC/RankRoad/RankRoadManager.cs`, `UserRankRoadSeason
+{XP, HighestXP, AvailableRewards, ClaimedRewards}`, `DEC/UserRankRoadSeason.cs`). The `TrophyRoad` screen
+(`ScreenName.TrophyRoad` = `AccountRoadScreen` #128412, `AccountRoadScreenDisplay`) draws the rank road; the older
+trophy road (`TrophyRoadManager`, `TrophyRoadScreen`, `TrophyRoadMenuBar`, remote config `TrophyRoadV2`) is in no
+scene of this build (dead code) and is left out. Level/XP (`UserXPSettings`, `ProfilePanelHandler`'s XP bar) is
+hidden in the build (`_isXPBarVisible` 0 on `ProfilePanel` #166; `XpUiHandler`/`ProfileXpBar` in no scene): left out.
+
+| Rule | Original | Here |
+|---|---|---|
+| Ranks | `RankDataFactory.Init` from `RankRoadV3` tiers (`xp`, `rank_id`, `rank_division`); look from `Resources/LocalRanksData.asset` (7 divisions: icon, colours); names `Rank names` table (`rank_unranked`, `rank_bronze_1..3`, ... `rank_elite_3`) | **1:1** ids, divisions, icons, colours; one tier per rank (19). **(inferred)** thresholds 0, 25, 50, 100, ... 3500 (`RankRoadV3` is remote config, not on disk) |
+| Seasons | `RankRoadV3.seasons` by date, or `is_account_road_active` (one permanent road) | one permanent road (the account road) **(inferred)**; `RankRoadEndOfSeasonManager` does nothing in the build |
+| Trophies per match | the client's `GetModeRankXPGain` (`RankRoadManager.cs:161-186`): rank of the XP before the match → a list of steps (`RankXPGainPerGameMode`); a win takes step 0, else step `max(RoundToInt(placement / places × min(maxPlayers, steps)), 2) − 1` (half to even); nothing positive for a leaver; `+ kills + team kills` with `ShouldGainTrophiesForKills` (`RankRoadResultScreen.cs:57-67`, `GameManager.DidRankUp`) | **1:1** formula, in `rusty1v1_protocol::api::progression`, applied by the game server only (`progression::on_result`, for modes that count). **(inferred)** steps `[20,10,5,0,0]` (Unranked, Bronze), `[20,5,0,-5,-5]` (Silver, Gold), `[20,0,-5,-10,-10]` (above); trophies never go below 0 **(inferred)**; the daily first-win bonus (`DailyFirstWinTrophies`, remote config) is left out |
+| Legacy rating | `RatingSettings.GetRatingChange` per `RankType` (`GameManager.cs:683-692`, only `ShouldUpdateRank`, not when time ran out), shown as the result boards' "Trophies" | **1:1** steps from `Resources/RatingSettings.asset`, kept per rank type, start 0 **(inferred)** |
+| Rewards, claiming | tier rewards (loot boxes, LOL coins/tokens, equipment and mode unlocks; `rankRoad/claimRoadReward`), the lobby tooltip for unique rewards | **left out**: the tables are remote config, and every reward type is gacha, a currency or a lock (brainstorm 1.26). So no claim endpoint, no reward counter, no locks |
+| Placement | `MatchResultInfo.GetPlayerPlacement` | `api::placement` (moved from the client), the lobby keeps each room's death ticks for it |
+
+**API.** `GET /me/progression` → `Progression {trophies, highest, ratings: {"OneVsOne"|"TwoVsTwo"|"BoxOneVsOne": n}}`;
+any other method `405`. Stored as JSON in `progression(account, data)` (migration `0101_progression`). `PlayerResult`
+gained `placement`, `places`, `team_kills`, `left`, `timed_out` (computed by `api::results` from the room).
+
+**Client** (`crates/client/src/progression.rs`): signed in, it fetches `/me/progression` when the menus open and after
+every match. The lobby's rank bar (`RankBar` #122367: icon, `trophies/next`, the bar; a click opens the trophy road)
+shows only then, as the original's (`RankRoadMainMenuDisplay.RefreshDisplay` needs a logged-in user). The trophy road
+draws one copy of the scene's first `ARTierItem` per rank (`AccountRoadItem.SetDataInternal`: icon, colours,
+`<DIVISION> <n>`, threshold, the bar and the trophies tooltip) and jumps to the current rank. Result screens: the
+solo board's `RankRoadResultPanel` (placement, eliminations and total trophies, the rank bar at the new value) for
+modes that count, and the 1v1, team and default boards' "Trophies" = the legacy rating change (`+0` offline). Not
+ported: the bar's tween and `RankUpPopUp`, the personal best (its `RightAreaText` is off in the scene), the other
+players' rank icons on the result rows (the roster carries no trophies).

@@ -32,6 +32,7 @@ mod menu;
 mod net;
 mod pieces;
 mod profile;
+mod progression;
 mod scene;
 mod settings;
 mod sim;
@@ -193,6 +194,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             choose_mode::ChooseModePlugin,
             profile::ProfilePlugin,
             account::AccountPlugin,
+            progression::ProgressionPlugin,
             autopilot::AutopilotPlugin,
             settings::SettingsPlugin,
             locker::LockerPlugin,
