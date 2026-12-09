@@ -1,0 +1,20 @@
+// Emotes and stickers (Task 13, crates/sim/src/emote.rs, docs/port/skins.md §8): a dance plays for its
+// animation's length (Flair → Flair2, 74 ticks), a sticker for `_stickerDisplayTime` (50 ticks), moving stops
+// a dance (`vThirdPersonInput.cs:116`). `emote` indexes locker.ron's emotes; it is pressed for one tick only.
+(
+  name: "emotes: dance, sticker, stop by moving",
+  mode: "Practice",
+  seed: 1,
+  steps: [
+    (ticks: 30, note: Some("spawn drop"), yaw: Some(180.0)),
+    (ticks: 1, note: Some("Flair"), input: (emote: Some(0))),
+    (ticks: 90, note: Some("watch it end (74 ticks)")),
+    (ticks: 1, note: Some("GG sticker"), input: (emote: Some(39))),
+    (ticks: 60, note: Some("2.5 s over the head")),
+    (ticks: 1, note: Some("Chicken Dance"), input: (emote: Some(21))),
+    (ticks: 40, note: Some("dancing")),
+    (ticks: 10, note: Some("walk: stopped"), input: (move_y: 1.0)),
+    (ticks: 1, note: Some("Hip Hop Dance Wave"), input: (emote: Some(3))),
+    (ticks: 60, note: Some("dancing")),
+  ],
+)

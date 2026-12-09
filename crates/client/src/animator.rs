@@ -16,9 +16,15 @@ use rusty1v1_data::animator::{
 use rusty1v1_data::combat::WeaponAnimation;
 use std::collections::HashMap;
 
-/// Layers this port runs. Abilities (champion abilities) and FullBodyOverride (emotes, revive)
-/// belong to features that are not ported, so they stay in their empty default states.
-pub const LAYERS: [&str; 4] = ["Base Layer", "UpperBody", "Shot", "PickaxeLayer"];
+/// Layers this port runs. Abilities (champion abilities) belong to a feature that is not ported;
+/// FullBodyOverride plays the emotes (Task 13; its revive pose is never entered: nobody is downed).
+pub const LAYERS: [&str; 5] = [
+    "Base Layer",
+    "UpperBody",
+    "Shot",
+    "PickaxeLayer",
+    "FullBodyOverride",
+];
 
 /// One clip under one state (a blend tree's leaf): the unit the renderer weighs and times.
 #[derive(Debug, Clone, PartialEq)]

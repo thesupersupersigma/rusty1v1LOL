@@ -10,6 +10,7 @@ mod bots;
 mod building;
 mod combat;
 mod hull;
+mod locker;
 mod map;
 mod modes;
 mod player;
@@ -76,6 +77,13 @@ fn run() -> Res<ExitCode> {
     outputs.extend(training::generate(&re)?);
     outputs.extend(zombies::generate(&re)?);
     outputs.extend(props::generate(&re)?);
+    // The emotes' lengths come from the animator graph generated above.
+    let anim = outputs
+        .iter()
+        .find(|o| o.rel == rusty1v1_data::files::ANIMATOR)
+        .ok_or("no animator.ron output")?;
+    let anim = rusty1v1_data::io::from_ron(&anim.text, Path::new(anim.rel))?;
+    outputs.extend(locker::generate(&re, &anim)?);
 
     let mut stale = 0;
     for o in &outputs {

@@ -90,7 +90,7 @@ from the converted layout, works), **disabled** (shown as the original shows it 
 | Lobby | `PlayScreen` #52 | 0 1 1 1 1 | Profile panel (name, rank bar), mode button (selected mode, its art), Play button, top-left FPS/ping, right side lootboxes, battle pass, quit button | nickname, rank XP, selected mode (`LastUsedModeV2` pref), lootboxes | done: profile name, mode button, Play, quit (native), settings, locker; rank bar, lootboxes, battle pass, news: hidden (backend) |
 | ChooseMode | `ChangeModesScreen` #130 | 1 1 1 0 0 | "Change Mode", tabs Comp / Casual / Practice / Custom, a scrolling row of mode cards, an info popup | remote config `GameModesV5` (the rotations; **not on disk**), offline modes from `ModesMenuSettings` | done: Practice tab = the offline list (Free Build = `Practice`, Zombies, Aim Trainer, Showdown Practice); `1v1` in Custom (it is a custom mode, `is_custom_game`); the others listed disabled |
 | Settings | `Settings` #183 / page #57748 | 1 1 1 0 0 | Tabs General / Keyboard / Controller; mouse sensitivity X/Y, aim and sniper-aim multipliers, invert Y, auto-open doors, edit on release, reset edit without confirm, scroll-wheel reset, FPS limit, show FPS, quality, SFX / music volume, colour, streamer mode; key bindings (Rewired control mapper) | `PlayerPrefs` (`SettingsPanel.cs`), Rewired | done: General and Keyboard, applied live (§6); Controller hidden (no gamepad); region / language / links disabled or left out; Server field added (B5) |
-| Locker | `LockerScreen` #79492 | 1 1 1 0 0 | Categories (Skins [off in this build], Pickaxes, Emotes, Stickers), item grid, 3D preview of the character (drag to rotate), equip | owned items (`ServerUser.Skins`), products | done: the Skins category with the 27 skins, preview on the animated character, equip → profile (§8.3); Pickaxes/Emotes/Stickers disabled (not ported); champion tabs hidden (backend) |
+| Locker | `LockerScreen` #79492 | 1 1 1 0 0 | Categories (Skins [off in this build], Pickaxes, Emotes, Stickers), item grid, 3D preview of the character (drag to rotate), equip | owned items (`ServerUser.Skins`), products | done: the Skins category with the 27 skins, preview on the animated character, equip → profile (§8.3); Pickaxes, Emotes, Stickers (Task 13, `skins.md` §8): lists, equip, emote wheel slots, preview; champion tabs hidden (backend) |
 | Profile | `ProfileScreen` #147 | 1 1 1 0 0 | Name, stats (victories, win %, K/D, kills), rank | `ServerUser.GeneralData.Stats` | hidden: no account screen yet; the stats it would read are kept by `Profile` (§7) |
 | EnterName | `EnterNameScreen` #60753 | 0 1 1 0 0 | Name entry | — | done as the first-launch name entry (inferred: on PC the name came from Steam; we have no account) |
 | ChooseDefaultSkin | `ChooseDefaultSkin` #32723 | 0 1 1 0 0 | Four characters, Select | — | hidden: mobile-only first launch in the original; the 4 skins (61–64) are not among the 27 we have |
@@ -299,8 +299,16 @@ with `Ui::spawn_copy` (a copy of a converted subtree under a parent, as its own 
 
 * **Decision: the Skins category is on.** In the build its button is off and the screen opens on `Special` (the
   Pickaxes button): skins moved to the champion screens, which need the backend. Here it opens on Skins with the
-  27 skins of `skins.ron`, all owned; Pickaxes, Emotes and Stickers are shown disabled (not ported). The champion
-  tabs (`BottomAnchor`) and the new-item counters are hidden.
+  27 skins of `skins.ron`, all owned. The champion tabs (`BottomAnchor`) and the new-item counters are hidden.
+* **Pickaxes, Emotes, Stickers** (Task 13, `docs/port/skins.md` §8): the category buttons switch the list
+  (`SwitchCategory`; the focused one does nothing) to `locker.ron`'s pickaxes, dances or stickers, each with its
+  picture in the item's `Pickaxe_Sprite` / `Image_Sprite` (`_productImages` by product type). A pickaxe equips like a
+  skin and shows in the preview character's hand **(inferred)**. Emotes and stickers: the details are hidden until an
+  item is selected (`OnCategoryShow` → `DisableProductDetails`), selecting plays it on the character; Customize
+  (`LockerChoiceWheel/Button_Customize`) or a second click on the item opens the wheel (`WheelContainer`, eight slots
+  with their pictures, highlighted while an item waits for a slot; the preview and details hidden), where a click on
+  a slot equips the selected item there (`OnEmoteSlotClicked`) and Back leaves; no Equip graphics on the items
+  (`_showEquipStateGraphics` 0). Drag and drop and swapping slots are not ported.
 * List order (`CategoryController.GetScrollerItemsOfCategory`): the locker's default skin (`_lockerDefaultSkins` =
   Quick) first, then by rarity (stable); skins without a rarity count as Common (inferred). Rows of 4
   (`_itemsPerRow`); cells shrink to fit as the `HorizontalLayoutGroup` does, height from the `AspectRatioFitter`

@@ -30,6 +30,7 @@ fn every_file_round_trips() {
         (files::INPUT_ACTIONS, io::to_ron(&p.input_actions)),
         (files::PRACTICE_MAP, io::to_ron(&p.practice_map)),
         (files::SKINS, io::to_ron(&p.skins)),
+        (files::LOCKER, io::to_ron(&p.locker)),
     ];
     let maps = files::MAPS
         .iter()

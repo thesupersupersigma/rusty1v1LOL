@@ -78,6 +78,8 @@ pub struct Config {
     pub building: BuildingFile,
     /// The map's scene builds ([`bld::scene_pieces`]), by piece id (= index in `map.scene_builds`).
     pub scene: Vec<bld::ScenePiece>,
+    /// `locker.ron`'s emotes and stickers (Task 13, `emote.rs`): `PlayerInput::emote` indexes it.
+    pub emotes: Vec<rusty1v1_data::locker::Emote>,
 }
 
 impl Config {
@@ -253,6 +255,7 @@ impl World {
             uses_loadout: m.uses_loadout && data.modes.loadout.loadouts_enabled,
             building: data.building.clone(),
             scene: bld::scene_pieces(map).1,
+            emotes: data.locker.emotes.clone(),
         };
         let mut w = Self {
             cfg,
@@ -759,6 +762,9 @@ impl World {
                     player: i.player,
                     yaw: i.yaw,
                     pitch: i.pitch,
+                    // The emote wheel works while waiting (`ChoiceWheelManager.CanShowWheel`, Task 13).
+                    emote: i.emote,
+                    stop_emote: i.stop_emote,
                     ..PlayerInput::default()
                 };
             }
@@ -776,6 +782,7 @@ impl World {
             self.kill_all_pieces(&mut events);
         }
         let first_event = events.len();
+        let aiming = crate::emote::before(self);
         for id in 0..self.avatars.len() {
             let eid = id as EntityId;
             if !self.avatars[id].alive {
@@ -831,6 +838,7 @@ impl World {
         crate::ball::after_step(self, &mut events);
         crate::zombies::after_step(self, &mut events);
         crate::training::after_step(self, &mut events);
+        crate::emote::after_step(self, &cmd, &aiming, &events[first_event..]);
         self.tick += 1;
         events
     }
