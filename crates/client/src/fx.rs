@@ -248,7 +248,7 @@ fn events(
                             },
                         );
                     }
-                    Target::World => {}
+                    Target::World | Target::Prop(_) => {}
                 }
             }
             SimEvent::Damaged { victim, .. } if victim == me => play(

@@ -96,6 +96,9 @@ pub struct Avatar {
     /// `PlayerChannelType.Potion`).
     #[serde(default)]
     pub channel: Option<(u8, u32)>,
+    /// `currentKnockbackDuration`: seconds of lost control after a knockback (Task 13, `projectile.rs`).
+    #[serde(default)]
+    pub knockback: f32,
 }
 
 /// `vThirdPersonMotor.IsDiving` / `IsGliding` and `divingStrength` (`player.md` §3.3).
@@ -144,6 +147,7 @@ impl Avatar {
             materials: 0,
             dive: Dive::None,
             channel: None,
+            knockback: 0.0,
         }
     }
 
@@ -303,6 +307,9 @@ impl Avatar {
             h.u64(slot as u64);
             h.u64(t as u64);
         }
+        if self.knockback > 0.0 {
+            h.f32(self.knockback);
+        }
     }
 }
 
@@ -346,6 +353,8 @@ pub fn move_avatar(
 ) -> Option<f32> {
     let m = &cfg.player.movement;
     let dt = cfg.dt;
+    // `currentKnockbackDuration -= Time.deltaTime` (`vThirdPersonMotor.cs:722-726`).
+    a.knockback = (a.knockback - dt).max(0.0);
 
     // Crouch is a toggle on the ground; jump while crouched only stands up (`player.md` §3.3).
     if input.crouch && (a.grounded || a.crouched) {
@@ -397,8 +406,14 @@ pub fn move_avatar(
         };
         let target = right * inp.x + fwd * inp.y;
         let target = Vec2::new(target.x, target.z) * base * mult;
-        // `ControlSpeed`: Lerp(v, target, 20 * dt) (clamped like Vector3.Lerp).
-        vh = vh.lerp(target, (m.ground_velocity_lerp_rate * dt).min(1.0));
+        // `ControlSpeed`: Lerp(v, target, 20 * dt) (clamped like Vector3.Lerp); `dt` during a knockback
+        // (`vThirdPersonMotor.cs:558`).
+        let rate = if a.knockback > 0.0 {
+            1.0
+        } else {
+            m.ground_velocity_lerp_rate
+        };
+        vh = vh.lerp(target, (rate * dt).min(1.0));
         a.air_time = 0.0;
     } else if a.dive != Dive::None {
         a.air_time += dt;
@@ -407,9 +422,11 @@ pub fn move_avatar(
         a.air_time += dt;
         let c = inp.clamp_length_max(m.air_control_input_clamp);
         let target = (fwd * c.y + right * c.x) * m.jump_forward;
+        // A knockback cuts the air control to a fifth (`vThirdPersonMotor.cs:662`).
+        let k = if a.knockback > 0.0 { 0.2 } else { 1.0 };
         vh = vh.lerp(
             Vec2::new(target.x, target.z),
-            (a.air_time * m.air_control_power).min(1.0),
+            (a.air_time * m.air_control_power * k).min(1.0),
         );
     }
 

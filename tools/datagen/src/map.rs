@@ -46,7 +46,7 @@ const DUMMIES: &[&str] = &[
 ];
 
 /// The other scenes: (output file, scene components dump, scene as `nonbuildable_boxes.csv` names it).
-const MAPS: &[(&str, &str, &str)] = &[
+pub(crate) const MAPS: &[(&str, &str, &str)] = &[
     (
         "maps/NormalMapZone.ron",
         "Maps__NormalMapZone",

@@ -116,9 +116,13 @@ pub struct World {
     pub ball: Option<crate::ball::State>,
     pub zombies: Option<crate::zombies::State>,
     pub training: Option<crate::training::State>,
+    /// Projectiles, explosive props, platform riders and lock-ons (Task 13, `projectile.rs`).
+    pub projectiles: Option<crate::projectile::State>,
     /// Colliders of every piece, rebuilt when it is placed, edited or its door moves (derived
     /// from `pieces`, so not hashed).
     shapes: BTreeMap<PieceId, Shape>,
+    /// The props' and platforms' colliders (derived from the map, so not hashed).
+    pub(crate) prop_cache: crate::projectile::Cache,
 }
 
 /// Every piece of mutable state (what [`World::state_hash`] covers): what a server sends and a
@@ -147,6 +151,8 @@ pub struct WorldState {
     pub zombies: Option<crate::zombies::State>,
     #[serde(default)]
     pub training: Option<crate::training::State>,
+    #[serde(default)]
+    pub projectiles: Option<crate::projectile::State>,
 }
 
 /// Where a placement would go right now ([`World::placement`]).
@@ -162,12 +168,12 @@ pub struct Placement {
 /// One accumulated hit of a shot on one target (pellets combined, first pellet's distance and
 /// point kept, `CombatHelper.CombineHits`).
 #[derive(Debug, Clone, Copy)]
-struct ShotHit {
-    target: Target,
-    point: Vec3,
-    distance: f32,
-    shots: u32,
-    headshots: u32,
+pub(crate) struct ShotHit {
+    pub(crate) target: Target,
+    pub(crate) point: Vec3,
+    pub(crate) distance: f32,
+    pub(crate) shots: u32,
+    pub(crate) headshots: u32,
 }
 
 impl World {
@@ -267,7 +273,9 @@ impl World {
             ball: None,
             zombies: None,
             training: None,
+            projectiles: None,
             shapes: BTreeMap::new(),
+            prop_cache: Default::default(),
         };
         w.br = crate::br::init(&w);
         w.ball = crate::ball::init(&w);
@@ -306,6 +314,8 @@ impl World {
                 }
             }
         }
+        // The scene's explosive props and moving platforms, projectiles (Task 13).
+        crate::projectile::init(&mut w);
         Ok(w)
     }
 
@@ -660,6 +670,7 @@ impl World {
             ball: self.ball.clone(),
             zombies: self.zombies.clone(),
             training: self.training.clone(),
+            projectiles: self.projectiles.clone(),
         }
     }
 
@@ -696,6 +707,8 @@ impl World {
         );
         (self.items, self.bots) = (s.items, s.bots);
         (self.br, self.ball, self.zombies, self.training) = (s.br, s.ball, s.zombies, s.training);
+        self.projectiles = s.projectiles;
+        crate::projectile::sync(self);
     }
 
     pub fn avatar(&self, id: EntityId) -> Option<&Avatar> {
@@ -709,6 +722,8 @@ impl World {
         let mut events = Vec::new();
         // Collapse timers started last tick run first, so a timer of n ticks ends n steps later.
         self.tick_collapse(&mut events);
+        // Platforms, primed props and flying projectiles (Task 13), before anyone acts.
+        crate::projectile::step(self, &mut events);
         let mut cmd: Vec<Option<PlayerInput>> = vec![None; self.avatars.len()];
         for i in inputs {
             if let Some(slot) = cmd.get_mut(i.player as usize) {
@@ -1420,7 +1435,7 @@ impl World {
 
     /// Weapon damage on a piece (`Building.TakeHit`); 0 health removes it and re-checks support.
     /// Melee hits refund `ceil(budget * hpLost / maxHp)` materials in limited-material modes.
-    fn damage_piece(
+    pub(crate) fn damage_piece(
         &mut self,
         pid: PieceId,
         attacker: EntityId,
@@ -1852,7 +1867,9 @@ impl World {
             dir: forward,
         });
         let mut hits: Vec<ShotHit> = Vec::new();
-        if combat::is_melee(&def) {
+        if def.attack_type == rusty1v1_data::combat::AttackType::Projectile {
+            crate::projectile::fire(self, id, slot, def_i, level, aim, events);
+        } else if combat::is_melee(&def) {
             hits.extend(self.swing(id, &def, aim, forward));
         } else {
             for _ in 0..def.rounds_per_shot.max(1) {
@@ -1940,7 +1957,7 @@ impl World {
     }
 
     /// Damage of the pellets of one shot on one target (`CombatHelper.CalculateHitResult`).
-    fn apply_hit(
+    pub(crate) fn apply_hit(
         &mut self,
         id: EntityId,
         slot: u8,
@@ -1980,6 +1997,12 @@ impl World {
                 let d = combat::building_damage(def, h.shots, mult);
                 events.push(hit_event(id, slot, &h, d));
                 self.damage_piece(pid, id, d, combat::is_melee(def), events);
+            }
+            Target::Prop(i) => {
+                // `CalculateDamageResult`: a `DestructibleProp` takes `DamageToBuildings` (Task 13).
+                let d = combat::building_damage(def, h.shots, mult);
+                events.push(hit_event(id, slot, &h, d));
+                crate::projectile::damage_prop(self, i as usize, Some(id), d, events);
             }
             Target::World => events.push(hit_event(id, slot, &h, 0)),
         }
@@ -2021,7 +2044,7 @@ impl World {
         }
         for b in &self.cfg.static_solids {
             if let Some(t) = b.ray(o, d, range) {
-                take(t, Target::World, false);
+                take(t, self.solid_target(b), false);
             }
         }
         for (t, pid) in self.piece_hits(o, d, range) {
@@ -2030,9 +2053,22 @@ impl World {
         best
     }
 
+    /// What a static solid is: an explosive prop's collider (Task 13), or map geometry.
+    pub(crate) fn solid_target(&self, s: &Solid) -> Target {
+        match self.prop_cache.props.iter().position(|p| p.contains(s)) {
+            Some(i) => Target::Prop(i as u32),
+            None => Target::World,
+        }
+    }
+
+    /// Every piece's colliders.
+    pub(crate) fn piece_shapes(&self) -> impl Iterator<Item = (&PieceId, &Shape)> {
+        self.shapes.iter()
+    }
+
     /// Applies damage to an avatar, emitting `Damaged` and possibly `Killed`.
     #[allow(clippy::too_many_arguments)]
-    fn damage(
+    pub(crate) fn damage(
         &mut self,
         victim: EntityId,
         attacker: Option<EntityId>,
@@ -2189,6 +2225,9 @@ impl World {
             s.hash_into(&mut h);
         }
         if let Some(s) = &self.training {
+            s.hash_into(&mut h);
+        }
+        if let Some(s) = &self.projectiles {
             s.hash_into(&mut h);
         }
         h.0
