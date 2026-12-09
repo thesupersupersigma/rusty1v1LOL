@@ -15,6 +15,7 @@ mod map;
 mod modes;
 mod player;
 mod prefab;
+mod progression;
 mod props;
 mod scene;
 mod skins;
@@ -77,6 +78,7 @@ fn run() -> Res<ExitCode> {
     outputs.extend(training::generate(&re)?);
     outputs.extend(zombies::generate(&re)?);
     outputs.extend(props::generate(&re)?);
+    outputs.extend(progression::generate(&re)?);
     // The emotes' lengths come from the animator graph generated above.
     let anim = outputs
         .iter()

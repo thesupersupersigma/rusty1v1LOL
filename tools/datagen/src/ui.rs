@@ -39,7 +39,7 @@ const SCREENS: &[(&str, &str, i64, &[i64])] = &[
     ("pause", "NormalMap", 4843, &[1223]),
     // The 1v1, default (FFA), team, solo (`SoloEndGameResults`) and bots practice results and what leads
     // to them; the Zombies, parkour and unranked-progress screens and the report popup are left out, and
-    // so are the solo screens' backend panels (rank road, loot box, battle pass, XP events, play again as a
+    // so are the solo screens' backend panels (loot box, battle pass, XP events, play again as a
     // team, the challenges `QuestsHolder`) and their 3D player rig (`Rendering`).
     (
         "results",
@@ -47,7 +47,7 @@ const SCREENS: &[(&str, &str, i64, &[i64])] = &[
         11318,
         &[
             11451, 5134, 7672, 8970, // other screens
-            7125, 2503, 2574, 5071, 1630, 1389, 9178, // SoloEndGameResults
+            2503, 2574, 5071, 1630, 1389, 9178, // SoloEndGameResults
             1886, 1794, 5952, 2428, 425, 8544, // BotsPracticeEndGameResults
         ],
     ),
@@ -81,7 +81,14 @@ const SCREENS: &[(&str, &str, i64, &[i64])] = &[
     // Battle Royale (Task 13): PauseCanvas/SpectateScreen (`SpectateManager`: the spectated player's name and
     // bars, the players / teams left, "You placed", Continue), without its kill feed (#10680).
     ("spectate", "NormalMap", 5023, &[10680]),
+    // Task 14: the trophy road (`AccountRoadScreen`, `ScreenName.TrophyRoad`) and its background, its first tier
+    // item only (`KEEP_FIRST_ID`), without the sub-tier display (`TierItem`) and the reward lists (no rewards here).
+    ("trophy_road", "MainMenu", 128412, &[110315, 72884, 82876]),
+    ("trophy_road_background", "MainMenu", 59566, &[]),
 ];
+
+/// Like `KEEP_FIRST`, by GameObject: the trophy road's `Content` #42652 (a spacer and 74 tier items).
+const KEEP_FIRST_ID: &[(i64, usize)] = &[(42652, 2)];
 
 /// Containers of pre-built copies (the mode cards of every category): only this many of their children
 /// are kept, the rest are the same card again.
@@ -551,7 +558,9 @@ fn convert(
     let keep = KEEP_FIRST
         .iter()
         .find(|k| k.0 == n.name)
-        .map_or(usize::MAX, |k| k.1);
+        .map(|k| k.1)
+        .or_else(|| KEEP_FIRST_ID.iter().find(|k| k.0 == n.id).map(|k| k.1))
+        .unwrap_or(usize::MAX);
     for &c in n.children.iter().take(keep) {
         if skip.contains(&c) || nodes.get(&c).is_none_or(|k| k.rect.is_none()) {
             continue;
@@ -668,6 +677,8 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
     let exp = export(re);
     let modes = modes(&exp, &mut sprites)?;
     sprites.extend(HUD_SPRITES.iter().map(|s| s.to_string()));
+    // The rank icons `RankBarDisplay` and the trophy road put in at run time (`LocalRanksData`).
+    sprites.extend(crate::progression::sprites(re)?);
     let sprites = sprites
         .iter()
         .map(|s| sprite(&exp, s))

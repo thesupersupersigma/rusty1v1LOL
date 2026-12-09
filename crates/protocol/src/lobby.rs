@@ -59,6 +59,8 @@ pub struct Slot {
     pub accounts: Vec<(EntityId, u64)>,
     /// The match's results were reported.
     pub recorded: bool,
+    /// When each player last died (tick), for the placements ([`api::placement`]).
+    pub deaths: Vec<(EntityId, u64)>,
 }
 
 /// What happened in one [`Lobby::tick`].
@@ -335,19 +337,30 @@ impl Lobby {
             let before = slot.host.bytes_sent;
             let r = slot.host.tick();
             self.bytes_sent += slot.host.bytes_sent - before;
+            let room = &slot.host.room;
+            for e in &r.events {
+                match e {
+                    SimEvent::Killed { victim: p, .. } | SimEvent::Respawned { player: p, .. } => {
+                        slot.deaths.retain(|d| d.0 != *p);
+                        if matches!(e, SimEvent::Killed { .. }) {
+                            slot.deaths.push((*p, room.world().tick));
+                        }
+                    }
+                    _ => {}
+                }
+            }
             report.rooms.push((slot.id, r));
             // `GameManager.PostGameUpdates`, once per match, for the players with an account.
-            let room = &slot.host.room;
-            let outcome = room.world().game.as_ref().and_then(|g| g.outcome.as_ref());
-            if let (false, Some(o), Some(m)) =
-                (slot.recorded, outcome, self.data.modes.mode(&slot.mode))
+            let game = room.world().game.as_ref().filter(|g| g.outcome.is_some());
+            if let (false, Some(g), Some(m)) =
+                (slot.recorded, game, self.data.modes.mode(&slot.mode))
             {
                 slot.recorded = true;
                 if !slot.accounts.is_empty() {
                     report.results.push(MatchRecord {
                         room: slot.id,
                         mode: slot.mode.clone(),
-                        players: api::results(m, o, room.roster(), &slot.accounts),
+                        players: api::results(m, g, room.roster(), &slot.accounts, &slot.deaths),
                     });
                 }
             }
@@ -425,6 +438,7 @@ impl Lobby {
             host,
             accounts,
             recorded: false,
+            deaths: Vec::new(),
         });
     }
 }
