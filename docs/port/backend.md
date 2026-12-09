@@ -129,3 +129,39 @@ no long-lived connection to keep alive through Access; a few friends polling eve
 
 Filled in by Part C: progression (trophies, trophy road, rank road), quests, friends and party, the profile and stats
 screens.
+
+### 9.4 Profile and stats
+
+**The screen** (`ProfileScreen` #147, `crates/client/src/profile_screen.rs`): "Player Profile", the profile panel
+(default avatar, the name or "Click to change name", the pencil `EditButton`), six `AchievementItem`s and "Version:".
+The lobby's profile panel opens it (`ProfilePanelHandler.SwitchToProfileScreen`; the original needed a login, here it
+also opens offline with the local profile's stats **(inferred)**; without its servers the original showed zeros).
+
+| Item (scene order) | Handler, `DEC/<file>.cs` | Value |
+|---|---|---|
+| 1v1 Victories #47 | `VictoriesAmountItemHandler`, `_gameModeNames` `1v1_Competitive`, `1v1_Clash` | sum of victories |
+| Showdown Victories #43599 | same, `GrandBattleRoyale`, `Showdown` | sum of victories |
+| Total Kills #43591 | `TotalKillsItemHandler` | `TotalKills` |
+| 1v1 Victories % #43609 | `VictoriesPercentageItemHandler`, 1v1 names | won / (won + lost), `F1 %`; `0.0 %` when none |
+| Showdown Victories % #43597 | same, Showdown names | same |
+| Kill/Death #43590 | `KDItemHandler` | `0.0` with no kills, `<kills>.0` with no deaths, else `F1` |
+
+A mode counts for a name when its key **contains** the name (`GeneralDataModel.GetStats`, `DEC/GeneralDataModel.cs:
+181-201`): `1v1_Competitive` also sums `BoxFight_1v1_Competitive`, `Showdown` its Duos/Trios/Squads/ZeroBuilds. The
+stats are the game server's (§7): signed in, `GET /me` after each match fills `Profile::stats`; offline, the local
+counts. **No rank here**: the panel's level and XP bar are off on this screen (`_isXPBarVisible: 0`); the lobby's rank
+bar is the progression part's. **No match history**: the original has none (no class or scene object). **Settings
+sync** has no UI in the original (`FirebaseManager.UpdateUserSettings` → `SettingsManager.SetRemoteSettings`, silent);
+ours is silent too (`PUT /me/profile`, §5). Left out: the Google/Apple sign-in buttons (mobile, `_mobileLogin`), the
+Logout button (off in the scene), "Copy user id" (`DebugInfo`; an internal number), the equipped skin's portrait.
+
+**Renaming** (`ProfilePanelHandler.StartEditName` / `OnEndNameEdit`): the pencil opens the panel's input field over the
+name, filled with it; Enter, a click elsewhere or leaving the screen ends the edit, Escape restores the old text, an
+empty one changes nothing (`Connector.OnPlayerNameChanged` skips it). Signed in it goes to `PUT /me/name`; a refusal
+(taken, `409`) opens the name screen with the server's reason (as since Part B, inferred: the original's names were not
+unique and a failed `player/nickname` was only logged). Offline the device's name changes (inferred; the original's
+`EditName` button needed a login). **12 characters**: every name field of the original has `m_CharacterLimit: 12`
+(`EnterNameScreen` #60747, `ProfilePanel`s #24617, #57523) and `TruncateName` cuts a longer nickname
+(`DEC/ProfilePanelHandler.cs:197-204`), so the client's name fields stop at 12, shown names are cut to 12, and
+`PUT /me/name` cuts to 12 before the filter and the uniqueness check (replaces §4's 24). No cooldown or change limit:
+the original's client has none (the server's `player/nickname` is not on disk).

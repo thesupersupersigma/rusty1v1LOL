@@ -9,6 +9,7 @@ pub enum Screen {
     Locker,
     ChooseMode,
     EnterName,
+    Profile,
 }
 
 impl Screen {
@@ -17,7 +18,9 @@ impl Screen {
     pub fn flags(self) -> ScreenFlags {
         let (nav, back, home, settings) = match self {
             Screen::Lobby => (false, true, true, true),
-            Screen::Settings | Screen::Locker | Screen::ChooseMode => (true, true, true, false),
+            Screen::Settings | Screen::Locker | Screen::ChooseMode | Screen::Profile => {
+                (true, true, true, false)
+            }
             Screen::EnterName => (false, true, true, false),
         };
         ScreenFlags {
