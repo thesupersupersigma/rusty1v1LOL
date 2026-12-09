@@ -9,6 +9,8 @@ pub enum Screen {
     Locker,
     ChooseMode,
     EnterName,
+    /// Signed in only (Task 14, `quests.rs`).
+    Quests,
 }
 
 impl Screen {
@@ -19,6 +21,7 @@ impl Screen {
             Screen::Lobby => (false, true, true, true),
             Screen::Settings | Screen::Locker | Screen::ChooseMode => (true, true, true, false),
             Screen::EnterName => (false, true, true, false),
+            Screen::Quests => (true, false, true, false),
         };
         ScreenFlags {
             navigation: nav,
@@ -141,5 +144,6 @@ mod tests {
         assert!(!Lobby.flags().navigation && Lobby.flags().settings);
         assert!(Settings.flags().back && Settings.flags().home && !Settings.flags().settings);
         assert!(!EnterName.flags().navigation && !EnterName.flags().back);
+        assert!(Quests.flags().home && !Quests.flags().back);
     }
 }

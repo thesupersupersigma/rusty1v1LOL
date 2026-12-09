@@ -81,6 +81,21 @@ const SCREENS: &[(&str, &str, i64, &[i64])] = &[
     // Battle Royale (Task 13): PauseCanvas/SpectateScreen (`SpectateManager`: the spectated player's name and
     // bars, the players / teams left, "You placed", Continue), without its kill feed (#10680).
     ("spectate", "NormalMap", 5023, &[10680]),
+    // Task 14: OverlayCanvas/ChallengesScreen (`ChallengesScreenManager`, the Quests screen) and its background,
+    // without the battle pass's parts (the season banner, the LOL pass tab, the XP bar: Task 16) and with 4 of
+    // the 16 pre-built pairs of seasonal items, and the timer's inactive twin (so its path is the active one's).
+    ("quests_background", "MainMenu", 73312, &[]),
+    (
+        "quests",
+        "MainMenu",
+        101764,
+        &[
+            21895, 43420, 73737,  // battle pass
+            129572, // the inactive `Timer`
+            54190, 21014, 119258, 14366, 105479, 19848, 70739, 46117, 52691, 58941, 49213,
+            116531, // ButtonPair (5) to (16)
+        ],
+    ),
 ];
 
 /// Containers of pre-built copies (the mode cards of every category): only this many of their children
