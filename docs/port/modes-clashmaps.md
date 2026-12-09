@@ -160,8 +160,8 @@ PlayButton;until:match;bot:shooter;…"` (`docs/port/ui.md` §9). Tests: `cargo 
   Clash_Western's road, terrain, cacti, explosive barrels and water tower draw; its 55 batched pieces (the
   houses) show as stray fragments in the sky (§2.3).
 * `citymap.match_a.png`, `citymap.match_b.png`: City_ZoneWars_Custom, houses, streets, the truck and the blue zone wall
-  (visible from the start) drawn right; `citymap.result_a.png`, `citymap.result_b.png`: the Zone Wars board, **titled
-  "Defeat" on both clients** although Alpha is the winner (§6.7).
+  (visible from the start) drawn right; `citymap.result_a.png` (Alpha's "Victory!" transition), `citymap.result_b.png`
+  (Bravo's Zone Wars board, "Defeat": Bravo lost; see §6.7).
 * `zombies2v2.*`: 2v2_Clash on Zombies with two scripted players (`--bots 2`): `match_a` (the other side across the arena,
   the team score 0-0), `board_a` ("Round 2", team score 1-0), `vs_outro_b` (Bravo's side lost;
   Alpha had already quit, so only bot2 stands on the right), `result_b` ("Your team is #2").
@@ -193,9 +193,19 @@ PlayButton;until:match;bot:shooter;…"` (`docs/port/ui.md` §9). Tests: `cargo 
 6. **The first countdown is lost on a slow client**: the room's countdown starts when the room is full, so a client that
    loads for ~6 s (lavapipe) misses the VS intro and the "Round 1" board. The original starts it when every player
    has spawned (`GameManager.CheckPlayersReady` → `Clash`: `now + gameStartDelay`). Not seen on real GPUs (inferred).
-7. **Zone Wars board title** (`matchui.rs`, Arena family): after a City_ZoneWars_Custom match (8 one-player teams) won
-   by Alpha, both clients' board reads "Defeat" while Alpha's row has the "Winner!" tag and Alpha's own end transition
-   said "Victory!" (`citymap.result_a.png`).
+7. **Zone Wars board title**: reported in Task 12 as "Defeat" on both clients after Alpha won. **Not a bug (Task 13)**:
+   `citymap.result_b.png` is Bravo's client (`citymap.b.log`: "queueing ... as Bravo"), and Bravo lost: its
+   "Defeat" is right, and Alpha's "Winner!" tag on Bravo's board is right too; `citymap.result_a.png` is Alpha's
+   end transition ("Victory!"), taken before its board. Alpha's own board was never captured. The board title is
+   `MatchResultInfo.GetResultString` of the viewer's own result (`matchui::title`, shared by the 1v1, team and
+   default boards and the solo board up to two players). Checked by
+   `matchui::tests::a_zone_wars_winner_reads_victory_and_the_loser_defeat` (City_ZoneWars_Custom played in the sim
+   to the result screen, seed 11: Alpha "Victory!", Bravo "Defeat", same state hash twice; the same on `1v1` and
+   `1v1_Competitive`) and Xvfb (`target/shots.sh zonewars`: Alpha `bot:shooter`, Bravo `bot:builder`):
+   `ignored/screenshots/task13/bots/zonewars_winner_board.png` (Alpha's board: "Victory!", Alpha "Winner!") and
+   `zonewars_loser_board.png` (Bravo's: "Defeat"). Other boards: the 1v1, team and default boards share `title`;
+   the solo board uses it up to two players and LOL Ball, else a placement; the Zombies board (`zombies_view.rs`)
+   reads the same `result_of` (Victory! only on a win): no other mode has the bug.
 
 ## 7. Status
 
@@ -205,7 +215,7 @@ PlayButton;until:match;bot:shooter;…"` (`docs/port/ui.md` §9). Tests: `cargo 
 | `1v1_Clash_Custom` | as `1v1_Clash` without the clamp; kill and no-killer scores | as above | as above |
 | `2v2_Clash`, `3v3_Clash`, `4v4_Clash` | as `1v1_Clash` with team groups swapping every reset after the first | as above | as above |
 | `Clash_Custom` | as the custom 1v1 with teams picked in the lobby (core) | as above | as above |
-| `City_ZoneWars_Custom` | zone (R 70, 110 s, sliding), FFA spawns, 8 picked teams, last standing, time-out, siphon 50 | — | convex hulls (core §6.4); the board's title (§6.7); `IsPlayerCustomColor` |
+| `City_ZoneWars_Custom` | zone (R 70, 110 s, sliding), FFA spawns, 8 picked teams, last standing, time-out, siphon 50 | — | convex hulls (core §6.4); `IsPlayerCustomColor` (the board's title was right, §6.7) |
 | `Teams_City_ZoneWars` | as above with 4 teams of 2 in their groups | — | convex hulls (core §6.4) |
 
 Client: no change in `clash_view.rs` was needed for these maps (the board, countdown and "GO!" show on all three,
