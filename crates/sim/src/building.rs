@@ -95,8 +95,18 @@ pub fn scene_pieces(map: &rusty1v1_data::map::MapLayout) -> (Vec<Piece>, Vec<Sce
         .iter()
         .filter(|c| !c.is_trigger)
         .map(|c| (c.build, &c.layer))
-        .chain(map.meshes.iter().filter(|m| !m.is_trigger).map(|m| (m.build, &m.layer)))
-        .chain(map.capsules.iter().filter(|c| !c.is_trigger).map(|c| (c.build, &c.layer)));
+        .chain(
+            map.meshes
+                .iter()
+                .filter(|m| !m.is_trigger)
+                .map(|m| (m.build, &m.layer)),
+        )
+        .chain(
+            map.capsules
+                .iter()
+                .filter(|c| !c.is_trigger)
+                .map(|c| (c.build, &c.layer)),
+        );
     for (b, l) in layers {
         if let Some(b) = b.filter(|_| ground_layer(l)) {
             grounded[b as usize] = true;
@@ -110,7 +120,9 @@ pub fn scene_pieces(map: &rusty1v1_data::map::MapLayout) -> (Vec<Piece>, Vec<Sce
             id: i as PieceId,
             kind: b.kind,
             pos: b.position,
-            yaw_deg: crate::world::yaw_of(b.rotation).to_degrees().rem_euclid(360.0),
+            yaw_deg: crate::world::yaw_of(b.rotation)
+                .to_degrees()
+                .rem_euclid(360.0),
             creator: SCENE,
             health: b.max_health,
             max_health: b.max_health,

@@ -386,7 +386,12 @@ pub fn map_solids(
         .map(|g| &g.collider)
         .chain(&map.colliders)
         .filter(|b| solid(&b.layer, b.is_trigger) && keep(&b.path, b.build))
-        .map(|b| (b.build, Solid::Box(Obb::new(b.center, b.half_extents, b.rotation))));
+        .map(|b| {
+            (
+                b.build,
+                Solid::Box(Obb::new(b.center, b.half_extents, b.rotation)),
+            )
+        });
     let meshes = map
         .meshes
         .iter()
