@@ -70,7 +70,8 @@ melee material refund `ceil(budget × hpLost / maxHp)`, collapse after 0.3 s, ed
    them; a body pushed up a ramp stays grounded. No friction-material swapping, no step-up
    (the prefab has `CheckForStepOffset = 0`); the round capsule bottom climbs small lips.
    Crouching swaps to the legs capsule as in the prefab, so the transform sits 0.157 m lower.
-   No knockback, dive/glide, bounce pads or god mode yet (no Practice source of them).
+   No god mode. Knockback (Task 13, explosions: `projectile::knockback`, `Avatar::knockback`) keeps the
+   original's velocity factors and loss of control; dive/glide and bounce pads came with Task 12.
 4. **Camera and shots.** The original moves its camera once per rendered frame; the sim runs the
    frame-rate dependent zoom and recoil lerps in 60 Hz sub-steps **(inferred)**, with a 16:9 near
    plane for the collision rays **(inferred)**. The muzzle is a fixed point of the body

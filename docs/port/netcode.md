@@ -126,7 +126,10 @@ gameplay. The sim stays engine-free; the server binary has no Bevy.
    scoreboard marks it. In a `1v1` the match goes to the other player (section 8). A room whose last
    player left closes.
 
-## 7. Messages (`PROTOCOL_VERSION` 6)
+## 7. Messages (`PROTOCOL_VERSION` 7)
+
+Version 7 (Task 13): `Avatar` gained `knockback`, the snapshot's `Ext` `projectiles` (projectiles,
+explosive props, platform riders, lock-ons), `SimEvent` four variants, `Target::Prop`, `DamageCause::Explosion`.
 
 All messages are postcard-encoded enums; anything that does not decode exactly (trailing bytes
 included) closes the connection. The version is checked in `Hello`/`Welcome`.

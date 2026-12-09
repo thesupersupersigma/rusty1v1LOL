@@ -1,0 +1,18 @@
+// WeaponTest (Task 13, `sim::projectile`): an RPG (`ProjectileData` speed 20, `ExplosionData` radius 3) into
+// the barrel at (32.5, -45): `DamageToBuildings` 120 takes its 50 health, it primes and explodes 1 s later
+// (`ExplosiveProp`, radius 5) and sets off the barrel 5 m away, which sets off the next. Then a
+// ride on the moving platform (`MovingPlatform`, 3 m/s from (20, 0.5, -75) towards (85, 0.5, -75)).
+(
+  name: "rpg, barrel chain, platform",
+  mode: "WeaponTest",
+  seed: 3,
+  weapons: ["lol.1v1.weapons.melee.defaultpickaxe", "lol.1v1.weapons.rpg", "lol.1v1.weapons.grenade_launcher"],
+  steps: [
+    (ticks: 40, note: Some("in front of the barrels, RPG out"), teleport: Some((34.5, 0.2, -40.0)), input: (slot: Some(1))),
+    (ticks: 1, note: Some("aim at the barrel at (32.5, -45)"), look_at: Some((32.5, 0.6, -45.0))),
+    (ticks: 1, note: Some("fire"), input: (fire: true)),
+    (ticks: 90, note: Some("the rocket, the barrel, the chain")),
+    (ticks: 20, note: Some("onto the platform, 17.8 m along its first leg"), teleport: Some((38.0, 1.2, -75.0))),
+    (ticks: 80, note: Some("ride it")),
+  ],
+)
