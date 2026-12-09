@@ -202,7 +202,7 @@ pub fn rebind(
 
 /// TMP auto-size, roughly: the largest size in `range` at which the text fits the box on one line
 /// (inferred: an average glyph is half as wide as the size, a line 1.2 sizes high).
-fn fit_size(text: &str, size: Vec2, range: [f32; 2]) -> f32 {
+pub(crate) fn fit_size(text: &str, size: Vec2, range: [f32; 2]) -> f32 {
     let chars = text.chars().count().max(1) as f32;
     (size.x / (0.5 * chars))
         .min(size.y / 1.2)
@@ -680,7 +680,12 @@ fn show(
 }
 
 /// Sets the font size of a node's text.
-fn fit(fonts: &mut Query<&mut TextFont>, labels: &Query<&Label>, e: Option<Entity>, size: f32) {
+pub(crate) fn fit(
+    fonts: &mut Query<&mut TextFont>,
+    labels: &Query<&Label>,
+    e: Option<Entity>,
+    size: f32,
+) {
     let want = FontSize::Px(size);
     if let Some(mut f) = e
         .and_then(|e| labels.get(e).ok())

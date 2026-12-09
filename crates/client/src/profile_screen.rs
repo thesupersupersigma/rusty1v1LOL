@@ -11,7 +11,7 @@ use crate::account::Account;
 use crate::menu::{set_display, set_text, Flow, Screens};
 use crate::profile::Profile;
 use crate::ui::nav::Screen;
-use crate::ui::{Clicked, Label, TextField, Tree};
+use crate::ui::{Clicked, Label, TextField, Tree, Ui};
 
 /// `TMP_InputField.m_CharacterLimit` of every name field (`EnterNameScreen` #60747, the profile panels
 /// #24617 and #57523), and what `ProfilePanelHandler.TruncateName` cuts a shown name to.
@@ -114,6 +114,7 @@ fn screen(
     mut profile: ResMut<Profile>,
     mut account: ResMut<Account>,
     keys: Res<ButtonInput<KeyCode>>,
+    (ui, mut fonts): (Res<Ui>, Query<&mut TextFont>),
     mut editing: Local<Editing>,
 ) {
     let tree = |name: &str| screens.get(name).and_then(|e| trees.get(e).ok());
@@ -179,6 +180,17 @@ fn screen(
         .as_ref()
         .map(|n| n.chars().take(NAME_LIMIT).collect());
     set_display(&mut nodes, field, open);
+    // The field's text is TMP auto-sized (20..60) to its small box.
+    let text = format!("{INPUT}/Text Area/Text");
+    let typed = field
+        .and_then(|e| fields.get(e).ok())
+        .map(|f| f.value.clone());
+    if let (Some(n), Some(typed)) = (ui.node("profile", &text), typed) {
+        if let Some(range) = n.text.as_ref().and_then(|t| t.auto_size) {
+            let size = crate::settings::fit_size(&format!("{typed}|"), n.rect.size.into(), range);
+            crate::settings::fit(&mut fonts, &labels, t.get(&text), size);
+        }
+    }
     set_display(&mut nodes, at("NameText (TMP)"), !open && name.is_some());
     set_display(
         &mut nodes,

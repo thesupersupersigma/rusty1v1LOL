@@ -163,5 +163,6 @@ unique and a failed `player/nickname` was only logged). Offline the device's nam
 `EditName` button needed a login). **12 characters**: every name field of the original has `m_CharacterLimit: 12`
 (`EnterNameScreen` #60747, `ProfilePanel`s #24617, #57523) and `TruncateName` cuts a longer nickname
 (`DEC/ProfilePanelHandler.cs:197-204`), so the client's name fields stop at 12, shown names are cut to 12, and
-`PUT /me/name` cuts to 12 before the filter and the uniqueness check (replaces §4's 24). No cooldown or change limit:
+`PUT /me/name` cuts to 12 before the filter and the uniqueness check (replaces §4's 24). A name typed on the name screen while the first sign-in is under way is sent once signed in (before, the
+import's answer replaced it with none and the screen asked again). No cooldown or change limit:
 the original's client has none (the server's `player/nickname` is not on disk).

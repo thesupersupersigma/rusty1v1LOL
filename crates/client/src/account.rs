@@ -322,12 +322,16 @@ fn answered(acc: &mut Account, profile: &mut Profile, flow: &mut Flow, answer: A
                     Some(send("POST", format!("{base}/me/import"), token, body)),
                 )
             } else {
+                // A name typed while signing in (after the import left) is sent rather than lost.
+                let typed = profile.name.clone();
                 apply(&me, profile);
                 if acc.step == Step::Name {
                     acc.name_error = None;
                 }
-                if me.name.is_none() {
-                    flow.go(Screen::EnterName);
+                match (&me.name, typed) {
+                    (None, Some(n)) if acc.step != Step::Name => acc.rename = Some(n),
+                    (None, _) => flow.go(Screen::EnterName),
+                    _ => {}
                 }
                 if acc.me.is_none() {
                     info!("account: signed in as {:?}", me.name);
