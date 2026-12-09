@@ -47,7 +47,9 @@ Coroutines and `Update`s become deadlines on the world clock (`tick × 0.05 s` f
 master's own player), walk (`speed 1`, no sprint, turning to it) to a random other player until within 5 m
 (`_emoteStartingDistance`, PREFAB), stop, wait 3-5 s, double the distance, pick another; `GameStarted` stops
 it. → **Landing** at `DiveStateChanged(true)`: after the start, falling inside the `DiveStateTrigger` box
-(`DiveStateTrigger.cs`; a map without one: falling **(inferred)**). Emotes: not ported.
+(`DiveStateTrigger.cs`; a map without one: falling **(inferred)**). Emotes (Task 13, `skins.md` §8): 0.1-1.5 s after
+stopping at the target a random one of the bot's `BotEmotes`, stopped at the next target, at `GameStarted` and on
+leaving the state (`BotWaitingPlatform.cs:132-163`).
 
 **Landing** (`BotLanding.cs`, check every 0.1 s, PREFAB): steer at full speed to the first node of its first
 `BotPath` until within 1 m (XZ), then stop. → **Wandering** at `DiveStateChanged(false)`: grounded
@@ -111,7 +113,7 @@ build.
   faces): the body snaps, then turns on.
 * Guns that need a fresh press fire every other tick at most when held each cycle (`isFirstClick: true` in the
   original fires whenever the cooldown allows).
-* No 0-5 s spawn delay; no emotes; no champions, abilities (`ActiveAbilities[0]`), skins or names (§6);
+* No 0-5 s spawn delay; no champions, abilities (`ActiveAbilities[0]`), skins or names (§6);
   `MAX_PLAYERS_TARGETING_THE_SAME_PLAYER` (2) not checked: another brain's target is not in the world.
 * `IsTargettable` (champion invisibility) and `IsDowned` do not exist in the port: always targettable, never downed.
 * The original's Dijkstra (`DEC/Graph.cs`) orders ties by list order; `Nav::path` by index: equal-length paths may
@@ -155,7 +157,7 @@ and BR_Western: every bot lands, attacks, shoots and kills, the same seed gives 
 ## 8. Status
 
 Done: §1-§3 for every BR bot mode (BR_City, BR_Western, BR_Dragons_Island; BR_Practice_City as the original's
-code says). Missing: emotes, champions/abilities, skins/names, the 2-bots-per-target cap, the spawn delay, the
+code says), emotes (Task 13). Missing: champions/abilities, skins/names, the 2-bots-per-target cap, the spawn delay, the
 online difficulty by rating. Depends on: §6 (core), the Battle Royale family's platform, dive and glide.
 
 ## 9. Screenshots (Xvfb, `ignored/screenshots/task12/bots/`)

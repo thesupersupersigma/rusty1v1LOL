@@ -250,3 +250,66 @@ The script type-checks like the character one ([character.md](character.md) §8:
 the game's UnityEngine assemblies, stubs for UnityEditor) but has **never run in an editor**; it reads
 the Violet prefab's hierarchy as the export has it (`VIOLET/SM_Chr_Violet_01`,
 `VIOLET/Root/Hips/…/Head/SM_Chr_VioletFace_01`).
+
+## 8. Pickaxes, emotes and stickers (Task 13)
+
+**Decision: all three are in the build's offline data**, so all three are ported. What is backend-only is
+marked **(inferred)** below.
+
+| What | Where in the build (offline) | Backend only |
+|---|---|---|
+| Pickaxes (14 weapon skins `lol.1v1.weaponskins.melee.pickaxe.*`) | `EXP/Assets/Resources/LocalProductsData.asset` `_weaponSkinsProducts` (id, `ThumbnailAdress`); `EXP/Assets/GameObject/Pickaxe_0.prefab`: one `WeaponSkinPack` per skin (`_weaponSkinID` → node), `WeaponSkinManager._defaultSkinPack` = `pickaxe.default` | names, rarity, which are `Melee` (`WeaponSkinRemoteProductData.WeaponType`), ownership |
+| Emotes (24 dances) and stickers (76) | `_emotes` (`LocalEmoteProductData`: id, `Type`, `MainAnimationName`, `ScaleSize`, thumbnail); the 31 `FullBodyOverride` states of `PlayerAnimator` and their clips, all baked into `character.glb` | names, rarity, ownership, the default wheel (`FirebaseProductsData.DefaultProducts`) |
+| Thumbnails | `ignored/re/addressables_catalog.csv` maps each key to a PNG of the export (`emotesthumbnails` bundle, `Store/WeaponSkins/Melee/Pickaxe/`) | |
+| Rules | `EmotesData.asset` (layer 5, `_stickerDisplayTime` 2.5 s, scales 0.08 / 0.1 / 0.15, wheel colours), `GameProperties._defaultOfflineEmotesNumber` 8, `PolyPlayer/InGameSticker` at (0, 2.2, 0.1) | |
+
+**Data.** `data/original/locker.ron` (`crates/data/src/locker.rs`, `tools/datagen/src/locker.rs`), part of the
+data pack: the default pickaxe and 13 pickaxes (`pickaxe.test`, the bat `GameProperties._defaultWeapons` names, has
+no picture and is not listed **(inferred)**), the 100 emotes in `_emotes` order (an index into this list is what
+`PlayerInput::emote` carries) with each one's state, picture, scale and **duration**: a dance lasts until its last
+state's exit transition starts (clip length / speed × exit time along the chain, e.g. Flair 0.85 → Flair2 0.899 =
+3.69 s), a sticker `_stickerDisplayTime`. Names are made from the asset names **(inferred)**, every item is `Common`
+**(inferred)**, the default wheel is the first six dances and two stickers **(inferred**; offline the original's
+wheel is empty). The pictures are copied by `tools/scripts/extract_locker_art.py` to `ignored/assets/ui/locker/`
+(art: never in git).
+
+**Pickaxes.** The locker's Pickaxes category (`SpecialCategoryController`) lists them; equip is select, then press
+again (`EquipProduct`) → `Profile::pickaxe`. The join sends it (`ClientMsg::Hello::pickaxe`, protocol 7: the
+original's `EquippedWeaponSkins` player property); the room turns an unknown id into the default and puts the
+accepted one in the roster (`RosterEntry::pickaxe`); bots hold the default (`WeaponModel.InitWeaponSkin`:
+`Init(string.Empty)` for a bot). Every client draws each player's pickaxe from the skin's node of the pickaxe model
+(`Library::held`, `WeaponSkinManager.InitSkin`). Not sim state: it changes nothing in play.
+
+**Emotes** (`crates/sim/src/emote.rs`, the server decides who emotes, `EmoteManager.cs`):
+
+| Original | Port |
+|---|---|
+| `OpenWheel` (32, `B`) held 0.1 s shows the wheel (`ChoiceWheelManager`, `GetButtonTimedPressDown(32, 0.1)`); the pointer's direction snapped to 45° highlights an option and remembers it (`_lastId`); releasing plays it (a quick tap plays the last one again); a click plays the option; not while dead or paused | same (`emote_view.rs`, the converted `choice_wheel` screen = NormalMap #8242); the mouse stays captured and steers a virtual pointer, the camera does not turn while the wheel shows **(inferred)**; the click's 0.1 s press animation is left out |
+| `EmotePressed` → RPC `PlayEmoteInGame` to all | `PlayerInput::emote`; the sim sets `Avatar::emote` (start and end tick), replicated with the avatar |
+| a dance needs `!IsDiving` (`CanPlayEmote`; diving stays on while gliding) | same |
+| `StopEmote`: moving (`vThirdPersonInput.cs:116`), a shot or swing (`WeaponsController.cs:1076`), a reload starting or ending (`:1449`, `:1469`), the zoom toggling (`:1654`), dying (`OnDisable`) | same; works while waiting for players too (`CanShowWheel` does not check the match) |
+| the dance ends when its animation is done (`WaitForAnimation`) | at `locker.ron`'s duration; the client's animator leaves the state by the same exit transition |
+| `animator.Play(MainAnimationName, 5, 0)`, `StopEmote` trigger | the client's animator runs layer 5 (`FullBodyOverride`) from `animator.ron` (`character::emote`) |
+| emote sounds (`Sound`: none set in `_emotes`) | nothing to play |
+
+**Stickers.** In a match a sticker plays no animation (`EmoteUtils.PlayEmote`): its picture shows over the head
+(`InGameSticker`, `AlignToCamera`) at `ScaleSize`'s scale for 2.5 s (`emote_view.rs`). Its pop-in clip
+(`InGameSticker_0.anim`) and sound are not ported. In the locker a sticker plays its `Sticker` hold with the picture
+beside the head (`_menuSticker`'s place is not converted) **(inferred)**.
+
+**Bots** (`BotWaitingPlatform`, `brbots.rs`): on reaching the player they walked to, a bot stops and 0.1-1.5 s later
+plays a random one of its `BotEmotes` (`bots.ron`; the draw of the delay comes before the 3-5 s wait's, as in
+`OnReachedTarget`); `StopEmote` when it picks its next target, at `GameStarted` and when it leaves the state. The
+delayed call is not cancelled by a state change, as in the original (a dance is then refused while diving).
+
+**Hashes.** `Avatar::emote` is hashed only while set, so no existing scenario changes
+(`tools/simcli/scenarios/*.ron`: all 14 hashes as before). BR bot matches change: the bots draw two more numbers
+per platform stop and emote (`crates/sim/tests/brbots.rs` checks only that a seed replays the same). New:
+`tools/simcli/scenarios/emotes.ron` (hash `c3cd6d656441d96a`), `crates/sim/tests/emote.rs` (scenario hash
+`e60a06ab58aed949`).
+
+| | 1:1 | (inferred) | missing |
+|---|---|---|---|
+| Pickaxes | ids, nodes, default, join/roster, bots' default | names, all owned, `test` not listed, preview in the hand | rarity, the weapon-alone preview |
+| Emotes | ids, states, durations, start/stop rules, wheel keys and selection, bots' emotes | names, all owned, the default wheel, virtual pointer | drag and drop in the locker, customization-mode animations, loop flag (`LoopEmote` is not a parameter of this controller) |
+| Stickers | ids, pictures, scale, display time, place over the head | locker preview place | pop-in animation, sound |
