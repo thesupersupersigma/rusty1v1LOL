@@ -96,13 +96,15 @@ const MENU_SCREENS: &[(&str, Option<Screen>)] = &[
     ("locker_background", Some(Screen::Locker)),
     ("locker", Some(Screen::Locker)),
     ("enter_name", Some(Screen::EnterName)),
+    ("trophy_road_background", Some(Screen::TrophyRoad)),
+    ("trophy_road", Some(Screen::TrophyRoad)),
     ("top_panel", None),
     ("loader", None),
 ];
 
-/// Lobby parts that need the original's backend (`docs/port/ui.md` §3, §5): left out.
+/// Lobby parts that need the original's backend (`docs/port/ui.md` §3, §5): left out. The rank bar is
+/// `progression.rs`'s (shown when signed in).
 const LOBBY_HIDDEN: &[&str] = &[
-    "TopLeftLayout/RankBar",
     "TopLeftLayout/NewsButton",
     "TopLeftLayout/RetryConnection",
     "LeftLayoutHolder",

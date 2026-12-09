@@ -3,7 +3,7 @@
 //! the stats it writes into the backend (brainstorm 1.26: results are never taken from a client).
 use crate::RosterEntry;
 use rusty1v1_data::modes::{ModeInfo, WinConditionType};
-use rusty1v1_sim::game::Outcome;
+use rusty1v1_sim::game::{Match, Outcome};
 use rusty1v1_sim::EntityId;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -105,28 +105,103 @@ pub struct PlayerResult {
     pub result: MatchResult,
     pub kills: u32,
     pub deaths: u32,
+    /// `MatchResultInfo.GetPlayerPlacement`, from 1 ([`placement`]).
+    pub placement: u32,
+    /// Players, or teams in a team mode (`RankRoadManager.GetModeRankXPGain`'s count).
+    pub places: u32,
+    /// My teammates' kills (`PlayersManager.GetTeamKills`).
+    pub team_kills: u32,
+    /// Left mid-game (`MatchResultInfo.LeftMidGame`).
+    pub left: bool,
+    /// The match ran out of time (no legacy rating change: `GameManager`'s `_remainingTime > 0`).
+    pub timed_out: bool,
 }
 
 /// The results of the players of `roster` that have an account (`accounts`: player → account). A player whose
-/// row says they left lost (`MatchResultInfo`: "left mid-game").
+/// row says they left lost (`MatchResultInfo`: "left mid-game"). `deaths`: when each player last died (tick).
 pub fn results(
     mode: &ModeInfo,
-    outcome: &Outcome,
+    g: &Match,
     roster: &[RosterEntry],
     accounts: &[(EntityId, u64)],
+    deaths: &[(EntityId, u64)],
 ) -> Vec<PlayerResult> {
+    let Some(outcome) = g.outcome.as_ref() else {
+        return Vec::new();
+    };
+    let mut teams: Vec<u8> = g.players.iter().filter_map(|&p| g.team_of(p)).collect();
+    teams.sort_unstable();
+    teams.dedup();
+    let places = if mode.is_teams {
+        teams.len()
+    } else {
+        g.players.len()
+    };
     accounts
         .iter()
         .filter_map(|&(player, account)| {
             let row = roster.iter().find(|r| r.player == player)?;
+            let team_kills = roster
+                .iter()
+                .filter(|r| {
+                    r.player != player && mode.is_teams && g.team_of(r.player) == g.team_of(player)
+                })
+                .map(|r| r.kills)
+                .sum();
             Some(PlayerResult {
                 account,
                 result: result_of(mode, Some(outcome), player, !row.connected),
                 kills: row.kills,
                 deaths: row.deaths,
+                placement: placement(mode, g, player, deaths) as u32,
+                places: places as u32,
+                team_kills,
+                left: !row.connected,
+                timed_out: outcome.timed_out,
             })
         })
         .collect()
+}
+
+/// `MatchResultInfo.GetPlayerPlacement`: teams by score or by their last death (`GetTeamsSortedByScore`,
+/// `GetTeamsSortedByDeathTime(hasGameEnded)`), players by `GetPlayersSortedByTeamsAndScore` or by death time
+/// (the living first, then the latest death; `GetPlayersSortedByDeathTime`). From 1.
+pub fn placement(mode: &ModeInfo, g: &Match, me: EntityId, deaths: &[(EntityId, u64)]) -> usize {
+    let died = |p: EntityId| deaths.iter().find(|d| d.0 == p).map_or(u64::MAX, |d| d.1);
+    let winners = g.outcome.as_ref().map_or(&[][..], |o| &o.winners[..]);
+    if mode.is_teams {
+        let mut teams: Vec<u8> = g.players.iter().filter_map(|&p| g.team_of(p)).collect();
+        teams.sort_unstable();
+        teams.dedup();
+        let key = |t: u8| -> u64 {
+            if mode.win_condition_type == WinConditionType::ScoreBased {
+                u64::MAX - g.team_scores.get(t as usize).copied().unwrap_or(0).max(0) as u64
+            } else {
+                // The latest death of the team; a living member counts as never (the game has ended).
+                let last = g
+                    .players
+                    .iter()
+                    .filter(|&&p| g.team_of(p) == Some(t))
+                    .map(|&p| died(p))
+                    .max()
+                    .unwrap_or(0);
+                u64::MAX - last
+            }
+        };
+        teams.sort_by_key(|&t| key(t));
+        return g
+            .team_of(me)
+            .and_then(|t| teams.iter().position(|&x| x == t))
+            .map_or(0, |i| i + 1);
+    }
+    let mut ps = g.players.clone();
+    if mode.win_condition_type == WinConditionType::ScoreBased {
+        let score = |p: EntityId| g.scores.iter().find(|s| s.0 == p).map_or(0, |s| s.1);
+        ps.sort_by_key(|&p| (!winners.contains(&p), std::cmp::Reverse(score(p))));
+    } else {
+        ps.sort_by_key(|&p| std::cmp::Reverse(died(p)));
+    }
+    ps.iter().position(|&p| p == me).map_or(0, |i| i + 1)
 }
 
 /// What a player wears, as ids of `skins.ron` / `locker.ron`; `None` is the default (`ServerUser.Skins`).
@@ -221,12 +296,19 @@ mod tests {
             tie: false,
             timed_out: false,
         };
+        let mut g = Match::new();
+        g.players = vec![1, 2, 3];
+        g.outcome = Some(outcome);
         let r = results(
             mode,
-            &outcome,
+            &g,
             &[row(1, true), row(2, false), row(3, true)],
             &[(1, 10), (2, 20)],
+            &[(2, 5), (3, 9)],
         );
+        // The living first, then the latest death.
+        assert_eq!((r[0].placement, r[1].placement, r[0].places), (1, 3, 3));
+        assert!(r[1].left && !r[0].left);
         assert_eq!(
             r.iter().map(|p| (p.account, p.result)).collect::<Vec<_>>(),
             [(10, MatchResult::Win), (20, MatchResult::Loss)]
