@@ -30,6 +30,11 @@ fn load(db: &rusqlite::Connection, account: u64) -> rusqlite::Result<Progression
         .unwrap_or_default())
 }
 
+/// The account's trophies, its matchmaking rating (`GameModeConnector.GetUserRating`); 0 when unreadable.
+pub fn trophies(b: &Backend, account: u64) -> i32 {
+    load(&b.db(), account).map_or(0, |p| p.trophies)
+}
+
 /// Answers the requests that are this feature's (`None`: not ours).
 pub fn route(b: &Backend, me: &Account, req: &Request) -> Option<Reply> {
     if req.path != "/me/progression" {
@@ -66,11 +71,20 @@ mod tests {
         let (s, p) = call(&b, &t, "GET", "/me/progression", "");
         assert_eq!((s, p["trophies"].as_i64()), (200, Some(0)));
         // A client cannot write it: not here, not through its profile.
-        let fake = r#"{"trophies":9999,"highest":9999}"#;
+        let fake = r#"{"trophies":9999,"highest":9999,"ratings":{"OneVsOne":9999}}"#;
         assert_eq!(call(&b, &t, "PUT", "/me/progression", fake).0, 405);
         assert_eq!(call(&b, &t, "POST", "/me/progression", fake).0, 405);
         assert_eq!(call(&b, &t, "PUT", "/me/profile", fake).0, 200);
         assert_eq!(call(&b, &t, "GET", "/me/progression", "").1["trophies"], 0);
+        assert_eq!(
+            call(&b, &t, "GET", "/me/progression", "").1["ratings"],
+            serde_json::json!({})
+        );
+        assert_eq!(
+            super::trophies(&b, 0),
+            0,
+            "the matchmaking rating of nobody"
+        );
         assert_eq!(call(&b, "", "GET", "/me/progression", "").0, 401);
         // The game server's record: a Showdown win with 3 kills.
         let id = call(&b, &t, "GET", "/me", "").1["id"].as_u64().unwrap();
@@ -98,5 +112,10 @@ mod tests {
         let win = rusty1v1_protocol::api::progression::table().xp_per_rank[0].1[0];
         assert_eq!(p["trophies"], win + 3, "{p}");
         assert_eq!(p["highest"], win + 3);
+        assert_eq!(
+            super::trophies(&b, id),
+            win + 3,
+            "what the lobby matches by"
+        );
     }
 }

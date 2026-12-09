@@ -317,3 +317,52 @@ unique and a failed `player/nickname` was only logged). Offline the device's nam
 `PUT /me/name` cuts to 12 before the filter and the uniqueness check (replaces §4's 24). A name typed on the name screen while the first sign-in is under way is sent once signed in (before, the
 import's answer replaced it with none and the screen asked again). No cooldown or change limit:
 the original's client has none (the server's `player/nickname` is not on disk).
+
+### 9.5 Rating and matchmaking by rating (Task 15, B2)
+
+**The original has three numbers a player could call a rating**; what each did decides what we port.
+
+| Number | Original | Shown? | Used for | Here |
+|---|---|---|---|---|
+| Trophies (rank road XP) | `UserRankRoadSeason.XP`; gained per match (§9.1) | lobby rank bar, trophy road, solo result board | **the matchmaking rating**: `GameModeConnector.GetUserRating` (`DEC/Assets/Scripts/GameModeConnector.cs:270-278`), `PartyGameConnector.GetUserRating` (`DEC/PartyGameConnector.cs:203-206`), the Unity Matchmaker ticket's `Trophies`/`MMR` (`DEC/Justplay/Matchmaking/Matchmaker.cs:153-170`) | §9.1 (Task 14), and now the lobby's rating |
+| Legacy rating per `RankType` | `CustomRating`/`BoxRating`/`DuosRating` (`DEC/GeneralDataModel.cs:43-55, 87-105`), changed by `RatingSettings.GetRatingChange` (`DEC/RatingSettings.cs`, `Resources/RatingSettings.asset`) in `GameManager.UpdateGameFinishedStats` (`DEC/Assets/Scripts/GameManager.cs:683-696`: online, `ShouldUpdateRank`, time not run out, no change on a tie) | only its change: the result boards' trophies (`FFALeaderboardManager.cs:33`, `MatchResultInfo.RankChange`); the total never | nothing else | §9.1 (Task 14): `api::progression::rating_change`, kept in `Progression::ratings`, start 0 (`GeneralDataModel.DEFAULT_COMPETITIVE_RATING`) |
+| Elo / OpenSkill (MMR) | `GeneralData.Elo` 1000, `OpenskillModel {mu 25, sigma 8.333333}` (`DEC/MmrHelper.cs:10-16`, `DEC/PlayerMMR.cs`); after each counted match the client asks `rating/updateMMR` (guests `rating/guestMMR` with their stored values) naming the players just above and below it by kills and the placement groups (`DEC/MmrHelper.cs:22-44`); the math is on JustPlay's server, not on disk | never (only analytics, `AnalyticsManager.cs:416`) | the Unity Matchmaker ticket's per-player `customData` only (`MatchmakerPlayer.cs:21-22`), whose matching rules were Unity's server's | **left out**: invisible, its update rule is not on disk, and no matching rule we can see reads it (see below) |
+
+`RatingSettings.asset` (`Rating`: win / loss): 0: +8/0, 50: +8/−1, 100: +8/−2, 200: +8/−3, 300: +8/−4, 400: +8/−5,
+500: +8/−6, 600: +8/−7, 700: +8/−8, 800: +7/−9, 900: +6/−10, 1000: +5/−11, 1100: +4/−12, 1200: +3/−12; the step is
+the highest level at or below the current rating. No placement or provisional games: the first level's loss of 0 is
+the only protection a new player gets. Hand-checked in `api::progression` tests and end to end (below).
+
+**Matchmaking by rating** (`crates/protocol/src/lobby.rs`, `ranked`, `rating_window`, `Lobby::pick`). The server reads
+a signed-in connection's trophies when it arrives (`progression::trophies`) and passes them in `Signed::rating`;
+anonymous connections are 0 (the original's `?? 0`). The rules, from `GameModeConnector` and `ModeInfo`:
+
+| Rule | Original | Here |
+|---|---|---|
+| When rating counts | `ShouldUseRank` (`GameModeConnector.cs:419-430`): `IsCompetitive`, or `MatchmakingType == PhotonRanked` with `PhotonNetwork.CountOfPlayers >= LowPopulation` (100); otherwise the first open room of the mode | same; "players online" = the lobby's connections, queued and playing (**inferred**: Photon counted everyone connected to its master server, menus included) |
+| The window | a rated room is made with `[r − InitialRange, r + InitialRange]` (`ModeInfo.GetRoomInitialDynamicRangeToUseByPlayerRating`, `ModeInfo.cs:671-688`; `InitialRange` 10); every `RangeIncreaseTime` s (1 or 2) cycle `k` widens both ends by `k × RoundToInt(RangeIncreaseFactor / CountOfPlayers)` (6000), × `HardIncreaseFactor` (6) once `k × RangeIncreaseTime ≥ MaxWaitTimeBeforeHardIncrease` (8) (`GameModeConnector.cs:227-268`, `ModeInfo.cs:584-588`) | same numbers from `modes.ron`; `rating_window` |
+| Who joins whom | a searching player joins a room whose `[C1, C2]` holds its rating (`ConnectionProperties.GetRankedSqlFilter`), else makes its own room and waits there | one central queue: each waiting player (or party) is a room, oldest first; another fits when its rating is in that room's window **or** the room's rating is in its own window (both are waiting rooms). Deliberate: Photon players never left their own room for a matching one, so two lone far-apart players could wait forever |
+| Parties | the leader searches with his own rating (`PartyGameConnector.cs:197, 233`), members' slots reserved | the party's first queued member's rating; parties stay whole (Task 14 rules unchanged) |
+| Room size, autostart | `MaxPlayers`; `MinPlayers` + `MaxWaitTimeUntilAutostart` | unchanged (the oldest of the group's wait) |
+| Bots | `IsBRBotsMode` fill free places (`Room::fill_bots`, netcode §12); by-rating bots and difficulty (`ModeInfoOverrideByRating`: `MinBots`, `BotDifficulty`) are remote config | unchanged; no by-rating overrides |
+
+**(inferred)** values, all remote config not on disk: `ModeInfoOverrides` none (`OverridenInitialRange`,
+`OverridenRangeIncreaseFactor`, `OverridenLowPopulation`, `RoomRangeBasePopulation`, `ModeInfoOverrideByPlayerRating`,
+`FixedMatchmakingGroupRangesByRating`: the asset's defaults are used); `MatchmakingRemoteSettings`
+`trophy_count_weight` 1, `power_score_weight` 0 (the rating is the trophies, as the client did without the setting;
+there is no power score here); the 11 `UnityMatchmaker` modes (all competitive) use the Photon rules above (their
+ticket rules were Unity's server's); "online" as above.
+
+**Only the game server writes ratings.** Trophies and the legacy ratings live in `progression` (migration
+`0101_progression`, no new table: the matchmaking rating is the trophies), written in `Backend::record`'s transaction
+(`progression::on_result`); `GET /me/progression` reads them, any other method is `405`, and `PUT /me/profile` ignores
+them. No endpoint shows another player's rating (the original showed none either: the result rows' rank icons are off).
+The client already shows them where the original does (§9.1, `docs/port/ui.md`): no client change in this step.
+
+**Tests.** `cargo test -p rusty1v1-protocol lobby` (`the_rating_window_widens_like_the_original`: windows written out
+by hand; `close_ratings_match_at_once_and_far_ones_after_the_window_widens`;
+`below_low_population_a_ranked_mode_matches_first_come`; `a_party_searches_with_its_first_members_rating_and_stays_whole`;
+`bots_still_fill_a_rated_room`; the Task 10–14 lobby tests unchanged), `cargo test -p rusty1v1-backend progression`
+(a client cannot write trophies or ratings; `trophies` reads what `record` wrote), `cargo test -p rusty1v1-server
+--test progression` (two signed-in bots play `BoxFight_1v1_Competitive` twice through the real server; after the
+second match, matched by rating, Alpha has 40 trophies and a `BoxOneVsOne` rating of 16, computed by hand).

@@ -319,9 +319,13 @@ pub fn serve(
                         party: backend
                             .as_deref()
                             .and_then(|b| rusty1v1_backend::social::queued(b, a.id)),
+                        rating: backend
+                            .as_deref()
+                            .map_or(0, |b| rusty1v1_backend::progression::trophies(b, a.id)),
                         name: a.name,
                     });
                     let party = signed.as_ref().and_then(|s| s.party);
+                    let rating = signed.as_ref().map(|s| s.rating);
                     let id = lobby.add_signed(t, signed);
                     log!(
                         start,
@@ -330,7 +334,8 @@ pub fn serve(
                         conn = id,
                         peer = peer,
                         account = account,
-                        party = party
+                        party = party,
+                        rating = rating
                     );
                 }
                 Err(e) => log!(start, "warn", "handshake_failed", peer = peer, error = e),
