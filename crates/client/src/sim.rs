@@ -76,7 +76,8 @@ pub struct Joining {
 
 impl Joining {
     /// Offline: the room in this process, one player. `netsim` delays and drops messages on the
-    /// in-memory pipe to try prediction locally.
+    /// in-memory pipe to try prediction locally. `look` is the (skin, pickaxe) worn.
+    #[allow(clippy::too_many_arguments)]
     pub fn offline(
         data: &DataPack,
         mode: &str,
@@ -84,14 +85,22 @@ impl Joining {
         script: Option<Vec<Step>>,
         netsim: Option<NetSim>,
         name: &str,
-        skin: &str,
+        look: (&str, &str),
     ) -> Result<Self, String> {
         let room = Room::new(data, mode, seed, 1).map_err(|e| e.to_string())?;
         let mut local = Host::new(room);
         let (server_end, client_end) = pair(netsim, seed);
         local.add(Box::new(server_end));
         let min_lead = i32::from(netsim.is_some());
-        let session = Session::connect(Box::new(client_end), data.clone(), name, skin, min_lead);
+        let session = Session::queue(
+            Box::new(client_end),
+            data.clone(),
+            name,
+            look,
+            "",
+            None,
+            min_lead,
+        );
         Ok(Self {
             session,
             local: Some(local),
@@ -106,14 +115,14 @@ impl Joining {
         transport: Box<dyn Transport>,
         data: &DataPack,
         name: &str,
-        skin: &str,
+        look: (&str, &str),
         url: &str,
         mode: &str,
         team: Option<u8>,
         script: Option<Vec<Step>>,
     ) -> Self {
         Self {
-            session: Session::queue(transport, data.clone(), name, skin, mode, team, 1),
+            session: Session::queue(transport, data.clone(), name, look, mode, team, 1),
             local: None,
             script,
             server: Some(url.to_owned()),
@@ -595,7 +604,7 @@ pub(crate) mod tests {
         let data = data();
         let skin = data.skins.default.clone();
         let mut j =
-            Joining::offline(&data, "Practice", seed, script, None, "Player", &skin).unwrap();
+            Joining::offline(&data, "Practice", seed, script, None, "Player", (&skin, "")).unwrap();
         assert!(j.poll(), "offline join takes one exchange");
         j.into_sim()
     }
@@ -697,7 +706,7 @@ pub(crate) mod tests {
                 Some(sc.steps.clone()),
                 None,
                 "Player",
-                &data.skins.default,
+                (&data.skins.default, ""),
             )
             .unwrap();
             assert!(j.poll());

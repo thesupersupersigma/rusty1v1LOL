@@ -16,6 +16,7 @@ pub mod curve;
 pub mod error;
 pub mod input;
 pub mod io;
+pub mod locker;
 pub mod map;
 pub mod modes;
 pub mod player;
@@ -46,6 +47,8 @@ pub mod files {
     pub const SKINS: &str = "skins.ron";
     /// The bots' difficulty tables (Task 12).
     pub const BOTS: &str = "bots.ron";
+    /// The locker's pickaxes, emotes and stickers (Task 13; ids and numbers, the art is not data).
+    pub const LOCKER: &str = "locker.ron";
     /// The offline training scenes' targets and tutorials (Task 12).
     pub const TRAINING: &str = "training.ron";
     /// The Zombies modes' waves and zombies (Task 12; read by `sim::zombies`, not part of
@@ -84,7 +87,7 @@ pub mod files {
         "maps/LongTutorial.ron",
     ];
     /// Every file [`DataPack`](crate::DataPack) loads but the maps.
-    pub const TABLES: [&str; 12] = [
+    pub const TABLES: [&str; 13] = [
         MODES,
         WEAPONS,
         ARMOR,
@@ -97,6 +100,7 @@ pub mod files {
         SKINS,
         BOTS,
         TRAINING,
+        LOCKER,
     ];
     /// Every file [`DataPack`](crate::DataPack) loads.
     pub fn all() -> impl Iterator<Item = &'static str> {
@@ -123,6 +127,8 @@ pub struct DataPack {
     pub skins: skins::SkinsFile,
     pub bots: bots::BotsFile,
     pub training: training::TrainingFile,
+    /// Pickaxes, emotes and stickers: the server checks the ids, the sim times the emotes.
+    pub locker: locker::LockerFile,
 }
 
 impl DataPack {
@@ -163,6 +169,7 @@ impl DataPack {
             skins: parse(r, files::SKINS)?,
             bots: parse(r, files::BOTS)?,
             training: parse(r, files::TRAINING)?,
+            locker: parse(r, files::LOCKER)?,
         })
     }
 
@@ -181,6 +188,7 @@ impl DataPack {
         }
         self.animator.validate()?;
         self.skins.validate()?;
+        self.locker.validate()?;
         self.validate_cross()
     }
 
@@ -228,6 +236,14 @@ impl DataPack {
 
         for map in std::iter::once(&self.practice_map).chain(&self.maps) {
             self.validate_map(map)?;
+        }
+        // The bots' emotes (`BotsManager._botsInitializationData[i].BotEmotesIds`) play from `locker.ron`.
+        for b in self.bots.managers.iter().flat_map(|m| &m.bots) {
+            for id in &b.emotes {
+                ensure(self.locker.emote(id).is_some(), || {
+                    format!("bots: emote {id:?} is not in locker.ron")
+                })?;
+            }
         }
         Ok(())
     }

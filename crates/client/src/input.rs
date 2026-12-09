@@ -36,6 +36,8 @@ pub enum Action {
     ClearBuilds,
     /// `DropWeapon` (48).
     DropWeapon,
+    /// `OpenWheel` (32): the emote wheel (`emote_view.rs`).
+    OpenWheel,
 }
 
 pub const BUILD_ORDER: [BuildingType; 4] = [
@@ -46,7 +48,7 @@ pub const BUILD_ORDER: [BuildingType; 4] = [
 ];
 
 /// Rewired action id (and axis direction) to client action. Ids without a client meaning
-/// (traps, abilities, emotes, spectate, UI navigation) are `None`.
+/// (traps, abilities, spectate, UI navigation) are `None`.
 fn action(id: i32, negative: bool) -> Option<Action> {
     Some(match id {
         0 => Action::Jump,
@@ -60,6 +62,7 @@ fn action(id: i32, negative: bool) -> Option<Action> {
         9 => Action::Interact,
         10 => Action::Rotate,
         48 => Action::DropWeapon,
+        32 => Action::OpenWheel,
         14 if negative => Action::Left,
         14 => Action::Right,
         15 if negative => Action::Back,
@@ -267,6 +270,10 @@ pub struct Controls {
     pub edit: Option<u32>,
     /// In edit mode the mouse buttons belong to the tile overlay.
     pub editing: bool,
+    /// The emote picked on the wheel, sent with the next tick (`emote_view.rs`).
+    pub emote: Option<u16>,
+    /// The emote wheel has the mouse: no look, no shooting.
+    pub wheel: bool,
 }
 
 impl Controls {
@@ -294,7 +301,7 @@ impl Controls {
         let hit = |a: Action| self.latched.contains(&a);
         let axis =
             |plus: Action, minus: Action| f32::from(i8::from(down(plus)) - i8::from(down(minus)));
-        let mouse = !self.editing;
+        let mouse = !self.editing && !self.wheel;
         let input = PlayerInput {
             player: 0,
             move_x: axis(Action::Right, Action::Left),
@@ -314,6 +321,8 @@ impl Controls {
             edit: self.edit.take(),
             clear_builds: hit(Action::ClearBuilds),
             drop_weapon: hit(Action::DropWeapon),
+            emote: self.emote.take(),
+            stop_emote: false,
         };
         self.latched.clear();
         input
@@ -460,7 +469,9 @@ fn collect(
         controls.release_all();
         return;
     }
-    look.turn(motion.delta, sensitivity(&sim, &profile.settings));
+    if !controls.wheel {
+        look.turn(motion.delta, sensitivity(&sim, &profile.settings));
+    }
     controls.begin_frame();
     for &(action, b) in &keymap.0 {
         let (held, just) = match b {
@@ -514,7 +525,7 @@ impl Plugin for InputPlugin {
             // Before `Sim::advance`, so this frame's input reaches this frame's ticks.
             .add_systems(
                 PreUpdate,
-                (grab_cursor, collect)
+                (grab_cursor, collect, crate::emote_view::wheel_input)
                     .chain()
                     .after(bevy::input::InputSystems)
                     .run_if(resource_exists::<Sim>),

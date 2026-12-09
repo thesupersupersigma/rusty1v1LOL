@@ -31,6 +31,8 @@ const MIN_MOBILE_DISTANCE: f32 = 0.4;
 /// `BotWaitingPlatform`: `_emoteStartingDistance` (doubles each cycle), the 3-5 s between targets.
 const EMOTE_DISTANCE: f32 = 5.0;
 const EMOTE_TARGET_DELAY: (f32, f32) = (3.0, 5.0);
+/// `BotWaitingPlatform.OnReachedTarget`: the emote starts 0.1-1.5 s after reaching the target.
+const EMOTE_DELAY: (f32, f32) = (0.1, 1.5);
 /// `BotLanding._landingStateChecksCycleTime`, `_minimumDistanceFromLandingSpot`.
 const LANDING_CHECK: f64 = 0.1;
 const LANDING_REACHED: f32 = 1.0;
@@ -347,10 +349,14 @@ pub struct BrBot {
     mobility_time: f64,
     last_shot: f64,
     shrinking: bool,
+    /// `AsyncHelper.WaitAndExecute(.., ShowRandomEmote)`: when the pending emote starts (Task 13).
+    emote_at: Option<f64>,
     // This think's actions.
     fire: bool,
     jump: bool,
     equip: Option<u8>,
+    emote: Option<u16>,
+    stop_emote: bool,
 }
 
 impl BrBot {
@@ -383,9 +389,12 @@ impl BrBot {
             mobility_time: 0.0,
             last_shot: f64::NEG_INFINITY,
             shrinking: false,
+            emote_at: None,
             fire: false,
             jump: false,
             equip: None,
+            emote: None,
+            stop_emote: false,
         }
     }
 
@@ -415,6 +424,7 @@ impl BrBot {
     fn set_state(&mut self, w: &World, me: EntityId, s: State) {
         // `ExitState`.
         match &self.state {
+            State::WaitingPlatform(_) => self.stop_emote = true,
             State::Wandering { .. } => self.stop(),
             State::Attacking { .. } => {
                 self.target = None;
@@ -512,6 +522,7 @@ impl BrBot {
         if started && !p.stopped {
             p.stopped = true;
             self.stop();
+            self.stop_emote = true;
         }
         // `OurPlayerSpawned`: a human of the room is in (inferred: the master's own player).
         if !p.started
@@ -527,18 +538,20 @@ impl BrBot {
         if p.started && !p.stopped {
             if let Some(until) = p.until {
                 if now >= until {
-                    // Next cycle: twice the distance, another player.
+                    // Next cycle: twice the distance, another player, the emote stopped.
                     p.until = None;
                     p.distance *= 2.0;
                     p.target = self.random_player(w, me);
+                    self.stop_emote = true;
                 }
             } else if let Some(t) = p.target {
                 let (a, b) = (w.avatars[me as usize].pos, w.avatars[t as usize].pos);
                 if flat(a).distance(flat(b)) > p.distance {
                     self.move_to(Goal::Player(t), false, 1.0, true);
                 } else {
-                    // `OnReachedTarget`: stop, emote after 0.1-1.5 s (no emotes in the port), wait 3-5 s.
+                    // `OnReachedTarget`: stop, emote after 0.1-1.5 s, wait 3-5 s (that order of draws).
                     self.stop();
+                    self.emote_at = Some(now + self.range(EMOTE_DELAY) as f64);
                     let wait = self.range(EMOTE_TARGET_DELAY) as f64;
                     p.until = Some(now + wait);
                 }
@@ -950,9 +963,12 @@ impl BrBot {
             jump: self.jump,
             fire,
             slot: self.equip,
+            emote: self.emote,
+            stop_emote: self.stop_emote,
             ..PlayerInput::default()
         };
         (self.fire, self.jump, self.equip) = (false, false, None);
+        (self.emote, self.stop_emote) = (None, false);
         input
     }
 
@@ -1047,6 +1063,24 @@ impl Brain for BrBot {
             State::Attacking { check, sub } => self.attacking(w, me, check, sub),
         }
         self.obstacle_handler(w, me);
+        // `ShowRandomEmote` (`BotWaitingPlatform.cs:152-156`): one of the bot's `BotEmotes`, whatever the
+        // state is by then (the delayed call is not cancelled); `isBot` sends no user id.
+        if self.emote_at.is_some_and(|t| now(w) >= t) {
+            self.emote_at = None;
+            let ids = manager(&self.data, w)
+                .and_then(|m| m.bots.get(self.index))
+                .map(|b| b.emotes.clone())
+                .unwrap_or_default();
+            if !ids.is_empty() {
+                let id = &ids[self.rng.index(ids.len())];
+                self.emote = w
+                    .cfg
+                    .emotes
+                    .iter()
+                    .position(|e| e.id == *id)
+                    .map(|i| i as u16);
+            }
+        }
         self.output(w, me)
     }
 

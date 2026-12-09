@@ -99,6 +99,9 @@ pub struct Avatar {
     /// `currentKnockbackDuration`: seconds of lost control after a knockback (Task 13, `projectile.rs`).
     #[serde(default)]
     pub knockback: f32,
+    /// The emote or sticker playing (Task 13, `emote.rs`; `EmoteManager._isPlaying`).
+    #[serde(default)]
+    pub emote: Option<crate::emote::Playing>,
 }
 
 /// `vThirdPersonMotor.IsDiving` / `IsGliding` and `divingStrength` (`player.md` §3.3).
@@ -148,6 +151,7 @@ impl Avatar {
             dive: Dive::None,
             channel: None,
             knockback: 0.0,
+            emote: None,
         }
     }
 
@@ -309,6 +313,12 @@ impl Avatar {
         }
         if self.knockback > 0.0 {
             h.f32(self.knockback);
+        }
+        if let Some(e) = self.emote {
+            h.u64(0xE307E);
+            h.u64(e.emote as u64);
+            h.u64(e.start);
+            h.u64(e.end);
         }
     }
 }

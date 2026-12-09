@@ -515,7 +515,7 @@ fn play(
             None,
             setup.netsim,
             &name,
-            &skin,
+            (&skin, profile.pickaxe.as_deref().unwrap_or_default()),
         ) {
             Ok(j) => j,
             Err(e) => {
@@ -530,7 +530,7 @@ fn play(
             crate::net::connect(&url),
             &game.data,
             &name,
-            &skin,
+            (&skin, profile.pickaxe.as_deref().unwrap_or_default()),
             &url,
             &mode.mode_name,
             profile

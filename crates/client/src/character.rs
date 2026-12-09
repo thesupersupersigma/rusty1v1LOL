@@ -78,6 +78,8 @@ pub struct Rig {
     params: Params,
     driver: Driver,
     playing: Vec<AnimationNodeIndex>,
+    /// The emote (`locker.ron` index, start tick) the animator last started (Task 13).
+    emote: Option<(u16, u64)>,
 }
 
 /// What `PlayerIK` works on for one avatar: the entities from its root down to each arm, the indices of
@@ -290,13 +292,16 @@ fn build(
     };
 
     let mut g = AnimationGraph::new();
-    let add = g.add_additive_blend(1.0, g.root);
+    // FullBodyOverride (emotes) overrides everything below it, the additive shots too.
+    let full = g.add_blend(1.0, g.root);
+    let add = g.add_additive_blend(1.0, full);
     let pickaxe = g.add_blend(1.0, add);
     let upper = g.add_blend(1.0, pickaxe);
     for (path, part) in rig_paths(&doc.document) {
         g.add_target_to_mask_group(target(&path), part);
     }
     let parent = |name: &str| match name {
+        "FullBodyOverride" => full,
         "PickaxeLayer" => pickaxe,
         "Shot" => add,
         _ => upper,
@@ -469,6 +474,7 @@ fn ready(
             params: art.anim.defaults(),
             driver: Driver::default(),
             playing: Vec::new(),
+            emote: None,
         },
     );
 }
@@ -603,6 +609,12 @@ fn animate(
         {
             rig.animator.cross_fade(g, 0, state, fade);
         }
+        let playing = a.emote.map(|e| (e.emote, e.start));
+        if playing != rig.emote {
+            rig.emote = playing;
+            let def = a.emote.and_then(|e| w.cfg.emotes.get(usize::from(e.emote)));
+            emote(g, rig, def, true);
+        }
         let speed = Vec2::new(a.vel.x, a.vel.z).length();
         let rate = animator::locomotion_rate(speed, rig.animator.ground_speed(g, &rig.params));
         rig.animator.step(g, &mut rig.params, dt, rate);
@@ -627,6 +639,33 @@ fn animate(
 
         pose(&art, rig, &mut players);
     }
+}
+
+/// The emotes layer when the sim's emote changes (`EmoteManager`, `docs/port/skins.md` §8): a dance starts
+/// at once (`EmoteUtils.PlayEmote`: `Animator.Play(MainAnimationName, 5, 0)`; in a match a sticker plays no
+/// animation, it shows over the head, `emote_view.rs`); the emote over, the layer gets `StopEmote` unless
+/// it is back in `Default` already (`WaitForAnimationToStart`, `EmoteManager.cs:240-252`).
+pub fn emote(g: &Graph, rig: &mut Rig, def: Option<&rusty1v1_data::locker::Emote>, in_match: bool) {
+    let Some(l) = g.layer("FullBodyOverride") else {
+        return;
+    };
+    match def {
+        Some(d) if !in_match || d.kind == rusty1v1_data::locker::EmoteKind::Dance => {
+            rig.animator.cross_fade(g, l, &d.state, 0.0);
+        }
+        Some(_) => {}
+        None => {
+            if g.state_path(l, rig.animator.state(l)) != "Default" {
+                rig.params.trigger(g, "StopEmote");
+            }
+        }
+    }
+}
+
+/// Plays emote `def` on a stage's model (the locker's `EmotePreviewPresenter`; in the menu a sticker plays its
+/// `Sticker` hold too), or stops it.
+pub fn stage_emote(art: &CharacterArt, rig: &mut Rig, def: Option<&rusty1v1_data::locker::Emote>) {
+    emote(&art.anim, rig, def, false);
 }
 
 /// A model with no avatar behind it (the locker's preview, `SkinPreviewPresenter`): its animator stays
