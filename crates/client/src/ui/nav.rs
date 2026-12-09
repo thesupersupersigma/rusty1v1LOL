@@ -11,6 +11,8 @@ pub enum Screen {
     EnterName,
     /// `AccountRoadScreen` #128412 (`progression.rs`).
     TrophyRoad,
+    /// Signed in only (Task 14, `quests.rs`).
+    Quests,
 }
 
 impl Screen {
@@ -23,6 +25,7 @@ impl Screen {
                 (true, true, true, false)
             }
             Screen::EnterName => (false, true, true, false),
+            Screen::Quests => (true, false, true, false),
         };
         ScreenFlags {
             navigation: nav,
@@ -145,5 +148,6 @@ mod tests {
         assert!(!Lobby.flags().navigation && Lobby.flags().settings);
         assert!(Settings.flags().back && Settings.flags().home && !Settings.flags().settings);
         assert!(!EnterName.flags().navigation && !EnterName.flags().back);
+        assert!(Quests.flags().home && !Quests.flags().back);
     }
 }

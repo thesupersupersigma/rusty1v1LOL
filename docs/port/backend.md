@@ -161,3 +161,45 @@ solo board's `RankRoadResultPanel` (placement, eliminations and total trophies, 
 modes that count, and the 1v1, team and default boards' "Trophies" = the legacy rating change (`+0` offline). Not
 ported: the bar's tween and `RankUpPopUp`, the personal best (its `RightAreaText` is off in the scene), the other
 players' rank icons on the result rows (the roster carries no trophies).
+
+### 9.2 Quests (`quests.rs`, Part C.2)
+
+The original's challenges (`DEC/ChallengesManager.cs`, user-doc section `Challenges` = `UserChallenges`, endpoints
+`challenges/{getChallengesData,getUserChallenges,updateChallengesProgress,claimChallenges}`, remote config
+`ChallengesV2`, `map §6-§9`). Its client counted progress and reported it (`updateChallengesProgress`); here the game
+server does, in `quests::on_result`, and a client can only claim.
+
+* **Two lists, as the original:** daily and seasonal (`ChallengeCycleType` also has `Weekly`, which no code uses).
+  The definitions were remote (`getChallengesData`, sent without a login: the same quests for everyone) and are not
+  on disk, so the lists are **(inferred)**: 7 daily quests of which each day has 3 (the scene's three `QuestItem`s,
+  rotating through the list), 6 seasonal ones. Kinds: only those a match result shows the server (`WinGame`,
+  `PlayMatch` (not a leaver's: `HasLeftMidGame`, so `PlayerResult` gained `left`), `DefeatEnemies` (kills),
+  `FinishDailyChallenges`), with the original's mode condition (`Challenge.IsModeConditionMet`, by mode name or the
+  mode's `ChallengeID`). Damage, builds, top-3/5, time, potions, emotes, logins, spins, ads, friends: **left out**
+  (the original's client counted them; the server does not see them). Texts: `GetDisplayText` of each kind.
+* **Rotation:** `daily_rotation_hour` is remote: **(inferred)** 0, midnight UTC (the stub's value). Seasonal quests
+  change on the 1st of the month (`GetChallengesResetTime` with no `SeasonalDropDays`). Server clock only.
+* **Progress** (`OnLocalPlayerGameOver`): +1 for a win, +1 for a match played to its end, + the kills; capped at the
+  target (`Challenge.Progress`); a daily quest finished counts one towards `FinishDailyChallenges`. Only for modes that
+  count for stats (`Backend::record`); the original's `ShouldUpdateChallenges` also took online Zombies and Race.
+* **Claims** (`POST /me/quests/claim {daily, seasonal, daily_bonus, streak_bonus}`, all or nothing, `409` otherwise):
+  a quest complete and not claimed; the daily bonus once every daily quest is claimed (`CanClaimDailyBonus`), which
+  counts the streak up (the original's client did, `ClaimDailyBonus`); the streak bonus at `StreakBonusDaysCount`
+  days (remote; 5, `ChallengesStreakBonusDisplay.DEFAULT_TARGET_PROGRESS_VALUE`). **(inferred)** A day without the
+  daily bonus ends a streak; a claimed streak bonus starts a new one the next day.
+* **Rewards:** battle-pass XP in the original (`RewardType.BPExp`; amounts remote, ours **(inferred)**); no battle pass
+  until Task 16, so they are **shown only**, nothing is paid. Rerolls cost a currency (`RerollData`): **left out**.
+  Premium (battle-pass) quests: none.
+* **Storage:** `quests(account, state JSON)`, one row per account.
+
+| Method, path | Body → answer |
+|---|---|
+| `GET /me/quests` | → `Quests {daily, seasonal: [Quest {id, kind, mode, points_to_complete, points, claimed, xp}], daily_bonus_claimed, daily_bonus_xp, streak, streak_days, streak_bonus_claimed, now, daily_reset, seasonal_reset}` |
+| `POST /me/quests/claim` | `QuestClaim` → `Quests`; `409` if any part is not claimable |
+
+The client (`crates/client/src/quests.rs`) draws the converted `ChallengesScreen` (#101764): Daily / Seasonal tabs,
+the three daily quests, the daily bonus (its three toggles), the streak's checkmarks, the seasonal list (claimed ones
+hidden, most done first: `SortSeasonalChallenges`), the countdown (`GetFormattedTimeSpan`), the circular progress (a
+conic gradient for the radial fill), and the lobby's quests button with its claimable count. Claims go at once (the
+original batched them for 8 s). Left out: "new" badges (`SeenContentManager`), the battle pass's banner, tab and XP
+bar (Task 16), the items' animations.

@@ -85,6 +85,21 @@ const SCREENS: &[(&str, &str, i64, &[i64])] = &[
     // item only (`KEEP_FIRST_ID`), without the sub-tier display (`TierItem`) and the reward lists (no rewards here).
     ("trophy_road", "MainMenu", 128412, &[110315, 72884, 82876]),
     ("trophy_road_background", "MainMenu", 59566, &[]),
+    // Task 14: OverlayCanvas/ChallengesScreen (`ChallengesScreenManager`, the Quests screen) and its background,
+    // without the battle pass's parts (the season banner, the LOL pass tab, the XP bar: Task 16) and with 4 of
+    // the 16 pre-built pairs of seasonal items, and the timer's inactive twin (so its path is the active one's).
+    ("quests_background", "MainMenu", 73312, &[]),
+    (
+        "quests",
+        "MainMenu",
+        101764,
+        &[
+            21895, 43420, 73737,  // battle pass
+            129572, // the inactive `Timer`
+            54190, 21014, 119258, 14366, 105479, 19848, 70739, 46117, 52691, 58941, 49213,
+            116531, // ButtonPair (5) to (16)
+        ],
+    ),
 ];
 
 /// Like `KEEP_FIRST`, by GameObject: the trophy road's `Content` #42652 (a spacer and 74 tier items).
