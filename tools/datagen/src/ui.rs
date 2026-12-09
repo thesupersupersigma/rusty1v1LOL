@@ -76,6 +76,8 @@ const SCREENS: &[(&str, &str, i64, &[i64])] = &[
     ("zombies_wave", "Zombies", 42, &[]),
     ("zombies_countdown", "Zombies", 12346, &[]),
     ("zombies_results", "NormalMap", 11451, &[]),
+    // Task 13: MainCanvas's ChoiceWheel (`ChoiceWheelManager`), the in-match emote wheel.
+    ("choice_wheel", "NormalMap", 8242, &[]),
 ];
 
 /// Containers of pre-built copies (the mode cards of every category): only this many of their children
