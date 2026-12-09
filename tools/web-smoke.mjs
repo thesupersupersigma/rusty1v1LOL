@@ -3,7 +3,7 @@
 // that never starts playing (the online run wears a non-default skin, `&skin=`). Needs Node 22+ (built-in WebSocket) and a Chromium; no npm packages.
 //
 //   cd ~/rusty1v1LOL && node tools/web-smoke.mjs [--chrome <path>] [--shots <dir>] [--web <dir>]
-//        [--only boot|offline|online|offline-wave2|online-wave2|flow|flow-tls] [--docker <image>] [--lobby <url>]
+//        [--only boot|offline|online|offline-wave2|online-wave2|flow|flow-tls|party] [--docker <image>] [--lobby <url>]
 //
 // Since v0.10.0 a third run, `flow`, opens two pages on the original's menus and plays the online 1v1 through
 // the server's lobby twice (Play again), driven by the client's `&auto=` test steps.
@@ -18,6 +18,9 @@
 // Since v0.14.0 (Coolify, docs/port/deploy.md): `--docker <image>` runs every server as a container of that image
 // (deploy/Dockerfile; the web build mounted read-only, the port on 127.0.0.1 only), and `--lobby <url>` sends the
 // boot and flow runs to a server that is already running, e.g. the compose test project on http://127.0.0.1:19800.
+// `party` (Task 14, docs/port/backend.md §9.3): two pages sign in as LAN guests, become friends, form a party and the
+// leader's Play queues both for FFA_Normal; both must play a match. It needs a server with guest accounts: the
+// `--lobby` one, else its own (`--db --dev-accounts`).
 import { spawn } from 'node:child_process';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -34,6 +37,7 @@ const chrome = arg('--chrome') ?? findChrome();
 const GAME_PORT = 9891, FLOW_PORT = 9892, BOOT_PORT = 9894, TLS_PORT = 9895;
 // Wave 2 (Task 12): a Battle Royale room of one player, filled with bots.
 const WAVE2_PORT = 9893;
+const PARTY_PORT = 9896;
 const children = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -58,7 +62,12 @@ function run(cmd, argv, label) {
   return c;
 }
 
-function cleanup() { for (const c of children) { c.killedOnPurpose = true; c.kill('SIGTERM'); } }
+// `--docker` containers, removed by name: a killed `docker run` does not always take its container along.
+const containers = [];
+function cleanup() {
+  for (const c of children) { c.killedOnPurpose = true; c.kill('SIGTERM'); }
+  if (containers.length) try { execFileSync('docker', ['rm', '-f', ...containers.splice(0)], { stdio: 'ignore' }); } catch {}
+}
 process.on('exit', cleanup);
 
 async function waitHttp(url) {
@@ -257,7 +266,9 @@ const wanted = (label) => (only ? only === label : label !== 'flow-tls');
 
 // Every server serves the page too (`--web-root`): one port for the page and the game.
 const serve = (port, extra, label) => docker
-  ? run('docker', ['run', '--rm', '-p', `127.0.0.1:${port}:9800`, '-v', `${web}:/srv/web:ro`, docker, ...extra], label)
+  ? (containers.push(`rusty1v1-smoke-${port}`),
+    run('docker', ['run', '--rm', '--name', `rusty1v1-smoke-${port}`, '-p', `127.0.0.1:${port}:9800`, '-v', `${web}:/srv/web:ro`,
+      docker, ...extra], label))
   : run(server, ['--bind', `127.0.0.1:${port}`, '--web-root', web, ...extra], label);
 // One player per room: the developer URL plays Practice online alone.
 serve(GAME_PORT, ['--mode', 'Practice', '--max-players', '1'], 'rusty1v1-server');
@@ -265,6 +276,8 @@ serve(WAVE2_PORT, ['--mode', 'GrandBattleRoyale', '--max-players', '1'], 'rusty1
 serve(BOOT_PORT, [], 'rusty1v1-server (boot)');
 // The menus' online flow plays the default `1v1` through the lobby.
 const lobby = serve(FLOW_PORT, [], 'rusty1v1-server (lobby)');
+const partyDb = docker ? '/tmp/party.sqlite' : join(root, 'target', `web-smoke-party-${Date.now()}.sqlite`);
+if (!external && wanted('party')) serve(PARTY_PORT, ['--db', partyDb, '--dev-accounts'], 'rusty1v1-server (party)');
 const lobbyLog = [];
 lobby.stderr.on('data', (d) => lobbyLog.push(...String(d).split('\n').filter(Boolean)));
 for (const p of [GAME_PORT, WAVE2_PORT, BOOT_PORT, FLOW_PORT]) await waitHttp(`http://127.0.0.1:${p}/index.html`);
@@ -337,6 +350,38 @@ for (const label of ['flow', 'flow-tls']) {
     console.error(`FAIL ${label}: ${e.message}`);
   } finally {
     proxy?.close();
+  }
+}
+if (wanted('party')) {
+  const base = external ?? `http://127.0.0.1:${PARTY_PORT}`;
+  await waitHttp(`${base}/healthz`);
+  const PLAY = 'click:lobby/BottomPanel/PlayButtonParent/PlayButton';
+  const member = ['type:WebPB', 'click:enter_name/Ok (Button)', 'until:top_panel/FriendsButton/Notification',
+    'click:top_panel/FriendsButton', 'click:friends/Content/Tabs/InvitesButton/InActive',
+    'click:friend_row:WebPA/LayoutGroup/AcceptButton', 'wait:1', 'click:top_panel/HomeButton',
+    'until:confirmation/Popup/ButtonsHolder/ConfirmButton', 'shot:web_party_invite_B.png',
+    'click:confirmation/Popup/ButtonsHolder/ConfirmButton', 'wait:5', 'shot:web_party_member_B.png', 'until:match', 'wait:5',
+    'shot:web_party_match_B.png', 'quit'];
+  const leader = ['type:WebPA', 'click:enter_name/Ok (Button)', 'wait:2', 'click:top_panel/FriendsButton', 'wait:1',
+    'type:WebPB', 'click:friends/Sidebar/AddButton', 'until:friend_row:WebPB/LayoutGroup/InviteButton',
+    'click:friend_row:WebPB/LayoutGroup/InviteButton', 'click:top_panel/HomeButton', 'until:party_names/NameContainer2',
+    'mode:FFA_Normal', 'wait:4', 'shot:web_party_leader_A.png', PLAY, 'until:match', 'wait:5', 'shot:web_party_match_A.png',
+    'quit'];
+  const page = (steps) => `${base}/?auto=${encodeURIComponent(steps.join(';'))}`;
+  try {
+    // The member first: the leader looks them up by name.
+    const b = flow(page(member), 'partyB', []);
+    await sleep(30000);
+    const a = flow(page(leader), 'partyA', []);
+    const [la, lb] = await Promise.all([a, b]);
+    for (const [n, l] of [['WebPA', la], ['WebPB', lb]]) {
+      if (!l.some((x) => /match: FFA_Normal/.test(x))) throw new Error(`${n} never played FFA_Normal with the party`);
+      if (!l.some((x) => /account: signed in/.test(x))) throw new Error(`${n} never signed in`);
+    }
+    console.log('ok   party: two guests, friends, one party, the leader\'s Play took both into FFA_Normal');
+  } catch (e) {
+    failed++;
+    console.error(`FAIL party: ${e.message}`);
   }
 }
 cleanup();

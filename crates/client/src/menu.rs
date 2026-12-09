@@ -596,6 +596,15 @@ fn clicks(
             ("lobby", "PlayButton") if flow.phase == Phase::Menu && !social.in_party() => {
                 let mode = profile.mode.clone();
                 match game.data.modes.mode(&mode).filter(|_| playable(&mode)) {
+                    // Still signing in: Play as soon as that is done (`play_again`, with the loader).
+                    Some(_)
+                        if account.settling()
+                            && !game.data.modes.mode(&mode).is_some_and(|m| m.is_offline) =>
+                    {
+                        flow.mode = mode;
+                        flow.play_again = Some(0.0);
+                        flow.dirty = true;
+                    }
                     Some(m) => play(&mut commands, &mut flow, &game, &setup, &profile, m),
                     None => commands.insert_resource(JoinFailed(format!(
                         "{mode} is not playable in this version"
@@ -851,14 +860,20 @@ fn play_again(
     game: Res<Game>,
     setup: Res<MatchSetup>,
     profile: Res<Profile>,
+    account: Res<crate::account::Account>,
 ) {
     let Some(left) = flow.play_again else { return };
     let left = left - time.delta_secs();
-    if left > 0.0 {
+    if left > 0.0 || account.settling() {
         flow.play_again = Some(left);
         return;
     }
     flow.play_again = None;
+    // Signed in without a name (the name screen asks): no queue until there is one.
+    if account.me.as_ref().is_some_and(|m| m.name.is_none()) {
+        flow.dirty = true;
+        return;
+    }
     let mode = flow.mode.clone();
     if let Some(m) = game.data.modes.mode(&mode) {
         play(&mut commands, &mut flow, &game, &setup, &profile, m);
