@@ -13,7 +13,7 @@ use crate::ui::nav::{Nav, Screen};
 use crate::ui::{Canvas, Clicked, Label, TextField, Tree, Ui};
 
 /// Where the flow is.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Phase {
     /// Loading the game (or a developer override plays without menus).
     Boot,
@@ -344,8 +344,9 @@ fn show(
     game: Res<Game>,
     (mut images, server): (Query<&mut ImageNode>, Res<AssetServer>),
     mut colors: Query<&mut TextColor>,
+    account: Res<crate::account::Account>,
 ) {
-    if !flow.dirty && !profile.is_changed() {
+    if !flow.dirty && !profile.is_changed() && !account.is_changed() {
         return;
     }
     let in_menu = matches!(flow.phase, Phase::Menu | Phase::Queue);
@@ -371,6 +372,12 @@ fn show(
         for p in TOP_HIDDEN {
             set_display(&mut nodes, top.get(p), false);
         }
+    }
+    // A name the server refused (taken): its reason where the question is (inferred; the original's names
+    // were not unique).
+    if let Some(en) = tree("enter_name") {
+        let ask = account.name_error.as_deref().unwrap_or("What's your name?");
+        set_text(&mut texts, &labels, en.get("Content (TMP)"), ask);
     }
     if let Some(lobby) = tree("lobby") {
         for p in LOBBY_HIDDEN {
@@ -527,7 +534,8 @@ fn play(
         let url = server_url(setup, profile);
         info!("queueing for {} at {url} as {name:?}", mode.mode_name);
         Joining::online(
-            crate::net::connect(&url),
+            // A LAN server's guest signs in with its token; behind Access the browser's cookie does.
+            crate::net::connect(&crate::account::with_token(&url, profile)),
             &game.data,
             &name,
             (&skin, profile.pickaxe.as_deref().unwrap_or_default()),
@@ -557,6 +565,7 @@ fn clicks(
     trees: Query<&Tree>,
     joining: Option<ResMut<Joining>>,
     mut exit: MessageWriter<AppExit>,
+    mut account: ResMut<crate::account::Account>,
 ) {
     let mut joining = joining;
     for c in clicked.read() {
@@ -609,7 +618,12 @@ fn clicks(
                     .map(|f| f.value.trim().to_owned())
                     .unwrap_or_default();
                 if let Some(name) = rusty1v1_protocol::clean_name(&typed) {
-                    profile.name = Some(name);
+                    // Signed in, the server takes it (unique, filtered) or says why not (`account.rs`).
+                    if account.signed_in() {
+                        account.rename(name);
+                    } else {
+                        profile.name = Some(name);
+                    }
                     flow.nav.switch(Screen::Lobby);
                 }
             }

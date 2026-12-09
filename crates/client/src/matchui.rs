@@ -9,7 +9,7 @@ use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions};
 use rusty1v1_protocol::RosterEntry;
 use rusty1v1_sim::data::modes::{ModeInfo, WinConditionType};
-use rusty1v1_sim::game::{Match, Outcome, Phase};
+use rusty1v1_sim::game::{Match, Phase};
 use rusty1v1_sim::{EntityId, SimEvent};
 
 use crate::arena_board::{self, Board};
@@ -257,40 +257,8 @@ fn title(mine: MatchResult) -> Entry {
     }
 }
 
-/// `MatchResultInfo.GetMatchResult`.
-pub fn result_of(
-    mode: &ModeInfo,
-    outcome: Option<&Outcome>,
-    me: EntityId,
-    left: bool,
-) -> MatchResult {
-    if mode.win_condition_type == WinConditionType::Undefined {
-        return MatchResult::None;
-    }
-    let Some(o) = outcome else {
-        return MatchResult::None;
-    };
-    if left || !o.winners.contains(&me) {
-        MatchResult::Loss
-    } else if o.tie {
-        MatchResult::Tie
-    } else {
-        MatchResult::Win
-    }
-}
-
-/// Whether a match counts into the stats (`ModeInfo.ShouldUpdateProgressAndStats`, `DEC/ModeInfo.cs:447`):
-/// not offline, not a custom game (the `1v1` mode is one, so its wins are not counted: Super's decision
-/// of 2026-12-08, `docs/port/ui.md` §4), not Zombies, Race or without a win condition. `GachaFTUE` is
-/// never active here.
-pub fn counts(mode: &ModeInfo) -> bool {
-    !mode.is_offline
-        && !mode.is_custom_game
-        && !matches!(
-            mode.win_condition_type,
-            WinConditionType::Zombies | WinConditionType::Undefined | WinConditionType::Race
-        )
-}
+/// `MatchResultInfo.GetMatchResult` and `ModeInfo.ShouldUpdateProgressAndStats`, shared with the game server.
+pub use rusty1v1_protocol::api::{counts, result_of};
 
 /// A `PlayerLeaderboardItem`: name, `(score/deaths)`, the player's result and its colour index
 /// (`ColorType.UI`).
@@ -509,7 +477,9 @@ fn update(
     mut state: ResMut<MatchUi>,
     mut profile: ResMut<Profile>,
     flow: Res<Flow>,
+    account: Option<Res<crate::account::Account>>,
 ) {
+    let signed_in = account.is_some_and(|a| a.signed_in());
     let Some(screens) = screens else { return };
     let (Ok(res), Ok(pause)) = (trees.get(screens.results), trees.get(screens.pause)) else {
         return;
@@ -570,8 +540,9 @@ fn update(
     let mine = result_of(mode, game.and_then(|g| g.outcome.as_ref()), me, false);
     let won = mine == MatchResult::Win;
     // The stats, once per match (`GameManager.PostGameUpdates` → `UpdateLocalStats`).
+    // Signed in, the game server writes them and the account brings them back (`account.rs`).
     if let (Some(g), false) = (game, state.counted) {
-        if g.outcome.is_some() && counts(mode) {
+        if g.outcome.is_some() && counts(mode) && !signed_in {
             let row = sim.roster().iter().find(|r| r.player == me);
             let (kills, deaths) = row.map_or((0, 0), |r| (r.kills, r.deaths));
             profile.stats.update(mine, &mode.mode_name, deaths, kills);
@@ -975,6 +946,7 @@ impl Plugin for MatchUiPlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rusty1v1_sim::game::Outcome;
 
     fn entry(player: EntityId, name: &str, kills: u32, deaths: u32) -> RosterEntry {
         RosterEntry {

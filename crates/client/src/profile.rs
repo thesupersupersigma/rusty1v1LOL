@@ -60,51 +60,9 @@ impl Default for Settings {
     }
 }
 
-/// `MatchResult` (`DEC/MatchResult.cs`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MatchResult {
-    None,
-    Win,
-    Loss,
-    Tie,
-}
-
-/// `ServerUserStats` (`DEC/ServerUserStats.cs`).
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Stats {
-    pub total_kills: u32,
-    pub total_deaths: u32,
-    pub victories: BTreeMap<String, u32>,
-    pub defeats: BTreeMap<String, u32>,
-    pub total_games_played: u32,
-    pub consecutive_wins: u32,
-}
-
-impl Stats {
-    /// `GeneralDataModel.UpdateLocalStats` (`DEC/GeneralDataModel.cs:154-179`).
-    pub fn update(&mut self, result: MatchResult, mode: &str, deaths: u32, kills: u32) {
-        match result {
-            MatchResult::Win => {
-                self.consecutive_wins += 1;
-                *self.victories.entry(mode.to_owned()).or_default() += 1;
-            }
-            MatchResult::Tie | MatchResult::None => self.consecutive_wins = 0,
-            MatchResult::Loss => {
-                self.consecutive_wins = 0;
-                *self.defeats.entry(mode.to_owned()).or_default() += 1;
-            }
-        }
-        self.total_deaths += deaths;
-        self.total_kills += kills;
-        self.total_games_played += 1;
-    }
-
-    /// `VictoriesAmountItemHandler` over `modes`.
-    pub fn victories_in(&self, modes: &[&str]) -> u32 {
-        modes.iter().filter_map(|m| self.victories.get(*m)).sum()
-    }
-}
+/// The original's result and stats rules live with the protocol: the game server counts with them too
+/// (`rusty1v1_protocol::api`, `docs/port/backend.md`).
+pub use rusty1v1_protocol::api::{MatchResult, Stats};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Resource)]
 #[serde(default)]
@@ -126,6 +84,9 @@ pub struct Profile {
     pub stats: Stats,
     /// The team picked in the lobby's team dropdown (`CanSelectTeamInLobby` modes); `None` = not picked.
     pub team: Option<u8>,
+    /// This device's guest token per backend (`/api/v1` address), on LAN servers with guest accounts
+    /// (`account.rs`); behind Cloudflare Access there is none.
+    pub guest_tokens: BTreeMap<String, String>,
 }
 
 impl Default for Profile {
@@ -140,6 +101,7 @@ impl Default for Profile {
             settings: Settings::default(),
             team: None,
             stats: Stats::default(),
+            guest_tokens: BTreeMap::new(),
         }
     }
 }
