@@ -29,7 +29,7 @@ everything:** `rusty1v1-server --web-root dist/web` serves the page and the game
 itself (`wss://` behind HTTPS), a systemd user unit runs it (`docs/port/deploy.md`). To play on the LAN:
 `http://10.0.0.140:9800/`; for friends: the Cloudflare Tunnel behind Access, set up by Super from `docs/port/deploy.md`.
 Still open: Super's tunnel play test, the Windows build on real Windows, Violet's own three clips (optional).
-Next: **Super's play test over the tunnel**, then Task 14 (our backend).
+Next: Task 14 (Coolify deploy + our backend, in progress), then **Super's play test over the tunnel**.
 
 ### Phase 1: first playable — Practice, offline (Tasks 01–06)
 | Task | What you get | State |
@@ -67,8 +67,8 @@ Next: **Super's play test over the tunnel**, then Task 14 (our backend).
 | 11 | **Game modes, wave 1** (shared core + three families by subagents, `docs/port/modes-plan.md`): *Arena* (1v1_Competitive, 1v1_Custom, 2v2-4v4, Teams_2v2, FFA_Normal, FreeForAll, Deathmatch_Custom, Arena, Party), *Box* (the 7 Box Fight modes, the 4 Clash Box modes with rounds), *Zone* (BattleRoyale, _Custom, _Teams_2v2, Teams_2v2_Competitive, Zone Wars on Cubes, Zone_Custom) | ✅ v0.11.0 |
 | 12 | **Game modes, wave 2:** Battle Royale (loot, crates, inventory, dive/glide, waiting platform, 4-phase zone, **bots**), Clash on its own maps, CityMap Zone Wars, Farm, LOL Ball, DogTags, Zombies, AimTrainer, WeaponTest, tutorials; leftovers of wave 1 (`modes-plan.md` §5) | ✅ v0.12.0 |
 | 13 | **Tunnel readiness + wave-3 gaps:** one port for the web build and the WebSocket (`--web-root`, `/ws`), the client finds its server from the page (`wss://` behind HTTPS), lazy skin loading, a systemd user unit and `docs/port/deploy.md` for the Cloudflare Tunnel behind Access; then downed/revive (BR team modes), scene builds and explosive props, convex mesh colliders, projectile/explosive weapons, WeaponTest's platform and barrels, LongTutorial's house, LOL Ball's pickup spawners, the BR result at death, bot names/skins/emotes, the locker's leftovers (`modes-plan.md` §5) | ✅ v0.13.0 |
-| – | **Super:** friends play test over the Cloudflare Tunnel behind Access (`docs/port/deploy.md`) | after Task 13 |
-| 14 | **Our backend:** accounts/profiles on tsss-server (replacing the local profile), stats, trophies / trophy road / rank road, quests, friends + party, as the original (earned progression only; no real-money purchases) | planned |
+| – | **Super:** friends play test over the Cloudflare Tunnel behind Access (`docs/port/deploy.md`) | after Task 14 (moved 2026-12-09: deploy through Coolify first) |
+| 14 | **Coolify deploy + our backend:** the server as a Coolify Docker Compose app (1.20), then accounts/profiles on tsss-server (replacing the local profile), stats, trophies / trophy road / rank road, quests, friends + party, as the original (earned progression only; no real-money purchases; 1.26) | in progress (2026-12-09) |
 | 15 | **Champions & abilities:** the 26 abilities, champions screens, loadouts, the rest of the locker (pickaxes, emotes, stickers if not done in 13) | planned |
 | 16 | **Remaining screens** the backend unlocks (battle pass, daily spins, news, leaderboards, events) with earned currency only | planned |
 | 17 | **Platform pass:** real Windows/macOS/Chromebook testing, performance on real GPUs, controller support if the original had it | planned |
@@ -285,6 +285,11 @@ Windows gets tested at the end. The Windows tool folders (`tools/AssetRipper_*`,
 - macOS: built on the Intel MacBook; universal build via CI.
 - ARM (Linux arm64, macOS Apple Silicon, Windows arm64): via CI in Task 04.1.
 - The web build is never public: it ships the original game's assets.
+- Update (2026-12-09): **deploy via Coolify** (Super's decision): the server runs as a Coolify *Docker Compose*
+  resource like Super's other services, reached through Coolify's Traefik and the `cloudflared` container on the
+  `coolify` network, behind Cloudflare Access; the image has no game art, the web build and data come in as
+  read-only bind mounts (`deploy/`, `docs/port/deploy.md`). The systemd unit + ufw rule of Task 13 (never
+  applied) stay documented only as an alternative.
 
 ### 1.21 Match the original's feel where it differs today — 2026-12-04
 **Decision (answers to Task 04's open questions, Super agreed):** camera collision; shots
@@ -347,6 +352,24 @@ art on the lobby's mode button is stretched and misplaced, and the mode-select c
   in; otherwise leave the hook (`docs/port/skins.md` §7). Not on the share on 2026-12-07.
 - **The 39 unused hats and masks** (`docs/port/skins.md` §1): only if the original UI actually equips
   them somewhere; Task 10 Part A checks, otherwise they stay out.
+
+### 1.26 Backend — 2026-12-09 (Task 14)
+**Decision: our own small backend inside `rusty1v1-server`, on the same port, written for this port, not the
+original's `v4720_*` API** (`docs/port/backend.md`; the original's: `docs/map/backend.md`).
+- **Identity:** behind the tunnel, Cloudflare Access's signed JWT (`Cf-Access-Jwt-Assertion`, checked against the
+  team's certs and the application's audience) → one account per Access identity; the first login asks for a
+  display name (unique, filtered). A **LAN/tailnet dev mode** (a flag, off by default) gives local guest accounts
+  with a token kept on the device. The game WebSocket uses the same identity.
+- **Storage:** one SQLite file in the mounted data folder, with migrations; a backup is a copy of the file. Stored:
+  an account id, the Access email only as the login key (never shown to other players), the display name,
+  settings, equipped cosmetics, stats and progression. No analytics.
+- **Earned progression only:** no real-money purchases, no paid currency, no gacha paid with money. Rewards the
+  original sold or gave from gacha become earned or display-only, never locks.
+- **All cosmetics stay unlocked** (as since Task 09), unless the original's data grants one through earned
+  progression; nothing Super has now gets locked.
+- **Match results, stats and progression are written by the game server** when a match ends, never accepted from
+  a client (the original's clients reported them, `docs/map/backend.md` §0.7).
+- Offline play keeps the local profile.
 
 ---
 
@@ -484,3 +507,4 @@ art on the lobby's mode button is stretched and misplaced, and the mode-select c
 - **2026-12-08**: Task 12 done (v0.12.0): Task 11's carry-overs (lag-spike preloading and pipeline warm-up, the solo result screen, the Clash VS screen, team picking, Party's host button, map materials and static batching), a shared core (items, loot, crates, bots run by the rooms, all 17 wave-2 maps) and six subagent families (Battle Royale, Bots, Clash maps + CityMap, LOL Ball + DogTags, Zombies + Farm, offline training): 73 of 85 modes play; Task 13 = the rest.
 - **2026-12-09**: Task 13 (tunnel readiness: one port, `wss://` from the page, lazy skins, a systemd unit and deploy docs for the Cloudflare Tunnel behind Access; then the wave-3 gaps by subagents) started; the roadmap after it: Super's tunnel play test, 14 backend, 15 champions, 16 remaining screens, 17 platform pass, then v1.0.0.
 - **2026-12-09**: Task 13 done (v0.13.0): one port for the web build and the game, the page finds its `wss://` server, lazy skins (boot 145 → 55 MB over the wire), a systemd unit and `docs/port/deploy.md` for the Cloudflare Tunnel behind Access (Coolify's cloudflared reaches the host via the Docker gateway and one ufw rule); the two-page web test's Task 12 failure was the harness's unread pipe; five subagents closed the wave-3 gaps (BR downed/revive and death screens, destructible scene builds and hulls, projectiles and explosive props, bot names and skins, pickaxes/emotes/stickers). Paused once for the usage limit and resumed.
+- **2026-12-09**: Task 14 started: Super deploys through Coolify as a Docker Compose app (1.20) and the friends play test moves after this task; our backend is designed (1.26). Defaults taken without objection: bots keep filling online BR rooms (Easy), bot nicknames and locker names stay in `data/original/`, the leftover branch `worktree-agent-aac3a6e9d5115bb7a` is Super's to delete.
