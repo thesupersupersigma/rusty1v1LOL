@@ -215,6 +215,9 @@ pub struct State {
     pub tags: Vec<(PickupId, EntityId, Option<u8>)>,
     /// `InGamePlayerInfo.ObjectiveScore`: goals or enemy tags (an own goal counts -1).
     pub objective: Vec<(EntityId, i32)>,
+    /// The map's `PickupableSpawner`s, in order ([`spawners`]): the pickup out now, and the tick it was
+    /// taken (or put out).
+    pub spawners: Vec<(Option<PickupId>, u64)>,
 }
 
 /// `LOLBallFieldBall` and the state `LOLBallManager` and the two `LOLBallGoal`s keep.
@@ -309,6 +312,10 @@ impl State {
             h.u64(p.into());
             h.u64(s as u64);
         }
+        for &(p, t) in &self.spawners {
+            h.u64(p.map_or(u64::MAX, u64::from));
+            h.u64(t);
+        }
     }
 }
 
@@ -324,13 +331,64 @@ pub fn init(w: &World) -> Option<State> {
     }
 }
 
-/// A match starts (a fresh arena: `GameManager.StartGame`): the ball back at rest in the centre, no tags.
+/// A match starts (a fresh arena: `GameManager.StartGame`): the ball back at rest in the centre, no tags,
+/// every spawner's pickup out (after `items::on_start`).
 pub fn on_start(w: &mut World, _events: &mut Vec<SimEvent>) {
     w.ball = init(w);
+    let out = (0..w.cfg.map.pickup_spawners.len())
+        .map(|i| (spawn_pickup(w, i), w.tick))
+        .collect();
+    if let Some(s) = &mut w.ball {
+        s.spawners = out;
+    }
+}
+
+/// `PickupableSpawner` (`DEC/PickupableSpawner.cs`, LOLBall_Arena's 18: 8 health, 2 armor, 4 materials, 4
+/// power cores, `_respawnTime` 30): its pickup waits at `_pickupablePosition` without gravity
+/// (`OnAnyItemDropped` :70-80), put out at the scene's start (`Start` :30-39; here the match start) and again
+/// once `_respawnTime` has passed since it was taken (`OnAnyItemPickedUp` :82-90, `Update` :47-57). The pickup
+/// is the core's (`items`): taken on touch within 2 m after 0.5 s, the four prefabs' `_pickupDetectionCollider`
+/// and `_pickupDelay` (`EXP/GameObject/*Pickupable.prefab`, = `items::TOUCH_RADIUS`, `PICKUP_DELAY`).
+fn spawners(w: &mut World, s: &mut State) {
+    for i in 0..s.spawners.len() {
+        let respawn = ticks(w.cfg.map.pickup_spawners[i].respawn_time, w.cfg.dt);
+        let there = |id| {
+            w.items
+                .as_ref()
+                .is_some_and(|x| x.pickups.contains_key(&id))
+        };
+        match s.spawners[i] {
+            (Some(id), _) if !there(id) => s.spawners[i] = (None, w.tick),
+            (None, at) if w.tick >= at + u64::from(respawn) => {
+                s.spawners[i] = (spawn_pickup(w, i), w.tick)
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Spawner `i`'s pickup (`SpawnPickupable`, instantiation data `[viewID, Vector3.zero]`). A materials pickup
+/// gives 0: `BuildingMaterialPickup.LoadInstantiationData` reads its amount only from a third item
+/// (`DEC/BuildingMaterialPickup.cs:44-51`) and `LoadDefaultData` (100, the prefab's) runs only without
+/// instantiation data (`DEC/Pickupable.cs:104-118`), so `_buildingMaterialAmount` stays unset (from the code;
+/// not seen running).
+fn spawn_pickup(w: &mut World, i: usize) -> Option<PickupId> {
+    let d = &w.cfg.map.pickup_spawners[i];
+    let kind = match d.prefab.as_str() {
+        "BuildingMaterialPickupable" => PickupKind::Materials(0),
+        "WeaponLevelBoosterPickupable" => PickupKind::PowerCube,
+        _ => PickupKind::Restorative {
+            health: d.health_percent,
+            armor: d.armor_percent,
+        },
+    };
+    let pos = d.position;
+    items::spawn(w, kind, pos, Vec3::ZERO)
 }
 
 pub fn after_step(w: &mut World, events: &mut Vec<SimEvent>) {
     let Some(mut s) = w.ball.take() else { return };
+    spawners(w, &mut s);
     bounce_pads(w);
     if s.ball.is_some() {
         lol_ball(w, &mut s, events);

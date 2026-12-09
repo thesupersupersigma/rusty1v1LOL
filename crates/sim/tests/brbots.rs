@@ -651,3 +651,42 @@ fn a_seeded_match_is_played_out_the_same_twice() {
         );
     }
 }
+
+/// `NicknamesGenerator.GeneratedNickname` and `BattleRoyaleBotController.UpdateSkin`: names from the asset's 252,
+/// skins from the scene's `BotSkins[index]`, the prefab's in a scene without a graph (`InitBot` throws first);
+/// a seed gives the same picks.
+#[test]
+fn names_and_skins_from_the_original() {
+    let f = brbots::file();
+    assert_eq!(f.nicknames.len(), 252);
+    assert_eq!(f.nicknames[0], "Aspect");
+    assert!(
+        f.nicknames.iter().any(|n| n == "Atomic "),
+        "YAML quotes keep the space"
+    );
+    let names = |seed| {
+        let mut rng = Rng::new(seed);
+        (0..15)
+            .map(|_| brbots::nickname(&f, &mut rng).unwrap())
+            .collect::<Vec<_>>()
+    };
+    let a = names(7);
+    assert_eq!(a, names(7));
+    assert!(a.iter().all(|n| f.nicknames.contains(n)));
+    assert!(a.iter().collect::<std::collections::BTreeSet<_>>().len() > 10);
+    let w = world_on("BotsPracticeMatch", "BR_Western");
+    let m = brbots::manager(&f, &w).unwrap();
+    let mut rng = Rng::new(3);
+    for (i, b) in m.bots.iter().enumerate() {
+        let picks: std::collections::BTreeSet<_> = (0..200)
+            .filter_map(|_| brbots::skin(&f, &w, i as u32, &mut rng))
+            .collect();
+        assert_eq!(
+            picks,
+            b.skins.iter().cloned().collect(),
+            "bot {i}: every listed skin, nothing else"
+        );
+    }
+    let practice = world_on("BotsPracticeMatchFTUE", "BR_Practice_City");
+    assert_eq!(brbots::skin(&f, &practice, 0, &mut rng), None);
+}

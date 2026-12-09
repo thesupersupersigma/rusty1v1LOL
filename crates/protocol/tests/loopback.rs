@@ -318,7 +318,7 @@ fn an_offline_bots_practice_room_fills_with_bots_that_play() {
     let (server_end, client_end) = pair(None, 1);
     host.add(Box::new(server_end));
     let skin = data.skins.default.clone();
-    let mut s = Session::connect(Box::new(client_end), data, "me", &skin, 0);
+    let mut s = Session::connect(Box::new(client_end), data.clone(), "me", &skin, 0);
     for _ in 0..80 {
         s.update();
         host.tick();
@@ -327,13 +327,49 @@ fn an_offline_bots_practice_room_fills_with_bots_that_play() {
     assert_eq!(w.bots.len(), 15);
     assert_eq!(w.game.as_ref().unwrap().expected, 16);
     assert_eq!(w.game.as_ref().unwrap().players.len(), 16);
+    // Names from `NicknamesGenerator`, skins from the scene's `BotSkins` (BR_Western), the same on the client.
+    let bots: Vec<_> = host
+        .room
+        .roster()
+        .iter()
+        .filter(|r| w.bots.iter().any(|b| b.id == r.player))
+        .collect();
+    assert_eq!(bots.len(), 15);
+    let m = data
+        .bots
+        .managers
+        .iter()
+        .find(|m| m.scene == w.cfg.map.scene)
+        .unwrap();
+    for (i, r) in bots.iter().enumerate() {
+        assert!(data.bots.nicknames.contains(&r.name), "{}", r.name);
+        let listed = &m.bots[i].skins;
+        assert!(
+            listed.contains(&r.skin)
+                || (r.skin == skin
+                    && (listed.is_empty() || listed.iter().any(|s| data.skins.by_id(s).is_none()))),
+            "{} {listed:?}",
+            r.skin
+        );
+    }
     assert!(
-        host.room
-            .roster()
-            .iter()
-            .filter(|r| r.name.starts_with("Bot "))
-            .count()
-            == 15
+        bots.iter().any(|r| r.skin != skin),
+        "not all the default skin"
+    );
+    let names = |v: &[&rusty1v1_protocol::RosterEntry]| {
+        v.iter()
+            .map(|r| (r.player, r.name.clone(), r.skin.clone()))
+            .collect::<Vec<_>>()
+    };
+    let client: Vec<_> = s
+        .roster()
+        .iter()
+        .filter(|r| w.bots.iter().any(|b| b.id == r.player))
+        .collect();
+    assert_eq!(
+        names(&client),
+        names(&bots),
+        "every client sees the bots' names and skins"
     );
     let seen = s.world().unwrap();
     assert_eq!(

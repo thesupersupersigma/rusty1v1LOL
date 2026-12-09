@@ -750,17 +750,25 @@ fn events(sim: Res<Sim>, hud: Option<ResMut<Hud>>) {
                     hud.marker = (fade, fade, crit);
                 }
             }
-            // `HudManager.OnPlayerDied`: not in offline modes; players only (dummies are not).
+            // `HudManager.OnPlayerDied`: not in offline modes; players only (dummies are not). A zombie has
+            // no `PlayerInfo` (`bot::has_player_info`): its own death throws in `KillFeedItem.DisplayKill` /
+            // `OnKilledByNonPlayer` (`deadPlayer.PlayerInfo.Nickname`, `KillFeedItem.cs:171`, `KillFeed.cs:52-63`)
+            // before the line shows, and a zombie killer is no killer (`HudManager.cs:709-715`): the
+            // victim's name alone, the default icon (`DisplaySuicide`, the zombie pickaxe is not "Zone" or
+            // "FallDamage").
             SimEvent::Killed {
                 victim,
                 killer,
                 cause,
                 headshot,
             } if !w.cfg.mode.is_offline
+                && rusty1v1_sim::bot::has_player_info(w, victim)
                 && w.avatar(victim)
                     .is_some_and(|a| a.kind == AvatarKind::Human) =>
             {
-                let killer = killer.filter(|k| *k != victim).map(|k| {
+                let killer =
+                    killer.filter(|&k| k != victim && rusty1v1_sim::bot::has_player_info(w, k));
+                let killer = killer.map(|k| {
                     let weapon = match cause {
                         DamageCause::Weapon { slot } => w
                             .avatar(k)

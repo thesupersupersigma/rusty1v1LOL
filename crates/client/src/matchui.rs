@@ -145,11 +145,7 @@ fn placement_text(
 ) -> Result<Entry, (Entry, usize)> {
     use rusty1v1_sim::data::modes::GameModeType;
     if g.players.len() <= 2 || mode.game_mode_type == GameModeType::LOLBall {
-        return Ok(match mine {
-            MatchResult::Win => VICTORY,
-            MatchResult::Loss => DEFEAT,
-            _ => TIME_UP,
-        });
+        return Ok(title(mine));
     }
     let place = placement(mode, g, me, deaths);
     if !mode.is_teams {
@@ -200,6 +196,16 @@ pub fn placement(mode: &ModeInfo, g: &Match, me: EntityId, deaths: &[(EntityId, 
         ps.sort_by_key(|&p| std::cmp::Reverse(died(p)));
     }
     ps.iter().position(|&p| p == me).map_or(0, |i| i + 1)
+}
+
+/// `MatchResultInfo.GetResultString`: the title of the 1v1, team and default boards (and of the solo board up
+/// to two players), from the viewer's own result.
+fn title(mine: MatchResult) -> Entry {
+    match mine {
+        MatchResult::Win => VICTORY,
+        MatchResult::Loss => DEFEAT,
+        _ => TIME_UP,
+    }
 }
 
 /// `MatchResultInfo.GetMatchResult`.
@@ -472,7 +478,8 @@ fn update(
                 victim,
                 killer: Some(k),
                 ..
-            } if *victim == me && *k != me => {
+            // `ResultScreenManager.cs:412`: only a killer with a `PlayerInfo` (not a zombie).
+            } if *victim == me && *k != me && rusty1v1_sim::bot::has_player_info(w, *k) => {
                 let name = sim
                     .roster()
                     .iter()
@@ -605,12 +612,7 @@ fn update(
     } else if let (true, Some(g)) = (ended, game) {
         let board = format!("ResultScreensContainer/{name}");
         let b = |p: &str| at(&format!("{board}/{p}"));
-        let title = match mine {
-            MatchResult::Win => entry(&ui, VICTORY),
-            MatchResult::Loss => entry(&ui, DEFEAT),
-            _ => entry(&ui, TIME_UP),
-        };
-        paint.text(b("TopPanel/ResultText (TMP)"), &title);
+        paint.text(b("TopPanel/ResultText (TMP)"), &entry(&ui, title(mine)));
         paint.text(
             b("TopPanel/Details/ModeText (TMP)"),
             &crate::menu::mode_display(&ui, &mode.mode_name),
@@ -837,6 +839,81 @@ mod tests {
             view(&r[1]),
             ("Ann".into(), "(0/1)".into(), MatchResult::Loss, 8)
         );
+    }
+
+    /// Task 12 reported a Zone Wars board titled "Defeat" for the winner (`docs/port/modes-clashmaps.md` §6.7):
+    /// City_ZoneWars_Custom as in that run (Bravo joins first, Alpha shoots Bravo down), played through the sim
+    /// to the result screen. The winner's title is "Victory!", the loser's "Defeat", on the default board; the
+    /// team and 1v1 boards take the same title (`title`).
+    #[test]
+    fn a_zone_wars_winner_reads_victory_and_the_loser_defeat() {
+        use rusty1v1_sim::game::Phase;
+        use rusty1v1_sim::{PlayerInput, SimEvent, World};
+        let data = crate::sim::tests::data();
+        let play = |mode: &str, seed: u64| {
+            let mut w = World::new(&data, mode, seed).unwrap();
+            w.game.as_mut().unwrap().expected = 2;
+            let mut ev = Vec::new();
+            let (bravo, alpha) = (w.add_player(&mut ev), w.add_player(&mut ev));
+            let idle = |w: &World, p: EntityId| {
+                let a = w.avatar(p).unwrap();
+                PlayerInput {
+                    player: p,
+                    yaw: a.yaw,
+                    pitch: a.pitch,
+                    ..Default::default()
+                }
+            };
+            let mut ended = false;
+            for t in 0..2000 {
+                let started = matches!(w.game.as_ref().unwrap().phase, Phase::InProgress { .. });
+                let mut cmd = vec![idle(&w, bravo), idle(&w, alpha)];
+                if started && w.avatar(bravo).unwrap().alive {
+                    // Bravo 3 m in front of Alpha with 1 health left; Alpha fires its slot 1.
+                    let a = w.avatar(alpha).unwrap();
+                    let at = a.pos + bevy::math::Vec3::new(-a.yaw.sin(), 0.0, -a.yaw.cos()) * 3.0;
+                    let b = &mut w.avatars[bravo as usize];
+                    (b.pos, b.vel, b.health, b.armor, b.immune_ticks) =
+                        (at, bevy::math::Vec3::ZERO, 1, 0, 0);
+                    let (yaw, pitch) = w.look_to(alpha, at + bevy::math::Vec3::Y).unwrap();
+                    cmd[1] = PlayerInput {
+                        yaw,
+                        pitch,
+                        fire: t % 2 == 0,
+                        slot: Some(1),
+                        ..cmd[1]
+                    };
+                }
+                let events: Vec<SimEvent> = w.step(&cmd);
+                ended |= w.game.as_ref().unwrap().phase == Phase::Ended;
+                if ended && events.is_empty() {
+                    break;
+                }
+            }
+            assert!(ended, "{mode}: the match ended");
+            let g = w.game.clone().unwrap();
+            let mode = w.cfg.mode.clone();
+            let t = |p| title(result_of(&mode, g.outcome.as_ref(), p, false));
+            (
+                crate::arena_board::board(&mode),
+                t(alpha),
+                t(bravo),
+                w.state_hash(),
+            )
+        };
+        let (board, alpha, bravo, h) = play("City_ZoneWars_Custom", 11);
+        assert_eq!(board, crate::arena_board::Board::Default);
+        assert_eq!((alpha, bravo), (VICTORY, DEFEAT));
+        assert_eq!(
+            h,
+            play("City_ZoneWars_Custom", 11).3,
+            "same seed, same state"
+        );
+        // The other boards: 1v1 (`1v1`) and the solo board's two-player title (`1v1_Competitive`'s is 1v1).
+        for mode in ["1v1", "1v1_Competitive"] {
+            let (_, alpha, bravo, _) = play(mode, 11);
+            assert_eq!((alpha, bravo), (VICTORY, DEFEAT), "{mode}");
+        }
     }
 
     #[test]

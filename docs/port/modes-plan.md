@@ -188,15 +188,15 @@ tutorials).
 | `BattleRoyale_Custom` | Zone | LastPlayersStanding | 2-8 | NormalMapZone:1 | done v0.11.0 (Zone) |
 | `BattleRoyale_Teams_2v2` | Zone | LastPlayersStanding | 4-8 | NormalMapZone:1 | done v0.11.0 (Zone) |
 | `Teams_2v2_Competitive` | Zone | LastPlayersStanding | 4-4 | NormalMapZone:1 | done v0.11.0 (Zone) |
-| `BattleRoyaleFirstMatch` | Battle Royale | LastPlayersStanding | 1-16 | BR_City:1 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots |
-| `BotsPracticeMatch` | Battle Royale | LastPlayersStanding | 1-1 | BR_Western:1, BR_City:9 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots |
-| `BotsPracticeMatchFTUE` | Battle Royale | LastPlayersStanding | 1-1 | BR_Practice_City:1 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots; its bots stay idle as in the original (BR_Practice_City has no bot graph, inferred) |
-| `MiniBattleRoyaleBots` | Battle Royale | LastPlayersStanding | 2-10 | BR_Practice_City:1 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots; idle bots as in the original (no bot graph, inferred) |
-| `MiniBattleRoyaleBotsTeams` | Battle Royale | LastPlayersStanding | 2-16 | BR_Practice_City:1 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots; downed/revive missing; idle bots (no bot graph, inferred) |
-| `Showdown_FTUE` | Battle Royale | LastPlayersStanding | 1-16 | BR_City:1 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots |
-| `Showdown_Offline` | Battle Royale | LastPlayersStanding | 1-1 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots |
+| `BattleRoyaleFirstMatch` | Battle Royale | LastPlayersStanding | 1-16 | BR_City:1 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots (the original's names and skins since Task 13) |
+| `BotsPracticeMatch` | Battle Royale | LastPlayersStanding | 1-1 | BR_Western:1, BR_City:9 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots (the original's names and skins since Task 13) |
+| `BotsPracticeMatchFTUE` | Battle Royale | LastPlayersStanding | 1-1 | BR_Practice_City:1 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots (the original's names and skins since Task 13); its bots stay idle as in the original (BR_Practice_City has no bot graph, inferred) |
+| `MiniBattleRoyaleBots` | Battle Royale | LastPlayersStanding | 2-10 | BR_Practice_City:1 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots (the original's names and skins since Task 13); idle bots as in the original (no bot graph, inferred) |
+| `MiniBattleRoyaleBotsTeams` | Battle Royale | LastPlayersStanding | 2-16 | BR_Practice_City:1 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots (the original's names and skins since Task 13); downed/revive missing; idle bots (no bot graph, inferred) |
+| `Showdown_FTUE` | Battle Royale | LastPlayersStanding | 1-16 | BR_City:1 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots (the original's names and skins since Task 13) |
+| `Showdown_Offline` | Battle Royale | LastPlayersStanding | 1-1 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots (the original's names and skins since Task 13) |
 | `BattleRoyale_ZoneWars` | Zone | LastPlayersStanding | 4-8 | Cubes:1 | done v0.11.0 (Zone) |
-| `City_ZoneWars_Custom` | Zone (CityMap) | LastPlayersStanding | 2-8 | CityMap:1 | done v0.12.0 (Clash maps): CityMap's zone and spawns; concave mesh colliders (convex in the original) |
+| `City_ZoneWars_Custom` | Zone (CityMap) | LastPlayersStanding | 2-8 | CityMap:1 | done v0.12.0 (Clash maps): CityMap's zone and spawns; concave mesh colliders (convex in the original); the winner's board reads Victory! (Task 13, the "Defeat" report was the loser's screen) |
 | `Teams_City_ZoneWars` | Zone (CityMap) | LastPlayersStanding | 4-8 | CityMap:1 | done v0.12.0 (Clash maps): CityMap's zone and spawns; concave mesh colliders (convex in the original) |
 | `Zone_Custom` | Zone | LastPlayersStanding | 2-8 | Cubes:1 | done v0.11.0 (Zone) |
 | `BoxFight_1v1` | Box | LastPlayersStanding | 2-2 | BoxFight:1 | done v0.11.0 (Box) |
@@ -209,37 +209,37 @@ tutorials).
 | `Farm` | Farm | LastPlayersStanding | 2-2 | Farm:1 | done v0.12.0 (Zombies + Farm): the Farm zone, spawns, trees |
 | `Farm_2v2` | Farm | LastPlayersStanding | 4-4 | Farm:1 | done v0.12.0 (Zombies + Farm): the Farm zone, spawns, trees |
 | `Farm_Custom` | Farm | LastPlayersStanding | 2-8 | Farm:1 | done v0.12.0 (Zombies + Farm): the Farm zone, spawns, trees |
-| `GrandBattleRoyale` | Battle Royale | LastPlayersStanding | 1-16 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots |
-| `GrandBattleRoyaleZeroBuilds` | Battle Royale | LastPlayersStanding | 1-16 | BR_City:1 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots |
-| `GrandBattleRoyale_Custom` | Battle Royale | LastPlayersStanding | 2-16 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots |
-| `GrandBattleRoyale_Duos` | Battle Royale | LastPlayersStanding | 2-16 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots; downed/revive missing |
+| `GrandBattleRoyale` | Battle Royale | LastPlayersStanding | 1-16 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots (the original's names and skins since Task 13) |
+| `GrandBattleRoyaleZeroBuilds` | Battle Royale | LastPlayersStanding | 1-16 | BR_City:1 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots (the original's names and skins since Task 13) |
+| `GrandBattleRoyale_Custom` | Battle Royale | LastPlayersStanding | 2-16 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots (the original's names and skins since Task 13) |
+| `GrandBattleRoyale_Duos` | Battle Royale | LastPlayersStanding | 2-16 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots (the original's names and skins since Task 13); downed/revive missing |
 | `Gulag` | No scene | LastPlayersStanding | 2-2 | Gulag:1 | not planned: its scene is not in the build |
 | `Gulag_2v2` | No scene | LastPlayersStanding | 4-4 | Gulag:1 | not planned: its scene is not in the build |
 | `Gulag_Custom` | No scene | LastPlayersStanding | 2-8 | Gulag:1 | not planned: its scene is not in the build |
-| `LOLBall` | LOL Ball | ScoreBased | 6-6 | LOLBall_Arena:1 | done v0.12.0 (Ball): server ball, goals, round reset, bounce pads; the arena's pickup spawners missing |
-| `LOLBall_Custom` | LOL Ball | ScoreBased | 2-8 | LOLBall_Arena:1 | done v0.12.0 (Ball): server ball, goals, round reset, bounce pads; the arena's pickup spawners missing |
+| `LOLBall` | LOL Ball | ScoreBased | 6-6 | LOLBall_Arena:1 | done v0.12.0 (Ball): server ball, goals, round reset, bounce pads; the arena's 18 pickup spawners (Task 13) |
+| `LOLBall_Custom` | LOL Ball | ScoreBased | 2-8 | LOLBall_Arena:1 | done v0.12.0 (Ball): server ball, goals, round reset, bounce pads; the arena's 18 pickup spawners (Task 13) |
 | `TeamDogTags` | DogTags | ScoreBased | 4-8 | LOLBall_Western:1, LOLBall_City:1 | done v0.12.0 (Ball): tags on death and their scoring |
 | `TeamDogTags_Custom` | DogTags | ScoreBased | 2-8 | LOLBall_Western:1, LOLBall_City:1 | done v0.12.0 (Ball): tags on death and their scoring |
 | `LongTutorial` | Tutorials | Undefined | 1-1 | LongTutorial:1 | partly v0.12.0 (Training): all 10 steps ported, playable to step 3 (the house's scene builds are missing) |
 | `ShortTutorial` | Tutorials | Undefined | 1-1 | ShortTutorial:1 | done v0.12.0 (Training): the 4 steps, bots, crate, finish |
-| `MiniBattleRoyale` | Battle Royale | LastPlayersStanding | 4-10 | Mini_BR_City:1 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots |
-| `MiniBattleRoyale_Custom` | Battle Royale | LastPlayersStanding | 2-8 | Mini_BR_City:1 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots |
-| `MiniBattleRoyale_Duos` | Battle Royale | LastPlayersStanding | 6-10 | Mini_BR_City:1 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots; downed/revive missing |
+| `MiniBattleRoyale` | Battle Royale | LastPlayersStanding | 4-10 | Mini_BR_City:1 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots (the original's names and skins since Task 13) |
+| `MiniBattleRoyale_Custom` | Battle Royale | LastPlayersStanding | 2-8 | Mini_BR_City:1 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots (the original's names and skins since Task 13) |
+| `MiniBattleRoyale_Duos` | Battle Royale | LastPlayersStanding | 6-10 | Mini_BR_City:1 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots (the original's names and skins since Task 13); downed/revive missing |
 | `PipeRun` | No scene | Race | 1-1 | Deathrun:1 | not planned: its scene is not in the build |
 | `PipeRun_Custom` | No scene | Race | 2-8 | Deathrun:1 | not planned: its scene is not in the build |
 | `PipeRun_Race` | No scene | Race | 2-8 | Deathrun:1 | not planned: its scene is not in the build |
 | `Pumpkin_Ball` | Pumpkin Ball | ScoreBased | 4-6 | PumpkinBallFarm:1 | not planned: its managers disable themselves for its GameModeType (dead in the build, modes.md §7.4) |
-| `Showdown` | Battle Royale | LastPlayersStanding | 1-16 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots |
-| `ShowdownZeroBuilds` | Battle Royale | LastPlayersStanding | 1-16 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots |
-| `ShowdownZeroBuilds_Duos` | Battle Royale | LastPlayersStanding | 2-16 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots; downed/revive missing |
-| `Showdown_Custom` | Battle Royale | LastPlayersStanding | 2-16 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots |
-| `Showdown_Duos` | Battle Royale | LastPlayersStanding | 2-16 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots; downed/revive missing |
-| `Showdown_Squads` | Battle Royale | LastPlayersStanding | 4-16 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots; downed/revive missing |
-| `Showdown_Trios` | Battle Royale | LastPlayersStanding | 3-15 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots; downed/revive missing |
+| `Showdown` | Battle Royale | LastPlayersStanding | 1-16 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots (the original's names and skins since Task 13) |
+| `ShowdownZeroBuilds` | Battle Royale | LastPlayersStanding | 1-16 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots (the original's names and skins since Task 13) |
+| `ShowdownZeroBuilds_Duos` | Battle Royale | LastPlayersStanding | 2-16 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots (the original's names and skins since Task 13); downed/revive missing |
+| `Showdown_Custom` | Battle Royale | LastPlayersStanding | 2-16 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots (the original's names and skins since Task 13) |
+| `Showdown_Duos` | Battle Royale | LastPlayersStanding | 2-16 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots (the original's names and skins since Task 13); downed/revive missing |
+| `Showdown_Squads` | Battle Royale | LastPlayersStanding | 4-16 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots (the original's names and skins since Task 13); downed/revive missing |
+| `Showdown_Trios` | Battle Royale | LastPlayersStanding | 3-15 | BR_Western:33, BR_City:33, BR_Dragons_Island:33 | done v0.12.0 (BR, Bots): platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, BR bots (the original's names and skins since Task 13); downed/revive missing |
 | `Snow_Zone` | No scene | LastPlayersStanding | 4-8 | SnowZone:1 | not planned: its scene is not in the build |
 | `Test` | No scene | Undefined | 1-1 | Test:1 | not planned: its scene is not in the build |
 | `Vikings_Custom` | No scene | ScoreBased | 2-8 | Vikings:1 | not planned: its scene is not in the build |
 | `Vikings_Teams_3v3` | No scene | ScoreBased | 2-6 | Vikings:1 | not planned: its scene is not in the build |
 | `Zombies` | Zombies | Zombies | 1-1 | Zombies:1 | done v0.12.0 (Zombies): 10 waves, the zombies' brain and pickaxe, the Zombies board; the revive ad and best-wave record missing |
-| `Zombies_Co-op` | Zombies | Zombies | 2-4 | Zombies:1 | done v0.12.0 (Zombies): 10 waves, the zombies' brain and pickaxe, the Zombies board; the revive ad and best-wave record missing |
-| `Zombies_Custom` | Zombies | Zombies | 2-4 | Zombies:1 | done v0.12.0 (Zombies): 10 waves, the zombies' brain and pickaxe, the Zombies board; the revive ad and best-wave record missing |
+| `Zombies_Co-op` | Zombies | Zombies | 2-4 | Zombies:1 | done v0.12.0 (Zombies): 10 waves, the zombies' brain and pickaxe, the Zombies board; the revive ad and best-wave record missing; zombies out of the kill feed and player list as in the original (Task 13) |
+| `Zombies_Custom` | Zombies | Zombies | 2-4 | Zombies:1 | done v0.12.0 (Zombies): 10 waves, the zombies' brain and pickaxe, the Zombies board; the revive ad and best-wave record missing; zombies out of the kill feed and player list as in the original (Task 13) |

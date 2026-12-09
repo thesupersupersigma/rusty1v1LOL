@@ -8,10 +8,9 @@
 //! client knows), so a mode can add bots in the middle of a match (zombie waves) and the room gives each a
 //! brain ([`brain`]). Brains are the families' (`br.rs`, `zombies.rs`, `training.rs`); this module has what
 //! they share: perception ([`line_of_sight`], [`enemies`], [`in_view`]), navigation over the map's waypoint
-//! graph ([`Nav`], Dijkstra like `JustPlay.Bots.Graph`), steering ([`steer`]) and the difficulty tables
-//! (`bots.ron`).
+//! graph ([`Nav`], Dijkstra like `JustPlay.Bots.Graph`) and steering ([`steer`]). The difficulty is
+//! `brbots::difficulty`.
 use glam::Vec3;
-use rusty1v1_data::bots::BotDifficulty;
 use rusty1v1_data::map::BotGraph;
 use serde::{Deserialize, Serialize};
 
@@ -97,14 +96,15 @@ pub fn fill_count(mode: &rusty1v1_data::modes::ModeInfo, humans: usize) -> usize
 /// `PhotonUtils.GetNumberOfBotsInMatch` offline.
 pub const OFFLINE_BR_BOTS: usize = 15;
 
-/// The difficulty a mode's bots use: the scene's `_defaultBotsDifficulty` offline (Easy, 1; Hard, 3 in
-/// BR_City_Christmas and BR_Dragons_Island), else Easy **(inferred: online the matchmaking picks it by
-/// rating from remote config, `ModeInfoOverrideByRating`)**.
-pub fn difficulty<'a>(w: &World, data: &'a [BotDifficulty]) -> Option<&'a BotDifficulty> {
-    let hard = w.cfg.map.scene.ends_with("BR_Dragons_Island")
-        || w.cfg.map.scene.ends_with("BR_City_Christmas");
-    let want = if hard && w.cfg.mode.is_offline { 3 } else { 1 };
-    data.iter().find(|d| d.level == want).or(data.first())
+/// Whether `id` has an `InGamePlayerInfo` (`PlayersManager.PlayerInfos`, what the kill feed, the "Eliminated
+/// by" notice, the player list and the boards read): every player and the BR bots
+/// (`BotsManager.RegisterSingleBot`, `DEC/Justplay/Bots/BotsManager.cs:189-193`), not zombies, which
+/// `PlayersManager.SpawnBot` makes without one (`DEC/PlayersManager.cs:347-360`; `AddBotToPlayerInfoList` has no
+/// other caller).
+pub fn has_player_info(w: &World, id: EntityId) -> bool {
+    !w.bots
+        .iter()
+        .any(|b| b.id == id && matches!(b.kind, BotKind::Zombie { .. }))
 }
 
 // --- Perception ---------------------------------------------------------------------------------

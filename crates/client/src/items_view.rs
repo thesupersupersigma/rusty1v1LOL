@@ -25,6 +25,8 @@ struct Mats {
     materials: Handle<StandardMaterial>,
     cube_mat: Handle<StandardMaterial>,
     tag: Handle<StandardMaterial>,
+    health: Handle<StandardMaterial>,
+    armor: Handle<StandardMaterial>,
     crate_mat: Handle<StandardMaterial>,
     /// The crate's mesh and textured material (the original's art).
     crate_gltf: Handle<Gltf>,
@@ -66,6 +68,8 @@ fn draw(
             materials: m(Color::srgb(0.6, 0.42, 0.25)),
             cube_mat: m(Color::srgb(0.3, 0.8, 1.0)),
             tag: m(Color::srgb(0.85, 0.85, 0.9)),
+            health: m(Color::srgb(0.3, 0.9, 0.3)),
+            armor: m(Color::srgb(0.25, 0.5, 1.0)),
             crate_mat: m(Color::srgb(0.55, 0.36, 0.2)),
             crate_gltf: server.load("maps/meshes/gold_lootbox_lite.glb"),
             crate_art: materials.add(StandardMaterial {
@@ -97,6 +101,7 @@ fn draw(
         mats.tag.clone(),
         mats.crate_mat.clone(),
     );
+    let (health, armor) = (mats.health.clone(), mats.armor.clone());
     // Gone pickups.
     drawn.pickups.retain(|id, e| {
         let keep = items.pickups.contains_key(id);
@@ -149,6 +154,15 @@ fn draw(
                     PickupKind::Ammo => (ammo.clone(), Vec3::new(0.5, 0.35, 0.35)),
                     PickupKind::Materials(_) => (mat.clone(), Vec3::new(0.6, 0.3, 0.6)),
                     PickupKind::PowerCube => (cube_mat.clone(), Vec3::splat(0.4)),
+                    // LOL Ball's packs (inferred look: a green or blue box).
+                    PickupKind::Restorative { health: pct, .. } => (
+                        if *pct > 0.0 {
+                            health.clone()
+                        } else {
+                            armor.clone()
+                        },
+                        Vec3::new(0.45, 0.45, 0.3),
+                    ),
                     _ => (tag.clone(), Vec3::new(0.3, 0.45, 0.05)),
                 };
                 commands.spawn((
