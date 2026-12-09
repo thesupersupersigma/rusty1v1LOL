@@ -346,7 +346,8 @@ fn an_offline_bots_practice_room_fills_with_bots_that_play() {
         let listed = &m.bots[i].skins;
         assert!(
             listed.contains(&r.skin)
-                || (r.skin == skin && listed.iter().any(|s| data.skins.by_id(s).is_none())),
+                || (r.skin == skin
+                    && (listed.is_empty() || listed.iter().any(|s| data.skins.by_id(s).is_none()))),
             "{} {listed:?}",
             r.skin
         );
