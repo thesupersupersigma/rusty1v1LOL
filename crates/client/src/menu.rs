@@ -96,6 +96,8 @@ const MENU_SCREENS: &[(&str, Option<Screen>)] = &[
     ("locker_background", Some(Screen::Locker)),
     ("locker", Some(Screen::Locker)),
     ("enter_name", Some(Screen::EnterName)),
+    ("quests_background", Some(Screen::Quests)),
+    ("quests", Some(Screen::Quests)),
     ("top_panel", None),
     ("loader", None),
 ];
@@ -383,6 +385,7 @@ fn show(
         for p in LOBBY_HIDDEN {
             set_display(&mut nodes, lobby.get(p), false);
         }
+        crate::quests::lobby_button(&mut nodes, lobby, account.signed_in());
         // The locker button is switched off in this build (skins moved to the champion screens,
         // which need the backend); it is the way to the locker here (inferred).
         set_display(&mut nodes, lobby.get("LockerButton"), true);
@@ -605,6 +608,9 @@ fn clicks(
             ("lobby", "ProfilePanel") => {
                 // The PC original renames in place; here the name screen does it.
                 flow.nav.switch(Screen::EnterName);
+            }
+            ("lobby", "QuestsButton") if account.signed_in() => {
+                flow.nav.switch(Screen::Quests);
             }
             ("lobby", "QuitButton") => {
                 exit.write(AppExit::Success);
