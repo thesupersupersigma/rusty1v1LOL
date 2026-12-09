@@ -82,6 +82,12 @@ impl Skins {
         self.slots.insert(id.to_owned(), Slot::Loading(handle));
     }
 
+    /// Whether any of `ids`, or the default skin they fall back to, is still on its way.
+    pub fn any_loading<'a>(&self, ids: impl IntoIterator<Item = &'a str>) -> bool {
+        self.has(&self.data.default) == Has::Loading
+            || ids.into_iter().any(|id| self.has(id) == Has::Loading)
+    }
+
     pub fn has(&self, id: &str) -> Has {
         match self.slots.get(id) {
             Some(Slot::Ready(_)) => Has::Ready,

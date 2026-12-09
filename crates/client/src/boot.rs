@@ -317,8 +317,8 @@ struct Art {
     data: DataPack,
     /// The skin the player wears (an id of `skins.ron`).
     skin: String,
-    /// Skin files to have before any match starts: every skin, so a player who joins does not load
-    /// one mid-match (Task 11's lag spikes; the player's own skin first).
+    /// Skin files to have before the menus: the player's own and the default one; the others load
+    /// on demand (`skins.rs`).
     skins: Vec<(String, Handle<Gltf>)>,
     /// Art to have before the menus (none: map art loads with its match).
     maps: Vec<UntypedHandle>,
@@ -486,11 +486,11 @@ fn texts_then_art(
         .iter()
         .filter_map(|s| Some((s.id.clone(), names.get(&format!("{SKIN}{}", s.id))?.clone())))
         .collect();
+    // Only the equipped skin and the default one at boot (Task 13: all 27 were ~23 MB before the
+    // menus showed); the rest load when the locker shows them or a room's roster names them, behind
+    // "Starting..." (`main.rs`), so still nothing loads mid-match.
     let mut skins = Vec::new();
-    let ids = [skin.as_str(), data.skins.default.as_str()]
-        .into_iter()
-        .chain(data.skins.skins.iter().map(|s| s.id.as_str()));
-    for id in ids {
+    for id in [skin.as_str(), data.skins.default.as_str()] {
         if let (Some(p), false) = (skin_paths.get(id), skins.iter().any(|(i, _)| i == id)) {
             skins.push((id.to_owned(), server.load::<Gltf>(p.clone())));
         }
