@@ -760,7 +760,8 @@ impl Plugin for ScenePlugin {
             )
             .add_systems(Update, setup.run_if(resource_added::<Sim>))
             .add_systems(Update, begin_frame.in_set(SceneSet::Sync))
-            .add_systems(Update, (prop_meshes, scene_parts))
+            .add_systems(Update, prop_meshes)
+            .add_systems(Update, scene_parts.in_set(SceneSet::Draw))
             // The camera first: it decides whether the own player is drawn.
             .add_systems(Update, (camera, avatars).chain().in_set(SceneSet::Draw));
     }
