@@ -176,6 +176,15 @@ impl Account {
         self.me.is_some()
     }
 
+    /// Signing in, importing or renaming is under way: a game connection now could be refused (no token yet,
+    /// or an account without its name), so Play waits (`menu::play_again`).
+    pub fn settling(&self) -> bool {
+        matches!(
+            self.step,
+            Step::Start | Step::Me | Step::Guest | Step::Import | Step::Name
+        ) || self.rename.is_some()
+    }
+
     /// The name screen's OK while signed in: the server decides (unique, filtered).
     pub fn rename(&mut self, name: String) {
         self.rename = Some(name);
