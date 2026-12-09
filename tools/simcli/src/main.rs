@@ -431,6 +431,9 @@ fn fmt_event(e: &SimEvent, names: &[String]) -> String {
         SimEvent::TagCollected { player, scored } => {
             format!("#{player} took a tag (scored {scored})")
         }
+        SimEvent::Downed { victim, attacker } => format!("#{victim} downed by {attacker:?}"),
+        SimEvent::Reviving { player, reviver } => format!("#{player} revive by {reviver:?}"),
+        SimEvent::Revived { player, reviver } => format!("#{player} revived by #{reviver}"),
     }
 }
 
