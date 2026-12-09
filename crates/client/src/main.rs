@@ -39,6 +39,7 @@ mod scene;
 mod settings;
 mod sim;
 mod skins;
+mod social;
 mod toon;
 mod training_view;
 mod ui;
@@ -216,6 +217,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             ball_view::BallViewPlugin,
             emote_view::EmoteViewPlugin,
             quests::QuestsPlugin,
+            social::SocialPlugin,
         ))
         .add_systems(
             Update,

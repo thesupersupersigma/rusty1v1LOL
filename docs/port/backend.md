@@ -204,6 +204,54 @@ conic gradient for the radial fill), and the lobby's quests button with its clai
 original batched them for 8 s). Left out: "new" badges (`SeenContentManager`), the battle pass's banner, tab and XP
 bar (Task 16), the items' animations.
 
+### 9.3 Friends, presence and party (`crates/backend/src/social.rs`, client `crates/client/src/social.rs`)
+
+The original kept friends in the user document (`UserFriends`: `Friends`, `SentInvites`, `PendingInvites`,
+`RecentlyPlayed`; endpoints `friends/{invite,accept,reject,remove,recentPlayers,friendData,add,token}`), presence and
+invites in Photon Chat (`FriendStatus`, private messages `PartyInvite`, `FriendInvite`, ...), and a party was a hidden
+Photon room of up to `GameProperties._partyMaxPlayers` = 16 whose name (5 digits, `_partyRoomNameLength`) was the party
+code (`DEC/PartyRoomConnector.cs`, `DEC/FriendsManager.cs`). Here it is four small tables and one poll:
+
+| Method, path (`/api/v1`) | Body | What (the original) |
+|---|---|---|
+| `GET /social?playing=<mode>` | | everything: friends with status and "last online", requests to me and from me, my party (code, leader, members, mode, queue), party invites, declined invites (once). Also presence: online = polled in the last 10 s **(inferred)**; `playing` gives "Playing {0}" |
+| `POST /friends/invite` | `{name}` | `SendFriendInvite`, **by display name** (not an id): "Invalid friend ID", "Can't add yourself...", "Friend request sent" (already sent), "You already have an invite from this player", "You are already friends", "Friends amount limit reached" |
+| `POST /friends/{accept,reject,remove}` | `{id}` | `AcceptInvite` (both become friends), `RejectInvite`, `RemoveFriend` (for both) |
+| `POST /party/create` | `{mode}` | "Create party" (`CreateParty`): a new party, a fresh 5-digit code |
+| `POST /party/join` | `{code}` | "Join with code", a friend's "Join", an accepted invite: "No such party", "Party is full" (`PartyPopup`) |
+| `POST /party/{leave,kick}` | `{}`, `{id}` | `LeaveParty`; `KickPlayer` (leader only) |
+| `POST /party/invite` | `{id}` | `InviteToParty`: friends only, makes a party first if none, "Party is full" |
+| `POST /party/decline` | `{code}` | `PartyInviteDecline` (the inviter's toast "Invite has been declined") |
+| `POST /party/mode` | `{mode}` | the leader's mode (the party room's `C0`): the members' lobby follows it |
+| `POST /party/play`, `/party/cancel` | `{mode}`, `{}` | the leader's Play (`HandlePartyPlayButton`: "Too many players!" over `MaxPlayersForParty`; a custom game needs `MinPlayers`..`MaxPlayers`, "Not enough players!") and the leader's Cancel |
+
+Every answer is the caller's `Social` (`rusty1v1_protocol::api::social`); nothing in it is a login or an email.
+
+* **Presence and leaving.** Any `/social`, `/friends/*` or `/party/*` request marks the player seen. A party member not
+  seen for 10 s leaves the party (a Photon party room was left on disconnect, `OnDisconnected`); the client polls in the
+  menus and during matches, so a match does not drop anyone. A party whose leader left gets the member who joined first
+  **(inferred**: Photon's next master client), an empty party closes.
+* **Queueing together.** The leader's Play sets the party's queue (mode, a counter, the members then). Members' clients
+  see a new counter in their poll and queue for that mode (`PartyStartGameMultiplayer` runs on every member); the
+  leader's Cancel clears it and the members leave the queue too (`GameStarter.OnPlayerLeftRoom`). When a signed-in game
+  connection comes in, the server asks the backend for its queued party (`social::queued`) and gives it to the lobby
+  (`lobby::Signed::party`: id, members). The lobby reads its queue in units: a party is one unit at its first member's
+  place, ready when all its members are queued or after 10 s (`_temporaryPartyWaitTimeout`, **inferred** use), and goes
+  into a room whole or not at all (Photon reserved the slots of a party's members, `PartyGameConnector.JoinRoom`
+  `expectedUsers`). A party in a custom game gets a room of its own of its size (`PartyStartGamePrivate`). In the match
+  a party is put on one team (`TeamUtils.UpdateTeams`: the least filled team, then its members while the team has room;
+  `Match::assign_teams`, `Match::next_party`). Tests: `lobby.rs` (one team; waiting for the second member while four are
+  queued; the wait; a custom game's own room), `game.rs`, `crates/server/tests/social.rs` (over HTTP and WebSocket).
+* **Not on disk:** `FriendsSettings.MaxFriends` (remote config): 100 **(inferred)**.
+* **Left out:** the Recent tab's list (`friends/recentPlayers`: no history is kept; the tab shows "No Recent
+  Players"), invite links and tokens (`friends/add`, `friends/token`: mobile only), copying/pasting ids (no clipboard),
+  party rooms for offline modes (the leader plays them alone), friendly battle settings, Discord presence, the party's
+  3D characters in the lobby (their names show where they stand).
+* **Screenshots** (`ignored/screenshots/task14/social/`, four native clients on one server, `--auto`): Party Up, a
+  friend request sent (toast) and received (the friends button's badge, the Invites tab), the friend online with
+  "Invite", the party invite popup, the leader's and the member's lobby (code, Leave, names), the member menu (KICK),
+  the party of two queued as 2/4, and both in one 2v2 match facing the two strangers.
+
 ### 9.4 Profile and stats
 
 **The screen** (`ProfileScreen` #147, `crates/client/src/profile_screen.rs`): "Player Profile", the profile panel

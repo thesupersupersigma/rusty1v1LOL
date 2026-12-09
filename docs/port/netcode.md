@@ -126,7 +126,10 @@ gameplay. The sim stays engine-free; the server binary has no Bevy.
    scoreboard marks it. In a `1v1` the match goes to the other player (section 8). A room whose last
    player left closes.
 
-## 7. Messages (`PROTOCOL_VERSION` 7)
+## 7. Messages (`PROTOCOL_VERSION` 8)
+
+Version 8 (Task 14): the snapshot's `Match` gained `parties` and `next_party` (a party on one team,
+`docs/port/backend.md` §9.3); no message changed (signing in is the connection's, §11a).
 
 Version 7 (Task 13): `Avatar` gained `knockback`, the snapshot's `Ext` `projectiles` (projectiles,
 explosive props, platform riders, lock-ons), `SimEvent` four variants, `Target::Prop`, `DamageCause::Explosion`.

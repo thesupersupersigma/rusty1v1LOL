@@ -25,12 +25,20 @@ pub type RoomId = u64;
 /// Rooms kept after they closed, for logs and tests.
 const KEEP_CLOSED: usize = 8;
 
+/// Seconds a party's first queued member waits for the others before the party goes without them
+/// (`GameProperties._temporaryPartyWaitTimeout`, the original's wait for a party to gather in a room,
+/// `PartyRoomConnector.WaitForTemporaryParty`; used here for every party, **inferred**).
+const PARTY_WAIT: f32 = 10.0;
+
 /// The backend's account behind a connection.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Signed {
     pub account: u64,
     /// The display name; `None` until chosen (such a player cannot queue yet).
     pub name: Option<String>,
+    /// The party it queues with and how many of its members the lobby waits for (the backend's party queue,
+    /// `docs/port/backend.md` §9.3): they go into one room, never split.
+    pub party: Option<(u64, usize)>,
 }
 
 /// The decided match of a room, for the backend.
@@ -290,33 +298,26 @@ impl Lobby {
             }
         }
         // Full queues become rooms, oldest first; so do queues of `MinPlayers` whose oldest has waited
-        // the autostart time.
+        // the autostart time. Parties go whole (`pick`).
         self.ticks += 1;
         let now = self.ticks;
-        for w in &self.waiting {
-            if let Some((_, mode, _)) = &w.hello {
-                let (_, min, wait) = self.sizes(mode);
-                if now - w.since >= wait && self.queued(mode) >= min && min > 0 {
-                    changed.push(mode.clone());
-                }
+        let mut modes: Vec<String> = self
+            .waiting
+            .iter()
+            .filter_map(|w| w.hello.as_ref().map(|h| h.1.clone()))
+            .collect();
+        modes.sort();
+        modes.dedup();
+        for mode in &modes {
+            while let Some((take, size)) = self.pick(mode, now) {
+                self.open(mode, size, take, &mut report);
+                changed.push(mode.clone());
             }
         }
         changed.sort();
         changed.dedup();
         for mode in &changed {
-            let (max, min, wait) = self.sizes(mode);
-            let oldest = |l: &Self| {
-                l.waiting
-                    .iter()
-                    .filter(|w| w.hello.as_ref().is_some_and(|h| &h.1 == mode))
-                    .map(|w| w.since)
-                    .min()
-            };
-            while self.queued(mode) >= max
-                || self.queued(mode) >= min && oldest(self).is_some_and(|t| now - t >= wait)
-            {
-                self.open(mode, max, &mut report);
-            }
+            let (max, _, _) = self.sizes(mode);
             let n = self.queued(mode);
             let msg = encode(&ServerMsg::Queued {
                 players: n as u32,
@@ -381,11 +382,56 @@ impl Lobby {
         report
     }
 
-    /// A room for the first `size` connections queued for `mode`.
-    fn open(&mut self, mode: &str, size: usize, report: &mut LobbyReport) {
+    /// The next room of `mode` if one opens now: the connections it takes (indices into `waiting`) and its size.
+    /// The queue is read in units: a connection alone, or a party's queued members (at its first member's place),
+    /// which wait for the whole party (or [`PARTY_WAIT`]) and go into one room or none (Photon reserved a room's
+    /// slots for the whole party: `PartyGameConnector.JoinRoom`, `expectedUsers`). A party in a custom game gets
+    /// a room of its own, its size (`PartyRoomConnector.PartyStartGamePrivate` → `PartyGameConnector`'s private
+    /// room with `MaxPlayers` = the party).
+    fn pick(&self, mode: &str, now: u64) -> Option<(Vec<usize>, usize)> {
+        let (max, min, wait) = self.sizes(mode);
+        let party_wait = (PARTY_WAIT / self.data.player.time.fixed_delta_time).round() as u64;
+        // (members, party and its size)
+        type Unit = (Vec<usize>, Option<(u64, usize)>);
+        let mut units: Vec<Unit> = Vec::new();
+        for (i, w) in self.waiting.iter().enumerate() {
+            if !w.hello.as_ref().is_some_and(|h| h.1 == mode) {
+                continue;
+            }
+            let party = w.signed.as_ref().and_then(|s| s.party);
+            match units
+                .iter_mut()
+                .find(|u| party.is_some() && u.1.map(|p| p.0) == party.map(|p| p.0))
+            {
+                Some(u) => u.0.push(i),
+                None => units.push((vec![i], party)),
+            }
+        }
+        units.retain(|(m, party)| match party {
+            None => true,
+            Some((_, n)) => m.len() >= *n || now - self.waiting[m[0]].since >= party_wait,
+        });
+        if self.data.modes.mode(mode).is_some_and(|m| m.is_custom_game) {
+            if let Some((m, _)) = units.iter().find(|u| u.1.is_some()) {
+                return Some((m.clone(), m.len()));
+            }
+        }
+        // shortcut: a party larger than the room (only with `--max-players`) never fits and waits.
+        let mut take: Vec<usize> = Vec::new();
+        for (m, _) in &units {
+            if take.len() + m.len() <= max {
+                take.extend(m);
+            }
+        }
+        let oldest = take.iter().map(|&i| self.waiting[i].since).min()?;
+        (take.len() >= max || take.len() >= min && now - oldest >= wait).then_some((take, max))
+    }
+
+    /// A room of `size` for the queued connections `take` (indices into `waiting`).
+    fn open(&mut self, mode: &str, size: usize, mut take: Vec<usize>, report: &mut LobbyReport) {
         let id = self.next_room;
         self.next_room += 1;
-        let players = self.queued(mode).min(size);
+        let players = take.len().min(size);
         let room = match Room::new(&self.data, mode, self.seed + id, size) {
             Ok(mut r) => {
                 r.expect_players(players);
@@ -411,21 +457,20 @@ impl Lobby {
         let mut host = Host::new(room);
         let mut names = Vec::new();
         let mut accounts = Vec::new();
-        let mut taken = 0;
-        let mut i = 0;
-        while i < self.waiting.len() && taken < size {
-            if self.waiting[i].hello.as_ref().is_some_and(|h| h.1 == mode) {
-                let w = self.waiting.remove(i);
-                let (hello, _, name) = w.hello.expect("checked");
-                let client = host.join(w.transport, &hello);
-                if let (Some(s), Some(p)) = (w.signed, host.room.player_of(client)) {
-                    accounts.push((p, s.account));
-                }
-                names.push(name);
-                taken += 1;
-            } else {
-                i += 1;
+        // In queue order.
+        take.sort_unstable();
+        let mut joining: Vec<Waiting> =
+            take.iter().rev().map(|&i| self.waiting.remove(i)).collect();
+        joining.reverse();
+        for w in joining {
+            let (hello, _, name) = w.hello.expect("queued");
+            host.room
+                .set_next_party(w.signed.as_ref().and_then(|s| s.party).map(|p| p.0));
+            let client = host.join(w.transport, &hello);
+            if let (Some(s), Some(p)) = (w.signed, host.room.player_of(client)) {
+                accounts.push((p, s.account));
             }
+            names.push(name);
         }
         // Welcome and the first snapshot go out now, not with the next step.
         let before = host.bytes_sent;
@@ -490,6 +535,42 @@ mod tests {
             None,
             0,
         )
+    }
+
+    /// A signed-in client (`account`, in `party` of that many members) queueing for `mode`.
+    fn join_as(
+        lobby: &mut Lobby,
+        data: &DataPack,
+        account: u64,
+        party: Option<(u64, usize)>,
+        mode: &str,
+    ) -> Session {
+        let (client, server) = pair(None, 0);
+        let name = format!("p{account}");
+        lobby.add_signed(
+            Box::new(server),
+            Some(Signed {
+                account,
+                name: Some(name.clone()),
+                party,
+            }),
+        );
+        Session::queue(
+            Box::new(client),
+            data.clone(),
+            &name,
+            (&data.skins.default, ""),
+            mode,
+            None,
+            0,
+        )
+    }
+
+    /// The team of `account` in `slot`'s match.
+    fn team_of(slot: &Slot, account: u64) -> Option<u8> {
+        let p = slot.accounts.iter().find(|a| a.1 == account)?.0;
+        let g = slot.host.room.world().game.as_ref()?;
+        g.teams.iter().find(|t| t.0 == p).map(|t| t.1)
     }
 
     fn run(lobby: &mut Lobby, clients: &mut [&mut Session], ticks: usize) {
@@ -634,6 +715,82 @@ mod tests {
         assert_eq!(lobby.rooms()[0].id, 1, "a fresh room");
         assert_eq!(a2.status(), &Status::Playing);
         assert_eq!(lobby.closed_rooms().count(), 1);
+    }
+
+    #[test]
+    fn a_party_plays_on_one_team() {
+        // Join order 1, 2, 3, 4: by rank alone the teams would be 1+4 and 2+3.
+        let d = data();
+        let mut lobby = Lobby::new(&d, "1v1", 0, 0);
+        let party = Some((9, 2));
+        let mut c: Vec<Session> = [(1, party), (2, party), (3, None), (4, None)]
+            .into_iter()
+            .map(|(a, p)| join_as(&mut lobby, &d, a, p, "2v2"))
+            .collect();
+        let mut refs: Vec<&mut Session> = c.iter_mut().collect();
+        run(&mut lobby, &mut refs, 5);
+        let slot = &lobby.rooms()[0];
+        let t: Vec<_> = (1..=4).map(|a| team_of(slot, a).unwrap()).collect();
+        assert_eq!(t[0], t[1], "the party together: {t:?}");
+        assert_eq!(t[2], t[3]);
+        assert_ne!(t[0], t[2]);
+    }
+
+    #[test]
+    fn a_party_waits_for_its_members_and_is_never_split() {
+        let d = data();
+        let mut lobby = Lobby::new(&d, "1v1", 0, 0);
+        let party = Some((9, 2));
+        let mut a = join_as(&mut lobby, &d, 1, party, "2v2");
+        let mut s: Vec<Session> = (3..=5)
+            .map(|i| join_as(&mut lobby, &d, i, None, "2v2"))
+            .collect();
+        let mut refs: Vec<&mut Session> = s.iter_mut().collect();
+        refs.push(&mut a);
+        run(&mut lobby, &mut refs, 10);
+        // Four are queued, but the party's second member is not there yet.
+        assert_eq!((lobby.rooms().len(), lobby.queued("2v2")), (0, 4));
+        let mut b = join_as(&mut lobby, &d, 2, party, "2v2");
+        refs.push(&mut b);
+        run(&mut lobby, &mut refs, 5);
+        let slot = &lobby.rooms()[0];
+        let mut accounts: Vec<u64> = slot.accounts.iter().map(|a| a.1).collect();
+        accounts.sort_unstable();
+        assert_eq!(accounts, [1, 2, 3, 4], "the party and the oldest two");
+        assert_eq!(team_of(slot, 1), team_of(slot, 2));
+        assert_eq!(lobby.queued("2v2"), 1);
+    }
+
+    #[test]
+    fn a_party_that_never_gathers_goes_after_the_wait() {
+        let d = data();
+        let mut lobby = Lobby::new(&d, "1v1", 0, 0);
+        let mut c: Vec<Session> = [(1, Some((9, 2))), (3, None), (4, None), (5, None)]
+            .into_iter()
+            .map(|(a, p)| join_as(&mut lobby, &d, a, p, "2v2"))
+            .collect();
+        let mut refs: Vec<&mut Session> = c.iter_mut().collect();
+        let wait = (PARTY_WAIT / d.player.time.fixed_delta_time) as usize;
+        run(&mut lobby, &mut refs, wait - 5);
+        assert_eq!(lobby.rooms().len(), 0);
+        run(&mut lobby, &mut refs, 10);
+        assert_eq!(lobby.rooms().len(), 1);
+    }
+
+    #[test]
+    fn a_party_in_a_custom_game_gets_its_own_room() {
+        // `1v1` is a custom game: the party plays it alone, the stranger keeps waiting.
+        let d = data();
+        let mut lobby = Lobby::new(&d, "1v1", 0, 0);
+        let mut x = join_as(&mut lobby, &d, 7, None, "1v1");
+        let mut a = join_as(&mut lobby, &d, 1, Some((9, 2)), "1v1");
+        let mut b = join_as(&mut lobby, &d, 2, Some((9, 2)), "1v1");
+        run(&mut lobby, &mut [&mut x, &mut a, &mut b], 5);
+        assert_eq!(lobby.rooms().len(), 1);
+        let mut accounts: Vec<u64> = lobby.rooms()[0].accounts.iter().map(|a| a.1).collect();
+        accounts.sort_unstable();
+        assert_eq!(accounts, [1, 2]);
+        assert_eq!(x.status(), &Status::Queued { players: 1, max: 2 });
     }
 
     #[test]
