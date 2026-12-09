@@ -21,7 +21,8 @@ pub type Answer = Result<(u16, String), String>;
 pub struct Pending(Arc<Mutex<Option<Answer>>>);
 
 impl Pending {
-    fn take(&self) -> Option<Answer> {
+    /// The answer, once (`None` while it is on its way).
+    pub fn take(&self) -> Option<Answer> {
         self.0.lock().ok()?.take()
     }
 }
@@ -169,6 +170,21 @@ impl Account {
     /// The name screen's OK while signed in: the server decides (unique, filtered).
     pub fn rename(&mut self, name: String) {
         self.rename = Some(name);
+    }
+
+    /// A request to the backend as this player (`path` under `/api/v1`, e.g. `/me`; `body`: JSON), for the
+    /// features' own endpoints; `None` when not signed in.
+    pub fn request(
+        &self,
+        profile: &Profile,
+        method: &'static str,
+        path: &str,
+        body: Option<String>,
+    ) -> Option<Pending> {
+        self.signed_in().then(|| {
+            let token = profile.guest_tokens.get(&self.base).cloned();
+            send(method, format!("{}{path}", self.base), token, body)
+        })
     }
 }
 
