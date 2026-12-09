@@ -102,6 +102,25 @@ pub struct Avatar {
     /// The emote or sticker playing (Task 13, `emote.rs`; `EmoteManager._isPlaying`).
     #[serde(default)]
     pub emote: Option<crate::emote::Playing>,
+    /// `vThirdPersonMotor.isAutoFastDiving`: dive at full strength whatever the camera
+    /// (`ToggleAutoFastDive`); off again when a dive ends (`SetDiveState(false)`).
+    #[serde(default)]
+    pub fast_dive: bool,
+    /// Knocked down in a `HasDownedState` mode (`PlayerHealth.IsDowned`, `br.rs`): crawling, bleeding, waiting
+    /// for a teammate's revive.
+    #[serde(default)]
+    pub downed: Option<Downed>,
+}
+
+/// `PlayerHealth._isDowned` and what runs while it is (`DEC/PlayerHealth.cs`, `DEC/PlayerRevive.cs`).
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Downed {
+    /// `DownerId`: who knocked the player down (gets the kill if it bleeds out).
+    pub by: Option<EntityId>,
+    /// Ticks to the next `DownedBleed` hit (`HealthBleed`: wait 1 s, then hit).
+    pub bleed: u32,
+    /// A teammate reviving it: (reviver, ticks of `_timeToRevive` left) (`ChannelRevive`).
+    pub revive: Option<(EntityId, u32)>,
 }
 
 /// `vThirdPersonMotor.IsDiving` / `IsGliding` and `divingStrength` (`player.md` §3.3).
@@ -152,6 +171,8 @@ impl Avatar {
             channel: None,
             knockback: 0.0,
             emote: None,
+            fast_dive: false,
+            downed: None,
         }
     }
 
@@ -174,7 +195,12 @@ impl Avatar {
         } else {
             damage
         };
-        let armor_lost = if pierce { 0 } else { damage.min(self.armor) };
+        // Downed: every hit comes off the (downed) health; the armor stays (`PlayerHealth.cs:500-503`).
+        let armor_lost = if pierce || self.downed.is_some() {
+            0
+        } else {
+            damage.min(self.armor)
+        };
         let health_lost = (damage - armor_lost).min(self.health);
         self.armor -= armor_lost;
         self.health -= health_lost;
@@ -320,6 +346,16 @@ impl Avatar {
             h.u64(e.start);
             h.u64(e.end);
         }
+        if self.fast_dive {
+            h.u64(0xFA57);
+        }
+        if let Some(d) = self.downed {
+            h.u64(d.by.map_or(u64::MAX, |b| b as u64));
+            h.u64(d.bleed as u64);
+            let (r, t) = d.revive.unwrap_or((EntityId::MAX, 0));
+            h.u64(r as u64);
+            h.u64(t as u64);
+        }
     }
 }
 
@@ -366,6 +402,10 @@ pub fn move_avatar(
     // `currentKnockbackDuration -= Time.deltaTime` (`vThirdPersonMotor.cs:722-726`).
     a.knockback = (a.knockback - dt).max(0.0);
 
+    // `FlyInput`: `FastDiveToggle` flips `isAutoFastDiving` (`vThirdPersonController.ToggleAutoFastDive`).
+    if input.fast_dive {
+        a.fast_dive = !a.fast_dive;
+    }
     // Crouch is a toggle on the ground; jump while crouched only stands up (`player.md` §3.3).
     if input.crouch && (a.grounded || a.crouched) {
         a.crouched = !a.crouched;
@@ -399,7 +439,12 @@ pub fn move_avatar(
     if a.grounded {
         // Speed tier (`vThirdPersonAnimator.cs:130-160`): num = 1.5 * (crouch ? 0.5 : 1) * mult;
         // <= 0.5 walk, <= 1 run, else sprint; the chosen speed is scaled by the same mult.
-        let mult = a.speed_mult;
+        // Crawling (downed): `ControlSpeed(crawlSpeed)` alone (`vThirdPersonAnimator.cs:133-135`).
+        let mult = if a.downed.is_some() {
+            1.0
+        } else {
+            a.speed_mult
+        };
         let num = m.sprint_tier_factor
             * if a.crouched {
                 m.crouch_tier_factor
@@ -407,7 +452,9 @@ pub fn move_avatar(
                 1.0
             }
             * mult;
-        let base = if num <= m.walk_tier_max {
+        let base = if a.downed.is_some() {
+            m.crawl_speed
+        } else if num <= m.walk_tier_max {
             m.strafe_walk_speed
         } else if num <= m.run_tier_max {
             m.strafe_running_speed
@@ -493,10 +540,11 @@ pub fn move_avatar(
     } else {
         m.ground_min_distance
     };
-    // A grounded body pushed up a ramp keeps an upward residual velocity; it stays grounded.
+    // A grounded body pushed up a ramp keeps an upward residual velocity; it stays grounded. A body
+    // resting on a turned box keeps a float-error residue of its push-out (~1e-6 m/s up): not a rise.
     a.grounded = match gap {
         Some(g)
-            if (g <= m.fall_stop_distance && (a.vel.y <= 0.0 || was_grounded))
+            if (g <= m.fall_stop_distance && (a.vel.y <= 1e-4 || was_grounded))
                 || (was_grounded && g < keep) =>
         {
             a.pos.y -= g;
@@ -513,6 +561,7 @@ pub fn move_avatar(
         Dive::None => {}
         _ if a.grounded => {
             a.dive = Dive::None;
+            a.fast_dive = false;
             events.push(SimEvent::DiveChanged {
                 player: a.id,
                 dive: Dive::None,
@@ -547,7 +596,8 @@ pub fn move_avatar(
 /// dive's multiplier. Diving falls at `lerp(min, max, strength)`, the strength easing (`_divingStrengthControl`)
 /// towards the camera's pitch between `_divingMin/MaxCameraAngle` while moving forward (0 otherwise); gliding
 /// eases (`_divingToGlidingEaseSpeed`) towards `-_glidingMaxVerticalVelocity`, then the caps.
-/// `FastDiveToggle` (action 36) is not ported (no input for it, `docs/port/modes-br.md`).
+/// `isAutoFastDiving` (`FastDiveToggle`, action 36) sets the strength's target to 1 whatever the input and
+/// camera (`vThirdPersonMotor.cs:639-652`).
 fn dive_velocity(a: &mut Avatar, input: &PlayerInput, cfg: &Config) -> Vec3 {
     let (d, m, dt) = (&cfg.player.dive, &cfg.player.movement, cfg.dt);
     let gliding = a.dive == Dive::Gliding;
@@ -571,7 +621,9 @@ fn dive_velocity(a: &mut Avatar, input: &PlayerInput, cfg: &Config) -> Vec3 {
     match a.dive {
         Dive::Diving { strength } => {
             let angle = (-a.pitch.to_degrees()).clamp(d.min_camera_angle, d.max_camera_angle);
-            let want = if v.y > 0.0 {
+            let want = if a.fast_dive {
+                1.0
+            } else if v.y > 0.0 {
                 (angle - d.min_camera_angle) / (d.max_camera_angle - d.min_camera_angle)
             } else {
                 0.0

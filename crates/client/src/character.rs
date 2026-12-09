@@ -591,7 +591,7 @@ fn animate(
         let held = a
             .weapons
             .get(usize::from(a.slot))
-            .filter(|_| a.building.is_none())
+            .filter(|_| a.building.is_none() && a.downed.is_none())
             .map(|s| (s.def, &w.cfg.kit[s.def].animation));
         let body = Body {
             local_vel: Vec2::new(a.vel.dot(right), a.vel.dot(fwd)),
@@ -599,6 +599,7 @@ fn animate(
             // Dummies are static targets the sim never grounds (`sim.md`, (inferred) list).
             grounded: a.grounded || a.kind != rusty1v1_sim::player::AvatarKind::Human,
             crouched: a.crouched,
+            crawling: a.downed.is_some(),
             weapon: held,
             aiming: a.aim.aiming,
             sprint_speed: sprint,

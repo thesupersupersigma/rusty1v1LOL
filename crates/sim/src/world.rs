@@ -768,6 +768,7 @@ impl World {
                     ..PlayerInput::default()
                 };
             }
+            crate::br::downed_input(self, i);
         }
         // `PartyIngameSettings`: the button shows for `ActorNumber` 1 (the first to join; inferred: our
         // first player) in `IsSpecialPartyMode`; the host is the master client, so `Building.DieOnlyMe` →
@@ -833,7 +834,7 @@ impl World {
         crate::arena::after_step(self, &mut events);
         crate::clash::after_step(self, &mut events);
         crate::zonewars::after_step(self, &mut events);
-        crate::br::after_step(self, &mut events);
+        crate::br::after_step(self, &cmd, &mut events);
         crate::brbots::after_step(self);
         crate::ball::after_step(self, &mut events);
         crate::zombies::after_step(self, &mut events);
@@ -2131,7 +2132,7 @@ impl World {
         self.shapes.iter()
     }
 
-    /// Applies damage to an avatar, emitting `Damaged` and possibly `Killed`.
+    /// Applies damage to an avatar, emitting `Damaged` and possibly `Downed` (`br.rs`) or `Killed`.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn damage(
         &mut self,
@@ -2159,11 +2160,17 @@ impl World {
         if a.health > 0 {
             return;
         }
+        // `ShouldDownPlayer`: knocked down instead (Battle Royale teams).
+        if crate::br::down(self, victim, attacker, events) {
+            return;
+        }
+        let a = &mut self.avatars[victim as usize];
         // Death (`player.md` §6.2): respawn after `max(RespawnDelay, 2 s)` in `RespawnOnDeath`
         // modes; dummies after their own `_shouldRespawn` delay (`modes.md` §8.2).
         a.alive = false;
         a.vel = Vec3::ZERO;
         a.channel = None;
+        a.downed = None;
         let (m, dt) = (&self.cfg.mode, self.cfg.dt);
         // `PlayersManager.PlayerDiedRemote`: no respawn of its own for `RespawnType` Custom (Clash's
         // round manager respawns), none once the match is decided (`InstantiateNetworkedPlayer`).
@@ -2204,6 +2211,8 @@ impl World {
                 k.heal(siphon);
             }
         }
+        // `CheckIfTeamWiped`: downed teammates nobody can revive now die too.
+        crate::br::team_wipe(self, victim, events);
     }
 
     fn tick_respawn(&mut self, id: EntityId, events: &mut Vec<SimEvent>) {

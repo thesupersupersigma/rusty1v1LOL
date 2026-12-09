@@ -630,10 +630,11 @@ fn avatars(
             };
         }
 
+        // Downed (Battle Royale teams): `UnequipAllWeapons`, nothing in hand.
         let held = a
             .weapons
             .get(usize::from(a.slot))
-            .filter(|_| a.building.is_none())
+            .filter(|_| a.building.is_none() && a.downed.is_none())
             .map(|w| w.def);
         let pickaxe = sim
             .roster()
@@ -716,8 +717,23 @@ pub fn camera(
     mut height: Local<Option<f32>>,
     mut hidden: ResMut<Hidden>,
     held: Res<HeldCamera>,
+    match_ui: Option<Res<crate::matchui::MatchUi>>,
     camera: Single<(&mut Transform, &mut Projection), With<MainCamera>>,
 ) {
+    // Spectating (Battle Royale, `SpectateManager.SetSpectateTarget` → `TPCamera.SetMainTarget`): the target's
+    // own view (`SpectateCameraMode.FollowAim`, the scene's `_defaultCameraMode` 0), from the sim.
+    let target = match_ui.and_then(|m| m.spectating);
+    if let Some(view) = target.and_then(|t| sim.world().camera(t)) {
+        let (mut transform, mut projection) = camera.into_inner();
+        let (yaw, pitch) = rusty1v1_sim::camera::angles(view.forward);
+        *transform = Transform::from_translation(view.position)
+            .with_rotation(Look { yaw, pitch }.rotation());
+        if let Projection::Perspective(p) = &mut *projection {
+            p.fov = view.fov_deg.to_radians();
+        }
+        hidden.0 = false;
+        return;
+    }
     let Some(a) = sim.world().avatar(sim.me) else {
         return;
     };

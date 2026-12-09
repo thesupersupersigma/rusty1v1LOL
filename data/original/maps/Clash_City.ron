@@ -1652,7 +1652,7 @@
       layer: "Wall",
       tag: "Wall",
       is_trigger: false,
-      center: (22.2071, 1.9465, -49.3806),
+      center: (22.2071, 1.9464, -49.3806),
       half_extents: (0.1, 2.0356, 0.1142),
       rotation: (0.0, 0.9999994, 0.0, -0.0011324316),
       build: Some(70),
@@ -3195,7 +3195,7 @@
       mesh: "Cylinder",
       position: (15.38, 0.165, -37.25),
       rotation: (0.0, 0.9357676, 0.0, -0.35261744),
-      scale: (0.0, 0.0075, 0.0),
+      scale: (-0.0, 0.0075, 0.0),
       material: Some(7),
     ),
     (

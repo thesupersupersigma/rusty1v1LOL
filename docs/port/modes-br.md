@@ -83,6 +83,13 @@ then they start with pickaxe + 9mm + SCAR and the ground pickups go (`items::on_
   (horizontal x 1.5, -5), capped at -5, then gravity: a steady 5.49 m/s fall.
 * **Landing** (`CheckGround`, `vThirdPersonMotor.cs:745-750`): grounded ends both (`SetDiveState(false)`).
 * `SimEvent::DiveChanged` on each change. The state (`Avatar::dive`) is hashed only while not `None`.
+* **Fast dive** (Task 13): `FastDiveToggle` (Rewired action 36; bound only to a touch button in
+  `data/original/input_actions.ron`, no key or mouse binding) → `vThirdPersonInput.FlyInput` →
+  `ToggleAutoFastDive` flips `isAutoFastDiving` (`PlayerInput::fast_dive` pressed, `Avatar::fast_dive`). While it is
+  on the strength's target is 1 whatever the stick and camera (`vThirdPersonMotor.cs:639-652`): 27 m/s down. It is
+  cleared when the dive ends (`SetDiveState(false)`, `vThirdPersonMotor.cs:770-777`), and it can be switched on
+  before the dive (on the platform), as in the original. The client maps action 36 (`input.rs`) with no default key.
+  Test `fast_dive_dives_at_full_speed_until_toggled_off_or_landed` (twice, same hash).
 
 ## 4. The storm (`zone.rs`, core; checked here)
 
@@ -129,12 +136,36 @@ lifecycle takes a step (a coroutine frame in the original).
 
 `LastManStandingWinCondition` / `LastTeamStandingWinCondition` (core): with no clock the storm or the last kill ends
 it. The client's `matchui.rs` (Part D / Arena) shows `SoloEndGameResults` ("You are #n", by death time) or the bots
-practice board for `BotsPracticeMatch(FTUE)`. No spectating (the port has no spectate camera).
+practice board for `BotsPracticeMatch(FTUE)`.
+
+**At my death** (Task 13; `ModeInfo.DoesGameEndOnLocalPlayerDeath`, `DEC/ModeInfo.cs:531-541`: no respawn and
+`LastPlayersStanding`, every mode here): `CameraManager.OnPlayerDied` runs the kill cam (`_killCamDuration` 2 s in
+every BR scene), then `SpectateManager.OnKillCamFinished` (`DEC/SpectateManager.cs:440-453`):
+
+* `HasSpectate` off (`Showdown_Offline`, `BotsPracticeMatch`, `BotsPracticeMatchFTUE`), or `ExitSpectateIfTeamDead`
+  with my team gone (the Duos/Trios/Squads modes): `ResultScreenManager.ExitSpectate` →
+  `GameManager.ShowEndGameScreen(skipTransitionAnimation: true)`: the result screen at once ("You are #n" by death
+  time, "Your team is #n" in teams), with Play Again and Exit.
+* Otherwise `BeginSpectating` (`DEC/SpectateManager.cs:172-196`): the `SpectateScreen` (`ui.ron` screen `spectate`,
+  NormalMap #5023 without its kill feed): "Spectating", the target's name and health / armor, players left (solo) or
+  teams left (teams), "You placed: #n" (`ShowPlayerPlacement`: solo only), and Exit (`_continueButton`). The target:
+  the killer, in teams a living teammate; when the target dies, its killer (teams: the next teammate). The camera is
+  the target's own view (`SpectateCameraMode.FollowAim`, the scene's `_defaultCameraMode` 0). Exit (or Escape, as
+  Android's back key) → the result screen; the match's end stops spectating and shows the end flow as before.
+  Pure parts tested in `matchui.rs` (`spectating_follows_the_killer_or_the_team`).
+* (inferred / not ported) the kill cam's turn towards the killer (the camera stays where it was for the 2 s), the
+  target arrows (`_changeSpectateTargetButtons`, off), the bars' fill (numbers only), the teammate-alive popup of
+  `OnExitSpectatePressed`, the spectate kill feed. Applied to this family only (`w.br`): other modes with the same
+  flags keep their end-of-match screen (deliberate scope).
 
 ## 7. Drawing (client)
 
 * `br_view.rs`: the platform's props (`BR_Waiting_Platform/*`) hide when the sim's platform is gone and come back for
   a new match **(inferred: the `DissolveEffect` shader and particles are not ported; the props vanish at 1 s)**.
+  Task 13: once hidden they stay hidden for that match (`Match::round`): a prediction correction that restores a
+  state from before the dissolve for a frame no longer shows them again (unit test in `br_view.rs`; the session side
+  is checked by `crates/protocol/tests/br_platform.rs`, a lossy, late loopback where the predicted platform never
+  comes back once gone).
 * `items_view.rs`: supply crates are the original's `gold_lootbox_lite` mesh with `golden_lootboxes_lite_color_map`,
   sized and placed by their renderer's `BoxCollider` (`SupplyCrate (n)/Renders/golden_lootboxes_animation`, 0.825 m).
   Ammo, materials and power cubes stay plain shapes **(inferred)**: their prefabs' art
@@ -143,43 +174,81 @@ practice board for `BotsPracticeMatch(FTUE)`. No spectating (the port has no spe
   `EXP/Scripts/Equipment/Weapons/Data/Graphics/<Weapon> N graphics.asset`: `HotbarIcon`, `KillFeedIcon`,
   `KillFeedIconAngle`). The alive counter (`PlayersAliveCounter`) and materials were already there.
 
+## 7a. Downed and revive (Task 13, `br.rs`)
+
+The team modes with `HasDownedState` (`Showdown_Duos/Trios/Squads`, `ShowdownZeroBuilds_Duos`,
+`GrandBattleRoyale_Duos`, `MiniBattleRoyale_Duos`, `MiniBattleRoyaleBotsTeams`). `PH` = `DEC/PlayerHealth.cs`,
+`PR` = `DEC/PlayerRevive.cs`; numbers from the prefab (`data/original/player.ron` `health`).
+
+* **Down instead of dying** (`PH:536-541`, `ShouldDownPlayer` `:596-603`, `CanBeRevived` `:605-612`): at 0 health,
+  if a teammate of the same kind is up (a bot looks at the bots of its team, a player at the players): health back to
+  `MaxDownedHealth` = `_maxHealth` 100, the armor kept, `_downedImmunityDuration` 1 s immune, `SimEvent::Downed`.
+  A player whose only teammates are bots dies at once, as in the original.
+* **Downed** (`PlayerController.CanAct`, `TryFireWeapon`, `Jump`, `Crouch`, `Pickupable.CanPickUp`,
+  `WeaponsController.OnPlayerDowned`, `PlayerBuildingManager.OnPlayerDowned`): only crawling and looking; no fire,
+  build, jump, crouch, interact or touch pickups; weapons put away (reload, potion channel and building cancelled).
+  `SetCrawling` (`vThirdPersonController.cs:119-131`): the legs collider and the crouch camera height (the sim's
+  crouched capsule, also its hit volumes, inferred), `crawlSpeed` 1.3 m/s with no weapon multiplier
+  (`vThirdPersonAnimator.cs:133-135`). Hits take health only (`PH:500-503`); enemies can finish (teammates cannot
+  hit, `CanHitAllies`).
+* **Bleed** (`HealthBleed`, `PH:353-360`): 5 every 1 s (`DamageCause::Bleed`, pierces armor), the first as the
+  immunity ends: 20 s to bleed out. The downer gets the kill (`SetActualKiller`, `DownerId`).
+* **Revive** (`PR:50-69`, `:92-112`, `:121-190`): a teammate (any kind) standing still (grounded, no move input)
+  and not shooting (the trigger held, inferred) whose legs touch the downed player's `ReviveCollider` (r 1.32 at y 0.5,
+  body-scaled; the reviver's legs capsule stands in for its trigger, inferred) channels `_timeToRevive` 5 s
+  (`SimEvent::Reviving`); meanwhile the downed player cannot move or turn and does not bleed; a broken channel restarts
+  the bleed's 1 s wait. At the end: up with `_maxHealth * (_reviveHealthPercent / 100)` = 100 (integer division as the
+  original), no immunity, standing, the held weapon's `EquipDelay` (`SimEvent::Revived`). Several revivers: the lowest
+  id (inferred: the original takes the last to enter the range). The lock until the stand-up animation ends
+  (`PR:183`) is not ported (inferred).
+* **Team wipe** (`CheckIfTeamWiped`, `PH:663-686`): when a teammate dies and nobody is left up, a downed player dies
+  (players only: `IsMine()` leaves bots out, so a downed bot bleeds out). Last team standing as before.
+* **Bots** (`brbots.rs`): the bot code has no revive or finishing logic (`DEC/Justplay/Bots/`: only
+  `BotRunningAttack` waits while downed, `:79-83`); a downed bot stands still (inferred for its other states); the
+  revive is `PlayerRevive`'s own, so a bot standing by a downed teammate revives it; downed enemies stay targets.
+* **Client**: `hud.rs` shows the `DownedBar` in place of health and armor (`HudManager.ToggleDownedHud`) and the
+  `Revive` channel (`ChannelActionUIController`, "4.2s"; its ring's fill not drawn, inferred) to the reviver and the
+  revived; `animator.rs` drives `IsCrawling` (the `Crawling` states) and unequips. Not ported: the teammate HUD
+  (`TeammateHud`), the kill feed's knocked / revived lines, the revive animation layer (`IsReviving`).
+* Tests: `crates/sim/tests/br_downed.rs` (down, crawl 1.3 m/s, bleed-out at 20 s by `Bleed`, revive in 5 s and a
+  broken one, team wipe, no down without the flag; the revive run twice with the same hash), `br_modes.rs` (every team
+  mode's match finishes downed foes).
+
 ## 8. What is 1:1, inferred, missing
 
 | Mode | 1:1 | Inferred | Missing |
 |---|---|---|---|
 | `Showdown` | platform, countdown, dive/glide, zone, loot, potions, ammo delay 5 s, power cubes, drops, solo end | platform dissolve look; pickup shapes | loadouts (off by decision §1.16), ultimate charge (no abilities), downed state n/a, bots' brain (Bots family) |
 | `Showdown_Custom` | as Showdown | as Showdown | as Showdown; custom-game options |
-| `Showdown_Duos` | as Showdown, teams of 2 | as Showdown | **downed + revive** (`HasDownedState`), teammate HUD |
-| `Showdown_Trios` | as Showdown, teams | as Showdown | downed + revive; team size from the core (15 / 6 = 2, see §9) |
-| `Showdown_Squads` | as Showdown, teams of 4 | as Showdown | downed + revive, teammate HUD |
+| `Showdown_Duos` | as Showdown, teams of 2, downed + revive (§7a), result at death | as Showdown; §7a | teammate HUD |
+| `Showdown_Trios` | as Showdown, teams, downed + revive | as Showdown; §7a | team size from the core (15 / 6 = 2, see §9) |
+| `Showdown_Squads` | as Showdown, teams of 4, downed + revive | as Showdown; §7a | teammate HUD |
 | `ShowdownZeroBuilds` | as Showdown, no builds | as Showdown | as Showdown |
-| `ShowdownZeroBuilds_Duos` | as Showdown_Duos, no builds | as Showdown | downed + revive |
+| `ShowdownZeroBuilds_Duos` | as Showdown_Duos, no builds | as Showdown; §7a | teammate HUD |
 | `Showdown_Offline` | as Showdown, offline, 15 bots, immunity 2 s | as Showdown | immunity bubble look; bots' brain |
 | `Showdown_FTUE` | as Showdown, ammo delay 10 s, no drop key | as Showdown | FTUE prompts; bots' brain |
 | `GrandBattleRoyale` | platform, countdown, dive/glide, zone, ground loot, crates, potions, drops, solo end | as Showdown | bots' brain |
 | `GrandBattleRoyale_Custom` | as Grand BR, no bots | as Showdown | custom-game options |
-| `GrandBattleRoyale_Duos` | as Grand BR, teams of 2 | as Showdown | downed + revive |
+| `GrandBattleRoyale_Duos` | as Grand BR, teams of 2, downed + revive | as Showdown; §7a | teammate HUD |
 | `GrandBattleRoyaleZeroBuilds` | as Grand BR, no builds | as Showdown | bots' brain |
 | `MiniBattleRoyale` | instant start, frozen while waiting, Mini_BR_City, showdown speed 5 | as Showdown | - |
 | `MiniBattleRoyale_Custom` | as Mini BR with a countdown | as Showdown | custom-game options |
-| `MiniBattleRoyale_Duos` | as Mini BR, teams of 2 | as Showdown | downed + revive |
+| `MiniBattleRoyale_Duos` | as Mini BR, teams of 2, downed + revive | as Showdown; §7a | teammate HUD |
 | `BattleRoyaleFirstMatch` | as Grand BR on BR_City | as Showdown | bots' brain |
 | `BotsPracticeMatch` | offline, BR_Western 1 / BR_City 9, 15 bots, immunity 2 s | as Showdown | bots' brain |
 | `BotsPracticeMatchFTUE` | offline on BR_Practice_City (zone 40/25 s, showdown 1.65) | as Showdown | FTUE prompts; bots' brain |
 | `MiniBattleRoyaleBots` | BR_Practice_City, up to 10 | as Showdown | bots' brain |
-| `MiniBattleRoyaleBotsTeams` | as above, teams of 2 | as Showdown | downed + revive; bots' brain |
+| `MiniBattleRoyaleBotsTeams` | as above, teams of 2, downed + revive | as Showdown; §7a | teammate HUD |
 
-Not ported in any mode: `FastDiveToggle` (action 36: `PlayerInput` has no field for it), the dive camera
-(`CameraManager._diveStateCamSettings`: FOV 80, distance 3, pitch -40), the platform's soccer ball, the result screen
-right at the local player's death (`DoesGameEndOnLocalPlayerDeath`), `DelayUntilAutoshootIsAvailable` (mobile
+Every mode, Task 13: fast dive (§3), the result screen or spectating at my death (§6), standing on BR_City's grass
+(§9.8). Not ported in any mode: the dive camera (`CameraManager._diveStateCamSettings`: FOV 80, distance 3, pitch
+-40), the platform's soccer ball, the kill cam's turn to the killer, `DelayUntilAutoshootIsAvailable` (mobile
 auto-fire only), the BR start HUD's 5..0 count (`GameStartingHUD`).
 
 ## 9. Found in the core (reported to the master, not changed here)
 
-1. `matchui.rs`: `DoesGameEndOnLocalPlayerDeath` (`!RespawnOnDeath && LastPlayersStanding`, every BR mode): the
-   original shows the dead player's result ("You are #n") at their death; the port waits for the match's end.
-2. `PlayerInput` has no `fast_dive` (`FastDiveToggle`, action 36, `vThirdPersonInput.FlyInput`); with it,
-   `player::dive_velocity` would use strength 1 while it is on.
+1. Done in Task 13 (§6).
+2. Done in Task 13 (§3).
 3. `scene.rs`: props carry no path; `br_view.rs` finds the platform's by their transform. A `Name` with
    `Prop::path` would make that exact.
 4. `game.rs`: the `Countdown` minimum wait (`MinWaitTimeForPlayers`, §2) lives in `br.rs`, which rewrites the
@@ -196,10 +265,16 @@ auto-fire only), the BR start HUD's 5..0 count (`GameStartingHUD`).
    `--server` / `--connect` runs cannot reach a BR room from the client. The server side works: `rusty1v1-server
    --mode GrandBattleRoyale --bots 2` opens the room, fills it with 14 BR bots and starts the match at tick 200 (the
    10 s countdown). Offline (`--mode <name>`, a local room) every mode runs.
-8. `BR_City` ground (data or `datagen`): players stand at y -0.98 where the grass is drawn at ~0 and the crates' roots
-   are at y 0.0, so a player's legs sink into the grass and crate drops come to rest under it. The walkable surface there
-   is the island's rotated ground boxes (`CityMap/Environment/GroundMesh/BR_Island_edited_rework/Box_collider (n)`,
-   layer Ground); their extraction (rotation / half extents with scale in `tools/datagen/src/map.rs`) is worth a check.
+8. Fixed in Task 13: `BR_City` ground. The island's ground boxes
+   (`CityMap/Environment/GroundMesh/BR_Island_edited_rework/Box_collider (n)`, layer Ground) sit under a parent turned
+   -90 deg about X with an uneven scale (0.0236, 0.0709, 0.0039), and are turned again themselves. datagen multiplied
+   the local scales axis by axis, which is wrong under a turned parent, so the boxes landed metres off and players stood
+   on `CityMap/OceanFloor` (y -0.98). `Scene::world` (`tools/datagen/src/scene.rs`) now composes the parents' full
+   matrices for the position and takes Unity's `Transform.lossyScale` (the diagonal of `inverse(worldRotation) *
+   worldRotationAndScale`) for the collider's size, as Unity does for primitive colliders. Every map with such a
+   hierarchy changed (see the Task 13 report). A body resting on a turned box kept a float residue of its push-out
+   (~1e-6 m/s up) that blocked grounding: `player.rs` now ignores an upward speed under 1e-4 m/s. Test
+   `a_player_stands_on_br_city_grass` (feet at 0.049 on the box top at -0.003).
 9. Drawing seen in the screenshots (core): the bots' name labels float off their heads on the BR maps, and the
    platform's floor (`Colliders/Collider (9)`) has no render prop of its own: players stand around the bounce pad on an
    invisible floor (as in the scene: the floor's art is the pad and the landing-pad meshes).
@@ -239,3 +314,18 @@ fire a potion to drink it (2.5 s, keep the weapon in hand). Tests: `cargo test -
 Not shot: the hotbar with BR weapons and potions (covered by `tests/br.rs`), a storm hit from outside, the online
 client (§9.7).
 
+
+### Task 13 screenshots (`ignored/screenshots/task13/br/`, Xvfb + lavapipe, opened and checked)
+
+| File | Shows |
+|---|---|
+| `01_downed_enemy.png` | MiniBattleRoyaleBotsTeams (scenario option `min_players: Some(1)`): a bot knocked down by the pickaxe, in the `Crawling` (KO) pose, its teammate still up |
+| `02_downed_crawl_bleeding.png` | the same bot 4 s later, still down and bleeding |
+| `04_standing_on_grass.png` | BattleRoyaleFirstMatch: the player dropped on BR_City's island at (-10.86, -29.05) stands on the ground, feet at its surface |
+| `05_kill_cam.png` | Showdown_Offline: just after a deadly fall, the 2 s kill cam |
+| `06_result_on_death.png` | Showdown_Offline (`HasSpectate` off): "You are #16" at once after the kill cam, the match still running |
+| `07_spectating.png` | GrandBattleRoyale: the `SpectateScreen` after the kill cam, following the next living player (no killer for a fall) |
+
+Not shot: a revive. In a local room the only human's teammates are bots, so the player is never downed
+(`CanBeRevived` looks at players only), and the idle bots of BR_Practice_City do not stand within revive range of
+a downed teammate. `br_downed.rs` covers it. The fast dive is not shot either; its test covers it.

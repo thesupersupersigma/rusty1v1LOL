@@ -36,6 +36,53 @@ pub struct MatchUi {
     deaths: Vec<(EntityId, u64)>,
     /// The solo result screen's `PlayerTexture`, while it shows.
     solo: Option<Entity>,
+    /// My death in a mode that ends with it (`DoesGameEndOnLocalPlayerDeath`): its tick and my killer.
+    died: Option<(u64, Option<EntityId>)>,
+    /// Who I am spectating (`SpectateManager`), after the kill cam; the camera follows them.
+    pub spectating: Option<EntityId>,
+    /// The killer of the player I spectated, when they died (`SpectateManager.OnPlayerDied`).
+    target_killer: Option<EntityId>,
+    /// The result screen shows before the match's end: at my death (`ResultScreenManager.ExitSpectate` →
+    /// `GameManager.ShowEndGameScreen(skipTransitionAnimation: true)`).
+    at_death: bool,
+}
+
+/// `CameraManager._killCamDuration`: 2 s in every map scene (BR_City.unity, `BoxFight.unity`, ...).
+const KILL_CAM: f32 = 2.0;
+
+/// Whether my death ends my match: `ModeInfo.DoesGameEndOnLocalPlayerDeath` (`DEC/ModeInfo.cs:531-541`: no
+/// respawn and `LastPlayersStanding`), with the death cam (`ShowDeathCam`, `CameraManager.OnPlayerDied`).
+pub fn ends_on_death(mode: &ModeInfo) -> bool {
+    !mode.respawn_on_death
+        && mode.win_condition_type == WinConditionType::LastPlayersStanding
+        && mode.show_death_cam
+}
+
+/// Whom to spectate (`SpectateManager.BeginSpectating`, `OnPlayerDied`, `GetNextSpectateTarget`): the current
+/// target while it lives; in teams with a teammate alive, the next living teammate (by id, after the
+/// current); otherwise the killer (of me, or of the target that died) if alive, else the next living player.
+/// `alive`: the living players by id; `mates`: those of them on my team.
+pub fn spectate_target(
+    alive: &[EntityId],
+    mates: &[EntityId],
+    teams: bool,
+    current: Option<EntityId>,
+    killer: Option<EntityId>,
+) -> Option<EntityId> {
+    if let Some(c) = current.filter(|c| alive.contains(c)) {
+        return Some(c);
+    }
+    let next = |list: &[EntityId]| {
+        let after = current.unwrap_or(0);
+        list.iter()
+            .copied()
+            .find(|&p| p > after)
+            .or_else(|| list.first().copied())
+    };
+    if teams && !mates.is_empty() {
+        return next(mates);
+    }
+    killer.filter(|k| alive.contains(k)).or_else(|| next(alive))
 }
 
 /// The solo result screen's player (`SoloMatchResultScreen.DisplayUserPlayerModel`): my skin on the
@@ -114,6 +161,8 @@ fn solo_stage(
 struct Screens {
     results: Entity,
     pause: Entity,
+    /// `SpectateScreen` (absent from an older `ui.ron`).
+    spectate: Option<Entity>,
 }
 
 /// "Results screens" table entries (`MatchResultInfo.GetResultString`; the English defaults are the
@@ -417,8 +466,13 @@ fn spawn(
         p,
         party_button_text,
     );
+    let spectate = ui.spawn(&mut commands, &server, "spectate", r, true);
     if let (Some(results), Some(pause)) = (results, pause) {
-        commands.insert_resource(Screens { results, pause });
+        commands.insert_resource(Screens {
+            results,
+            pause,
+            spectate,
+        });
     }
 }
 
@@ -466,12 +520,23 @@ fn update(
     let game = w.game.as_ref();
     let phase = game.map(|g| g.phase);
     for e in &sim.events {
-        if let SimEvent::Killed { victim, .. } = e {
+        if let SimEvent::Killed { victim, killer, .. } = e {
             state.deaths.retain(|d| d.0 != *victim);
             state.deaths.push((*victim, w.tick));
+            // The Battle Royale family only (`w.br`): the other modes keep their end-of-match screen.
+            if *victim == me && ends_on_death(mode) && w.br.is_some() && state.died.is_none() {
+                state.died = Some((w.tick, *killer));
+            }
+            if Some(*victim) == state.spectating {
+                state.target_killer = *killer;
+            }
         }
         if let SimEvent::Respawned { player, .. } = e {
             state.deaths.retain(|d| d.0 != *player);
+            // A new match in place (Play Again): my new life.
+            if *player == me {
+                (state.died, state.spectating, state.at_death) = (None, None, false);
+            }
         }
         match e {
             SimEvent::Killed {
@@ -513,7 +578,37 @@ fn update(
             state.counted = true;
         }
     }
-    state.result = ended;
+    // After the kill cam (`SpectateManager.OnKillCamFinished`): without spectating (`HasSpectate` off: the
+    // offline modes) or with my team gone (`ExitSpectateIfTeamDead`), the result screen at once
+    // (`ResultScreenManager.ExitSpectate`); otherwise spectate (`BeginSpectating`) until Continue or the end.
+    // The match's end stops spectating (`ResultScreenDisplayed` → `StopSpectating`).
+    if ended || ending {
+        state.spectating = None;
+    } else if let (Some((t0, killer)), Some(g), false) = (state.died, game, state.at_death) {
+        if (w.tick - t0) as f32 * w.cfg.dt >= KILL_CAM - 1e-4 {
+            let living = |p: &EntityId| w.avatar(*p).is_some_and(|a| a.alive);
+            let alive: Vec<EntityId> = g.players.iter().copied().filter(living).collect();
+            let mine = g.team_of(me);
+            let mates: Vec<EntityId> = alive
+                .iter()
+                .copied()
+                .filter(|&p| mine.is_some() && g.team_of(p) == mine)
+                .collect();
+            if !mode.has_spectate || (mode.exit_spectate_if_team_dead && mates.is_empty()) {
+                (state.at_death, state.spectating) = (true, None);
+            } else {
+                let current = state.spectating;
+                let k = if current.is_some() {
+                    state.target_killer
+                } else {
+                    killer
+                };
+                state.spectating = spectate_target(&alive, &mates, mode.is_teams, current, k);
+            }
+        }
+    }
+    let shown = ended || state.at_death;
+    state.result = shown;
     let at = |p: &str| res.get(&format!("Container/{p}"));
     paint.show(res.get("Container"), true);
     for x in [
@@ -534,7 +629,11 @@ fn update(
         paint.text(at("Waiting/NumOfPlayers (TMP)"), &format!("({n}/{max})"));
     }
     // Eliminated (until the result screen).
-    let elim = state.eliminated_by.clone().filter(|_| !ended);
+    // `HideAllResultsScreens` once spectating starts.
+    let elim = state
+        .eliminated_by
+        .clone()
+        .filter(|_| !shown && state.spectating.is_none());
     paint.show(at("Eliminated"), elim.is_some());
     paint.show(at("Eliminated/Container"), elim.is_some());
     if let Some((by, color)) = &elim {
@@ -544,11 +643,17 @@ fn update(
     // The transition between the end and the result screen (`MatchWinTransition` / `...Defeat...`).
     // None in Clash (`ResultScreenManager.cs:491`): its VS screen ends the match.
     let clash = mode.game_mode_type == rusty1v1_sim::data::modes::GameModeType::Clash;
-    paint.show(at("WinFxHolder"), ending && won && !clash);
-    paint.show(at("DefeatFxHolder"), ending && !won && !clash);
+    paint.show(
+        at("WinFxHolder"),
+        ending && won && !clash && !state.at_death,
+    );
+    paint.show(
+        at("DefeatFxHolder"),
+        ending && !won && !clash && !state.at_death,
+    );
     // The result screen (`ResultScreenManager.ShowEndgameScreen`). A `ui.ron` without the team and
     // default boards falls back to the 1v1 board.
-    paint.show(at("ResultScreensContainer"), ended);
+    paint.show(at("ResultScreensContainer"), shown);
     let kind = arena_board::board(mode);
     let bots_practice =
         ["BotsPracticeMatch", "BotsPracticeMatchFTUE"].contains(&mode.mode_name.as_str());
@@ -564,7 +669,7 @@ fn update(
     } else {
         ONE_V_ONE
     };
-    state.solo = (ended && matches!(name, SOLO | BOTS_PRACTICE))
+    state.solo = (shown && matches!(name, SOLO | BOTS_PRACTICE))
         .then(|| {
             at(&format!(
                 "ResultScreensContainer/{name}/LeftSidePanel/PlayerTexture"
@@ -574,10 +679,10 @@ fn update(
     for b in [ONE_V_ONE, TEAMS, DEFAULT, SOLO, BOTS_PRACTICE] {
         paint.show(
             at(&format!("ResultScreensContainer/{b}")),
-            ended && b == name,
+            shown && b == name,
         );
     }
-    if let (true, Some(g), true) = (ended, game, matches!(name, SOLO | BOTS_PRACTICE)) {
+    if let (true, Some(g), true) = (shown, game, matches!(name, SOLO | BOTS_PRACTICE)) {
         let b = |p: &str| at(&format!("ResultScreensContainer/{name}/{p}"));
         let panel = "LeftSidePanel/ResultPanel/BG";
         paint.text(
@@ -609,7 +714,7 @@ fn update(
             &kills.to_string(),
         );
         paint.show(b("BottomPanel/BarContainer/PlayAgain"), true);
-    } else if let (true, Some(g)) = (ended, game) {
+    } else if let (true, Some(g)) = (shown, game) {
         let board = format!("ResultScreensContainer/{name}");
         let b = |p: &str| at(&format!("{board}/{p}"));
         paint.text(b("TopPanel/ResultText (TMP)"), &entry(&ui, title(mine)));
@@ -636,7 +741,7 @@ fn update(
     // The pause menu (`PausePanel.PauseGame`): the mouse was let go during the match.
     let alive = w.avatar(me).is_some_and(|a| a.alive);
     let paused =
-        !grab.captured && alive && !ended && !waiting && flow.phase == crate::menu::Phase::Match;
+        !grab.captured && alive && !shown && !waiting && flow.phase == crate::menu::Phase::Match;
     if paused != state.paused {
         state.paused = paused;
         if !paused {
@@ -655,6 +760,77 @@ fn update(
         "Destroy All\nBuildings",
     );
     paint.show(pause.get("Container/Container/ColorSettings"), false);
+    if let Some(sp) = screens.spectate.and_then(|e| trees.get(e).ok()) {
+        let placement = game.map(|g| placement(mode, g, me, &state.deaths));
+        draw_spectate(&mut paint, sp, &sim, state.spectating, placement);
+    }
+}
+
+/// `SpectateManager.SetScreenVisibility`, `SetSpectateTarget`, `ShowPlayerPlacement`: the spectated player's
+/// name and bars, the players (solo) or teams left, the Continue button (no respawn here), "You placed: #n"
+/// (`UseSoloMatchResultScreen`, solo). The target arrows are off: switching targets is not ported (inferred).
+fn draw_spectate(
+    paint: &mut Paint,
+    sp: &Tree,
+    sim: &Sim,
+    target: Option<EntityId>,
+    place: Option<usize>,
+) {
+    let w = sim.world();
+    let mode = &w.cfg.mode;
+    let at = |p: &str| sp.get(&format!("Container/{p}"));
+    let on = target.is_some();
+    paint.show(sp.get("Container"), on);
+    let Some(t) = target else { return };
+    let teams = mode.is_teams;
+    let alive: Vec<EntityId> = w
+        .avatars
+        .iter()
+        .filter(|a| a.alive && a.kind == rusty1v1_sim::player::AvatarKind::Human)
+        .map(|a| a.id)
+        .collect();
+    paint.show(at("PlayerCounter"), !teams);
+    paint.text(
+        at("PlayerCounter/PlayersAliveCounter/CounterText (TMP)"),
+        &alive.len().to_string(),
+    );
+    paint.show(at("TeamsCounter"), teams);
+    if let Some(g) = &w.game {
+        let mut left: Vec<u8> = alive.iter().filter_map(|&p| g.team_of(p)).collect();
+        left.sort_unstable();
+        left.dedup();
+        paint.text(
+            at("TeamsCounter/PlayersAliveCounter/CounterText (TMP)"),
+            &left.len().to_string(),
+        );
+    }
+    paint.show(at("SpectateTitle"), true);
+    paint.show(at("Spectate"), true);
+    paint.show(at("Spectate/Arrow"), false);
+    paint.show(at("Spectate/Arrow (1)"), false);
+    let name = sim
+        .roster()
+        .iter()
+        .find(|r| r.player == t)
+        .map_or_else(|| format!("Player {t}"), |r| r.name.clone());
+    paint.text(at("Spectate/Container/PlayerName"), &name);
+    if let Some(a) = w.avatar(t) {
+        for (bar, v) in [("HealthBar", a.health), ("ArmorBar", a.armor)] {
+            paint.text(
+                at(&format!(
+                    "Spectate/Container/WebStatBars/{bar}/IconTextHolder/Text (TMP)"
+                )),
+                &v.to_string(),
+            );
+        }
+    }
+    paint.show(at("RespawnTimerText"), false);
+    paint.show(at("Continue/Container/ExitButton"), true);
+    let solo = mode.use_solo_match_result_screen && !mode.respawn_on_death && !teams;
+    paint.show(at("Placement"), solo);
+    if let Some(n) = place {
+        paint.text(at("Placement/CounterText (TMP)"), &format!("#{n}"));
+    }
 }
 
 /// `TeamsLeaderboardManager.DisplayResults`: team `k` in `Row{k / 2 + 1}/TeamResultItem ({k % 2 + 1})`
@@ -711,6 +887,11 @@ fn clicks(
             ("results", "PlayAgain") => {
                 leave.write(Leave::PlayAgain);
             }
+            // `OnExitSpectatePressed` → `ExitSpectate` → the result screen (the teammate-alive popup of
+            // ranked team matches is not ported, inferred).
+            ("spectate", "ExitButton") => {
+                (state.at_death, state.spectating) = (true, None);
+            }
             ("pause", "ExitButton") => {
                 leave.write(Leave::ToLobby);
             }
@@ -739,14 +920,19 @@ fn keys(
     mut leave: MessageWriter<Leave>,
     mut cursor: Query<&mut CursorOptions>,
 ) {
-    if state.result {
+    // Spectating needs the mouse for Continue (inferred: the original's PC cursor there is not known);
+    // Escape is Continue, as Android's back key (`SpectateManager.Update`).
+    if state.spectating.is_some() && keys.just_pressed(KeyCode::Escape) {
+        (state.at_death, state.spectating) = (true, None);
+    }
+    if state.result || state.spectating.is_some() {
         for mut c in &mut cursor {
             if c.grab_mode != CursorGrabMode::None {
                 c.grab_mode = CursorGrabMode::None;
                 c.visible = true;
             }
         }
-        if keys.just_pressed(KeyCode::Escape) {
+        if keys.just_pressed(KeyCode::Escape) && state.result {
             leave.write(Leave::ToLobby);
         }
     }
@@ -769,6 +955,11 @@ impl Plugin for MatchUiPlugin {
                 Update,
                 (clicks, update, keys)
                     .chain()
+                    // After the tick brings the frame's events and before `fx::events` takes them
+                    // (`SceneSet::Frame`): the deaths, the eliminated banner and the result at my death
+                    // read them.
+                    .after(crate::scene::SceneSet::Sync)
+                    .before(crate::scene::SceneSet::Frame)
                     .run_if(resource_exists::<Sim>)
                     .run_if(resource_exists::<Ui>),
             )
@@ -938,6 +1129,39 @@ mod tests {
         // I am on team 1 (Blue); team 0 is Red.
         assert_eq!(t[0].1[0].color, 0);
         assert_eq!(t[1].1[0].color, 8);
+    }
+
+    #[test]
+    fn spectating_follows_the_killer_or_the_team() {
+        let alive = [1, 3, 5, 6];
+        // Solo: the killer while alive, else the next living player.
+        assert_eq!(spectate_target(&alive, &[], false, None, Some(5)), Some(5));
+        assert_eq!(spectate_target(&alive, &[], false, None, Some(2)), Some(1));
+        assert_eq!(
+            spectate_target(&alive, &[], false, Some(5), Some(1)),
+            Some(5)
+        );
+        // The target died: its killer, else the next after it.
+        assert_eq!(
+            spectate_target(&alive, &[], false, Some(4), Some(6)),
+            Some(6)
+        );
+        assert_eq!(spectate_target(&alive, &[], false, Some(4), None), Some(5));
+        // Teams with a teammate alive: the teammates, never the killer.
+        assert_eq!(spectate_target(&alive, &[3], true, None, Some(5)), Some(3));
+        assert_eq!(spectate_target(&[], &[], false, None, None), None);
+        let data = crate::sim::tests::data();
+        for m in [
+            "Showdown",
+            "Showdown_Duos",
+            "BotsPracticeMatch",
+            "MiniBattleRoyale",
+        ] {
+            assert!(ends_on_death(data.modes.mode(m).unwrap()), "{m}");
+        }
+        for m in ["1v1", "Practice"] {
+            assert!(!ends_on_death(data.modes.mode(m).unwrap()), "{m}");
+        }
     }
 
     #[test]

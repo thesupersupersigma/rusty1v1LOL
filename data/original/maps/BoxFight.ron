@@ -128,7 +128,7 @@
       tag: "Untagged",
       is_trigger: false,
       center: (45.0, 3.47, -55.0),
-      half_extents: (4.7098, 3.5188, 7.5733),
+      half_extents: (2.8259, 3.5188, 12.6222),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
     ),
     (
@@ -137,7 +137,7 @@
       tag: "Untagged",
       is_trigger: false,
       center: (45.0, 3.47, -35.0),
-      half_extents: (4.7098, 3.5188, 7.5733),
+      half_extents: (2.8259, 3.5188, 12.6222),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
     ),
     (
@@ -329,7 +329,7 @@
       tag: "Untagged",
       is_trigger: false,
       center: (45.0, 3.47, -55.0),
-      half_extents: (4.7098, 3.5188, 7.5733),
+      half_extents: (2.8259, 3.5188, 12.6222),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
     ),
     (
@@ -338,7 +338,7 @@
       tag: "Untagged",
       is_trigger: false,
       center: (45.0, 3.47, -35.0),
-      half_extents: (4.7098, 3.5188, 7.5733),
+      half_extents: (2.8259, 3.5188, 12.6222),
       rotation: (0.0, 0.7071068, 0.0, 0.7071068),
     ),
   ],
@@ -380,7 +380,7 @@
       mesh: "Cube",
       position: (58.0, 3.5, -45.0),
       rotation: (0.0, 0.0, 0.7071068, 0.7071068),
-      scale: (175.0, 0.04, 15.0),
+      scale: (7.0, 1.0, 15.0),
       material: Some(1),
     ),
     (
@@ -388,7 +388,7 @@
       mesh: "Cube",
       position: (32.0, 3.5, -45.0),
       rotation: (0.7071068, 0.70710677, 0.0, 0.0),
-      scale: (175.0, 0.04, 15.0),
+      scale: (7.0, 1.0, 15.0),
       material: Some(1),
     ),
     (
@@ -396,7 +396,7 @@
       mesh: "Cube",
       position: (45.0, 3.5, -37.0),
       rotation: (-0.50000006, -0.5, 0.50000006, 0.5),
-      scale: (175.0, 0.0667, 15.0),
+      scale: (7.0, 1.0, 25.0),
       material: Some(2),
     ),
     (
@@ -404,7 +404,7 @@
       mesh: "Cube",
       position: (45.0, 3.5, -53.0),
       rotation: (0.50000006, 0.5, 0.50000006, 0.5),
-      scale: (175.0, 0.0667, 15.0),
+      scale: (7.0, 1.0, 25.0),
       material: Some(2),
     ),
     (

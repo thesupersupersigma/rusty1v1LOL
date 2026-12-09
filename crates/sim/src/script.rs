@@ -27,6 +27,10 @@ pub struct Scenario {
     /// only reachable through loadouts otherwise; Task 13).
     #[serde(default)]
     pub weapons: Vec<String>,
+    /// Override the mode's `MinPlayers`: a team mode (e.g. `MiniBattleRoyaleBotsTeams`, 2) then starts in a
+    /// local room with one player and its bots.
+    #[serde(default)]
+    pub min_players: Option<u8>,
     pub steps: Vec<Step>,
 }
 
@@ -36,14 +40,17 @@ impl Scenario {
         if self.loadouts {
             data.modes.loadout.loadouts_enabled = true;
         }
-        if !self.weapons.is_empty() {
-            if let Some(m) = data
-                .modes
-                .modes
-                .iter_mut()
-                .find(|m| m.mode_name == self.mode)
-            {
+        if let Some(m) = data
+            .modes
+            .modes
+            .iter_mut()
+            .find(|m| m.mode_name == self.mode)
+        {
+            if !self.weapons.is_empty() {
                 m.starting_weapons = self.weapons.clone();
+            }
+            if let Some(n) = self.min_players {
+                m.min_players = n;
             }
         }
         if self.fall_damage {
@@ -64,7 +71,7 @@ fn practice() -> String {
 }
 
 /// `ticks` steps with the same input. Held: move, fire, aim, place. Pressed on the step's first
-/// tick only: jump, crouch, reload, slot, build, rotate, interact, edit. Look carries over
+/// tick only: jump, crouch, reload, slot, build, rotate, interact, edit, fast dive. Look carries over
 /// between steps.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
@@ -162,6 +169,7 @@ impl Script {
                     rotate: false,
                     interact: false,
                     edit: None,
+                    fast_dive: false,
                     ..input
                 };
             }
