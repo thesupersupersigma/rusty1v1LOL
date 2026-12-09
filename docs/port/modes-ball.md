@@ -187,9 +187,28 @@ the pads fire on a touch while not moving up; the parasols' sign; the ball's and
 has no owner before the first pick-up; ties between simultaneous pick-ups go to the lowest id; the toast shows one
 message at a time without the rich-text colours.
 
-**Missing**: LOLBall_Arena's 18 `PickupableSpawner`s (8 health, 2 armor, 4 materials, 4 power cores, `_respawnTime`
-30; City and Western have none): they need a core pickup kind for health/armor packs and the spawners' positions
-in the map data. The DogTags tag icons inside the team boxes (`TeamsList/Team/DogTags`, driven by
+**Pickup spawners (Task 13)**: LOLBall_Arena's 18 `PickupableSpawner`s (City and Western have none) are in
+`maps/LOLBall_Arena.ron` `pickup_spawners` (datagen `map::pickup_spawners`: the scene YAML's spawners, script
+fileID 1516420007, their `_pickupablePosition`, `_respawnTime` 30 and the prefab's `RestorativePickup`
+percentages): 8 `HealthPickupable` (75 % health), 2 `ArmorPickupable` (75 % armor), 4
+`BuildingMaterialPickupable`, 4 `WeaponLevelBoosterPickupable`. `ball::spawners` (`DEC/PickupableSpawner.cs`): every
+pickup out at the match start (the original's `Start`, at scene load **(inferred: the port has no pickups before
+the match)**), floating where it was put (`ToggleGravity(false)`), taken on touch within 2 m after 0.5 s (the
+prefabs' `_pickupDetectionCollider` and `_pickupDelay`), again 30 s after it was taken. The packs are the core's new
+`PickupKind::Restorative` (`RestorativePickup.OnPickUpEffect`: each part only below its max,
+`RoundToInt(max × pct / 100)`, clamped; a full player leaves it). The power core is the core's `PowerCube` (+1
+level; the ultimate charge is not ported). **1:1 quirk, from the code (not seen running)**: a spawned materials
+pickup gives 0 materials: the spawner's instantiation data has two items and `BuildingMaterialPickup` reads its
+amount only from a third (`BuildingMaterialPickup.cs:44-51`), `LoadDefaultData` (the prefab's 100) runs only without
+instantiation data (`Pickupable.cs:104-118`); a pooled object that a death drop had filled before would give that
+amount instead (not modelled). Client: `items_view.rs` draws the packs as green / blue boxes **(inferred look)**.
+Test: `sim/tests/ball.rs` `the_arenas_spawners_put_out_packs_and_bring_them_back_after_30_s` (counts by kind, a
+hurt player healed 10 → 85, a full one leaves its pack, back after exactly 600 ticks at the same spot, the same
+seed gives the same state hash). Screenshot: `ignored/screenshots/task13/bots/lolball_pickups.png` (LOLBall_Custom
+online, the camera held above the field: the scene's spawner pads, each with its pickup: green health packs, blue
+armor packs, light-blue power cores).
+
+**Missing**: The DogTags tag icons inside the team boxes (`TeamsList/Team/DogTags`, driven by
 `DogTagsUIManager`'s animator), the goal/score animations, the allied/enemy tag models, the hold/throw animations
 and sounds.
 
@@ -201,7 +220,7 @@ and sounds.
    through.
 2. `items.rs`: the dog tag's detection sphere is 1 m (centre 0.5 up), not the 2 m of the other pickups
    (`DogTagPickupable.prefab` `_pickupDetectionCollider` &135472185465350827 `m_Radius` 1); a
-   `PickupKind::Restorative { health, armor }` (75 %) for the Arena's spawners.
+   `PickupKind::Restorative { health, armor }` (75 %) for the Arena's spawners: done in Task 13.
 3. `menu.rs` (`PLAYABLE`): add `LOLBall`, `LOLBall_Custom`, `TeamDogTags`, `TeamDogTags_Custom`.
 4. `protocol/bot.rs` `Bot::input`: after `SETTLE`, `if let Some(i) = ball::striker(world, me).or_else(||
    ball::tag_hunter(world, me)) { return i; }` so `--bots` play these modes.
