@@ -18,6 +18,8 @@ postcard = { version = "1", default-features = false, features = ["use-std"] }
 tungstenite = { version = "0.30", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
 # `wss://` for a native client through the Cloudflare Tunnel; ring is the one crypto provider.
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+# The roots tungstenite's `wss://` already uses, for `http::request` over https.
+webpki-roots = "1"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 # A self-signed certificate for the `wss://` test.

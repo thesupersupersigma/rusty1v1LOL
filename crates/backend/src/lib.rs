@@ -1,0 +1,369 @@
+//! Our backend (`docs/port/backend.md`, brainstorm 1.26): accounts, profiles and the stats the game server writes,
+//! in one SQLite file, answered as JSON under `/api/v1` on the game server's own port. Synchronous like the
+//! server (a thread per connection, one database connection behind a lock: a handful of friends, not a fleet).
+//!
+//! Who is asking: behind the Cloudflare Tunnel, Cloudflare Access's signed JWT ([`access`]); on the LAN/tailnet
+//! with `--dev-accounts`, a guest token kept on the device. Nothing a client sends changes stats or progression:
+//! those are written by [`Backend::record`], which only the game server calls.
+#![forbid(unsafe_code)]
+
+pub mod access;
+pub mod db;
+pub mod names;
+
+use rusqlite::{params, Connection, OptionalExtension};
+use rusty1v1_data::modes::ModeInfo;
+use rusty1v1_data::DataPack;
+use rusty1v1_protocol::api::{
+    self, ApiError, Cosmetics, Guest, Me, NameChange, PlayerResult, ProfileUpdate, Stats,
+};
+use serde::de::DeserializeOwned;
+use std::path::PathBuf;
+use std::sync::{Mutex, MutexGuard};
+
+/// How the backend is set up (`rusty1v1-server --db ... --access-team ... --dev-accounts`).
+#[derive(Debug, Clone, Default)]
+pub struct Config {
+    /// The SQLite file (made with its folder if missing).
+    pub db: PathBuf,
+    /// Cloudflare Access in front of the server: accounts from its JWT.
+    pub access: Option<access::Config>,
+    /// LAN/tailnet guests: `POST /api/v1/guest` makes an account and a token for the device.
+    pub dev_accounts: bool,
+    /// The original's word list for names (`ProfanityHandler._profanityText`), read at start; none: no filter.
+    pub profanity: Option<PathBuf>,
+}
+
+/// A signed-in player, as the game server needs them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Account {
+    pub id: u64,
+    /// `None` until the player chose a name.
+    pub name: Option<String>,
+}
+
+/// An answer: HTTP status and JSON body.
+pub type Reply = (u16, String);
+
+/// One API request, as the HTTP layer hands it over.
+pub struct Request<'a> {
+    pub method: &'a str,
+    /// The path after [`api::PREFIX`], e.g. `/me`.
+    pub path: &'a str,
+    pub query: &'a str,
+    /// A request header by lowercase name (`""` when absent).
+    pub header: &'a dyn Fn(&str) -> String,
+    pub body: &'a [u8],
+}
+
+pub struct Backend {
+    db: Mutex<Connection>,
+    access: Option<access::Verifier>,
+    dev_accounts: bool,
+    names: names::Filter,
+    data: DataPack,
+}
+
+pub fn json<T: serde::Serialize>(status: u16, v: &T) -> Reply {
+    (
+        status,
+        serde_json::to_string(v).expect("API values always serialize"),
+    )
+}
+
+pub fn error(status: u16, why: &str) -> Reply {
+    json(
+        status,
+        &ApiError {
+            error: why.to_owned(),
+        },
+    )
+}
+
+pub fn parse<T: DeserializeOwned>(body: &[u8]) -> Result<T, Reply> {
+    serde_json::from_slice(body).map_err(|e| error(400, &format!("bad JSON: {e}")))
+}
+
+impl Backend {
+    /// Opens (or makes) the database and brings it up to date.
+    pub fn open(cfg: &Config, data: &DataPack) -> Result<Self, String> {
+        if let Some(dir) = cfg.db.parent().filter(|d| !d.as_os_str().is_empty()) {
+            std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        }
+        let mut conn =
+            Connection::open(&cfg.db).map_err(|e| format!("{}: {e}", cfg.db.display()))?;
+        db::migrate(&mut conn).map_err(|e| format!("{}: {e}", cfg.db.display()))?;
+        let names = match &cfg.profanity {
+            Some(p) => names::Filter::load(p)?,
+            None => names::Filter::default(),
+        };
+        Ok(Self {
+            db: Mutex::new(conn),
+            access: cfg.access.clone().map(access::Verifier::new),
+            dev_accounts: cfg.dev_accounts,
+            names,
+            data: data.clone(),
+        })
+    }
+
+    pub fn db(&self) -> MutexGuard<'_, Connection> {
+        // A panic while holding the lock leaves a connection that is still fine to use.
+        self.db.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Whether the game needs a signed-in player (any way of signing in is set up).
+    pub fn login_required(&self) -> bool {
+        self.access.is_some() || self.dev_accounts
+    }
+
+    /// Who sent a request: Access's JWT header, else (dev mode) `Authorization: Bearer <token>` or `?token=`.
+    /// `Ok(None)`: nobody (no credentials); `Err`: credentials that do not check out.
+    pub fn identify(
+        &self,
+        header: &dyn Fn(&str) -> String,
+        query: &str,
+    ) -> Result<Option<Account>, String> {
+        if let Some(v) = &self.access {
+            let jwt = header("cf-access-jwt-assertion");
+            if !jwt.is_empty() {
+                let email = v.verify(&jwt, db::now())?;
+                return self.login(&format!("access:{email}"), true).map(Some);
+            }
+        }
+        if self.dev_accounts {
+            let auth = header("authorization");
+            let token = auth
+                .strip_prefix("Bearer ")
+                .map(str::to_owned)
+                .or_else(|| query_value(query, "token"));
+            if let Some(t) = token.filter(|t| !t.is_empty()) {
+                return self
+                    .login(&guest_login(&t), false)
+                    .map(Some)
+                    .map_err(|_| "unknown guest token".to_owned());
+            }
+        }
+        Ok(None)
+    }
+
+    /// The account of `login`, made on first sight when `create` (an Access identity's first visit).
+    fn login(&self, login: &str, create: bool) -> Result<Account, String> {
+        let db = self.db();
+        if create {
+            db.execute(
+                "INSERT OR IGNORE INTO accounts (login, created) VALUES (?1, ?2)",
+                params![login, db::now()],
+            )
+            .map_err(|e| e.to_string())?;
+        }
+        db.query_row(
+            "SELECT id, name FROM accounts WHERE login = ?1",
+            [login],
+            |r| {
+                Ok(Account {
+                    id: r.get(0)?,
+                    name: r.get(1)?,
+                })
+            },
+        )
+        .map_err(|e| e.to_string())
+    }
+
+    /// Answers one `/api/v1` request.
+    pub fn handle(&self, req: &Request) -> Reply {
+        if (req.method, req.path) == ("POST", "/guest") {
+            return self.new_guest();
+        }
+        let me = match self.identify(req.header, req.query) {
+            Ok(Some(a)) => a,
+            Ok(None) => return error(401, "not signed in"),
+            Err(e) => return error(401, &e),
+        };
+        let r = match (req.method, req.path) {
+            ("GET", "/me") => Ok(()),
+            ("PUT", "/me/name") => {
+                parse::<NameChange>(req.body).and_then(|c| self.rename(me.id, &c.name))
+            }
+            ("PUT", "/me/profile") => {
+                parse::<ProfileUpdate>(req.body).and_then(|u| self.update(me.id, &u))
+            }
+            ("POST", "/me/import") => {
+                parse::<ProfileUpdate>(req.body).and_then(|u| self.import(me.id, &u))
+            }
+            _ => return error(404, "no such endpoint"),
+        };
+        match r.and_then(|()| self.me(me.id).map_err(|e| error(500, &e))) {
+            Ok(m) => json(200, &m),
+            Err(e) => e,
+        }
+    }
+
+    /// `POST /guest`: a new LAN guest and its token (dev mode only).
+    fn new_guest(&self) -> Reply {
+        if !self.dev_accounts {
+            return error(404, "guest accounts are off (--dev-accounts)");
+        }
+        let mut bytes = [0u8; 32];
+        if ring::rand::SecureRandom::fill(&ring::rand::SystemRandom::new(), &mut bytes).is_err() {
+            return error(500, "no randomness");
+        }
+        let token = data_encoding::HEXLOWER.encode(&bytes);
+        match self.db().execute(
+            "INSERT INTO accounts (login, created) VALUES (?1, ?2)",
+            params![guest_login(&token), db::now()],
+        ) {
+            Ok(_) => json(200, &Guest { token }),
+            Err(e) => error(500, &e.to_string()),
+        }
+    }
+
+    /// The account as `GET /me` shows it.
+    pub fn me(&self, id: u64) -> Result<Me, String> {
+        let db = self.db();
+        let row = db
+            .query_row(
+                "SELECT name, cosmetics, settings, stats, imported FROM accounts WHERE id = ?1",
+                [id],
+                |r| {
+                    Ok((
+                        r.get::<_, Option<String>>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, String>(2)?,
+                        r.get::<_, String>(3)?,
+                        r.get::<_, bool>(4)?,
+                    ))
+                },
+            )
+            .map_err(|e| e.to_string())?;
+        Ok(Me {
+            id,
+            name: row.0,
+            cosmetics: serde_json::from_str(&row.1).unwrap_or_default(),
+            settings: serde_json::from_str(&row.2).unwrap_or_default(),
+            stats: serde_json::from_str(&row.3).unwrap_or_default(),
+            imported: row.4,
+        })
+    }
+
+    /// `PUT /me/name`: cleaned and filtered as the original's name field does, and unique.
+    fn rename(&self, id: u64, name: &str) -> Result<(), Reply> {
+        let name = self.names.check(name).map_err(|e| error(400, &e))?;
+        let taken = self.db().execute(
+            "UPDATE accounts SET name = ?1 WHERE id = ?2",
+            params![name, id],
+        );
+        match taken {
+            Ok(_) => Ok(()),
+            Err(rusqlite::Error::SqliteFailure(e, _))
+                if e.code == rusqlite::ErrorCode::ConstraintViolation =>
+            {
+                Err(error(409, "that name is taken"))
+            }
+            Err(e) => Err(error(500, &e.to_string())),
+        }
+    }
+
+    /// `PUT /me/profile`: what the player wears and their settings. A name here is ignored (`/me/name`), and so
+    /// is anything else: stats are not the client's to send.
+    fn update(&self, id: u64, u: &ProfileUpdate) -> Result<(), Reply> {
+        let c = self.cosmetics(&u.cosmetics).map_err(|e| error(400, &e))?;
+        self.db()
+            .execute(
+                "UPDATE accounts SET cosmetics = ?1, settings = ?2 WHERE id = ?3",
+                params![
+                    serde_json::to_string(&c).expect("serializes"),
+                    u.settings.to_string(),
+                    id
+                ],
+            )
+            .map(drop)
+            .map_err(|e| error(500, &e.to_string()))
+    }
+
+    /// `POST /me/import`: the device's local profile, once (the first login). Its name is taken if free and
+    /// allowed; otherwise the name screen asks.
+    fn import(&self, id: u64, u: &ProfileUpdate) -> Result<(), Reply> {
+        if self.me(id).map_err(|e| error(500, &e))?.imported {
+            return Err(error(409, "already imported"));
+        }
+        self.update(id, u)?;
+        if let Some(n) = &u.name {
+            let _ = self.rename(id, n);
+        }
+        self.db()
+            .execute("UPDATE accounts SET imported = 1 WHERE id = ?1", [id])
+            .map(drop)
+            .map_err(|e| error(500, &e.to_string()))
+    }
+
+    /// Cosmetics with every id checked against the data (`skins.ron`, `locker.ron`); all are unlocked
+    /// (brainstorm 1.26), so a known id is enough.
+    fn cosmetics(&self, c: &Cosmetics) -> Result<Cosmetics, String> {
+        let known = |ok: bool, id: &str| {
+            if ok {
+                Ok(())
+            } else {
+                Err(format!("unknown item {id:?}"))
+            }
+        };
+        if let Some(s) = &c.skin {
+            known(self.data.skins.find(s).is_some(), s)?;
+        }
+        if let Some(p) = &c.pickaxe {
+            known(self.data.locker.pickaxe(p).is_some(), p)?;
+        }
+        for e in c.emotes.iter().flatten().filter(|e| !e.is_empty()) {
+            known(self.data.locker.emote(e).is_some(), e)?;
+        }
+        Ok(c.clone())
+    }
+
+    /// The game server's end of a match (`GameManager.PostGameUpdates` → `GeneralDataModel.UpdateLocalStats`):
+    /// counted only for modes that count (`api::counts`). Never reachable from a client's request.
+    pub fn record(&self, mode: &ModeInfo, results: &[PlayerResult]) -> Result<(), String> {
+        if !api::counts(mode) {
+            return Ok(());
+        }
+        let mut db = self.db();
+        let tx = db.transaction().map_err(|e| e.to_string())?;
+        for r in results {
+            let text: Option<String> = tx
+                .query_row(
+                    "SELECT stats FROM accounts WHERE id = ?1",
+                    [r.account],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(|e| e.to_string())?;
+            let Some(text) = text else { continue };
+            let mut stats: Stats = serde_json::from_str(&text).unwrap_or_default();
+            stats.update(r.result, &mode.mode_name, r.deaths, r.kills);
+            tx.execute(
+                "UPDATE accounts SET stats = ?1 WHERE id = ?2",
+                params![
+                    serde_json::to_string(&stats).expect("serializes"),
+                    r.account
+                ],
+            )
+            .map_err(|e| e.to_string())?;
+        }
+        tx.commit().map_err(|e| e.to_string())
+    }
+}
+
+/// A guest's login key: the token's SHA-256, so the database never holds a usable token.
+fn guest_login(token: &str) -> String {
+    let d = ring::digest::digest(&ring::digest::SHA256, token.as_bytes());
+    format!("guest:{}", data_encoding::HEXLOWER.encode(d.as_ref()))
+}
+
+/// `key`'s value in a query string (`a=1&token=x`); tokens are hex, so no decoding.
+fn query_value(query: &str, key: &str) -> Option<String> {
+    query
+        .split('&')
+        .find_map(|kv| kv.strip_prefix(key)?.strip_prefix('='))
+        .map(str::to_owned)
+}
+
+#[cfg(test)]
+mod tests;

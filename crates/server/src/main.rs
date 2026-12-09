@@ -28,16 +28,31 @@ const USAGE: &str = "usage: rusty1v1-server [--bind <addr:port>] [--mode <name>]
                  WebSocket is on /ws (and on / for older clients). It ships the original
                  game's assets: only behind Cloudflare Access or on the LAN/tailnet
                  (docs/port/deploy.md)
+  --db           our backend (docs/port/backend.md) with its SQLite file (made if missing):
+                 accounts, profiles, stats, under /api/v1 on the same port
+  --access-team  Cloudflare Access team domain (yourteam.cloudflareaccess.com): accounts from
+                 Access's signed token; needs --access-aud (the application's AUD tag)
+  --access-certs where Access's certificates are (default: the team's; a file for tests)
+  --dev-accounts LAN/tailnet guest accounts with a token on the device (never behind the tunnel)
+  --profanity    the original's word list for display names (a missing file: no filter)
 Every option can also come from the environment (a container's settings): RUSTY1V1_BIND,
-RUSTY1V1_MODE, RUSTY1V1_DATA, RUSTY1V1_WEB_ROOT; flags win.
+RUSTY1V1_MODE, RUSTY1V1_DATA, RUSTY1V1_WEB_ROOT, RUSTY1V1_DB, RUSTY1V1_ACCESS_TEAM,
+RUSTY1V1_ACCESS_AUD, RUSTY1V1_ACCESS_CERTS, RUSTY1V1_DEV_ACCOUNTS (1 = on), RUSTY1V1_PROFANITY;
+flags win.
 Stops cleanly on Ctrl-C and SIGTERM. GET /healthz answers 200 \"ok\" while it runs.";
 
 /// Environment variables read as the flag next to them.
-const ENV: [(&str, &str); 4] = [
+const ENV: [(&str, &str); 10] = [
     ("RUSTY1V1_BIND", "--bind"),
     ("RUSTY1V1_MODE", "--mode"),
     ("RUSTY1V1_DATA", "--data"),
     ("RUSTY1V1_WEB_ROOT", "--web-root"),
+    ("RUSTY1V1_DB", "--db"),
+    ("RUSTY1V1_ACCESS_TEAM", "--access-team"),
+    ("RUSTY1V1_ACCESS_AUD", "--access-aud"),
+    ("RUSTY1V1_ACCESS_CERTS", "--access-certs"),
+    ("RUSTY1V1_DEV_ACCOUNTS", "--dev-accounts"),
+    ("RUSTY1V1_PROFANITY", "--profanity"),
 ];
 
 fn main() -> ExitCode {
@@ -55,9 +70,19 @@ fn run() -> Result<(), String> {
     let mut data_dir = None;
     // `RUSTY1V1_*` variables (a container's settings) come first, so a flag on the command line wins.
     let from_env = ENV.iter().flat_map(|(var, flag)| match std::env::var(var) {
+        // The one switch: on with 1/true, off with anything else.
+        Ok(v) if *flag == "--dev-accounts" => {
+            if matches!(v.as_str(), "1" | "true") {
+                vec![flag.to_string()]
+            } else {
+                vec![]
+            }
+        }
         Ok(v) if !v.is_empty() => vec![flag.to_string(), v],
         _ => vec![],
     });
+    let mut db = None;
+    let (mut team, mut aud, mut certs, mut dev, mut profanity) = (None, None, None, false, None);
     let mut args = from_env.chain(std::env::args().skip(1));
     while let Some(flag) = args.next() {
         let mut value = || args.next().ok_or_else(|| format!("{flag} needs a value"));
@@ -87,8 +112,40 @@ fn run() -> Result<(), String> {
                 }
                 opts.web_root = Some(dir);
             }
+            "--db" => db = Some(PathBuf::from(value()?)),
+            "--access-team" => team = Some(value()?),
+            "--access-aud" => aud = Some(value()?),
+            "--access-certs" => certs = Some(value()?),
+            "--dev-accounts" => dev = true,
+            "--profanity" => profanity = Some(PathBuf::from(value()?)),
             _ => return Err(format!("unknown argument {flag:?}\n{USAGE}")),
         }
+    }
+    let access = match (team, aud) {
+        (Some(team), Some(aud)) => Some(rusty1v1_backend::access::Config { team, aud, certs }),
+        (None, None) => None,
+        _ => return Err("--access-team and --access-aud go together".into()),
+    };
+    if let Some(db) = db {
+        // A missing word list (no mount) is no filter, not a server that does not start.
+        let profanity = profanity.filter(|p| {
+            let there = p.is_file();
+            if !there {
+                eprintln!(
+                    "rusty1v1-server: --profanity {}: no such file; names are not filtered",
+                    p.display()
+                );
+            }
+            there
+        });
+        opts.backend = Some(rusty1v1_backend::Config {
+            db,
+            access,
+            dev_accounts: dev,
+            profanity,
+        });
+    } else if access.is_some() || dev {
+        return Err("--access-team / --dev-accounts need --db".into());
     }
     let dir = data_dir.unwrap_or_else(default_data);
     let data = DataPack::load_dir(&dir).map_err(|e| e.to_string())?;

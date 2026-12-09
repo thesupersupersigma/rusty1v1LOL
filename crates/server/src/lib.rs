@@ -7,7 +7,7 @@ pub mod http;
 
 use rusty1v1_data::DataPack;
 use rusty1v1_protocol::bot::{Bot, Role};
-use rusty1v1_protocol::lobby::Lobby;
+use rusty1v1_protocol::lobby::{Lobby, Signed};
 use rusty1v1_protocol::session::{Session, Status};
 use rusty1v1_protocol::ws;
 use rusty1v1_sim::SimEvent;
@@ -33,6 +33,8 @@ pub struct Options {
     pub bots: usize,
     /// The web build to serve over HTTP on the same port (`--web-root`); the game is on `/ws`.
     pub web_root: Option<PathBuf>,
+    /// Our backend on the same port (`--db`, `/api/v1`, `docs/port/backend.md`); `None`: none, nobody signs in.
+    pub backend: Option<rusty1v1_backend::Config>,
 }
 
 impl Default for Options {
@@ -45,6 +47,7 @@ impl Default for Options {
             tick_log: false,
             bots: 0,
             web_root: None,
+            backend: None,
         }
     }
 }
@@ -74,6 +77,10 @@ pub fn serve(
     }
     let dt = Duration::from_secs_f32(data.player.time.fixed_delta_time);
     let mut lobby = Lobby::new(data, &opts.mode, opts.seed, opts.max_players);
+    let backend = match &opts.backend {
+        Some(cfg) => Some(Arc::new(rusty1v1_backend::Backend::open(cfg, data)?)),
+        None => None,
+    };
     let listener = TcpListener::bind(opts.bind).map_err(|e| format!("bind {}: {e}", opts.bind))?;
     let addr = listener.local_addr().map_err(|e| e.to_string())?;
     log!(
@@ -83,7 +90,10 @@ pub fn serve(
         addr = addr.to_string(),
         mode = &opts.mode,
         room_size = opts.max_players,
-        web_root = opts.web_root.as_ref().map(|p| p.display().to_string())
+        web_root = opts.web_root.as_ref().map(|p| p.display().to_string()),
+        db = opts.backend.as_ref().map(|b| b.db.display().to_string()),
+        access = opts.backend.as_ref().is_some_and(|b| b.access.is_some()),
+        dev_accounts = opts.backend.as_ref().is_some_and(|b| b.dev_accounts)
     );
     if let Some(r) = ready {
         let _ = r.send(addr);
@@ -111,6 +121,7 @@ pub fn serve(
     let accepting = {
         let stop = stop.clone();
         let root = opts.web_root.clone();
+        let backend = backend.clone();
         thread::spawn(move || {
             for stream in listener.incoming() {
                 if stop.load(Ordering::Relaxed) {
@@ -122,8 +133,11 @@ pub fn serve(
                     .map_or_else(|_| "?".into(), |p| p.to_string());
                 let tx = new_conn.clone();
                 let root = root.clone();
+                let backend = backend.clone();
                 thread::spawn(move || {
-                    if let Some(game) = http::handle(stream, root.as_deref(), start, &peer) {
+                    if let Some(game) =
+                        http::handle(stream, root.as_deref(), start, &peer, backend.as_deref())
+                    {
                         let _ = tx.send((peer, game));
                     }
                 });
@@ -141,9 +155,21 @@ pub fn serve(
         }
         if let Ok((peer, t)) = got {
             match t {
-                Ok(t) => {
-                    let id = lobby.add(Box::new(t));
-                    log!(start, "info", "connect", conn = id, peer = peer);
+                Ok((t, who)) => {
+                    let account = who.as_ref().map(|a| a.id);
+                    let signed = who.map(|a| Signed {
+                        account: a.id,
+                        name: a.name,
+                    });
+                    let id = lobby.add_signed(Box::new(t), signed);
+                    log!(
+                        start,
+                        "info",
+                        "connect",
+                        conn = id,
+                        peer = peer,
+                        account = account
+                    );
                 }
                 Err(e) => log!(start, "warn", "handshake_failed", peer = peer, error = e),
             }
@@ -208,6 +234,22 @@ pub fn serve(
         }
         for room in &r.closed_rooms {
             log!(start, "info", "room_closed", room = *room);
+        }
+        // The game server writes the results (brainstorm 1.26), on this thread: a few small writes per match.
+        for rec in &r.results {
+            let (Some(b), Some(m)) = (&backend, data.modes.mode(&rec.mode)) else {
+                continue;
+            };
+            let outcome = b.record(m, &rec.players).err();
+            log!(
+                start,
+                "info",
+                "results",
+                room = rec.room,
+                mode = &rec.mode,
+                players = rec.players.len(),
+                error = outcome
+            );
         }
         let rooms = lobby.rooms().len();
         if opts.tick_log {

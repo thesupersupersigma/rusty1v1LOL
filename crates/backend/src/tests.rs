@@ -1,0 +1,313 @@
+//! The API on a temporary database: guests, names, profiles, the one import, stats only from the game server,
+//! and Cloudflare Access tokens signed here with a test-only key (`tests/test-only-access-key.der`, made with
+//! `openssl genpkey -algorithm RSA` + `openssl rsa -traditional -outform DER`; it signs nothing real).
+use super::*;
+use ring::signature::{RsaKeyPair, RsaPublicKeyComponents, RSA_PKCS1_SHA256};
+use rusty1v1_protocol::api::MatchResult;
+use std::path::Path;
+
+pub fn data() -> DataPack {
+    DataPack::load_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/original")).unwrap()
+}
+
+/// A fresh database file under `target/`.
+pub fn temp_db(name: &str) -> PathBuf {
+    let p = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/test-backend")
+        .join(format!("{name}.sqlite"));
+    let _ = std::fs::remove_file(&p);
+    p
+}
+
+pub fn dev(name: &str) -> Backend {
+    let cfg = Config {
+        db: temp_db(name),
+        dev_accounts: true,
+        ..Config::default()
+    };
+    Backend::open(&cfg, &data()).unwrap()
+}
+
+/// `method path` with `body`, as `token`'s device (`""`: no token).
+pub fn call(
+    b: &Backend,
+    token: &str,
+    method: &str,
+    path: &str,
+    body: &str,
+) -> (u16, serde_json::Value) {
+    let auth = format!("Bearer {token}");
+    let header = |name: &str| {
+        if name == "authorization" && !token.is_empty() {
+            auth.clone()
+        } else {
+            String::new()
+        }
+    };
+    let (status, text) = b.handle(&Request {
+        method,
+        path,
+        query: "",
+        header: &header,
+        body: body.as_bytes(),
+    });
+    (status, serde_json::from_str(&text).unwrap())
+}
+
+pub fn guest(b: &Backend) -> String {
+    let (s, v) = call(b, "", "POST", "/guest", "");
+    assert_eq!(s, 200, "{v}");
+    v["token"].as_str().unwrap().to_owned()
+}
+
+#[test]
+fn guests_get_an_account_and_choose_a_unique_name() {
+    let b = dev("names");
+    assert_eq!(call(&b, "", "GET", "/me", "").0, 401);
+    assert_eq!(call(&b, "nope", "GET", "/me", "").0, 401);
+    let (a, c) = (guest(&b), guest(&b));
+    let (s, me) = call(&b, &a, "GET", "/me", "");
+    assert_eq!(
+        (s, me["name"].is_null(), me["imported"].as_bool()),
+        (200, true, Some(false))
+    );
+    assert_eq!(
+        call(&b, &a, "PUT", "/me/name", r#"{"name":" Super "}"#).1["name"],
+        "Super"
+    );
+    let (s, v) = call(&b, &c, "PUT", "/me/name", r#"{"name":"SUPER"}"#);
+    assert_eq!(s, 409, "names are unique, whatever the case: {v}");
+    assert_eq!(call(&b, &c, "PUT", "/me/name", r#"{"name":"  "}"#).0, 400);
+    assert_eq!(call(&b, &c, "PUT", "/me/name", "{").0, 400);
+    assert_eq!(
+        call(&b, &a, "PUT", "/me/name", r#"{"name":"super"}"#).0,
+        200,
+        "my own name, recased"
+    );
+    assert_eq!(call(&b, &a, "GET", "/nothing", "").0, 404);
+    // The token is not kept, only its hash.
+    let logins: Vec<String> = b
+        .db()
+        .prepare("SELECT login FROM accounts")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    assert!(logins
+        .iter()
+        .all(|l| l.starts_with("guest:") && !l.contains(&a)));
+}
+
+#[test]
+fn guests_are_off_without_dev_mode() {
+    let cfg = Config {
+        db: temp_db("nodev"),
+        ..Config::default()
+    };
+    let b = Backend::open(&cfg, &data()).unwrap();
+    assert_eq!(call(&b, "", "POST", "/guest", "").0, 404);
+    assert!(!b.login_required());
+}
+
+#[test]
+fn the_profile_is_imported_once_and_clients_cannot_write_stats() {
+    let b = dev("profile");
+    let t = guest(&b);
+    let import = r#"{"name":"Local","cosmetics":{"skin":"lol.1v1.playerskins.pack.quick.cyber","pickaxe":null,"emotes":null},
+        "settings":{"invert_y":true},"stats":{"total_kills":999}}"#;
+    let (s, me) = call(&b, &t, "POST", "/me/import", import);
+    assert_eq!(s, 200, "{me}");
+    assert_eq!(
+        (me["name"].as_str(), me["imported"].as_bool()),
+        (Some("Local"), Some(true))
+    );
+    assert_eq!(me["settings"]["invert_y"], true);
+    assert_eq!(
+        me["stats"]["total_kills"], 0,
+        "stats in a request are ignored"
+    );
+    assert_eq!(
+        call(&b, &t, "POST", "/me/import", import).0,
+        409,
+        "only once"
+    );
+    let bad = r#"{"cosmetics":{"skin":"lol.1v1.playerskins.pack.nope"}}"#;
+    assert_eq!(call(&b, &t, "PUT", "/me/profile", bad).0, 400);
+    let (s, me) = call(
+        &b,
+        &t,
+        "PUT",
+        "/me/profile",
+        r#"{"cosmetics":{},"settings":null,"stats":{"total_kills":5}}"#,
+    );
+    assert_eq!((s, me["stats"]["total_kills"].as_u64()), (200, Some(0)));
+    assert!(me["cosmetics"]["skin"].is_null());
+    // Only the game server's record changes the stats, and only for modes that count.
+    let id = me["id"].as_u64().unwrap();
+    let won = PlayerResult {
+        account: id,
+        result: MatchResult::Win,
+        kills: 2,
+        deaths: 0,
+    };
+    let d = data();
+    b.record(d.modes.mode("1v1").unwrap(), std::slice::from_ref(&won))
+        .unwrap();
+    assert_eq!(
+        b.me(id).unwrap().stats,
+        Stats::default(),
+        "1v1 is a custom game"
+    );
+    b.record(d.modes.mode("FFA_Normal").unwrap(), &[won])
+        .unwrap();
+    let st = b.me(id).unwrap().stats;
+    assert_eq!(
+        (
+            st.victories["FFA_Normal"],
+            st.total_kills,
+            st.consecutive_wins
+        ),
+        (1, 2, 1)
+    );
+}
+
+#[test]
+fn migrations_run_once() {
+    let cfg = Config {
+        db: temp_db("migrate"),
+        dev_accounts: true,
+        ..Config::default()
+    };
+    let t = guest(&Backend::open(&cfg, &data()).unwrap());
+    let b = Backend::open(&cfg, &data()).unwrap();
+    assert_eq!(
+        call(&b, &t, "GET", "/me", "").0,
+        200,
+        "the account is still there"
+    );
+}
+
+/// Signs `claims` as Cloudflare Access would (RS256, key id `test`).
+pub fn sign(claims: &serde_json::Value, kid: &str) -> String {
+    let key = RsaKeyPair::from_der(include_bytes!("../tests/test-only-access-key.der")).unwrap();
+    let b64 = |b: &[u8]| data_encoding::BASE64URL_NOPAD.encode(b);
+    let head = b64(format!(r#"{{"alg":"RS256","kid":"{kid}","typ":"JWT"}}"#).as_bytes());
+    let msg = format!("{head}.{}", b64(claims.to_string().as_bytes()));
+    let mut sig = vec![0; key.public().modulus_len()];
+    key.sign(
+        &RSA_PKCS1_SHA256,
+        &ring::rand::SystemRandom::new(),
+        msg.as_bytes(),
+        &mut sig,
+    )
+    .unwrap();
+    format!("{msg}.{}", b64(&sig))
+}
+
+/// The test key's certificates file, as `https://<team>/cdn-cgi/access/certs` serves them.
+pub fn certs_file(name: &str) -> PathBuf {
+    let key = RsaKeyPair::from_der(include_bytes!("../tests/test-only-access-key.der")).unwrap();
+    let c = RsaPublicKeyComponents::<Vec<u8>>::from(key.public());
+    let b64 = |b: &[u8]| data_encoding::BASE64URL_NOPAD.encode(b);
+    let set = serde_json::json!({"keys": [{"kid": "test", "kty": "RSA", "alg": "RS256", "use": "sig",
+        "n": b64(&c.n), "e": b64(&c.e)}], "public_cert": {}, "public_certs": []});
+    let p = temp_db(name).with_extension("json");
+    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+    std::fs::write(&p, set.to_string()).unwrap();
+    p
+}
+
+pub const TEAM: &str = "friends-test.cloudflareaccess.com";
+pub const AUD: &str = "0123abcd";
+
+pub fn claims(email: &str, exp: u64) -> serde_json::Value {
+    serde_json::json!({"aud": [AUD], "email": email, "exp": exp, "iat": exp - 3600, "nbf": exp - 3600,
+        "iss": format!("https://{TEAM}"), "type": "app", "sub": "x"})
+}
+
+/// `token` with the first character of its signature changed (still valid base64).
+fn tamper(token: &str) -> String {
+    let i = token.rfind('.').unwrap() + 1;
+    let c = if token[i..].starts_with('A') {
+        "B"
+    } else {
+        "A"
+    };
+    format!("{}{c}{}", &token[..i], &token[i + 1..])
+}
+
+#[test]
+fn access_tokens_are_checked() {
+    let v = access::Verifier::new(access::Config {
+        team: "friends-test".into(),
+        aud: AUD.into(),
+        certs: Some(certs_file("certs").display().to_string()),
+    });
+    let now = db::now();
+    let ok = sign(&claims("Friend@Example.com", now + 600), "test");
+    assert_eq!(v.verify(&ok, now).unwrap(), "friend@example.com");
+    let mut wrong_aud = claims("a@b.c", now + 600);
+    wrong_aud["aud"] = serde_json::json!(["other"]);
+    let mut wrong_iss = claims("a@b.c", now + 600);
+    wrong_iss["iss"] = "https://evil.cloudflareaccess.com".into();
+    for (token, why) in [
+        (sign(&claims("a@b.c", now - 3600), "test"), "expired"),
+        (sign(&wrong_aud, "test"), "another Access application"),
+        (sign(&wrong_iss, "test"), "issuer"),
+        (sign(&claims("a@b.c", now + 600), "other"), "no Access key"),
+        (sign(&claims("", now + 600), "test"), "without an email"),
+        (tamper(&ok), "signature"),
+        ("a.b".into(), "not a JWT"),
+    ] {
+        let e = v.verify(&token, now).unwrap_err();
+        assert!(e.contains(why), "{why}: {e}");
+    }
+    // `alg: none` with no signature is refused before any key is looked at.
+    let none = format!(
+        "{}.{}.",
+        data_encoding::BASE64URL_NOPAD.encode(br#"{"alg":"none","kid":"test"}"#),
+        data_encoding::BASE64URL_NOPAD.encode(claims("a@b.c", now + 600).to_string().as_bytes())
+    );
+    assert!(v.verify(&none, now).unwrap_err().contains("RS256"));
+}
+
+#[test]
+fn an_access_identity_is_one_account() {
+    let cfg = Config {
+        db: temp_db("access"),
+        access: Some(access::Config {
+            team: TEAM.into(),
+            aud: AUD.into(),
+            certs: Some(certs_file("access-certs").display().to_string()),
+        }),
+        ..Config::default()
+    };
+    let b = Backend::open(&cfg, &data()).unwrap();
+    assert!(b.login_required());
+    let jwt = sign(&claims("friend@example.com", db::now() + 600), "test");
+    let header = |n: &str| {
+        if n == "cf-access-jwt-assertion" {
+            jwt.clone()
+        } else {
+            String::new()
+        }
+    };
+    let a = b.identify(&header, "").unwrap().unwrap();
+    let again = b.identify(&header, "").unwrap().unwrap();
+    assert_eq!(a, again);
+    assert_eq!(a.name, None);
+    let none = |_: &str| String::new();
+    assert_eq!(b.identify(&none, "").unwrap(), None);
+    let forged = |n: &str| {
+        if n == "cf-access-jwt-assertion" {
+            "x.y.z".into()
+        } else {
+            String::new()
+        }
+    };
+    assert!(b.identify(&forged, "").is_err());
+    // The email is the login key and nothing shows it.
+    let me = b.me(a.id).unwrap();
+    assert!(!serde_json::to_string(&me).unwrap().contains("example.com"));
+}
