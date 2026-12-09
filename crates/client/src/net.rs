@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use crate::scene::{Alpha, MainCamera, SceneSet};
 use crate::sim::Sim;
 
-/// A transport to `url` (`ws://host:port`) that is usable at once; it connects in the background.
+/// A transport to `url` (`ws://host:port[/ws]`, `wss://host/ws`) that is usable at once; it connects in the background.
 pub fn connect(url: &str) -> Box<dyn Transport> {
     #[cfg(not(target_arch = "wasm32"))]
     return Box::new(rusty1v1_protocol::ws::connect_in_background(url));

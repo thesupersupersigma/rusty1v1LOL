@@ -18,7 +18,9 @@ pub const USAGE: &str =
   --script          drive the player from a simcli scenario instead of keyboard and mouse
   --screenshot      save the frame of the tick given by the following --screenshot-at; repeatable
   --exit-at         quit after this tick (once screenshots are saved)
-  --connect         play online on a rusty1v1-server (web build: ?connect=ws://... in the URL)
+  --connect         play online on a rusty1v1-server: ws://host:port, or wss://host/ws through
+                    the Cloudflare Tunnel (web build: ?connect=... in the URL; by default
+                    the page's own server)
   --name            your name online (default Player; web: &name=...)
   --skin            the skin you wear: an id of skins.ron, an id without its lol.1v1.playerskins.pack.
                     start (quick.cyber, 68) or its name (\"Cyber Quick\"); default: the original's, Quick (web: &skin=...)
@@ -145,7 +147,9 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, String> {
             "--screenshot-at" => ticks.push(number()?),
             "--connect" => {
                 if !value.starts_with("ws://") && !value.starts_with("wss://") {
-                    return Err(format!("--connect {value:?}: expected ws://host:port"));
+                    return Err(format!(
+                        "--connect {value:?}: expected ws://host:port or wss://host/ws"
+                    ));
                 }
                 cli.connect = Some(value)
             }
