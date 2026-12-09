@@ -148,11 +148,13 @@ fn play(mode: &str, seed: u64) -> Played {
         .filter(|&p| p != me && (mine.is_none() || g.team_of(p) != mine))
         .collect();
     for f in foes {
-        w.avatars[f as usize].health = 1;
-        for k in 0..40 {
+        // Team modes with the downed state: the first blow knocks down (health back to 100, 1 s immune), the
+        // next ones finish; 1 health keeps it short.
+        for k in 0..80 {
             if !w.avatars[f as usize].alive {
                 break;
             }
+            w.avatars[f as usize].health = 1;
             let at = w.avatars[f as usize].pos;
             let ((fwd, _), vel) = (w.avatars[f as usize].basis(), w.avatars[f as usize].vel);
             let a = &mut w.avatars[me as usize];

@@ -509,7 +509,9 @@ fn drop_held(w: &mut World, player: EntityId, events: &mut Vec<SimEvent>) {
 /// Pick-up-on-touch pickups (`Pickupable.OnTriggerEnter`): what each does (`Pickupable.PickUp`).
 fn touch(w: &mut World, events: &mut Vec<SimEvent>) {
     for player in 0..w.avatars.len() as EntityId {
-        if !w.avatars[player as usize].alive {
+        // `Pickupable.CanPickUp`: not while downed (`br.rs`).
+        let a = &w.avatars[player as usize];
+        if !a.alive || a.downed.is_some() {
             continue;
         }
         while let Some(id) = nearest(w, player, |p| p.on_touch) {

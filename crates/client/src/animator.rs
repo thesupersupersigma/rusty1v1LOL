@@ -671,6 +671,8 @@ pub struct Body<'a> {
     pub vertical_vel: f32,
     pub grounded: bool,
     pub crouched: bool,
+    /// Downed (Battle Royale teams): `IsCrawling` (`vThirdPersonController.SetCrawling`).
+    pub crawling: bool,
     /// The held weapon's `AnimationSettings`; `None` while building or unarmed.
     pub weapon: Option<(usize, &'a WeaponAnimation)>,
     /// The aim button (`IsZoomIn`).
@@ -733,7 +735,13 @@ pub fn drive(
     p.set(g, "InputMagnitude", Vec2::new(h, v).length().min(1.5));
     p.set(g, "IsStrafing", 1.0); // strafe-only locomotion (`Motor.cs:329-331`)
     p.set(g, "IsGrounded", f32::from(u8::from(b.grounded)));
-    p.set(g, "IsCrouching", f32::from(u8::from(b.crouched)));
+    // `SetCrawling` clears `isCrouching` (the sim keeps the crouched collider for the crawl).
+    p.set(
+        g,
+        "IsCrouching",
+        f32::from(u8::from(b.crouched && !b.crawling)),
+    );
+    p.set(g, "IsCrawling", f32::from(u8::from(b.crawling)));
     // Only read by `GroundDistance > -0.2` (Any State → Falling): any distance >= 0 passes.
     p.set(g, "GroundDistance", if b.grounded { 0.0 } else { 1.0 });
     p.set(g, "VerticalVelocity", b.vertical_vel);
@@ -922,6 +930,16 @@ mod tests {
         assert_eq!(base(&a), "Airborne/Falling/Falling");
         run(&g, &mut a, &mut p, &mut dr, &body(&w), 0.6);
         assert_eq!(base(&a), "Locomotion/Strafing Movement", "landed and back");
+        // Downed: `IsCrawling` takes the base layer to the crawl, and standing up brings it back.
+        let downed = Body {
+            crouched: true,
+            crawling: true,
+            ..body(&w)
+        };
+        run(&g, &mut a, &mut p, &mut dr, &downed, 1.0);
+        assert_eq!(base(&a), "Locomotion/Crawling/Crawling");
+        run(&g, &mut a, &mut p, &mut dr, &body(&w), 3.0);
+        assert_eq!(base(&a), "Locomotion/Strafing Movement", "revived and up");
         // Sprinting forward plays the sprint clip at about rate 1 (its feet move at 5.9 m/s).
         let sprint = Body {
             local_vel: Vec2::new(0.0, 6.0),

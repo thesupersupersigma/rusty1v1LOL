@@ -1039,6 +1039,18 @@ impl Brain for BrBot {
                 ..PlayerInput::default()
             };
         }
+        // Downed (`br.rs`): `BotRunningAttack.HandleRunningAttack` only waits while `IsDowned`
+        // (`DEC/Justplay/Bots/BotRunningAttack.cs:79-83`); the other states stand still too **(inferred)**. The
+        // bot code neither revives nor singles out downed players: a revive is `PlayerRevive`'s own (a teammate
+        // standing still by it), and a downed enemy stays a target like any other.
+        if a.downed.is_some() {
+            return PlayerInput {
+                player: me,
+                yaw: a.yaw,
+                pitch: a.pitch,
+                ..PlayerInput::default()
+            };
+        }
         if self.state == State::Uninitialized {
             if !self.init(w, me) {
                 return crate::bot::Idle.think(w, me);

@@ -58,6 +58,9 @@ pub struct PlayerInput {
     /// `EmoteManager.StopEmote` from code (bots: `BotWaitingPlatform.StopEmote`); players stop by moving,
     /// shooting, reloading or aiming (`emote.rs`).
     pub stop_emote: bool,
+    /// `FastDiveToggle` (36) pressed: toggles diving at full speed (`vThirdPersonInput.FlyInput`). The
+    /// original binds it to a touch button only (`input_actions.ron`).
+    pub fast_dive: bool,
 }
 
 impl Default for PlayerInput {
@@ -83,6 +86,7 @@ impl Default for PlayerInput {
             drop_weapon: false,
             emote: None,
             stop_emote: false,
+            fast_dive: false,
         }
     }
 }

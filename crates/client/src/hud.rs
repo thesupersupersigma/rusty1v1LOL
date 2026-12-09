@@ -774,7 +774,10 @@ fn events(sim: Res<Sim>, hud: Option<ResMut<Hud>>) {
                             .avatar(k)
                             .and_then(|a| a.weapons.get(usize::from(slot)))
                             .map(|s| w.cfg.kit[s.def].id.as_str()),
-                        DamageCause::Fall | DamageCause::Storm | DamageCause::Explosion => None,
+                        DamageCause::Fall
+                        | DamageCause::Storm
+                        | DamageCause::Explosion
+                        | DamageCause::Bleed => None,
                     };
                     (name(k), weapon)
                 });
@@ -814,11 +817,13 @@ fn update(
     let at = |p: &str| tree.get(p);
     // `MainCanvasManager.SetVisibility(false)` under the pause menu and the result screen.
     if let Ok(mut v) = visibility.get_mut(hud.root) {
-        v.set_if_neq(if state.paused || state.result {
-            Visibility::Hidden
-        } else {
-            Visibility::Inherited
-        });
+        v.set_if_neq(
+            if state.paused || state.result || state.spectating.is_some() {
+                Visibility::Hidden
+            } else {
+                Visibility::Inherited
+            },
+        );
     }
     let w = sim.world();
     let Some(a) = w.avatar(sim.me) else { return };
@@ -918,9 +923,20 @@ fn update(
         .file
         .sprite("play-button")
         .map_or(Vec2::ONE, |s| Vec2::from(s.size));
+    // Downed (Battle Royale teams, `HudManager.ToggleDownedHud`): the downed bar (`DownedBarHud`, the downed
+    // health) stands in for health and armor.
+    let downed = a.downed.is_some();
+    for (bar, on) in [
+        ("HealthBar", !downed),
+        ("ArmorBar", !downed),
+        ("DownedBar", downed),
+    ] {
+        parts.show(at(&format!("{BARS}/BarsHolder/{bar}")), on);
+    }
     for (bar, fill_name, b, value) in [
         ("HealthBar", "Health", hud.health, a.health),
         ("ArmorBar", "Armor", hud.armor, a.armor),
+        ("DownedBar", "Health", hud.health, a.health),
     ] {
         let p = |x: &str| at(&format!("{BARS}/BarsHolder/{bar}/{x}"));
         parts.text(p("IconTextHolder/Text (TMP)"), &value.to_string(), None);
@@ -940,6 +956,20 @@ fn update(
                 }
             }
         }
+    }
+
+    // The revive channel (`ChannelActionUIController` → `ChannelActionUI` of `PlayerChannelType.Revive`): on the
+    // reviver and on the one revived (`ChannelReviveRemote`), "{time left:0.0}s" (`ChannelActionUI.UpdateUI`;
+    // the ring's radial fill is not drawn, inferred).
+    let reviving = w.avatars.iter().find_map(|x| {
+        let (r, t) = x.downed?.revive?;
+        (x.id == sim.me || r == sim.me).then_some(t)
+    });
+    let revive = |p: &str| at(&join("ChannelActionUIController/Revive", p));
+    parts.show(revive(""), reviving.is_some());
+    if let Some(t) = reviving {
+        let left = t as f32 * cfg.dt;
+        parts.text(revive("TimerText (TMP)"), &format!("{left:.1}s"), None);
     }
 
     // Crosshair, scope (`HudManager.SetCrossHairs`, `ActivateScope`: the crosshair's alpha goes to 0).

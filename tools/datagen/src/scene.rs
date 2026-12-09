@@ -1,7 +1,7 @@
 //! Reader for the Unity YAML this generator needs (scenes and prefabs): GameObjects,
 //! Transforms and colliders, by fileID. Moved out of `map.rs` so `player.rs` can use it.
 use crate::Res;
-use glam::{DQuat, DVec3};
+use glam::{DMat3, DQuat, DVec3};
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -320,13 +320,25 @@ impl Scene {
     }
 
     /// World (position, rotation, lossy scale) in Unity space: Unity's own parent chain composition.
+    /// The position goes through the parents' full rotation-and-scale matrices; the scale is Unity's
+    /// `Transform.lossyScale` (the diagonal of `inverse(worldRotation) * worldRotationAndScale`), which is
+    /// what a primitive collider gets: a child turned under a parent scaled unevenly (BR_City's island,
+    /// `CityMap/Environment/GroundMesh/BR_Island_edited_rework`) is not the product of the local scales.
     pub(crate) fn world(&self, t: i64) -> Res<(DVec3, DQuat, DVec3)> {
+        let (p, q, m) = self.world_matrix(t)?;
+        let d = DMat3::from_quat(q).transpose() * m;
+        Ok((p, q, DVec3::new(d.x_axis.x, d.y_axis.y, d.z_axis.z)))
+    }
+
+    /// World position, rotation and rotation-and-scale matrix (`localToWorldMatrix`'s 3x3 part).
+    fn world_matrix(&self, t: i64) -> Res<(DVec3, DQuat, DMat3)> {
         let tr = self.tr(t)?;
+        let m = DMat3::from_quat(tr.rot) * DMat3::from_diagonal(tr.scale);
         if tr.father == 0 {
-            return Ok((tr.pos, tr.rot, tr.scale));
+            return Ok((tr.pos, tr.rot, m));
         }
-        let (pp, pq, ps) = self.world(tr.father)?;
-        Ok((pp + pq * (ps * tr.pos), pq * tr.rot, ps * tr.scale))
+        let (pp, pq, pm) = self.world_matrix(tr.father)?;
+        Ok((pp + pm * tr.pos, pq * tr.rot, pm * m))
     }
 
     /// Local position (Unity space) of a Transform.

@@ -38,6 +38,8 @@ pub enum Action {
     DropWeapon,
     /// `OpenWheel` (32): the emote wheel (`emote_view.rs`).
     OpenWheel,
+    /// `FastDiveToggle` (36): no keyboard or mouse binding in the original (a touch button only).
+    FastDive,
 }
 
 pub const BUILD_ORDER: [BuildingType; 4] = [
@@ -63,6 +65,7 @@ fn action(id: i32, negative: bool) -> Option<Action> {
         10 => Action::Rotate,
         48 => Action::DropWeapon,
         32 => Action::OpenWheel,
+        36 => Action::FastDive,
         14 if negative => Action::Left,
         14 => Action::Right,
         15 if negative => Action::Back,
@@ -323,6 +326,7 @@ impl Controls {
             drop_weapon: hit(Action::DropWeapon),
             emote: self.emote.take(),
             stop_emote: false,
+            fast_dive: hit(Action::FastDive),
         };
         self.latched.clear();
         input
