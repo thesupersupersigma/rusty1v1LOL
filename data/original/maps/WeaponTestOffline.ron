@@ -693,7 +693,7 @@
       mesh: "Cube",
       position: (75.99, 2.58, -66.49),
       rotation: (-0.65681297, -0.65681297, 0.26191, 0.26191),
-      scale: (4.3354, 0.15, 5.0),
+      scale: (4.3355, 0.15, 5.0),
       material: Some(3),
     ),
     (
@@ -709,7 +709,7 @@
       mesh: "Cube",
       position: (35.9, 2.58, -37.57),
       rotation: (-0.20116352, -0.20116352, -0.6778889, -0.6778889),
-      scale: (4.3354, 0.15, 5.0),
+      scale: (4.3355, 0.15, 5.0),
       material: Some(3),
     ),
     (
@@ -717,7 +717,7 @@
       mesh: "Cube",
       position: (27.5, 2.58, -65.12),
       rotation: (0.05459873, 0.05459873, -0.70499575, -0.70499575),
-      scale: (4.3354, 0.15, 5.0),
+      scale: (4.3355, 0.15, 5.0),
       material: Some(3),
     ),
     (
@@ -1442,7 +1442,7 @@
       ),
       (
         path: "Weapons/Shotgun/WeaponPickupable (4)",
-        position: (74.198, 0.0, -60.8038),
+        position: (74.198, 0.0, -60.8037),
         rotation: (0.0, -0.9999525, 0.0, -0.009755691),
         weapon: Some("shotgun_br_5"),
         level: 1,
@@ -1452,7 +1452,7 @@
       ),
       (
         path: "Weapons/Sniper/WeaponPickupable",
-        position: (79.7287, 0.0, -36.6913),
+        position: (79.7287, 0.0, -36.6912),
         rotation: (0.0, -0.9999525, 0.0, -0.009755691),
         weapon: Some("sniper_br_1"),
         level: 1,
@@ -1482,7 +1482,7 @@
       ),
       (
         path: "Weapons/Sniper/WeaponPickupable (3)",
-        position: (75.2295, 0.0, -36.7791),
+        position: (75.2295, 0.0, -36.779),
         rotation: (0.0, -0.9999525, 0.0, -0.009755691),
         weapon: Some("sniper_br_4"),
         level: 1,
