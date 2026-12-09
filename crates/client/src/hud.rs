@@ -806,11 +806,13 @@ fn update(
     let at = |p: &str| tree.get(p);
     // `MainCanvasManager.SetVisibility(false)` under the pause menu and the result screen.
     if let Ok(mut v) = visibility.get_mut(hud.root) {
-        v.set_if_neq(if state.paused || state.result {
-            Visibility::Hidden
-        } else {
-            Visibility::Inherited
-        });
+        v.set_if_neq(
+            if state.paused || state.result || state.spectating.is_some() {
+                Visibility::Hidden
+            } else {
+                Visibility::Inherited
+            },
+        );
     }
     let w = sim.world();
     let Some(a) = w.avatar(sim.me) else { return };
