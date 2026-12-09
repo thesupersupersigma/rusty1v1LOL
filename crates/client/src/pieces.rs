@@ -259,7 +259,8 @@ fn placed(
         }
         keep
     });
-    for p in pieces.values() {
+    // Scene builds draw as the map's own props (`scene.rs`).
+    for p in pieces.values().filter(|p| !p.is_scene()) {
         if let Entry::Vacant(view) = views.placed.entry(p.id) {
             let cfg = &sim.world().cfg;
             if let Some(e) = spawn_shape(&mut commands, &mut meshes, &lib, &mats, cfg, p, None) {
