@@ -232,6 +232,40 @@ v0.5.1 on `box_1x1`, `practice_basics` and `doors`; all 10 Practice scenarios ha
 over localhost WebSockets, a third turned away) both end with every client holding the server's
 exact state, the same pieces and scoreboard, its own player within 5 cm.
 
+## 9b. WebSocket vs QUIC (Task 15, tsss-server, 2026-12-09)
+
+Two scripted players (`protocol::bot`, a builder and a shooter) on one local `rusty1v1-server --udp-bind` in Practice,
+20 s per case, through relays on this machine: a UDP relay that delays (40 ms ± 10 ms one way) and drops (5 %), and a
+TCP relay that delays (40 ms one way). TCP never drops: loss on a real link shows as head-of-line stalls while TCP
+retransmits, **modelled** here as a 250 ms pause of the whole stream on 5 % of the chunks (an estimate of a
+retransmission timeout, not a measured TCP). Columns: snapshots taken per second; message bytes per second (the
+protocol's, before WebSocket/QUIC framing); the gap between the newest command sent and the newest snapshot, in 50 ms
+ticks (one round trip plus the server's input buffer: what prediction must cover); the longest pause between two
+snapshots; whether the client ended holding a server state. Scratch program: `target/t15meas` (not committed).
+
+| case | client | snapshots/s | in B/s | out B/s | cmd→snapshot gap mean (ticks) | p95 | longest snapshot pause (ms) | ended on server state |
+|---|---|---|---|---|---|---|---|---|
+| WS direct | a | 20.0 | 7345 | 1859 | 2.61 | 3 | 106 | true |
+| WS direct | b | 20.0 | 7075 | 1642 | 2.29 | 3 | 100 | true |
+| QUIC direct | a | 20.0 | 7211 | 1609 | 2.23 | 3 | 105 | true |
+| QUIC direct | b | 20.0 | 7224 | 1555 | 2.15 | 3 | 121 | true |
+| WS 40ms one way | a | 20.0 | 8056 | 2748 | 3.95 | 4 | 94 | true |
+| WS 40ms one way | b | 20.0 | 8056 | 2744 | 3.94 | 4 | 94 | true |
+| QUIC 40ms±10 one way | a | 20.0 | 8067 | 2703 | 3.87 | 4 | 100 | true |
+| QUIC 40ms±10 one way | b | 20.0 | 8106 | 2732 | 3.92 | 4 | 97 | true |
+| WS 40ms + stalls (model of 5% loss) | a | 19.8 | 8332 | 5689 | 8.32 | 12 | 324 | true |
+| WS 40ms + stalls (model of 5% loss) | b | 19.8 | 8428 | 5588 | 8.22 | 12 | 306 | true |
+| QUIC 40ms±10 + 5% loss | a | 19.2 | 7715 | 3091 | 4.45 | 5 | 145 | true |
+| QUIC 40ms±10 + 5% loss | b | 19.0 | 7698 | 3013 | 4.33 | 5 | 150 | true |
+
+What it says: on a clean link the two are the same (same messages, same rate; QUIC's datagrams arrive in the same
+ticks). With loss, QUIC drops a lost snapshot or input and the next one carries on (gap +0.5 tick, longest pause
+~150 ms, ~4 % fewer snapshots), while TCP holds everything behind the lost packet (in the model: gap doubled, pauses
+over 300 ms, and the client sends ~2× the input bytes because unconfirmed commands pile up and are resent). That is
+why native clients on a self-hosted server can choose UDP; through Super's tunnel WebSocket is the only option and
+plays well on good links. Handshake: QUIC 1 round trip (TLS 1.3 included); WebSocket over TCP 2 (`ws://`), 3–4 with
+TLS (`wss://`).
+
 ## 9a. Smoothness pass (Task 07, v0.7.0)
 
 The first play test (2026-12-06, web build, two tabs of one browser, home LAN) stuttered and
