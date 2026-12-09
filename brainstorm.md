@@ -28,10 +28,10 @@ The game opens in **the original's menus** (`docs/port/ui.md`) and plays **73 of
 (or LAN guests with `--dev-accounts`), unique display names, the profile on the server (imported once from the device),
 stats, trophies and the rank road, daily/seasonal quests, friends and parties that queue together, all written by the
 game server; the Profile, Trophy Road, Quests, Friends and Party Up screens. Offline play keeps the local profile.
-To play on the LAN: a second server with `RUSTY1V1_DEV_ACCOUNTS=1` (appendix of `deploy.md`); for friends: Super sets up
-Coolify, Access and the tunnel from `docs/port/deploy.md` §1–§4.
-Still open: Super's tunnel play test, the Windows build on real Windows, Violet's own three clips (optional).
-Next: **Super deploys in Coolify and runs the friends play test over the tunnel**, then Task 15 (champions & abilities).
+**Play test 5 (2026-12-09, v0.14.0):** deployed through Coolify at `https://1v1.thesupersupersigma.com`, multiplayer
+works over the tunnel, but "the game is SO buggy" (`docs/port/bugs.md`). The site is **public, without Cloudflare
+Access** (1.28). Task 15 (playtest fixes, native UDP + self-hosting, rating and matchmaking) is under way.
+Still open: the Windows build on real Windows, Violet's own three clips (optional).
 
 ### Phase 1: first playable — Practice, offline (Tasks 01–06)
 | Task | What you get | State |
@@ -71,10 +71,12 @@ Next: **Super deploys in Coolify and runs the friends play test over the tunnel*
 | 13 | **Tunnel readiness + wave-3 gaps:** one port for the web build and the WebSocket (`--web-root`, `/ws`), the client finds its server from the page (`wss://` behind HTTPS), lazy skin loading, a systemd user unit and `docs/port/deploy.md` for the Cloudflare Tunnel behind Access; then downed/revive (BR team modes), scene builds and explosive props, convex mesh colliders, projectile/explosive weapons, WeaponTest's platform and barrels, LongTutorial's house, LOL Ball's pickup spawners, the BR result at death, bot names/skins/emotes, the locker's leftovers (`modes-plan.md` §5) | ✅ v0.13.0 |
 | – | **Super:** deploy in Coolify, then the friends play test over the Cloudflare Tunnel behind Access (`docs/port/deploy.md`) | after Task 14 (moved 2026-12-09: deploy through Coolify first) |
 | 14 | **Coolify deploy + our backend:** the server as a Coolify Docker Compose app (1.20), then accounts/profiles on tsss-server (replacing the local profile), stats, trophies / trophy road / rank road, quests, friends + party, as the original (earned progression only; no real-money purchases; 1.26) | ✅ v0.14.0 |
-| 15 | **Champions & abilities:** the 26 abilities, champions screens, loadouts, the rest of the locker (pickaxes, emotes, stickers if not done in 13) | planned |
-| 16 | **Remaining screens** the backend unlocks (battle pass, daily spins, news, leaderboards, events) with earned currency only | planned |
-| 17 | **Platform pass:** real Windows/macOS/Chromebook testing, performance on real GPUs, controller support if the original had it | planned |
-| – | **v1.0.0**: the full game ported 1:1 (1.11) | after Task 17 |
+| – | **Super:** play test 5 over the tunnel (public site, 1.28): "very buggy", `docs/port/bugs.md` | ✅ 2026-12-09 |
+| 15 | **Playtest fixes, native UDP + self-hosting, rating & matchmaking:** the play-test-5 bugs, public-safe accounts without Access (device guests + recovery code, rate limits), an optional encrypted UDP transport (QUIC) for self-hosted servers next to the WebSocket, anyone can host the server, the original's rating and rating-based matchmaking (1.27, 1.28) | in progress |
+| 16 | **Champions & abilities:** the 26 abilities, champions screens, loadouts, the rest of the locker (pickaxes, emotes, stickers if not done in 13) | planned |
+| 17 | **Remaining screens** the backend unlocks (battle pass, daily spins, news, leaderboards, events) with earned currency only | planned |
+| 18 | **Platform pass:** real Windows/macOS/Chromebook testing, performance on real GPUs, controller support if the original had it | planned |
+| – | **v1.0.0**: the full game ported 1:1 (1.11) | after Task 18 |
 | ~~08~~ | Local server loopback + `rusty1v1-protocol` (online becomes a transport swap) | → re-scoped 2026-12-04: part of 07+ |
 | ~~09~~ | Dedicated server + rooms/matchmaking for 1v1 on tsss-server | → re-scoped 2026-12-04: part of 07+ |
 
@@ -292,6 +294,9 @@ Windows gets tested at the end. The Windows tool folders (`tools/AssetRipper_*`,
   `coolify` network, behind Cloudflare Access; the image has no game art, the web build and data come in as
   read-only bind mounts (`deploy/`, `docs/port/deploy.md`). The systemd unit + ufw rule of Task 13 (never
   applied) stay documented only as an alternative.
+- Update (2026-12-09, play test 5): **the site is public, without Cloudflare Access** (Super's decision). He accepts
+  that the web build serves the original game's assets publicly; "never public" above no longer holds for the
+  deployed web build. Everything the server exposes must be safe for the open internet (1.28).
 
 ### 1.21 Match the original's feel where it differs today — 2026-12-04
 **Decision (answers to Task 04's open questions, Super agreed):** camera collision; shots
@@ -372,6 +377,37 @@ original's `v4720_*` API** (`docs/port/backend.md`; the original's: `docs/map/ba
 - **Match results, stats and progression are written by the game server** when a match ends, never accepted from
   a client (the original's clients reported them, `docs/map/backend.md` §0.7).
 - Offline play keeps the local profile.
+- Update (2026-12-09, play test 5): **identity no longer comes from Access by default** (the site is public, 1.20).
+  The default is **device guest accounts**: a random token kept on the device (only its SHA-256 on the server) and a
+  **recovery code** the player can save to sign in on another device; no emails, passwords or third-party logins (an
+  OAuth login can come later). The Access JWT stays as an optional mode for a gated deployment. Public-safe limits:
+  per-IP and per-account rate limits, frame/body size limits, connection caps, the name filter, no endpoint that
+  lists accounts (`docs/port/backend.md` §3).
+
+### 1.27 Native transport: QUIC for self-hosted servers — 2026-12-09 (Task 15)
+**Decision: native clients default to our server over WebSocket (`wss://1v1.thesupersupersigma.com/ws`, like the web
+build); an encrypted UDP transport, QUIC via `quinn`, is an option for self-hosted servers** (like the original's UDP
+networking through Photon, `docs/map/network.md`). Details: `docs/port/netcode.md` §2a.
+- Super cannot host UDP (no inbound ports; the tunnel carries HTTP/WebSocket only), so his server stays WebSocket.
+- One server binary serves both: WebSocket always, QUIC with `--udp-bind` (off by default). Same protocol messages;
+  over QUIC the control messages go on a reliable stream and snapshots/inputs as unreliable datagrams (they already
+  tolerate loss, 1.22). Both sign in with the same account token.
+- Why QUIC and not `renet` + netcode tokens: TLS built in for any self-hoster (no shared key with an auth server),
+  reliable streams and datagrams in one connection, maintained, pure Rust on the `ring` the build already uses.
+
+### 1.28 Play test 5 and Super's decisions — 2026-12-09
+**Play test 5 (Super, v0.14.0, deployed through Coolify, over the tunnel):** multiplayer works; "the game is SO
+buggy": ramp edits only give the U shape, the boot page's "Click to play" overlay should go, no character in the
+lobby, the lobby's 1v1 mode icon and top-left player icon shrunk and off-center, names refused, party names faint
+(`docs/port/bugs.md`).
+**Decisions (Super, 2026-12-09):**
+- **Public site without Cloudflare Access** (1.20, 1.26 updated).
+- **Display names up to 21 characters**, a deliberate deviation from the original's 12 (`docs/port/backend.md` §4).
+- **Native clients default to our WebSocket server; UDP is optional, for self-hosting**, and anyone may host our
+  server (1.27).
+- **Rating and rating-based matchmaking 1:1**: part of the game (answers the Task 14 open question).
+- **Keep `sim`, `protocol`, `server` and `backend` engine-free** and the client's Bevy parts reusable plugins, for a
+  later mash-up with other Rust rewrites (Bevy as the shared client).
 
 ---
 
@@ -451,8 +487,8 @@ original's `v4720_*` API** (`docs/port/backend.md`; the original's: `docs/map/ba
   (thresholds 0, 25, 50, 100 … 3500; `[20,10,5,0,0]`-style steps; 7 daily + 6 seasonal quests). Keep, or tune?
 - **Live social updates are polled (Task 14):** the menus ask `/api/v1/social` every 2 s instead of a pushed WebSocket
   channel (`backend.md` §8). Fine for a few friends; revisit only if it ever feels slow.
-- **Matchmaking rating (Task 14):** the original's Elo/OpenSkill (`rating/updateMMR`) is not ported; the lobby matches by
-  mode only. Needed?
+- ~~**Matchmaking rating (Task 14):** the original's Elo/OpenSkill (`rating/updateMMR`) is not ported; the lobby matches by
+  mode only. Needed?~~ answered 2026-12-09: yes, 1:1 (1.28), Task 15.
 - Everything else from Task 01 is collected in `docs/map/README.md` §6.
 
 ---
@@ -521,3 +557,7 @@ original's `v4720_*` API** (`docs/port/backend.md`; the original's: `docs/map/ba
   `/healthz`, tested in a throwaway compose project), and `rusty1v1-backend` gives accounts (Access JWT or LAN guests),
   the profile on the server, stats written by the game server, and four subagents' features: trophies and the rank road,
   quests, friends and party queueing, the Profile screen with the original's 12-character names. Protocol 8.
+- **2026-12-09**: Play test 5 (v0.14.0, deployed through Coolify): multiplayer works over the tunnel but the game is very
+  buggy (`docs/port/bugs.md`). Super made the site public without Access, wants 21-character names, rating and
+  rating-based matchmaking 1:1, native clients on our WebSocket with UDP optional for self-hosting (1.27, 1.28); Task
+  15 started, champions move to 16.
