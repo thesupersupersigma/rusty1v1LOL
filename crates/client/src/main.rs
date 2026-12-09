@@ -33,6 +33,7 @@ mod net;
 mod pieces;
 mod profile;
 mod progression;
+mod quests;
 mod scene;
 mod settings;
 mod sim;
@@ -209,7 +210,11 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             zombies_view::ZombiesViewPlugin,
             br_view::BrViewPlugin,
         ))
-        .add_plugins((ball_view::BallViewPlugin, emote_view::EmoteViewPlugin))
+        .add_plugins((
+            ball_view::BallViewPlugin,
+            emote_view::EmoteViewPlugin,
+            quests::QuestsPlugin,
+        ))
         .add_systems(
             Update,
             tick.before(scene::SceneSet::Sync)
