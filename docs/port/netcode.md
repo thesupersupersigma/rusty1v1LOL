@@ -361,8 +361,17 @@ the same job itself (`crates/protocol/src/lobby.rs`, run by `rusty1v1-server`):
   oldest connections get the room (seed = `--seed` + the room's number) and are welcomed into it at once;
   the match waits for exactly the players the room opened with (`Room::expect_players`). `--max-players
   <n>` gives every mode rooms of `n` instead (testing). Teams are assigned when the match starts
-  (`sim::game::Match::assign_teams`, `TeamUtils`). There is no skill rating: the
-  original's (Elo, OpenSkill) lives on its backend.
+  (`sim::game::Match::assign_teams`, `TeamUtils`).
+* **Matching by rating** (Task 15, B2; details and citations: `docs/port/backend.md` §9.5). A signed-in connection
+  carries its trophies (`Signed::rating`, read from the backend when it connects; 0 without an account), the
+  original's matchmaking rating (`GameModeConnector.GetUserRating`). A competitive mode, or a `PhotonRanked` one
+  with at least `LowPopulation` (100) connections, matches by rating (`ShouldUseRank`): each waiting player or party,
+  oldest first, is a room with a window around its rating, `InitialRange` (10) widened every `RangeIncreaseTime` s
+  by cycle × `RangeIncreaseFactor` (6000) / connections, × `HardIncreaseFactor` (6) from
+  `MaxWaitTimeBeforeHardIncrease` (8 s) (`lobby::rating_window`); another unit fits when either one's window holds
+  the other's rating. Room sizes, the autostart wait, parties and bots are as above. Every other mode (and every
+  mode with fewer than 100 connected, unless competitive) fills first come as before. The original's Elo/OpenSkill
+  is not ported (never shown, its rule is not on disk; §9.5 there).
 * **Rooms side by side.** Every room steps at 20 Hz in the server's loop; a room whose players have all
   left closes (the last 8 closed rooms are kept for the log and the tests). Logs: `event=connect`,
   `queued` (`mode`, `waiting`), `room_opened` (`room`, `mode`, `players`), `join`, `match_*`, `kill`,
