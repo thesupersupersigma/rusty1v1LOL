@@ -162,7 +162,8 @@ pub fn scene(w: &World) -> Option<&'static rusty1v1_data::props::SceneProps> {
     table().scene(&w.cfg.map.scene)
 }
 
-fn owns(owner: &str, path: &str) -> bool {
+/// A map path belongs to the prop or platform at `owner` (itself, its children, its extra colliders `#n`).
+pub fn owns(owner: &str, path: &str) -> bool {
     path == owner
         || path
             .strip_prefix(owner)
@@ -273,6 +274,16 @@ pub fn sync(w: &mut World) {
         let off = time.map_or(Vec3::ZERO, |t| platform_at(p, timestamp(p, t)) - p.position);
         place_platform(w, i, off);
     }
+}
+
+/// Where platform `i` of the scene is at world `time` (seconds), as an offset from its scene position
+/// (renderers draw it between ticks).
+pub fn platform_offset(w: &World, i: usize, time: f64) -> Vec3 {
+    scene(w)
+        .and_then(|sp| sp.platforms.get(i))
+        .map_or(Vec3::ZERO, |p| {
+            platform_at(p, timestamp(p, time.max(0.0))) - p.position
+        })
 }
 
 fn place_platform(w: &mut World, i: usize, off: Vec3) {
@@ -394,8 +405,11 @@ fn platforms(w: &mut World, st: &mut State, sp: &rusty1v1_data::props::SceneProp
 
 /// Once per step, before the players act: platforms, primed props, flying projectiles, lock-ons.
 pub fn step(w: &mut World, events: &mut Vec<SimEvent>) {
-    let Some(mut st) = w.projectiles.take() else {
-        return;
+    let mut st = match w.projectiles.take() {
+        Some(st) => st,
+        // A Seeker in hand needs its lock-on state before the first shot.
+        None if holds_lock_on(w) => State::default(),
+        None => return,
     };
     if let Some(sp) = scene(w) {
         platforms(w, &mut st, sp);
@@ -675,7 +689,12 @@ pub fn explode(
         let spared = weapon.is_some() && source.is_some_and(|s| mates(w, s, v));
         let c = center(w, v);
         let to = c - pos;
-        let obscured = to.length() > 0.0 && w.solid_ray(pos, to.normalize(), to.length()).is_some();
+        // `Physics.Linecast(blast, centre)`, cast back from the centre: a blast on a surface does not
+        // count that surface, one on the far side of a wall does **(inferred)**.
+        let len = to.length();
+        let obscured = len > 0.02
+            && w.solid_ray(c, -to / len, len)
+                .is_some_and(|t| t < len - 0.01);
         if !spared && !obscured {
             let feet = w.avatars[v as usize].pos;
             match weapon {
@@ -968,6 +987,17 @@ fn control_point(w: &mut World, start: Vec3, end: Vec3, b: [f32; 5]) -> Vec3 {
         c.y += (c.y - start.y).abs() * 2.0;
     }
     c
+}
+
+fn holds_lock_on(w: &World) -> bool {
+    w.avatars.iter().any(|a| {
+        a.alive
+            && a.weapons.get(a.slot as usize).is_some_and(|ws| {
+                table()
+                    .projectile(&w.cfg.kit[ws.def].id)
+                    .is_some_and(|p| p.lock_on.is_some())
+            })
+    })
 }
 
 /// `HomingProjectileWeaponModel.DetectTargets` / `TryLockingOn` for every player holding a Seeker (not bots:

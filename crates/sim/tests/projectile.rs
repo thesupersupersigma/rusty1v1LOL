@@ -107,8 +107,9 @@ fn rpg_at_the_feet_hurts_the_shooter_by_three_quarters_and_pushes() {
             _ => None,
         }))
         .expect("the shooter is hit");
-    // `TakeHit`: `CeilToInt(damage * DamageToSelfMult)`, 0.75.
-    assert_eq!(lost, (hit as f32 * 0.75).ceil() as i32);
+    // `TakeHit`: `CeilToInt(damage * DamageToSelfMult)`, 0.75 of 60 x the distance multiplier (>= 0.959).
+    assert_eq!(lost, hit);
+    assert!((44..=45).contains(&hit), "{hit}");
     let a = w.avatar(p).unwrap();
     assert_eq!(before.0 + before.1 - lost, a.health + a.armor);
     assert!(a.knockback > 0.0 || a.vel.y != 0.0, "knocked back");
@@ -137,7 +138,8 @@ fn grenade_follows_its_closed_form_and_lands() {
 fn kunai_headshot_deals_two_and_a_half() {
     let (mut w, p) = practice_with("lol.1v1.weapons.kunai", 8.0);
     let (head, _) = w.avatar(DUMMY).unwrap().hitboxes(&w.cfg);
-    let ev = fire_at(&mut w, p, head.0, 6);
+    // The top of the head: lower, the 0.2 m sphere touches the body capsule first.
+    let ev = fire_at(&mut w, p, head.0 + Vec3::Y * head.1 * 0.8, 6);
     // 18 x 2.5 = 45 within `MaxDamageDistance` 30.
     assert!(ev.iter().any(|e| matches!(
         e,
@@ -248,13 +250,14 @@ fn barrels_prime_explode_and_chain() {
     let ev = run(&mut w, look, 50);
     let at = exploded(&ev);
     assert_eq!(at.len(), 3, "{at:?}");
-    for prop in [0, 2] {
+    // Props in hierarchy-path order: 0 `Explosive_Barrel_01` (32.5, -55), 4 `(2)` (32.5, -45).
+    for prop in [0, 4] {
         assert!(ev.iter().any(|e| matches!(e,
             SimEvent::PropPrimed { prop: q, by: Some(b), .. } if *q == prop && *b == p)));
     }
     let st = w.projectiles.as_ref().unwrap();
-    assert!(st.props[0].gone && st.props[1].gone && st.props[2].gone);
-    assert!(!st.props[3].gone);
+    assert!(st.props[0].gone && st.props[1].gone && st.props[4].gone);
+    assert!(!st.props[2].gone);
     assert_eq!(w.cfg.static_solids.len(), solids - 3);
     // 8 m away: outside every blast.
     let a = w.avatar(p).unwrap();
@@ -264,11 +267,15 @@ fn barrels_prime_explode_and_chain() {
 #[test]
 fn barrel_blast_damage_falls_off() {
     let (mut w, p) = weapontest();
-    // Stand 2 m from barrel 1, damage it to 0 by hand.
-    let y = w.avatar(p).unwrap().pos.y;
-    w.avatars[p as usize].pos = Vec3::new(34.0, y, -50.0);
+    // Stand 2 m from barrel 6 (`(4)`, on the 0.09 m `Map/GroundFloor`), damage it to 0 by hand. The barrels
+    // at y 0 lie under that zero-thick floor (layer Ground, an obstruction layer): their blasts never reach a
+    // player standing on it (`IsTargetObscured`), only push.
+    let y = rusty1v1_sim::player::rest_height(&w.cfg, 0.09);
+    w.avatars[p as usize].pos = Vec3::new(17.0657, y, -50.3825);
+    // `CenterPosition` where it stands when the blast comes (the knockback moves it after).
+    let c = w.avatar(p).unwrap().pos + Vec3::Y * w.cfg.player.body.capsule.height * 0.5;
     let mut ev = Vec::new();
-    rusty1v1_sim::projectile::damage_prop(&mut w, 1, None, 50, &mut ev);
+    rusty1v1_sim::projectile::damage_prop(&mut w, 6, None, 50, &mut ev);
     ev.extend(run(
         &mut w,
         PlayerInput {
@@ -277,8 +284,7 @@ fn barrel_blast_damage_falls_off() {
         },
         21,
     ));
-    let c = w.avatar(p).unwrap().pos + Vec3::Y * w.cfg.player.body.capsule.height * 0.5;
-    let origin = Vec3::new(32.0, 0.0, -50.0);
+    let origin = Vec3::new(15.0657, 0.09, -50.3825);
     // `GetExplosionDamage`: 100 % of max health less `dist * 0.25 / 5` of it, truncated.
     let want = (100.0 - 100.0 * (c.distance(origin) * 0.25 / 5.0)) as i32;
     let lost: i32 = ev
@@ -321,6 +327,9 @@ fn the_platform_carries_its_rider() {
     let a = &mut w.avatars[p as usize];
     a.pos.z += 10.0;
     a.vel = Vec3::ZERO;
+    // In the air, so the ground's velocity lerp (`20 * dt` = 1 at the port's step) does not cancel it.
+    a.pos.y += 1.0;
+    a.grounded = false;
     w.step(&[idle]);
     assert!(w.projectiles.as_ref().unwrap().riders.is_empty());
     assert!(w.avatar(p).unwrap().vel.x > 0.0);
@@ -397,4 +406,4 @@ fn the_scenario_is_deterministic() {
     assert_eq!(h, SCENARIO_HASH, "{h:#018x}");
 }
 
-const SCENARIO_HASH: u64 = 0;
+const SCENARIO_HASH: u64 = 0xd418_0800_873f_bdea;
