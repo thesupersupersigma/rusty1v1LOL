@@ -192,6 +192,22 @@ fn prop_material(
     }))
 }
 
+/// Drawn by scene build `i` (`MapLayout::scene_builds`): hidden once its piece is gone (destroyed, or
+/// switched off by a tutorial).
+#[derive(Component)]
+struct ScenePart(u32);
+
+fn scene_parts(sim: Res<Sim>, mut parts: Query<(&ScenePart, &mut Visibility)>) {
+    let pieces = &sim.world().pieces;
+    for (part, mut v) in &mut parts {
+        v.set_if_neq(if pieces.contains_key(&part.0) {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        });
+    }
+}
+
 /// A map prop waiting for its GLB ("Starting..." waits for these, `main.rs`).
 #[derive(Component)]
 pub(crate) struct PropMesh(Handle<Gltf>, PropMat, Option<[u32; 2]>);
@@ -322,6 +338,9 @@ fn setup(
             scale: p.scale,
         };
         let parent = commands.spawn((at, Visibility::default())).id();
+        if let Some(b) = p.build {
+            commands.entity(parent).insert(ScenePart(b));
+        }
         match p.mesh.as_str() {
             "Cube" | "Plane" => {
                 let mesh = if p.mesh == "Cube" { &cube } else { &plane };
@@ -344,7 +363,7 @@ fn setup(
     // Maps without art: their solid boxes as grey blocks.
     let drawn = !cfg.map.props.is_empty();
     for c in cfg.map.colliders.iter().filter(|c| !c.is_trigger && !drawn) {
-        commands.spawn((
+        let mut e = commands.spawn((
             Mesh3d(cube.clone()),
             MeshMaterial3d(wall.clone()),
             Transform {
@@ -353,6 +372,9 @@ fn setup(
                 scale: c.half_extents * 2.0,
             },
         ));
+        if let Some(b) = c.build {
+            e.insert(ScenePart(b));
+        }
     }
 
     let capsules = [false, true].map(|crouched| {
@@ -738,7 +760,7 @@ impl Plugin for ScenePlugin {
             )
             .add_systems(Update, setup.run_if(resource_added::<Sim>))
             .add_systems(Update, begin_frame.in_set(SceneSet::Sync))
-            .add_systems(Update, prop_meshes)
+            .add_systems(Update, (prop_meshes, scene_parts))
             // The camera first: it decides whether the own player is drawn.
             .add_systems(Update, (camera, avatars).chain().in_set(SceneSet::Draw));
     }

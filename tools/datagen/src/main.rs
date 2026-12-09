@@ -9,6 +9,7 @@ mod animator;
 mod bots;
 mod building;
 mod combat;
+mod hull;
 mod map;
 mod modes;
 mod player;

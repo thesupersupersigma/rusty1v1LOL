@@ -35,7 +35,27 @@ pub(crate) struct Col {
     pub(crate) round_shape: Option<(DVec3, f64, f64, i32)>,
     /// MeshCollider: its `m_Mesh`.
     pub(crate) mesh: Option<MeshRef>,
+    /// MeshCollider `m_Convex`.
+    pub(crate) convex: bool,
 }
+
+/// A `Building` MonoBehaviour (`Building.cs` serialized fields, by name).
+pub(crate) struct Bld {
+    pub(crate) go: i64,
+    pub(crate) fields: HashMap<String, String>,
+}
+
+/// The `Building` fields [`Scene::buildings`] keeps.
+const BUILDING_KEYS: &[&str] = &[
+    "IsSceneBuilding",
+    "IsStatic",
+    "IsProp",
+    "IsUnchangeable",
+    "BuildingType",
+    "MaxHealth",
+    "AmountOfMaterialInBuilding",
+    "DropsBuildingMaterialsOnHit",
+];
 
 /// A mesh reference: one of Unity's built-in meshes (by fileID) or an asset (by guid).
 #[derive(Clone, Debug, PartialEq)]
@@ -74,6 +94,10 @@ pub(crate) struct Scene {
     pub(crate) filters: HashMap<i64, MeshRef>,
     /// The GameObject of each MonoBehaviour (by its fileID), for references between scripts.
     pub(crate) behaviours: HashMap<i64, i64>,
+    /// The `Building` MonoBehaviours (those with an `IsSceneBuilding` field), by fileID.
+    pub(crate) buildings: HashMap<i64, Bld>,
+    /// `BuildingNetworkController._sceneBuildings`: the `Building` fileIDs in list order (empty without one).
+    pub(crate) scene_buildings: Vec<i64>,
 }
 
 /// `{fileID: 4300000, guid: abc, type: 2}` -> the mesh it names.
@@ -104,6 +128,8 @@ impl Scene {
             renderers: Vec::new(),
             filters: HashMap::new(),
             behaviours: HashMap::new(),
+            buildings: HashMap::new(),
+            scene_buildings: Vec::new(),
         };
         let mut docs: Vec<Doc> = Vec::new();
         let mut in_list: Option<&str> = None;
@@ -138,10 +164,18 @@ impl Scene {
                     keys.insert(k, v.trim());
                 } else if let Some((k, v)) = line
                     .strip_prefix("  ")
-                    .filter(|l| l.starts_with("m_"))
+                    .filter(|l| l.starts_with("m_") || l.starts_with("_sceneBuildings:"))
                     .and_then(|l| l.split_once(':'))
                 {
-                    in_list = matches!(k, "m_Children" | "m_Materials").then_some(k);
+                    in_list =
+                        matches!(k, "m_Children" | "m_Materials" | "_sceneBuildings").then_some(k);
+                    keys.insert(k, v.trim());
+                } else if let Some((k, v)) = line
+                    .strip_prefix("  ")
+                    .and_then(|l| l.split_once(':'))
+                    .filter(|(k, _)| BUILDING_KEYS.contains(k))
+                {
+                    in_list = None;
                     keys.insert(k, v.trim());
                 }
             }
@@ -224,11 +258,22 @@ impl Scene {
                         } else {
                             None
                         },
+                        convex: class == 64 && get("m_Convex")? == "1",
                     });
                 }
                 114 => {
                     if let Some(go) = get("m_GameObject").ok().and_then(|v| file_id(v).ok()) {
                         s.behaviours.insert(id, go);
+                        if k.contains_key("IsSceneBuilding") {
+                            let fields = BUILDING_KEYS
+                                .iter()
+                                .filter_map(|&f| Some((f.to_owned(), (*k.get(f)?).to_owned())))
+                                .collect();
+                            s.buildings.insert(id, Bld { go, fields });
+                        }
+                    }
+                    if let Some(l) = lists.get("_sceneBuildings") {
+                        s.scene_buildings = l.iter().map(|v| file_id(v)).collect::<Res<_>>()?;
                     }
                 }
                 // MeshFilter, MeshRenderer.

@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 
 use crate::bot::{BotKind, Brain};
+use crate::collide::Solid;
 use crate::event::{DamageCause, SimEvent};
 use crate::input::PlayerInput;
 use crate::items::{CrateState, PickupId};
@@ -102,10 +103,16 @@ pub struct TutorialState {
     pub at: Vec3,
     /// World GameObjects the instructions have activated.
     pub active: Vec<String>,
+    /// World GameObjects the instructions have deactivated (and not activated again since).
+    #[serde(default)]
+    pub off: Vec<String>,
     /// `MonitorPickedUpLoot._items`: pickups dropped since it started and not taken yet.
     pub tracked: Vec<PickupId>,
     /// `BuildingManager.BuildingsUsed > 0`.
     pub built: bool,
+    /// `HealingInstruction`: a healing item's `AmmoQuantityChanged` (one was used up).
+    #[serde(default)]
+    pub healed: bool,
     /// `DecreasePlayerHealth`'s next hit, while its GameObject is active.
     pub hurt: Option<u32>,
 }
@@ -131,6 +138,11 @@ impl State {
             h.u64(t.active.len() as u64);
             h.u64(t.tracked.len() as u64);
             h.bool(t.built);
+            // Only once something was turned off or healed, so hashes from before stay.
+            if !t.off.is_empty() || t.healed {
+                h.u64(t.off.len() as u64);
+                h.bool(t.healed);
+            }
             h.u64(t.hurt.map_or(u64::MAX, u64::from));
         }
     }
@@ -156,6 +168,7 @@ pub fn after_step(w: &mut World, events: &mut Vec<SimEvent>) {
         respawn(w, &mut s, def, events);
         if let Some(mut t) = s.tutorial.take() {
             tutorial(w, &mut s, &mut t, def, me, events);
+            sync_colliders(w, &t, def);
             s.tutorial = Some(t);
         }
         for b in &s.bots {
@@ -281,6 +294,12 @@ fn tutorial(
     t.built |= events
         .iter()
         .any(|e| matches!(e, SimEvent::PieceBuilt { creator, .. } if *creator == me));
+    // `HealingInstruction` (`DEC/Tutorial/HealingInstruction.cs`): `Complete` on the healing item's
+    // `AmmoQuantityChanged`, whenever it is used (before its instruction too: it completes at once then).
+    // The only consumables that channel are the healing items (inferred: any of them counts).
+    t.healed |= events
+        .iter()
+        .any(|e| matches!(e, SimEvent::ChannelEnded { player, used: true, .. } if *player == me));
     if t.finished {
         return;
     }
@@ -360,8 +379,7 @@ fn complete(
             c.path == *path && (p.abs() - c.half_extents).max_element() <= cap.radius
         }),
         Done::Build => t.built,
-        // No healing items can be used: the core has no `SelfUse` weapons yet.
-        Done::Heal => false,
+        Done::Heal => t.healed,
         Done::Hold(ty) => a
             .weapons
             .get(a.slot as usize)
@@ -370,8 +388,11 @@ fn complete(
 }
 
 /// `!activeSelf` of a tracked GameObject: a tutorial bot that died (`_shouldRespawn` 0), a crate gone after
-/// opening. Scene builds (the wall) are not in the port yet: never gone.
+/// opening, a scene build destroyed (`Building.Die` → `SetActive(false)`, `Building.cs:327-367`).
 fn gone(w: &World, s: &State, def: &TrainingScene, path: &str) -> bool {
+    if let Some(i) = w.cfg.map.scene_builds.iter().position(|b| b.path == path) {
+        return !w.pieces.contains_key(&(i as crate::world::PieceId));
+    }
     let bots = def.tutorial.as_ref().map_or(&[][..], |t| &t.bots[..]);
     if let Some(j) = bots.iter().position(|b| b.source == path) {
         return s
@@ -407,6 +428,7 @@ fn effects(
     for e in list {
         match e {
             Effect::Activate(p) => {
+                t.off.retain(|x| x != p);
                 if t.active.contains(p) {
                     continue;
                 }
@@ -431,6 +453,22 @@ fn effects(
             }
             Effect::Deactivate(p) => {
                 t.active.retain(|x| x != p);
+                if !t.off.contains(p) {
+                    t.off.push(p.clone());
+                }
+                // A scene build switched off leaves the world (`Door_Center_fixed_Brown_House` after the
+                // balcony step): no destruction, it is just gone.
+                let builds = &w.cfg.map.scene_builds;
+                let ids: Vec<_> = (0..builds.len() as crate::world::PieceId)
+                    .filter(|&i| under(&builds[i as usize].path, p))
+                    .filter(|i| w.pieces.contains_key(i))
+                    .collect();
+                if !ids.is_empty() {
+                    // `set_state` drops the colliders of removed pieces with them.
+                    let mut st = w.state();
+                    st.pieces.retain(|id, _| !ids.contains(id));
+                    w.set_state(st);
+                }
                 if td.hurt.as_ref().is_some_and(|h| h.source == *p) {
                     t.hurt = None;
                 }
@@ -469,11 +507,72 @@ fn effects(
                     (a.health, a.armor) = (a.max_health, a.max_armor);
                 }
             }
-            // Every build is the player's: the tutorials' maps have no scene builds in the port.
+            // `DestroyAllBuildings` (`DEC/Tutorial/DestroyBuildings.cs`): the builds placed since
+            // (`OnCreateBuilding`, the player's), not the scene's.
             Effect::ClearBuilds => w.kill_all_pieces(events),
             // shortcut: `SetWeaponControllerState` is not applied (the sim cannot hold back a player's commands);
             // upgrade with a core hook that drops `fire` for a player.
             Effect::Weapons(_) => {}
+        }
+    }
+}
+
+/// `path` is the GameObject `parent` or one under it.
+fn under(path: &str, parent: &str) -> bool {
+    path.strip_prefix(parent)
+        .is_some_and(|r| r.is_empty() || r.starts_with('/'))
+}
+
+/// Whether a GameObject the instructions switch is active now: off once deactivated; every
+/// `_objectsToActivate` of an instruction off until activated (`TutorialInstruction.Start`,
+/// `DEC/Tutorial/TutorialInstruction.cs:28-34`; inferred: the data merges `OnActivate`'s `SetActive(true)`
+/// calls into the same list, none of which has a collider); the rest as the scene saved it (on).
+fn switched_on(t: &TutorialState, td: &rusty1v1_data::training::Tutorial, path: &str) -> bool {
+    let starts_off = td
+        .instructions
+        .iter()
+        .flat_map(|i| &i.on_activate)
+        .any(|e| matches!(e, Effect::Activate(p) if p == path));
+    !t.off.iter().any(|p| p == path) && (!starts_off || t.active.iter().any(|p| p == path))
+}
+
+/// The map's colliders under the GameObjects the instructions switch follow them (`Map/InvisWalls/Block
+/// Door2`, off until the bots' step): taken out of the world's static solids while off, put back when on
+/// (also after a rolled-back state). Scene builds' colliders go with their pieces instead.
+fn sync_colliders(w: &mut World, t: &TutorialState, def: &TrainingScene) {
+    let Some(td) = &def.tutorial else { return };
+    let mut switched: Vec<&str> = td
+        .instructions
+        .iter()
+        .flat_map(|i| i.on_activate.iter().chain(&i.on_deactivate))
+        .filter_map(|e| match e {
+            Effect::Activate(p) | Effect::Deactivate(p) => Some(p.as_str()),
+            _ => None,
+        })
+        .collect();
+    switched.sort_unstable();
+    switched.dedup();
+    let off: Vec<&str> = switched
+        .iter()
+        .copied()
+        .filter(|p| !switched_on(t, td, p))
+        .collect();
+    let solids_under = |paths: &[&str]| -> Vec<Solid> {
+        crate::collide::map_solids(&w.cfg.map, |path, build| {
+            build.is_none() && paths.iter().any(|p| under(path, p))
+        })
+        .into_iter()
+        .map(|(_, s)| s)
+        .collect()
+    };
+    let (all, off) = (solids_under(&switched), solids_under(&off));
+    let solids = &mut w.cfg.static_solids;
+    for s in &all {
+        let (present, want) = (solids.contains(s), !off.contains(s));
+        if present && !want {
+            solids.retain(|x| x != s);
+        } else if !present && want {
+            solids.push(s.clone());
         }
     }
 }
