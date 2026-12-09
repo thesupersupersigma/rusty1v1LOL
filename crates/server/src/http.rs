@@ -1,0 +1,325 @@
+//! One port for everything (`docs/port/deploy.md`): a connection is either the game's WebSocket (an
+//! upgrade on `/ws`, or on `/` for older clients) or plain HTTP for the web build's files under
+//! `--web-root`. HTTP/1.1 with keep-alive, `GET`/`HEAD` only, `ETag` revalidation, and a `.br`/`.gz`
+//! file next to the original served when the browser accepts it (`tools/build-web.sh` makes them).
+use rusty1v1_protocol::ws::{self, WsTransport};
+use std::fs::File;
+use std::io::{self, Read, Write};
+use std::net::TcpStream;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant, UNIX_EPOCH};
+
+/// The longest request head we read; a browser's is well under 2 KiB.
+const MAX_HEAD: usize = 16 * 1024;
+/// How long a fresh connection may take to send its request (the WebSocket handshake's old limit).
+const FIRST_WAIT: Duration = Duration::from_secs(5);
+/// How long an idle keep-alive connection is kept for the browser's next request.
+const IDLE_WAIT: Duration = Duration::from_secs(30);
+
+/// Serves `stream` until it closes; returns the game connection if it asked for one.
+pub fn handle(
+    mut stream: TcpStream,
+    root: Option<&Path>,
+    start: Instant,
+    peer: &str,
+) -> Option<Result<WsTransport, String>> {
+    let mut buf = Vec::new();
+    let mut wait = FIRST_WAIT;
+    loop {
+        let end = match read_head(&mut stream, &mut buf, wait) {
+            Ok(Some(end)) => end,
+            Ok(None) => return None,
+            // Only a connection that never sent a full request is a failed handshake worth a line.
+            Err(e) if wait == FIRST_WAIT => return Some(Err(e)),
+            Err(_) => return None,
+        };
+        wait = IDLE_WAIT;
+        let mut headers = [httparse::EMPTY_HEADER; 64];
+        let mut req = httparse::Request::new(&mut headers);
+        let parsed = req.parse(&buf[..end]);
+        let (Ok(httparse::Status::Complete(_)), Some(method), Some(target)) =
+            (parsed, req.method, req.path)
+        else {
+            let _ = respond(&mut stream, 400, "text/plain", b"bad request\n", false);
+            return Some(Err("not an HTTP request".into()));
+        };
+        let header = |name: &str| {
+            req.headers
+                .iter()
+                .find(|h| h.name.eq_ignore_ascii_case(name))
+                .and_then(|h| std::str::from_utf8(h.value).ok())
+                .unwrap_or("")
+        };
+        let path = target.split(['?', '#']).next().unwrap_or("/");
+        if header("upgrade").eq_ignore_ascii_case("websocket") {
+            if path != "/" && path != "/ws" {
+                let _ = respond(&mut stream, 404, "text/plain", b"not found\n", false);
+                return Some(Err(format!("WebSocket on {path:?}: only /ws")));
+            }
+            // tungstenite reads the request again from what we already took off the socket.
+            return Some(ws::accept_after(stream, buf));
+        }
+        let keep = req.version == Some(1) && !header("connection").eq_ignore_ascii_case("close");
+        // No request bodies: anything that announces one is not ours.
+        if !header("content-length").trim_start_matches('0').is_empty()
+            || !header("transfer-encoding").is_empty()
+        {
+            let _ = respond(&mut stream, 400, "text/plain", b"no bodies\n", false);
+            return None;
+        }
+        let head_only = method == "HEAD";
+        let status = if method != "GET" && !head_only {
+            respond(&mut stream, 405, "text/plain", b"GET only\n", keep)
+        } else if let Some(root) = root {
+            serve_file(
+                &mut stream,
+                root,
+                path,
+                (header("if-none-match"), header("accept-encoding")),
+                head_only,
+                keep,
+            )
+        } else {
+            let body = b"rusty1v1-server: the game's WebSocket is on /ws (no --web-root)\n";
+            respond(&mut stream, 404, "text/plain; charset=utf-8", body, keep)
+        };
+        let Ok(status) = status else { return None };
+        // A page load and anything that went wrong; not every asset.
+        if status >= 400 || path == "/" || path.ends_with(".html") {
+            crate::log!(
+                start,
+                "info",
+                "http",
+                peer = peer,
+                path = path,
+                status = status
+            );
+        }
+        buf.drain(..end);
+        if !keep {
+            return None;
+        }
+    }
+}
+
+/// Reads until `buf` holds a whole request head; returns where it ends. `None`: closed cleanly
+/// between requests.
+fn read_head(
+    s: &mut TcpStream,
+    buf: &mut Vec<u8>,
+    wait: Duration,
+) -> Result<Option<usize>, String> {
+    s.set_read_timeout(Some(wait)).map_err(|e| e.to_string())?;
+    let mut chunk = [0u8; 4096];
+    loop {
+        if let Some(i) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+            return Ok(Some(i + 4));
+        }
+        if buf.len() > MAX_HEAD {
+            return Err("request head too long".into());
+        }
+        match s.read(&mut chunk) {
+            Ok(0) if buf.is_empty() => return Ok(None),
+            Ok(0) => return Err("closed mid-request".into()),
+            Ok(n) => buf.extend_from_slice(&chunk[..n]),
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+}
+
+fn respond(s: &mut TcpStream, status: u16, kind: &str, body: &[u8], keep: bool) -> io::Result<u16> {
+    let head = format!(
+        "HTTP/1.1 {status} {}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nCache-Control: no-cache\r\n{}\r\n",
+        reason(status),
+        body.len(),
+        connection(keep)
+    );
+    s.write_all(head.as_bytes())?;
+    s.write_all(body)?;
+    Ok(status)
+}
+
+fn connection(keep: bool) -> &'static str {
+    if keep {
+        "Connection: keep-alive\r\n"
+    } else {
+        "Connection: close\r\n"
+    }
+}
+
+fn reason(status: u16) -> &'static str {
+    match status {
+        200 => "OK",
+        304 => "Not Modified",
+        400 => "Bad Request",
+        404 => "Not Found",
+        405 => "Method Not Allowed",
+        _ => "Error",
+    }
+}
+
+fn serve_file(
+    s: &mut TcpStream,
+    root: &Path,
+    path: &str,
+    (if_none_match, accepts): (&str, &str),
+    head_only: bool,
+    keep: bool,
+) -> io::Result<u16> {
+    let Some(mut file) = resolve(root, path) else {
+        return respond(s, 404, "text/plain", b"not found\n", keep);
+    };
+    if file.is_dir() {
+        file.push("index.html");
+    }
+    let Some(meta) = std::fs::metadata(&file).ok().filter(|m| m.is_file()) else {
+        return respond(s, 404, "text/plain", b"not found\n", keep);
+    };
+    let kind = mime(&file);
+    // File names are not hashed, so a rebuild must be picked up: always revalidate, cheaply.
+    let mtime = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_secs());
+    let etag = format!("\"{:x}-{mtime:x}\"", meta.len());
+    let common = format!(
+        "Content-Type: {kind}\r\nCache-Control: no-cache\r\nETag: {etag}\r\nVary: Accept-Encoding\r\n{}",
+        connection(keep)
+    );
+    if if_none_match.split(',').any(|t| t.trim() == etag) {
+        s.write_all(format!("HTTP/1.1 304 Not Modified\r\n{common}\r\n").as_bytes())?;
+        return Ok(304);
+    }
+    let (body, encoding) = precompressed(&file, &meta, accepts).unwrap_or((file, None));
+    let mut f = File::open(&body)?;
+    let len = f.metadata()?.len();
+    let encoding = encoding.map_or(String::new(), |e| format!("Content-Encoding: {e}\r\n"));
+    s.write_all(
+        format!("HTTP/1.1 200 OK\r\n{common}{encoding}Content-Length: {len}\r\n\r\n").as_bytes(),
+    )?;
+    if !head_only {
+        io::copy(&mut f, s)?;
+    }
+    Ok(200)
+}
+
+/// `file.br` or `file.gz`, if the browser takes it and it is not older than `file`.
+fn precompressed(
+    file: &Path,
+    meta: &std::fs::Metadata,
+    accepts: &str,
+) -> Option<(PathBuf, Option<&'static str>)> {
+    let takes = |e: &str| {
+        accepts.split(',').any(|t| {
+            t.split(';')
+                .next()
+                .unwrap_or("")
+                .trim()
+                .eq_ignore_ascii_case(e)
+        })
+    };
+    [("br", "br"), ("gzip", "gz")]
+        .into_iter()
+        .find_map(|(enc, ext)| {
+            if !takes(enc) {
+                return None;
+            }
+            let mut name = file.as_os_str().to_owned();
+            name.push(format!(".{ext}"));
+            let p = PathBuf::from(name);
+            let m = std::fs::metadata(&p).ok()?;
+            (m.modified().ok()? >= meta.modified().ok()?).then_some((p, Some(enc)))
+        })
+}
+
+/// The file under `root` for a URL path, percent-decoded; `None` for anything that could leave
+/// `root` (`..`, a hidden name, a backslash or a NUL).
+pub fn resolve(root: &Path, path: &str) -> Option<PathBuf> {
+    let decoded = percent_decode(path)?;
+    let mut out = root.to_path_buf();
+    for seg in decoded.split('/').filter(|s| !s.is_empty()) {
+        if seg.starts_with('.') || seg.contains(['\\', '\0']) {
+            return None;
+        }
+        out.push(seg);
+    }
+    Some(out)
+}
+
+fn percent_decode(s: &str) -> Option<String> {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' {
+            let hex = std::str::from_utf8(b.get(i + 1..i + 3)?).ok()?;
+            out.push(u8::from_str_radix(hex, 16).ok()?);
+            i += 3;
+        } else {
+            out.push(b[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
+/// The web build's file types (`application/wasm` lets the browser compile while it downloads).
+pub fn mime(file: &Path) -> &'static str {
+    let ext = file.extension().and_then(|e| e.to_str()).unwrap_or("");
+    match ext.to_ascii_lowercase().as_str() {
+        "html" => "text/html; charset=utf-8",
+        "js" | "mjs" => "text/javascript",
+        "wasm" => "application/wasm",
+        "css" => "text/css",
+        "json" => "application/json",
+        "ron" | "txt" | "csv" => "text/plain; charset=utf-8",
+        "glb" => "model/gltf-binary",
+        "gltf" => "model/gltf+json",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "ktx2" => "image/ktx2",
+        "svg" => "image/svg+xml",
+        "ico" => "image/x-icon",
+        "ogg" => "audio/ogg",
+        "wav" => "audio/wav",
+        "mp3" => "audio/mpeg",
+        "ttf" => "font/ttf",
+        "otf" => "font/otf",
+        _ => "application/octet-stream",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn paths_stay_under_the_root() {
+        let r = Path::new("/srv/web");
+        assert_eq!(resolve(r, "/"), Some(r.to_path_buf()));
+        assert_eq!(
+            resolve(r, "/assets/audio/Bullet%20Hit%20Building%202.ogg"),
+            Some(r.join("assets/audio/Bullet Hit Building 2.ogg"))
+        );
+        for bad in [
+            "/../etc/passwd",
+            "/a/%2e%2e/b",
+            "/.git/config",
+            "/a\\b",
+            "/%00",
+            "/%zz",
+        ] {
+            assert_eq!(resolve(r, bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn the_web_builds_types() {
+        assert_eq!(mime(Path::new("x/rusty1v1_bg.wasm")), "application/wasm");
+        assert_eq!(mime(Path::new("index.html")), "text/html; charset=utf-8");
+        assert_eq!(mime(Path::new("a/b.GLB")), "model/gltf-binary");
+        assert_eq!(mime(Path::new("noext")), "application/octet-stream");
+    }
+}

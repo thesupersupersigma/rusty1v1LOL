@@ -11,4 +11,6 @@ rusty1v1-data.workspace = true
 rusty1v1-sim.workspace = true
 rusty1v1-protocol.workspace = true
 glam.workspace = true
-ctrlc = "3"
+# `termination`: SIGTERM (systemd stopping the service) stops as cleanly as Ctrl-C.
+ctrlc = { version = "3", features = ["termination"] }
+httparse = "1"

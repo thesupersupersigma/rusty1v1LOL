@@ -3,6 +3,8 @@
 //! rate, and clients only send their commands.
 #![forbid(unsafe_code)]
 
+pub mod http;
+
 use rusty1v1_data::DataPack;
 use rusty1v1_protocol::bot::{Bot, Role};
 use rusty1v1_protocol::lobby::Lobby;
@@ -10,6 +12,7 @@ use rusty1v1_protocol::session::{Session, Status};
 use rusty1v1_protocol::ws;
 use rusty1v1_sim::SimEvent;
 use std::net::{SocketAddr, TcpListener};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::sync::Arc;
@@ -28,6 +31,8 @@ pub struct Options {
     pub tick_log: bool,
     /// Scripted players that join over WebSocket like real clients.
     pub bots: usize,
+    /// The web build to serve over HTTP on the same port (`--web-root`); the game is on `/ws`.
+    pub web_root: Option<PathBuf>,
 }
 
 /// A structured log line: `t=<s> level=<l> event=<e> key=value...` on stderr.
@@ -63,7 +68,8 @@ pub fn serve(
         "listening",
         addr = addr.to_string(),
         mode = &opts.mode,
-        room_size = opts.max_players
+        room_size = opts.max_players,
+        web_root = opts.web_root.as_ref().map(|p| p.display().to_string())
     );
     if let Some(r) = ready {
         let _ = r.send(addr);
@@ -76,7 +82,7 @@ pub fn serve(
                 Role::Shooter
             };
             spawn_bot(
-                format!("ws://{addr}"),
+                format!("ws://{addr}/ws"),
                 data.clone(),
                 role,
                 format!("bot{}", i + 1),
@@ -85,10 +91,12 @@ pub fn serve(
         .collect();
 
     // Connections are accepted on their own thread; handshakes may block up to 5 s, so each one
-    // gets its own thread too. The loop below sleeps until the next tick or a new connection.
+    // gets its own thread too, which also serves the web build's files over plain HTTP. The loop
+    // below sleeps until the next tick or a new connection.
     let (new_conn, conns) = channel();
     let accepting = {
         let stop = stop.clone();
+        let root = opts.web_root.clone();
         thread::spawn(move || {
             for stream in listener.incoming() {
                 if stop.load(Ordering::Relaxed) {
@@ -99,8 +107,11 @@ pub fn serve(
                     .peer_addr()
                     .map_or_else(|_| "?".into(), |p| p.to_string());
                 let tx = new_conn.clone();
+                let root = root.clone();
                 thread::spawn(move || {
-                    let _ = tx.send((peer, ws::accept(stream)));
+                    if let Some(game) = http::handle(stream, root.as_deref(), start, &peer) {
+                        let _ = tx.send((peer, game));
+                    }
                 });
             }
         })
