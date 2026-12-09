@@ -953,6 +953,11 @@ impl Plugin for MatchUiPlugin {
                 Update,
                 (clicks, update, keys)
                     .chain()
+                    // After the tick brings the frame's events and before `fx::events` takes them
+                    // (`SceneSet::Frame`): the deaths, the eliminated banner and the result at my death
+                    // read them.
+                    .after(crate::scene::SceneSet::Sync)
+                    .before(crate::scene::SceneSet::Frame)
                     .run_if(resource_exists::<Sim>)
                     .run_if(resource_exists::<Ui>),
             )

@@ -598,10 +598,11 @@ fn avatars(
             };
         }
 
+        // Downed (Battle Royale teams): `UnequipAllWeapons`, nothing in hand.
         let held = a
             .weapons
             .get(usize::from(a.slot))
-            .filter(|_| a.building.is_none())
+            .filter(|_| a.building.is_none() && a.downed.is_none())
             .map(|w| w.def);
         if held != view.weapon || respawn_weapon {
             view.weapon = held;
