@@ -36,6 +36,8 @@ pub enum Action {
     ClearBuilds,
     /// `DropWeapon` (48).
     DropWeapon,
+    /// `FastDiveToggle` (36): no keyboard or mouse binding in the original (a touch button only).
+    FastDive,
 }
 
 pub const BUILD_ORDER: [BuildingType; 4] = [
@@ -60,6 +62,7 @@ fn action(id: i32, negative: bool) -> Option<Action> {
         9 => Action::Interact,
         10 => Action::Rotate,
         48 => Action::DropWeapon,
+        36 => Action::FastDive,
         14 if negative => Action::Left,
         14 => Action::Right,
         15 if negative => Action::Back,
@@ -314,6 +317,7 @@ impl Controls {
             edit: self.edit.take(),
             clear_builds: hit(Action::ClearBuilds),
             drop_weapon: hit(Action::DropWeapon),
+            fast_dive: hit(Action::FastDive),
         };
         self.latched.clear();
         input

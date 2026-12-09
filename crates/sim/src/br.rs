@@ -1,6 +1,7 @@
 //! Battle Royale (Showdown, Grand BR, Mini BR, the bot and FTUE modes; `docs/port/modes-br.md`): the waiting
 //! platform and its dissolve, the dive trigger, the countdown's minimum wait, `DelayUntilAmmoIsConsumed`, and the
-//! power cubes a player drops on death. The dive and glide themselves are in `player.rs`, consumables in
+//! power cubes a player drops on death, and the team modes' downed state and revive (`HasDownedState`:
+//! `PlayerHealth`, `PlayerRevive`). The dive and glide themselves are in `player.rs`, consumables in
 //! `world.rs`, pickups and crates in `items.rs`, the 4-phase zone and its final showdown in `zone.rs`.
 //!
 //! Every map of the family has a `DiveStateTrigger` (`BR_City`, `BR_Western`, `BR_Dragons_Island`,
@@ -11,10 +12,11 @@ use rusty1v1_data::modes::GameStartTransitionType;
 use serde::{Deserialize, Serialize};
 
 use crate::collide::{self, Obb, Solid};
-use crate::event::SimEvent;
+use crate::event::{DamageCause, SimEvent};
 use crate::game::Phase;
+use crate::input::PlayerInput;
 use crate::items::{PickupId, PickupKind};
-use crate::player::Dive;
+use crate::player::{AvatarKind, Dive, Downed};
 use crate::world::{ticks, EntityId, Hasher, World};
 
 /// The scene's waiting platform (`WaitingPlatform`) and its colliders' parent (`_platformCollidersParent`).
@@ -76,7 +78,8 @@ pub fn on_start(w: &mut World, _events: &mut Vec<SimEvent>) {
     sync_platform(w);
 }
 
-pub fn after_step(w: &mut World, events: &mut Vec<SimEvent>) {
+pub fn after_step(w: &mut World, cmd: &[Option<PlayerInput>], events: &mut Vec<SimEvent>) {
+    downed_step(w, cmd, events);
     let Some(mut s) = w.br.take() else { return };
     let (dt, tick) = (w.cfg.dt, w.tick);
     let phase = w.game.as_ref().map(|g| g.phase);
@@ -278,4 +281,235 @@ fn drop_cubes(w: &mut World, events: &[SimEvent]) {
             s.cubes.retain(|c| c.0 != victim);
         }
     }
+}
+
+// ---- Downed and revive (`HasDownedState`: Showdown_Duos/Trios/Squads, ShowdownZeroBuilds_Duos,
+// GrandBattleRoyale_Duos, MiniBattleRoyale_Duos, MiniBattleRoyaleBotsTeams). `DEC` = `ignored/decompiled/1v1/`.
+
+fn team(w: &World, p: EntityId) -> Option<u8> {
+    w.game.as_ref().and_then(|g| g.team_of(p))
+}
+
+fn is_bot(w: &World, p: EntityId) -> bool {
+    w.bots.iter().any(|b| b.id == p)
+}
+
+/// `PlayerHealth.CanBeRevived` (`DEC/PlayerHealth.cs:605-612`): a teammate of the same kind is up (neither
+/// downed nor dead). A bot looks at the bots of its team (`BotControllers`), a player at the players
+/// (`PlayerControllers` with `IsTeammate`): a player whose only teammates are bots is never downed.
+fn can_be_revived(w: &World, id: EntityId) -> bool {
+    let Some(t) = team(w, id) else { return false };
+    let bot = is_bot(w, id);
+    w.avatars.iter().any(|o| {
+        o.id != id
+            && o.alive
+            && o.downed.is_none()
+            && o.kind == AvatarKind::Human
+            && team(w, o.id) == Some(t)
+            && is_bot(w, o.id) == bot
+    })
+}
+
+/// `ApplyHit` at 0 health with `ShouldDownPlayer` (`DEC/PlayerHealth.cs:536-541`, `:596-603`) → `PlayerDown`
+/// (`:249-264`): the health refills to `MaxDownedHealth` (= `_maxHealth`), 1 s of immunity
+/// (`_downedImmunityDuration`), the bleed starts; `SetCrawling` (`vThirdPersonController.cs:119-131`: the legs
+/// collider and the crouch camera height, as crouching), `UnequipAllWeapons` (`WeaponsController.cs:2034`, so
+/// no reload and no consumable), `CancelActiveBuilding` (`PlayerBuildingManager.cs:298`). `false`: not downed.
+pub(crate) fn down(
+    w: &mut World,
+    victim: EntityId,
+    attacker: Option<EntityId>,
+    events: &mut Vec<SimEvent>,
+) -> bool {
+    let a = &w.avatars[victim as usize];
+    if !w.cfg.mode.has_downed_state || a.downed.is_some() || !can_be_revived(w, victim) {
+        return false;
+    }
+    let (h, dt, cam) = (&w.cfg.player.health, w.cfg.dt, &w.cfg.player.camera);
+    let a = &mut w.avatars[victim as usize];
+    a.health = a.max_health;
+    a.immune_ticks = ticks(h.downed_immunity_duration, dt);
+    // The bleed's first wait counts from the next step (this step's `downed_step` runs after the hit), as the
+    // immunity's does, so the first bleed lands as the immunity ends (both coroutines wait 1 s).
+    a.downed = Some(Downed {
+        by: attacker,
+        bleed: ticks(h.downed_bleed_interval, dt) + 1,
+        revive: None,
+    });
+    a.crouched = true;
+    a.aim.stop(cam, cam.zoom_out_duration);
+    if let Some(s) = a.weapons.get_mut(a.slot as usize) {
+        s.reload_ticks = None;
+    }
+    if let Some((slot, _)) = a.channel.take() {
+        events.push(SimEvent::ChannelEnded {
+            player: victim,
+            slot,
+            used: false,
+        });
+    }
+    if a.building.take().is_some() {
+        events.push(SimEvent::BuildModeChanged {
+            player: victim,
+            piece: None,
+        });
+    }
+    events.push(SimEvent::Downed { victim, attacker });
+    true
+}
+
+/// `CanAct` is false while downed (`PlayerController.cs:297-306`): only the crawl and the look go through (no
+/// fire, build, jump, crouch, interact: `TryFireWeapon`, `Crouch`, `Jump` refuse it). Being revived locks the
+/// movement and the body's turn (`PlayerRevive.ChannelReviveRemote`: `LockMovement`, `LockRotationY`).
+pub(crate) fn downed_input(w: &World, i: &mut PlayerInput) {
+    let Some(a) = w.avatars.get(i.player as usize) else {
+        return;
+    };
+    let Some(d) = a.downed else { return };
+    let locked = d.revive.is_some();
+    *i = PlayerInput {
+        player: i.player,
+        move_x: if locked { 0.0 } else { i.move_x },
+        move_y: if locked { 0.0 } else { i.move_y },
+        yaw: if locked { a.yaw } else { i.yaw },
+        pitch: i.pitch,
+        ..PlayerInput::default()
+    };
+}
+
+/// `CheckIfTeamWiped` on a death (`DEC/PlayerHealth.cs:663-686`): a downed player whose team has nobody up to
+/// revive it dies (its downer gets the kill, `SetActualKiller`). Only players (`IsMine()` leaves bots out): a
+/// downed bot bleeds out instead. The port lands it as a bleed hit of the health left.
+pub(crate) fn team_wipe(w: &mut World, dead: EntityId, events: &mut Vec<SimEvent>) {
+    if !w.cfg.mode.has_downed_state {
+        return;
+    }
+    let Some(t) = team(w, dead) else { return };
+    let wiped: Vec<EntityId> = w
+        .avatars
+        .iter()
+        .filter(|a| a.alive && a.downed.is_some() && team(w, a.id) == Some(t))
+        .filter(|a| !is_bot(w, a.id) && !can_be_revived(w, a.id))
+        .map(|a| a.id)
+        .collect();
+    for id in wiped {
+        let a = &mut w.avatars[id as usize];
+        let Some(d) = a.downed.filter(|_| a.alive) else {
+            continue;
+        };
+        a.immune_ticks = 0;
+        let hp = a.health;
+        w.damage(id, d.by, DamageCause::Bleed, hp, true, false, events);
+    }
+}
+
+/// `PlayerRevive.CanRevive` and its range (`DEC/PlayerRevive.cs:61-69`, `:92-98`): `reviver` is up, on the
+/// target's team, standing still (`IsStandingStill`: grounded, no move input), not shooting (inferred: the
+/// trigger held), and its legs collider (the `TriggerEvents` on `PolyPlayer`'s legs, inferred: the solid legs
+/// capsule) touches the target's `ReviveCollider` sphere (r 1.32 at y 0.5, scaled with the body).
+fn can_revive(w: &World, cmd: &[Option<PlayerInput>], reviver: EntityId, target: EntityId) -> bool {
+    let (Some(r), Some(d)) = (w.avatar(reviver), w.avatar(target)) else {
+        return false;
+    };
+    let input = cmd
+        .get(reviver as usize)
+        .copied()
+        .flatten()
+        .unwrap_or_default();
+    if reviver == target
+        || !r.alive
+        || r.downed.is_some()
+        || r.kind != AvatarKind::Human
+        || team(w, reviver).is_none()
+        || team(w, reviver) != team(w, target)
+        || !r.grounded
+        || input.move_x != 0.0
+        || input.move_y != 0.0
+        || input.fire
+    {
+        return false;
+    }
+    let (h, scale) = (&w.cfg.player.health, w.cfg.player.body.root_scale);
+    let centre = d.pos + h.revive_center * scale;
+    let (s, radius) = crate::player::body_spheres(&w.cfg, true);
+    let (a, b) = (r.pos + s[0], r.pos + s[2]);
+    let ab = b - a;
+    let t = ((centre - a).dot(ab) / ab.length_squared().max(1e-6)).clamp(0.0, 1.0);
+    centre.distance(a + ab * t) <= h.revive_radius * scale + radius
+}
+
+/// Each step, for every downed player: a teammate who can revive it channels `_timeToRevive`
+/// (`StartChannelling(RevivePlayer, Revive, _timeToRevive)`), during which its bleed stops
+/// (`ToggleHealthBleed(false)`); a channel that breaks restarts the bleed's wait. Otherwise `HealthBleed`
+/// hits `_downedBleedPerSecond` every `downed_bleed_interval` (`DEC/PlayerHealth.cs:353-360`). Which teammate
+/// when several stand by: the lowest id **(inferred: the original takes the last that entered the range)**.
+fn downed_step(w: &mut World, cmd: &[Option<PlayerInput>], events: &mut Vec<SimEvent>) {
+    if !w.cfg.mode.has_downed_state {
+        return;
+    }
+    let h = w.cfg.player.health.clone();
+    let dt = w.cfg.dt;
+    for id in 0..w.avatars.len() as EntityId {
+        let a = &w.avatars[id as usize];
+        let Some(mut d) = a.downed.filter(|_| a.alive) else {
+            continue;
+        };
+        match d.revive {
+            Some((r, t)) if can_revive(w, cmd, r, id) => {
+                if t <= 1 {
+                    revive(w, id, r, events);
+                    continue;
+                }
+                d.revive = Some((r, t - 1));
+            }
+            Some(_) => {
+                d.revive = None;
+                d.bleed = ticks(h.downed_bleed_interval, dt);
+                events.push(SimEvent::Reviving {
+                    player: id,
+                    reviver: None,
+                });
+            }
+            None => {
+                let n = w.avatars.len() as EntityId;
+                if let Some(r) = (0..n).find(|&r| can_revive(w, cmd, r, id)) {
+                    d.revive = Some((r, ticks(h.time_to_revive, dt)));
+                    events.push(SimEvent::Reviving {
+                        player: id,
+                        reviver: Some(r),
+                    });
+                } else if d.bleed <= 1 {
+                    d.bleed = ticks(h.downed_bleed_interval, dt);
+                    w.avatars[id as usize].downed = Some(d);
+                    let dmg = h.downed_bleed_per_second;
+                    w.damage(id, d.by, DamageCause::Bleed, dmg, true, false, events);
+                    continue;
+                } else {
+                    d.bleed -= 1;
+                }
+            }
+        }
+        w.avatars[id as usize].downed = Some(d);
+    }
+}
+
+/// `RevivePlayer` → `PlayerRevivedRemote` → `PlayerHealth.Revive` (`DEC/PlayerHealth.cs:266-282`): up again
+/// with `_maxHealth * (_reviveHealthPercent / 100)` (integer division, as the original), no immunity, standing
+/// (`SetCrawling(false)`), the held weapon equipped again (`EquipWeapon`, its `EquipDelay`, inferred as a
+/// switch). The original keeps the movement locked until the stand-up animation ends; the port does not
+/// **(inferred)**.
+fn revive(w: &mut World, id: EntityId, reviver: EntityId, events: &mut Vec<SimEvent>) {
+    let pct = w.cfg.player.health.revive_health_percent;
+    let (cfg, a) = (&w.cfg, &mut w.avatars[id as usize]);
+    a.health = a.max_health * (pct / 100);
+    a.downed = None;
+    a.immune_ticks = 0;
+    a.crouched = false;
+    if let Some(s) = a.weapons.get_mut(a.slot as usize) {
+        s.cooldown = cfg.kit[s.def].equip_delay;
+    }
+    events.push(SimEvent::Revived {
+        player: id,
+        reviver,
+    });
 }

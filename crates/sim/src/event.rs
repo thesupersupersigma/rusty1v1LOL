@@ -24,6 +24,9 @@ pub enum DamageCause {
     Fall,
     /// Outside the zone (`DamagerType.Storm`: pierces armor, no killer; `ZoneCircle.UpdateDamageTick`).
     Storm,
+    /// A downed player's bleed (`"DownedBleed"`, `DamagerType.Bleed`: pierces armor; the downer is the
+    /// attacker, `PlayerHealth.SetActualKiller`).
+    Bleed,
 }
 
 /// Why a placement was refused (`docs/map/building.md` §4 validity rules).
@@ -273,5 +276,21 @@ pub enum SimEvent {
     TagCollected {
         player: EntityId,
         scored: bool,
+    },
+    /// Battle Royale teams (`br.rs`): `victim` was knocked down instead of dying (`PlayerHealth.PlayerDown`),
+    /// by `attacker` (`DownerId`).
+    Downed {
+        victim: EntityId,
+        attacker: Option<EntityId>,
+    },
+    /// A teammate started (`Some`) or stopped (`None`) reviving `player` (`PlayerRevive.ChannelRevive`).
+    Reviving {
+        player: EntityId,
+        reviver: Option<EntityId>,
+    },
+    /// `player` is up again (`PlayerHealth.Revive`), revived by `reviver`.
+    Revived {
+        player: EntityId,
+        reviver: EntityId,
     },
 }

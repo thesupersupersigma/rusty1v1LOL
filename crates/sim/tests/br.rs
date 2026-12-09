@@ -471,3 +471,80 @@ fn br_modes_start_with_the_br_pickaxe_and_no_armor() {
         assert_eq!(bot.armor, armor, "{m}");
     }
 }
+
+/// BR_City's grass is the island's ground boxes (`CityMap/Environment/GroundMesh/BR_Island_edited_rework/
+/// Box_collider (n)`, layer Ground) under a turned, unevenly scaled parent: their world shape takes Unity's
+/// `lossyScale` (datagen `Scene::world`). A player dropped on the grass stands on it (feet ~0.05 above the
+/// box top at y -0.003, as the capsule's bottom is 0.052 below the feet), not on `CityMap/OceanFloor` at -0.98.
+#[test]
+fn a_player_stands_on_br_city_grass() {
+    let (mut w, p) = room("BattleRoyaleFirstMatch", 1, 4);
+    until_started(&mut w, idle(p));
+    let a = &mut w.avatars[p as usize];
+    (a.pos, a.vel, a.grounded, a.dive) = (
+        Vec3::new(-10.86, 3.0, -29.05),
+        Vec3::ZERO,
+        false,
+        Dive::None,
+    );
+    for _ in 0..60 {
+        w.step(&[idle(p)]);
+    }
+    let a = &w.avatars[p as usize];
+    assert!(a.grounded, "{}", a.pos);
+    assert!((a.pos.y - 0.049).abs() < 0.01, "{}", a.pos);
+    assert_eq!(w.state_hash(), w.state_hash());
+}
+
+/// `FastDiveToggle` (action 36, `vThirdPersonInput.FlyInput` → `ToggleAutoFastDive`): while it is on the
+/// dive's strength eases to 1 whatever the camera and the stick (`vThirdPersonMotor.cs:639-652`), so a level,
+/// idle diver falls at `_divingMaxVerticalVelocity` 27; pressing it again turns it off; landing clears it
+/// (`SetDiveState(false)`). Deterministic: the same run twice gives the same hash.
+#[test]
+fn fast_dive_dives_at_full_speed_until_toggled_off_or_landed() {
+    let run = || {
+        let (mut w, p) = room("BattleRoyaleFirstMatch", 1, 3);
+        until_started(&mut w, idle(p));
+        until_diving(&mut w, idle(p));
+        let toggle = PlayerInput {
+            fast_dive: true,
+            ..idle(p)
+        };
+        w.step(&[toggle]);
+        assert!(w.avatars[p as usize].fast_dive);
+        for _ in 0..60 {
+            w.step(&[idle(p)]);
+        }
+        let a = &w.avatars[p as usize];
+        let Dive::Diving { strength } = a.dive else {
+            panic!("{:?}", a.dive)
+        };
+        assert!(strength > 0.99, "{strength}");
+        assert!(
+            (a.vel.y - (-27.0 - 9.81 * 0.05)).abs() < 0.05,
+            "{}",
+            a.vel.y
+        );
+        // Off again: back towards the level camera's 0.
+        w.step(&[toggle]);
+        for _ in 0..60 {
+            w.step(&[idle(p)]);
+        }
+        let Dive::Diving { strength } = w.avatars[p as usize].dive else {
+            panic!()
+        };
+        assert!(strength < 0.01, "{strength}");
+        // On, then land: cleared.
+        w.step(&[toggle]);
+        for _ in 0..1200 {
+            w.step(&[idle(p)]);
+            if w.avatars[p as usize].grounded {
+                break;
+            }
+        }
+        let a = &w.avatars[p as usize];
+        assert!(a.grounded && !a.fast_dive && a.dive == Dive::None);
+        w.state_hash()
+    };
+    assert_eq!(run(), run());
+}

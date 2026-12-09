@@ -52,6 +52,9 @@ pub struct PlayerInput {
     pub clear_builds: bool,
     /// `DropWeapon` (48) pressed: drops the held weapon where the mode allows it (`items.rs`).
     pub drop_weapon: bool,
+    /// `FastDiveToggle` (36) pressed: toggles diving at full speed (`vThirdPersonInput.FlyInput`). The
+    /// original binds it to a touch button only (`input_actions.ron`).
+    pub fast_dive: bool,
 }
 
 impl Default for PlayerInput {
@@ -75,6 +78,7 @@ impl Default for PlayerInput {
             edit: None,
             clear_builds: false,
             drop_weapon: false,
+            fast_dive: false,
         }
     }
 }
