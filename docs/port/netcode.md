@@ -317,6 +317,17 @@ the same job itself (`crates/protocol/src/lobby.rs`, run by `rusty1v1-server`):
   bad hellos (unknown mode, an offline mode, an empty name) are turned away. `crates/server/tests/online.rs`
   plays a 1v1 through the lobby over real WebSockets, a third client waiting in the queue.
 
+## 11a. Signed-in players and results (Task 14)
+
+With a backend (`rusty1v1-server --db`, `docs/port/backend.md`) the WebSocket upgrade is signed in like the API:
+Cloudflare Access's `Cf-Access-Jwt-Assertion` (checked, §3 there) or, on a LAN server with `--dev-accounts`,
+`/ws?token=<guest token>`; with any way of signing in configured an upgrade without a valid one gets `401`. The
+lobby (`Lobby::add_signed`) plays a signed-in connection under its account's display name (the hello is rewritten),
+refuses one without a name, keeps each room's `(player, account)` pairs, and the first tick a room's match has an
+outcome it reports a `MatchRecord` (`LobbyReport::results`) with the original's result rules (`protocol::api`). The
+server writes it into the backend on the lobby thread (`event=results`). The protocol itself is unchanged (still 7):
+identity is the connection's, not a message.
+
 ## 12. Bots and wave 2 (Task 12)
 
 * The room runs the bots' brains (`sim::bot`) before every step and feeds them the step's events; bots are players
