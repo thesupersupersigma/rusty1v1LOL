@@ -19,17 +19,19 @@ A plan, not set in stone. Task numbers ahead are rough; each phase may take more
 tasks than listed. Versions: `v0.N.0` = after task N, side quests and fixes take the
 patch number (`v0.2.1`, `v0.5.2`...), `v1.0.0` = the revival is fully done (see 1.11).
 
-**Where we are (2026-12-09):** Tasks 01–13 done on tsss-server (1.19), latest tag **v0.13.0**.
+**Where we are (2026-12-09):** Tasks 01–14 done on tsss-server (1.19), latest tag **v0.14.0**.
 The game opens in **the original's menus** (`docs/port/ui.md`) and plays **73 of the 85 modes** (`docs/port/modes-plan.md`
-§5; the other 12 have no scene in the build or are dead code), now with Task 13's gaps closed: downed/revive and fast dive
-in Battle Royale, the result or spectating at death, destructible scene builds and convex colliders on every map that has
-them, projectile/explosive weapons and explosive props, WeaponTest's platform, LongTutorial to its finish, LOL Ball's
-pickups, the original's bot names and skins, and pickaxes, emotes and stickers in the locker. Protocol 7. **One port for
-everything:** `rusty1v1-server --web-root dist/web` serves the page and the game (`/ws`), the page finds its server by
-itself (`wss://` behind HTTPS), a systemd user unit runs it (`docs/port/deploy.md`). To play on the LAN:
-`http://10.0.0.140:9800/`; for friends: the Cloudflare Tunnel behind Access, set up by Super from `docs/port/deploy.md`.
+§5; the other 12 have no scene in the build or are dead code). Protocol 8. **Deployed as a Coolify Docker Compose app**
+(`deploy/`, `docs/port/deploy.md`): one container, one port for the page, the game (`/ws`), our backend (`/api/v1`) and
+`/healthz`; the web build and the name filter's word list are read-only bind mounts, the database is
+`/storage/rusty1v1/rusty1v1.sqlite`. **Our backend** (1.26, `docs/port/backend.md`): accounts from Cloudflare Access
+(or LAN guests with `--dev-accounts`), unique display names, the profile on the server (imported once from the device),
+stats, trophies and the rank road, daily/seasonal quests, friends and parties that queue together, all written by the
+game server; the Profile, Trophy Road, Quests, Friends and Party Up screens. Offline play keeps the local profile.
+To play on the LAN: a second server with `RUSTY1V1_DEV_ACCOUNTS=1` (appendix of `deploy.md`); for friends: Super sets up
+Coolify, Access and the tunnel from `docs/port/deploy.md` §1–§4.
 Still open: Super's tunnel play test, the Windows build on real Windows, Violet's own three clips (optional).
-Next: Task 14 (Coolify deploy + our backend, in progress), then **Super's play test over the tunnel**.
+Next: **Super deploys in Coolify and runs the friends play test over the tunnel**, then Task 15 (champions & abilities).
 
 ### Phase 1: first playable — Practice, offline (Tasks 01–06)
 | Task | What you get | State |
@@ -67,8 +69,8 @@ Next: Task 14 (Coolify deploy + our backend, in progress), then **Super's play t
 | 11 | **Game modes, wave 1** (shared core + three families by subagents, `docs/port/modes-plan.md`): *Arena* (1v1_Competitive, 1v1_Custom, 2v2-4v4, Teams_2v2, FFA_Normal, FreeForAll, Deathmatch_Custom, Arena, Party), *Box* (the 7 Box Fight modes, the 4 Clash Box modes with rounds), *Zone* (BattleRoyale, _Custom, _Teams_2v2, Teams_2v2_Competitive, Zone Wars on Cubes, Zone_Custom) | ✅ v0.11.0 |
 | 12 | **Game modes, wave 2:** Battle Royale (loot, crates, inventory, dive/glide, waiting platform, 4-phase zone, **bots**), Clash on its own maps, CityMap Zone Wars, Farm, LOL Ball, DogTags, Zombies, AimTrainer, WeaponTest, tutorials; leftovers of wave 1 (`modes-plan.md` §5) | ✅ v0.12.0 |
 | 13 | **Tunnel readiness + wave-3 gaps:** one port for the web build and the WebSocket (`--web-root`, `/ws`), the client finds its server from the page (`wss://` behind HTTPS), lazy skin loading, a systemd user unit and `docs/port/deploy.md` for the Cloudflare Tunnel behind Access; then downed/revive (BR team modes), scene builds and explosive props, convex mesh colliders, projectile/explosive weapons, WeaponTest's platform and barrels, LongTutorial's house, LOL Ball's pickup spawners, the BR result at death, bot names/skins/emotes, the locker's leftovers (`modes-plan.md` §5) | ✅ v0.13.0 |
-| – | **Super:** friends play test over the Cloudflare Tunnel behind Access (`docs/port/deploy.md`) | after Task 14 (moved 2026-12-09: deploy through Coolify first) |
-| 14 | **Coolify deploy + our backend:** the server as a Coolify Docker Compose app (1.20), then accounts/profiles on tsss-server (replacing the local profile), stats, trophies / trophy road / rank road, quests, friends + party, as the original (earned progression only; no real-money purchases; 1.26) | in progress (2026-12-09) |
+| – | **Super:** deploy in Coolify, then the friends play test over the Cloudflare Tunnel behind Access (`docs/port/deploy.md`) | after Task 14 (moved 2026-12-09: deploy through Coolify first) |
+| 14 | **Coolify deploy + our backend:** the server as a Coolify Docker Compose app (1.20), then accounts/profiles on tsss-server (replacing the local profile), stats, trophies / trophy road / rank road, quests, friends + party, as the original (earned progression only; no real-money purchases; 1.26) | ✅ v0.14.0 |
 | 15 | **Champions & abilities:** the 26 abilities, champions screens, loadouts, the rest of the locker (pickaxes, emotes, stickers if not done in 13) | planned |
 | 16 | **Remaining screens** the backend unlocks (battle pass, daily spins, news, leaderboards, events) with earned currency only | planned |
 | 17 | **Platform pass:** real Windows/macOS/Chromebook testing, performance on real GPUs, controller support if the original had it | planned |
@@ -444,6 +446,13 @@ original's `v4720_*` API** (`docs/port/backend.md`; the original's: `docs/map/ba
   collide as the original's `MeshCollider`s, 13 low-poly meshes (644 triangles) in
   `building.ron`, some of them also the drawn mesh. Fine under 1.8's "numbers derived from
   the game", or should they move out of git?~~ answered 2026-12-04: they stay, see 1.8.
+- **Progression values (Task 14):** the original's rank thresholds, trophies per placement, quest lists, targets and
+  rewards were remote config (not on disk); ours are **(inferred)** and listed in `docs/port/backend.md` §9.1–9.2
+  (thresholds 0, 25, 50, 100 … 3500; `[20,10,5,0,0]`-style steps; 7 daily + 6 seasonal quests). Keep, or tune?
+- **Live social updates are polled (Task 14):** the menus ask `/api/v1/social` every 2 s instead of a pushed WebSocket
+  channel (`backend.md` §8). Fine for a few friends; revisit only if it ever feels slow.
+- **Matchmaking rating (Task 14):** the original's Elo/OpenSkill (`rating/updateMMR`) is not ported; the lobby matches by
+  mode only. Needed?
 - Everything else from Task 01 is collected in `docs/map/README.md` §6.
 
 ---
@@ -508,3 +517,7 @@ original's `v4720_*` API** (`docs/port/backend.md`; the original's: `docs/map/ba
 - **2026-12-09**: Task 13 (tunnel readiness: one port, `wss://` from the page, lazy skins, a systemd unit and deploy docs for the Cloudflare Tunnel behind Access; then the wave-3 gaps by subagents) started; the roadmap after it: Super's tunnel play test, 14 backend, 15 champions, 16 remaining screens, 17 platform pass, then v1.0.0.
 - **2026-12-09**: Task 13 done (v0.13.0): one port for the web build and the game, the page finds its `wss://` server, lazy skins (boot 145 → 55 MB over the wire), a systemd unit and `docs/port/deploy.md` for the Cloudflare Tunnel behind Access (Coolify's cloudflared reaches the host via the Docker gateway and one ufw rule); the two-page web test's Task 12 failure was the harness's unread pipe; five subagents closed the wave-3 gaps (BR downed/revive and death screens, destructible scene builds and hulls, projectiles and explosive props, bot names and skins, pickaxes/emotes/stickers). Paused once for the usage limit and resumed.
 - **2026-12-09**: Task 14 started: Super deploys through Coolify as a Docker Compose app (1.20) and the friends play test moves after this task; our backend is designed (1.26). Defaults taken without objection: bots keep filling online BR rooms (Easy), bot nicknames and locker names stay in `data/original/`, the leftover branch `worktree-agent-aac3a6e9d5115bb7a` is Super's to delete.
+- **2026-12-09**: Task 14 done (v0.14.0): the server is a Coolify Docker Compose app (image without art, bind mounts,
+  `/healthz`, tested in a throwaway compose project), and `rusty1v1-backend` gives accounts (Access JWT or LAN guests),
+  the profile on the server, stats written by the game server, and four subagents' features: trophies and the rank road,
+  quests, friends and party queueing, the Profile screen with the original's 12-character names. Protocol 8.

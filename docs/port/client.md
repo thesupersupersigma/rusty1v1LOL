@@ -357,6 +357,10 @@ browser has no clock in Rust's std: `panicked at library/std/src/sys/time/unsupp
 "match: mode Practice". Online the pipe is not used, so that worked. Fixed in v0.8.0: the clock is
 only read with `--netsim` (native only).
 
+
+Since v0.14.0: `--docker <image>` runs every server from the Coolify image, `--lobby <url>` sends the boot, flow and
+`party` runs to a running server (the compose test project), and `party` signs two pages in as LAN guests, makes them
+friends and a party, and checks the leader's Play takes both into one match (`docs/port/deploy.md` §8).
 ## How to play
 
 **Since v0.10.0: open the page and use the menus**, as in the original ([ui.md](ui.md)). On tsss-server, once

@@ -188,7 +188,9 @@ cd ~/rusty1v1LOL/deploy && docker compose -p rusty1v1-test -f docker-compose.yml
 ```
 
 `deploy/compose.test.yml` gives the test its own project, network and volume and publishes the port on
-`127.0.0.1:19800` only (with guest accounts on, as on a LAN).
+`127.0.0.1:19800` only (with guest accounts on, as on a LAN). The smoke runs boot, offline, online, the two-page flow
+(Play again) and `party` (two guests become friends, form a party, the leader's Play takes both into one FFA_Normal room)
+against it; Task 14's run: all 7 ok.
 
 ## Appendix: without Coolify (the Task 13 systemd route, an alternative)
 
