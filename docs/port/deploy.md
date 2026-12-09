@@ -164,8 +164,9 @@ curl -sI https://1v1.thesupersupersigma.com/ | head -5
 
 The last one, from anywhere, is a **`200`** (the public page; with Access, a `302` to `….cloudflareaccess.com`). The
 rate limits, from your PC: 100 requests, 20 at a time, are faster than the 10 a second one address may keep up after
-a burst of 60, so about 60 answer `401` (not signed in) and the rest `429`; all `401` would mean the server counts
-Traefik's address or none:
+a burst of 60, so about 60 answer `401` (not signed in) and the rest `429` (all `401`: the limits are not running). The server's
+`event=rate_limited` log lines then name **your** address; Traefik's (`10.0.…`) there means `RUSTY1V1_TRUST_PROXY` is
+not `private`, and every player would share one limit:
 
 ```sh
 seq 100 | xargs -P 20 -I{} curl -s -o /dev/null -w '%{http_code}\n' https://1v1.thesupersupersigma.com/api/v1/me | sort | uniq -c
