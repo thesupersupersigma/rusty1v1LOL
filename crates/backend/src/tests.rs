@@ -84,6 +84,11 @@ fn guests_get_an_account_and_choose_a_unique_name() {
         200,
         "my own name, recased"
     );
+    // The original's name fields stop at 12 characters, so a longer name is cut and then must be unique too.
+    let (s, v) = call(&b, &c, "PUT", "/me/name", r#"{"name":"superTwelve!!X"}"#);
+    assert_eq!((s, v["name"].as_str()), (200, Some("superTwelve!")));
+    let (s, v) = call(&b, &a, "PUT", "/me/name", r#"{"name":"SUPERTWELVE!!!"}"#);
+    assert_eq!(s, 409, "cut to a taken name: {v}");
     assert_eq!(call(&b, &a, "GET", "/nothing", "").0, 404);
     // The token is not kept, only its hash.
     let logins: Vec<String> = b
