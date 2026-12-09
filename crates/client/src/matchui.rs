@@ -206,46 +206,8 @@ fn placement_text(
     }
 }
 
-/// `MatchResultInfo.GetPlayerPlacement`: teams by score or by their last death (`GetTeamsSortedByScore`,
-/// `GetTeamsSortedByDeathTime(hasGameEnded)`), players by `GetPlayersSortedByTeamsAndScore` or by death time
-/// (the living first, then the latest death; `GetPlayersSortedByDeathTime`). From 1.
-pub fn placement(mode: &ModeInfo, g: &Match, me: EntityId, deaths: &[(EntityId, u64)]) -> usize {
-    let died = |p: EntityId| deaths.iter().find(|d| d.0 == p).map_or(u64::MAX, |d| d.1);
-    let winners = g.outcome.as_ref().map_or(&[][..], |o| &o.winners[..]);
-    if mode.is_teams {
-        let mut teams: Vec<u8> = g.players.iter().filter_map(|&p| g.team_of(p)).collect();
-        teams.sort_unstable();
-        teams.dedup();
-        let key = |t: u8| -> u64 {
-            if mode.win_condition_type == WinConditionType::ScoreBased {
-                u64::MAX - g.team_scores.get(t as usize).copied().unwrap_or(0).max(0) as u64
-            } else {
-                // The latest death of the team; a living member counts as never (the game has ended).
-                let last = g
-                    .players
-                    .iter()
-                    .filter(|&&p| g.team_of(p) == Some(t))
-                    .map(|&p| died(p))
-                    .max()
-                    .unwrap_or(0);
-                u64::MAX - last
-            }
-        };
-        teams.sort_by_key(|&t| key(t));
-        return g
-            .team_of(me)
-            .and_then(|t| teams.iter().position(|&x| x == t))
-            .map_or(0, |i| i + 1);
-    }
-    let mut ps = g.players.clone();
-    if mode.win_condition_type == WinConditionType::ScoreBased {
-        let score = |p: EntityId| g.scores.iter().find(|s| s.0 == p).map_or(0, |s| s.1);
-        ps.sort_by_key(|&p| (!winners.contains(&p), std::cmp::Reverse(score(p))));
-    } else {
-        ps.sort_by_key(|&p| std::cmp::Reverse(died(p)));
-    }
-    ps.iter().position(|&p| p == me).map_or(0, |i| i + 1)
-}
+/// `MatchResultInfo.GetPlayerPlacement`, shared with the game server.
+pub use rusty1v1_protocol::api::placement;
 
 /// `MatchResultInfo.GetResultString`: the title of the 1v1, team and default boards (and of the solo board up
 /// to two players), from the viewer's own result.
@@ -478,8 +440,11 @@ fn update(
     mut profile: ResMut<Profile>,
     flow: Res<Flow>,
     account: Option<Res<crate::account::Account>>,
+    (progress, server): (Option<Res<crate::progression::Progress>>, Res<AssetServer>),
 ) {
     let signed_in = account.is_some_and(|a| a.signed_in());
+    // The signed-in player's progression before this match (`RankRoadManager.PreviousXP`), for the trophies shown.
+    let progress = progress.and_then(|p| p.me.clone());
     let Some(screens) = screens else { return };
     let (Ok(res), Ok(pause)) = (trees.get(screens.results), trees.get(screens.pause)) else {
         return;
@@ -684,6 +649,46 @@ fn update(
             b(&format!("{panel}/ElimsPanel/bg/ElimsCount (TMP)")),
             &kills.to_string(),
         );
+        // `RankRoadResultScreen`: only for modes that count and a signed-in player (Task 14).
+        let rr = format!("{panel}/RankRoadResultPanel");
+        let mine =
+            rusty1v1_protocol::api::results(mode, g, sim.roster(), &[(me, 0)], &state.deaths);
+        let ranked = progress.as_ref().zip(mine.first()).filter(|_| counts(mode));
+        paint.show(b(&rr), ranked.is_some());
+        if let Some((p, r)) = ranked {
+            use rusty1v1_protocol::api::progression as pr;
+            let at = |x: &str| b(&format!("{rr}/{x}"));
+            let place = pr::placement_gain(pr::table(), p.trophies, mode, r);
+            let kills = pr::kill_gain(mode, r);
+            let signed = crate::progression::signed;
+            paint.text(at("PlacementTrophies/Text (TMP)"), &signed(place));
+            paint.show(at("PerElimTrophies"), mode.should_gain_trophies_for_kills);
+            paint.text(
+                at("PerElimTrophies/PerElimHolder/Text (TMP)"),
+                &signed(kills),
+            );
+            paint.text(at("SumTrophies/Text (TMP)"), &signed(place + kills));
+            // The bar at the new trophies (shortcut: the original tweens it from the old ones after 2.5 s,
+            // `_rankProgressBarAnimationDelay`, and pops `RankUpPopUp` on a new rank; neither is ported).
+            let after = (p.trophies + place + kills).max(0);
+            let (fill, text) = pr::bar(pr::table(), after);
+            paint.show(at("RankBar/RankBarFTUE"), false);
+            paint.show(at("RankBar/Content/NotificationParent"), false);
+            paint.text(
+                at("RankBar/Content/RankTextContainer/RankText (TMP)"),
+                &text,
+            );
+            if let Some(mut i) =
+                at("RankBar/Content/RankSprite").and_then(|e| paint.images.get_mut(e).ok())
+            {
+                i.image = crate::progression::icon(&server, after);
+            }
+            if let Some(mut n) =
+                at("RankBar/Content/RankSlider/Fill").and_then(|e| paint.nodes.get_mut(e).ok())
+            {
+                n.right = Val::Percent((1.0 - fill) * 100.0);
+            }
+        }
         paint.show(b("BottomPanel/BarContainer/PlayAgain"), true);
     } else if let (true, Some(g)) = (shown, game) {
         let board = format!("ResultScreensContainer/{name}");
@@ -695,6 +700,16 @@ fn update(
         );
         // Rank gain only with `ShouldUpdateRank`.
         paint.show(b("TopPanel/Details/Trophies"), mode.should_update_rank);
+        // `MatchResultInfo.RankChange`: the legacy rating step, signed in only (`RatingSettings`, Task 14).
+        let mine =
+            rusty1v1_protocol::api::results(mode, g, sim.roster(), &[(me, 0)], &state.deaths);
+        let change = progress.as_ref().zip(mine.first()).map_or(0, |(p, r)| {
+            p.rating_gain(rusty1v1_protocol::api::progression::table(), mode, r)
+        });
+        paint.text(
+            b("TopPanel/Details/Trophies/TrophyText (TMP)"),
+            &crate::progression::signed(change),
+        );
         let list = "MiddlePanel/LeaderboardContainer";
         if name == TEAMS {
             draw_teams(&mut paint, &b, list, mode, g, sim.roster(), me);
