@@ -247,9 +247,17 @@ fn tick(
     look: Res<input::Look>,
     capture: Res<capture::Capture>,
     props: Query<(), With<scene::PropMesh>>,
+    skins: Option<Res<skins::Skins>>,
 ) {
-    // The map's art first (it loads with the match): no time limit, a failed file stops waiting too.
-    if !lockstep.0 && warm.0 < WARM_FRAMES && !props.is_empty() {
+    // Every match warms up again (Play again opens a new room, perhaps on another map).
+    if sim.is_added() {
+        *warm = Warm::default();
+    }
+    // The map's art and the roster's skins first (they load with the match, `skins.rs`): no time
+    // limit, a failed file stops waiting too.
+    let skins_loading =
+        skins.is_some_and(|s| s.any_loading(sim.roster().iter().map(|r| r.skin.as_str())));
+    if !lockstep.0 && warm.0 < WARM_FRAMES && (!props.is_empty() || skins_loading) {
         sim.advance(std::time::Duration::ZERO, Some(0), default);
         return;
     }
