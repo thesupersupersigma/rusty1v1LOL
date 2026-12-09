@@ -202,12 +202,15 @@ field's look; host:port or a `ws://` URL into `Profile.server`; empty = the page
 (`menu::server_url`), shown as such. The pause menu's Settings opens the same screen over the match; Back closes
 it.
 
-## 7. Profile (local for now)
+## 7. Profile (local, and on our backend since Task 14)
 
-What the original keeps on its servers and this port keeps locally until there is a backend
-(`brainstorm.md` §1.24 / Task 10 decisions): nickname, equipped skin, selected mode, the settings of §6,
-and the stats of §4. Natively a RON file in the user's config folder, on the web `localStorage`, behind a
-`Profile` interface a backend can replace.
+What the original keeps on its servers and this port kept locally until Task 14 (`brainstorm.md` §1.24 / Task 10
+decisions): nickname, equipped skin, selected mode, the settings of §6, and the stats of §4. Natively a RON file in
+the user's config folder, on the web `localStorage`. **Since Task 14** a signed-in player's name, cosmetics, settings
+and stats live on our backend (`docs/port/backend.md` §5, `crates/client/src/account.rs`): the local profile is
+imported once at the first login, then kept as the device's cache and the offline profile; the stats come from the
+game server. The name screen (`EnterNameScreen`) then sends the name to the server, which keeps it unique; a refused
+name puts the server's reason where "What's your name?" was **(inferred: the original's names were not unique)**.
 
 ## 8. Port notes
 

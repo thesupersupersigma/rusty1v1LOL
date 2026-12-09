@@ -434,6 +434,19 @@ cd ~/rusty1v1LOL && tools/build-linux.sh && WGPU_BACKEND=vulkan xvfb-run -a -s "
   --screenshot /tmp/box.png --screenshot-at 58 --exit-at 60
 ```
 
+## Accounts (Task 14)
+
+`account.rs` signs in to the game server's backend when the menus open (`docs/port/backend.md` §5): `GET
+/api/v1/me` next to the server it plays on (`wss://host/ws` → `https://host/api/v1`), with the browser's `fetch`
+(same origin: Cloudflare Access's cookie goes along) or, natively, `rusty1v1_protocol::http::request` on a thread. On a
+LAN server with guest accounts it gets a token once (`POST /guest`) and keeps it in the local profile per server
+(`Profile::guest_tokens`); the game's WebSocket URL then carries `?token=` (`account::with_token`). First login:
+the local profile is imported once. Signed in: cosmetics and settings changes go up (`PUT /me/profile`), the name
+screen renames on the server, the stats come down after each match and are no longer counted locally. No backend,
+unreachable, or not signed in: the local profile as before (offline play needs nothing). Developer overrides
+(`--connect`, `--mode`, unattended `--screenshot`) skip it. Feature screens call their endpoints with
+`Account::request`.
+
 ## Smoke test (tsss-server, 2026-12-04, v0.4.0)
 
 **Linux** (`dist/linux`, run from another directory): Xvfb 1280x720, `WGPU_BACKEND=vulkan` works
