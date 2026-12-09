@@ -76,6 +76,9 @@ const SCREENS: &[(&str, &str, i64, &[i64])] = &[
     ("zombies_wave", "Zombies", 42, &[]),
     ("zombies_countdown", "Zombies", 12346, &[]),
     ("zombies_results", "NormalMap", 11451, &[]),
+    // Battle Royale (Task 13): PauseCanvas/SpectateScreen (`SpectateManager`: the spectated player's name and
+    // bars, the players / teams left, "You placed", Continue), without its kill feed (#10680).
+    ("spectate", "NormalMap", 5023, &[10680]),
 ];
 
 /// Containers of pre-built copies (the mode cards of every category): only this many of their children
