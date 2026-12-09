@@ -471,10 +471,12 @@ mod tests {
         c.send(vec![0, 1, 2]);
         c.send(vec![1; 100]);
         c.send(vec![1; 5000]);
-        assert_eq!(wait_for(&mut s, "hello"), vec![0, 1, 2]);
-        let mut got = vec![wait_for(&mut s, "input"), wait_for(&mut s, "big input")];
+        // A datagram may overtake the stream (no order between the two; only the stream is ordered).
+        let mut got: Vec<_> = ["hello", "input", "big input"]
+            .map(|w| wait_for(&mut s, w))
+            .into();
         got.sort_by_key(Vec::len);
-        assert_eq!(got, vec![vec![1; 100], vec![1; 5000]]);
+        assert_eq!(got, vec![vec![0, 1, 2], vec![1; 100], vec![1; 5000]]);
         s.send(vec![3; 200]);
         s.send(vec![2, 9]);
         let mut got = vec![wait_for(&mut c, "snapshot"), wait_for(&mut c, "queued")];
