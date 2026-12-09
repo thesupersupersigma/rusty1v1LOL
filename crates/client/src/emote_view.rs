@@ -284,10 +284,9 @@ fn stickers(
     camera: Query<&GlobalTransform, With<MainCamera>>,
     image_assets: Res<Assets<Image>>,
     materials_q: Query<&MeshMaterial3d<StandardMaterial>>,
-    materials: Res<Assets<StandardMaterial>>,
     mut shown: Query<(Entity, &Sticker, &mut Transform)>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut new_materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
     mut quad: Local<Option<Handle<Mesh>>>,
 ) {
     let Some(game) = game else { return };
@@ -345,7 +344,7 @@ fn stickers(
         let mesh = quad
             .get_or_insert_with(|| meshes.add(Rectangle::new(1.0, 1.0)))
             .clone();
-        let material = new_materials.add(StandardMaterial {
+        let material = materials.add(StandardMaterial {
             base_color_texture: Some(server.load(thumbnail(&def.thumbnail))),
             unlit: true,
             alpha_mode: AlphaMode::Blend,
