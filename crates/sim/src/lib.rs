@@ -22,6 +22,7 @@ pub mod input;
 pub mod items;
 pub mod math;
 pub mod player;
+pub mod projectile;
 pub mod rng;
 pub mod script;
 pub mod training;

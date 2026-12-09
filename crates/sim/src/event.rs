@@ -13,6 +13,8 @@ pub enum Target {
     Piece(PieceId),
     /// Map geometry (layer `Ground`).
     World,
+    /// An explosive prop of the scene (`DestructibleProp`, `HitType.Prop`): its index in `props.ron` (Task 13).
+    Prop(u32),
 }
 
 /// Why health or armor went down.
@@ -24,6 +26,8 @@ pub enum DamageCause {
     Fall,
     /// Outside the zone (`DamagerType.Storm`: pierces armor, no killer; `ZoneCircle.UpdateDamageTick`).
     Storm,
+    /// An explosive prop's blast (`DamagerType.Explosion`; the killer is who set it off, if anyone).
+    Explosion,
 }
 
 /// Why a placement was refused (`docs/map/building.md` §4 validity rules).
@@ -273,5 +277,29 @@ pub enum SimEvent {
     TagCollected {
         player: EntityId,
         scored: bool,
+    },
+    /// Task 13 (`projectile.rs`). A projectile left `player`'s weapon in `slot`.
+    ProjectileFired {
+        player: EntityId,
+        slot: u8,
+        projectile: u32,
+    },
+    /// A projectile ended: it hit something at `pos`, or its lifetime ran out (`None`).
+    ProjectileGone {
+        projectile: u32,
+        pos: Option<Vec3>,
+    },
+    /// An explosion (`ExplosionSpawner.SpawnExplosion`) at `pos`; `visible` unless its VFX is `Invisible`.
+    Exploded {
+        pos: Vec3,
+        radius: f32,
+        source: Option<EntityId>,
+        visible: bool,
+    },
+    /// An explosive prop lost its last health and explodes `ticks` later (`ExplosiveProp.PrimeExplosion`).
+    PropPrimed {
+        prop: u32,
+        by: Option<EntityId>,
+        ticks: u32,
     },
 }

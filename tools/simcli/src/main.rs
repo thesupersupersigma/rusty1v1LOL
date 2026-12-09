@@ -240,7 +240,7 @@ fn tally(s: &mut Summary, ev: &[SimEvent], p: EntityId, w: &World) {
                         wst.damage_to_players += damage as i64;
                     }
                     Target::Piece(_) => wst.damage_to_pieces += damage as i64,
-                    Target::World => {}
+                    Target::World | Target::Prop(_) => {}
                 }
             }
             SimEvent::Damaged {
@@ -331,6 +331,7 @@ fn fmt_event(e: &SimEvent, names: &[String]) -> String {
                 Target::Avatar(a) => format!("#{a}"),
                 Target::Piece(pc) => format!("piece {pc}"),
                 Target::World => "the ground".into(),
+                Target::Prop(i) => format!("prop {i}"),
             };
             format!("  {} hit {t} at {distance:.1} m: {shots} pellet(s), {headshots} head, {damage} dmg", wn(*slot))
         }
@@ -430,6 +431,18 @@ fn fmt_event(e: &SimEvent, names: &[String]) -> String {
         SimEvent::BallReset { start } => format!("  ball reset (start {start})"),
         SimEvent::TagCollected { player, scored } => {
             format!("#{player} took a tag (scored {scored})")
+        }
+        SimEvent::ProjectileFired {
+            player, projectile, ..
+        } => {
+            format!("#{player} fired projectile {projectile}")
+        }
+        SimEvent::ProjectileGone { projectile, pos } => {
+            format!("projectile {projectile} gone at {pos:?}")
+        }
+        SimEvent::Exploded { pos, radius, .. } => format!("explosion r {radius} at {pos:.2}"),
+        SimEvent::PropPrimed { prop, by, ticks } => {
+            format!("prop {prop} primed by {by:?}, {ticks} ticks")
         }
     }
 }

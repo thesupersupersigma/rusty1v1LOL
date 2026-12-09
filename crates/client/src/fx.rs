@@ -2,14 +2,14 @@
 //! flashes, messages and sounds (the hit marker is the HUD's, `hud.rs`). All placeholders; none of it feeds back.
 use bevy::audio::Volume;
 use bevy::prelude::*;
+use rusty1v1_data::combat::AttackType;
 use rusty1v1_data::combat::WeaponType;
-use rusty1v1_sim::combat;
 use rusty1v1_sim::event::{BuildReject, Target};
-use rusty1v1_sim::SimEvent;
+use rusty1v1_sim::{combat, projectile, SimEvent};
 
 use crate::boot::Library;
 use crate::input::Look;
-use crate::scene::{muzzle, Alpha, Avatars, MainCamera, SceneSet};
+use crate::scene::{muzzle, Alpha, Avatars, MainCamera, MapProp, SceneSet};
 use crate::sim::Sim;
 
 const DUMMY_FLASH: f32 = 0.12;
@@ -75,7 +75,31 @@ fn setup(
         meshes.add(Sphere::new(0.09)),
         materials.add(glow),
     ));
+    let fire = StandardMaterial {
+        base_color: Color::srgba(1.0, 0.55, 0.15, 0.55),
+        emissive: LinearRgba::rgb(4.0, 1.6, 0.3),
+        alpha_mode: AlphaMode::Blend,
+        unlit: true,
+        ..default()
+    };
+    commands.insert_resource(BlastAssets(
+        meshes.add(Sphere::new(1.0)),
+        materials.add(fire),
+    ));
 }
+
+/// Task 13 placeholders (the original's explosion prefabs, projectile meshes and trails are not ported):
+/// a fireball growing to the blast radius and fading.
+#[derive(Resource)]
+struct BlastAssets(Handle<Mesh>, Handle<StandardMaterial>);
+
+#[derive(Component)]
+struct Blast {
+    radius: f32,
+    age: f32,
+}
+
+const BLAST_TIME: f32 = 0.45;
 
 fn number(commands: &mut Commands, at: Vec3, damage: i32, color: Color, size: f32, nudge: f32) {
     commands.spawn((
@@ -124,6 +148,7 @@ fn events(
     mut tracers: ResMut<Tracers>,
     mut toast: ResMut<Toast>,
     flash: Res<FlashAssets>,
+    blast: Res<BlastAssets>,
 ) {
     let events = std::mem::take(&mut sim.events);
     let (me, tick) = (sim.me, sim.world().tick);
@@ -176,6 +201,10 @@ fn events(
                     Transform::from_translation(from),
                     Expires(FLASH_TIME),
                 ));
+                // A projectile draws itself (`projectiles`): no tracer.
+                if def.attack_type == AttackType::Projectile {
+                    continue;
+                }
                 // This shot's hits follow it in the event list; a miss flies on.
                 let hits = events[i + 1..]
                     .iter()
@@ -248,7 +277,7 @@ fn events(
                             },
                         );
                     }
-                    Target::World => {}
+                    Target::World | Target::Prop(_) => {}
                 }
             }
             SimEvent::Damaged { victim, .. } if victim == me => play(
@@ -260,6 +289,20 @@ fn events(
                     "audio/hit_me_2"
                 },
             ),
+            SimEvent::Exploded {
+                pos,
+                radius,
+                visible: true,
+                ..
+            } => {
+                commands.spawn((
+                    Mesh3d(blast.0.clone()),
+                    MeshMaterial3d(blast.1.clone()),
+                    Transform::from_translation(pos).with_scale(Vec3::splat(0.01)),
+                    Blast { radius, age: 0.0 },
+                ));
+                play(&mut commands, &lib, "audio/build_destroy");
+            }
             SimEvent::PieceBuilt { .. } => play(&mut commands, &lib, "audio/build_place"),
             SimEvent::PieceRemoved { .. } => play(&mut commands, &lib, "audio/build_destroy"),
             SimEvent::PieceEdited { .. } => play(&mut commands, &lib, "audio/edit_finish"),
@@ -279,6 +322,143 @@ fn events(
                 }
             }
             _ => {}
+        }
+    }
+}
+
+fn blasts(
+    mut commands: Commands,
+    time: Res<Time>,
+    mut q: Query<(Entity, &mut Blast, &mut Transform)>,
+) {
+    for (e, mut b, mut t) in &mut q {
+        b.age += time.delta_secs();
+        if b.age > BLAST_TIME {
+            commands.entity(e).despawn();
+            continue;
+        }
+        // Out to the radius in the first third, then shrinking away.
+        let k = b.age / BLAST_TIME;
+        let size = if k < 0.33 {
+            k / 0.33
+        } else {
+            1.0 - (k - 0.33) / 0.67 * 0.6
+        };
+        t.scale = Vec3::splat(b.radius * size.max(0.01));
+    }
+}
+
+/// Flying projectiles between the last two ticks: a glowing ball of the prefab's `_projectileSize` and a
+/// short trail.
+fn projectiles(sim: Option<Res<Sim>>, alpha: Res<Alpha>, mut gizmos: Gizmos) {
+    let Some(sim) = sim else { return };
+    let w = sim.world();
+    let Some(st) = &w.projectiles else { return };
+    for s in &st.shots {
+        let t = ((s.age as f32 - 1.0 + alpha.0) * w.cfg.dt).max(0.0);
+        let at = projectile::position(w, s, t);
+        let back = projectile::position(w, s, (t - 0.06).max(0.0));
+        let size = projectile::table()
+            .projectile(&w.cfg.kit[s.def].id)
+            .map_or(0.2, |p| p.size);
+        gizmos.sphere(
+            Isometry3d::from_translation(at),
+            size * 0.5,
+            Color::srgb(1.0, 0.6, 0.2),
+        );
+        gizmos.line(back, at, Color::srgb(1.0, 0.85, 0.5));
+    }
+}
+
+/// What a map mesh is to the props: an explosive prop's body or warning circle, or a platform.
+#[derive(Component)]
+enum DynProp {
+    Body(usize),
+    Warning(usize, Transform),
+    Platform(usize, Vec3),
+}
+
+fn tag_props(
+    mut commands: Commands,
+    sim: Option<Res<Sim>>,
+    q: Query<(Entity, &MapProp, &Transform), Without<DynProp>>,
+    mut done: Local<bool>,
+) {
+    let Some(sim) = sim else { return };
+    if *done {
+        return;
+    }
+    let w = sim.world();
+    let Some(sp) = projectile::scene(w) else {
+        *done = true;
+        return;
+    };
+    for (e, MapProp(i), t) in &q {
+        let path = &w.cfg.map.props[*i].path;
+        let tag = if let Some(k) = sp
+            .explosive
+            .iter()
+            .position(|p| projectile::owns(&p.path, path))
+        {
+            if path.contains("/DamageZoneIndicator/") {
+                DynProp::Warning(k, *t)
+            } else {
+                DynProp::Body(k)
+            }
+        } else if let Some(k) = sp
+            .platforms
+            .iter()
+            .position(|p| projectile::owns(&p.path, path))
+        {
+            DynProp::Platform(k, t.translation)
+        } else {
+            continue;
+        };
+        commands.entity(e).insert(tag);
+    }
+    *done = !q.is_empty();
+}
+
+/// Exploded props go, primed ones show their blast circle growing (`AreaOfEffectIndicator.ActivateIndicator`
+/// over `_damageZoneAppearanceTime`, **inferred**: a disc of the blast's diameter), platforms follow the clock.
+fn props(
+    sim: Option<Res<Sim>>,
+    alpha: Res<Alpha>,
+    mut q: Query<(&DynProp, &mut Transform, &mut Visibility)>,
+) {
+    let Some(sim) = sim else { return };
+    let w = sim.world();
+    let (Some(st), Some(sp)) = (&w.projectiles, projectile::scene(w)) else {
+        return;
+    };
+    let dt = w.cfg.dt;
+    for (d, mut t, mut vis) in &mut q {
+        match d {
+            DynProp::Body(i) => {
+                let gone = st.props.get(*i).is_some_and(|p| p.gone);
+                vis.set_if_neq(if gone {
+                    Visibility::Hidden
+                } else {
+                    Visibility::Inherited
+                });
+            }
+            DynProp::Warning(i, base) => {
+                let (Some(p), Some(def)) = (st.props.get(*i), sp.explosive.get(*i)) else {
+                    continue;
+                };
+                *t = *base;
+                if let Some(f) = p.fuse {
+                    let total = rusty1v1_sim::world::ticks(def.explosion_delay, dt).max(1);
+                    let shown = (total - f) as f32 * dt + alpha.0 * dt;
+                    let k = (shown / def.zone_appearance_time.max(1e-3)).min(1.0);
+                    let d = def.explosion.radius * 2.0 * k;
+                    t.scale = Vec3::new(d, base.scale.y.max(0.01), d);
+                }
+            }
+            DynProp::Platform(i, base) => {
+                let time = (w.tick as f64 - 2.0 + alpha.0 as f64) * dt as f64;
+                t.translation = *base + projectile::platform_offset(w, *i, time);
+            }
         }
     }
 }
@@ -335,7 +515,13 @@ impl Plugin for FxPlugin {
             .init_resource::<Tracers>()
             .add_systems(Startup, setup)
             .add_systems(Update, events.in_set(SceneSet::Frame))
-            .add_systems(Update, (tracers, expire).in_set(SceneSet::Draw))
+            .add_systems(Update, (tracers, expire, blasts).in_set(SceneSet::Draw))
+            .add_systems(
+                Update,
+                (tag_props, props, projectiles)
+                    .chain()
+                    .in_set(SceneSet::Draw),
+            )
             // After the camera has moved this frame.
             .add_systems(
                 PostUpdate,

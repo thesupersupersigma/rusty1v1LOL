@@ -23,6 +23,10 @@ pub struct Scenario {
     /// Turn fall damage on in the scenario's mode (Practice has it off; 65 modes have it on).
     #[serde(default)]
     pub fall_damage: bool,
+    /// Replace the mode's starting weapons with these weapon ids (e.g. the gacha `lol.1v1.weapons.rpg`,
+    /// only reachable through loadouts otherwise; Task 13).
+    #[serde(default)]
+    pub weapons: Vec<String>,
     pub steps: Vec<Step>,
 }
 
@@ -31,6 +35,16 @@ impl Scenario {
     pub fn configure(&self, data: &mut DataPack) {
         if self.loadouts {
             data.modes.loadout.loadouts_enabled = true;
+        }
+        if !self.weapons.is_empty() {
+            if let Some(m) = data
+                .modes
+                .modes
+                .iter_mut()
+                .find(|m| m.mode_name == self.mode)
+            {
+                m.starting_weapons = self.weapons.clone();
+            }
         }
         if self.fall_damage {
             if let Some(m) = data

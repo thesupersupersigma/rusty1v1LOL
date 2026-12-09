@@ -21,7 +21,7 @@ const SCENES: &[&str] = &[
 ];
 
 /// The game's own assembly (`script_guids.csv`).
-const GAME_GUID: &str = "9df183ffaacd11bd1b4053c4bb2066d3";
+pub(crate) const GAME_GUID: &str = "9df183ffaacd11bd1b4053c4bb2066d3";
 
 /// UnityEvent calls that only touch the HUD (highlights, arrows, the fire button, the look pad's own enable) or
 /// start a monitor the port evaluates while its instruction runs anyway.
@@ -41,10 +41,10 @@ const UI_CALLS: &[(&str, &str)] = &[
     ("Tutorial.MonitorUsedWeapon", "StartMonitoring"),
 ];
 
-struct Mb<'a> {
-    class: String,
-    go: i64,
-    body: &'a str,
+pub(crate) struct Mb<'a> {
+    pub(crate) class: String,
+    pub(crate) go: i64,
+    pub(crate) body: &'a str,
 }
 
 struct Call<'a> {
@@ -90,7 +90,10 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
 }
 
 /// Every MonoBehaviour document: its class (by `m_Script`), GameObject and YAML body.
-fn behaviours<'a>(text: &'a str, classes: &HashMap<String, String>) -> HashMap<i64, Mb<'a>> {
+pub(crate) fn behaviours<'a>(
+    text: &'a str,
+    classes: &HashMap<String, String>,
+) -> HashMap<i64, Mb<'a>> {
     let mut out = HashMap::new();
     for doc in text.split("--- !u!").skip(1) {
         let Some(rest) = doc.strip_prefix("114 &") else {
@@ -119,7 +122,7 @@ fn behaviours<'a>(text: &'a str, classes: &HashMap<String, String>) -> HashMap<i
 }
 
 /// A top-level (two-space) key's value.
-fn field<'a>(body: &'a str, key: &str) -> Option<&'a str> {
+pub(crate) fn field<'a>(body: &'a str, key: &str) -> Option<&'a str> {
     let pre = format!("  {key}:");
     body.lines()
         .find_map(|l| l.strip_prefix(pre.as_str()))
@@ -127,7 +130,7 @@ fn field<'a>(body: &'a str, key: &str) -> Option<&'a str> {
 }
 
 /// A top-level list of `{fileID: n}`.
-fn ids(body: &str, key: &str) -> Vec<i64> {
+pub(crate) fn ids(body: &str, key: &str) -> Vec<i64> {
     let pre = format!("  {key}:");
     let mut lines = body.lines().skip_while(|l| !l.starts_with(pre.as_str()));
     lines.next();
@@ -138,7 +141,7 @@ fn ids(body: &str, key: &str) -> Vec<i64> {
         .collect()
 }
 
-fn file_id(v: &str) -> i64 {
+pub(crate) fn file_id(v: &str) -> i64 {
     v.split("fileID:")
         .nth(1)
         .and_then(|r| r.split([',', '}']).next())
@@ -183,13 +186,13 @@ fn calls<'a>(body: &'a str, event: Option<&str>) -> Vec<Call<'a>> {
     out
 }
 
-fn num(body: &str, key: &str) -> Res<f32> {
+pub(crate) fn num(body: &str, key: &str) -> Res<f32> {
     Ok(field(body, key)
         .ok_or_else(|| format!("no {key}"))?
         .parse()?)
 }
 
-fn bevy_pos(p: DVec3) -> Vec3 {
+pub(crate) fn bevy_pos(p: DVec3) -> Vec3 {
     coords::pos(((p * 1e4).round() / 1e4).as_vec3()) + Vec3::ZERO
 }
 

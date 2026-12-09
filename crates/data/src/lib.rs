@@ -19,6 +19,7 @@ pub mod io;
 pub mod map;
 pub mod modes;
 pub mod player;
+pub mod props;
 pub mod skins;
 pub mod training;
 pub mod ui;
@@ -50,6 +51,9 @@ pub mod files {
     /// The Zombies modes' waves and zombies (Task 12; read by `sim::zombies`, not part of
     /// [`DataPack`](crate::DataPack)).
     pub const ZOMBIES: &str = "zombies.ron";
+    /// Explosions, projectile prefabs, explosive props and moving platforms (Task 13; read by
+    /// `sim::projectile`, not part of [`DataPack`](crate::DataPack)).
+    pub const PROPS: &str = "props.ron";
     /// Client-only: the original's menu, HUD and result-screen layouts. Not part of
     /// [`DataPack`](crate::DataPack) (the server never draws).
     pub const UI: &str = "ui.ron";
