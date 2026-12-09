@@ -19,18 +19,17 @@ A plan, not set in stone. Task numbers ahead are rough; each phase may take more
 tasks than listed. Versions: `v0.N.0` = after task N, side quests and fixes take the
 patch number (`v0.2.1`, `v0.5.2`...), `v1.0.0` = the revival is fully done (see 1.11).
 
-**Where we are (2026-12-08):** Tasks 01–12 done on tsss-server (1.19), latest tag **v0.12.0**.
+**Where we are (2026-12-09):** Tasks 01–13 done on tsss-server (1.19), latest tag **v0.13.0**.
 The game opens in **the original's menus** (`docs/port/ui.md`) and plays **73 of the 85 modes** (`docs/port/modes-plan.md`
-§5; the other 12 have no scene in the build or are dead code): offline Practice, AimTrainer, WeaponTest, the two
-tutorials (LongTutorial only to its third step), Zombies, offline Showdown and bots practice; online 1v1s, team modes,
-FFA, Box Fight, Clash (Box maps and its own three maps), zone modes and Zone Wars (Cubes, CityMap), **Battle Royale**
-(Showdown, Grand BR, Mini BR, Duos/Trios/Squads, ZeroBuilds) with **bots** filling the rooms, LOL Ball, DogTags,
-Zombies co-op and Farm; on 24 of the original's maps (collision and numbers in `data/original/maps/`, art copied to
-`ignored/assets/maps/`). Protocol 6. To play: `http://10.0.0.140:8787/` (`docs/port/client.md`, "How to play").
-Still open: Super's play test of waves 1 and 2, the Windows build on real Windows, Violet's own three clips (optional).
-Next: **Task 13**: what wave 2 left (downed/revive in BR team modes, scene builds and explosive props, convex mesh
-colliders, non-hitscan weapons, WeaponTest's platform and barrels, LongTutorial's house, LOL Ball's pickup spawners,
-the BR result at the local player's death, bot names/skins/emotes), then the Cloudflare Tunnel play test.
+§5; the other 12 have no scene in the build or are dead code), now with Task 13's gaps closed: downed/revive and fast dive
+in Battle Royale, the result or spectating at death, destructible scene builds and convex colliders on every map that has
+them, projectile/explosive weapons and explosive props, WeaponTest's platform, LongTutorial to its finish, LOL Ball's
+pickups, the original's bot names and skins, and pickaxes, emotes and stickers in the locker. Protocol 7. **One port for
+everything:** `rusty1v1-server --web-root dist/web` serves the page and the game (`/ws`), the page finds its server by
+itself (`wss://` behind HTTPS), a systemd user unit runs it (`docs/port/deploy.md`). To play on the LAN:
+`http://10.0.0.140:9800/`; for friends: the Cloudflare Tunnel behind Access, set up by Super from `docs/port/deploy.md`.
+Still open: Super's tunnel play test, the Windows build on real Windows, Violet's own three clips (optional).
+Next: **Super's play test over the tunnel**, then Task 14 (our backend).
 
 ### Phase 1: first playable — Practice, offline (Tasks 01–06)
 | Task | What you get | State |
@@ -67,7 +66,7 @@ the BR result at the local player's death, bot names/skins/emotes), then the Clo
 | ~~11+~~ | **More modes:** Box Fight, Zone Wars, then zone, loot and bots for Battle Royale | → re-planned 2026-12-08 after play test 4: rows below |
 | 11 | **Game modes, wave 1** (shared core + three families by subagents, `docs/port/modes-plan.md`): *Arena* (1v1_Competitive, 1v1_Custom, 2v2-4v4, Teams_2v2, FFA_Normal, FreeForAll, Deathmatch_Custom, Arena, Party), *Box* (the 7 Box Fight modes, the 4 Clash Box modes with rounds), *Zone* (BattleRoyale, _Custom, _Teams_2v2, Teams_2v2_Competitive, Zone Wars on Cubes, Zone_Custom) | ✅ v0.11.0 |
 | 12 | **Game modes, wave 2:** Battle Royale (loot, crates, inventory, dive/glide, waiting platform, 4-phase zone, **bots**), Clash on its own maps, CityMap Zone Wars, Farm, LOL Ball, DogTags, Zombies, AimTrainer, WeaponTest, tutorials; leftovers of wave 1 (`modes-plan.md` §5) | ✅ v0.12.0 |
-| 13 | **Tunnel readiness + wave-3 gaps:** one port for the web build and the WebSocket (`--web-root`, `/ws`), the client finds its server from the page (`wss://` behind HTTPS), lazy skin loading, a systemd user unit and `docs/port/deploy.md` for the Cloudflare Tunnel behind Access; then downed/revive (BR team modes), scene builds and explosive props, convex mesh colliders, projectile/explosive weapons, WeaponTest's platform and barrels, LongTutorial's house, LOL Ball's pickup spawners, the BR result at death, bot names/skins/emotes, the locker's leftovers (`modes-plan.md` §5) | in progress |
+| 13 | **Tunnel readiness + wave-3 gaps:** one port for the web build and the WebSocket (`--web-root`, `/ws`), the client finds its server from the page (`wss://` behind HTTPS), lazy skin loading, a systemd user unit and `docs/port/deploy.md` for the Cloudflare Tunnel behind Access; then downed/revive (BR team modes), scene builds and explosive props, convex mesh colliders, projectile/explosive weapons, WeaponTest's platform and barrels, LongTutorial's house, LOL Ball's pickup spawners, the BR result at death, bot names/skins/emotes, the locker's leftovers (`modes-plan.md` §5) | ✅ v0.13.0 |
 | – | **Super:** friends play test over the Cloudflare Tunnel behind Access (`docs/port/deploy.md`) | after Task 13 |
 | 14 | **Our backend:** accounts/profiles on tsss-server (replacing the local profile), stats, trophies / trophy road / rank road, quests, friends + party, as the original (earned progression only; no real-money purchases) | planned |
 | 15 | **Champions & abilities:** the 26 abilities, champions screens, loadouts, the rest of the locker (pickaxes, emotes, stickers if not done in 13) | planned |
@@ -410,6 +409,14 @@ art on the lobby's mode button is stretched and misplaced, and the mode-select c
   2026-11-12, see 1.18.
 - ~~**What counts as `v1.0.0`?**~~ answered 2026-11-12, see 1.11.
 - **License** for our own code if it ever goes public.
+- **Online bots (Task 13):** the original's per-rating bot difficulty and whether online rooms get bots at all come from
+  remote config, not on disk; without it the original spawns no online bots. Ours fill BR rooms with Easy bots
+  **(inferred)**. Keep that, or no online bots?
+- **Committed text (Task 13):** the 252 bot nicknames are now in `data/original/bots.ron` and the locker's item ids/names
+  in `locker.ron` (treated as game data like ids). Fine under 1.8/1.25, or keep them in `ignored/`?
+- **Locker art (Task 13):** the locker's 109 item pictures are copied into `ignored/assets/ui/locker/` by
+  `tools/scripts/extract_locker_art.py`; another machine needs that script run. The default emote wheel (6 dances,
+  2 stickers) and item names/rarities are **(inferred)** (backend data in the original).
 - ~~**Collision meshes in `data/original/`** (Task 05): roofs, ramps, arches and corners
   collide as the original's `MeshCollider`s, 13 low-poly meshes (644 triangles) in
   `building.ron`, some of them also the drawn mesh. Fine under 1.8's "numbers derived from
@@ -476,3 +483,4 @@ art on the lobby's mode button is stretched and misplaced, and the mode-select c
 - **2026-12-08**: Task 12 (game modes, wave 2: 43 modes in six families, the shared pickups, loot and bot core, Task 11's carry-overs) started.
 - **2026-12-08**: Task 12 done (v0.12.0): Task 11's carry-overs (lag-spike preloading and pipeline warm-up, the solo result screen, the Clash VS screen, team picking, Party's host button, map materials and static batching), a shared core (items, loot, crates, bots run by the rooms, all 17 wave-2 maps) and six subagent families (Battle Royale, Bots, Clash maps + CityMap, LOL Ball + DogTags, Zombies + Farm, offline training): 73 of 85 modes play; Task 13 = the rest.
 - **2026-12-09**: Task 13 (tunnel readiness: one port, `wss://` from the page, lazy skins, a systemd unit and deploy docs for the Cloudflare Tunnel behind Access; then the wave-3 gaps by subagents) started; the roadmap after it: Super's tunnel play test, 14 backend, 15 champions, 16 remaining screens, 17 platform pass, then v1.0.0.
+- **2026-12-09**: Task 13 done (v0.13.0): one port for the web build and the game, the page finds its `wss://` server, lazy skins (boot 145 → 55 MB over the wire), a systemd unit and `docs/port/deploy.md` for the Cloudflare Tunnel behind Access (Coolify's cloudflared reaches the host via the Docker gateway and one ufw rule); the two-page web test's Task 12 failure was the harness's unread pipe; five subagents closed the wave-3 gaps (BR downed/revive and death screens, destructible scene builds and hulls, projectiles and explosive props, bot names and skins, pickaxes/emotes/stickers). Paused once for the usage limit and resumed.

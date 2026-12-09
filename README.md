@@ -15,8 +15,10 @@ game; the first playable target is the offline Practice mode. Task 01's map of t
 |---|---|
 | `crates/data` (`rusty1v1-data`) | Typed data structs, RON load/save, per-table and cross-file validation |
 | `crates/sim` (`rusty1v1-sim`) | Engine-free, authoritative game rules |
-| `crates/client` (`rusty1v1-client`) | Bevy client: playable Practice on Linux, Web and Windows |
-| `tools/build-*.sh`, `tools/serve-web.sh` | Client builds into `dist/` and a LAN web server |
+| `crates/client` (`rusty1v1-client`) | Bevy client: the original's menus and modes on Linux, Web and Windows |
+| `crates/protocol`, `crates/server` (`rusty1v1-server`) | Network protocol and the authoritative server; `--web-root` also serves the web build on the same port |
+| `tools/build-*.sh`, `tools/serve-web.sh` | Client builds into `dist/` and a development web server |
+| `tools/systemd/` | The server as a systemd user service ([deploy](docs/port/deploy.md): the Cloudflare Tunnel behind Access) |
 | `tools/package.sh`, `.github/workflows/` | Release packages (never any assets) and GitHub Actions |
 | `tools/simcli` | Headless scenario runner |
 | `tools/datagen` | Regenerates `data/original/*.ron` from `ignored/re/` |
@@ -26,7 +28,7 @@ game; the first playable target is the offline Practice mode. Task 01's map of t
 | `tools/scripts/` | Python helpers (Task 01 extraction, curve test samples) |
 | `data/original/` | Generated game data (RON, numbers only) |
 | `docs/map/` | How the original game works (Task 01) |
-| `docs/port/` | Port notes: [client](docs/port/client.md) (how to play), [netcode](docs/port/netcode.md) (online, the server), [sim](docs/port/sim.md), [CI](docs/port/ci.md), [datapack](docs/port/datapack.md), [coordinates](docs/port/coordinates.md), [assets](docs/port/assets.md), [character](docs/port/character.md) (the bake) |
+| `docs/port/` | Port notes: [client](docs/port/client.md) (how to play), [deploy](docs/port/deploy.md) (online for friends), [netcode](docs/port/netcode.md) (online, the server), [sim](docs/port/sim.md), [CI](docs/port/ci.md), [datapack](docs/port/datapack.md), [coordinates](docs/port/coordinates.md), [assets](docs/port/assets.md), [character](docs/port/character.md) (the bake) |
 | `ignored/` | Gitignored: RE tables, rips, selected assets (`ignored/assets/`) |
 
 ## Commands

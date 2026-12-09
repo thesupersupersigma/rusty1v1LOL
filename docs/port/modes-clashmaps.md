@@ -93,7 +93,7 @@ the round ends. That is the original's data, kept. Tested: `the_custom_clash_mod
   health to players with fall-off 0.25, 600 to builds), Clash_Western's 7 `Explosive_Barrel_01` (50 health, 1 s,
   radius 5, force 400 + 300, 100 %, 300 to builds) and `Ambo_Explosive` (as the cars). Shots hit them, at 0 health they
   prime, explode (`GetExplosionDamage`: `ceil(MaxHealth × 100 %) × (1 - d × 0.25 / R)`, not through walls) and vanish.
-  Here they are inert scenery.
+  Since Task 13 they are ported (`crates/sim/src/projectile.rs`, `data/original/props.ron`, [../map/combat.md](../map/combat.md)): health, priming, blast, chains, no respawn.
 * **Static batching** (drawing): most of Clash_City's and Clash_Western's scenery is static-batched: the renderer
   names a `Combined Mesh (root: scene) …` mesh whose vertices are already in world space and draws only its sub-meshes
   `m_StaticBatchInfo.firstSubMesh .. + subMeshCount`. The map RON keeps the combined mesh with the renderer's
