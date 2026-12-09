@@ -268,6 +268,73 @@ Ability maths (all from code, `DEC/Justplay/Gameplay/Abilities/*`):
 
 `ExplosionsConfig` is serialised on an `ExplosionSpawner` in the map scenes (e.g. `EXP/Scenes/Maps/BoxFight.unity` ~line 1382646): hit layers = Barrier, BuildingCulling, Player, Wall, Ramp, Floor, Roof, Building, OurPlayer, Prop, BotPlayer; obstruction layers (player behind these is not hurt) = Default, Barrier, Wall, Ramp, Floor, Roof, Building, Ground, Prop; knockback falloff curve 1.0 -> 0.87 (at 0.9 radius) -> 0.50 (edge); `KnockbackGroundedTargetMultiplier 0.75`; `KnockbackUpForceMultiplier 1`. Radius, force and up-force come from `ExplosionData` (per weapon/ability).
 
+### 3.8 Port: projectiles, explosions, explosive props (Task 13)
+
+Code: `crates/sim/src/projectile.rs`, tests `crates/sim/tests/projectile.rs`, scenario
+`tools/simcli/scenarios/weapons_rpg_barrels.ron`; data `data/original/props.ron` (`tools/datagen/src/props.rs`):
+the scenes' `ExplosionSpawner` config, the projectile prefabs, the explosive props and moving platforms.
+
+The non-hitscan weapons of `weapons.ron` (every other weapon, Flamethrower and Tesla Cannon included, is
+`HitscanWeaponModel` with a sphere/box cast; potions and the LOL ball are `SelfUse`):
+
+| Weapon | Model class | Projectile class | `_projectileSize` | Speed / accel / gravity / life | Hits | Damage |
+|---|---|---|---|---|---|---|
+| RPG | `ProjectileWeaponModel` | `ExplodingProjectile` | 0.4 | 20 / 0 / 0 / 10 s | blast r 3, force 300 / up 300 | 60 players, 120 builds, self x0.75 |
+| Grenade Launcher | `ProjectileWeaponModel` | `ExplodingProjectile` | 0.25 | 25 / -6 / 8 / 10 s | blast r 2.55, force 300 / up 300 | 30 players, 70 builds, self x0.5 |
+| Kunai | `ProjectileWeaponModel` (`ShootFromCamera`) | `DamagingProjectile` | 0.2 | 100 / 0 / 0 / 4 s | body and head | 18, x2.5 head, 28 builds |
+| Plasma Rifle | `ProjectileWeaponModel` | `DamagingProjectile` | 0.2 | 90 / 0 / 0 / 4 s | body and head | 14, x1.5 head, 24 builds |
+| Seeker | `HomingProjectileWeaponModel` | `BezierCurveHomingProjectile` | 0.2 | 50 / 0 / 0 / 2.5 s | body and head; lock-on | 9, 19 builds |
+
+1:1 (cited):
+* Firing (`WeaponsController.cs:1121-1124`, `ProjectileWeaponModel.cs:9-24`): from the gun (camera for
+  `ShootFromCamera`) plus `HeightOffset` up, towards the aim point, no spread; recoil and shake as every weapon.
+* Flight (`Projectile.cs:164-191`): `start + dir*(speed*t' + accel*t'^2/2) - up*gravity*t^2/2`, `t'` capped where
+  the acceleration has cancelled the speed; despawned after `Lifetime`; a sphere of `_projectileSize` swept from
+  the last check to the new position every fixed step (`FixedUpdate`, the 0.02 s timer fires once per 0.05 s step);
+  the shooter is passed through; `_collisionLayers` from the prefab (`PlayerHead` only for Kunai, Plasma, Seeker:
+  RPG and grenade hit bodies, never heads).
+* `DamagingProjectile.cs:10-38`: the weapon hit (`CalculateDamageResult`) with the distance from the start point;
+  builds and props take `DamageToBuildings`. `ExplodingProjectile.cs:55-70`: an explosion at the touched point.
+* `ExplosionProcessor.cs`: every player, piece and prop within the radius once; weapon blasts spare the source's
+  teammates (not the source) and deal the weapon's damage with the distance multiplier from the blast to the
+  target's root (`GetHitInfo(collider, weapon, explosionPos)`: RPG `1 - (clamp(d, 0, 5) - 0.1) / 119.9`, so
+  57.6..60); self-hits `ceil(d * DamageToSelfMult)` (`PlayerHealth.cs:442-445`). **The weapons' `ExplosionData`
+  `DamageFallOff` 0.25 is not used** (only non-weapon blasts read it). Props' blasts (`GetExplosionDamage`):
+  `base - base * dist(centre) * DamageFallOff / Radius`, truncated, `base` = percent of max health when
+  `IsPercentageDamage`; they hit everyone, teammates and the one who set them off included (`ShouldProcessDamage`
+  returns true for an empty weapon id), attributed to `DestroyedBy` (`DamageCause::Explosion`).
+  Players behind obstruction layers take no damage but are still pushed.
+* Knockback (`GetExplosionKnockbackVector`, `vThirdPersonMotor.ApplyKnockback`): `dir * Force * curve(d/r) + up *
+  UpForce`, not downwards on the ground, x0.75 on the ground; velocity x0.2 (ground) / x0.8 (air), `+force/40`,
+  `|force| * 0.0005` s of lost control (ground lerp `dt` instead of `20 dt`, air control x0.2). Not on the
+  source when `IsSourceImmuneToForce`, not on teammates of a weapon blast.
+* Seeker (`HomingProjectileWeaponModel`): while held, `GetLockOnTarget` every 0.5 s (enemy centre in view within
+  0.1 / 0.15 of the screen centre, within range, not behind ground or builds, nearest the centre), locked 0.6 s
+  after the target last changed; a locked shot follows a quadratic Bezier to the target's centre
+  (`BezierCurveHomingProjectile.cs`). Bots never lock (`WeaponUser.IsMine()` without bots).
+* Explosive props (`DestructibleProp.cs`, `ExplosiveProp.cs`): `_maxHealth`; hitscan, melee and projectile hits deal
+  `DamageToBuildings` (`HitType.Prop`); at 0 health the damaging player is `DestroyedBy`, the prop primes and
+  explodes `_explosionDelay` later at `_explosionOrigin` after its colliders go; further hits are ignored; chains
+  through other props in the radius. No respawn (nothing re-enables a `DestructibleProp`). Scenes: WeaponTest 12
+  barrels (50 hp, r 5, 400/300, 100 %/300, 1 s), Clash_City 4, Clash_Western 8, BR_City 15, BR_Western 19,
+  BR_Dragons_Island 5 (cars and barrels), LOLBall_City 8, LOLBall_Western 7 (cars: r 10, 500/400, 100 %/600).
+* A consequence of the scene, kept: WeaponTest's barrels at y 0 have their `_explosionOrigin` under the
+  zero-thick `Map/GroundFloor` (layer Ground, y 0.09), so `IsTargetObscured` keeps their blasts off players on
+  the floor (they are still pushed); the six at y 0.09 hurt.
+
+**(inferred)**: the sweep is sampled every half radius and bisected (no PhysX); map triggers are not hit
+(`m_QueriesHitTriggers` is on in the original: scene trigger boxes on Default/Wall layers would stop
+projectiles); the obscured line is cast from the target back to the blast (a blast on a surface does not count
+that surface); the blast's player overlap is against the body capsule; dummies are damaged but not pushed;
+the Bezier angles use the world's generator (not `Random.InitState(remoteStartTime * 10)`); the lock-on
+viewport uses the sim camera's aspect; props without a collider in the map data are hit by distance to their
+centre; the 32-collider `OverlapSphere` cap is not applied.
+
+Client (`crates/client/src/fx.rs`, placeholders, **the original's projectile meshes, trails and explosion
+prefabs are not ported**): projectiles as a glowing ball of the prefab size with a short trail, explosions as a
+fireball growing to the radius, exploded props hidden, primed props' `DamageZoneIndicator` disc growing to the
+blast's diameter over `_damageZoneAppearanceTime`, platforms drawn where the clock puts them.
+
 ## 4. What it sends over the network
 
 The network agent owns the exhaustive catalogue; these are the combat RPCs (sender -> targets) and payloads. All on the owner's PhotonView unless noted. Positions are Unity `Vector3` (Photon built-in), `PhotonMessageInfo.SentServerTime` is used as the shared shot timestamp.

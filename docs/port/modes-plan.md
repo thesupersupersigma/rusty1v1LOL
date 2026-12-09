@@ -183,7 +183,7 @@ tutorials).
 | `4v4_Clash_Box` | Box | ScoreBased | 8-8 | BoxFight_Big:1 | done v0.11.0 (Box); VS screen since v0.12.0 |
 | `AimTrainer` | Offline tools | Undefined | 1-1 | AimTrainer:1 | done v0.12.0 (Training): 20 targets, 3 walking their paths |
 | `Practice` | Offline tools | Undefined | 1-1 | NormalMap:1 | done (v0.3.0+) |
-| `WeaponTest` | Offline tools | Undefined | 1-1 | WeaponTestOffline:1 | done v0.12.0 (Training): targets, the 61 placed weapons, 6 slots, drop; moving platform, barrels and non-hitscan weapons missing |
+| `WeaponTest` | Offline tools | Undefined | 1-1 | WeaponTestOffline:1 | done v0.12.0 (Training): targets, the 61 placed weapons, 6 slots, drop; Task 13: moving platform, barrels (chains), non-hitscan weapons and explosions |
 | `BattleRoyale` | Zone | LastPlayersStanding | 1-1 | NormalMapZone:1 | done v0.11.0 (Zone) |
 | `BattleRoyale_Custom` | Zone | LastPlayersStanding | 2-8 | NormalMapZone:1 | done v0.11.0 (Zone) |
 | `BattleRoyale_Teams_2v2` | Zone | LastPlayersStanding | 4-8 | NormalMapZone:1 | done v0.11.0 (Zone) |
