@@ -272,19 +272,22 @@ fn score_deaths(w: &mut World, events: &mut Vec<SimEvent>) -> bool {
 }
 
 /// The rest of `EndRound` and `OnRoundReset` (:146-165): all player builds go
-/// (`KillAllBuildings(shouldKillSceneBuildings: false)`), every player in the room respawns
+/// (`KillAllBuildings(shouldKillSceneBuildings: false)`: the scene builds stay as they are, broken ones
+/// broken, until a new match loads the scene again), every player in the room respawns
 /// (`InstantiateNetworkedPlayer(isRespawn: true)`) frozen, `Round++`, the timer restarts, the zone is
 /// put back (`ResetZone`: `InitZone`) and `StartRound` waits `GameStartDelay`.
 fn reset_round(w: &mut World, events: &mut Vec<SimEvent>) {
-    for &piece in w.pieces.keys() {
+    for p in w.pieces.values().filter(|p| !p.is_scene()) {
         events.push(SimEvent::PieceRemoved {
-            piece,
+            piece: p.id,
             why: PieceEnd::Destroyed,
         });
     }
     // The piece colliders are private to the world; `set_state` drops those of removed pieces.
+    let mut pieces = w.pieces.clone();
+    pieces.retain(|_, p| p.is_scene());
     w.set_state(WorldState {
-        pieces: Default::default(),
+        pieces,
         ..w.state()
     });
     let round = w.clash.as_ref().map_or(1, |c| c.round);

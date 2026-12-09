@@ -461,6 +461,7 @@
       center: (42.5001, 5.2509, -45.0001),
       half_extents: (2.575, 1.75, 0.03),
       rotation: (0.0, -0.7071015, 0.0, -0.7071121),
+      build: Some(8),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Diagonal_Corner_Left_Brown (1)/Exterior_Wall_Fixed/Collider",
@@ -470,6 +471,7 @@
       center: (42.5001, 5.2509, -45.0001),
       half_extents: (2.5, 1.75, 0.05),
       rotation: (0.0, -0.7071015, 0.0, -0.7071121),
+      build: Some(8),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Diagonal_Corner_Left_Brown (2)/Collider",
@@ -479,6 +481,7 @@
       center: (50.0001, 5.2509, -47.5),
       half_extents: (2.575, 1.75, 0.03),
       rotation: (0.0, 0.0000059753647, 0.0, -1.0),
+      build: Some(7),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Diagonal_Corner_Left_Brown (2)/Exterior_Wall_Fixed/Collider",
@@ -488,6 +491,7 @@
       center: (50.0001, 5.2509, -47.5),
       half_extents: (2.5, 1.75, 0.05),
       rotation: (0.0, 0.0000059753647, 0.0, -1.0),
+      build: Some(7),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Diagonal_Corner_Left_Brown (3)/Collider",
@@ -497,6 +501,7 @@
       center: (52.5, 5.2509, -40.0),
       half_extents: (2.575, 1.75, 0.03),
       rotation: (0.0, 0.70711, 0.0, -0.7071036),
+      build: Some(12),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Diagonal_Corner_Left_Brown (3)/Exterior_Wall_Fixed/Collider",
@@ -506,6 +511,7 @@
       center: (52.5, 5.2509, -40.0),
       half_extents: (2.5, 1.75, 0.05),
       rotation: (0.0, 0.70711, 0.0, -0.7071036),
+      build: Some(12),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Diagonal_Corner_Right_Brown (1)/Collider",
@@ -515,6 +521,7 @@
       center: (52.5001, 5.2509, -45.0),
       half_extents: (2.575, 1.75, 0.03),
       rotation: (0.0, -0.7071141, 0.0, 0.7070995),
+      build: Some(9),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Diagonal_Corner_Right_Brown (1)/Exterior_Wall_Fixed/Collider",
@@ -524,6 +531,7 @@
       center: (52.5001, 5.2509, -45.0),
       half_extents: (2.5, 1.75, 0.05),
       rotation: (0.0, -0.7071141, 0.0, 0.7070995),
+      build: Some(9),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Diagonal_Corner_Right_Brown (2)/Collider",
@@ -533,6 +541,7 @@
       center: (45.0001, 5.2509, -47.5001),
       half_extents: (2.575, 1.75, 0.03),
       rotation: (0.0, -0.000011920928, 0.0, 1.0),
+      build: Some(15),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Diagonal_Corner_Right_Brown (2)/Exterior_Wall_Fixed/Collider",
@@ -542,6 +551,7 @@
       center: (45.0001, 5.2509, -47.5001),
       half_extents: (2.5, 1.75, 0.05),
       rotation: (0.0, -0.000011920928, 0.0, 1.0),
+      build: Some(15),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Diagonal_Corner_Right_Brown (3)/Collider",
@@ -551,6 +561,7 @@
       center: (42.5, 5.2509, -40.0001),
       half_extents: (2.575, 1.75, 0.03),
       rotation: (0.0, 0.7070974, 0.0, 0.7071162),
+      build: Some(10),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Diagonal_Corner_Right_Brown (3)/Exterior_Wall_Fixed/Collider",
@@ -560,6 +571,7 @@
       center: (42.5, 5.2509, -40.0001),
       half_extents: (2.5, 1.75, 0.05),
       rotation: (0.0, 0.7070974, 0.0, 0.7071162),
+      build: Some(10),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Door_Left_Brown/Collider",
@@ -569,6 +581,7 @@
       center: (45.0, 5.2509, -37.5001),
       half_extents: (2.575, 1.75, 0.03),
       rotation: (0.0, 1.0, 0.0, 0.000003010034),
+      build: Some(2),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Door_Left_Brown/Door_Center_fixed/Collider (1)",
@@ -578,6 +591,7 @@
       center: (46.5923, 5.2509, -37.5001),
       half_extents: (0.9077, 1.75, 0.05),
       rotation: (0.0, 1.0, 0.0, 0.000003010034),
+      build: Some(2),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Door_Left_Brown/Door_Center_fixed/Collider (2)",
@@ -587,6 +601,7 @@
       center: (43.4092, 5.2509, -37.5001),
       half_extents: (0.9092, 1.75, 0.05),
       rotation: (0.0, 1.0, 0.0, 0.000003010034),
+      build: Some(2),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Door_Left_Brown/Door_Center_fixed/Collider (3)",
@@ -596,6 +611,7 @@
       center: (45.0021, 6.4292, -37.5001),
       half_extents: (0.6832, 0.5717, 0.05),
       rotation: (0.0, 1.0, 0.0, 0.000003010034),
+      build: Some(2),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Window_Awning_Big_Right_Brown/Collider",
@@ -605,6 +621,7 @@
       center: (50.0, 5.2509, -37.5),
       half_extents: (2.575, 1.75, 0.03),
       rotation: (0.0, 1.0, 0.0, 0.0000036060803),
+      build: Some(0),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Window_Awning_Big_Right_Brown/Exterior_Wall_Fixed/Collider",
@@ -614,6 +631,7 @@
       center: (50.0, 5.2509, -37.5),
       half_extents: (2.5, 1.75, 0.05),
       rotation: (0.0, 1.0, 0.0, 0.0000036060803),
+      build: Some(0),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Floor_Brown (1)/EditCollider",
@@ -623,6 +641,7 @@
       center: (50.0001, 3.5509, -45.0),
       half_extents: (2.5, 0.05, 2.5),
       rotation: (0.0, 0.0000059604636, 0.0, -1.0),
+      build: Some(11),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Floor_Brown (1)/Interior_Floor_Fixed/Collider",
@@ -632,6 +651,7 @@
       center: (50.0001, 3.5509, -45.0),
       half_extents: (2.5, 0.05, 2.5),
       rotation: (0.0, 0.0000059604636, 0.0, -1.0),
+      build: Some(11),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Floor_Brown (2)/EditCollider",
@@ -641,6 +661,7 @@
       center: (50.0, 3.5509, -40.0),
       half_extents: (2.5, 0.05, 2.5),
       rotation: (0.0, 0.0000059604636, 0.0, -1.0),
+      build: Some(3),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Floor_Brown (2)/Interior_Floor_Fixed/Collider",
@@ -650,6 +671,7 @@
       center: (50.0, 3.5509, -40.0),
       half_extents: (2.5, 0.05, 2.5),
       rotation: (0.0, 0.0000059604636, 0.0, -1.0),
+      build: Some(3),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Floor_Brown (3)/EditCollider",
@@ -659,6 +681,7 @@
       center: (45.0, 3.5509, -40.0001),
       half_extents: (2.5, 0.05, 2.5),
       rotation: (0.0, 0.0000059604636, 0.0, -1.0),
+      build: Some(14),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Floor_Brown (3)/Interior_Floor_Fixed/Collider",
@@ -668,6 +691,7 @@
       center: (45.0, 3.5509, -40.0001),
       half_extents: (2.5, 0.05, 2.5),
       rotation: (0.0, 0.0000059604636, 0.0, -1.0),
+      build: Some(14),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Floor_Brown/EditCollider",
@@ -677,6 +701,7 @@
       center: (45.0001, 3.5509, -45.0001),
       half_extents: (2.5, 0.05, 2.5),
       rotation: (0.0, 0.0000059604636, 0.0, -1.0),
+      build: Some(5),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Floor_Brown/Interior_Floor_Fixed/Collider",
@@ -686,6 +711,7 @@
       center: (45.0001, 3.5509, -45.0001),
       half_extents: (2.5, 0.05, 2.5),
       rotation: (0.0, 0.0000059604636, 0.0, -1.0),
+      build: Some(5),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Roof_Top_Brown (4)/EditCollider",
@@ -695,6 +721,7 @@
       center: (50.0001, 7.0509, -45.0),
       half_extents: (2.5, 0.05, 2.5),
       rotation: (0.0, 0.0000059604636, 0.0, -1.0),
+      build: Some(6),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Roof_Top_Brown (4)/Interior_Floor_Fixed/Collider",
@@ -704,6 +731,7 @@
       center: (50.0001, 7.0509, -45.0),
       half_extents: (2.5, 0.05, 2.5),
       rotation: (0.0, 0.0000059604636, 0.0, -1.0),
+      build: Some(6),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Roof_Top_Brown (6)/EditCollider",
@@ -713,6 +741,7 @@
       center: (45.0001, 7.0509, -45.0001),
       half_extents: (2.5, 0.05, 2.5),
       rotation: (0.0, 0.0000059604636, 0.0, -1.0),
+      build: Some(13),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Roof_Top_Brown (6)/Interior_Floor_Fixed/Collider",
@@ -722,6 +751,7 @@
       center: (45.0001, 7.0509, -45.0001),
       half_extents: (2.5, 0.05, 2.5),
       rotation: (0.0, 0.0000059604636, 0.0, -1.0),
+      build: Some(13),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Roof_Top_Brown (7)/EditCollider",
@@ -731,6 +761,7 @@
       center: (45.0, 7.0509, -40.0001),
       half_extents: (2.5, 0.05, 2.5),
       rotation: (0.0, 0.0000059604636, 0.0, -1.0),
+      build: Some(4),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Roof_Top_Brown (7)/Interior_Floor_Fixed/Collider",
@@ -740,6 +771,7 @@
       center: (45.0, 7.0509, -40.0001),
       half_extents: (2.5, 0.05, 2.5),
       rotation: (0.0, 0.0000059604636, 0.0, -1.0),
+      build: Some(4),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Roof_Top_Brown_Sign_Planet/EditCollider",
@@ -749,6 +781,7 @@
       center: (50.0, 7.0509, -40.0),
       half_extents: (2.5, 0.05, 2.5),
       rotation: (0.0, 0.0000059604636, 0.0, -1.0),
+      build: Some(1),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Roof_Top_Brown_Sign_Planet/Interior_Floor_Fixed/Collider",
@@ -758,6 +791,7 @@
       center: (50.0, 7.0509, -40.0),
       half_extents: (2.5, 0.05, 2.5),
       rotation: (0.0, 0.0000059604636, 0.0, -1.0),
+      build: Some(1),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Roof_Top_Brown_Sign_Planet/Interior_Floor_Fixed/Shop_Sign_Planet_001/Rotated Box Collider",
@@ -767,6 +801,7 @@
       center: (47.4953, 8.6035, -42.4063),
       half_extents: (0.117, 1.4726, 0.1332),
       rotation: (0.9942019, 0.000055382476, -0.1075303, 0.0002270515),
+      build: Some(1),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Roof_Top_Brown_Sign_Planet/Interior_Floor_Fixed/Shop_Sign_Planet_001/Rotated Box Collider #2",
@@ -776,6 +811,7 @@
       center: (47.4936, 11.7392, -42.417),
       half_extents: (0.0371, 3.6879, 1.5276),
       rotation: (0.6301314, 0.7548855, -0.085019134, -0.16079198),
+      build: Some(1),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Roof_Top_Brown_Sign_Planet/Interior_Floor_Fixed/Shop_Sign_Planet_001/Rotated Box Collider #3",
@@ -785,6 +821,7 @@
       center: (47.4936, 11.7392, -42.417),
       half_extents: (0.037, 3.6879, 1.5276),
       rotation: (0.5206363, 0.66488516, -0.36742967, -0.38969377),
+      build: Some(1),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Roof_Top_Brown_Sign_Planet/Interior_Floor_Fixed/Shop_Sign_Planet_001/Rotated Box Collider #4",
@@ -794,6 +831,7 @@
       center: (47.4936, 11.7392, -42.417),
       half_extents: (0.037, 3.6879, 1.5276),
       rotation: (0.33187518, 0.47366524, -0.593902, -0.559268),
+      build: Some(1),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Roof_Top_Brown_Sign_Planet/Interior_Floor_Fixed/Shop_Sign_Planet_001/Rotated Box Collider #5",
@@ -803,6 +841,7 @@
       center: (47.4936, 11.7392, -42.417),
       half_extents: (0.037, 3.6879, 1.5276),
       rotation: (0.64370126, 0.7299561, 0.21033385, 0.092588894),
+      build: Some(1),
     ),
     (
       path: "Map/Environment/Cacti/Prickly_Cactus_01 (27)",
@@ -10054,6 +10093,7 @@
       scale: (1.0, 1.0, 1.0),
       submeshes: Some((5, 1)),
       material: Some(0),
+      build: Some(8),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Diagonal_Corner_Left_Brown (1)/Exterior_Wall_Fixed/Shop_Roof_Corner_Diagonal_Fixed",
@@ -10063,6 +10103,7 @@
       scale: (1.0, 1.0, 1.0),
       submeshes: Some((3, 1)),
       material: Some(0),
+      build: Some(8),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Diagonal_Corner_Left_Brown (2)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -10072,6 +10113,7 @@
       scale: (1.0, 1.0, 1.0),
       submeshes: Some((13, 1)),
       material: Some(0),
+      build: Some(7),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Diagonal_Corner_Left_Brown (2)/Exterior_Wall_Fixed/Shop_Roof_Corner_Diagonal_Fixed",
@@ -10081,6 +10123,7 @@
       scale: (1.0, 1.0, 1.0),
       submeshes: Some((0, 1)),
       material: Some(0),
+      build: Some(7),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Diagonal_Corner_Left_Brown (3)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -10090,6 +10133,7 @@
       scale: (1.0, 1.0, 1.0),
       submeshes: Some((10, 1)),
       material: Some(0),
+      build: Some(12),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Diagonal_Corner_Left_Brown (3)/Exterior_Wall_Fixed/Shop_Roof_Corner_Diagonal_Fixed",
@@ -10099,6 +10143,7 @@
       scale: (1.0, 1.0, 1.0),
       submeshes: Some((6, 1)),
       material: Some(0),
+      build: Some(12),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Diagonal_Corner_Right_Brown (1)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -10108,6 +10153,7 @@
       scale: (1.0, 1.0, 1.0),
       submeshes: Some((20, 1)),
       material: Some(0),
+      build: Some(9),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Diagonal_Corner_Right_Brown (1)/Exterior_Wall_Fixed/Shop_Roof_Corner_Diagonal_Fixed",
@@ -10117,6 +10163,7 @@
       scale: (1.0, 1.0, 1.0),
       submeshes: Some((3, 1)),
       material: Some(0),
+      build: Some(9),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Diagonal_Corner_Right_Brown (2)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -10126,6 +10173,7 @@
       scale: (1.0, 1.0, 1.0),
       submeshes: Some((14, 1)),
       material: Some(0),
+      build: Some(15),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Diagonal_Corner_Right_Brown (2)/Exterior_Wall_Fixed/Shop_Roof_Corner_Diagonal_Fixed",
@@ -10135,6 +10183,7 @@
       scale: (1.0, 1.0, 1.0),
       submeshes: Some((2, 1)),
       material: Some(0),
+      build: Some(15),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Diagonal_Corner_Right_Brown (3)/Exterior_Wall_Fixed/Exterior_Wall_fixed",
@@ -10144,6 +10193,7 @@
       scale: (1.0, 1.0, 1.0),
       submeshes: Some((19, 1)),
       material: Some(0),
+      build: Some(10),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Diagonal_Corner_Right_Brown (3)/Exterior_Wall_Fixed/Shop_Roof_Corner_Diagonal_Fixed",
@@ -10153,6 +10203,7 @@
       scale: (1.0, 1.0, 1.0),
       submeshes: Some((1, 1)),
       material: Some(0),
+      build: Some(10),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Door_Left_Brown/Door_Center_fixed/Exterior_Wall_Door_Center_fixed",
@@ -10162,6 +10213,7 @@
       scale: (1.0, 1.0, 1.0),
       submeshes: Some((3, 2)),
       material: Some(0),
+      build: Some(2),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Door_Left_Brown/Door_Center_fixed/Shop_Awning_001_Fixed",
@@ -10171,6 +10223,7 @@
       scale: (1.0, 1.0, 1.0),
       submeshes: Some((4, 1)),
       material: Some(0),
+      build: Some(2),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Door_Left_Brown/Shop_Roof_Corner_Diagonal_Fixed",
@@ -10180,6 +10233,7 @@
       scale: (1.0, 1.0, 1.0),
       submeshes: Some((4, 1)),
       material: Some(0),
+      build: Some(2),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Window_Awning_Big_Right_Brown/Exterior_Wall_Fixed/Shop_Awning_002_Fixed",
@@ -10189,6 +10243,7 @@
       scale: (1.0, 1.0, 1.0),
       submeshes: Some((13, 1)),
       material: Some(0),
+      build: Some(0),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Window_Awning_Big_Right_Brown/Exterior_Wall_Fixed/Shop_Window_Center_Big_fixed",
@@ -10198,6 +10253,7 @@
       scale: (1.0, 1.0, 1.0),
       submeshes: Some((9, 1)),
       material: Some(0),
+      build: Some(0),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Window_Awning_Big_Right_Brown/Shop_Roof_Corner_Diagonal_Fixed",
@@ -10207,6 +10263,7 @@
       scale: (1.0, 1.0, 1.0),
       submeshes: Some((0, 1)),
       material: Some(0),
+      build: Some(0),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Floor_Brown (1)/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -10216,6 +10273,7 @@
       scale: (1.0, 1.0, 1.0),
       submeshes: Some((10, 1)),
       material: Some(0),
+      build: Some(11),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Floor_Brown (2)/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -10225,6 +10283,7 @@
       scale: (1.0, 1.0, 1.0),
       submeshes: Some((0, 1)),
       material: Some(0),
+      build: Some(3),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Floor_Brown (3)/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -10234,6 +10293,7 @@
       scale: (1.0, 1.0, 1.0),
       submeshes: Some((18, 1)),
       material: Some(0),
+      build: Some(14),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Floor_Brown/Interior_Floor_Fixed/Interior_Floor_fixed",
@@ -10243,6 +10303,7 @@
       scale: (1.0, 1.0, 1.0),
       submeshes: Some((1, 1)),
       material: Some(0),
+      build: Some(5),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Roof_Top_Brown (4)/Interior_Floor_Fixed/Shop_Roof_Top_Fixed",
@@ -10252,6 +10313,7 @@
       scale: (1.0, 1.0, 1.0),
       submeshes: Some((15, 1)),
       material: Some(0),
+      build: Some(6),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Roof_Top_Brown (6)/Interior_Floor_Fixed/Shop_Roof_Top_Fixed",
@@ -10261,6 +10323,7 @@
       scale: (1.0, 1.0, 1.0),
       submeshes: Some((22, 1)),
       material: Some(0),
+      build: Some(13),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Roof_Top_Brown (7)/Interior_Floor_Fixed/Shop_Roof_Top_Fixed",
@@ -10270,6 +10333,7 @@
       scale: (1.0, 1.0, 1.0),
       submeshes: Some((8, 1)),
       material: Some(0),
+      build: Some(4),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Roof_Top_Brown_Sign_Planet/Interior_Floor_Fixed/Shop_Roof_Top_Fixed",
@@ -10279,6 +10343,7 @@
       scale: (1.0, 1.0, 1.0),
       submeshes: Some((6, 1)),
       material: Some(0),
+      build: Some(1),
     ),
     (
       path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Roof_Top_Brown_Sign_Planet/Interior_Floor_Fixed/Shop_Sign_Planet_001",
@@ -10287,6 +10352,7 @@
       rotation: (-0.752507, -0.03922763, -0.06834286, -0.65385306),
       scale: (5.0955, 5.0955, 5.0955),
       material: Some(1),
+      build: Some(1),
     ),
     (
       path: "Map/Environment/Cacti/Prickly_Cactus_01 (27)/Mesh",
@@ -11029,6 +11095,7 @@
       a: (47.491, 11.6618, -42.4401),
       b: (47.491, 11.6618, -42.4401),
       radius: 1.7325,
+      build: Some(1),
     ),
     (
       path: "Map/Environment/Cacti/Prickly_Cactus_01 (27)/Mesh/Capsule Collider",
@@ -11572,4 +11639,166 @@
     ),
   ],
   glide_height: Some(50.0),
+  scene_builds: [
+    (
+      path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Window_Awning_Big_Right_Brown",
+      kind: Wall,
+      position: (50.0, 5.251, -37.5),
+      rotation: (0.0, 1.0, 0.0, 0.0000036060803),
+      max_health: 150,
+      material: 0,
+      is_prop: false,
+      drops_materials: true,
+    ),
+    (
+      path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Roof_Top_Brown_Sign_Planet",
+      kind: Floor,
+      position: (50.0, 7.001, -40.0),
+      rotation: (0.0, 0.0000059604636, 0.0, -1.0),
+      max_health: 150,
+      material: 0,
+      is_prop: false,
+      drops_materials: true,
+    ),
+    (
+      path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Door_Left_Brown",
+      kind: Wall,
+      position: (45.0, 5.251, -37.5),
+      rotation: (0.0, 1.0, 0.0, 0.000003010034),
+      max_health: 150,
+      material: 0,
+      is_prop: false,
+      drops_materials: true,
+    ),
+    (
+      path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Floor_Brown (2)",
+      kind: Floor,
+      position: (50.0, 3.501, -40.0),
+      rotation: (0.0, 0.0000059604636, 0.0, -1.0),
+      max_health: 150,
+      material: 0,
+      is_prop: false,
+      drops_materials: true,
+    ),
+    (
+      path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Roof_Top_Brown (7)",
+      kind: Floor,
+      position: (45.0, 7.001, -40.0),
+      rotation: (0.0, 0.0000059604636, 0.0, -1.0),
+      max_health: 150,
+      material: 0,
+      is_prop: false,
+      drops_materials: true,
+    ),
+    (
+      path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Floor_Brown",
+      kind: Floor,
+      position: (45.0, 3.501, -45.0),
+      rotation: (0.0, 0.0000059604636, 0.0, -1.0),
+      max_health: 150,
+      material: 0,
+      is_prop: false,
+      drops_materials: true,
+    ),
+    (
+      path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Roof_Top_Brown (4)",
+      kind: Floor,
+      position: (50.0, 7.001, -45.0),
+      rotation: (0.0, 0.0000059604636, 0.0, -1.0),
+      max_health: 150,
+      material: 0,
+      is_prop: false,
+      drops_materials: true,
+    ),
+    (
+      path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Diagonal_Corner_Left_Brown (2)",
+      kind: Wall,
+      position: (50.0, 5.251, -47.5),
+      rotation: (0.0, 0.0000059753647, 0.0, -1.0),
+      max_health: 150,
+      material: 0,
+      is_prop: false,
+      drops_materials: true,
+    ),
+    (
+      path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Diagonal_Corner_Left_Brown (1)",
+      kind: Wall,
+      position: (42.5, 5.251, -45.0),
+      rotation: (0.0, -0.7071015, 0.0, -0.7071121),
+      max_health: 150,
+      material: 0,
+      is_prop: false,
+      drops_materials: true,
+    ),
+    (
+      path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Diagonal_Corner_Right_Brown (1)",
+      kind: Wall,
+      position: (52.5, 5.251, -45.0),
+      rotation: (0.0, -0.7071141, 0.0, 0.7070995),
+      max_health: 150,
+      material: 0,
+      is_prop: false,
+      drops_materials: true,
+    ),
+    (
+      path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Diagonal_Corner_Right_Brown (3)",
+      kind: Wall,
+      position: (42.5, 5.251, -40.0),
+      rotation: (0.0, 0.7070974, 0.0, 0.7071162),
+      max_health: 150,
+      material: 0,
+      is_prop: false,
+      drops_materials: true,
+    ),
+    (
+      path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Floor_Brown (1)",
+      kind: Floor,
+      position: (50.0, 3.501, -45.0),
+      rotation: (0.0, 0.0000059604636, 0.0, -1.0),
+      max_health: 150,
+      material: 0,
+      is_prop: false,
+      drops_materials: true,
+    ),
+    (
+      path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Diagonal_Corner_Left_Brown (3)",
+      kind: Wall,
+      position: (52.5, 5.251, -40.0),
+      rotation: (0.0, 0.70711, 0.0, -0.7071036),
+      max_health: 150,
+      material: 0,
+      is_prop: false,
+      drops_materials: true,
+    ),
+    (
+      path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Roof_Top_Brown (6)",
+      kind: Floor,
+      position: (45.0, 7.001, -45.0),
+      rotation: (0.0, 0.0000059604636, 0.0, -1.0),
+      max_health: 150,
+      material: 0,
+      is_prop: false,
+      drops_materials: true,
+    ),
+    (
+      path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shops_Floor_Brown (3)",
+      kind: Floor,
+      position: (45.0, 3.501, -40.0),
+      rotation: (0.0, 0.0000059604636, 0.0, -1.0),
+      max_health: 150,
+      material: 0,
+      is_prop: false,
+      drops_materials: true,
+    ),
+    (
+      path: "Map/Environment/Buildings/Brown_Shop_WesternUFO/Shop_Roof_Diagonal_Corner_Right_Brown (2)",
+      kind: Wall,
+      position: (45.0, 5.251, -47.5),
+      rotation: (0.0, -0.000011920928, 0.0, 1.0),
+      max_health: 150,
+      material: 0,
+      is_prop: false,
+      drops_materials: true,
+    ),
+  ],
 )

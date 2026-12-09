@@ -368,6 +368,50 @@ impl Solid {
     }
 }
 
+/// The map's colliders a player collides with that `keep` (path, scene build) takes, each with the scene
+/// build it belongs to: not triggers, on a layer the `OurPlayer` layer collides with (the local player's
+/// layer, whose controller moves it in the original). Boxes (the ground first), then meshes (a convex one is
+/// already its hull in the data), then capsules, each in the map's order.
+pub fn map_solids(
+    map: &rusty1v1_data::map::MapLayout,
+    keep: impl Fn(&str, Option<u32>) -> bool,
+) -> Vec<(Option<u32>, Solid)> {
+    let player = map.layers.iter().find(|l| l.name == "OurPlayer");
+    let solid = |layer: &str, trigger: bool| {
+        !trigger && player.is_none_or(|p| p.collides_with.iter().any(|l| l == layer))
+    };
+    let boxes = map
+        .ground
+        .iter()
+        .map(|g| &g.collider)
+        .chain(&map.colliders)
+        .filter(|b| solid(&b.layer, b.is_trigger) && keep(&b.path, b.build))
+        .map(|b| {
+            (
+                b.build,
+                Solid::Box(Obb::new(b.center, b.half_extents, b.rotation)),
+            )
+        });
+    let meshes = map
+        .meshes
+        .iter()
+        .filter(|m| solid(&m.layer, m.is_trigger) && keep(&m.path, m.build))
+        .map(|m| {
+            let v = |i: u32| m.vertices[i as usize];
+            let tris = m.triangles.iter().map(|t| t.map(v)).collect();
+            (m.build, Solid::Mesh(TriMesh::new(tris)))
+        });
+    let capsules = map
+        .capsules
+        .iter()
+        .filter(|c| solid(&c.layer, c.is_trigger) && keep(&c.path, c.build))
+        .map(|c| {
+            let (a, b, r) = (c.a, c.b, c.radius);
+            (c.build, Solid::Capsule { a, b, r })
+        });
+    boxes.chain(meshes).chain(capsules).collect()
+}
+
 /// Entry distance of a ray into a sphere (`None` if it starts inside or misses).
 pub fn ray_sphere(o: Vec3, d: Vec3, c: Vec3, r: f32, max: f32) -> Option<f32> {
     let m = o - c;

@@ -51,6 +51,111 @@ impl Piece {
     }
 }
 
+/// The creator of a scene build (`RegisterSceneBuilding` initializes it with `creatorId` -1,
+/// `BuildingNetworkController.cs:303`): nobody's, so nobody edits it.
+pub const SCENE: EntityId = EntityId::MAX;
+
+impl Piece {
+    /// A scene build ([`ScenePiece`]); its id is its index in `MapLayout::scene_builds`.
+    pub fn is_scene(&self) -> bool {
+        self.creator == SCENE
+    }
+}
+
+/// A scene-placed building (`Building` with `IsSceneBuilding`, `docs/map/building.md` §3.3) as the sim keeps
+/// it: its own colliders from the scene (not a prefab shape), and whether they hold it up.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ScenePiece {
+    pub shape: Shape,
+    /// One of its colliders is on layer `Ground` or `InvisibleWall`: `IsTouchingAnything` always finds it,
+    /// because `GetCollidingNeighbors` skips only colliders on the building's own GameObject
+    /// (`BuildingManager.cs:254`) and a scene build's are on its children (LongTutorial's house walls).
+    pub grounded: bool,
+}
+
+/// The scene builds of a map, in order: their pieces as they start (`Health = MaxHealth`,
+/// `AwakeInternal`, `Building.cs:273`; `placeAtStart` false, so no initial-health regen) and their shapes.
+pub fn scene_pieces(map: &rusty1v1_data::map::MapLayout) -> (Vec<Piece>, Vec<ScenePiece>) {
+    let mut solids: Vec<Vec<PieceSolid>> = vec![Vec::new(); map.scene_builds.len()];
+    for (build, solid) in crate::collide::map_solids(map, |_, b| b.is_some()) {
+        if let Some(i) = build {
+            // Shots and pickaxes hit them, as every map solid (`Building.TakeHit` through the hit collider's
+            // `Building` parent).
+            solids[i as usize].push(PieceSolid {
+                solid,
+                blocks_shots: true,
+                door: false,
+            });
+        }
+    }
+    let ground_layer = |l: &str| l == "Ground" || l == "InvisibleWall";
+    let mut grounded = vec![false; map.scene_builds.len()];
+    let layers = map
+        .colliders
+        .iter()
+        .filter(|c| !c.is_trigger)
+        .map(|c| (c.build, &c.layer))
+        .chain(
+            map.meshes
+                .iter()
+                .filter(|m| !m.is_trigger)
+                .map(|m| (m.build, &m.layer)),
+        )
+        .chain(
+            map.capsules
+                .iter()
+                .filter(|c| !c.is_trigger)
+                .map(|c| (c.build, &c.layer)),
+        );
+    for (b, l) in layers {
+        if let Some(b) = b.filter(|_| ground_layer(l)) {
+            grounded[b as usize] = true;
+        }
+    }
+    let pieces = map
+        .scene_builds
+        .iter()
+        .enumerate()
+        .map(|(i, b)| Piece {
+            id: i as PieceId,
+            kind: b.kind,
+            pos: b.position,
+            yaw_deg: crate::world::yaw_of(b.rotation)
+                .to_degrees()
+                .rem_euclid(360.0),
+            creator: SCENE,
+            health: b.max_health,
+            max_health: b.max_health,
+            mask: 0,
+            option: 0,
+            created: 0,
+            collapse_ticks: None,
+            door_deg: 0.0,
+        })
+        .collect();
+    let shapes = solids
+        .into_iter()
+        .zip(grounded)
+        .map(|(solids, grounded)| {
+            let aabb = solids
+                .iter()
+                .map(|s| s.solid.aabb())
+                .fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(lo, hi), (a, b)| {
+                    (lo.min(a), hi.max(b))
+                });
+            ScenePiece {
+                shape: Shape {
+                    solids,
+                    aabb,
+                    edit_box: None,
+                },
+                grounded,
+            }
+        })
+        .collect();
+    (pieces, shapes)
+}
+
 /// `BuildingType` as its Unity value.
 pub fn kind_index(k: BuildingType) -> i32 {
     match k {

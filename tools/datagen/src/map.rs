@@ -421,16 +421,38 @@ fn extract(re: &Path, dump: &str, scene: &str, modes: &Table, guids: &Guids) -> 
         let path = s.path(c.go)?;
         let (raw, tris) = crate::prefab::mesh_asset(guids.get(g)?)?;
         let (p, q, scl) = s.world(s.go_tr[&c.go])?;
-        let vertices: Vec<Vec3> = raw.iter().map(|&v| bevy_pos(p + q * (scl * v))).collect();
+        let mut vertices: Vec<Vec3> = raw.iter().map(|&v| bevy_pos(p + q * (scl * v))).collect();
         // The Z mirror flips the winding, and so does a mirroring scale.
         let mirrored = scl.x * scl.y * scl.z < 0.0;
-        let triangles = tris
+        let mut triangles: Vec<[u32; 3]> = tris
             .iter()
-            .map(|t| -> Res<[u32; 3]> {
+            .map(|t| {
                 let [a, b, c] = t.map(|i| i as u32);
-                Ok(if mirrored { [a, b, c] } else { [a, c, b] })
+                if mirrored {
+                    [a, b, c]
+                } else {
+                    [a, c, b]
+                }
             })
-            .collect::<Res<_>>()?;
+            .collect();
+        // `m_Convex`: PhysX collides with the hull of the vertices. A flat mesh has none: kept as it is.
+        let hull = c
+            .convex
+            .then(|| crate::hull::hull(&vertices.iter().map(|v| v.as_dvec3()).collect::<Vec<_>>()))
+            .flatten();
+        let convex = hull.is_some();
+        if let Some(h) = hull {
+            let mut used: Vec<usize> = h.iter().flatten().copied().collect();
+            used.sort_unstable();
+            used.dedup();
+            let at: HashMap<usize, u32> = used
+                .iter()
+                .enumerate()
+                .map(|(k, &i)| (i, k as u32))
+                .collect();
+            triangles = h.iter().map(|t| t.map(|i| at[&i])).collect();
+            vertices = used.iter().map(|&i| vertices[i]).collect();
+        }
         let go = &s.gos[&c.go];
         meshes.push(MeshCollider {
             layer: common.layer_name(go.layer)?,
@@ -438,6 +460,8 @@ fn extract(re: &Path, dump: &str, scene: &str, modes: &Table, guids: &Guids) -> 
             is_trigger: c.trigger,
             vertices,
             triangles,
+            convex,
+            build: build_of(s, &common.build_roots, c.go)?,
             path,
         });
     }
@@ -495,6 +519,7 @@ fn extract(re: &Path, dump: &str, scene: &str, modes: &Table, guids: &Guids) -> 
             },
             submeshes: r.batch,
             material,
+            build: build_of(s, &common.build_roots, r.go)?,
         });
     }
     props.sort_by(|a, b| a.path.cmp(&b.path));
@@ -866,6 +891,58 @@ struct Common {
     /// Boxes on layer `Ground`, with their GameObject's world transform.
     ground: Vec<(BoxCollider, (DVec3, DQuat, DVec3))>,
     layer_names: HashMap<i32, String>,
+    /// The GameObject of each kept scene build, to its index in `layout.scene_builds`.
+    build_roots: HashMap<i64, u32>,
+}
+
+/// The scene build a GameObject belongs to: its nearest ancestor (or itself) in `roots`.
+fn build_of(s: &Scene, roots: &HashMap<i64, u32>, go: i64) -> Res<Option<u32>> {
+    let mut t = s.go_tr[&go];
+    loop {
+        let tr = s.tr(t)?;
+        if let Some(&i) = roots.get(&tr.go) {
+            return Ok(Some(i));
+        }
+        if tr.father == 0 {
+            return Ok(None);
+        }
+        t = tr.father;
+    }
+}
+
+/// `BuildingNetworkController.InitializeSceneBuildings` (`BuildingNetworkController.cs:312`): the
+/// controller's `_sceneBuildings`, in order, those with `IsSceneBuilding` (and active at load: an inactive
+/// one has nothing to collide or draw), at `GetGridSnappedPosition` (rounded to the millimetre, `:403`).
+fn scene_builds(s: &Scene) -> Res<(Vec<SceneBuild>, HashMap<i64, u32>)> {
+    let (mut out, mut roots) = (Vec::new(), HashMap::new());
+    for id in &s.scene_buildings {
+        let Some(b) = s.buildings.get(id) else {
+            continue;
+        };
+        let f = |k: &str| -> Res<&str> {
+            b.fields
+                .get(k)
+                .map(String::as_str)
+                .ok_or_else(|| format!("scene building &{id} has no {k}").into())
+        };
+        if f("IsSceneBuilding")? != "1" || !s.active(b.go)? {
+            continue;
+        }
+        let (p, q, _) = s.world(s.go_tr[&b.go])?;
+        let snapped = DVec3::from_array((p * 1000.0).to_array().map(f64::round_ties_even)) / 1000.0;
+        roots.insert(b.go, out.len() as u32);
+        out.push(SceneBuild {
+            path: s.path(b.go)?,
+            kind: rusty1v1_data::building::BuildingType::from_unity(f("BuildingType")?.parse()?),
+            position: bevy_pos(snapped),
+            rotation: bevy_rot(q),
+            max_health: f("MaxHealth")?.parse()?,
+            material: f("AmountOfMaterialInBuilding")?.parse()?,
+            is_prop: f("IsProp")? == "1",
+            drops_materials: f("DropsBuildingMaterialsOnHit")? == "1",
+        });
+    }
+    Ok((out, roots))
 }
 
 impl Common {
@@ -976,6 +1053,7 @@ fn common(re: &Path, map: &serde_json::Value, scene_label: &str) -> Res<Common> 
     for r in &layer_rows.rows {
         layer_names.insert(r.i32("index")?, r.str("name")?.to_owned());
     }
+    let (builds, build_roots) = scene_builds(&s)?;
     let (mut ground, mut non_buildable, mut colliders) = (Vec::new(), Vec::new(), Vec::new());
     let mut capsules = Vec::new();
     for c in &s.colliders {
@@ -1023,6 +1101,7 @@ fn common(re: &Path, map: &serde_json::Value, scene_label: &str) -> Res<Common> 
                 a: bevy_pos(mid - off),
                 b: bevy_pos(mid + off),
                 radius: ((r * 1e4).round() / 1e4) as f32,
+                build: build_of(&s, &build_roots, c.go)?,
                 path,
             });
             continue;
@@ -1037,6 +1116,7 @@ fn common(re: &Path, map: &serde_json::Value, scene_label: &str) -> Res<Common> 
             center: bevy_pos(p + q * (scl * center)),
             half_extents: round_v((scl * size).abs() / 2.0).as_vec3(),
             rotation: bevy_rot(q),
+            build: build_of(&s, &build_roots, c.go)?,
             path,
         };
         match b.layer.as_str() {
@@ -1135,12 +1215,14 @@ fn common(re: &Path, map: &serde_json::Value, scene_label: &str) -> Res<Common> 
         loot: None,
         bot_graph: None,
         pickup_spawners: Vec::new(),
+        scene_builds: builds,
     };
     Ok(Common {
         scene: s,
         layout,
         ground,
         layer_names,
+        build_roots,
     })
 }
 

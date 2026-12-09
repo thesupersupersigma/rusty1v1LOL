@@ -76,6 +76,8 @@ pub struct Config {
     /// §1.16).
     pub uses_loadout: bool,
     pub building: BuildingFile,
+    /// The map's scene builds ([`bld::scene_pieces`]), by piece id (= index in `map.scene_builds`).
+    pub scene: Vec<bld::ScenePiece>,
 }
 
 impl Config {
@@ -250,6 +252,7 @@ impl World {
             starting,
             uses_loadout: m.uses_loadout && data.modes.loadout.loadouts_enabled,
             building: data.building.clone(),
+            scene: bld::scene_pieces(map).1,
         };
         let mut w = Self {
             cfg,
@@ -277,6 +280,17 @@ impl World {
             shapes: BTreeMap::new(),
             prop_cache: Default::default(),
         };
+        w.add_scene_pieces();
+        // A scene build the sim's support test finds unheld as the scene loads (a few on the BR maps: the
+        // school's door frames, satellite dishes) stands as placed: the original checks support only around a
+        // building that died (`DestroyBuildingRemote`), with probe points the sim's bounds stand in for
+        // (inferred).
+        w.check_support();
+        for p in w.pieces.values_mut() {
+            if p.collapse_ticks.take().is_some() {
+                w.cfg.scene[p.id as usize].grounded = true;
+            }
+        }
         w.br = crate::br::init(&w);
         w.ball = crate::ball::init(&w);
         w.zombies = crate::zombies::init(&w);
@@ -475,6 +489,7 @@ impl World {
                 g.scores = players.iter().map(|&p| (p, 0)).collect();
                 self.pieces.clear();
                 self.shapes.clear();
+                self.add_scene_pieces();
                 for &p in &players {
                     let (pos, yaw) = self.spawn_point(p, false);
                     self.reset_avatar(p, pos, yaw, false);
@@ -820,14 +835,19 @@ impl World {
         events
     }
 
-    /// Every build dies (`BuildingNetworkController.KillAllBuildings(false)`: this map has no scene builds).
+    /// Every player build dies; the scene builds stay (`BuildingNetworkController.KillAllBuildings(false)`,
+    /// `BuildingNetworkController.cs:204-215`).
     pub(crate) fn kill_all_pieces(&mut self, events: &mut Vec<SimEvent>) {
-        if self.pieces.is_empty() {
+        if self.pieces.values().all(Piece::is_scene) {
             return;
         }
         // `set_state` drops the colliders of removed pieces with them.
         let mut s = self.state();
-        let gone: Vec<_> = std::mem::take(&mut s.pieces).into_keys().collect();
+        let gone: Vec<_> = s
+            .pieces
+            .extract_if(.., |_, p| !p.is_scene())
+            .map(|(id, _)| id)
+            .collect();
         self.set_state(s);
         events.extend(gone.into_iter().map(|piece| SimEvent::PieceRemoved {
             piece,
@@ -1163,16 +1183,43 @@ impl World {
         self.reposition(pid);
     }
 
+    /// The scene builds as the scene loads them (`InitializeSceneBuildings`): a new world, a new match (a new
+    /// scene in the original). Their ids are their indices; player pieces' ids come after them.
+    pub(crate) fn add_scene_pieces(&mut self) {
+        let (pieces, _) = bld::scene_pieces(&self.cfg.map);
+        self.next_piece = self.next_piece.max(pieces.len() as PieceId);
+        for p in pieces {
+            let id = p.id;
+            self.pieces.insert(id, p);
+            self.reshape(id);
+        }
+    }
+
+    /// The bounds of a piece for support and neighbours: a scene build's own colliders, a player piece's
+    /// full shape ([`bld::bounds`]).
+    fn piece_bounds(&self, p: &Piece) -> (Vec3, Vec3) {
+        if p.is_scene() {
+            return self
+                .cfg
+                .scene
+                .get(p.id as usize)
+                .map_or((p.pos, p.pos), |s| s.shape.aabb);
+        }
+        self.cfg
+            .piece(p.kind)
+            .map_or((p.pos, p.pos), |d| bld::bounds(d, p.kind, p.pos, p.yaw_deg))
+    }
+
     /// The colliders of piece `pid` as they are now (`None` once it is gone).
     pub fn piece_shape(&self, pid: PieceId) -> Option<&Shape> {
         self.shapes.get(&pid)
     }
 
     fn reshape(&mut self, pid: PieceId) {
-        let shape = self
-            .pieces
-            .get(&pid)
-            .and_then(|p| Some(bld::shape(self.cfg.piece(p.kind)?, p)));
+        let shape = self.pieces.get(&pid).and_then(|p| match p.is_scene() {
+            true => Some(self.cfg.scene.get(pid as usize)?.shape.clone()),
+            false => Some(bld::shape(self.cfg.piece(p.kind)?, p)),
+        });
         match shape {
             Some(s) => self.shapes.insert(pid, s),
             None => self.shapes.remove(&pid),
@@ -1251,7 +1298,7 @@ impl World {
         let Some(feet) = self.avatar(player).map(|a| a.pos) else {
             return;
         };
-        let Some(p) = self.pieces.get_mut(&pid) else {
+        let Some(p) = self.pieces.get_mut(&pid).filter(|p| !p.is_scene()) else {
             return;
         };
         let Some(def) = self.cfg.piece(p.kind) else {
@@ -1321,16 +1368,11 @@ impl World {
     }
 
     fn piece_touches(&self, p: &Piece, bounds: (Vec3, Vec3)) -> bool {
-        let Some(def) = self.cfg.piece(p.kind) else {
+        if !p.is_scene() && self.cfg.piece(p.kind).is_none() {
             return false;
-        };
+        }
         let c = &self.cfg.building.constants;
-        bld::touching(
-            bld::bounds(def, p.kind, p.pos, p.yaw_deg),
-            bounds,
-            0.05,
-            c.size_x / 4.0,
-        )
+        bld::touching(self.piece_bounds(p), bounds, 0.05, c.size_x / 4.0)
     }
 
     /// Is `pid` close enough for `id` to edit (`IsCloseToBuilding`, from the player's centre)?
@@ -1449,14 +1491,24 @@ impl World {
         let lost = dmg.min(p.health);
         p.health -= lost;
         let (health, max) = (p.health, p.max_health);
+        // A scene build's own `AmountOfMaterialInBuilding` (0: the mode's) and `DropsBuildingMaterialsOnHit`;
+        // its death does not check its neighbours when it `IsProp` (`DestroyBuildingRemote`).
+        let scene = p
+            .is_scene()
+            .then(|| self.cfg.map.scene_builds.get(pid as usize))
+            .flatten()
+            .map(|b| (b.material, b.drops_materials, b.is_prop));
         events.push(SimEvent::PieceDamaged {
             piece: pid,
             attacker,
             damage: dmg,
             health,
         });
-        if melee && !self.cfg.mode.is_building_ammo_unlimited {
-            let budget = self.cfg.mode.default_building_materials_per_building;
+        if melee && !self.cfg.mode.is_building_ammo_unlimited && scene.is_none_or(|b| b.1) {
+            let budget = match scene.map_or(0, |b| b.0) {
+                0 => self.cfg.mode.default_building_materials_per_building,
+                own => own,
+            };
             self.avatars[attacker as usize].materials +=
                 (budget as f32 * lost as f32 / max as f32).ceil() as i32;
         }
@@ -1467,7 +1519,9 @@ impl World {
                 piece: pid,
                 why: PieceEnd::Destroyed,
             });
-            self.check_support();
+            if scene.is_none_or(|b| !b.2) {
+                self.check_support();
+            }
         }
     }
 
@@ -1478,16 +1532,19 @@ impl World {
         let ids: Vec<PieceId> = self.pieces.keys().copied().collect();
         let bounds: Vec<(Vec3, Vec3)> = ids
             .iter()
-            .map(|i| {
-                let p = &self.pieces[i];
-                self.cfg
-                    .piece(p.kind)
-                    .map_or((p.pos, p.pos), |d| bld::bounds(d, p.kind, p.pos, p.yaw_deg))
-            })
+            .map(|i| self.piece_bounds(&self.pieces[i]))
             .collect();
+        let grounded = |p: &Piece| {
+            p.is_scene()
+                && self
+                    .cfg
+                    .scene
+                    .get(p.id as usize)
+                    .is_some_and(|s| s.grounded)
+        };
         let mut supported: Vec<bool> = ids
             .iter()
-            .map(|i| self.on_ground(self.pieces[i].pos))
+            .map(|i| grounded(&self.pieces[i]) || self.on_ground(self.pieces[i].pos))
             .collect();
         let mut stack: Vec<usize> = (0..ids.len()).filter(|&i| supported[i]).collect();
         while let Some(i) = stack.pop() {
@@ -2265,40 +2322,13 @@ pub fn pick_scene(m: &ModeInfo, seed: u64) -> String {
     pool[0].scene.clone()
 }
 
-/// Map colliders a player collides with: not triggers, on a layer the `OurPlayer` layer collides
-/// with (the local player's layer, whose controller moves it in the original).
+/// Map colliders a player collides with ([`collide::map_solids`]), without those of the scene builds
+/// (pieces of their own, [`bld::ScenePiece`]).
 fn static_solids(map: &MapLayout) -> Vec<Solid> {
-    let player = map.layers.iter().find(|l| l.name == "OurPlayer");
-    let solid = |layer: &str, trigger: bool| {
-        !trigger && player.is_none_or(|p| p.collides_with.iter().any(|l| l == layer))
-    };
-    let boxes = map
-        .ground
-        .iter()
-        .map(|g| &g.collider)
-        .chain(&map.colliders)
-        .filter(|b| solid(&b.layer, b.is_trigger))
-        .map(|b| Solid::Box(Obb::new(b.center, b.half_extents, b.rotation)));
-    let meshes = map
-        .meshes
-        .iter()
-        .filter(|m| solid(&m.layer, m.is_trigger))
-        .map(|m| {
-            let v = |i: u32| m.vertices[i as usize];
-            Solid::Mesh(collide::TriMesh::new(
-                m.triangles.iter().map(|t| t.map(v)).collect(),
-            ))
-        });
-    let capsules = map
-        .capsules
-        .iter()
-        .filter(|c| solid(&c.layer, c.is_trigger))
-        .map(|c| Solid::Capsule {
-            a: c.a,
-            b: c.b,
-            r: c.radius,
-        });
-    boxes.chain(meshes).chain(capsules).collect()
+    collide::map_solids(map, |_, build| build.is_none())
+        .into_iter()
+        .map(|(_, s)| s)
+        .collect()
 }
 
 /// Yaw (Bevy convention, see [`PlayerInput::yaw`]) of a rotation's forward (-Z).

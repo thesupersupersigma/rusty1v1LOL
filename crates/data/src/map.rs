@@ -87,6 +87,11 @@ pub struct MapLayout {
     /// The scene's `PickupableSpawner`s (LOLBall_Arena's 18), ordered by path.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pickup_spawners: Vec<PickupSpawnerDef>,
+    /// The scene-placed buildings (`BuildingNetworkController._sceneBuildings`, `docs/map/building.md` §3.3),
+    /// in list order (`InitializeSceneBuildings` gives entry `i` the id `i`). Their colliders and props are in
+    /// `colliders`, `meshes`, `capsules` and `props` with `build: Some(i)`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scene_builds: Vec<SceneBuild>,
 }
 
 /// A `PickupableSpawner` (`DEC/PickupableSpawner.cs`): its pickup appears at `position`, again `respawn_time`
@@ -106,6 +111,29 @@ pub struct PickupSpawnerDef {
     pub armor_percent: f32,
 }
 
+/// A `Building` placed in the scene with `IsSceneBuilding` (`Building.cs` fields): a piece of the world with
+/// health that breaks like a player's build. Only those registered by `InitializeSceneBuildings` and active at
+/// load are kept.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SceneBuild {
+    /// GameObject path of the `Building` (`Map/Walls/Exterior_Wall_Fixed_Brown_House (32) - destroy`).
+    pub path: String,
+    /// `BuildingType`.
+    pub kind: crate::building::BuildingType,
+    /// `GetGridSnappedPosition`: the world position rounded to the millimetre (`BuildingNetworkController.cs:403`).
+    pub position: Vec3,
+    pub rotation: Quat,
+    /// `MaxHealth` (scene buildings keep it: `Initialize` skips `SetBuildingMaterial`, `Building.cs:230`).
+    pub max_health: i32,
+    /// `AmountOfMaterialInBuilding`: a melee hit's material budget; 0 = the mode's
+    /// `DefaultBuildingMaterialsPerBuilding` (`Building.TakeHit`, `Building.cs:980`).
+    pub material: i32,
+    /// `IsProp`: its death does not check its neighbours' support (`DestroyBuildingRemote`).
+    pub is_prop: bool,
+    /// `DropsBuildingMaterialsOnHit`.
+    pub drops_materials: bool,
+}
+
 /// A `CapsuleCollider` (or `SphereCollider`) in world space: a segment from `a` to `b` swept by `radius`.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct CapsuleCollider {
@@ -116,6 +144,9 @@ pub struct CapsuleCollider {
     pub a: Vec3,
     pub b: Vec3,
     pub radius: f32,
+    /// Part of scene build `i` ([`MapLayout::scene_builds`]): it goes with it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub build: Option<u32>,
 }
 
 /// The scene's loot.
@@ -257,6 +288,13 @@ pub struct MeshCollider {
     pub vertices: Vec<Vec3>,
     /// Counter-clockwise seen from outside (Bevy space).
     pub triangles: Vec<[u32; 3]>,
+    /// `m_Convex` (with a volume): Unity collides with the convex hull of the mesh, so `vertices` and
+    /// `triangles` are that hull (computed by the datagen), not the mesh's own triangles.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub convex: bool,
+    /// Part of scene build `i` ([`MapLayout::scene_builds`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub build: Option<u32>,
 }
 
 /// `ZoneCircle`'s scene values (`ZoneCircle.cs`, `docs/map/modes.md` §5). Positions in Bevy space.
@@ -305,6 +343,9 @@ pub struct Prop {
     /// shortcut: other sub-mesh materials are not kept; keep them when a map shows the difference.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub material: Option<u32>,
+    /// Drawn by scene build `i` ([`MapLayout::scene_builds`]): hidden once it is gone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub build: Option<u32>,
 }
 
 fn unit_st() -> [f32; 4] {
@@ -350,6 +391,9 @@ pub struct BoxCollider {
     pub half_extents: Vec3,
     /// GameObject world rotation.
     pub rotation: Quat,
+    /// Part of scene build `i` ([`MapLayout::scene_builds`]): it goes with it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub build: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -553,6 +597,25 @@ impl MapLayout {
                     .is_none_or(|m| (m as usize) < self.materials.len()),
                 || format!("{}: material index out of range", w()),
             )?;
+        }
+
+        let n = self.scene_builds.len() as u32;
+        let tags = self
+            .colliders
+            .iter()
+            .map(|c| c.build)
+            .chain(self.meshes.iter().map(|m| m.build))
+            .chain(self.capsules.iter().map(|c| c.build))
+            .chain(self.props.iter().map(|p| p.build));
+        for b in tags.flatten() {
+            ensure(b < n, || format!("{t}: scene build {b} out of range"))?;
+        }
+        for b in &self.scene_builds {
+            vec_ok(b.position, || format!("{t}: scene build {}", b.path))?;
+            quat_ok(b.rotation, || format!("{t}: scene build {}", b.path))?;
+            ensure(b.max_health > 0, || {
+                format!("{t}: scene build {} has no health", b.path)
+            })?;
         }
 
         let Bounds { min, max } = self.bounds;
