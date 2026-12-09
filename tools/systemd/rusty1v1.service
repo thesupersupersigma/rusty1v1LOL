@@ -1,0 +1,27 @@
+# rusty1v1LOL's server as a systemd *user* service: the web build and the game's WebSocket (/ws) on one
+# port, for the Cloudflare Tunnel behind Cloudflare Access, or the LAN/tailnet. Install and switch the
+# address as in docs/port/deploy.md; nothing here is public by itself.
+#
+# Where it listens (RUSTY1V1_BIND, set in ~/.config/rusty1v1/server.env):
+#   127.0.0.1:9800  only this machine (a cloudflared running on the host itself)
+#   10.0.2.1:9800   this machine and the containers on Docker's `coolify` network, where tsss-server's
+#                   cloudflared runs (its gateway; check with `docker network inspect coolify`)
+#   0.0.0.0:9800    also the LAN and the tailnet
+[Unit]
+Description=rusty1v1LOL server (web build + game on one port)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+Environment=RUSTY1V1_BIND=127.0.0.1:9800
+EnvironmentFile=-%h/.config/rusty1v1/server.env
+WorkingDirectory=%h/rusty1v1LOL
+ExecStart=%h/rusty1v1LOL/target/release/rusty1v1-server --bind ${RUSTY1V1_BIND} --web-root %h/rusty1v1LOL/dist/web
+# The server stops cleanly on SIGTERM; it logs to stderr, which is the journal.
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=10
+
+[Install]
+WantedBy=default.target

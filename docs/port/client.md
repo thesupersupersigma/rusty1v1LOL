@@ -331,6 +331,26 @@ flow twice: Matchmaking 1/2, the match (scripted players, `&auto=`), the result 
 again (`--only flow`; [ui.md](ui.md) §9). 2026-12-07: offline, online and flow all `ok` (screenshots in
 `ignored/screenshots/task10/web/`).
 
+**Since v0.13.0 (Task 13)** every page comes from `rusty1v1-server --web-root` (one port for the page and the game),
+the flow pages name no server (they derive it from the page), `--only boot` measures the boot (time and bytes to the
+menus; `--web <dir>` for another build) and `--only flow-tls` plays the flow over `https`/`wss` through a local TLS
+endpoint (the tunnel's dress rehearsal).
+
+**Why the two-page flow failed 3/3 in Task 12:** not the game. The harness started `tools/serve-web.sh` with its
+output piped and never read it; Python's `http.server` writes a log line per request, so after ~400 requests (the
+first page's boot plus part of the second's) the 64 KB pipe was full, the request thread writing its line blocked,
+and the other request threads waited on that stream's lock: the second page's last ~65 requests never finished, it
+never reached the menus, and the first page waited in *Matchmaking 1/2* until the step timed out. Shown on the
+v0.12.0 build and harness (2026-12-09): it fails as before; the same build passes with the harness draining the pipe,
+and also with the files served by `rusty1v1-server`. Fixed in the harness (every child's output is drained).
+
+**Lazy skins (Task 13):** boot loads only the equipped skin and the default one; the locker loads a skin when it shows
+it, and a room's roster loads its skins behind "Starting..." (the match clock waits for them like for the map's art,
+`main.rs`), so nothing loads mid-match. Measured with `--only boot` (headless Chromium, localhost, 2026-12-09):
+v0.12.0: menus after ~12.8 s, 457 requests, 145 MB, 27 skin files; v0.13.0: menus after ~11.5 s, 431 requests,
+122.7 MB unpacked and **54.6 MB over the wire** (gzip copies), 1 skin file. The rest is the wasm (46 MB, 11.6 MB
+gzipped), the UI sprites and the character.
+
 **Why the offline page did not load (playtest 2):** the in-memory pipe between the game and its
 in-process server read the system clock (`Instant::now`) even without a network simulator, and the
 browser has no clock in Rust's std: `panicked at library/std/src/sys/time/unsupported.rs` right after
@@ -346,18 +366,15 @@ only read with `--netsim` (native only).
 cd ~/rusty1v1LOL && tools/build-web.sh && cargo build --release -p rusty1v1-server
 ```
 
-then keep two things running (two terminals; Ctrl-C stops them). The game server, bound to the LAN address
-(or the tailnet's `100.101.174.125`; never `0.0.0.0` or a public address):
+then run the game server, which serves the page too (Task 13: one port, `--web-root`), bound to the LAN address
+(or the tailnet's `100.101.174.125`; never a public address; Ctrl-C stops it). As a service, and through the
+Cloudflare Tunnel for friends outside: [deploy.md](deploy.md).
 
 ```sh
-cd ~/rusty1v1LOL && target/release/rusty1v1-server --bind 10.0.0.140:9800
+cd ~/rusty1v1LOL && target/release/rusty1v1-server --bind 10.0.0.140:9800 --web-root dist/web
 ```
 
-```sh
-cd ~/rusty1v1LOL && tools/serve-web.sh
-```
-
-Then each player opens **`http://10.0.0.140:8787/`** (two windows or two devices), presses *Click to play*,
+Then each player opens **`http://10.0.0.140:9800/`** (two windows or two devices), presses *Click to play*,
 types a name, and:
 
 * **1v1 online:** press **PLAY!** (the mode button shows `1v1`). The loader says *Matchmaking... 1/2* until a
@@ -378,11 +395,12 @@ types a name, and:
 * Settings (gear, top right): mouse sensitivity, key bindings, sound, and the **Server** field if the game server
   is not on the page's host. The locker (lobby) picks the skin you play in. Escape in a match: the pause menu.
 
-The page finds the game server on its own host, port 9800; another server: the settings' Server field, or
-`&server=host:port` in the URL. The developer URLs still work (`?connect=ws://10.0.0.140:9800&name=Super&skin=68`
-skips the menus). `dist/web/` is a plain static folder: copy it anywhere that serves static files with
-`application/wasm` for `.wasm`. **Never on a public server and never port-forwarded:** it ships the original
-game's assets.
+The page plays on the server that served it (Task 13, `menu::page_server`): `http://host:port/` → `ws://host:port/ws`,
+`https://host/` → `wss://host/ws`; another server: the settings' Server field, or `&server=host:port` in the URL. The
+developer URLs still work (`?connect=ws://10.0.0.140:9800/ws&name=Super&skin=68` skips the menus). `tools/serve-web.sh`
+(port 8787) still serves `dist/web/` alone for development; its pages need `&server=` (no game next to them).
+`dist/web/` is a plain static folder: copy it anywhere that serves static files with `application/wasm` for `.wasm`.
+**Never on a public server and never port-forwarded:** it ships the original game's assets.
 
 **The wave-2 modes (Task 12):** in the menus, the mode button opens the mode select: **Trophy** (Showdown, Duos,
 Trios, Squads, ZeroBuilds, Grand BR, Mini BR, the bots matches, 1v1–4v4 Clash, LOL Ball, Team DogTags), **Casual**
@@ -392,7 +410,7 @@ when they start. Modes without a card in the original (`BotsPracticeMatch`, the 
 line (`rusty1v1 --mode ShortTutorial`). The game server on tsss-server serves every mode through its lobby:
 
 ```sh
-cd ~/rusty1v1LOL && cargo build --release -p rusty1v1-server && target/release/rusty1v1-server --bind 0.0.0.0:9800
+cd ~/rusty1v1LOL && cargo build --release -p rusty1v1-server && target/release/rusty1v1-server --bind 10.0.0.140:9800 --web-root dist/web
 ```
 
 (`--mode <name> --bots <n>` makes a server for one mode with scripted players, for tests.)

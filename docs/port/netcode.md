@@ -34,7 +34,8 @@ Crates, chosen for the fewest moving parts:
 
 | Where | Crate | Why |
 |---|---|---|
-| Server and native client | `tungstenite` 0.30 (sync, `handshake` feature only) | One thread per connection pumps frames to channels (`crates/protocol/src/ws.rs`). A 2-player room needs no async runtime, so no `tokio`; no TLS needed on the tailnet. |
+| Server and native client | `tungstenite` 0.30 (sync, `handshake` + `rustls-tls-webpki-roots`), `rustls` 0.23 with `ring` | One thread per connection pumps frames to channels (`crates/protocol/src/ws.rs`). A 2-player room needs no async runtime, so no `tokio`. The server never speaks TLS (cloudflared or nothing in front of it); the native client can dial `wss://` since Task 13 (one thread for both directions there, a TLS stream cannot be split). |
+| Server, HTTP | `httparse` (already in `tungstenite`'s tree) | Since Task 13 the server also serves the web build on the same port (`--web-root`, `crates/server/src/http.rs`): it reads the request head, hands a WebSocket upgrade on `/ws` (or `/`) to `tungstenite` with the bytes already read, and answers anything else as a static file. |
 | Web client | the browser's `WebSocket` via `web-sys` + `js-sys` + `wasm-bindgen` (already in Bevy's tree), `send_wrapper` | `send_wrapper` lets the single-threaded browser socket live in a Bevy resource. |
 | Encoding | `postcard` 1 | Compact, serde-based, no schema files; varints keep ticks and ids small. |
 | Server shutdown | `ctrlc` 3 | Ctrl-C sets a flag; the loop closes every socket. |
@@ -228,10 +229,11 @@ cd ~/rusty1v1LOL && cargo test -p rusty1v1-protocol -p rusty1v1-server
 ```
 
 Server flags: `--bind` (default `127.0.0.1:9800`), `--mode` (default `1v1`), `--seed`,
-`--max-players` (players every room holds; default: each mode's `MaxPlayers`), `--tick-log`, `--bots N`, `--data <dir>`. Logs are `key=value`
-lines on stderr (`event=listening|connect|join|match_waiting|match_starting|match_started|build|
-kill|match_ended|disconnect|stats|shutdown`); `stats` every
-10 s gives bytes per second and the share of time spent stepping.
+`--max-players` (players every room holds; default: each mode's `MaxPlayers`), `--tick-log`, `--bots N`, `--data <dir>`,
+`--web-root <dir>` (Task 13: also serve the web build on the same port; the game is on `/ws`). Logs are `key=value`
+lines on stderr (`event=listening|http|connect|join|match_waiting|match_starting|match_started|build|
+kill|match_ended|disconnect|stats|shutdown`; `http` only for page loads and errors, not every asset); `stats` every
+10 s gives bytes per second and the share of time spent stepping. SIGTERM stops it as cleanly as Ctrl-C (systemd).
 
 ### Play a 1v1 (over Tailscale)
 
@@ -256,25 +258,26 @@ cd ~/rusty1v1LOL && dist/linux/rusty1v1 --connect ws://100.101.174.125:9800 --na
 Both clients must be the same version as the server (same protocol and data pack; a different
 protocol is refused with a message).
 
-Web client, served from tsss-server to the tailnet (it carries the game's assets: never forward
+Web client, served by the game server itself to the tailnet (it carries the game's assets: never forward
 the port to the internet):
 
 ```sh
-cd ~/rusty1v1LOL && tools/build-web.sh && tools/serve-web.sh
+cd ~/rusty1v1LOL && tools/build-web.sh && target/release/rusty1v1-server --bind 100.101.174.125:9800 --web-root dist/web
 ```
 
-then open `http://100.101.174.125:8787/?connect=ws://100.101.174.125:9800&name=Super`.
+then open `http://100.101.174.125:9800/`: the page plays on `ws://100.101.174.125:9800/ws` by itself
+(`?connect=ws://...&name=Super` skips the menus).
 Hold Tab for the scoreboard. A third player waits in the queue for an opponent. Stop the server
 with Ctrl-C.
 
-### Not done yet: playing from outside the tailnet
+### Playing from outside the tailnet: the Cloudflare Tunnel (Task 13)
 
-Through Super's Cloudflare Tunnel: the tunnel would forward `wss://<host>/` (WebSocket over
-HTTPS) to `ws://127.0.0.1:9800` on tsss-server, behind a Cloudflare Access policy so only invited
-accounts reach it, and the server keeps binding to localhost. The web client can then connect to
-`wss://...` as is; the native client cannot yet (no TLS in its `tungstenite` build: add the
-`rustls-tls-webpki-roots` feature), and Access would need a service token or a browser login
-for native clients. Not configured in this task.
+Ready since v0.13.0, set up by Super ([deploy.md](deploy.md)): `https://1v1.<domain>` behind Cloudflare Access, the
+tunnel into `rusty1v1-server --web-root dist/web` (a systemd user service, `tools/systemd/rusty1v1.service`). One port
+serves the page and the game; the page derives `wss://<host>/ws` from `https://<host>` (`menu::page_server`), and
+Access's cookie covers the WebSocket on the same hostname. The native client speaks `wss://` too, but Access would need a
+service token for it (not done): web only through the tunnel. Rehearsed locally without Cloudflare: `node
+tools/web-smoke.mjs --only flow-tls` (two pages over `https`/`wss` through a local TLS endpoint).
 
 ## 11. Lobby, matchmaking and rooms (Task 10)
 
