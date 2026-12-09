@@ -162,9 +162,13 @@ docker logs --tail 20 "$C"                                          # listening,
 curl -sI https://1v1.thesupersupersigma.com/ | head -5
 ```
 
-The last one, from anywhere, is a **`200`** (the public page; with Access, a `302` to `….cloudflareaccess.com`), and
-`curl -s -X POST https://1v1.thesupersupersigma.com/api/v1/guest` answers a `{"token":…}` the first five times from one
-address, then `429` (the limits work and see your real address, not Traefik's). Coolify shows the same logs under the app → **Logs**. In the game, **F3** shows the connection: `ping`,
+The last one, from anywhere, is a **`200`** (the public page; with Access, a `302` to `….cloudflareaccess.com`). The
+rate limits, from your PC (60 answers `401`, then `429`: the limit works and counts your address, not Traefik's):
+
+```sh
+for i in $(seq 61); do curl -s -o /dev/null -w '%{http_code}\n' https://1v1.thesupersupersigma.com/api/v1/me; done | sort | uniq -c
+```
+ Coolify shows the same logs under the app → **Logs**. In the game, **F3** shows the connection: `ping`,
 snapshots per second, corrections.
 
 If the page loads but "Matchmaking..." never comes: the logs show no `connect` line → the WebSocket did not reach the
@@ -235,8 +239,8 @@ file up first). Task 14's guest tokens keep working.
    and `RUSTY1V1_DEV_ACCOUNTS` if they are there (with Access variables set but no Access in front, nobody could sign
    in). Nothing to add.
 5. **Coolify** → **Redeploy** (matches in progress end; players come back from the menu).
-6. Check it (section 5): `healthy`, `curl -sI https://1v1.thesupersupersigma.com/` → `200`, the guest `curl` → a token
-   then `429` after five, and in the logs `listening … guests=true trust_proxy=…` and players' real addresses in
+6. Check it (section 5): `healthy`, `curl -sI https://1v1.thesupersupersigma.com/` → `200`, the rate-limit loop → `60 401` and
+   `1 429`, and in the logs `listening … guests=true trust_proxy=…` and players' real addresses in
    `event=http` / `event=connect` lines.
 
 ## Appendix: without Coolify (the Task 13 systemd route, an alternative)
