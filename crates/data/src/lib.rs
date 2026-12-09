@@ -20,6 +20,7 @@ pub mod locker;
 pub mod map;
 pub mod modes;
 pub mod player;
+pub mod progression;
 pub mod props;
 pub mod skins;
 pub mod training;
@@ -60,6 +61,8 @@ pub mod files {
     /// Client-only: the original's menu, HUD and result-screen layouts. Not part of
     /// [`DataPack`](crate::DataPack) (the server never draws).
     pub const UI: &str = "ui.ron";
+    /// Trophies and the rank road (Task 14; embedded by `rusty1v1_protocol::api::progression`).
+    pub const PROGRESSION: &str = "progression.ron";
     /// The other playable map scenes (`docs/port/modes-plan.md` §3), `maps/<Scene>.ron`.
     pub const MAPS: [&str; 23] = [
         "maps/NormalMapZone.ron",

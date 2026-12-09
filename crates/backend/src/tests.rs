@@ -150,6 +150,11 @@ fn the_profile_is_imported_once_and_clients_cannot_write_stats() {
         result: MatchResult::Win,
         kills: 2,
         deaths: 0,
+        placement: 1,
+        places: 2,
+        team_kills: 0,
+        left: false,
+        timed_out: false,
     };
     let d = data();
     b.record(d.modes.mode("1v1").unwrap(), std::slice::from_ref(&won))
