@@ -24,6 +24,18 @@ the room's brains and bot fill (`bot::fill_count`: 15 offline, `MaxPlayers` minu
 * The brain reads `bots.ron` compiled in (`brbots::file`, `include_str!`): `bot::brain(kind, seed)` gets no
   data pack. A test checks it equals the data pack's copy; a modded `data/` dir does not reach the brain.
 
+## 1a. Online difficulty (Task 13)
+
+The original's bot code reads only the three `*BotDifficulty.asset` tables (§1). Which one a room uses online is the
+room property `BotsDifficulty`: `FirstBattleRoyale` sets Easy; every other connector sets it only with
+`ShouldUseBotsWithPhotonMatchmaking`, from `ModeInfoOverrideByPlayerRating` (`MinRating` → `BotDifficulty`, `MinBots`;
+`ModeInfo.cs:590-593`, `:717-728`, `GameModeConnector.cs:149-152`, `PartyGameConnector.cs:250-254`). Both fields
+come only from remote config (`GameModesV5.modes_info[mode]`, `ModeInfo.cs:650-658`; the fallback
+`ModeInfoOverrides` is empty, `:378`), which is not on disk (`RE/backend/remote_config.csv`): there is no per-mode or
+per-trophy table to extract. Without remote config the original would set no difficulty and spawn **no** bots
+online (`PhotonUtils.GetNumberOfBotsInMatch`, `PhotonUtils.cs:233-248`); the port keeps its bots at Easy
+**(inferred)**. The unused `bot::difficulty` (a scene-name guess) is gone; `brbots::difficulty` is the one rule.
+
 ## 2. Setup (`BotsManager`, `BattleRoyaleBotController.InitBot`)
 
 | Original | Port |
@@ -32,9 +44,11 @@ the room's brains and bot fill (`bot::fill_count`: 15 offline, `MaxPlayers` minu
 | `UsesLoadout`: `[LoadoutMeleeWeapon, WeaponPool[i % n]]` of the first loadout tier the room's average power score reaches, level `clamp(RoundToInt(avgWeaponLevel × 0.5), 1, 50)` | same; the port has no power scores or weapon levels: score 0 **(inferred)** → tier 0 (9mm pistol, SCAR, pump shotgun, micro SMG), level 1 |
 | else `BotWeaponsIds` (pickaxe + one gun per index, `RE/bots.md` §2) | same |
 | `BotWandering.InitPaths` with no graph (BR_Practice_City: `_nodesGraph` `{fileID: 0}`) throws a `NullReferenceException` before weapons, landing spot and state machine are set | the same outcome: such a bot keeps the mode's weapons and never thinks (`State::Uninitialized`, it stands where it is). **Open** (`RE/bots.md` §6): only a runtime check can tell whether the shipped game really did this in `BotsPracticeMatchFTUE` / `MiniBattleRoyaleBots(Teams)`; the switch is `BrBot::init` |
-| difficulty: offline `_defaultBotsDifficulty`, online the room's `BotsDifficulty` from matchmaking by rating | offline the scene's; online Easy **(inferred)** |
+| difficulty: offline `_defaultBotsDifficulty`, online the room property `BotsDifficulty` (`BotsManager.cs:124-128`) | offline the scene's; online Easy: 1:1 for `BattleRoyaleFirstMatch` (its connector `FirstBattleRoyale`, MainMenu #105916, sets Easy, `FirstBattleRoyale.cs:17-26`), **(inferred)** for the others (§1a) |
 | `StartingBotHealth/Armor` | the core's |
-| champion (pool by index), champion skin (25 %), name `NicknamesGenerator` | not ported (§6) |
+| name: `NicknamesGenerator.GeneratedNickname` (`NicknamesGenerator.cs:45-48`, a random one of the asset's 252, repeats possible), drawn on **every client** (`BotsManager.GetBotPlayerInfo`, `:195-198`) | `brbots::nickname`: the room draws it once (seeded) and the roster sends it to all **(deliberate: one name per bot everywhere)** |
+| skin: `UpdateSkin` on the master, sent to all (`BattleRoyaleBotController.cs:166-172`): a random one of `_skinIdsOptions` = the scene's `BotSkins[i]` (`:83`) | `brbots::skin`, in the roster (`Room::sync_bots`); a skin `skins.ron` lacks becomes the default, a client without its files falls back as for players; BR_Practice_City: the prefab's skin (`InitBot` throws before `:83`) |
+| champion `ChampionPool[i % n]` and its skins (25 % `_championSkinChance` → all its skins, else its default; `BotsManager.cs:135-147`) | not reachable: only when `ChampionProductDataFactory.TryGetProduct` finds the champion, whose products come from remote config (`FirebaseChampionsData.Products`, `ChampionProductDataFactory.cs:12-24`), not on disk; without them the original keeps the scene's `BotSkins`, as the port does. Champion abilities not ported |
 | free ammo: out of ammo → `AddAmmo(2 × MagazineSize)` before firing | `brbots::after_step`: a BR bot whose held gun is out of ammo gets `2 × MagazineSize` (capped at `MaxAmmoCapacity − magazine`) |
 | the bots' weapons are in `WeaponStatsDatabase` | `brbots::extend_kit` adds them to `Config::kit` after the loot weapons |
 
@@ -111,7 +125,11 @@ build.
   faces): the body snaps, then turns on.
 * Guns that need a fresh press fire every other tick at most when held each cycle (`isFirstClick: true` in the
   original fires whenever the cooldown allows).
-* No 0-5 s spawn delay; no emotes; no champions, abilities (`ActiveAbilities[0]`), skins or names (§6);
+* No 0-5 s spawn delay; no emotes; no champions or abilities (`ActiveAbilities[0]`); names: one per bot for
+  every client (the original drew one per client); BR_Practice_City's bots get a name and a roster row although
+  the original's `InitializeBot` throws before `RegisterSingleBot` (`BotsManager.cs:116-122`), so they had none
+  there **(Open, as their idle brain)**; names over the heads are the port's roster name tags (`net.rs`), not the
+  original's `PlayerIndicator` (proximity, colours);
   `MAX_PLAYERS_TARGETING_THE_SAME_PLAYER` (2) not checked: another brain's target is not in the world.
 * `IsTargettable` (champion invisibility) and `IsDowned` do not exist in the port: always targettable, never downed.
 * The original's Dijkstra (`DEC/Graph.cs`) orders ties by list order; `Nav::path` by index: equal-length paths may
@@ -121,7 +139,7 @@ build.
 
 ## 5. (inferred) list
 
-Online difficulty Easy; room power score 0 / weapon level 1; landing on a ledge at rest; a map without a dive
+Online difficulty Easy (except `BattleRoyaleFirstMatch`: 1:1); room power score 0 / weapon level 1; landing on a ledge at rest; a map without a dive
 trigger dives when falling; next zone radius in metres; hip height 0.56 m; "a human of the room is in" for
 `OurPlayerSpawned`; BR_Practice_City's bots never think (§2, Open).
 
@@ -135,9 +153,8 @@ trigger dives when falling; next zone radius in metres; hip height 0.56 m; "a hu
    ammo.
 4. `Room::step`, right after `let events = self.world.step(&inputs);`:
    `for (&id, b) in &mut self.brains { b.hear(&self.world, id, &events); }` — shoot back.
-5. Optional, names and skins (`Room::fill_bots` / `sync_bots`): skin = a random entry of
-   `bots.ron` `managers[scene].bots[i].skins` (the champion pool's skins are not extracted); names from
-   `EXP/Resources/NicknamesList.txt` (252 names, text: not committable, load from `ignored/` when present).
+5. Done in Task 13: names (`bots.ron` `nicknames`, from `NicknamesGenerator.asset`'s serialized `_nicknames`) and
+   skins in `Room::fill_bots` / `sync_bots`.
 6. Teams (`CreateBotTeamsDict`): whole teams of bots on letters no human uses — the core's `assign_teams`
    decides; check it fills `ResetPlayersPerTeam` bots per team.
 
@@ -155,8 +172,7 @@ and BR_Western: every bot lands, attacks, shoots and kills, the same seed gives 
 ## 8. Status
 
 Done: §1-§3 for every BR bot mode (BR_City, BR_Western, BR_Dragons_Island; BR_Practice_City as the original's
-code says). Missing: emotes, champions/abilities, skins/names, the 2-bots-per-target cap, the spawn delay, the
-online difficulty by rating. Depends on: §6 (core), the Battle Royale family's platform, dive and glide.
+code says). Missing: emotes (area `locker`), champions/abilities, the 2-bots-per-target cap, the spawn delay. Since Task 13: names and skins as the original, online difficulty documented (§1a). Depends on: §6 (core), the Battle Royale family's platform, dive and glide.
 
 ## 9. Screenshots (Xvfb, `ignored/screenshots/task12/bots/`)
 
@@ -165,3 +181,15 @@ for the Battle Royale family's dissolve (platform colliders off at `GameStarted`
 committed: `1_platform` (the 15 bots walking to players on the waiting platform), `2_platform_dissolved` (all
 dove), `3_spread_t600` / `4_spread_t1200` (top-down: bots spread over the map, a tracer, 12 then 3 left),
 `5_player_t300` .. `7_player_t600` (bots with their guns shooting at the idle player).
+
+## 10. Task 13 (names, skins, difficulty)
+
+Code: `brbots::nickname`, `brbots::skin`, `brbots::difficulty`, `Room::fill_bots` / `sync_bots`, datagen
+`bots::nicknames`. Tests: `sim/tests/brbots.rs` `names_and_skins_from_the_original` (252 names, the YAML-quoted
+`'Atomic '` keeps its space, a seed gives the same names, every bot's picks are exactly its listed skins,
+BR_Practice_City none), `protocol/tests/loopback.rs` (15 bots of BotsPracticeMatch: names from the list, skins from
+BR_Western's lists, the client's roster equal to the room's). Screenshots (Xvfb, `ignored/screenshots/task13/bots/`,
+`target/shots.sh showdown` against `rusty1v1-server --mode Showdown`): `bots_platform.png` (bots named "Warrior",
+"Broomspun" over their heads on the platform), `bots_t50.png` ("Steel Forge", "Rage", "Frenzy", "Warrior" after the
+dive, a bot in another Quick skin next to the player, tracers of bots fighting), `bots_t90.png` .. `bots_t170.png`
+(the player down, bots named over the island).

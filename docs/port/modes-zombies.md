@@ -120,9 +120,28 @@ committed; it is in the family's report.
 5. **Allies among bots** (`world.rs` `apply_hit`): bots have no team, so in `Zombies_Co-op` / `_Custom` (team modes) a
    zombie's swing can hurt another zombie; in the original bots share `Team.None` there and `IsOnMyTeam` spares
    them **(inferred: the bots' team is not set anywhere we found)**.
-6. **Roster** (`room.rs`): every zombie gets a roster row (205 in a full run); the Tab scoreboard lists them all.
+6. **Roster** (`room.rs`): zombies get no roster row (`sync_bots`), as they have no `InGamePlayerInfo` (below).
 7. Optional: `Match::check` returns `None` for `WinConditionType::Zombies`; a `pub(crate)` `World::apply_match` (or a
    Zombies arm) would let `zombies.rs` end the match through it instead of repeating its `Ended` arm.
+
+## 6a. Zombies' names (Task 13)
+
+The original never names a zombie: `PlayersManager.SpawnBot` makes it without an `InGamePlayerInfo`
+(`PlayersManager.cs:347-360`; only `BotsManager.RegisterSingleBot` calls `AddBotToPlayerInfoList`), and everything
+that shows names reads `PlayerInfos` (`sim::bot::has_player_info`):
+* **Kill feed** (online modes only, `HudManager.OnPlayerDied` skips offline ones, `HudManager.cs:708-716`): a zombie's
+  own death shows nothing (`KillFeedItem.DisplayKill` / `KillFeed.OnKilledByNonPlayer` read
+  `deadPlayer.PlayerInfo.Nickname` and throw, `KillFeedItem.cs:171`, `KillFeed.cs:52-63`); a player killed by a
+  zombie has no killer (`PlayerInfos.TryGetValue` fails, `HudManager.cs:711-714`), so the line is the victim's name
+  alone with the default icon (`DisplaySuicide`: the zombie pickaxe is not "Zone" or "FallDamage"). `hud.rs`.
+* **"Eliminated by"**: only for a killer in `PlayerInfos` (`ResultScreenManager.cs:412`): none for a zombie
+  (`matchui.rs`; the Task 12 screenshot "Eliminated by FastZombie" was wrong).
+* **Player list** (`ScoreboardUIManager` from `GetPlayersSortedByTeamsAndScore` = `PlayerInfos`): no zombies
+  (`arena_hud.rs`), so it no longer covers the wave counter with zombie rows.
+Test: `sim/tests/zombies.rs` `zombies_have_no_player_info`. Screenshots (`ignored/screenshots/task13/bots/`, Zombies_Co-op
+online, `--bots 1`): `zombies_t14.png` (the player list: `bot1` and `Cara` only, no zombie rows; the wave counter
+free), `zombies_t18.png` (the feed line "bot1" alone with the default icon: bot1 fell to a zombie; no "Eliminated
+by"), `zombies_t22.png` (the team board: the two players, no zombies).
 
 ## 7. Playing them
 

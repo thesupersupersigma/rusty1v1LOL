@@ -84,6 +84,26 @@ pub struct MapLayout {
     /// The bots' waypoint graph (`JustPlay.Bots.Graph` and its `Node`s, `RE/modes/bots.md`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bot_graph: Option<BotGraph>,
+    /// The scene's `PickupableSpawner`s (LOLBall_Arena's 18), ordered by path.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pickup_spawners: Vec<PickupSpawnerDef>,
+}
+
+/// A `PickupableSpawner` (`DEC/PickupableSpawner.cs`): its pickup appears at `position`, again `respawn_time`
+/// seconds after it was taken.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct PickupSpawnerDef {
+    pub path: String,
+    /// `_pickupablePrefab`: `HealthPickupable`, `ArmorPickupable`, `BuildingMaterialPickupable` or
+    /// `WeaponLevelBoosterPickupable` (`EXP/GameObject/<name>.prefab`).
+    pub prefab: String,
+    /// `_pickupablePosition`'s world position.
+    pub position: Vec3,
+    /// `_respawnTime`.
+    pub respawn_time: f32,
+    /// The prefab's `RestorativePickup._healthHealPercentage` / `_armorHealPercentage` (0 when it has none).
+    pub health_percent: f32,
+    pub armor_percent: f32,
 }
 
 /// A `CapsuleCollider` (or `SphereCollider`) in world space: a segment from `a` to `b` swept by `radius`.
