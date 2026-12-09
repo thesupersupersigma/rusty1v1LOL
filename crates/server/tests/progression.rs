@@ -1,6 +1,7 @@
 //! Trophies through the real server (Task 14 Part C.1): two signed-in scripted players play a ranked mode that
 //! counts; the game server writes the winner's trophies and legacy rating and the loser's, and no client request
-//! can change them.
+//! can change them. Then a second match between the two, now rated apart, matched by rating (`docs/port/backend.md`
+//! §9.5).
 use rusty1v1_data::DataPack;
 use rusty1v1_protocol::bot::Role;
 use rusty1v1_protocol::http::request;
@@ -72,8 +73,19 @@ fn the_game_server_writes_trophies() {
     assert_eq!(api(&b, "PUT", "/me/progression", Some(fake)).0, 405);
     let (_, pa) = api(&a, "GET", "/me/progression", None);
     let (_, pb) = api(&b, "GET", "/me/progression", None);
+    // Again, now rated apart (Alpha's trophies against Bravo's): the server reads them into the lobby, which matches
+    // the two within the window (10 at once, 3010 after 2 s with two online), and Bravo leaves again.
+    let alpha = spawn_bot(ws(&a), data.clone(), Role::Shooter, "a".into());
+    let bravo = spawn_bot(ws(&b), data.clone(), Role::Builder, "b".into());
+    std::thread::sleep(Duration::from_secs(8));
+    let _ = bravo.stop();
+    std::thread::sleep(Duration::from_secs(2));
+    let _ = alpha.stop();
+    let (_, pa2) = api(&a, "GET", "/me/progression", None);
+    let (_, pb2) = api(&b, "GET", "/me/progression", None);
     stop.store(true, Ordering::Relaxed);
-    server.join().unwrap().unwrap();
+    let lobby = server.join().unwrap().unwrap();
+    assert_eq!(lobby.closed_rooms().count(), 2, "two matches");
     let t = rusty1v1_protocol::api::progression::table();
     // A win: the first placement step of an unranked player; the rating's first reward.
     assert_eq!(pa["trophies"], t.xp_per_rank[0].1[0], "{pa}");
@@ -88,5 +100,21 @@ fn the_game_server_writes_trophies() {
     assert!(
         pb["ratings"]["BoxOneVsOne"].as_i64().unwrap_or(0) == 0,
         "{pb}"
+    );
+    // By hand (`RatingSettings.asset`, `progression.ron`): Alpha 20 trophies (below 25: still unranked) wins the
+    // first step again, 40; the rating 8 is below 50: +8 again, 16. Bravo at 0: a loss costs 0.
+    assert_eq!((t.xp_per_rank[0].1[0], t.rating[0].reward), (20, 8));
+    assert_eq!(
+        (
+            pa2["trophies"].as_i64(),
+            pa2["ratings"]["BoxOneVsOne"].as_i64()
+        ),
+        (Some(40), Some(16)),
+        "{pa2}"
+    );
+    assert_eq!(
+        pb2["ratings"]["BoxOneVsOne"].as_i64().unwrap_or(0),
+        0,
+        "{pb2}"
     );
 }

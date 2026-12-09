@@ -8,6 +8,7 @@
 //! Since Task 14 a connection may be signed in (the backend's account, `docs/port/backend.md`): it plays under the
 //! account's display name, whatever its hello says, and when its match is decided the lobby reports every signed-in
 //! player's result ([`LobbyReport::results`]) for the server to write. Results never come from a client.
+use rusty1v1_data::modes::{MatchmakingType, ModeInfo};
 use rusty1v1_data::DataPack;
 use rusty1v1_sim::{EntityId, SimEvent};
 use std::collections::VecDeque;
@@ -39,6 +40,9 @@ pub struct Signed {
     /// The party it queues with and how many of its members the lobby waits for (the backend's party queue,
     /// `docs/port/backend.md` §9.3): they go into one room, never split.
     pub party: Option<(u64, usize)>,
+    /// The matchmaking rating: the account's trophies (`GameModeConnector.GetUserRating`, `DEC/Assets/Scripts/
+    /// GameModeConnector.cs:270-278`: the rank road's XP, the same for every mode). Unsigned connections have 0.
+    pub rating: i32,
 }
 
 /// The decided match of a room, for the backend.
@@ -391,8 +395,9 @@ impl Lobby {
     fn pick(&self, mode: &str, now: u64) -> Option<(Vec<usize>, usize)> {
         let (max, min, wait) = self.sizes(mode);
         let party_wait = (PARTY_WAIT / self.data.player.time.fixed_delta_time).round() as u64;
-        // (members, party and its size)
-        type Unit = (Vec<usize>, Option<(u64, usize)>);
+        // (members, party and its size, its rating: the first member's, as the party leader searched with his own,
+        // `PartyGameConnector.GetUserRating`)
+        type Unit = (Vec<usize>, Option<(u64, usize)>, i32);
         let mut units: Vec<Unit> = Vec::new();
         for (i, w) in self.waiting.iter().enumerate() {
             if !w.hello.as_ref().is_some_and(|h| h.1 == mode) {
@@ -404,27 +409,58 @@ impl Lobby {
                 .find(|u| party.is_some() && u.1.map(|p| p.0) == party.map(|p| p.0))
             {
                 Some(u) => u.0.push(i),
-                None => units.push((vec![i], party)),
+                None => units.push((vec![i], party, w.signed.as_ref().map_or(0, |s| s.rating))),
             }
         }
-        units.retain(|(m, party)| match party {
+        units.retain(|(m, party, _)| match party {
             None => true,
             Some((_, n)) => m.len() >= *n || now - self.waiting[m[0]].since >= party_wait,
         });
         if self.data.modes.mode(mode).is_some_and(|m| m.is_custom_game) {
-            if let Some((m, _)) = units.iter().find(|u| u.1.is_some()) {
+            if let Some((m, _, _)) = units.iter().find(|u| u.1.is_some()) {
                 return Some((m.clone(), m.len()));
             }
         }
-        // shortcut: a party larger than the room (only with `--max-players`) never fits and waits.
-        let mut take: Vec<usize> = Vec::new();
-        for (m, _) in &units {
-            if take.len() + m.len() <= max {
-                take.extend(m);
+        // Each unit, oldest first, is a room the others may join (`JoinRandomRoom` fills the open rooms): a unit fits
+        // when its rating is in the room's window or the room's rating in its own (both wait here, both are rooms).
+        // Unrated (not `ranked`) everyone fits, so the oldest unit's room is the only one tried.
+        let m = self.data.modes.mode(mode);
+        let online = self.connections();
+        let ranked = m.is_some_and(|m| ranked(m, online));
+        let dt = self.data.player.time.fixed_delta_time;
+        let window = |u: &Unit| {
+            m.map_or(0, |m| {
+                rating_window(m, (now - self.waiting[u.0[0]].since) as f32 * dt, online)
+            })
+        };
+        for (k, anchor) in units.iter().enumerate() {
+            let fits = |u: &Unit| {
+                !ranked || (u.2 - anchor.2).abs() as i64 <= window(anchor).max(window(u))
+            };
+            // shortcut: a party larger than the room (only with `--max-players`) never fits and waits.
+            let mut take: Vec<usize> = Vec::new();
+            for (m, _, _) in std::iter::once(anchor).chain(
+                units
+                    .iter()
+                    .enumerate()
+                    .filter(|&(j, u)| j != k && fits(u))
+                    .map(|(_, u)| u),
+            ) {
+                if take.len() + m.len() <= max {
+                    take.extend(m);
+                }
+            }
+            let Some(oldest) = take.iter().map(|&i| self.waiting[i].since).min() else {
+                continue;
+            };
+            if take.len() >= max || take.len() >= min && now - oldest >= wait {
+                return Some((take, max));
+            }
+            if !ranked {
+                break;
             }
         }
-        let oldest = take.iter().map(|&i| self.waiting[i].since).min()?;
-        (take.len() >= max || take.len() >= min && now - oldest >= wait).then_some((take, max))
+        None
     }
 
     /// A room of `size` for the queued connections `take` (indices into `waiting`).
@@ -498,6 +534,37 @@ impl Host {
     }
 }
 
+/// Whether `mode` matches by rating with `online` players connected (`GameModeConnector.ShouldUseRank`,
+/// `DEC/Assets/Scripts/GameModeConnector.cs:419-430`): a competitive mode always; a `PhotonRanked` one only from
+/// `LowPopulation` players online (below it everyone fills the first open room). The 11 `UnityMatchmaker` modes are all
+/// competitive: their ticket rules were Unity's server's, so they take the Photon ones (**inferred**).
+pub fn ranked(mode: &ModeInfo, online: usize) -> bool {
+    mode.is_competitive
+        || mode.matchmaking_type == MatchmakingType::PhotonRanked
+            && online >= mode.low_population_default.max(0) as usize
+}
+
+/// How far from its rating a waiting room takes players after `waited` seconds (`ModeInfo.
+/// GetRoomInitialRangeToUseByPlayerRating`, `GameModeConnector.RatingRangeIncCoroutine` / `IncreaseRoomRatingRange`,
+/// `DEC/Assets/Scripts/GameModeConnector.cs:227-268`, `DEC/ModeInfo.cs:584-588, 660-688`): `InitialRange`, then every
+/// `RangeIncreaseTime` seconds cycle `k` (from 1) widens it by `k × round(RangeIncreaseFactor / online)`, times
+/// `HardIncreaseFactor` once `k × RangeIncreaseTime` ≥ `MaxWaitTimeBeforeHardIncrease`. The remote overrides
+/// (`ModeInfoOverrides`) are not on disk: none (**inferred**).
+pub fn rating_window(mode: &ModeInfo, waited: f32, online: usize) -> i64 {
+    let step = mode.range_increase_time.max(1);
+    // `Mathf.RoundToInt` rounds halves to even.
+    let inc = (mode.range_increase_factor_default / online.max(1) as f32).round_ties_even() as i64;
+    let cycles = (waited / step as f32).floor() as i64;
+    (1..=cycles).fold(i64::from(mode.initial_range), |w, k| {
+        let hard = if k * i64::from(step) >= i64::from(mode.max_wait_time_before_hard_increase) {
+            i64::from(mode.hard_increase_factor)
+        } else {
+            1
+        };
+        w.saturating_add((inc * k).saturating_mul(hard))
+    })
+}
+
 /// The events of a room's step that concern the lobby's log.
 pub fn match_events(r: &TickReport) -> impl Iterator<Item = &SimEvent> {
     r.events.iter().filter(|e| {
@@ -553,6 +620,7 @@ mod tests {
                 account,
                 name: Some(name.clone()),
                 party,
+                rating: 0,
             }),
         );
         Session::queue(
@@ -564,6 +632,53 @@ mod tests {
             None,
             0,
         )
+    }
+
+    /// A signed-in solo client with `rating` trophies queueing for `mode`.
+    fn join_rated(
+        lobby: &mut Lobby,
+        data: &DataPack,
+        account: u64,
+        rating: i32,
+        mode: &str,
+    ) -> Session {
+        join_party_rated(lobby, data, account, None, rating, mode)
+    }
+
+    fn join_party_rated(
+        lobby: &mut Lobby,
+        data: &DataPack,
+        account: u64,
+        party: Option<(u64, usize)>,
+        rating: i32,
+        mode: &str,
+    ) -> Session {
+        let (client, server) = pair(None, 0);
+        let name = format!("p{account}");
+        lobby.add_signed(
+            Box::new(server),
+            Some(Signed {
+                account,
+                name: Some(name.clone()),
+                party,
+                rating,
+            }),
+        );
+        Session::queue(
+            Box::new(client),
+            data.clone(),
+            &name,
+            (&data.skins.default, ""),
+            mode,
+            None,
+            0,
+        )
+    }
+
+    fn accounts(slot: &Slot) -> Vec<u64> {
+        let mut a: Vec<u64> = slot.accounts.iter().map(|a| a.1).collect();
+        a.sort_unstable();
+        a
     }
 
     /// The team of `account` in `slot`'s match.
@@ -791,6 +906,122 @@ mod tests {
         accounts.sort_unstable();
         assert_eq!(accounts, [1, 2]);
         assert_eq!(x.status(), &Status::Queued { players: 1, max: 2 });
+    }
+
+    #[test]
+    fn the_rating_window_widens_like_the_original() {
+        // `BoxFight_1v1_Competitive`: InitialRange 10, RangeIncreaseTime 2, factor 6000, hard ×6 from 8 s.
+        let d = data();
+        let m = d.modes.mode("BoxFight_1v1_Competitive").unwrap();
+        assert_eq!((m.initial_range, m.range_increase_time), (10, 2));
+        // 2 online: inc = 6000 / 2 = 3000. 0-1.9 s: 10; 2 s (cycle 1): 10 + 3000; 4 s: + 6000 = 9010;
+        // 6 s: + 9000 = 18010; 8 s (cycle 4, 4×2 ≥ 8: hard): + 12000×6 = 90010.
+        let w = |t| rating_window(m, t, 2);
+        assert_eq!((w(0.0), w(1.9), w(2.0)), (10, 10, 3010));
+        assert_eq!((w(4.0), w(6.0), w(8.0)), (9010, 18010, 90010));
+        // 1000 online: inc = 6; 1v1 (RangeIncreaseTime 1): 1 s 16, 2 s 28, ... 7 s 10 + 6×28 = 178,
+        // 8 s (hard): 178 + 48×6 = 466. 7000 online: 6000/7000 = 0.857 → 1.
+        let one = d.modes.mode("1v1").unwrap();
+        assert_eq!(
+            (rating_window(one, 1.0, 1000), rating_window(one, 2.0, 1000)),
+            (16, 28)
+        );
+        assert_eq!(
+            (rating_window(one, 7.0, 1000), rating_window(one, 8.0, 1000)),
+            (178, 466)
+        );
+        assert_eq!(rating_window(one, 1.0, 7000), 11);
+        // Which modes search by rating: competitive ones always; `1v1` (PhotonRanked) from 100 online.
+        assert!(ranked(m, 1) && !ranked(one, 99) && ranked(one, 100));
+        assert!(
+            !ranked(d.modes.mode("Practice").unwrap(), 1000),
+            "Photon, not ranked"
+        );
+    }
+
+    #[test]
+    fn close_ratings_match_at_once_and_far_ones_after_the_window_widens() {
+        // Ranked (competitive). Four connected: inc = 6000 / 4 = 1500 every 2 s.
+        let d = data();
+        let mode = "BoxFight_1v1_Competitive";
+        let mut lobby = Lobby::new(&d, "1v1", 0, 0);
+        let mut a = join_rated(&mut lobby, &d, 1, 0, mode);
+        let mut b = join_rated(&mut lobby, &d, 2, 2000, mode);
+        let mut c = join_rated(&mut lobby, &d, 3, 8, mode);
+        let mut e = join_rated(&mut lobby, &d, 4, 2005, mode);
+        run(&mut lobby, &mut [&mut a, &mut b, &mut c, &mut e], 3);
+        // Within the first window (10): 0 with 8, 2000 with 2005, not in queue order (0 with 2000).
+        assert_eq!(lobby.rooms().len(), 2);
+        assert_eq!(accounts(&lobby.rooms()[0]), [1, 3]);
+        assert_eq!(accounts(&lobby.rooms()[1]), [2, 4]);
+        // Two 2000 apart, alone in the queue (2 connected: inc 3000 every 2 s): no room for the first 2 s.
+        let mut lobby = Lobby::new(&d, "1v1", 0, 0);
+        let mut a = join_rated(&mut lobby, &d, 1, 0, mode);
+        let mut b = join_rated(&mut lobby, &d, 2, 2000, mode);
+        let two_s = (2.0 / d.player.time.fixed_delta_time) as usize;
+        run(&mut lobby, &mut [&mut a, &mut b], two_s - 3);
+        assert_eq!((lobby.rooms().len(), lobby.queued(mode)), (0, 2));
+        run(&mut lobby, &mut [&mut a, &mut b], 5);
+        assert_eq!(lobby.rooms().len(), 1, "the window is 3010 after 2 s");
+    }
+
+    #[test]
+    fn below_low_population_a_ranked_mode_matches_first_come() {
+        // `1v1` is PhotonRanked but not competitive: with fewer than 100 online, ratings do not matter.
+        let d = data();
+        let mut lobby = Lobby::new(&d, "1v1", 0, 0);
+        let mut a = join_rated(&mut lobby, &d, 1, 0, "2v2");
+        let mut s: Vec<Session> = (2..=4)
+            .map(|i| join_rated(&mut lobby, &d, i, 5000 * i as i32, "2v2"))
+            .collect();
+        let mut refs: Vec<&mut Session> = s.iter_mut().collect();
+        refs.push(&mut a);
+        run(&mut lobby, &mut refs, 3);
+        assert_eq!(lobby.rooms().len(), 1);
+    }
+
+    #[test]
+    fn a_party_searches_with_its_first_members_rating_and_stays_whole() {
+        // `Teams_2v2_Competitive` (4 players, ranked): the party (0, 3000) searches with 0 and takes the two near 0.
+        let d = data();
+        let mode = "Teams_2v2_Competitive";
+        let mut lobby = Lobby::new(&d, "1v1", 0, 0);
+        let party = Some((9, 2));
+        let mut c: Vec<Session> = [
+            (1, party, 0),
+            (2, party, 3000),
+            (3, None, 5000),
+            (4, None, 4),
+            (5, None, 9),
+        ]
+        .into_iter()
+        .map(|(a, p, r)| join_party_rated(&mut lobby, &d, a, p, r, mode))
+        .collect();
+        let mut refs: Vec<&mut Session> = c.iter_mut().collect();
+        run(&mut lobby, &mut refs, 3);
+        assert_eq!(lobby.rooms().len(), 1);
+        let slot = &lobby.rooms()[0];
+        assert_eq!(accounts(slot), [1, 2, 4, 5]);
+        assert_eq!(team_of(slot, 1), team_of(slot, 2));
+        assert_eq!(lobby.queued(mode), 1, "5000 waits");
+    }
+
+    #[test]
+    fn bots_still_fill_a_rated_room() {
+        // `MiniBattleRoyaleBots` (IsBRBotsMode, competitive): two humans far apart wait; once matched, bots fill the room.
+        let d = data();
+        let mode = "MiniBattleRoyaleBots";
+        let m = d.modes.mode(mode).unwrap();
+        assert!(m.is_br_bots_mode && m.is_competitive);
+        let mut lobby = Lobby::new(&d, "1v1", 0, 0);
+        let mut a = join_rated(&mut lobby, &d, 1, 0, mode);
+        let mut b = join_rated(&mut lobby, &d, 2, 1000, mode);
+        let wait = (m.max_wait_time_until_autostart / d.player.time.fixed_delta_time) as usize;
+        run(&mut lobby, &mut [&mut a, &mut b], wait + 5);
+        assert_eq!(lobby.rooms().len(), 1);
+        run(&mut lobby, &mut [&mut a, &mut b], 40);
+        let w = lobby.rooms()[0].host.room.world();
+        assert!(!w.bots.is_empty(), "bots fill the free places");
     }
 
     #[test]
