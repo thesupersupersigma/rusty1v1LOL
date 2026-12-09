@@ -220,6 +220,14 @@ impl Room {
         }
     }
 
+    /// The next player to join comes with party `party` (the lobby's signed-in party): the match keeps a party
+    /// on one team.
+    pub fn set_next_party(&mut self, party: Option<u64>) {
+        if let Some(g) = &mut self.world.game {
+            g.next_party = party;
+        }
+    }
+
     pub fn world(&self) -> &World {
         &self.world
     }

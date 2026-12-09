@@ -157,10 +157,15 @@ pub fn serve(
             match t {
                 Ok((t, who)) => {
                     let account = who.as_ref().map(|a| a.id);
+                    // The party it queues with, if its leader pressed Play (`docs/port/backend.md` §9.3).
                     let signed = who.map(|a| Signed {
                         account: a.id,
+                        party: backend
+                            .as_deref()
+                            .and_then(|b| rusty1v1_backend::social::queued(b, a.id)),
                         name: a.name,
                     });
+                    let party = signed.as_ref().and_then(|s| s.party);
                     let id = lobby.add_signed(Box::new(t), signed);
                     log!(
                         start,
@@ -168,7 +173,8 @@ pub fn serve(
                         "connect",
                         conn = id,
                         peer = peer,
-                        account = account
+                        account = account,
+                        party = party
                     );
                 }
                 Err(e) => log!(start, "warn", "handshake_failed", peer = peer, error = e),
