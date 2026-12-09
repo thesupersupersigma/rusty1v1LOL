@@ -1,12 +1,15 @@
-# Putting the game online for friends (Task 13, Coolify since Task 14)
+# Putting the game online (Task 13, Coolify since Task 14, public since Task 15)
 
-One link for everyone: `https://1v1.thesupersupersigma.com`, behind **Cloudflare Access** so only the people you
-allow can open it. The web build ships the original game's assets, so it must never be public (brainstorm 1.20);
-Access is what keeps it private. Since Task 14 the server runs as a **Coolify Docker Compose app**, like your other
-services (brainstorm 1.20, decision of 2026-12-09); the systemd unit of Task 13 is kept as an alternative (appendix).
+One link for everyone: `https://1v1.thesupersupersigma.com`. **Since play test 5 the site is public, without
+Cloudflare Access** (Super's decision of 2026-12-09, brainstorm 1.20 and 1.26 updates: he accepts that the web build
+serves the original game's assets publicly). Players get device guest accounts with a recovery code
+(`docs/port/backend.md` §3) and the server protects itself with rate limits and caps (§3a there). Access stays
+possible as an option for a gated deployment (section 3). The server runs as a **Coolify Docker Compose app**, like
+your other services; the systemd unit of Task 13 is kept as an alternative (appendix). To run a server of your own
+elsewhere, with UDP for native clients: `docs/port/selfhost.md`.
 
 ```
-friend's browser ─https/wss─▶ Cloudflare (Access login) ─tunnel─▶ cloudflared ─http─▶ coolify-proxy (Traefik) ─http/ws─▶ rusty1v1 container :9800
+player's browser ─https/wss─▶ Cloudflare ─tunnel─▶ cloudflared ─http─▶ coolify-proxy (Traefik) ─http/ws─▶ rusty1v1 container :9800
    (cloudflared-main and coolify-proxy are containers on Docker's `coolify` network)                                    ├─ /          the web build (/srv/web, read-only)
                                                                                                                        ├─ /ws        the game (WebSocket)
                                                                                                                        ├─ /api/v1/…  our backend (docs/port/backend.md)
@@ -18,7 +21,10 @@ friend's browser ─https/wss─▶ Cloudflare (Access login) ─tunnel─▶ cl
   as the `.gz` copies `tools/build-web.sh` makes.
 * **The page finds its server by itself**: opened as `https://host`, it plays on `wss://host/ws`.
 * **Cloudflare terminates TLS**; Traefik and the container speak plain HTTP, and nothing is reachable from outside
-  except through the tunnel and Access.
+  except through the tunnel. The server takes the player's address for its rate limits from Cloudflare's
+  `CF-Connecting-IP`, and believes it only from Traefik (`RUSTY1V1_TRUST_PROXY=private`).
+* **No UDP here**: the tunnel carries HTTP/WebSocket only and tsss-server has no inbound ports, so this server is
+  WebSocket-only; native clients play on it over `wss://` by default (section 7).
 
 **What goes where.** The image (`deploy/Dockerfile`) holds the server binary and `data/original` (numbers only, from
 git); never game art or audio. The rest comes from tsss-server's disk through `deploy/docker-compose.yml`:
@@ -39,8 +45,8 @@ is needed at runtime. The settings, as environment variables (flags of `rusty1v1
 | `RUSTY1V1_DATA` | (unset: `/app/data`, the image's copy) | another data folder, e.g. a mounted `data/original` |
 | `RUSTY1V1_DB` | `/data/rusty1v1.sqlite` | the backend's database (unset: no backend) |
 | `RUSTY1V1_PROFANITY` | `/srv/profanity.txt` | the name filter's word list (unset or missing file: no filter) |
-| `RUSTY1V1_ACCESS_TEAM` | set in Coolify | your Zero Trust team domain, e.g. `yourteam.cloudflareaccess.com` (section 3) |
-| `RUSTY1V1_ACCESS_AUD` | set in Coolify | the Access application's **Application Audience (AUD) Tag** (section 3) |
+| `RUSTY1V1_ACCESS_TEAM` | (unset; only gated) | your Zero Trust team domain, e.g. `yourteam.cloudflareaccess.com` (section 3) |
+| `RUSTY1V1_ACCESS_AUD` | (unset; only gated) | the Access application's **Application Audience (AUD) Tag** (section 3) |
 | `RUSTY1V1_TRUST_PROXY` | `private` | believe `CF-Connecting-IP` from Traefik (the Docker network), for the per-address limits (`backend.md` §3a) |
 | `RUSTY1V1_GUESTS` | (unset) | guest accounts are the default without Access; `1` keeps them on even with Access |
 | `RUSTY1V1_MAX_CONNECTIONS` | (unset: 256) | game connections at once |
@@ -87,8 +93,9 @@ their Traefik routers listen only on the `http` entrypoint, because Cloudflare d
    whichever Coolify uses). Continue.
 3. On the service `rusty1v1`, **Domains**: `http://1v1.thesupersupersigma.com:9800` (the `:9800` tells Coolify the
    container port; Traefik itself serves port 80). Leave "Connect to Predefined Network" off.
-4. **Environment Variables** (Developer view or one by one): `RUSTY1V1_ACCESS_TEAM` and `RUSTY1V1_ACCESS_AUD` from
-   section 3. Do not set `RUSTY1V1_DEV_ACCOUNTS` here.
+4. **Environment Variables**: none needed (the compose file sets them). Only for a gated deployment:
+   `RUSTY1V1_ACCESS_TEAM` and `RUSTY1V1_ACCESS_AUD` from section 3. `RUSTY1V1_DEV_ACCOUNTS` is no longer read
+   (guests are the default).
 5. **Deploy.** The first build compiles the server (~5–10 min on tsss-server); later ones reuse Docker's cache.
    **After an update**: `git push` (from your PC) or `git pull` here as section 1, then **Redeploy** in Coolify (or turn
    on Auto Deploy / the webhook as for your other apps). A redeploy stops the old container with SIGTERM: matches in
@@ -106,10 +113,12 @@ Coolify → your project → **+ New** → **Docker Compose Empty** → paste `d
 block (3 lines) replaced by `image: rusty1v1:latest` → steps 3–5 above. After an update: `git pull`, the
 `docker build` above, then **Redeploy**.
 
-## 3. Cloudflare Access (who may play), first
+## 3. Optional: Cloudflare Access (a gated deployment)
 
-**Do this before the hostname exists** (section 4): a public hostname without an Access application in front of it is
-open to anyone who guesses it.
+Not used since Task 15 (the site is public). To limit who may play again, put an Access application in front of the
+hostname and set both variables below; the server then signs players in with Access's token instead of guest
+accounts (guests too only with `RUSTY1V1_GUESTS=1`). Native clients cannot pass Access (a program cannot do the email
+login), so a gated server is web-only.
 
 **Zero Trust → Access → Applications → Add an application → Self-hosted:**
 
@@ -153,13 +162,16 @@ docker logs --tail 20 "$C"                                          # listening,
 curl -sI https://1v1.thesupersupersigma.com/ | head -5
 ```
 
-The last one, from anywhere, must be a **`302` to `….cloudflareaccess.com`** (never `200`): Access stands in front of
-the game. Coolify shows the same logs under the app → **Logs**. In the game, **F3** shows the connection: `ping`,
+The last one, from anywhere, is a **`200`** (the public page; with Access, a `302` to `….cloudflareaccess.com`), and
+`curl -s -X POST https://1v1.thesupersupersigma.com/api/v1/guest` answers a `{"token":…}` the first five times from one
+address, then `429` (the limits work and see your real address, not Traefik's). Coolify shows the same logs under the app → **Logs**. In the game, **F3** shows the connection: `ping`,
 snapshots per second, corrections.
 
 If the page loads but "Matchmaking..." never comes: the logs show no `connect` line → the WebSocket did not reach the
 container; `handshake_failed` → something in between is not passing the upgrade; `401`/`not signed in` lines → the
-Access team or AUD is wrong (the log says which check failed).
+token is unknown (a database that was replaced) or, gated, the Access team or AUD is wrong (the log says which check
+failed). `rate_limited` lines with Traefik's address (`10.0.…`) instead of players' → `RUSTY1V1_TRUST_PROXY` is not
+`private`.
 
 **Backups** of the backend: `/storage/rusty1v1/rusty1v1.sqlite` is the whole database. Copy it while no match is
 ending (or stop the app in Coolify first): `cd /storage/rusty1v1 && cp rusty1v1.sqlite rusty1v1-$(date +%F).sqlite`.
@@ -167,17 +179,19 @@ ending (or stop the app in Coolify first): `cd /storage/rusty1v1 && cp rusty1v1.
 ## 6. How friends join
 
 1. Open `https://1v1.thesupersupersigma.com`.
-2. Log in through Cloudflare Access: the email address you allowed, then the code Cloudflare emails them.
-3. Wait for "Click to play" (the first visit downloads ~55 MB), click it; the first time, choose a display name
-   (unique). Press Play.
+2. Wait while it says the game files are downloading (the first visit downloads ~55 MB); it goes straight into the
+   game. The first time, choose a display name (unique, up to 21 characters). Press Play.
+3. To keep the account on another device or browser: Profile → the **recovery code** (write it down), and on the
+   other device type it in the same place.
 
 A desktop browser with WebGL2, keyboard and mouse. Two windows of one browser work, two tabs do not.
 
 ## 7. Native clients
 
-Through the tunnel, Access stops a native client (a program cannot do the email login; it would need an Access
-service token, not implemented): **web only through the tunnel**. Native players use the LAN or the tailnet: run a
-second, LAN-only server with `RUSTY1V1_DEV_ACCOUNTS=1` (appendix) and `--server 10.0.0.140:9800`.
+The native client (Linux, Windows, macOS packages) plays on **this server by default**, over
+`wss://1v1.thesupersupersigma.com/ws` like the web build, with its own guest account (the same recovery code works
+in both). Another server: `--server <address>` or the server field in the settings; `udp://host:9800` for a
+self-hosted server with QUIC (`docs/port/selfhost.md`).
 
 ## 8. Testing the image locally (what Task 14 did; never Coolify's containers)
 
@@ -190,9 +204,40 @@ cd ~/rusty1v1LOL/deploy && docker compose -p rusty1v1-test -f docker-compose.yml
 ```
 
 `deploy/compose.test.yml` gives the test its own project, network and volume and publishes the port on
-`127.0.0.1:19800` only (with guest accounts on, as on a LAN). The smoke runs boot, offline, online, the two-page flow
+`127.0.0.1:19800` only (guest accounts are the default). The smoke runs boot, offline, online, the two-page flow
 (Play again) and `party` (two guests become friends, form a party, the leader's Play takes both into one FFA_Normal room)
 against it; Task 14's run: all 7 ok.
+
+## 9. Redeploying for v0.15.0 (Task 15)
+
+What changes on the live site: no "Click to play" (the page goes straight in), device guest accounts with a recovery
+code, rate limits, 21-character names, rating and matchmaking by rating, the play-test-5 fixes. No new ports (no UDP:
+the tunnel cannot carry it), one new environment variable that the compose file already sets
+(`RUSTY1V1_TRUST_PROXY=private`), and new database tables that the server adds itself at start (migrations; back the
+file up first). Task 14's guest tokens keep working.
+
+1. **tsss-server shell**, push the release so Coolify can build it:
+   ```sh
+   cd ~/rusty1v1LOL
+   git push --follow-tags
+   ```
+2. **tsss-server shell**, the new web build (the container reads it live; ~20 min):
+   ```sh
+   cd ~/rusty1v1LOL
+   tools/build-web.sh
+   ```
+3. **tsss-server shell**, a backup of the database before the new migrations:
+   ```sh
+   cd /storage/rusty1v1
+   cp rusty1v1.sqlite rusty1v1-before-v0.15.0.sqlite
+   ```
+4. **Coolify** → the rusty1v1 app → **Environment Variables**: delete `RUSTY1V1_ACCESS_TEAM`, `RUSTY1V1_ACCESS_AUD`
+   and `RUSTY1V1_DEV_ACCOUNTS` if they are there (with Access variables set but no Access in front, nobody could sign
+   in). Nothing to add.
+5. **Coolify** → **Redeploy** (matches in progress end; players come back from the menu).
+6. Check it (section 5): `healthy`, `curl -sI https://1v1.thesupersupersigma.com/` → `200`, the guest `curl` → a token
+   then `429` after five, and in the logs `listening … guests=true trust_proxy=…` and players' real addresses in
+   `event=http` / `event=connect` lines.
 
 ## Appendix: without Coolify (the Task 13 systemd route, an alternative)
 
@@ -208,8 +253,8 @@ systemctl --user daemon-reload && systemctl --user enable --now rusty1v1
 sudo loginctl enable-linger "$USER"                                   # keep it running when logged out
 ```
 
-The same `RUSTY1V1_*` variables go in `~/.config/rusty1v1/server.env` (e.g. `RUSTY1V1_DB=…`, `RUSTY1V1_DEV_ACCOUNTS=1`
-for LAN guests). LAN: `http://10.0.0.140:9800/`, tailnet: `http://100.101.174.125:9800/`. Through Coolify's cloudflared
+The same `RUSTY1V1_*` variables go in `~/.config/rusty1v1/server.env` (e.g. `RUSTY1V1_DB=…`; guests are on by
+default). LAN: `http://10.0.0.140:9800/`, tailnet: `http://100.101.174.125:9800/`. Through Coolify's cloudflared
 instead of Traefik, the tunnel's service would be `HTTP` → `10.0.2.1:9800` (the `coolify` network's gateway), with
 `RUSTY1V1_BIND=10.0.2.1:9800` and one ufw rule for the `coolify` subnet:
 `sudo ufw allow from 10.0.2.0/24 to 10.0.2.1 port 9800 proto tcp comment 'rusty1v1 via cloudflared'`.
