@@ -140,13 +140,20 @@ fn update(
             paint.text(t.get(&format!("{path}/Text")), &score.to_string());
         }
     }
-    // The player list (`ScoreboardUIManager.PopulateScoreboard`): by team and score; a player not in
-    // the game any more (left, or dead without respawn: `IsPlayerInGame`) is hidden.
+    // The player list (`ScoreboardUIManager.PopulateScoreboard`): `PlayerInfos` (no zombies,
+    // `bot::has_player_info`) by team and score; a player not in the game any more (left, or dead
+    // without respawn: `IsPlayerInGame`) is hidden.
     if let Some(t) = hud.board.and_then(|e| trees.get(e).ok()) {
         let on = shows_player_list(mode);
         paint.show(t.get("PlayerScoresContainer"), on);
         let players = if on {
-            arena_board::sorted(mode, g, None, me, &g.players)
+            let listed: Vec<_> = g
+                .players
+                .iter()
+                .copied()
+                .filter(|&p| rusty1v1_sim::bot::has_player_info(w, p))
+                .collect();
+            arena_board::sorted(mode, g, None, me, &listed)
         } else {
             Vec::new()
         };

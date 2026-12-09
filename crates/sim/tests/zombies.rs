@@ -324,3 +324,17 @@ fn deterministic_matches() {
         assert!(a.1 > 0, "{mode}: zombies came");
     }
 }
+
+/// `PlayersManager.PlayerInfos` (what the kill feed, the "Eliminated by" notice and the player list read): the
+/// players and the BR bots, never a zombie (`SpawnBot` registers none).
+#[test]
+fn zombies_have_no_player_info() {
+    let mut w = rusty1v1_sim::World::new(data(), "Zombies_Co-op", 1).unwrap();
+    let mut ev = Vec::new();
+    let p = w.add_player(&mut ev);
+    let z = w.add_bot(BotKind::Zombie { fast: true }, "FastZombie", &mut ev);
+    let b = w.add_bot(BotKind::Br { index: 0 }, "Aspect", &mut ev);
+    use rusty1v1_sim::bot::has_player_info;
+    assert!(has_player_info(&w, p) && has_player_info(&w, b));
+    assert!(!has_player_info(&w, z));
+}

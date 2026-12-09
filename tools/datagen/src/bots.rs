@@ -57,13 +57,37 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
         .iter()
         .map(|d| manager(re, d).map_err(|e| format!("{d}: {e}").into()))
         .collect::<Res<Vec<_>>>()?;
+    let nicknames = nicknames(&export(re).join("Assets/Resources/NicknamesGenerator.asset"))?;
     Ok(vec![Output {
         rel: files::BOTS,
         text: ron(&BotsFile {
             difficulties,
             managers,
+            nicknames,
         })?,
     }])
+}
+
+/// `NicknamesGenerator._nicknames` (the serialized list, `DEC/NicknamesGenerator.cs:12-13`): one `  - name` line
+/// each, YAML single quotes when a name ends in a space (`'Atomic '`).
+fn nicknames(path: &Path) -> Res<Vec<String>> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let names: Vec<String> = text
+        .lines()
+        .skip_while(|l| l.trim() != "_nicknames:")
+        .skip(1)
+        .map_while(|l| l.strip_prefix("  - "))
+        .map(
+            |n| match n.strip_prefix('\'').and_then(|n| n.strip_suffix('\'')) {
+                Some(q) => q.replace("''", "'"),
+                None => n.to_owned(),
+            },
+        )
+        .collect();
+    if names.is_empty() {
+        return Err(format!("{}: no _nicknames", path.display()).into());
+    }
+    Ok(names)
 }
 
 fn manager(re: &Path, dump: &str) -> Res<BotsManager> {

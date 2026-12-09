@@ -1,7 +1,8 @@
 //! Pickups and supply crates, and the inventory they feed (Task 12, Part B; `docs/map/modes.md` §6,
 //! `docs/map/combat.md` §3.2). Shared by Battle Royale, DogTags, WeaponTest and the tutorials.
 //!
-//! * A pickup (`Pickupable`) is a weapon drop, weapon ammo, building materials, a power cube or a dog tag.
+//! * A pickup (`Pickupable`) is a weapon drop, weapon ammo, building materials, a power cube, a dog tag or a
+//!   health or armor pack.
 //!   It is tossed with an impulse, falls under gravity and comes to rest on whatever is under it
 //!   (**inferred**: the original's `Rigidbody` and `LazyNetworkPhysicsBody` are not ported, only where the
 //!   pickup ends up). After `_pickupDelay` a living player takes it: by touch within its radius (ammo,
@@ -70,6 +71,8 @@ pub enum PickupKind {
     PowerCube,
     /// `DogTag` dropped by `dropper` (of `team`, team modes).
     DogTag { dropper: EntityId, team: Option<u8> },
+    /// `RestorativePickup` (LOL Ball's health and armor packs): percentages of the max health and armor.
+    Restorative { health: f32, armor: f32 },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -137,6 +140,11 @@ impl Items {
                     h.u64(*dropper as u64);
                     h.u64(team.map_or(99, u64::from));
                 }
+                PickupKind::Restorative { health, armor } => {
+                    h.u64(4);
+                    h.u64(health.to_bits().into());
+                    h.u64(armor.to_bits().into());
+                }
             }
         }
         for c in &self.crates {
@@ -156,10 +164,12 @@ impl Items {
     }
 }
 
-/// Whether a match keeps items: the map has loot, or the mode drops things on death or has tags.
+/// Whether a match keeps items: the map has loot or pickup spawners, or the mode drops things on death or
+/// has tags.
 pub fn applies(w: &World) -> bool {
     let m = &w.cfg.mode;
     w.cfg.map.loot.is_some()
+        || !w.cfg.map.pickup_spawners.is_empty()
         || m.do_weapons_drop_on_death
         || m.do_ammo_and_materials_drop_on_death
         || m.game_mode_type == rusty1v1_data::modes::GameModeType::DogTags
@@ -546,6 +556,23 @@ fn use_touch(w: &mut World, player: EntityId, kind: &PickupKind) -> bool {
         }
         // Dog tags score in their mode's own code (`ball.rs`); the core only removes them.
         PickupKind::DogTag { .. } => true,
+        // `RestorativePickup.OnPickUpEffect` (`DEC/RestorativePickup.cs:35-58`): each part only below its
+        // max, `RoundToInt(max * percent / 100)`, `HealPlayer` clamps; taken only if a part applied.
+        PickupKind::Restorative { health, armor } => {
+            let add = |max: i32, pct: f32| {
+                (max as f32 * (pct.clamp(0.0, 100.0) / 100.0)).round_ties_even() as i32
+            };
+            let mut used = false;
+            if *health > 0.0 && a.health < a.max_health {
+                a.health = (a.health + add(a.max_health, *health)).min(a.max_health);
+                used = true;
+            }
+            if *armor > 0.0 && a.armor < a.max_armor {
+                a.armor = (a.armor + add(a.max_armor, *armor)).min(a.max_armor);
+                used = true;
+            }
+            used
+        }
         PickupKind::Weapon { .. } => false,
     }
 }

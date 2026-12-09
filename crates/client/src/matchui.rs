@@ -472,7 +472,8 @@ fn update(
                 victim,
                 killer: Some(k),
                 ..
-            } if *victim == me && *k != me => {
+            // `ResultScreenManager.cs:412`: only a killer with a `PlayerInfo` (not a zombie).
+            } if *victim == me && *k != me && rusty1v1_sim::bot::has_player_info(w, *k) => {
                 let name = sim
                     .roster()
                     .iter()

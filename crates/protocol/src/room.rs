@@ -154,11 +154,15 @@ impl Room {
         })
     }
 
-    /// Battle Royale bots (`BotsManager.CreateBot`) once the room's humans are in.
+    /// Battle Royale bots (`BotsManager.CreateBot`) once the room's humans are in, named by
+    /// `NicknamesGenerator` (`sim::brbots::nickname`).
     fn fill_bots(&mut self) {
         self.filled = true;
+        let names = rusty1v1_sim::brbots::file();
+        let mut rng = rusty1v1_sim::rng::Rng::new(self.seed ^ 0x6e69_636b);
         for i in 0..self.fill {
-            let name = format!("Bot {}", i + 1);
+            let name = rusty1v1_sim::brbots::nickname(&names, &mut rng)
+                .unwrap_or_else(|| format!("Bot {}", i + 1));
             let kind = rusty1v1_sim::bot::BotKind::Br { index: i as u32 };
             self.world.add_bot(kind, &name, &mut self.between);
         }
@@ -178,10 +182,21 @@ impl Room {
             // Zombies come by the hundred and have no row in the original's player list.
             let zombie = matches!(b.kind, rusty1v1_sim::bot::BotKind::Zombie { .. });
             if !zombie && !self.roster.iter().any(|r| r.player == b.id) {
+                // A BR bot's skin (`BattleRoyaleBotController.UpdateSkin`); one this build lacks is the default.
+                let skin = match b.kind {
+                    rusty1v1_sim::bot::BotKind::Br { index } => rusty1v1_sim::brbots::skin(
+                        &rusty1v1_sim::brbots::file(),
+                        &self.world,
+                        index,
+                        &mut rusty1v1_sim::rng::Rng::new(seed ^ 0x736b_696e),
+                    ),
+                    _ => None,
+                };
+                let skin = self.skins.resolve(skin.as_deref().unwrap_or("")).id.clone();
                 self.roster.push(RosterEntry {
                     player: b.id,
                     name: b.name.clone(),
-                    skin: self.skins.default.clone(),
+                    skin,
                     kills: 0,
                     deaths: 0,
                     connected: true,

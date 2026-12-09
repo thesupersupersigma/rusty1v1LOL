@@ -90,8 +90,14 @@ pub fn manager<'a>(f: &'a BotsFile, w: &World) -> Option<&'a BotsManager> {
     f.managers.iter().find(|m| m.scene == w.cfg.map.scene)
 }
 
-/// `BotsManager.UpdateBotsDifficulty`: offline the scene's `_defaultBotsDifficulty`, online Easy **(inferred: the
-/// room property comes from matchmaking by rating, `ModeInfoOverrideByRating`, which the port does not have)**.
+/// `BotsManager.UpdateBotsDifficulty` (`DEC/Justplay/Bots/BotsManager.cs:124-128`): offline the scene's
+/// `_defaultBotsDifficulty`, online the room property `BotsDifficulty`. `BattleRoyaleFirstMatch`'s connector
+/// (`FirstBattleRoyale`, MainMenu #105916) sets it to Easy (`DEC/FirstBattleRoyale.cs:17-26`); every other
+/// connector sets it only with `ShouldUseBotsWithPhotonMatchmaking`, from `ModeInfoOverrideByPlayerRating`
+/// (`MinRating` → `BotDifficulty`, `DEC/ModeInfo.cs:590-593`, `:717-728`, `GameModeConnector.cs:149-152`). Both come
+/// only from remote config (`GameModesV5.modes_info`, `DEC/ModeInfo.cs:650-658`; the default `ModeInfoOverrides`
+/// is empty), which is not on disk: Easy **(inferred)**. Without remote config the original would have set
+/// no difficulty and spawned no bots online (`PhotonUtils.GetNumberOfBotsInMatch`, `PhotonUtils.cs:233-248`).
 pub fn difficulty(f: &BotsFile, w: &World) -> BotDifficulty {
     let level = match manager(f, w) {
         Some(m) if w.cfg.mode.is_offline => m.default_difficulty,
@@ -103,6 +109,27 @@ pub fn difficulty(f: &BotsFile, w: &World) -> BotDifficulty {
         .or(d.first())
         .cloned()
         .unwrap_or_default()
+}
+
+/// `NicknamesGenerator.GeneratedNickname` (`DEC/NicknamesGenerator.cs:45-48`): `_nicknames[Random.Range(0, n)]`,
+/// names may repeat. The original draws it on every client (`BotsManager.GetBotPlayerInfo`, `:195-198`), so
+/// each player saw other names; the room draws it once and the roster sends it to all **(deliberate)**.
+pub fn nickname(f: &BotsFile, rng: &mut Rng) -> Option<String> {
+    (!f.nicknames.is_empty()).then(|| f.nicknames[rng.index(f.nicknames.len())].clone())
+}
+
+/// `BattleRoyaleBotController.UpdateSkin` (`DEC/Justplay/Bots/BattleRoyaleBotController.cs:166-172`, master only,
+/// sent to all by `ChangeSkinRemote`): a random entry of `_skinIdsOptions`, which `InitBot` (`:83`) takes from
+/// the scene's `BotSkins[index]`. `BotsManager.InitializeBot` (`BotsManager.cs:135-147`) would first replace it
+/// with the champion's skins (25 % `_championSkinChance`, `RandomExtensions.Probability`) or its default skin, but
+/// only when `ChampionProductDataFactory.TryGetProduct` finds the pool's champion: the products come from
+/// remote config (`FirebaseChampionsData.Products`, `ChampionProductDataFactory.cs:12-24`), not on disk, so the
+/// scene's skins stay, as in a client without it. `None` (the prefab's skin): no skins listed, or a scene
+/// without a graph, whose `InitBot` throws before `:83` (see [`init_bot`]).
+pub fn skin(f: &BotsFile, w: &World, index: u32, rng: &mut Rng) -> Option<String> {
+    let skins = &manager(f, w)?.bots.get(index as usize)?.skins;
+    (w.cfg.map.bot_graph.is_some() && !skins.is_empty())
+        .then(|| skins[rng.index(skins.len())].clone())
 }
 
 /// The weapon ids bot `index` starts with (`BotsManager.InitializeBot` / `BattleRoyaleBotController.InitBot`):
