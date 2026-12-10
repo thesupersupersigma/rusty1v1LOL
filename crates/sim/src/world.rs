@@ -1173,7 +1173,10 @@ impl World {
             return;
         };
         let pid = self.next_piece;
-        let max_health = ((def.health_default as f32 * c.hp_multiplier).round() as i32).max(1);
+        // `Building.SetBuildingMaterial`: times the creator's `HPMultiplier` (City Of Gold, Task 16).
+        let hp_mult = crate::abilities::defence::build_hp_mult(self, id);
+        let max_health =
+            ((def.health_default as f32 * c.hp_multiplier * hp_mult).round() as i32).max(1);
         let health = ((max_health as f32 * c.initial_health_fraction).round() as i32).max(1);
         let (cost, cooldown, mask) = (def.cost, c.time_between_builds(), bld::full_mask(def));
         self.next_piece += 1;
@@ -2115,6 +2118,17 @@ impl World {
                 events.push(hit_event(id, slot, &h, d));
                 crate::projectile::damage_prop(self, i as usize, Some(id), d, events);
             }
+            Target::Construct(c) => {
+                // `CalculateDamageResult` on an `IDamageable` that is no build or prop: `DamageToPlayers`
+                // times the shooter's `OffenceMultiplier`, no headshot, no damage modifiers (Task 16).
+                let a = &self.avatars[id as usize];
+                let base = combat::player_base_damage(def, a.max_health, a.max_armor)
+                    * crate::abilities::offence_mult(self, id);
+                let lv = combat::level(def);
+                let d = combat::hit_damage(base, h.shots, 0, lv.damage.headshot_multiplier, mult);
+                events.push(hit_event(id, slot, &h, d));
+                crate::abilities::hit_construct(self, Some(id), c, d, h.point, events);
+            }
             Target::World => events.push(hit_event(id, slot, &h, 0)),
         }
     }
@@ -2165,6 +2179,12 @@ impl World {
         }
         for (t, pid) in self.piece_hits(o, d, range) {
             take(t, Target::Piece(pid), false);
+        }
+        // Ability constructs (Task 16): nothing without champions.
+        for (c, s) in crate::abilities::construct_solids(self, Some(shooter)) {
+            if let Some(t) = s.ray(o, d, range) {
+                take(t, Target::Construct(c), false);
+            }
         }
         best
     }

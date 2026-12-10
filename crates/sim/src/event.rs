@@ -15,6 +15,9 @@ pub enum Target {
     World,
     /// An explosive prop of the scene (`DestructibleProp`, `HitType.Prop`): its index in `props.ron` (Task 13).
     Prop(u32),
+    /// An ability's construct (`IDamageable` that is not a player, build or prop: Sentinel's barrier, Caesar's
+    /// soldier, Frosty's snowball; Task 16, `abilities::construct_solids`): its id.
+    Construct(u32),
 }
 
 /// Why health or armor went down.
