@@ -275,6 +275,15 @@ impl Aim {
         self.settled = false;
     }
 
+    /// `CameraManager.SetActiveZoomInfo` / `ResetActiveZoomInfo` (abilities, Task 16): when not aiming the camera
+    /// lerps to `target` over `duration`. Aiming later returns to the default camera, not to `target` (inferred: the
+    /// original keeps it as `_activeZoomInfo`, which this rig has no place for).
+    pub fn zoom_to(&mut self, target: Zoom, duration: f32) {
+        if !self.aiming {
+            self.lerp_to(target, duration);
+        }
+    }
+
     /// Stops aiming and zooms back to the default camera over `duration` seconds.
     pub fn stop(&mut self, c: &CameraParams, duration: f32) {
         if self.aiming {
