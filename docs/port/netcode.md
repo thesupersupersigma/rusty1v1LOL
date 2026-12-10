@@ -153,7 +153,12 @@ with a good one). Measurements: §9b.
    scoreboard marks it. In a `1v1` the match goes to the other player (section 8). A room whose last
    player left closes.
 
-## 7. Messages (`PROTOCOL_VERSION` 8)
+## 7. Messages (`PROTOCOL_VERSION` 9)
+
+Version 9 (Task 16): `Hello::champion` (an id of `abilities.ron`; empty = the default champion, Quick), the roster's
+`champion`, `PlayerInput::ability` (slot 0 = `Ability1`/Q, 1 = `Ability2`/T), the snapshot's `Ext` `abilities` (champions,
+ability slots, statuses, the abilities' own state), `SimEvent::Ability`, `DamageCause::Ability`
+(`docs/port/abilities.md`).
 
 Version 8 (Task 14): the snapshot's `Match` gained `parties` and `next_party` (a party on one team,
 `docs/port/backend.md` §9.3); no message changed (signing in is the connection's, §11a).
@@ -166,7 +171,7 @@ included) closes the connection. The version is checked in `Hello`/`Welcome`.
 
 | Direction | Message | Fields |
 |---|---|---|
-| C → S | `Hello` | `version: u16`, `name: String`, `skin: String` (the string the original sends in `ChangeSkinsRPC`, `PlayerSkinManager.cs:361-364`), `mode: String` (since 4), `team: Option<u8>` (since 6) |
+| C → S | `Hello` | `version: u16`, `name: String`, `skin: String` (the string the original sends in `ChangeSkinsRPC`, `PlayerSkinManager.cs:361-364`), `mode: String` (since 4), `team: Option<u8>` (since 6), `pickaxe: String` (since 7), `champion: String` (since 9) |
 | C → S | `Input` | `ack: Option<u64>` (newest snapshot tick held), `first: u64` (label of `inputs[0]`), `inputs: Vec<PlayerInput>` (≤ 32; `player` is ignored) |
 | C → S | `Bye` | |
 | S → C | `Queued` | `players: u32`, `max: u32` (since 4: the original's matchmaking screen shows them as `players/max`, `LoaderUI.UpdateRoomInfo`) |
@@ -176,7 +181,7 @@ included) closes the connection. The version is checked in `Hello`/`Welcome`.
 
 `PlayerInput`: `move_x`, `move_y`, `yaw`, `pitch` (f32), `jump`, `crouch`, `fire`, `aim`,
 `reload`, `place`, `rotate`, `interact` (bool), `slot: Option<u8>`, `build: Option<BuildingType>`,
-`edit: Option<u32>`, `clear_builds` (bool, since 6: Party's host button).
+`edit: Option<u32>`, `clear_builds` (bool, since 6: Party's host button), `ability: Option<u8>` (since 9).
 
 Version 2 (Task 08): `Snapshot::game` and `PlayerInput::rematch`, and the match events in `SimEvent`.
 Version 4 (Task 10): `Hello::mode`, `Queued`; `PlayerInput::rematch`, `Match::rematch`, `Match::wins` and
