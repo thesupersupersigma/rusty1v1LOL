@@ -259,4 +259,6 @@ the dummies), `pickaxe_wall` (2 swings), `ramp_fall` (`Arena`: 4-storey ramp rus
 a window edit), `sniper_scope` (zoom, aimed shot, re-aim after the reload), `recoil` (the loadout
 SCAR climbing), `map_edge` (off the map and back to spawn), `ability_barrier_shockwave` (Sentinel's barrier
 and shockwave), `ability_royal_decree` (Caesar's two soldiers building and emoting), `ability_snowball` (Frosty
-rolling, growing and bursting; Task 16, [abilities.md](abilities.md) "Defence (B3)").
+rolling, growing and bursting; Task 16, [abilities.md](abilities.md) "Defence (B3)"). Task 16 (a `champion:`): `ability_dash` (three dashes,
+the fourth press fails), `ability_leap` (leap and Death From Above's slow fall), `ability_bat_swarm` (flight and its
+cancel), `ability_shadow_clone` (teleport, invisibility, the decoy) ([abilities.md](abilities.md) "Mobility (B1)").

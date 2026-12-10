@@ -2130,6 +2130,11 @@ impl World {
                 crate::abilities::hit_construct(self, Some(id), c, d, h.point, events);
             }
             Target::World => events.push(hit_event(id, slot, &h, 0)),
+            // `HitShadowCloneRPC`: any hit dissipates the decoy (Task 16).
+            Target::Decoy(decoy) => {
+                events.push(hit_event(id, slot, &h, 0));
+                crate::abilities::mobility::dissipate(self, decoy, events);
+            }
         }
     }
 
@@ -2161,7 +2166,8 @@ impl World {
             }
         };
         for v in &self.avatars {
-            if v.id == shooter || !v.alive {
+            // Bat Swarm's flight turns the colliders off (Task 16).
+            if v.id == shooter || !v.alive || crate::abilities::mobility::intangible(self, v.id) {
                 continue;
             }
             let ((hc, hr), (ba, bb, br)) = v.hitboxes(&self.cfg);
@@ -2185,6 +2191,10 @@ impl World {
             if let Some(t) = s.ray(o, d, range) {
                 take(t, Target::Construct(c), false);
             }
+        }
+        if let Some((t, decoy)) = crate::abilities::mobility::decoy_ray(self, shooter, o, d, range)
+        {
+            take(t, Target::Decoy(decoy), false);
         }
         best
     }
@@ -2231,14 +2241,8 @@ impl World {
             health: a.health,
             armor: a.armor,
         });
-        crate::abilities::on_damaged(
-            self,
-            victim,
-            attacker,
-            cause,
-            health_lost + armor_lost,
-            events,
-        );
+        // `DamageData.Damage`: the hit's damage, not what was left to lose (`PlayerHealth.cs:528-541`).
+        crate::abilities::on_damaged(self, victim, attacker, cause, dmg, events);
         if self.avatars[victim as usize].health > 0 {
             return;
         }

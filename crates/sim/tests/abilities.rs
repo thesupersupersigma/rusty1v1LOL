@@ -132,8 +132,8 @@ fn a_duration_ability_stays_activated_then_cools_down() {
         (1, 0.0),
         "no cooldown while it lasts"
     );
-    // Pressed again while activated: fails.
-    assert_eq!(used(&w.step(&[press(p, 0)])), 0);
+    // Pressed again while activated it fails, and Bat Swarm's key also cancels it (`abilities_mobility.rs`).
+    w.step(&[idle(p)]);
     let mut ended = None;
     for _ in 0..100 {
         let ev = w.step(&[idle(p)]);

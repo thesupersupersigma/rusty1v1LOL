@@ -1,0 +1,15 @@
+// Violet's Leap and Death From Above (Task 16 B1): 4 m/s ahead and 22.5 m/s up, air control 0 for 0.8 s, magazines
+// refilled; aiming in the air slows the fall (velocity x0.15, extra gravity x0.015) for up to 3 s, letting go ends it.
+(
+  name: "ability: leap + death from above",
+  mode: "Practice",
+  seed: 1,
+  champion: Some("lol.1v1.champions.violet"),
+  steps: [
+    (ticks: 30, note: Some("spawn drop, rifle out"), yaw: Some(-90.0), input: (slot: Some(2))),
+    (ticks: 1, note: Some("leap east"), input: (move_y: 1.0, ability: Some(0))),
+    (ticks: 6, note: Some("rising")),
+    (ticks: 40, note: Some("aim in the air: slow fall"), input: (aim: true)),
+    (ticks: 60, note: Some("let go: the fall goes on, no fall damage")),
+  ],
+)

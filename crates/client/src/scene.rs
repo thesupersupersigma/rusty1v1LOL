@@ -60,7 +60,7 @@ pub fn muzzle(sim: &Sim, id: EntityId, alpha: f32, yaw: f32, pitch: f32) -> Vec3
 }
 
 pub struct AvatarView {
-    root: Entity,
+    pub(crate) root: Entity,
     /// Capsule and head sphere; `None` with the character model.
     body: Option<Entity>,
     head: Option<Entity>,
@@ -509,7 +509,7 @@ fn begin_frame(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn avatars(
+pub(crate) fn avatars(
     mut commands: Commands,
     hidden: Res<Hidden>,
     sim: Res<Sim>,
