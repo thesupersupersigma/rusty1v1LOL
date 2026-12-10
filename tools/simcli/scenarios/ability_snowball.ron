@@ -1,0 +1,18 @@
+// Frosty's Snowball (Task 16, abilities/defence.rs): Q makes the player a rolling snowball (size 2, 100 health
+// at level 10) that he steers with the move keys (force 20); it grows with the square of each step's level
+// distance (x 0.2^2) up to size 5; Q again (after the 0.2 s grace) bursts it: radius size x 1.2, the ability
+// damage x 0.1 .. 0.5 by size, the rider thrown up; then the 13 s cooldown.
+(
+  name: "ability: snowball",
+  mode: "Practice",
+  seed: 1,
+  champion: Some("lol.1v1.champions.frosty"),
+  steps: [
+    (ticks: 30, note: Some("spawn drop, AR out"), yaw: Some(-90.0), input: (slot: Some(2))),
+    (ticks: 1, note: Some("Q: the snowball"), input: (ability: Some(0))),
+    (ticks: 40, note: Some("roll east 2 s"), input: (move_y: 1.0)),
+    (ticks: 30, note: Some("turn and roll north"), yaw: Some(0.0), input: (move_y: 1.0)),
+    (ticks: 1, note: Some("Q: burst"), input: (ability: Some(0))),
+    (ticks: 30, note: Some("thrown up, cooldown running")),
+  ],
+)

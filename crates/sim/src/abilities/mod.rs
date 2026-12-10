@@ -1044,6 +1044,76 @@ pub fn avatar_target(t: Target) -> Option<EntityId> {
     }
 }
 
+// ---------------------------------------------------------------- constructs
+
+// A construct is an ability's `IDamageable` that is no player, build or prop (the original's `HitType.Barrier` /
+// `Friend` targets): Sentinel's barrier, Caesar's soldier, Frosty's snowball (`defence.rs`). Weapons see them
+// through these hooks: `World::cast` (hitscan and melee) and `projectile::sweep` take the colliders of
+// [`construct_solids`] as `Target::Construct(id)`; `World::apply_hit` and the projectile impact route the damage to
+// [`hit_construct`]; `projectile::explode` hurts [`construct_targets`] and lets [`blast_blocked`] shield players.
+// Another family's construct (e.g. Shadow Clone's decoy) adds its colliders to `construct_solids` and its damage to
+// `hit_construct` under its own ids. Without champions every hook returns at once (no state, same hashes).
+
+/// The colliders that `shooter`'s shots and blasts meet: (construct id, collider). A shooter's own barrier and his
+/// teammates' are left out (`CombatHelper.HasHitBarrier`); soldiers and snowballs stop everyone's shots (an ally's
+/// are a `Friend` hit that deals nothing).
+pub(crate) fn construct_solids(
+    w: &World,
+    shooter: Option<EntityId>,
+) -> Vec<(u32, crate::collide::Solid)> {
+    if w.abilities.is_none() {
+        return Vec::new();
+    }
+    defence::construct_solids(w, shooter)
+}
+
+/// The constructs a blast of `source` at `pos` with radius `r` reaches, once each, with the point its damage is
+/// measured from (`ExplosionProcessor.ProcessColliderHit`).
+pub(crate) fn construct_targets(
+    w: &World,
+    source: Option<EntityId>,
+    pos: Vec3,
+    r: f32,
+) -> Vec<(u32, Vec3)> {
+    let mut out: Vec<(u32, Vec3)> = Vec::new();
+    for (id, s) in construct_solids(w, source) {
+        if !out.iter().any(|o| o.0 == id) && s.sphere_contact(pos, r).is_some() {
+            out.push((id, defence::construct_centre(w, id).unwrap_or(pos)));
+        }
+    }
+    out
+}
+
+/// `IDamageable.TakeDamage` of a construct: `damage` from `attacker` at `point`.
+pub(crate) fn hit_construct(
+    w: &mut World,
+    attacker: Option<EntityId>,
+    id: u32,
+    damage: i32,
+    point: Vec3,
+    events: &mut Vec<SimEvent>,
+) {
+    if w.abilities.is_some() {
+        defence::hit_construct(w, attacker, id, damage, point, events);
+    }
+}
+
+/// `ExplosionProcessor.IsTargetObscured`: a construct on the obstruction layers between a player's centre `from`
+/// and a blast of `source` at `to`.
+pub(crate) fn blast_blocked(w: &World, source: Option<EntityId>, from: Vec3, to: Vec3) -> bool {
+    w.abilities.is_some() && defence::blast_blocked(w, source, from, to)
+}
+
+/// `OffenceMultiplier` of `attacker` (1 without abilities).
+pub fn offence_mult(w: &World, attacker: EntityId) -> f32 {
+    kit(w, attacker).map_or(1.0, |k| {
+        k.statuses
+            .iter()
+            .filter(|s| s.kind == StatusKind::Offence)
+            .fold(1.0, |m, s| m * s.amount)
+    })
+}
+
 // ---------------------------------------------------------------- hashing
 
 impl State {
