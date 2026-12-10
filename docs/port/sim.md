@@ -261,4 +261,6 @@ SCAR climbing), `map_edge` (off the map and back to spawn), `ability_barrier_sho
 and shockwave), `ability_royal_decree` (Caesar's two soldiers building and emoting), `ability_snowball` (Frosty
 rolling, growing and bursting; Task 16, [abilities.md](abilities.md) "Defence (B3)"). Task 16 (a `champion:`): `ability_dash` (three dashes,
 the fourth press fails), `ability_leap` (leap and Death From Above's slow fall), `ability_bat_swarm` (flight and its
-cancel), `ability_shadow_clone` (teleport, invisibility, the decoy) ([abilities.md](abilities.md) "Mobility (B1)").
+cancel), `ability_shadow_clone` (teleport, invisibility, the decoy) ([abilities.md](abilities.md) "Mobility (B1)"). Offence: `ability_combust` (the heat wave burns the dummies, then the blast), `ability_electro_orb` (the
+plasma zone on a dummy), `ability_dragons_grasp` (catch, hold, pull), `ability_aqua_cannon` (the beam kills a dummy)
+([abilities.md](abilities.md) "Offence (B2)").
