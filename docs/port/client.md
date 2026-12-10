@@ -322,7 +322,7 @@ cd ~/rusty1v1LOL && tools/build-web.sh && cargo build --release -p rusty1v1-serv
 ```
 
 Serves `dist/web` on 127.0.0.1, starts a server, and in headless Chromium (software WebGL2) loads
-the page without and with `?connect=`, presses *Click to play*, waits for the game's `playing` log
+the page without and with `?connect=`, waits for the page to go into the game (no click gate since Task 15), waits for the game's `playing` log
 line, holds W for 2 s and fails on any panic, page error or shader error (`--only offline|online` for one).
 Since v0.9.0 the online page wears a skin (`&skin=quick.cyber`), so the toon material and the skin loading
 are exercised in the browser too. Since v0.10.0 the offline page goes through the menus (name, mode select's
@@ -378,7 +378,7 @@ Cloudflare Tunnel for friends outside: [deploy.md](deploy.md).
 cd ~/rusty1v1LOL && target/release/rusty1v1-server --bind 10.0.0.140:9800 --web-root dist/web
 ```
 
-Then each player opens **`http://10.0.0.140:9800/`** (two windows or two devices), presses *Click to play*,
+Then each player opens **`http://10.0.0.140:9800/`** (two windows or two devices), waits for the download,
 types a name, and:
 
 * **1v1 online:** press **PLAY!** (the mode button shows `1v1`). The loader says *Matchmaking... 1/2* until a

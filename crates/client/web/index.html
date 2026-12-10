@@ -12,16 +12,15 @@
   #overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; text-align: center; background: rgba(10, 12, 18, 0.88); }
   #overlay[hidden] { display: none; }
   #overlay p { margin: 0; max-width: 40em; }
-  button { font: inherit; font-size: 1.4rem; padding: 12px 32px; cursor: pointer; }
-  button:disabled { cursor: progress; }
+  #bar { width: min(28em, 80vw); height: 12px; }
 </style>
 </head>
 <body>
 <canvas id="game" tabindex="0" aria-label="Game view"></canvas>
 <div id="overlay">
   <h1>rusty1v1LOL</h1>
-  <p id="status" role="status">Loading the game&hellip; the first visit downloads some tens of megabytes.</p>
-  <button id="play" type="button" disabled>Click to play</button>
+  <p id="status" role="status">Downloading the game files&hellip;</p>
+  <progress id="bar" max="1" aria-label="Download progress"></progress>
   <p>Needs a keyboard and mouse. WASD move, Space jump, Shift crouch, F and 1&ndash;3 weapons, Z X C V build, G edit, Esc releases the mouse, F1 hides the help.</p>
 </div>
 <script>
@@ -36,25 +35,40 @@
   ['pointerdown', 'keydown', 'touchend'].forEach((e) => addEventListener(e, wake, true));
 </script>
 <script type="module">
+  // No click gate (B-03): the page shows the download, then the game's own loading screen takes over. Pointer
+  // lock and audio wait for the first real click or key in the game (the match's "click to resume", the wake above).
   const status = document.getElementById('status');
-  const play = document.getElementById('play');
+  const bar = document.getElementById('bar');
   const overlay = document.getElementById('overlay');
   const canvas = document.getElementById('game');
-  const fail = (why) => { overlay.hidden = false; play.disabled = true; status.textContent = why; };
-
-  play.addEventListener('click', () => {
-    overlay.hidden = true;
-    canvas.focus();
-    // The menus need the mouse; a match takes it with a click (the pause menu's "click to resume").
-  });
+  const fail = (why) => { overlay.hidden = false; bar.hidden = true; status.textContent = why; };
+  const mb = (n) => `${(n / 1e6).toFixed(1)} MB`;
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // The wasm with its progress. A compressed answer's length is not the bytes read, so then only the count shows.
+  async function wasm() {
+    const res = await fetch(new URL('./rusty1v1_bg.wasm', import.meta.url));
+    const total = res.headers.get('Content-Encoding') ? 0 : Number(res.headers.get('Content-Length')) || 0;
+    if (!res.ok || !res.body) return res;
+    let read = 0;
+    const counted = res.body.pipeThrough(new TransformStream({
+      transform(chunk, out) {
+        read += chunk.byteLength;
+        if (total) bar.value = read / total; else bar.removeAttribute('value');
+        status.textContent = `Downloading the game files\u2026 ${mb(read)}${total ? ` of ${mb(total)}` : ''}`;
+        out.enqueue(chunk);
+      },
+    }));
+    return new Response(counted, { status: res.status, headers: { 'Content-Type': 'application/wasm' } });
+  }
 
   if (!document.createElement('canvas').getContext('webgl2')) {
     fail('This browser has no WebGL2, which the game needs.');
   } else {
     try {
       const { default: init } = await import('./rusty1v1.js');
-      await init();
+      status.textContent = 'Downloading the game files\u2026';
+      await init({ module_or_path: wasm() });
     } catch (error) {
       // The window library leaves main() by throwing; that is not a failure.
       if (!String(error).includes('Using exceptions for control flow')) {
@@ -63,9 +77,9 @@
         throw error;
       }
     }
-    status.textContent = 'Ready. Models and sounds finish loading in the game.';
-    play.disabled = false;
-    play.focus();
+    // Into the game: its loading screen shows the art downloading ("Downloading Assets").
+    overlay.hidden = true;
+    canvas.focus();
   }
 </script>
 </body>
