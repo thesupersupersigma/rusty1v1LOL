@@ -49,6 +49,19 @@ groups of four (`account::recovery_code`) and another device signs in with it (`
 the current account). No emails, passwords or third-party logins (an OAuth login can come later). Anyone may make a
 guest, so the HTTP layer limits how often one address may (§3a). Task 14's 64-character hex tokens keep working.
 
+**A new recovery code** (Super's decision 2026-12-10; the original had no such codes, its accounts were Google/Apple
+logins). `POST /api/v1/me/recovery`, signed in with the device token (`Authorization: Bearer`), makes a new token for
+the same account and answers it once, `{token}`, like `POST /guest`; the database swaps the login key for the new
+token's SHA-256 in one `UPDATE`, so the old token (and with it the old code, on every device that used it) stops
+working at once. Game connections already open stay open; the next one needs the new token. Guest accounts only
+(`400` for an Access account); no body is read (the HTTP layer's 64 KiB cap applies), and no endpoint shows any
+code but the caller's own, which only the caller's device holds. Limits: the per-account API bucket, then **3 at
+once and 3 a day per account** (`Backend::recoveries`, `429` "too many new recovery codes today"), and per address
+the guest budget it shares with `POST /guest` (5 at once, then 10 an hour: both mint a token). The client: a
+"New recovery code" button on the Profile screen's ID row and a confirmation dialog (§5). Tests:
+`a_new_recovery_code_replaces_the_old_one` (old code `401`, new code signs in to the same account, only hashes
+stored, the fourth call `429`, unauthenticated `401`, another account's own budget).
+
 **A gated deployment (Cloudflare Access, optional).** Access sits in front of the whole hostname (`docs/port/deploy.md` §3) and
 adds `Cf-Access-Jwt-Assertion` to every request it lets through, the WebSocket upgrade included. The server does not
 trust the header's presence; `access::Verifier` checks it (`--access-team`, `--access-aud`):
@@ -78,7 +91,7 @@ The site is public (brainstorm 1.20 update), so everything is written for the op
 | What | Limit | Where |
 |---|---|---|
 | Who the client is | the connecting address, or `CF-Connecting-IP` **only** when the connection came from a proxy in `--trust-proxy` (`private` = loopback and private ranges: Coolify's Traefik behind the tunnel); IPv6 counts per /64 | `limit::Proxies` |
-| Guest accounts | 5 at once, then 10 an hour, per address (`429`) | `http.rs` |
+| Guest accounts and new recovery codes | 5 at once, then 10 an hour, per address, shared (`429`); new codes also 3 at once, then 3 a day, per account (§3) | `http.rs`, `Backend::new_recovery` |
 | API requests | 60 at once, then 10/s per address; 40 at once, then 5/s per account (the menus poll `/social` every 2 s) | `http.rs`, `Backend::handle` |
 | Game connects (WebSocket, QUIC) | 10 at once, then one per 2 s per address (`429` before the handshake) | `http.rs`, `server/src/quic.rs` |
 | Game connections open | 8 per address, `--max-connections` (256) in all, queues and rooms included, so rooms are capped too; the next one is told why (`Rejected`) and closed | `Guard::admit` |
@@ -121,6 +134,10 @@ When the menus open, the client asks `GET /api/v1/me` on the server it plays on 
 * Signed in: a change of cosmetics or settings is sent (`PUT /me/profile`); the name screen's OK goes to
   `PUT /me/name` and a refusal shows on that screen; back in the menus after a match it fetches `/me` again for the
   stats the game server wrote, and stops counting stats locally.
+* Signed in: the Profile screen shows the recovery code (§3), signs in with another device's code, and makes a new
+  code ("New recovery code": a confirmation dialog, then the new code and "The old code no longer works", or the
+  reason there is none: too many today, no connection). The new token replaces the device's old one in the profile
+  (`Account::renew_code`).
 
 The local profile file stays the device's cache (and the offline profile).
 
@@ -152,6 +169,7 @@ in `crates/server/tests/backend.rs`.
 | `PUT /me/name` | signed in | `{name}` → `Me`; `400` empty, `409` taken |
 | `PUT /me/profile` | signed in | `{cosmetics, settings}` → `Me`; `400` unknown item; other fields ignored |
 | `POST /me/import` | signed in, once | `{name?, cosmetics, settings}` → `Me`; `409` the second time |
+| `POST /me/recovery` | signed in, guests (§3) | no body → `{token}`, the new recovery code; the old one stops working; `400` not a guest, `429` over the limits |
 
 Errors are `{"error": "..."}` with `400`/`401`/`404`/`409`/`500`. Types: `rusty1v1_protocol::api`. A breaking
 change gets `/api/v2` beside it.
@@ -262,6 +280,10 @@ code (`DEC/PartyRoomConnector.cs`, `DEC/FriendsManager.cs`). Here it is four sma
 | `POST /party/play`, `/party/cancel` | `{mode}`, `{}` | the leader's Play (`HandlePartyPlayButton`: "Too many players!" over `MaxPlayersForParty`; a custom game needs `MinPlayers`..`MaxPlayers`, "Not enough players!") and the leader's Cancel |
 
 Every answer is the caller's `Social` (`rusty1v1_protocol::api::social`); nothing in it is a login or an email.
+Party members also carry their equipped `skin` (Task 16, `PartyMemberInfo.Skin` in the original, for their characters
+in the lobby, `docs/port/ui.md` §13): checked against the data when it is saved (`PUT /me/profile`) and again when it
+is listed, so only a skin the data knows is sent (none otherwise; friends, requests and invites carry none). Test:
+`a_party_invites_joins_plays_and_kicks` (a known skin listed, an unknown one left out).
 
 * **Presence and leaving.** Any `/social`, `/friends/*` or `/party/*` request marks the player seen. A party member not
   seen for 10 s leaves the party (a Photon party room was left on disconnect, `OnDisconnected`); the client polls in the
@@ -281,8 +303,8 @@ Every answer is the caller's `Social` (`rusty1v1_protocol::api::social`); nothin
 * **Not on disk:** `FriendsSettings.MaxFriends` (remote config): 100 **(inferred)**.
 * **Left out:** the Recent tab's list (`friends/recentPlayers`: no history is kept; the tab shows "No Recent
   Players"), invite links and tokens (`friends/add`, `friends/token`: mobile only), copying/pasting ids (no clipboard),
-  party rooms for offline modes (the leader plays them alone), friendly battle settings, Discord presence, the party's
-  3D characters in the lobby (their names show where they stand).
+  party rooms for offline modes (the leader plays them alone), friendly battle settings, Discord presence. (The party's 3D
+  characters in the lobby came in Task 16, `ui.md` §13.)
 * **Screenshots** (`ignored/screenshots/task14/social/`, four native clients on one server, `--auto`): Party Up, a
   friend request sent (toast) and received (the friends button's badge, the Invites tab), the friend online with
   "Invite", the party invite popup, the leader's and the member's lobby (code, Leave, names), the member menu (KICK),
