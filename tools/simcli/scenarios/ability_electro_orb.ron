@@ -1,0 +1,15 @@
+// Electro Orb (Electro, champion `tron`, level 10) at Practice dummy #0, 4.7 m ahead. The orb leaves 0.19 s after the
+// press (15 m/s, +2 m/s^2); where it touches a 6.5 m plasma zone for 4 s: ceil(200 * 0.1 * 0.25) = 5 per hit and a
+// -30 % slow, a hit every 6 ticks at 20 Hz (the 0.25 s tick cooldown leaves 7e-9 after 5 steps). Every dummy is
+// within the zone. Conductivity heals the player 2 armour per tick in his own zone (none missing here).
+(
+  name: "Electro Orb at the dummies",
+  mode: "Practice",
+  seed: 4,
+  champion: Some("lol.1v1.champions.tron"),
+  steps: [
+    (ticks: 45, note: Some("teleport next to the dummies, past the spawn immunity"), teleport: Some((63.0, 0.5, -50.0)), yaw: Some(-90.0)),
+    (ticks: 1, note: Some("Electro Orb (Q) at dummy #0"), look_at: Some((67.68, 0.66, -50.0)), input: (ability: Some(0))),
+    (ticks: 100, note: Some("the orb flies, the zone ticks for 4 s"), look_at: Some((67.68, 0.66, -50.0))),
+  ],
+)

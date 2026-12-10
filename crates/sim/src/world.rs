@@ -2120,7 +2120,12 @@ impl World {
     }
 
     /// Hits of a ray on the pieces' shot colliders: (distance, piece).
-    fn piece_hits(&self, o: Vec3, d: Vec3, max: f32) -> impl Iterator<Item = (f32, PieceId)> + '_ {
+    pub(crate) fn piece_hits(
+        &self,
+        o: Vec3,
+        d: Vec3,
+        max: f32,
+    ) -> impl Iterator<Item = (f32, PieceId)> + '_ {
         self.shapes
             .iter()
             .filter(move |(_, s)| collide::ray_near(o, d, max, s.aabb))
