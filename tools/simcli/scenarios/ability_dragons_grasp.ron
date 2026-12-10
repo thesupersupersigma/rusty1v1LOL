@@ -1,0 +1,14 @@
+// Dragon's Grasp (Jade Dragon, champion `jade`, level 10) at Practice dummy #0 from 17.7 m. The chain (65 m/s,
+// 0.65 s, a 1.5 m sphere against players) catches it: ceil(200 * 10 * 0.01) = 20, immobilised 0.5 s, then pulled
+// to 2 m in front of and 0.5 m right of the player over 0.4 s. Spiritual Presence: x0.4 damage taken for 5 s.
+(
+  name: "Dragon's Grasp on a dummy",
+  mode: "Practice",
+  seed: 4,
+  champion: Some("lol.1v1.champions.jade"),
+  steps: [
+    (ticks: 45, note: Some("teleport 17.7 m from dummy #0, past the spawn immunity"), teleport: Some((50.0, 0.5, -50.0)), yaw: Some(-90.0)),
+    (ticks: 1, note: Some("Dragon's Grasp (Q) at dummy #0"), look_at: Some((67.68, 0.9, -50.0)), input: (ability: Some(0))),
+    (ticks: 40, note: Some("caught, immobilised, pulled"), yaw: Some(-90.0), pitch: Some(0.0)),
+  ],
+)

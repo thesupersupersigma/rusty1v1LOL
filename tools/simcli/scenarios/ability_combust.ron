@@ -1,0 +1,15 @@
+// Combust (Pyro, champion `magma`, level 10) among the Practice dummies (100 HP + 100 armor). The player stands
+// at (63, y, -50), 4.7..5.8 m from all five, inside the 7.5 m heat wave. Burn: (int)(ceil(200 * 0.1) * 0.5) = 10
+// every 0.5 s, refreshed each 1 s inside; blast at 3 s: ceil(200 * 40 * 0.01) = 80 (`docs/port/abilities.md`
+// "Offence (B2)"). Each dummy: 6 ticks + 80 by 3 s, 4 more ticks after: 180.
+(
+  name: "Combust among the dummies",
+  mode: "Practice",
+  seed: 4,
+  champion: Some("lol.1v1.champions.magma"),
+  steps: [
+    (ticks: 45, note: Some("teleport among the dummies, past the spawn immunity"), teleport: Some((63.0, 0.5, -50.0)), yaw: Some(-90.0)),
+    (ticks: 1, note: Some("Combust (Q)"), input: (ability: Some(0))),
+    (ticks: 110, note: Some("burns, the blast at 3 s, the burns run out")),
+  ],
+)
