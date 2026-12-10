@@ -774,10 +774,12 @@ fn events(sim: Res<Sim>, hud: Option<ResMut<Hud>>) {
                             .avatar(k)
                             .and_then(|a| a.weapons.get(usize::from(slot)))
                             .map(|s| w.cfg.kit[s.def].id.as_str()),
+                        // shortcut: an ability's kill shows no icon yet; the champions UI (Task 16 B4) adds it.
                         DamageCause::Fall
                         | DamageCause::Storm
                         | DamageCause::Explosion
-                        | DamageCause::Bleed => None,
+                        | DamageCause::Bleed
+                        | DamageCause::Ability { .. } => None,
                     };
                     (name(k), weapon)
                 });

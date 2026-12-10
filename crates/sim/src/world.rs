@@ -80,6 +80,8 @@ pub struct Config {
     pub scene: Vec<bld::ScenePiece>,
     /// `locker.ron`'s emotes and stickers (Task 13, `emote.rs`): `PlayerInput::emote` indexes it.
     pub emotes: Vec<rusty1v1_data::locker::Emote>,
+    /// `abilities.ron`: champions and their abilities (Task 16, `abilities.rs`); shared, it is read-only.
+    pub abilities: std::sync::Arc<rusty1v1_data::combat::AbilitiesFile>,
 }
 
 impl Config {
@@ -122,6 +124,8 @@ pub struct World {
     pub training: Option<crate::training::State>,
     /// Projectiles, explosive props, platform riders and lock-ons (Task 13, `projectile.rs`).
     pub projectiles: Option<crate::projectile::State>,
+    /// Champions and their abilities (Task 16, `abilities`): `None` until a player has a champion.
+    pub abilities: Option<crate::abilities::State>,
     /// Colliders of every piece, rebuilt when it is placed, edited or its door moves (derived
     /// from `pieces`, so not hashed).
     shapes: BTreeMap<PieceId, Shape>,
@@ -157,6 +161,8 @@ pub struct WorldState {
     pub training: Option<crate::training::State>,
     #[serde(default)]
     pub projectiles: Option<crate::projectile::State>,
+    #[serde(default)]
+    pub abilities: Option<crate::abilities::State>,
 }
 
 /// Where a placement would go right now ([`World::placement`]).
@@ -256,6 +262,7 @@ impl World {
             building: data.building.clone(),
             scene: bld::scene_pieces(map).1,
             emotes: data.locker.emotes.clone(),
+            abilities: std::sync::Arc::new(data.abilities.clone()),
         };
         let mut w = Self {
             cfg,
@@ -280,6 +287,7 @@ impl World {
             zombies: None,
             training: None,
             projectiles: None,
+            abilities: None,
             shapes: BTreeMap::new(),
             prop_cache: Default::default(),
         };
@@ -604,6 +612,8 @@ impl World {
         }
         // A BR bot's place and weapons (`BotsManager.CreateBot`, `InitializeBot`).
         crate::brbots::init_bot(self, id);
+        // A (re)spawned player is a new `PlayerController`: fresh ability slots and no statuses.
+        crate::abilities::on_spawn(self, id);
     }
 
     /// Adds a bot player of `kind` (`BotsManager.CreateBot`, a zombie of a wave...): a player like any other
@@ -689,6 +699,7 @@ impl World {
             zombies: self.zombies.clone(),
             training: self.training.clone(),
             projectiles: self.projectiles.clone(),
+            abilities: self.abilities.clone(),
         }
     }
 
@@ -725,7 +736,7 @@ impl World {
         );
         (self.items, self.bots) = (s.items, s.bots);
         (self.br, self.ball, self.zombies, self.training) = (s.br, s.ball, s.zombies, s.training);
-        self.projectiles = s.projectiles;
+        (self.projectiles, self.abilities) = (s.projectiles, s.abilities);
         crate::projectile::sync(self);
     }
 
@@ -770,6 +781,8 @@ impl World {
             }
             crate::br::downed_input(self, i);
         }
+        // Ability presses, slot timers and statuses (Task 16), before anyone moves.
+        crate::abilities::before(self, &mut cmd, &mut events);
         // `PartyIngameSettings`: the button shows for `ActorNumber` 1 (the first to join; inferred: our
         // first player) in `IsSpecialPartyMode`; the host is the master client, so `Building.DieOnlyMe` →
         // `KillBuilding` kills every build for everyone (`PartyIngameSettings.cs`, `Building.cs:317-325`).
@@ -839,6 +852,7 @@ impl World {
         crate::ball::after_step(self, &mut events);
         crate::zombies::after_step(self, &mut events);
         crate::training::after_step(self, &mut events);
+        crate::abilities::after_step(self, &cmd, first_event, &mut events);
         crate::emote::after_step(self, &cmd, &aiming, &events[first_event..]);
         self.tick += 1;
         events
@@ -926,6 +940,7 @@ impl World {
     }
 
     fn act(&mut self, id: EntityId, input: &PlayerInput, events: &mut Vec<SimEvent>) {
+        let mods = crate::abilities::mods(self, id);
         // Only solids within reach of this tick's motion matter to the controller: 3 m covers the
         // capsule (1.43 m) and the ground probe (0.5 m) with margin.
         let a = &self.avatars[id as usize];
@@ -1019,8 +1034,9 @@ impl World {
                 a.speed_mult = cfg.kit[w.def].channel_move_speed_multiplier;
             }
         }
+        a.speed_mult *= mods.speed;
         let velocity = a.vel;
-        let landed = player::move_avatar(a, input, cfg, &solids, events);
+        let landed = player::move_avatar(a, input, cfg, &solids, &mods, events);
         self.auto_open_doors(id, velocity, events);
         if let Some(drop) = landed {
             self.fall_damage(id, drop, events);
@@ -2071,7 +2087,10 @@ impl World {
                     return;
                 }
                 let a = &self.avatars[id as usize];
-                let base = combat::player_base_damage(def, a.max_health, a.max_armor);
+                // `CalculateDamageResult`: times the victim's `DefenceMultiplier` and the shooter's
+                // `OffenceMultiplier` (abilities, Task 16; 1 without), then the damage modifiers' bonus.
+                let base = combat::player_base_damage(def, a.max_health, a.max_armor)
+                    * crate::abilities::damage_mult(self, Some(id), v);
                 let lv = combat::level(def);
                 let heads = if lv.damage.can_headshot {
                     h.headshots
@@ -2080,6 +2099,7 @@ impl World {
                 };
                 let d =
                     combat::hit_damage(base, h.shots, heads, lv.damage.headshot_multiplier, mult);
+                let d = crate::abilities::damage_bonus(self, id, v, h.point, d);
                 events.push(hit_event(id, slot, &h, d));
                 let cause = DamageCause::Weapon { slot };
                 self.damage(v, Some(id), cause, d, false, heads > 0, events);
@@ -2169,6 +2189,10 @@ impl World {
         headshot: bool,
         events: &mut Vec<SimEvent>,
     ) {
+        // `PlayerHealth.IsImmune` from an ability (Bat Swarm, Task 16).
+        if crate::abilities::immune(self, victim) {
+            return;
+        }
         let a = &mut self.avatars[victim as usize];
         let Some((health_lost, armor_lost)) = a.apply_hit(dmg, pierce) else {
             return;
@@ -2182,7 +2206,15 @@ impl World {
             health: a.health,
             armor: a.armor,
         });
-        if a.health > 0 {
+        crate::abilities::on_damaged(
+            self,
+            victim,
+            attacker,
+            cause,
+            health_lost + armor_lost,
+            events,
+        );
+        if self.avatars[victim as usize].health > 0 {
             return;
         }
         // `ShouldDownPlayer`: knocked down instead (Battle Royale teams).
@@ -2227,6 +2259,8 @@ impl World {
             cause,
             headshot,
         });
+        // `PlayerStatusEffects.OnPlayerDied`, abilities cancelled with the dead controller.
+        crate::abilities::on_death(self, victim, events);
         crate::items::on_death(self, victim);
         // `Siphon`: the killer heals (`player.md` §6.1; 0 in Practice).
         if let Some(k) = attacker.filter(|&k| k != victim) {
@@ -2327,6 +2361,10 @@ impl World {
             s.hash_into(&mut h);
         }
         if let Some(s) = &self.projectiles {
+            s.hash_into(&mut h);
+        }
+        // Task 16: only with a champion in play.
+        if let Some(s) = &self.abilities {
             s.hash_into(&mut h);
         }
         h.0

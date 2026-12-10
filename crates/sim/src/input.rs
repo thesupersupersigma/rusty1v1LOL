@@ -61,6 +61,9 @@ pub struct PlayerInput {
     /// `FastDiveToggle` (36) pressed: toggles diving at full speed (`vThirdPersonInput.FlyInput`). The
     /// original binds it to a touch button only (`input_actions.ron`).
     pub fast_dive: bool,
+    /// `Ability1` (52, Q) = slot 0 or `Ability2` (54, T) = slot 1 pressed this tick
+    /// (`PlayerAbilities.HandleInputs`, Task 16).
+    pub ability: Option<u8>,
 }
 
 impl Default for PlayerInput {
@@ -87,6 +90,7 @@ impl Default for PlayerInput {
             emote: None,
             stop_emote: false,
             fast_dive: false,
+            ability: None,
         }
     }
 }

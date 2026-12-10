@@ -969,6 +969,7 @@ mod tests {
             name: name.into(),
             skin: String::new(),
             pickaxe: String::new(),
+            champion: String::new(),
             kills,
             deaths,
             connected: true,

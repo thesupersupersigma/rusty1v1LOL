@@ -40,6 +40,8 @@ pub enum Action {
     OpenWheel,
     /// `FastDiveToggle` (36): no keyboard or mouse binding in the original (a touch button only).
     FastDive,
+    /// `Ability1` (52, Q) and `Ability2` (54, T): the champion's ability slots (Task 16).
+    Ability(u8),
 }
 
 pub const BUILD_ORDER: [BuildingType; 4] = [
@@ -66,6 +68,8 @@ fn action(id: i32, negative: bool) -> Option<Action> {
         48 => Action::DropWeapon,
         32 => Action::OpenWheel,
         36 => Action::FastDive,
+        52 => Action::Ability(0),
+        54 => Action::Ability(1),
         14 if negative => Action::Left,
         14 => Action::Right,
         15 if negative => Action::Back,
@@ -327,6 +331,7 @@ impl Controls {
             emote: self.emote.take(),
             stop_emote: false,
             fast_dive: hit(Action::FastDive),
+            ability: (0..2).find(|&i| hit(Action::Ability(i))),
         };
         self.latched.clear();
         input

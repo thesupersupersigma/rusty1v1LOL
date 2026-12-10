@@ -44,7 +44,7 @@ pub fn connect(url: &str) -> Result<Box<dyn transport::Transport>, String> {
 }
 
 /// Bumped on every change to a message or to anything a message carries (sim state included).
-pub const PROTOCOL_VERSION: u16 = 8;
+pub const PROTOCOL_VERSION: u16 = 9;
 /// Default server port (`rusty1v1-server --bind`).
 pub const DEFAULT_PORT: u16 = 9800;
 /// Most inputs one [`ClientMsg::Input`] carries (the oldest unconfirmed first).
@@ -74,6 +74,9 @@ pub enum ClientMsg {
         /// The pickaxe held, an id of `locker.ron` (the original's `EquippedWeaponSkins` player property;
         /// since 7); unknown or empty is the default pickaxe.
         pickaxe: String,
+        /// The champion played, an id of `abilities.ron` (the original's `ChampionID` player property; since 9);
+        /// unknown or empty is the default champion. The level is the server's (`abilities::DEFAULT_LEVEL`).
+        champion: String,
     },
     /// Commands for consecutive ticks starting at `first`: `inputs[i]` is for the step that
     /// starts at world tick `first + i`. Every unconfirmed command is sent again each tick, so a
@@ -125,6 +128,8 @@ pub struct RosterEntry {
     pub skin: String,
     /// The pickaxe id the room accepted (always a known one; bots hold the default, since 7).
     pub pickaxe: String,
+    /// The champion id the room gave the player (since 9); empty for bots, which have none.
+    pub champion: String,
     pub kills: u32,
     pub deaths: u32,
     pub connected: bool,
@@ -204,6 +209,7 @@ mod tests {
                 mode: "1v1".into(),
                 team: Some(2),
                 pickaxe: "lol.1v1.weaponskins.melee.pickaxe.fang".into(),
+                champion: "lol.1v1.champions.fang".into(),
             },
             ClientMsg::Input {
                 ack: Some(77),

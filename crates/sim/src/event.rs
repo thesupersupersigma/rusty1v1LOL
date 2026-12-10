@@ -31,6 +31,8 @@ pub enum DamageCause {
     /// A downed player's bleed (`"DownedBleed"`, `DamagerType.Bleed`: pierces armor; the downer is the
     /// attacker, `PlayerHealth.SetActualKiller`).
     Bleed,
+    /// An ability (an index of `abilities.ron`; `TakeHit` with an ability's id, Task 16).
+    Ability { ability: u16 },
 }
 
 /// Why a placement was refused (`docs/map/building.md` §4 validity rules).
@@ -320,5 +322,10 @@ pub enum SimEvent {
     Revived {
         player: EntityId,
         reviver: EntityId,
+    },
+    /// Abilities (Task 16, `abilities`): what `player`'s champion did.
+    Ability {
+        player: EntityId,
+        what: crate::abilities::AbilityEvent,
     },
 }

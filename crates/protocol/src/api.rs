@@ -287,6 +287,7 @@ mod tests {
             name: format!("p{player}"),
             skin: String::new(),
             pickaxe: String::new(),
+            champion: String::new(),
             kills: player,
             deaths: 1,
             connected,

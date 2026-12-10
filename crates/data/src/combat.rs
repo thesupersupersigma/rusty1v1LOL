@@ -740,6 +740,26 @@ pub struct AbilitiesFile {
     pub base_ability_power_score_multiplier: f32,
     /// In `abilities.csv` row order (sorted by asset name).
     pub abilities: Vec<AbilityDef>,
+    /// `GameProperties.DefaultChampion`: what a player without one plays (`PlayerChampion.Awake`).
+    pub default_champion: String,
+    /// `EXP/Resources/Champions.asset` (`champions.csv`), sorted by asset name.
+    pub champions: Vec<ChampionDef>,
+}
+
+/// One `ChampionData` (`DEC/Justplay/Champions/ChampionData.cs`). Which skins belong to it and its
+/// upgrade costs come from the backend or are not used here (docs/map/combat.md §3.6).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChampionDef {
+    /// Asset name, e.g. `"Quick"`.
+    pub asset: String,
+    /// `ChampionData.ID`, e.g. `"lol.1v1.champions.quick"` (Electro's is `...tron`).
+    pub id: String,
+    /// `ActiveAbility` / `PassiveAbility` / `UltimateAbility`: ids in `abilities` (no ultimate is assigned).
+    pub active: Option<String>,
+    pub passive: Option<String>,
+    pub ultimate: Option<String>,
+    pub base_power_score: i32,
+    pub power_score_increase_per_level: i32,
 }
 
 /// One `Ability` ScriptableObject (`abilities.csv` row; class under
@@ -774,7 +794,30 @@ pub struct AbilityDef {
     pub levels: Vec<BTreeMap<String, f32>>,
 }
 
+impl AbilityDef {
+    /// The level's value of `key` (`Ability.GetLevelData` clamps the level to the table); 0 if it has none.
+    pub fn value(&self, level: u8, key: &str) -> f32 {
+        let l = &self.levels[(level as usize).min(self.levels.len() - 1)];
+        l.get(key).copied().unwrap_or(0.0)
+    }
+
+    /// A class-level constant; 0 if it has none.
+    pub fn constant(&self, key: &str) -> f32 {
+        self.constants.get(key).copied().unwrap_or(0.0)
+    }
+}
+
 impl AbilitiesFile {
+    /// An ability and its index.
+    pub fn by_id(&self, id: &str) -> Option<(usize, &AbilityDef)> {
+        self.abilities.iter().enumerate().find(|(_, a)| a.id == id)
+    }
+
+    /// A champion and its index.
+    pub fn champion(&self, id: &str) -> Option<(usize, &ChampionDef)> {
+        self.champions.iter().enumerate().find(|(_, c)| c.id == id)
+    }
+
     pub fn validate(&self) -> Result<(), DataError> {
         finite(
             &|| "abilities".to_owned(),
@@ -838,6 +881,36 @@ impl AbilitiesFile {
                             format!("{}.levels[{i}].{k} = {v} is negative", at())
                         })?;
                     }
+                }
+            }
+        }
+        unique(
+            "champions",
+            "id",
+            self.champions.iter().map(|c| c.id.as_str()),
+        )?;
+        ensure(self.champion(&self.default_champion).is_some(), || {
+            format!(
+                "abilities: default_champion {:?} is not a champion",
+                self.default_champion
+            )
+        })?;
+        for c in &self.champions {
+            for (slot, id, passive) in [
+                ("active", &c.active, false),
+                ("passive", &c.passive, true),
+                ("ultimate", &c.ultimate, false),
+            ] {
+                if let Some(id) = id {
+                    ensure(
+                        self.by_id(id).is_some_and(|(_, a)| a.passive == passive),
+                        || {
+                            format!(
+                                "champions[{}].{slot}: {id:?} is not a fitting ability",
+                                c.id
+                            )
+                        },
+                    )?;
                 }
             }
         }

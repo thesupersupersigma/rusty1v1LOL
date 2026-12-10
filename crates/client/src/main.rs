@@ -159,6 +159,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
                 .unwrap_or_else(|| "Player".into()),
             skin: cli.skin.or_else(|| player.skin.clone()),
             pickaxe: player.pickaxe.clone(),
+            champion: player.champion.clone(),
             netsim: cli.netsim,
             capsules: cli.capsules,
             menus,

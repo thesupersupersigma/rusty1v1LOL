@@ -89,6 +89,7 @@ fn with_presses(now: PlayerInput, late: PlayerInput) -> PlayerInput {
         edit: now.edit.or(late.edit),
         clear_builds: now.clear_builds || late.clear_builds,
         drop_weapon: now.drop_weapon || late.drop_weapon,
+        ability: now.ability.or(late.ability),
         ..now
     }
 }
@@ -107,6 +108,7 @@ pub fn held(i: PlayerInput) -> PlayerInput {
         edit: None,
         clear_builds: false,
         drop_weapon: false,
+        ability: None,
         ..i
     }
 }
@@ -203,6 +205,7 @@ impl Room {
                     skin,
                     // `WeaponModel.InitWeaponSkin`: a bot's weapons wear their default skin.
                     pickaxe: self.locker.default_pickaxe.clone(),
+                    champion: String::new(),
                     kills: 0,
                     deaths: 0,
                     connected: true,
@@ -296,11 +299,12 @@ impl Room {
                     skin,
                     team,
                     pickaxe,
+                    champion,
                     ..
                 }),
                 false,
             ) => {
-                self.hello(c, version, &name, (&skin, &pickaxe), team);
+                self.hello(c, version, &name, (&skin, &pickaxe, &champion), team);
                 Ok(())
             }
             (Ok(ClientMsg::Input { ack, first, inputs }), true) => {
@@ -323,7 +327,7 @@ impl Room {
         c: ClientId,
         version: u16,
         name: &str,
-        (skin, pickaxe): (&str, &str),
+        (skin, pickaxe, champion): (&str, &str, &str),
         team: Option<u8>,
     ) {
         let reject = if version != PROTOCOL_VERSION {
@@ -342,6 +346,12 @@ impl Room {
             return;
         }
         let player = self.world.add_player(&mut self.between);
+        // `PlayerChampion.Awake`: the player's `ChampionID` (the default when empty or unknown), at the server's level.
+        self.world
+            .set_champion(player, champion, rusty1v1_sim::abilities::DEFAULT_LEVEL);
+        let champion = rusty1v1_sim::abilities::champion(&self.world, player)
+            .map(|c| c.id.clone())
+            .unwrap_or_default();
         if let (Some(t), Some(g)) = (team, &mut self.world.game) {
             g.choose_team(player, t);
         }
@@ -360,6 +370,7 @@ impl Room {
             name: clean_name(name).expect("checked above"),
             skin: self.skins.resolve(skin).id.clone(),
             pickaxe: self.locker.resolve_pickaxe(pickaxe).id.clone(),
+            champion,
             kills: 0,
             deaths: 0,
             connected: true,

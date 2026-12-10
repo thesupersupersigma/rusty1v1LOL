@@ -139,6 +139,8 @@ pub struct MatchSetup {
     pub skin: Option<String>,
     /// The profile's pickaxe (`locker.ron` id); `None` holds the default.
     pub pickaxe: Option<String>,
+    /// The profile's champion (`abilities.ron` id); `None` plays the default.
+    pub champion: Option<String>,
     /// Offline: simulated network on the in-process pipe.
     pub netsim: Option<NetSim>,
     /// `--capsules`: no character model.
@@ -870,7 +872,11 @@ fn finish(
             crate::net::connect(url),
             &data,
             &setup.name,
-            (&art.skin, setup.pickaxe.as_deref().unwrap_or_default()),
+            (
+                &art.skin,
+                setup.pickaxe.as_deref().unwrap_or_default(),
+                setup.champion.as_deref().unwrap_or_default(),
+            ),
             url,
             "",
             None,
@@ -893,7 +899,11 @@ fn finish(
             steps,
             setup.netsim,
             &setup.name,
-            (&art.skin, setup.pickaxe.as_deref().unwrap_or_default()),
+            (
+                &art.skin,
+                setup.pickaxe.as_deref().unwrap_or_default(),
+                setup.champion.as_deref().unwrap_or_default(),
+            ),
         ) {
             Ok(j) => {
                 info!("match: mode {mode}, seed {seed}");

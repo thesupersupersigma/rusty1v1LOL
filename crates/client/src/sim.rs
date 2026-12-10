@@ -76,7 +76,7 @@ pub struct Joining {
 
 impl Joining {
     /// Offline: the room in this process, one player. `netsim` delays and drops messages on the
-    /// in-memory pipe to try prediction locally. `look` is the (skin, pickaxe) worn.
+    /// in-memory pipe to try prediction locally. `look` is the (skin, pickaxe, champion) worn.
     #[allow(clippy::too_many_arguments)]
     pub fn offline(
         data: &DataPack,
@@ -85,7 +85,7 @@ impl Joining {
         script: Option<Vec<Step>>,
         netsim: Option<NetSim>,
         name: &str,
-        look: (&str, &str),
+        look: (&str, &str, &str),
     ) -> Result<Self, String> {
         let room = Room::new(data, mode, seed, 1).map_err(|e| e.to_string())?;
         let mut local = Host::new(room);
@@ -115,7 +115,7 @@ impl Joining {
         transport: Box<dyn Transport>,
         data: &DataPack,
         name: &str,
-        look: (&str, &str),
+        look: (&str, &str, &str),
         url: &str,
         mode: &str,
         team: Option<u8>,
@@ -603,8 +603,16 @@ pub(crate) mod tests {
     pub(crate) fn offline(seed: u64, script: Option<Vec<Step>>) -> Sim {
         let data = data();
         let skin = data.skins.default.clone();
-        let mut j =
-            Joining::offline(&data, "Practice", seed, script, None, "Player", (&skin, "")).unwrap();
+        let mut j = Joining::offline(
+            &data,
+            "Practice",
+            seed,
+            script,
+            None,
+            "Player",
+            (&skin, "", ""),
+        )
+        .unwrap();
         assert!(j.poll(), "offline join takes one exchange");
         j.into_sim()
     }
@@ -692,9 +700,10 @@ pub(crate) mod tests {
             let mut data = data();
             sc.configure(&mut data);
             let ticks: u64 = sc.steps.iter().map(|s| u64::from(s.ticks)).sum();
-            // The bare sim, as simcli plays it.
+            // The bare sim, as simcli plays it, with the champion the room gives (the default one, Task 16).
             let mut w = SimWorld::new(&data, &sc.mode, sc.seed).unwrap();
             let p = w.add_player(&mut Vec::new());
+            w.set_champion(p, "", rusty1v1_sim::abilities::DEFAULT_LEVEL);
             let mut script = Script::new(sc.steps.clone(), w.avatar(p).unwrap().yaw);
             while let Some(t) = script.next_tick(&mut w, p) {
                 w.step(&[t.input]);
@@ -706,7 +715,7 @@ pub(crate) mod tests {
                 Some(sc.steps.clone()),
                 None,
                 "Player",
-                (&data.skins.default, ""),
+                (&data.skins.default, "", ""),
             )
             .unwrap();
             assert!(j.poll());
