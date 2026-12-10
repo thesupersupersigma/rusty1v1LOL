@@ -1,0 +1,14 @@
+// Aqua Cannon (Poseidon, champion `poseidon`, level 10) at Practice dummy #0 from 12.7 m. Rooted 0.5 + 5 s; from
+// 0.5 s a beam hits every 0.1 s: ceil(200 * 0.8 * 0.1) = 17 (the float product is 16.000002). The dummy (200)
+// dies on the 12th hit, 1.6 s after the beam starts, and respawns 5 s later.
+(
+  name: "Aqua Cannon at a dummy",
+  mode: "Practice",
+  seed: 4,
+  champion: Some("lol.1v1.champions.poseidon"),
+  steps: [
+    (ticks: 45, note: Some("teleport 12.7 m from dummy #0, past the spawn immunity"), teleport: Some((55.0, 0.5, -50.0)), yaw: Some(-90.0)),
+    (ticks: 1, note: Some("Aqua Cannon (Q)"), look_at: Some((67.68, 0.9, -50.0)), input: (ability: Some(0))),
+    (ticks: 120, note: Some("charge 0.5 s, beam 5 s"), look_at: Some((67.68, 0.9, -50.0))),
+  ],
+)

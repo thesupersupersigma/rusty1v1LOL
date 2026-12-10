@@ -687,7 +687,7 @@ pub fn add_status(
     how: Reapply,
     events: &mut Vec<SimEvent>,
 ) {
-    let Some(kit) = kit_mut(w, player) else {
+    let Some(kit) = status_kit(w, player) else {
         return;
     };
     if how != Reapply::AddAsNew {
@@ -718,6 +718,36 @@ pub fn add_status(
             added: true,
         },
     );
+}
+
+/// `champion` of a kit made only to hold statuses ([`status_kit`]).
+pub const NO_CHAMPION: u16 = u16::MAX;
+
+/// Every `PlayerController` has `PlayerStatusEffects`, bots and players without a champion too: a status on such
+/// an avatar gets a kit with no champion and empty slots to hold it (Task 16, offence family: burns, slows,
+/// immobilisation on anyone).
+fn status_kit(w: &mut World, player: EntityId) -> Option<&mut Kit> {
+    if kit(w, player).is_none() && w.avatars.get(player as usize).is_some() {
+        let kit = Kit {
+            champion: NO_CHAMPION,
+            level: 0,
+            slots: Default::default(),
+            passive: None,
+            passive_on: false,
+            can_use: false,
+            channel: 0.0,
+            power_up: false,
+            channel_held: false,
+            statuses: Vec::new(),
+            last_attacked: None,
+            last_damaged: None,
+        };
+        w.abilities
+            .get_or_insert_with(State::default)
+            .kits
+            .insert(player, kit);
+    }
+    kit_mut(w, player)
 }
 
 /// `PlayerStatusEffects.RemoveStatusEffect(id)`: every effect of `kind` from `ability`.
@@ -871,10 +901,11 @@ pub(crate) fn on_damaged(
 /// champion's (0 for every champion; equipment power does not exist here).
 pub fn ability_damage(w: &World, attacker: EntityId, multiplier: f32) -> f32 {
     let data = &w.cfg.abilities;
-    let ps = kit(w, attacker).map_or(0, |k| {
-        let c = &data.champions[k.champion as usize];
-        c.base_power_score + c.power_score_increase_per_level * k.level as i32
-    });
+    let ps = kit(w, attacker)
+        .and_then(|k| Some((data.champions.get(k.champion as usize)?, k.level)))
+        .map_or(0, |(c, level)| {
+            c.base_power_score + c.power_score_increase_per_level * level as i32
+        });
     ((ps as f32 * data.base_ability_power_score_multiplier + data.base_ability_damage_modifier)
         * multiplier)
         .ceil()
@@ -1001,7 +1032,7 @@ pub fn level(w: &World, id: EntityId) -> u8 {
 
 /// `id`'s champion (`abilities.ron` entry), if any.
 pub fn champion(w: &World, id: EntityId) -> Option<&rusty1v1_data::combat::ChampionDef> {
-    kit(w, id).map(|k| &w.cfg.abilities.champions[k.champion as usize])
+    kit(w, id).and_then(|k| w.cfg.abilities.champions.get(k.champion as usize))
 }
 
 /// `id`'s passive (index and class), if it has one and it may trigger.
