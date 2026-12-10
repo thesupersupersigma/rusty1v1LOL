@@ -175,9 +175,9 @@ A desktop browser with WebGL2, keyboard and mouse. Two windows of one browser wo
 
 ## 7. Native clients
 
-Through the tunnel, Access stops a native client (a program cannot do the email login; it would need an Access
-service token, not implemented): **web only through the tunnel**. Native players use the LAN or the tailnet: run a
-second, LAN-only server with `RUSTY1V1_DEV_ACCOUNTS=1` (appendix) and `--server 10.0.0.140:9800`.
+Native clients play on this server by default, over `wss://1v1.thesupersupersigma.com/ws` like the web build
+(brainstorm 1.27; through the tunnel, so WebSocket only, never UDP). Other servers, QUIC included, are for
+self-hosting: [selfhost.md](selfhost.md).
 
 ## 8. Testing the image locally (what Task 14 did; never Coolify's containers)
 
