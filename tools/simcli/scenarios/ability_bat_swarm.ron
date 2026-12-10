@@ -1,0 +1,16 @@
+// Fang's Bat Swarm (Task 16 B1): 4 s of flight along the camera (15.9 m/s easing to 9.9 m/s over 1 s), immune,
+// through everything; Q again cancels it and the 12 s cooldown starts.
+(
+  name: "ability: bat swarm",
+  mode: "Practice",
+  seed: 1,
+  champion: Some("lol.1v1.champions.fang"),
+  steps: [
+    (ticks: 30, note: Some("spawn drop"), yaw: Some(-90.0)),
+    (ticks: 1, note: Some("bat swarm"), input: (move_y: 1.0, ability: Some(0))),
+    (ticks: 20, note: Some("fly east and up"), pitch: Some(20.0), input: (move_y: 1.0)),
+    (ticks: 20, note: Some("fly level"), pitch: Some(0.0), input: (move_y: 1.0)),
+    (ticks: 1, note: Some("Q again: cancel"), input: (ability: Some(0))),
+    (ticks: 60, note: Some("fall back down")),
+  ],
+)

@@ -542,7 +542,7 @@ pub fn sweep(w: &World, owner: EntityId, a: Vec3, b: Vec3, r: f32, heads: bool) 
     let bodies: Vec<_> = w
         .avatars
         .iter()
-        .filter(|v| v.alive && v.id != owner)
+        .filter(|v| v.alive && v.id != owner && !crate::abilities::mobility::intangible(w, v.id))
         .map(|v| (v.id, v.hitboxes(&w.cfg)))
         .collect();
     // Ability constructs (Task 16): none without champions.
@@ -550,6 +550,7 @@ pub fn sweep(w: &World, owner: EntityId, a: Vec3, b: Vec3, r: f32, heads: bool) 
         .into_iter()
         .filter(|(_, s)| near(s.aabb()))
         .collect();
+    let decoys = crate::abilities::mobility::decoy_capsules(w, owner);
     let contact = |c: Vec3| -> Option<Contact> {
         for &(id, ((hc, hr), (ba, bb, br))) in &bodies {
             if heads && c.distance(hc) < hr + r {
@@ -567,6 +568,16 @@ pub fn sweep(w: &World, owner: EntityId, a: Vec3, b: Vec3, r: f32, heads: bool) 
                     target: Target::Avatar(id),
                     head: false,
                     point,
+                });
+            }
+        }
+        for &(id, (ba, bb, br)) in &decoys {
+            let q = closest_on_segment(c, ba, bb);
+            if c.distance(q) < br + r {
+                return Some(Contact {
+                    target: Target::Decoy(id),
+                    head: false,
+                    point: q + (c - q).normalize_or_zero() * br,
                 });
             }
         }
@@ -706,10 +717,13 @@ pub fn explode(
         .iter()
         .filter(|v| {
             let (_, (ba, bb, br)) = v.hitboxes(&w.cfg);
-            v.alive && pos.distance(closest_on_segment(pos, ba, bb)) <= r + br
+            v.alive
+                && pos.distance(closest_on_segment(pos, ba, bb)) <= r + br
+                && !crate::abilities::mobility::intangible(w, v.id)
         })
         .map(|v| v.id)
         .collect();
+    crate::abilities::mobility::blast(w, source, pos, r, events);
     for v in victims {
         // `ShouldProcessDamage`: a weapon's or ability's blast spares the source's teammates.
         let spared = !matches!(blast, Blast::Prop) && source.is_some_and(|s| mates(w, s, v));
@@ -930,8 +944,9 @@ fn knockback_force(w: &World, v: EntityId, pos: Vec3, data: &ExplosionData) -> V
 pub fn knockback(w: &mut World, v: EntityId, force: Vec3) {
     let k = w.cfg.player.knockback.clone();
     let mass = w.cfg.player.body.mass;
+    // `KnockbackMultiplier` times Death From Above's (Task 16; 1 without).
+    let force = force * k.multiplier * crate::abilities::mobility::knockback_multiplier(w, v);
     let a = &mut w.avatars[v as usize];
-    let force = force * k.multiplier;
     a.vel *= if a.grounded {
         k.ground_velocity_keep
     } else {

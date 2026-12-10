@@ -39,6 +39,10 @@ pub enum Net {
     Loopback(Option<NetSim>),
 }
 
+/// The players' champion: one whose passive leaves the walk alone (the default, Quick, runs 45 % faster from 6 s out
+/// of combat, On The Run, and the walk measured here must keep one speed).
+const CHAMPION: &str = "lol.1v1.champions.sentinel";
+
 /// Seconds measured: walking straight, then walking and turning.
 const MEASURE_FROM: f64 = 3.0;
 const TURN_FROM: f64 = 5.0;
@@ -110,7 +114,21 @@ pub fn run_nudged(frames: Frames, net: Net, mut nudge: Option<Vec3>) -> Report {
     let mut host = None;
     let mut remote: Option<Session> = None;
     let mut sim = match net {
-        Net::Offline => tests::offline(1, None),
+        Net::Offline => {
+            let skin = data.skins.default.clone();
+            let mut j = Joining::offline(
+                &data,
+                "Practice",
+                1,
+                None,
+                None,
+                "Player",
+                (&skin, "", CHAMPION),
+            )
+            .unwrap();
+            assert!(j.poll());
+            j.into_sim()
+        }
         Net::Loopback(netsim) => {
             let mut h = Host::new(Room::new(&data, "Practice", 1, 2).unwrap());
             let (server_end, client_end) = pair_with_clock(netsim, 1, Some(clock.clone()));
@@ -118,19 +136,28 @@ pub fn run_nudged(frames: Frames, net: Net, mut nudge: Option<Vec3>) -> Report {
             let (rs, rc) = pair_with_clock(None, 2, Some(clock.clone()));
             h.add(Box::new(rs));
             let mut j = Joining {
-                session: Session::connect(
+                session: Session::queue(
                     Box::new(client_end),
                     data.clone(),
                     "me",
-                    &data.skins.default,
+                    (&data.skins.default, "", CHAMPION),
+                    "",
+                    None,
                     1,
                 ),
                 local: None,
                 script: None,
                 server: Some("loopback".into()),
             };
-            let mut r =
-                Session::connect(Box::new(rc), data.clone(), "them", &data.skins.default, 0);
+            let mut r = Session::queue(
+                Box::new(rc),
+                data.clone(),
+                "them",
+                (&data.skins.default, "", CHAMPION),
+                "",
+                None,
+                0,
+            );
             let mut waited = 0;
             while !j.poll() {
                 h.exchange();

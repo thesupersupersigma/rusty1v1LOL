@@ -18,6 +18,8 @@ pub enum Target {
     /// An ability's construct (`IDamageable` that is not a player, build or prop: Sentinel's barrier, Caesar's
     /// soldier, Frosty's snowball; Task 16, `abilities::construct_solids`): its id.
     Construct(u32),
+    /// A Shadow Clone decoy (`ShadowCloneController`, `HitType.Barrier`): its id (`abilities::mobility`, Task 16).
+    Decoy(u32),
 }
 
 /// Why health or armor went down.

@@ -6,6 +6,7 @@
 compile_error!("the `dev` feature (Bevy dynamic linking) is for native Linux only");
 
 mod ability_fx_defence;
+mod ability_fx_mobility;
 mod ability_fx_offence;
 mod account;
 mod animator;
@@ -226,6 +227,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             social::SocialPlugin,
             lobby_player::LobbyPlayerPlugin,
             ability_fx_offence::AbilityFxOffencePlugin,
+            ability_fx_mobility::AbilityFxMobilityPlugin,
         ))
         .add_plugins(ability_fx_defence::AbilityFxDefencePlugin)
         .add_systems(

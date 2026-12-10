@@ -1551,6 +1551,8 @@ fn javelin_hit(w: &mut World, s: &Shot, target: Target, point: Vec3, events: &mu
             let d = flat();
             hit_construct(w, Some(s.owner), c, d, point, events);
         }
+        // A Shadow Clone decoy: any hit dissipates it (`HitShadowCloneRPC`).
+        Target::Decoy(d) => super::mobility::dissipate(w, d, events),
         // Map geometry; props are not on the javelin's layers (it stops there, inferred).
         Target::World | Target::Prop(_) => {}
     }

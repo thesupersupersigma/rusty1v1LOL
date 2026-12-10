@@ -874,7 +874,7 @@ pub fn immune(w: &World, victim: EntityId) -> bool {
     has_status(w, victim, StatusKind::Immune)
 }
 
-/// After `victim` took `lost` (health + armor): the combat clocks, then the families' passives (The Thirst,
+/// After `victim` took a hit of `lost` (`DamageData.Damage`: the hit, not clamped to what was left): the combat clocks, then the families' passives (The Thirst,
 /// Frosty Recovery, Protective Armor...).
 pub(crate) fn on_damaged(
     w: &mut World,
