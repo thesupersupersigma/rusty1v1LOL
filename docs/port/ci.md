@@ -33,7 +33,10 @@ command in a clone that does not have it yet.
 
 Each package is a folder `rusty1v1-<version>-<target>/` with the game (`rusty1v1`, `rusty1v1.exe`,
 or `index.html` + `.js` + `.wasm`), `data/` (a copy of `data/original/`, where the client looks for
-it) and `README.txt`. `<version>` comes from `[workspace.package]` in `Cargo.toml`.
+it) and `README.txt`. Since Task 15 the Linux, Windows and macOS packages also hold the game server
+(`rusty1v1-server`, `rusty1v1-server.exe`; a universal binary on macOS), which finds the same `data/`
+next to itself: anyone can host a server from a release ([selfhost.md](selfhost.md)). The server needs
+no assets; the web build it can serve does. `<version>` comes from `[workspace.package]` in `Cargo.toml`.
 
 The same script runs locally: `tools/package.sh <target> [--out <dir>]`, output in `dist/release/`.
 tsss-server can build `x86_64-unknown-linux-gnu`, `wasm32-unknown-unknown` and
