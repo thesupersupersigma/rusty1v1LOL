@@ -8,10 +8,10 @@ use bevy::prelude::*;
 use rusty1v1_protocol::api::Stats;
 
 use crate::account::Account;
-use crate::menu::{set_display, set_text, Flow, Screens};
+use crate::menu::{set_display, set_shown, set_text, Flow, Screens};
 use crate::profile::Profile;
 use crate::ui::nav::Screen;
-use crate::ui::{Clicked, Label, TextField, Tree, Ui};
+use crate::ui::{Canvas, Clicked, Label, TextField, Tree, Ui};
 
 /// Where every name field stops and what a shown name is cut to (`ProfilePanelHandler.TruncateName`): 21, not
 /// the original's `m_CharacterLimit: 12` (`EnterNameScreen` #60747, profile panels #24617, #57523), Super's decision.
@@ -388,13 +388,169 @@ fn recovery(
     }
 }
 
+/// "New recovery code" (Super's decision 2026-12-10, `docs/port/backend.md` §3): a button on the ID row, a copy of
+/// the screen's `Logout` (#99724) like "Sign in", and a dialog that is a copy of `ConfirmationPopup` #70112 (as
+/// `join.rs`): it asks first, then shows the new code and says the old one no longer works, or why there is none.
+/// Our addition **(inferred)**: the original had no recovery codes (its accounts were Google/Apple logins).
+const RENEW_BUTTON: &str = "profile_renew_button";
+const RENEW_POPUP: &str = "profile_renew";
+
+#[derive(Default, PartialEq)]
+enum Dialog {
+    #[default]
+    Closed,
+    Ask,
+    /// The request is on its way.
+    Busy,
+    /// The answer: the new code shown, or why not.
+    Answer,
+}
+
+#[derive(Default)]
+struct Renew {
+    root: Option<Entity>,
+    button: Option<Entity>,
+    popup: Option<Entity>,
+    dialog: Dialog,
+}
+
+/// The dialog's text for its state.
+fn renew_text(dialog: &Dialog, answer: Option<&Result<(), String>>, code: Option<&str>) -> String {
+    match (dialog, answer) {
+        (Dialog::Ask, _) => {
+            "Make a new recovery code? Your current code stops working at once, on every device that signed in \
+             with it."
+                .into()
+        }
+        (Dialog::Answer, Some(Ok(()))) => format!(
+            "Your new recovery code:\n{}\nThe old code no longer works. Write the new one down.",
+            code.unwrap_or("")
+        ),
+        (Dialog::Answer, Some(Err(why))) => format!("No new code: {why}"),
+        _ => "Making a new code...".into(),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn renew(
+    mut commands: Commands,
+    mut clicked: MessageReader<Clicked>,
+    flow: Res<Flow>,
+    screens: Res<Screens>,
+    trees: Query<&Tree>,
+    (mut nodes, mut texts, labels): (Query<&mut Node>, Query<&mut Text>, Query<&Label>),
+    profile: Res<Profile>,
+    mut account: ResMut<Account>,
+    (ui, server): (Res<Ui>, Res<AssetServer>),
+    canvas: Single<Entity, With<Canvas>>,
+    mut state: Local<Renew>,
+) {
+    let Some(root) = screens.get("profile") else {
+        return;
+    };
+    let Ok(t) = trees.get(root) else { return };
+    if state.root != Some(root) {
+        let Some(debug) = t.get("Debug") else { return };
+        state.root = Some(root);
+        // On the ID row (`Debug/ID`, 27 below `Debug`'s centre), right of the code, the size of `Logout`.
+        state.button = ui.spawn_part(
+            &mut commands,
+            &server,
+            "profile",
+            "Logout",
+            RENEW_BUTTON,
+            debug,
+            |n| {
+                n.active = true;
+                n.rect.anchor_min = [0.5, 0.5];
+                n.rect.anchor_max = [0.5, 0.5];
+                n.rect.pivot = [0.0, 0.5];
+                n.rect.pos = [300.0, -27.0];
+                n.rect.size = [400.0, 80.0];
+            },
+        );
+        state.popup = ui.spawn_copy(
+            &mut commands,
+            &server,
+            "confirmation",
+            "",
+            *canvas,
+            None,
+            RENEW_POPUP,
+        );
+        if let Some(p) = state.popup {
+            commands.entity(p).insert(Visibility::Hidden);
+        }
+    }
+    let here = flow.nav.current() == Screen::Profile;
+    let code = account
+        .signed_in()
+        .then(|| crate::account::recovery_code(&profile, account.base()))
+        .flatten();
+    for c in clicked.read() {
+        match (c.screen.as_str(), c.name(), &state.dialog) {
+            (RENEW_BUTTON, ..) if code.is_some() => state.dialog = Dialog::Ask,
+            (RENEW_POPUP, "ConfirmButton", Dialog::Ask) => {
+                account.renew_code(&profile);
+                state.dialog = Dialog::Busy;
+            }
+            (RENEW_POPUP, "CloseBtn" | "Darkener" | "DenyButton" | "ConfirmButton", d)
+                if *d != Dialog::Busy =>
+            {
+                state.dialog = Dialog::Closed;
+            }
+            _ => {}
+        }
+    }
+    if state.dialog == Dialog::Busy && account.new_code.is_some() {
+        state.dialog = Dialog::Answer;
+    }
+    if !here {
+        state.dialog = Dialog::Closed;
+    }
+    let get = |tree: Option<Entity>, path: &str| {
+        tree.and_then(|e| trees.get(e).ok())
+            .and_then(|t| t.get(path))
+    };
+    set_display(&mut nodes, state.button, code.is_some());
+    let mut text = |e, s: &str| set_text(&mut texts, &labels, e, s);
+    text(
+        get(state.button, "Button/LogoutText (TMP)"),
+        "New recovery code",
+    );
+    let Some(popup) = state.popup else { return };
+    let open = state.dialog != Dialog::Closed;
+    set_shown(&mut commands, &mut nodes, popup, open);
+    if !open {
+        return;
+    }
+    let p = Some(popup);
+    let asking = state.dialog == Dialog::Ask;
+    text(get(p, "Popup/Title/Text (TMP)"), "New recovery code");
+    text(
+        get(p, "Popup/Text (TMP)"),
+        &renew_text(&state.dialog, account.new_code.as_ref(), code.as_deref()),
+    );
+    text(
+        get(p, "Popup/ButtonsHolder/ConfirmButton/Text"),
+        if asking { "Make new code" } else { "OK" },
+    );
+    text(get(p, "Popup/ButtonsHolder/DenyButton/Text"), "Cancel");
+    set_display(&mut nodes, get(p, "Popup/ButtonsHolder/DenyButton"), asking);
+    set_display(
+        &mut nodes,
+        get(p, "Popup/ButtonsHolder/ConfirmButton"),
+        state.dialog != Dialog::Busy,
+    );
+}
+
 pub struct ProfileScreenPlugin;
 
 impl Plugin for ProfileScreenPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
             Update,
-            (screen, recovery)
+            (screen, recovery, renew)
                 .after(crate::menu::MenuSet)
                 .run_if(resource_exists::<Screens>),
         );
@@ -418,6 +574,26 @@ mod tests {
             s.defeats.insert(mode.into(), lost);
         }
         s
+    }
+
+    #[test]
+    fn the_new_code_dialog_says_what_happened() {
+        assert!(renew_text(&Dialog::Ask, None, Some("a")).contains("stops working"));
+        let done = renew_text(&Dialog::Answer, Some(&Ok(())), Some("abcd-efgh"));
+        assert!(
+            done.contains("abcd-efgh") && done.contains("old code no longer works"),
+            "{done}"
+        );
+        let no = renew_text(
+            &Dialog::Answer,
+            Some(&Err("Too many new codes today.".into())),
+            Some("a"),
+        );
+        assert_eq!(no, "No new code: Too many new codes today.");
+        assert_eq!(
+            renew_text(&Dialog::Busy, None, None),
+            "Making a new code..."
+        );
     }
 
     #[test]
