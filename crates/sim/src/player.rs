@@ -401,6 +401,12 @@ pub struct Mods {
     pub rooted: bool,
     /// The body's velocity for this step, replacing the input, jump and gravity (a dash, a pull, a flight).
     pub velocity: Option<Vec3>,
+    /// `OverrideAirControl`: the air control power in place of `airControlPower` (a leap, a slow fall).
+    pub air_control: Option<f32>,
+    /// `Rigidbody.useGravity`: off, only the extra gravity pulls (Death From Above's slow fall).
+    pub use_gravity: bool,
+    /// The body's colliders: off, it passes through everything and is never grounded (Bat Swarm's flight).
+    pub collide: bool,
 }
 
 impl Default for Mods {
@@ -410,6 +416,9 @@ impl Default for Mods {
             gravity: 1.0,
             rooted: false,
             velocity: None,
+            air_control: None,
+            use_gravity: true,
+            collide: true,
         }
     }
 }
@@ -520,9 +529,10 @@ pub fn move_avatar(
         let target = (fwd * c.y + right * c.x) * m.jump_forward;
         // A knockback cuts the air control to a fifth (`vThirdPersonMotor.cs:662`).
         let k = if a.knockback > 0.0 { 0.2 } else { 1.0 };
+        let power = mods.air_control.unwrap_or(m.air_control_power);
         vh = vh.lerp(
             Vec2::new(target.x, target.z),
-            (a.air_time * m.air_control_power * k).min(1.0),
+            (a.air_time * power * k).min(1.0),
         );
     }
 
@@ -551,7 +561,12 @@ pub fn move_avatar(
         } else {
             0.0
         };
-        vy += (cfg.player.time.gravity_y + extra) * mods.gravity * dt;
+        let g = if mods.use_gravity {
+            cfg.player.time.gravity_y
+        } else {
+            0.0
+        };
+        vy += (g + extra) * mods.gravity * dt;
     }
     a.vel = Vec3::new(vh.x, vy, vh.y);
     if let Some(v) = mods.velocity {
@@ -562,7 +577,11 @@ pub fn move_avatar(
         }
     }
 
-    sweep(a, cfg, solids);
+    if mods.collide {
+        sweep(a, cfg, solids);
+    } else {
+        a.pos += a.vel * dt;
+    }
     // `PlayerBoundaries`, box modes: the body is held inside the map's box, before the ground
     // check, as the original's frames (3 per 20 Hz physics step) test the clamped position.
     // Above and below the box is `World::boundaries`.
@@ -570,6 +589,10 @@ pub fn move_avatar(
         let b = cfg.map.bounds;
         a.pos.x = a.pos.x.clamp(b.min.x, b.max.x);
         a.pos.z = a.pos.z.clamp(b.min.z, b.max.z);
+    }
+    if !mods.collide {
+        a.grounded = false;
+        return None;
     }
 
     // Ground check with the original's hysteresis (`CheckGround`, `player.md` §3.2): grounded at

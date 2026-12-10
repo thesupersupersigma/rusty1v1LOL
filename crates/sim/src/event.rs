@@ -15,6 +15,8 @@ pub enum Target {
     World,
     /// An explosive prop of the scene (`DestructibleProp`, `HitType.Prop`): its index in `props.ron` (Task 13).
     Prop(u32),
+    /// A Shadow Clone decoy (`ShadowCloneController`, `HitType.Barrier`): its id (`abilities::mobility`, Task 16).
+    Decoy(u32),
 }
 
 /// Why health or armor went down.

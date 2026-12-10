@@ -1,0 +1,15 @@
+// Shadow's Shadow Clone (Task 16 B1): a decoy where the player stood, a 7 m teleport along the velocity, 1.5 s
+// invisible and 30 % faster, the decoy dissipating after 3 s.
+(
+  name: "ability: shadow clone",
+  mode: "Practice",
+  seed: 1,
+  champion: Some("lol.1v1.champions.shadow"),
+  steps: [
+    (ticks: 30, note: Some("spawn drop"), yaw: Some(-90.0)),
+    (ticks: 10, note: Some("run east"), input: (move_y: 1.0)),
+    (ticks: 1, note: Some("shadow clone"), input: (move_y: 1.0, ability: Some(0))),
+    (ticks: 30, note: Some("invisible, faster"), input: (move_y: 1.0)),
+    (ticks: 40, note: Some("visible; the decoy goes at 3 s"), yaw: Some(90.0)),
+  ],
+)

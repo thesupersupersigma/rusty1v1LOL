@@ -680,7 +680,9 @@ impl BrBot {
         if check > ATTACK_CHECK {
             let lost = self.target.is_none_or(|t| {
                 let (a, b) = (&w.avatars[me as usize], &w.avatars[t as usize]);
-                !b.alive || a.pos.distance_squared(b.pos) > self.diff.target_loss_distance.powi(2)
+                !b.alive
+                    || !crate::abilities::mobility::targettable(w, t)
+                    || a.pos.distance_squared(b.pos) > self.diff.target_loss_distance.powi(2)
             });
             if lost {
                 self.set_state(
@@ -1207,6 +1209,8 @@ pub fn viable_target(w: &World, me: EntityId, d: &BotDifficulty) -> Option<Entit
     w.avatars
         .iter()
         .filter(|b| b.id != me && b.alive && b.kind == AvatarKind::Human)
+        // `IsTargettable`: off while invisible or in Bat Swarm (`SetTargettableState`, Task 16).
+        .filter(|b| crate::abilities::mobility::targettable(w, b.id))
         .filter(|b| a.pos.distance(b.pos) < d.target_detection_distance)
         .filter(|b| team(me).is_none() || team(b.id) != team(me))
         .filter(|b| in_view(w, me, b.id, d))

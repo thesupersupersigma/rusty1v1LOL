@@ -1,0 +1,19 @@
+// Quick's Dash (Task 16 B1, docs/port/abilities.md "Mobility (B1)"): 3 stocks, reuse delay 0.25 s, 9.75 m in
+// 3 ticks at 65 m/s, ending with the move input as the velocity. Three dashes east, then one to the right.
+(
+  name: "ability: dash",
+  mode: "Practice",
+  seed: 1,
+  champion: Some("lol.1v1.champions.quick"),
+  steps: [
+    (ticks: 30, note: Some("spawn drop"), yaw: Some(-90.0)),
+    (ticks: 1, note: Some("dash east (stock 3 -> 2)"), input: (move_y: 1.0, ability: Some(0))),
+    (ticks: 6, input: (move_y: 1.0)),
+    (ticks: 1, note: Some("dash east again after the reuse delay"), input: (move_y: 1.0, ability: Some(0))),
+    (ticks: 6, input: (move_y: 1.0)),
+    (ticks: 1, note: Some("dash right (+Z)"), input: (move_x: 1.0, ability: Some(0))),
+    (ticks: 6, input: (move_x: 1.0)),
+    (ticks: 1, note: Some("no stock left: fails"), input: (ability: Some(0))),
+    (ticks: 20),
+  ],
+)
