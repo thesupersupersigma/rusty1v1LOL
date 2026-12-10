@@ -136,7 +136,10 @@ fn serve(
             return None;
         }
         let over = api.is_some() && limited && !guard.api.allow(&client)
-            || (method, api) == ("POST", Some("/guest")) && limited && !guard.guests.allow(&client);
+            // A new guest and a new recovery code both mint a token: one budget per address.
+            || matches!((method, api), ("POST", Some("/guest" | "/me/recovery")))
+                && limited
+                && !guard.guests.allow(&client);
         if over {
             crate::log!(start, "info", "rate_limited", client = &client, path = path);
             let body = b"{\"error\":\"too many requests, wait a little\"}";
