@@ -188,8 +188,8 @@ ending (or stop the app in Coolify first): `cd /storage/rusty1v1 && cp rusty1v1.
 1. Open `https://1v1.thesupersupersigma.com`.
 2. Wait while it says the game files are downloading (the first visit downloads ~55 MB); it goes straight into the
    game. The first time, choose a display name (unique, up to 21 characters). Press Play.
-3. To keep the account on another device or browser: Profile → the **recovery code** (write it down), and on the
-   other device type it in the same place.
+3. To keep the account on another device or browser: Profile → the **recovery code** in the ID row (write it down);
+   on the other device, Profile → type it in the code field → **Sign in**.
 
 A desktop browser with WebGL2, keyboard and mouse. Two windows of one browser work, two tabs do not.
 
