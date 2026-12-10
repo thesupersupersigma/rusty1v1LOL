@@ -135,12 +135,16 @@ pub struct MatchSetup {
     /// Online: the server's `ws://` address; offline when `None`.
     pub connect: Option<String>,
     pub name: String,
-    /// `--skin`: what the player typed; `None` wears the default skin.
+    /// `--skin`, else the profile's at launch: what the player typed; `None` wears the default skin.
     pub skin: Option<String>,
+    /// `--skin` alone: the menus play it over the profile's skin (which the locker and champion screens change).
+    pub cli_skin: Option<String>,
     /// The profile's pickaxe (`locker.ron` id); `None` holds the default.
     pub pickaxe: Option<String>,
-    /// The profile's champion (`abilities.ron` id); `None` plays the default.
+    /// `--champion`, else the profile's (`abilities.ron` id once boot checked it); `None` plays the default.
     pub champion: Option<String>,
+    /// `--champion` alone: the menus play it over the profile's choice.
+    pub cli_champion: Option<String>,
     /// Offline: simulated network on the in-process pipe.
     pub netsim: Option<NetSim>,
     /// `--capsules`: no character model.
@@ -412,7 +416,7 @@ fn read_data(loading: &Loading, texts: &Assets<TextFile>) -> Result<DataPack, Da
 fn texts_then_art(
     mut commands: Commands,
     server: Res<AssetServer>,
-    setup: Res<MatchSetup>,
+    mut setup: ResMut<MatchSetup>,
     texts: Res<Assets<TextFile>>,
     loading: Option<ResMut<Loading>>,
     mut text: Query<&mut Text, With<LoadingText>>,
@@ -506,6 +510,27 @@ fn texts_then_art(
             }
         },
     };
+    // `--champion` and `&champion=` the same way (Task 16).
+    if let Some(key) = setup.champion.clone() {
+        let Some(id) = crate::champions::find(&data.abilities, &key).map(|c| c.id.clone()) else {
+            let ids: Vec<_> = data
+                .abilities
+                .champions
+                .iter()
+                .map(|c| c.id.trim_start_matches(crate::champions::ID_START))
+                .collect();
+            commands.remove_resource::<Loading>();
+            return fail(
+                &format!("no champion {key:?}; try one of: {}", ids.join(", ")),
+                &mut text,
+                &mut exit,
+            );
+        };
+        if setup.cli_champion.is_some() {
+            setup.cli_champion = Some(id.clone());
+        }
+        setup.champion = Some(id);
+    }
     let skin_paths: HashMap<String, String> = data
         .skins
         .skins

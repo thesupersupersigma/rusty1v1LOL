@@ -17,6 +17,11 @@ pub enum Screen {
     /// Task 14: `FriendsScreen` and the Party Up screen (`ScreenName.Party`), signed in only.
     Friends,
     PartyUp,
+    /// Task 16 (`champions.rs`): `ScreenName.ChampionSelection` (34), `ChampionsOverview` (33),
+    /// `ChampionAbilitiesDetails` (35).
+    ChampionSelection,
+    ChampionOverview,
+    ChampionAbilities,
 }
 
 impl Screen {
@@ -31,7 +36,10 @@ impl Screen {
             | Screen::TrophyRoad
             | Screen::Profile
             | Screen::Friends
-            | Screen::PartyUp => (true, true, true, false),
+            | Screen::PartyUp
+            | Screen::ChampionSelection
+            | Screen::ChampionOverview
+            | Screen::ChampionAbilities => (true, true, true, false),
             Screen::EnterName => (false, true, true, false),
             Screen::Quests => (true, false, true, false),
         };

@@ -16,14 +16,17 @@ use rusty1v1_data::animator::{
 use rusty1v1_data::combat::WeaponAnimation;
 use std::collections::HashMap;
 
-/// Layers this port runs. Abilities (champion abilities) belong to a feature that is not ported;
-/// FullBodyOverride plays the emotes (Task 13; its revive pose is never entered: nobody is downed).
-pub const LAYERS: [&str; 5] = [
+/// Layers this port runs. FullBodyOverride plays the emotes (Task 13); Abilities the champions' poses (Task 16:
+/// `PowerUp` while channelling, one trigger per ability, [`ability_trigger`]). Abilities comes last here so the
+/// other layers keep their indices; the character's graph puts it between UpperBody and the layers above it, as
+/// Unity's layer 2 (`character.rs`).
+pub const LAYERS: [&str; 6] = [
     "Base Layer",
     "UpperBody",
     "Shot",
     "PickaxeLayer",
     "FullBodyOverride",
+    "Abilities",
 ];
 
 /// One clip under one state (a blend tree's leaf): the unit the renderer weighs and times.
@@ -679,6 +682,12 @@ pub struct Body<'a> {
     pub aiming: bool,
     /// The sim's sprint speed (`strafeSprintSpeed`, 6 m/s).
     pub sprint_speed: f32,
+    /// `PlayerAbilities.ChannelAbility(.., playAnimation: true)`: the `PowerUp` bool while it lasts (`Kit::power_up`
+    /// and channelling).
+    pub power_up: bool,
+    /// `AquaCannonBehaviour`: the `AquaCannon` bool (`FireAnimation`) from `Perform` to its end (`:136, :190`), i.e.
+    /// while an Aqua Cannon slot is activated.
+    pub aqua_cannon: bool,
 }
 
 /// One-off things that happened to the avatar (sim events).
@@ -687,6 +696,27 @@ pub enum Cue {
     Shot,
     Reload,
     Jump,
+    /// `AbilityEvent::Used`: the slot's ability (its class) was performed.
+    Ability(rusty1v1_sim::abilities::Class),
+}
+
+/// The trigger an ability's `Perform` sets on the Abilities layer, at once (`SetTrigger` with the name in its UX
+/// asset): Dragon's Grasp `DragonsGrasp` (`DragonsGraspBehaviour.cs:102`), Electro Orb `FireOrb`
+/// (`ElectroOrbAbility.PlayFireFX`, `:76`), Royal Decree `Charge` (`RoyalDecreeBehaviour.cs:46`, `SummonAnimation`),
+/// Combust `Combust` (`CombustBehaviour.cs:84`), Barrier Shockwave `BarrierAppear` (`BarrierShockwaveBehaviour.cs:108`).
+/// The others set none: Dash's and Slice's bools are named by UX assets whose name is empty or missing
+/// (`DashBehaviour.cs:73`, `SliceBehaviour.cs:107`), `Visor` is the unshipped Lock-On Visor ultimate's, `ThrowBall` is
+/// LOL Ball's (`LOLBallHandBall`), Aqua Cannon holds a bool ([`Body::aqua_cannon`]) and Bat Swarm the `PowerUp` channel.
+pub fn ability_trigger(c: rusty1v1_sim::abilities::Class) -> Option<&'static str> {
+    use rusty1v1_sim::abilities::Class::*;
+    Some(match c {
+        DragonsGrasp => "DragonsGrasp",
+        ElectroOrb => "FireOrb",
+        RoyalDecree => "Charge",
+        Combust => "Combust",
+        BarrierShockwave => "BarrierAppear",
+        _ => return None,
+    })
 }
 
 /// What the parameter driver remembers between frames (`WeaponsController`'s aim-pose timer, the
@@ -791,6 +821,16 @@ pub fn drive(
     } else {
         let m = damp(p.get(g, "MovesetId"), 0.0, 0.1, dt);
         p.set(g, "MovesetId", m);
+    }
+    // Champions (`PlayerAbilities.ChannelAbility`, the abilities' behaviours).
+    p.set(g, "PowerUp", f32::from(u8::from(b.power_up)));
+    p.set(g, "AquaCannon", f32::from(u8::from(b.aqua_cannon)));
+    for c in cues {
+        if let Cue::Ability(class) = c {
+            if let Some(t) = ability_trigger(*class) {
+                p.trigger(g, t);
+            }
+        }
     }
     if cues.contains(&Cue::Jump) {
         // `CrossFadeInFixedTime("Jump", 0.1)` below 1 m/s, else `("JumpMove", 0.2)`
@@ -1006,6 +1046,60 @@ mod tests {
         let upper = &g.layers[1].mask;
         assert!(!upper.contains(&Part::LeftLeg) && !upper.contains(&Part::RightLeg));
         assert!(upper.contains(&Part::RightArm));
+    }
+
+    #[test]
+    fn abilities_play_on_their_layer() {
+        use rusty1v1_sim::abilities::Class;
+        let d = data();
+        let g = graph(&d);
+        let l = g.layer("Abilities").unwrap();
+        let w = rifle(&d);
+        let (mut a, mut p, mut dr) = (Animator::new(&g), g.defaults(), Driver::default());
+        run(&g, &mut a, &mut p, &mut dr, &body(&w), 0.2);
+        assert_eq!(g.state_path(l, a.state(l)), "New State");
+        // Combust's trigger: Any State → Combust (0.25 s), its clip on the layer, then back at exit time.
+        drive(
+            &g,
+            &mut p,
+            &mut dr,
+            &body(&w),
+            &[Cue::Ability(Class::Combust)],
+            1.0 / 60.0,
+        );
+        a.step(&g, &mut p, 1.0 / 60.0, 1.0);
+        assert_eq!(g.state_path(l, a.state(l)), "Combust");
+        let clips: Vec<_> = a
+            .poses(&g, &p)
+            .iter()
+            .filter(|x| g.leaves[x.leaf].layer == l)
+            .map(|x| g.leaves[x.leaf].clip.clone())
+            .collect();
+        assert_eq!(clips, ["CombustAppear"]);
+        run(&g, &mut a, &mut p, &mut dr, &body(&w), 3.0);
+        assert_eq!(g.state_path(l, a.state(l)), "New State");
+        // `PowerUp` holds its pose while the bool is on and leaves when it goes off.
+        let up = Body {
+            power_up: true,
+            ..body(&w)
+        };
+        run(&g, &mut a, &mut p, &mut dr, &up, 0.5);
+        assert_eq!(g.state_path(l, a.state(l)), "PowerUp");
+        run(&g, &mut a, &mut p, &mut dr, &body(&w), 0.5);
+        assert_eq!(g.state_path(l, a.state(l)), "New State");
+        // Which abilities set a trigger.
+        assert_eq!(ability_trigger(Class::ElectroOrb), Some("FireOrb"));
+        assert_eq!(ability_trigger(Class::RoyalDecree), Some("Charge"));
+        assert_eq!(ability_trigger(Class::Dash), None);
+        for t in [
+            "DragonsGrasp",
+            "FireOrb",
+            "Charge",
+            "Combust",
+            "BarrierAppear",
+        ] {
+            assert!(g.param(t).is_some(), "{t} is no parameter");
+        }
     }
 
     #[test]

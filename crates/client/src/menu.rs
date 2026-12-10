@@ -48,6 +48,13 @@ impl Flow {
         }
     }
 
+    /// `ClearNavigationHistory` then a switch (`OnClickScreenSwitcher._clearHistory`, `SwitchToMainScreen`).
+    pub fn clear_to(&mut self, to: Screen) {
+        self.nav.home();
+        self.nav.switch(to);
+        self.dirty = true;
+    }
+
     /// The pause menu's Settings: the menu's settings screen over the match, Back closes it.
     pub fn show_settings_over_match(&mut self, open: bool) {
         self.over_match = open;
@@ -106,6 +113,17 @@ const MENU_SCREENS: &[(&str, Option<Screen>)] = &[
     ("friends", Some(Screen::Friends)),
     ("party_up_background", Some(Screen::PartyUp)),
     ("party_up", Some(Screen::PartyUp)),
+    ("champion_selection", Some(Screen::ChampionSelection)),
+    (
+        "champion_overview_background",
+        Some(Screen::ChampionOverview),
+    ),
+    ("champion_overview", Some(Screen::ChampionOverview)),
+    (
+        "champion_abilities_background",
+        Some(Screen::ChampionAbilities),
+    ),
+    ("champion_abilities", Some(Screen::ChampionAbilities)),
     ("top_panel", None),
     ("loader", None),
 ];
@@ -115,7 +133,12 @@ const MENU_SCREENS: &[(&str, Option<Screen>)] = &[
 const LOBBY_HIDDEN: &[&str] = &[
     "TopLeftLayout/NewsButton",
     "TopLeftLayout/RetryConnection",
-    "LeftLayoutHolder",
+    // The left side keeps only the champions button (`ChampionsLobbyButton`, `champions.rs`).
+    "LeftLayoutHolder/DownloadButtons",
+    "LeftLayoutHolder/MobileLogin",
+    "LeftLayoutHolder/LeftSidePanel/ShopButtonVariantChapter2",
+    "LeftLayoutHolder/LeftSidePanel/HorizontalLayout",
+    "LeftLayoutHolder/LeftSidePanel/LoadoutButton",
     // `LayoutHolder` itself stays: its `InPartyPanel` holds the team dropdown (`show`).
     "RightSidePanel/LayoutHolder/LobbyBanner",
     "RightSidePanel/LayoutHolder/AlbumEventButton Variant",
@@ -541,7 +564,7 @@ pub fn play(
 ) {
     let name = profile.name.clone().unwrap_or_else(|| setup.name.clone());
     let skin = setup
-        .skin
+        .cli_skin
         .as_deref()
         .and_then(|k| game.data.skins.find(k))
         .or_else(|| {
@@ -551,6 +574,11 @@ pub fn play(
                 .and_then(|k| game.data.skins.find(k))
         })
         .map_or_else(|| game.data.skins.default.clone(), |s| s.id.clone());
+    let champion = setup
+        .cli_champion
+        .as_deref()
+        .or(profile.champion.as_deref())
+        .unwrap_or_default();
     flow.mode = mode.mode_name.clone();
     let joining = if mode.is_offline {
         match Joining::offline(
@@ -563,7 +591,7 @@ pub fn play(
             (
                 &skin,
                 profile.pickaxe.as_deref().unwrap_or_default(),
-                profile.champion.as_deref().unwrap_or_default(),
+                champion,
             ),
         ) {
             Ok(j) => j,
@@ -583,7 +611,7 @@ pub fn play(
             (
                 &skin,
                 profile.pickaxe.as_deref().unwrap_or_default(),
-                profile.champion.as_deref().unwrap_or_default(),
+                champion,
             ),
             &url,
             &mode.mode_name,

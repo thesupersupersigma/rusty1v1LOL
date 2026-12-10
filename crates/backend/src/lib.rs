@@ -318,7 +318,7 @@ impl Backend {
             .map_err(|e| error(500, &e.to_string()))
     }
 
-    /// Cosmetics with every id checked against the data (`skins.ron`, `locker.ron`); all are unlocked
+    /// Cosmetics with every id checked against the data (`skins.ron`, `locker.ron`, `abilities.ron`); all are unlocked
     /// (brainstorm 1.26), so a known id is enough.
     fn cosmetics(&self, c: &Cosmetics) -> Result<Cosmetics, String> {
         let known = |ok: bool, id: &str| {
@@ -336,6 +336,15 @@ impl Backend {
         }
         for e in c.emotes.iter().flatten().filter(|e| !e.is_empty()) {
             known(self.data.locker.emote(e).is_some(), e)?;
+        }
+        // Champions: every one is unlocked at the top level (`docs/port/abilities.md` §2), so a known id is enough.
+        let champion = |id: &str| known(self.data.abilities.champion(id).is_some(), id);
+        if let Some(ch) = &c.champion {
+            champion(ch)?;
+        }
+        for (ch, s) in c.champion_skins.iter().flatten() {
+            champion(ch)?;
+            known(self.data.skins.find(s).is_some(), s)?;
         }
         Ok(c.clone())
     }

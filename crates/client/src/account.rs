@@ -264,6 +264,8 @@ fn update_of(p: &Profile) -> ProfileUpdate {
             skin: p.skin.clone(),
             pickaxe: p.pickaxe.clone(),
             emotes: p.emotes.clone(),
+            champion: p.champion.clone(),
+            champion_skins: (!p.champion_skins.is_empty()).then(|| p.champion_skins.clone()),
         },
         settings: serde_json::to_value(&p.settings).unwrap_or_default(),
     }
@@ -275,6 +277,8 @@ fn apply(me: &Me, p: &mut Profile) {
     p.skin.clone_from(&me.cosmetics.skin);
     p.pickaxe.clone_from(&me.cosmetics.pickaxe);
     p.emotes.clone_from(&me.cosmetics.emotes);
+    p.champion.clone_from(&me.cosmetics.champion);
+    p.champion_skins = me.cosmetics.champion_skins.clone().unwrap_or_default();
     if !me.settings.is_null() {
         p.settings = serde_json::from_value::<Settings>(me.settings.clone()).unwrap_or_default();
     }
@@ -542,6 +546,14 @@ mod tests {
             name: Some("Super".into()),
             cosmetics: Cosmetics {
                 skin: Some("lol.1v1.playerskins.pack.quick.cyber".into()),
+                champion: Some("lol.1v1.champions.violet".into()),
+                champion_skins: Some(
+                    [(
+                        "lol.1v1.champions.violet".to_owned(),
+                        "lol.1v1.playerskins.pack.violet.dark".to_owned(),
+                    )]
+                    .into(),
+                ),
                 ..Default::default()
             },
             settings: serde_json::json!({"invert_y": true}),
@@ -549,6 +561,7 @@ mod tests {
         };
         apply(&me, &mut p);
         assert_eq!(p.name.as_deref(), Some("Super"));
+        assert_eq!(p.champion.as_deref(), Some("lol.1v1.champions.violet"));
         assert!(p.settings.invert_y);
         assert_eq!(
             p.settings.sensitivity,

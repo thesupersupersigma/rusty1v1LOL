@@ -5,8 +5,9 @@
 //! Layers in the Bevy graph (Unity's per-layer weights become clip weights each frame):
 //!
 //! ```text
-//! root (Add) ─┬─ pickaxe (Blend) ─┬─ upper (Blend) ─┬─ Base Layer clips (all bones)
-//!             │                   │                 └─ UpperBody clips (UpperBody mask)
+//! root (Add) ─┬─ pickaxe (Blend) ─┬─ abilities (Blend) ─┬─ upper (Blend) ─┬─ Base Layer clips (all bones)
+//!             │                   │                     │                 └─ UpperBody clips (UpperBody mask)
+//!             │                   │                     └─ Abilities clips (full body, Task 16)
 //!             │                   └─ PickaxeLayer clips (PickaxeLayer mask)
 //!             └─ Shot delta clips (Shot mask, additive)
 //! ```
@@ -296,7 +297,9 @@ fn build(
     let full = g.add_blend(1.0, g.root);
     let add = g.add_additive_blend(1.0, full);
     let pickaxe = g.add_blend(1.0, add);
-    let upper = g.add_blend(1.0, pickaxe);
+    // Unity's layer 2, over UpperBody and under the layers above it.
+    let abilities = g.add_blend(1.0, pickaxe);
+    let upper = g.add_blend(1.0, abilities);
     for (path, part) in rig_paths(&doc.document) {
         g.add_target_to_mask_group(target(&path), part);
     }
@@ -304,6 +307,7 @@ fn build(
         "FullBodyOverride" => full,
         "PickaxeLayer" => pickaxe,
         "Shot" => add,
+        "Abilities" => abilities,
         _ => upper,
     };
     let mut delta_handles: HashMap<&str, Handle<AnimationClip>> = HashMap::new();
@@ -545,8 +549,21 @@ pub(crate) struct Cues(Vec<(EntityId, Cue)>, Vec<EntityId>);
 fn cues(sim: Res<Sim>, mut cues: ResMut<Cues>) {
     cues.0.clear();
     cues.1.clear();
+    let w = sim.world();
     for e in &sim.events {
         match *e {
+            // An ability performed: its trigger on the Abilities layer (`animator::ability_trigger`).
+            SimEvent::Ability {
+                player,
+                what: rusty1v1_sim::abilities::AbilityEvent::Used { slot },
+            } => {
+                let class = rusty1v1_sim::abilities::kit(w, player)
+                    .and_then(|k| k.slots.get(usize::from(slot))?.ability)
+                    .and_then(|a| rusty1v1_sim::abilities::class_of(w, a));
+                if let Some(c) = class {
+                    cues.0.push((player, Cue::Ability(c)));
+                }
+            }
             SimEvent::ShotFired { player, .. } => cues.0.push((player, Cue::Shot)),
             SimEvent::ReloadStarted { player, .. } => cues.0.push((player, Cue::Reload)),
             SimEvent::Jumped { player } => cues.0.push((player, Cue::Jump)),
@@ -593,6 +610,7 @@ fn animate(
             .get(usize::from(a.slot))
             .filter(|_| a.building.is_none() && a.downed.is_none())
             .map(|s| (s.def, &w.cfg.kit[s.def].animation));
+        let kit = rusty1v1_sim::abilities::kit(w, id);
         let body = Body {
             local_vel: Vec2::new(a.vel.dot(right), a.vel.dot(fwd)),
             vertical_vel: a.vel.y,
@@ -603,6 +621,15 @@ fn animate(
             weapon: held,
             aiming: a.aim.aiming,
             sprint_speed: sprint,
+            power_up: kit.is_some_and(|k| k.power_up) && rusty1v1_sim::abilities::channeling(w, id),
+            aqua_cannon: kit.is_some_and(|k| {
+                k.slots.iter().any(|s| {
+                    s.activated
+                        && s.ability
+                            .and_then(|x| rusty1v1_sim::abilities::class_of(w, x))
+                            == Some(rusty1v1_sim::abilities::Class::AquaCannon)
+                })
+            }),
         };
         let mine: Vec<Cue> = cues.0.iter().filter(|c| c.0 == id).map(|c| c.1).collect();
         if let Some((state, fade)) =
