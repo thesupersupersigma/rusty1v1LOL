@@ -17,6 +17,7 @@ mod ball_view;
 mod boot;
 mod br_view;
 mod capture;
+mod champions;
 mod character;
 mod choose_mode;
 mod clash_view;
@@ -160,9 +161,11 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
                 .name
                 .or_else(|| player.name.clone())
                 .unwrap_or_else(|| "Player".into()),
-            skin: cli.skin.or_else(|| player.skin.clone()),
+            skin: cli.skin.clone().or_else(|| player.skin.clone()),
+            cli_skin: cli.skin,
             pickaxe: player.pickaxe.clone(),
-            champion: player.champion.clone(),
+            champion: cli.champion.clone().or_else(|| player.champion.clone()),
+            cli_champion: cli.champion,
             netsim: cli.netsim,
             capsules: cli.capsules,
             menus,
@@ -228,6 +231,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             lobby_player::LobbyPlayerPlugin,
             ability_fx_offence::AbilityFxOffencePlugin,
             ability_fx_mobility::AbilityFxMobilityPlugin,
+            champions::ChampionsPlugin,
         ))
         .add_plugins(ability_fx_defence::AbilityFxDefencePlugin)
         .add_systems(

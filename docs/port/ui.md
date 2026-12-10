@@ -108,7 +108,8 @@ Party Up button with `OnlineFriendsTooltip`, the party panel (`InPartyPanel`: co
 clicks the 3D character), Play and the mode button disabled for members, the toast (`ToastMessage` #87585), the
 party invite popup (`ConfirmationPopup` #70112, in the menu only; invites during a match or the queue are declined as
 in `OnPartyInviteReceived`) and the party error popup (`PartyPopupScreen` #128263). `crates/client/src/social.rs`.
-| Loadout, EquipmentEquipSelection, Armory, ChampionsOverview, ChampionSelection, ChampionAbilitiesDetails | | | Loadouts and champions (abilities) | `EquipmentV2`, `ChampionsConfig`, `equipment/*`, `champions/*` | hidden: backend (loadouts are off, `brainstorm.md` §1.16; abilities are not ported) |
+| ChampionSelection, ChampionsOverview, ChampionAbilitiesDetails | `ChampionSelectionScreen` #110830, `ChampionOverviewScreen` #17096, `ChampionAbilitiesDetailsScreen` #61991 | 1 1 1 0 0 | The champions as cards; one champion (abilities, skins, Select); its abilities in full and the 10 level upgrades | `ChampionsConfig` (products, skins: remote), `UserChampions` | done (Task 16, `champions.rs`, [abilities.md](abilities.md) §5): every champion owned at the server's champion level, nothing to buy; skins per champion inferred from the skin ids; Select → `Profile::champion` |
+| Loadout, EquipmentEquipSelection, Armory | | | Loadouts | `EquipmentV2`, `equipment/*` | hidden: loadouts are off (`brainstorm.md` §1.16) |
 | PracticeBattle | (no object) | | | | hidden: no object in the scene |
 | News | `NewsScreen` #110326 | | PSF carousel | Playtika gateway | hidden |
 
@@ -317,8 +318,10 @@ cd ~/rusty1v1LOL && target/release/rusty1v1 --server 127.0.0.1:9800 --auto "type
 with `Ui::spawn_copy` (a copy of a converted subtree under a parent, as its own `Tree`).
 
 * **Decision: the Skins category is on.** In the build its button is off and the screen opens on `Special` (the
-  Pickaxes button): skins moved to the champion screens, which need the backend. Here it opens on Skins with the
-  27 skins of `skins.ron`, all owned. The champion tabs (`BottomAnchor`) and the new-item counters are hidden.
+  Pickaxes button): skins moved to the champion screens. Here it opens on Skins with the 27 skins of `skins.ron`,
+  all owned, wearable with any champion (Task 16 also has them per champion, [abilities.md](abilities.md) §5.2).
+  The champion tabs (`BottomAnchor`, `ChampionsNavigationBar`) show since Task 16 (Loadout hidden); the new-item
+  counters are hidden.
 * **Pickaxes, Emotes, Stickers** (Task 13, `docs/port/skins.md` §8): the category buttons switch the list
   (`SwitchCategory`; the focused one does nothing) to `locker.ron`'s pickaxes, dances or stickers, each with its
   picture in the item's `Pickaxe_Sprite` / `Image_Sprite` (`_productImages` by product type). A pickaxe equips like a
@@ -351,7 +354,8 @@ layout `WebProV1` #2152 (`HudManager.InitializeHUDLayoutMode`, `HUDMode.WebPro`)
 `PlatformVisibility` nodes show on PC exactly when their name ends in `Web` (inferred from the 70 in NormalMap);
 `ControllerKeyImage`s, HUD effects, the kill indicator, the minimap (`IsMinimapVisible`), abilities
 (`_hideIfEmpty`), the stat-bar avatar (`ShowTeammateHud`) and level texts (`LevelCap` 1) are hidden; key hints
-are the first keyboard binding (`ActionDisplay`). Each frame it reads the sim: slots (`InitWeaponSlot`,
+are the first keyboard binding (`ActionDisplay`). The champion's ability slot (`AbilitySlotUI`, Task 16:
+[abilities.md](abilities.md) §5.4) shows with a champion. Each frame it reads the sim: slots (`InitWeaponSlot`,
 `HotbarSlot`; icon = the weapon graphics' `HotbarIcon`, selected outline), the ammo box (`SetWeaponAmmo`,
 `_hideRedundantButtons`), the building bar and materials (`SelectBuilding`, `ToggleBuildingButtonsVisibility`),
 health and armor (`UIBar`: horizontal fill from the left, the red `DecreaseEffect` eases with `(t/5)²`), the
@@ -360,7 +364,7 @@ the scopes (`ActivateScope`, scale = `GetZoomPercentage`), the hit marker (`HitM
 hits on players, white 0.5 s / red 0.8 s on headshots), the kill feed (`KillFeed`, 3 items × 5 s, `KillFeedIcon`
 turned by `KillFeedIconAngle`; fall and default icons without a killer; off in offline modes, as in the original),
 the player counters (only without `CanSeePlayerList`) and the tips (emotes until the game starts; free cursor only
-with `IsWeaponHotbarAdjustable`). It hides while the pause menu or the result screen is up
+with `IsWeaponHotbarAdjustable`); an ability's kill shows the ability's icon (`SetIconByDamageSource`). It hides while the pause menu or the result screen is up
 (`MainCanvasManager.SetVisibility`). Not ported: crosshair spread, the gradual-reload cooldown ring (radial fill),
 the kill-feed animations, the kill indicator and HUD effects. The F1 help (hidden at start), the build/edit
 messages and banners are the port's own overlays at the end of `hud.rs`.
@@ -461,3 +465,16 @@ Chromium).
   name slots; the original had a tag per character). Tests: `party_players_stand_at_the_scenes_places`,
   `the_camera_moves_back_for_bigger_parties`, `a_name_tag_floats_over_the_head`.
 * Screenshots: `ignored/screenshots/task16/accounts/`.
+
+## 14. Task 16 (B4, champions)
+
+* **Champion screens** (`champions.rs`): selection, overview (skins panel, the character in the shown skin),
+  abilities details, the lobby's champions button (the lobby's left side keeps only it) and the champions navigation
+  bar (also on the locker). Converted by `datagen` (`champion_*` screens, `ability_icons`); the ability and upgrade
+  texts come from `ui_assets.py` (`texts_en.ron` `abilities`, `champions`; `UI_ASSETS_OUT` writes a copy elsewhere).
+  Details, what is 1:1 and what is inferred: [abilities.md](abilities.md) §5.
+* **HUD**: the ability slot and the ability kill-feed icon ([abilities.md](abilities.md) §5.4, §5.6).
+* `--champion <id>` / `&champion=` ([abilities.md](abilities.md) §5.7); the menus' Play no longer prefers the
+  launch-time skin over the locker's choice (`MatchSetup::cli_skin`).
+* Screenshots: `ignored/screenshots/task16/champions/`.
+

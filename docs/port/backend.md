@@ -167,7 +167,7 @@ in `crates/server/tests/backend.rs`.
 | `POST /guest` | anyone (guests on, §3; rate limited per address, §3a) | → `{token}` |
 | `GET /me` | signed in | → `Me {id, name, cosmetics, settings, stats, imported}` |
 | `PUT /me/name` | signed in | `{name}` → `Me`; `400` empty, `409` taken |
-| `PUT /me/profile` | signed in | `{cosmetics, settings}` → `Me`; `400` unknown item; other fields ignored |
+| `PUT /me/profile` | signed in | `{cosmetics, settings}` → `Me`; `400` unknown item; other fields ignored. `cosmetics`: `skin`, `pickaxe`, `emotes`, and since Task 16 `champion` (an `abilities.ron` champion id, `UserChampions.SelectedChampion`) and `champion_skins` (champion id → skin id, `EquippedChampionSkins`), each checked against the data pack |
 | `POST /me/import` | signed in, once | `{name?, cosmetics, settings}` → `Me`; `409` the second time |
 | `POST /me/recovery` | signed in, guests (§3) | no body → `{token}`, the new recovery code; the old one stops working; `400` not a guest, `429` over the limits |
 
