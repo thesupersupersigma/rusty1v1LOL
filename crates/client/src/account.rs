@@ -138,6 +138,8 @@ enum Step {
     Name,
     /// Trying a recovery code typed by the player.
     Recover,
+    /// Asking for a new recovery code (`POST /me/recovery`).
+    NewCode,
     /// No backend: the local profile.
     Offline,
 }
@@ -159,6 +161,9 @@ pub struct Account {
     recovering: Option<Option<String>>,
     /// Why the last recovery code did not work (`None`: it did, or none was tried).
     pub recover_error: Option<String>,
+    /// The answer to the last "New recovery code": `Ok` (this device now holds the new code) or why not; `None`
+    /// while none was asked or it is on its way.
+    pub new_code: Option<Result<(), String>>,
     refresh: bool,
     last_phase: Option<Phase>,
 }
@@ -175,6 +180,7 @@ impl Default for Account {
             name_error: None,
             recovering: None,
             recover_error: None,
+            new_code: None,
             refresh: false,
             last_phase: None,
         }
@@ -191,7 +197,13 @@ impl Account {
     pub fn settling(&self) -> bool {
         matches!(
             self.step,
-            Step::Start | Step::Me | Step::Guest | Step::Import | Step::Name | Step::Recover
+            Step::Start
+                | Step::Me
+                | Step::Guest
+                | Step::Import
+                | Step::Name
+                | Step::Recover
+                | Step::NewCode
         ) || self.rename.is_some()
     }
 
@@ -207,6 +219,22 @@ impl Account {
         self.recover_error = None;
         self.step = Step::Recover;
         self.pending = Some(send("GET", format!("{}/me", self.base), Some(code), None));
+    }
+
+    /// "New recovery code" (`docs/port/backend.md` §3): the server makes a new token for this account and the old
+    /// one stops working; the answer lands in [`Account::new_code`] and the new token in the profile.
+    pub fn renew_code(&mut self, profile: &Profile) {
+        let token = profile.guest_tokens.get(&self.base).cloned();
+        if self.step != Step::Idle || self.pending.is_some() || token.is_none() {
+            self.new_code = Some(Err(
+                "Not now: still signing in. Try again in a moment.".into()
+            ));
+            return;
+        }
+        self.new_code = None;
+        self.step = Step::NewCode;
+        let url = format!("{}/me/recovery", self.base);
+        self.pending = Some(send("POST", url, token, None));
     }
 
     /// The backend's address (`https://host/api/v1`), the key of this server's token in the profile.
@@ -254,6 +282,21 @@ pub fn normalize_code(code: &str) -> String {
         .filter(char::is_ascii_alphanumeric)
         .map(|c| c.to_ascii_lowercase())
         .collect()
+}
+
+/// The answer to `POST /me/recovery`: the new token replaces this device's old one, or why there is none.
+fn new_code(profile: &mut Profile, base: &str, status: u16, body: &str) -> Result<(), String> {
+    match (status, serde_json::from_str::<Guest>(body)) {
+        (200, Ok(g)) if !g.token.is_empty() => {
+            profile.guest_tokens.insert(base.to_owned(), g.token);
+            Ok(())
+        }
+        (429, _) => Err("Too many new codes today. Try again tomorrow.".into()),
+        _ => Err(serde_json::from_str::<serde_json::Value>(body)
+            .ok()
+            .and_then(|v| v["error"].as_str().map(str::to_owned))
+            .unwrap_or_else(|| format!("The server said no (HTTP {status})."))),
+    }
 }
 
 /// The local profile as the server keeps it.
@@ -363,6 +406,9 @@ fn answered(acc: &mut Account, profile: &mut Profile, flow: &mut Flow, answer: A
     let (status, body) = match answer {
         Ok(a) => a,
         Err(e) => {
+            if acc.step == Step::NewCode {
+                acc.new_code = Some(Err("No connection to the server. Try again later.".into()));
+            }
             info!(
                 "account: no backend at {} ({e}); the local profile",
                 acc.base
@@ -401,6 +447,11 @@ fn answered(acc: &mut Account, profile: &mut Profile, flow: &mut Flow, answer: A
             };
             return;
         }
+    }
+    if acc.step == Step::NewCode {
+        acc.new_code = Some(new_code(profile, &base, status, &body));
+        acc.step = Step::Idle;
+        return;
     }
     let (step, pending) = match (acc.step, status) {
         (Step::Me | Step::Import | Step::Name, 200) => {
@@ -533,6 +584,34 @@ mod tests {
         );
         // Task 14's hex tokens survive the round trip too.
         assert_eq!(normalize_code("0a1b-2c3d"), "0a1b2c3d");
+    }
+
+    #[test]
+    fn a_new_code_replaces_the_devices_token_only_when_the_server_gives_one() {
+        let base = "https://h/api/v1";
+        let mut p = Profile::default();
+        p.guest_tokens.insert(base.into(), "old".into());
+        let e = new_code(&mut p, base, 429, r#"{"error":"too many"}"#).unwrap_err();
+        assert!(e.contains("Too many"), "{e}");
+        assert_eq!(
+            new_code(
+                &mut p,
+                base,
+                400,
+                r#"{"error":"only a guest account has a recovery code"}"#
+            ),
+            Err("only a guest account has a recovery code".into())
+        );
+        assert_eq!(
+            new_code(&mut p, base, 502, "<html>").unwrap_err(),
+            "The server said no (HTTP 502)."
+        );
+        assert_eq!(p.guest_tokens[base], "old", "a refusal keeps the old code");
+        assert_eq!(
+            new_code(&mut p, base, 200, r#"{"token":"abcdefgh"}"#),
+            Ok(())
+        );
+        assert_eq!(recovery_code(&p, base).unwrap(), "abcd-efgh");
     }
 
     #[test]

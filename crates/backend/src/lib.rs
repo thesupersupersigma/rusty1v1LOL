@@ -69,6 +69,8 @@ pub struct Backend {
     names: names::Filter,
     /// API requests per account (the menus poll `/social` every 2 s).
     per_account: limit::Limiter,
+    /// New recovery codes per account (`POST /me/recovery`, §3): 3 at once, then 3 a day.
+    recoveries: limit::Limiter,
     data: DataPack,
 }
 
@@ -111,6 +113,7 @@ impl Backend {
             guests: cfg.guests,
             names,
             per_account: limit::Limiter::new(5.0, 40.0),
+            recoveries: limit::Limiter::new(3.0 / 86_400.0, 3.0),
             data: data.clone(),
         })
     }
@@ -202,6 +205,7 @@ impl Backend {
             ("POST", "/me/import") => {
                 parse::<ProfileUpdate>(req.body).and_then(|u| self.import(me.id, &u))
             }
+            ("POST", "/me/recovery") => return self.new_recovery(me.id),
             // The features' own endpoints (Part C), each in its module.
             _ => {
                 return progression::route(self, &me, req)
@@ -226,16 +230,34 @@ impl Backend {
                 "guest accounts are off (this server signs in with Cloudflare Access)",
             );
         }
-        let mut bytes = [0u8; 16];
-        if ring::rand::SecureRandom::fill(&ring::rand::SystemRandom::new(), &mut bytes).is_err() {
+        let Some(token) = new_token() else {
             return error(500, "no randomness");
-        }
-        let token = data_encoding::BASE32_NOPAD.encode(&bytes).to_lowercase();
+        };
         match self.db().execute(
             "INSERT INTO accounts (login, created) VALUES (?1, ?2)",
             params![guest_login(&token), db::now()],
         ) {
             Ok(_) => json(200, &Guest { token }),
+            Err(e) => error(500, &e.to_string()),
+        }
+    }
+
+    /// `POST /me/recovery`: a new token for this guest account, answered once; the old one (this device's token,
+    /// which is also the recovery code) stops working at once, as the database keeps only the new one's hash.
+    /// Limited per account here and per address in the HTTP layer (`docs/port/backend.md` §3, §3a).
+    fn new_recovery(&self, id: u64) -> Reply {
+        if !self.recoveries.allow(&id.to_string()) {
+            return error(429, "too many new recovery codes today, try again tomorrow");
+        }
+        let Some(token) = new_token() else {
+            return error(500, "no randomness");
+        };
+        match self.db().execute(
+            "UPDATE accounts SET login = ?1 WHERE id = ?2 AND login LIKE 'guest:%'",
+            params![guest_login(&token), id],
+        ) {
+            Ok(1) => json(200, &Guest { token }),
+            Ok(_) => error(400, "only a guest account has a recovery code"),
             Err(e) => error(500, &e.to_string()),
         }
     }
@@ -394,6 +416,13 @@ impl Backend {
         rating::on_match(&tx, &known).map_err(|e| e.to_string())?;
         tx.commit().map_err(|e| e.to_string())
     }
+}
+
+/// A new guest token: 128 random bits in 26 lowercase base32 characters (`None`: no randomness).
+fn new_token() -> Option<String> {
+    let mut bytes = [0u8; 16];
+    ring::rand::SecureRandom::fill(&ring::rand::SystemRandom::new(), &mut bytes).ok()?;
+    Some(data_encoding::BASE32_NOPAD.encode(&bytes).to_lowercase())
 }
 
 /// A guest's login key: the token's SHA-256, so the database never holds a usable token.
