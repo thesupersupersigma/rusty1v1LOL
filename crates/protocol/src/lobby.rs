@@ -92,8 +92,6 @@ pub struct LobbyReport {
 }
 
 pub struct Lobby {
-    /// The champion level its rooms give (`--champion-level`, `Room::champion_level`).
-    pub champion_level: u8,
     data: DataPack,
     default_mode: String,
     /// `--max-players`: a fixed room size for every mode (testing); 0 = each mode's `MaxPlayers`.
@@ -113,7 +111,6 @@ impl Lobby {
     /// gets seed `seed + n`.
     pub fn new(data: &DataPack, default_mode: &str, seed: u64, room_size: usize) -> Self {
         Self {
-            champion_level: rusty1v1_sim::abilities::DEFAULT_LEVEL,
             data: data.clone(),
             default_mode: default_mode.to_owned(),
             room_size,
@@ -476,7 +473,6 @@ impl Lobby {
         let room = match Room::new(&self.data, mode, self.seed + id, size) {
             Ok(mut r) => {
                 r.expect_players(players);
-                r.champion_level = self.champion_level;
                 r
             }
             Err(e) => {
@@ -706,25 +702,6 @@ mod tests {
         }
         for c in clients.iter_mut() {
             c.update();
-        }
-    }
-
-    #[test]
-    fn rooms_give_the_servers_champion_level() {
-        // Default 10 (every passive on); `--champion-level 2` gives level 2 (no passives: they need 3).
-        for (level, passive) in [(None, true), (Some(2), false)] {
-            let d = data();
-            let mut lobby = Lobby::new(&d, "1v1", 0, 0);
-            if let Some(l) = level {
-                lobby.champion_level = l;
-            }
-            let mut a = join(&mut lobby, &d, "a", "1v1");
-            let mut b = join(&mut lobby, &d, "b", "1v1");
-            run(&mut lobby, &mut [&mut a, &mut b], 5);
-            let w = lobby.rooms()[0].host.room.world();
-            let k = rusty1v1_sim::abilities::kit(w, 0).expect("every player has a champion");
-            assert_eq!(k.level, level.unwrap_or(10));
-            assert_eq!(k.passive.is_some(), passive);
         }
     }
 

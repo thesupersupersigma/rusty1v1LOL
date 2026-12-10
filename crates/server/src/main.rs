@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 const USAGE: &str =
     "usage: rusty1v1-server [--bind <addr:port>] [--udp-bind <addr:port>] [--mode <name>]
-                       [--seed <n>] [--max-players <n>] [--champion-level <0..10>] [--tick-log] [--bots <n>] [--data <dir>]
+                       [--seed <n>] [--max-players <n>] [--tick-log] [--bots <n>] [--data <dir>]
                        [--web-root <dir>] [--db <file> [--access-team <t> --access-aud <a>]
                        [--guests] [--profanity <file>]] [--trust-proxy <list>]
                        [--max-connections <n>]
@@ -43,16 +43,14 @@ const USAGE: &str =
                  limits: addresses, CIDR ranges or `private` (behind Coolify + Cloudflare
                  Tunnel). Default: none, the connecting address is the client
   --max-connections  game connections at once, queues and rooms included (default 256)
-  --champion-level   the champion level every player gets, 0..10 (default 10: every passive on;
-                 2 or less: no passives, longer cooldowns; docs/port/abilities.md §2)
 Every option can also come from the environment (a container's settings): RUSTY1V1_BIND,
 RUSTY1V1_UDP_BIND, RUSTY1V1_MODE, RUSTY1V1_DATA, RUSTY1V1_WEB_ROOT, RUSTY1V1_DB,
 RUSTY1V1_ACCESS_TEAM, RUSTY1V1_ACCESS_AUD, RUSTY1V1_ACCESS_CERTS, RUSTY1V1_GUESTS (1 = on),
-RUSTY1V1_PROFANITY, RUSTY1V1_TRUST_PROXY, RUSTY1V1_MAX_CONNECTIONS, RUSTY1V1_CHAMPION_LEVEL; flags win.
+RUSTY1V1_PROFANITY, RUSTY1V1_TRUST_PROXY, RUSTY1V1_MAX_CONNECTIONS; flags win.
 Stops cleanly on Ctrl-C and SIGTERM. GET /healthz answers 200 \"ok\" while it runs.";
 
 /// Environment variables read as the flag next to them.
-const ENV: [(&str, &str); 14] = [
+const ENV: [(&str, &str); 13] = [
     ("RUSTY1V1_BIND", "--bind"),
     ("RUSTY1V1_UDP_BIND", "--udp-bind"),
     ("RUSTY1V1_TRUST_PROXY", "--trust-proxy"),
@@ -66,7 +64,6 @@ const ENV: [(&str, &str); 14] = [
     ("RUSTY1V1_ACCESS_CERTS", "--access-certs"),
     ("RUSTY1V1_GUESTS", "--guests"),
     ("RUSTY1V1_PROFANITY", "--profanity"),
-    ("RUSTY1V1_CHAMPION_LEVEL", "--champion-level"),
 ];
 
 fn main() -> ExitCode {
@@ -121,13 +118,6 @@ fn run() -> Result<(), String> {
             "--mode" => opts.mode = value()?,
             "--seed" => opts.seed = number(value()?)?,
             "--max-players" => opts.max_players = number(value()?)? as usize,
-            "--champion-level" => {
-                let n = number(value()?)?;
-                if n > 10 {
-                    return Err("--champion-level: 0..10".into());
-                }
-                opts.champion_level = n as u8;
-            }
             "--tick-log" => opts.tick_log = true,
             "--bots" => opts.bots = number(value()?)? as usize,
             "--data" => data_dir = Some(PathBuf::from(value()?)),
