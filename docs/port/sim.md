@@ -52,7 +52,9 @@ Building values used: grid 5 × 3.5 m, `sizeXY` 4.25, ranges wall 5.525 / floor+
 (ramp `<=`, others `<`; walls not behind the player), no-build radius `sizeXY/3`, ground support
 within `sizeXY/2`, piece HP `round(150 × HPMultiplier)`, cost 10 (free with unlimited materials),
 melee material refund `ceil(budget × hpLost / maxHp)`, collapse after 0.3 s, edit range factor ×
-4.25 from the player's centre, edit masks from `edit_patterns` (invalid mask = refused).
+4.25 from the player's centre, edit masks from `edit_patterns` (invalid mask = refused); a confirm
+changes the piece under the crosshair, or else your own in-range piece whose edit tile is under it
+(`World::edit_confirm_target`: the original confirms the piece being edited, `Building.cs:790`).
 `timeBetweenBuilds` uses the stored choice `Serialized` = 0.01 s **(inferred, Task 02)**; at a
 0.05 s step that means at most one piece per tick.
 
