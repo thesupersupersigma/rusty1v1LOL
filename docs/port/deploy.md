@@ -10,7 +10,7 @@ elsewhere, with UDP for native clients: `docs/port/selfhost.md`.
 
 ```
 player's browser ─https/wss─▶ Cloudflare ─tunnel─▶ cloudflared ─http─▶ coolify-proxy (Traefik) ─http/ws─▶ rusty1v1 container :9800
-   (cloudflared-main and coolify-proxy are containers on Docker's `coolify` network)                                    ├─ /          the web build (/srv/web, read-only)
+   (cloudflared-main and coolify-proxy are containers on Docker's `coolify` network)                                    ├─ /          the web build (/srv/live/web, read-only)
                                                                                                                        ├─ /ws        the game (WebSocket)
                                                                                                                        ├─ /api/v1/…  our backend (docs/port/backend.md)
                                                                                                                        └─ /healthz   200 "ok" (the container's health check)
@@ -31,9 +31,14 @@ git); never game art or audio. The rest comes from tsss-server's disk through `d
 
 | Host path | In the container | What | Mode |
 |---|---|---|---|
-| `/home/thesupersupersigma/rusty1v1LOL/dist/web` | `/srv/web` | the web build (`tools/build-web.sh`): page, wasm, assets | read-only |
-| `/home/thesupersupersigma/rusty1v1LOL/ignored/ripped/unity/AssetRipper_export_20261111_234728/ExportedProject/Assets/TextAsset/base-list-of-bad-words_text-file_2018_07_30.txt` | `/srv/profanity.txt` | the original's name filter word list (`docs/port/backend.md` §4) | read-only |
+| `/storage/rusty1v1` | `/srv/live` | what players get, put there only by `tools/publish-web.sh`: `web/` (the web build: page, wasm, assets), `web.prev/` (the version before, for a rollback) and `profanity.txt` (the original's name filter word list, `docs/port/backend.md` §4) | read-only |
 | `/storage/rusty1v1` | `/data` | the backend's database, `rusty1v1.sqlite` | read-write |
+
+**Since Task 16 nothing in the checkout is mounted** (until v0.15.0 the container read `dist/web` and the word list from
+`~/rusty1v1LOL`, so any `tools/build-web.sh` there changed the public site at once; Task 15 did that by accident for
+about 20 minutes). A build now changes nothing live until you publish it (section 1a). The same folder is mounted twice
+on purpose: read-only for the site, so the server can never change it, and read-write for the database. `web/` itself is
+not mounted, because the publish swaps it in with a rename and a mount of the folder would keep the old one.
 
 Every map's collision data is in `data/original` (brainstorm 1.25: all under ~5 MB), so nothing else from `ignored/`
 is needed at runtime. The settings, as environment variables (flags of `rusty1v1-server --help` win over them):
@@ -41,10 +46,10 @@ is needed at runtime. The settings, as environment variables (flags of `rusty1v1
 | Variable | Compose file's value | Meaning |
 |---|---|---|
 | `RUSTY1V1_BIND` | `0.0.0.0:9800` | inside the container; no host port is published |
-| `RUSTY1V1_WEB_ROOT` | `/srv/web` | the web build |
+| `RUSTY1V1_WEB_ROOT` | `/srv/live/web` | the web build |
 | `RUSTY1V1_DATA` | (unset: `/app/data`, the image's copy) | another data folder, e.g. a mounted `data/original` |
 | `RUSTY1V1_DB` | `/data/rusty1v1.sqlite` | the backend's database (unset: no backend) |
-| `RUSTY1V1_PROFANITY` | `/srv/profanity.txt` | the name filter's word list (unset or missing file: no filter) |
+| `RUSTY1V1_PROFANITY` | `/srv/live/profanity.txt` | the name filter's word list (unset or missing file: no filter) |
 | `RUSTY1V1_ACCESS_TEAM` | (unset; only gated) | your Zero Trust team domain, e.g. `yourteam.cloudflareaccess.com` (section 3) |
 | `RUSTY1V1_ACCESS_AUD` | (unset; only gated) | the Access application's **Application Audience (AUD) Tag** (section 3) |
 | `RUSTY1V1_TRUST_PROXY` | `private` | believe `CF-Connecting-IP` from Traefik (the Docker network), for the per-address limits (`backend.md` §3a) |
@@ -53,28 +58,45 @@ is needed at runtime. The settings, as environment variables (flags of `rusty1v1
 
 Every block below starts with `cd`, so it can be pasted as it is.
 
-## 1. On tsss-server: the web build and the folders (once, and after every update)
+## 1. On tsss-server: the folder (once)
 
 ```sh
 cd ~/rusty1v1LOL
-git pull                       # the version to deploy
-tools/build-web.sh             # dist/web: the page, the wasm, assets and their .gz copies (~20 min)
-```
-
-```sh
-cd ~/rusty1v1LOL
-# The database folder, owned by uid 1000 (the container's user). A plain folder: no ZFS compression wanted on work
+# The live folder, owned by uid 1000 (you, and the container's user). A plain folder: no ZFS compression wanted on work
 # folders, and the database is small anyway.
 sudo mkdir -p /storage/rusty1v1 && sudo chown 1000:1000 /storage/rusty1v1
-# The mounts must exist before the first deploy:
-ls dist/web/index.html ignored/ripped/unity/AssetRipper_export_20261111_234728/ExportedProject/Assets/TextAsset/base-list-of-bad-words_text-file_2018_07_30.txt
 ```
 
-The container reads `dist/web` live: after `tools/build-web.sh` players get the new page on their next reload, even
-without a redeploy. A server change (Rust code under `crates/`) needs a redeploy (section 2, step 5).
+Then build and publish once (section 1a) before the first deploy: the container expects `/storage/rusty1v1/web`.
+If the storage folder moves, change the host paths in `deploy/docker-compose.yml` and `tools/publish-web.sh --to`.
 
-If the checkout or the storage folder moves, change the host paths in `deploy/docker-compose.yml` (they are the only
-place they are written).
+## 1a. Updating the live site (every release)
+
+Three steps: build (changes nothing live), publish (the page changes), and only if the server changed, redeploy.
+
+1. **tsss-server shell**, the version to deploy and its web build (~20 min; players see nothing yet):
+   ```sh
+   cd ~/rusty1v1LOL
+   git pull
+   tools/build-web.sh
+   ```
+2. **tsss-server shell**, publish it (seconds): the script refuses a build that is incomplete or still running, copies
+   it beside the live one and swaps it in with a rename, keeping the old one as `web.prev`. Players get the new page
+   on their next reload.
+   ```sh
+   cd ~/rusty1v1LOL
+   tools/publish-web.sh
+   ```
+3. **Coolify** → the rusty1v1 app → **Redeploy**, only when the release changed the server (anything under `crates/`
+   except the client, or `data/original`; every release note says so). Matches in progress end.
+
+Something wrong with the new page? Put the previous one back (and the same command again undoes the rollback):
+```sh
+cd ~/rusty1v1LOL
+tools/publish-web.sh --rollback
+```
+A web build and the server must speak the same protocol: when you roll the page back across a protocol change, roll
+the server back too (Coolify → the app → **Deployments** → the previous one → **Redeploy**).
 
 ## 2. Coolify: the app
 
@@ -204,6 +226,8 @@ self-hosted server with QUIC ([selfhost.md](selfhost.md)).
 ## 8. Testing the image locally (what Task 14 did; never Coolify's containers)
 
 ```sh
+cd ~/rusty1v1LOL
+mkdir -p target/live && tools/publish-web.sh --from <a web build, e.g. a worktree's dist/web> --to target/live
 cd ~/rusty1v1LOL/deploy
 docker compose -p rusty1v1-test -f docker-compose.yml -f compose.test.yml up -d --build
 curl -s http://127.0.0.1:19800/healthz
@@ -211,8 +235,8 @@ cd ~/rusty1v1LOL && node tools/web-smoke.mjs --docker rusty1v1-test:latest --lob
 cd ~/rusty1v1LOL/deploy && docker compose -p rusty1v1-test -f docker-compose.yml -f compose.test.yml down -v --rmi local
 ```
 
-`deploy/compose.test.yml` gives the test its own project, network and volume and publishes the port on
-`127.0.0.1:19800` only (guest accounts are the default). The smoke runs boot, offline, online, the two-page flow
+`deploy/compose.test.yml` gives the test its own project, network and volume, mounts `target/live` instead of
+`/storage/rusty1v1` (published there with `--to`) and publishes the port on `127.0.0.1:19800` only (guest accounts are the default). The smoke runs boot, offline, online, the two-page flow
 (Play again) and `party` (two guests become friends, form a party, the leader's Play takes both into one FFA_Normal room)
 against it; Task 14's run: all 7 ok.
 
@@ -245,6 +269,38 @@ file up first). Task 14's guest tokens keep working.
 5. **Coolify** → **Redeploy** (matches in progress end; players come back from the menu).
 6. Check it (section 5): `healthy`, `curl -sI https://1v1.thesupersupersigma.com/` → `200`, the rate-limit check → some `429`, and in the logs `listening … guests=true trust_proxy=…` and players' real addresses in
    `event=http` / `event=connect` lines.
+
+## 10. Redeploying for v0.16.0 (Task 16): the one-time switch to `/storage/rusty1v1/web`
+
+v0.16.0's compose file serves the site from `/storage/rusty1v1/web` instead of the checkout's `dist/web` (section 1a
+explains why). The running v0.15.0 container still reads `dist/web` until the redeploy, so this once the new build goes
+to a scratch folder (`--out`), not `dist/web`: the old site and its server stay untouched and in step until the
+redeploy switches both at the same moment.
+
+1. **tsss-server shell**, push the release so Coolify can build it (Auto Deploy, if it is on, would redeploy now:
+   then do steps 2–4 quickly, before its server build ends, or turn Auto Deploy off for this one):
+   ```sh
+   cd ~/rusty1v1LOL
+   git push --follow-tags
+   ```
+2. **tsss-server shell**, the v0.16.0 web build into a scratch folder (~20 min; nothing live changes):
+   ```sh
+   cd ~/rusty1v1LOL
+   tools/build-web.sh --out target/web-v0.16.0
+   ```
+3. **tsss-server shell**, publish it to the new live folder (the old container doesn't read it yet) and back up the
+   database:
+   ```sh
+   cd ~/rusty1v1LOL
+   tools/publish-web.sh --from target/web-v0.16.0
+   ls /storage/rusty1v1/web/index.html /storage/rusty1v1/profanity.txt
+   cp /storage/rusty1v1/rusty1v1.sqlite /storage/rusty1v1/rusty1v1-before-v0.16.0.sqlite
+   ```
+4. **Coolify** → the rusty1v1 app → **Redeploy** (it picks up the new compose file from git: the new mounts and
+   variables need nothing typed in Coolify). Matches in progress end.
+5. Check it (section 5): `healthy`, `curl -sI https://1v1.thesupersupersigma.com/` → `200`, and in the logs
+   `listening … web_root=/srv/live/web`. From now on `dist/web` is just a build folder: updates follow section 1a.
+   `target/web-v0.16.0` can go once you are happy (`rm -rf ~/rusty1v1LOL/target/web-v0.16.0`).
 
 ## Appendix: without Coolify (the Task 13 systemd route, an alternative)
 

@@ -12,9 +12,9 @@ services:
       - "9800"
     environment:
       RUSTY1V1_BIND: 0.0.0.0:9800
-      RUSTY1V1_WEB_ROOT: /srv/web
+      RUSTY1V1_WEB_ROOT: /srv/live/web
       RUSTY1V1_DB: /data/rusty1v1.sqlite
-      RUSTY1V1_PROFANITY: /srv/profanity.txt
+      RUSTY1V1_PROFANITY: /srv/live/profanity.txt
       # The client's address for the rate limits comes from CF-Connecting-IP, believed only from Traefik on the
       # Docker network (docs/port/backend.md §3a).
       RUSTY1V1_TRUST_PROXY: private
@@ -22,11 +22,10 @@ services:
       RUSTY1V1_ACCESS_TEAM: ${RUSTY1V1_ACCESS_TEAM:-}
       RUSTY1V1_ACCESS_AUD: ${RUSTY1V1_ACCESS_AUD:-}
     volumes:
-      # The web build, made on the host with tools/build-web.sh: it ships the original game's assets, so it is
-      # never copied into the image.
-      - /home/thesupersupersigma/rusty1v1LOL/dist/web:/srv/web:ro
-      # The original's word list for display names (ProfanityHandler), straight from the rip.
-      - /home/thesupersupersigma/rusty1v1LOL/ignored/ripped/unity/AssetRipper_export_20261111_234728/ExportedProject/Assets/TextAsset/base-list-of-bad-words_text-file_2018_07_30.txt:/srv/profanity.txt:ro
+      # What players get: the web build and the name filter's word list, put there by tools/publish-web.sh
+      # (docs/port/deploy.md §1), never by a build. The folder is mounted, not web/ itself: the script swaps web/
+      # in with a rename, and a bind mount of web/ would keep serving the old folder until a restart.
+      - /storage/rusty1v1:/srv/live:ro
       # The backend's database (one SQLite file; a backup is a copy of it). Make the folder once, owned by
       # uid 1000: sudo mkdir -p /storage/rusty1v1 && sudo chown 1000:1000 /storage/rusty1v1
       - /storage/rusty1v1:/data
