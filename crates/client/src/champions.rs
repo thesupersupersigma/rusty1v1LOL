@@ -5,8 +5,9 @@
 //! `DEC/Justplay/Champions/UI/*`, `DEC/UserChampions.cs`, `DEC/PlayerChampionService.cs`, `DEC/PlayerSkinService.cs`,
 //! `DEC/ServerSkinsEntry.cs`.
 //!
-//! Every champion is owned at the top level (`abilities.md` §2), so the screens show the original's max-level
-//! state: no shards, coins, upgrade or unlock buttons, no "Try". The champion played is `Profile::champion`, sent
+//! Every champion is owned, at the server's champion level (`abilities::DEFAULT_LEVEL`, `abilities.md` §2); the
+//! screens show that level as the original does (the max-level state only at 10), with nothing to buy: no shards,
+//! coins, upgrade or unlock buttons, no "Try". The champion played is `Profile::champion`, sent
 //! in the `Hello`; signed in, the server keeps it with the profile (`account.rs`, `backend.md`).
 //!
 //! **Skins per champion** are remote config in the original (`ChampionProductData.Skins`); here they follow the skin
@@ -142,8 +143,19 @@ pub fn equip_skin(data: &DataPack, profile: &mut Profile, skin: &str) {
     }
 }
 
-/// The level every champion has (`UserChampions.GetChampionLevel`, all at the top, `abilities.md` §2).
+/// The level every champion has (`UserChampions.GetChampionLevel`; the server's `abilities::DEFAULT_LEVEL`,
+/// `abilities.md` §2). Out of a match there is no kit to read.
 pub const LEVEL: u8 = DEFAULT_LEVEL;
+/// `UserChampions.IsChampionAtMaxLevel`: `Level >= 10`.
+pub const MAX_LEVEL: u8 = 10;
+
+/// `ChampionAbilityDisplay.GetUnlockText`: "Unlocks at level {0}" (3 for a passive, 0 for an active).
+pub fn unlock_text(def: &AbilityDef) -> String {
+    format!(
+        "Unlocks at level {}",
+        if def.passive { PASSIVE_LEVEL } else { 0 }
+    )
+}
 
 /// `Ability.Type.ToString()` (`AbilityType`).
 pub fn kind(def: &AbilityDef) -> &'static str {
@@ -541,6 +553,19 @@ fn ability(
         p.image(at(icon_at), sprite_path(i));
     }
     p.show(at(lock_at), !unlocked(def, LEVEL));
+    // `_unlockText`: the text beside the lock holder.
+    if let Some(lock) = lock_at {
+        let text = format!(
+            "{}/Text (TMP)",
+            lock.rsplit_once('/').map_or(lock, |(l, _)| l)
+        );
+        let text = if lock.ends_with("LockIcon") {
+            text
+        } else {
+            format!("{lock}/Text (TMP)")
+        };
+        p.text(at(Some(&text)), &unlock_text(def));
+    }
 }
 
 /// The champion's active and passive (`ChampionData.ActiveAbility` / `PassiveAbility`).
@@ -617,7 +642,8 @@ fn paint(
             if let Some(s) = default_skin(a, &data.skins, c) {
                 p.image(at("Holder/ChampionMask/Champion"), thumbnail_path(s));
             }
-            // `ChampionCard.Init` for an owned champion at the top level.
+            // `ChampionCard.Init` for an owned champion: the max-level state at the top; no shard bar (no shards
+            // here) and no upgrade badge (nothing can be bought).
             p.text(
                 at("Holder/Info/HeroLevelProgression/LevelPanel/Text (TMP)"),
                 &LEVEL.to_string(),
@@ -628,7 +654,7 @@ fn paint(
             p.show(at("Holder/UpgradeBadge (1)"), false);
             p.show(at("Holder/SelectedState"), c.id == mine.id);
             p.show(at("Holder/LockedState"), false);
-            p.show(at("Holder/Info/MaxLevelState"), true);
+            p.show(at("Holder/Info/MaxLevelState"), LEVEL >= MAX_LEVEL);
             p.show(at("NewBadge"), false);
         }
         nav_bar(&mut p.nodes, t, "Holder/BottomAnchor", current);
@@ -704,9 +730,10 @@ fn paint(
         p.show(at("Holder/BottomButtons/TryButton"), false);
         p.show(at("Holder/BottomButtons/SelectButton"), !selected);
         p.show(at("Holder/BottomButtons/SelectedButton"), selected);
-        // `ChampionUpgradeUI.RefreshDisplay` at the top level: the max-level state; no level-up badge, upgrade
-        // button, shard bar or "find in" (owned). The inactive upgrade button the original also turns on (owned and
-        // not upgradable) sits under the max-level panel with a coin price: left out.
+        // `ChampionUpgradeUI.RefreshDisplay`: the max-level state at the top level; no level-up badge, upgrade
+        // button, shard bar or "find in" (owned). The inactive upgrade button the original turns on for an owned
+        // champion it cannot upgrade carries a coin price (and under the top level the shards bar): left out, there
+        // is nothing to buy or earn them with.
         let up = "Holder/HeroPanel/UpradeComponent";
         p.show(
             at("Holder/HeroPanel/DetailsPanel/InfoPanel/UpgradeBadge"),
@@ -719,7 +746,7 @@ fn paint(
             ("UnlockButonCurrency", false),
             ("UnlockButonFind", false),
             ("MockButtonActive", false),
-            ("MaxedButton", true),
+            ("MaxedButton", LEVEL >= MAX_LEVEL),
         ] {
             p.show(at(&format!("{up}/{x}")), on);
         }
@@ -850,28 +877,83 @@ fn skin_item(p: &mut Paint, t: &Tree, item: &str, s: &Skin, selected: Option<boo
     }
 }
 
-/// The skins panel's `Darkener` closes it (its `Button` → `SetState(false)`); it has no `ButtonBehaviourOnAction`, so
-/// the conversion made no button of it: made clickable here.
-fn darkener(
+/// Once the screens are there: what the conversion cannot express.
+/// * The skins panel's `Darkener` closes it (its `Button` → `SetState(false)`); it has no
+///   `ButtonBehaviourOnAction`, so no button was converted: made clickable.
+/// * The selection's list is 1100 wide (`ChampionsList`'s `LayoutElement` preferred width, the group sized to it by
+///   its `ContentSizeFitter`) and centred (pivot 0.5): the layout gave it its minimum width at the left.
+/// * The selection's `Background` covers the screen at 2:1 (`AspectRatioFitter` Envelope Parent), which the
+///   layout does not do.
+/// * The upgrade cards' icons have no sprite in the scene (drawn as plain white): they get an image to fill.
+fn prepare(
     mut commands: Commands,
     screens: Res<Screens>,
     trees: Query<&Tree>,
+    mut nodes: Query<&mut Node>,
+    mut transforms: Query<&mut bevy::ui::UiTransform>,
     mut done: Local<bool>,
 ) {
     if *done {
         return;
     }
-    let at = screens
-        .get("champion_overview")
-        .and_then(|e| trees.get(e).ok())
-        .and_then(|t| t.get("Holder/SkinsOverlay/Darkener"));
-    if let Some(e) = at {
+    let tree = |n: &str| screens.get(n).and_then(|e| trees.get(e).ok());
+    let (Some(o), Some(s), Some(d)) = (
+        tree("champion_overview"),
+        tree("champion_selection"),
+        tree("champion_abilities"),
+    ) else {
+        return;
+    };
+    for k in 1..=UPGRADES {
+        let icon = format!(
+            "Holder/AbilityScrollist/Viewport/Content/HeroUpgradeInfoCard ({k})/HeroUpgradeInfoPanel/ItemHolder/Background/IconBg/Icon[optional]"
+        );
+        if let Some(e) = d.get(&icon) {
+            commands
+                .entity(e)
+                .remove::<BackgroundColor>()
+                .insert(ImageNode::default());
+        }
+    }
+    // The grid's fixed 3 columns: 50 + 3 × 310 + 2 × 40 + 50 = 1110 wide (`GridLayoutGroup`), plus a pixel so the
+    // scaled cells' rounding does not wrap the third one.
+    if let Some(mut n) = s.get(CARDS).and_then(|e| nodes.get_mut(e).ok()) {
+        (n.width, n.min_width) = (Val::Px(1112.0), Val::Px(1112.0));
+    }
+    if let Some(e) = o.get("Holder/SkinsOverlay/Darkener") {
         commands.entity(e).insert((
             crate::ui::Clickable::default(),
             bevy::ui::RelativeCursorPosition::default(),
         ));
-        *done = true;
     }
+    if let Some(mut n) = s
+        .get("Holder/HorizontalLayout")
+        .and_then(|e| nodes.get_mut(e).ok())
+    {
+        (n.left, n.right, n.width) = (Val::Px(0.0), Val::Px(0.0), Val::Auto);
+        n.justify_content = JustifyContent::Center;
+    }
+    if let Some(mut n) = s
+        .get("Holder/HorizontalLayout/ChampionsList")
+        .and_then(|e| nodes.get_mut(e).ok())
+    {
+        (n.width, n.min_width, n.flex_grow) = (Val::Px(1100.0), Val::Px(1100.0), 0.0);
+    }
+    if let Some(e) = s.get("Background") {
+        if let Ok(mut n) = nodes.get_mut(e) {
+            (n.left, n.top, n.width, n.height) = (
+                Val::Percent(50.0),
+                Val::Px(0.0),
+                Val::Auto,
+                Val::Percent(100.0),
+            );
+            n.aspect_ratio = Some(2.0);
+        }
+        if let Ok(mut tr) = transforms.get_mut(e) {
+            tr.translation = bevy::ui::Val2::new(Val::Percent(-50.0), Val::Px(0.0));
+        }
+    }
+    *done = true;
 }
 
 /// Its own render layer and rig id (the locker's is 7, Clash's 8 and 9, the lobby's 10).
@@ -1004,7 +1086,7 @@ impl Plugin for ChampionsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Champions>().add_systems(
             Update,
-            (darkener, clicks, paint, stage)
+            (prepare, clicks, paint, stage)
                 .chain()
                 .after(crate::menu::MenuSet)
                 .run_if(resource_exists::<Screens>)
@@ -1152,6 +1234,16 @@ mod tests {
                 "{id} has no {k}"
             );
         }
+    }
+
+    #[test]
+    fn unlock_texts() {
+        let d = data();
+        let thirst = d.abilities.by_id("lol.1v1.abilities.the_thirst").unwrap().1;
+        let dash = d.abilities.by_id("lol.1v1.abilities.dash").unwrap().1;
+        assert_eq!(unlock_text(thirst), "Unlocks at level 3");
+        assert_eq!(unlock_text(dash), "Unlocks at level 0");
+        assert!(unlocked(dash, 0) && !unlocked(thirst, 0));
     }
 
     #[test]
