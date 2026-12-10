@@ -590,11 +590,11 @@ pub(crate) fn perform(
 pub(crate) fn cancel(
     w: &mut World,
     id: EntityId,
-    slot: usize,
+    _slot: usize,
     class: Class,
-    events: &mut Vec<SimEvent>,
+    _events: &mut Vec<SimEvent>,
 ) {
-    super::finish(w, id, slot, events);
+    // The core already started the cooldown (the slot's pending duration returns at once on a cancel).
     if class == Class::AquaCannon {
         stop_cannon(w, id);
     }
