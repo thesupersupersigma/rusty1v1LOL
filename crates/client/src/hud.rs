@@ -3,7 +3,8 @@
 //! (`WebHudLayoutManager`; `[off]` in the scene, `HudManager.InitializeHUDLayoutMode` turns on
 //! `HUDMode.WebPro` without touch controls, `DEC/HudManager.cs:746-821`). It only reads the sim: the
 //! hotbar and ammo, the building bar and materials, health and armor (`WebStatBars`), the crosshair per
-//! weapon, the hit marker, the scopes, the kill feed, the player counters and the tips.
+//! weapon, the hit marker, the scopes, the kill feed, the player counters, the tips and the champion's ability
+//! slot (`AbilitySlotUI`, Task 16).
 //!
 //! Below it, the port's own overlays (not the original's): the F1 controls help, edit-mode and build
 //! messages, and the disconnected / respawning / capture-the-mouse banner.
@@ -14,6 +15,7 @@ use bevy::ui::{RelativeCursorPosition, UiTransform};
 use rusty1v1_data::combat::{CrosshairType, ScopeType, WeaponDef, WeaponType};
 use rusty1v1_data::ui::UiNode;
 use rusty1v1_protocol::session::Status;
+use rusty1v1_sim::abilities::{AbilityEvent, Class, Slot};
 use rusty1v1_sim::combat::{self, WeaponState};
 use rusty1v1_sim::event::{DamageCause, Target};
 use rusty1v1_sim::game::Phase;
@@ -351,7 +353,7 @@ impl Bar {
 #[derive(Debug, Clone, PartialEq)]
 pub struct FeedLine {
     pub left: String,
-    pub icon: &'static str,
+    pub icon: String,
     /// `KillFeedIconAngle`: the icon turns clockwise by it.
     pub angle: f32,
     pub headshot: bool,
@@ -366,9 +368,9 @@ pub fn feed_line(
     cause: DamageCause,
     headshot: bool,
 ) -> FeedLine {
-    let line = |left: &str, icon, angle, headshot, right: Option<&str>| FeedLine {
+    let line = |left: &str, icon: &str, angle, headshot, right: Option<&str>| FeedLine {
         left: left.to_owned(),
-        icon,
+        icon: icon.to_owned(),
         angle,
         headshot,
         right: right.map(str::to_owned),
@@ -387,6 +389,62 @@ pub fn feed_line(
         None => line(victim, DEFAULT_ICON, 0.0, false, None),
     }
 }
+
+/// `KillFeedItem.SetIconByDamageSource` for an ability: its `AbilityUXData.Icon` when `Abilities.TryGetAbility` finds
+/// it (registered; Poseidon's two are not, `combat.md` §6 Q2), else the default icon.
+pub fn ability_feed_icon<'a>(
+    icons: &'a std::collections::BTreeMap<String, String>,
+    def: &rusty1v1_data::combat::AbilityDef,
+) -> &'a str {
+    icons
+        .get(&def.id)
+        .filter(|_| def.registered)
+        .map_or(DEFAULT_ICON, String::as_str)
+}
+
+/// What `AbilitySlotUI` shows for one slot (`DEC/Justplay/Gameplay/Abilities/UI/AbilitySlotUI.cs`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct AbilityView {
+    /// The animator's `AbilitySlotOnCooldown` (`OnCooldown` = `IsOnCooldown`, no stock left): the cooldown frame with
+    /// `CeilToInt(CurrentCooldown)` seconds and the fill `CurrentCooldown / maxValue` (`CooldownCountdown`).
+    pub cooldown: Option<(i32, f32)>,
+    /// `AbilitySlotActivated` (`IsActivated`): not while on cooldown, the Any State transition to the cooldown
+    /// state comes first (`AbilitySlotController.controller`).
+    pub activated: bool,
+    /// `_stocksContainer` (`MaxStock > 1`): the stock and, while one is missing, the refill
+    /// `1 - CurrentCooldown / GetCooldown` (`UpdateAbilityStockUI`).
+    pub stocks: Option<(u8, Option<f32>)>,
+    /// `HandleDurationAbility`: `1 - passed / duration` while the ability lasts.
+    pub duration: Option<f32>,
+}
+
+/// `full`: `GetCooldown(level)` (times the mode's multiplier); `max`: the cooldown when the countdown started
+/// (`maxValue = CurrentCooldown` at `ActiveAbilityOnCooldown`); `duration`: (seconds left, `GetDuration`).
+pub fn ability_view(s: &Slot, full: f32, max: f32, duration: Option<(f32, f32)>) -> AbilityView {
+    let on_cooldown = s.on_cooldown();
+    let ratio = |a: f32, b: f32| {
+        if b > 0.0 {
+            (a / b).clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
+    };
+    AbilityView {
+        cooldown: on_cooldown.then(|| (s.cooldown.ceil() as i32, ratio(s.cooldown, max))),
+        activated: s.activated && !on_cooldown,
+        stocks: (s.max_stock > 1).then(|| {
+            let refill = (s.stock < s.max_stock).then(|| 1.0 - ratio(s.cooldown, full));
+            (s.stock, refill)
+        }),
+        duration: duration.map(|(left, total)| ratio(left, total)),
+    }
+}
+
+/// `AbilitySlotUsed` (`AbilityUsed` trigger): the outline grows to 1.33 and fades out over 0.33 s.
+const USED_TIME: f32 = 1.0 / 3.0;
+
+/// The ability slot of the PC layout (`WebProV1/Abilities`, `_slotIndex` 0 = `Ability1`).
+const ABILITY: &str = "WebProV1/Abilities/AbilitiesParent/Slot1/Container";
 
 /// `ActionDisplay.UpdateDisplay`: the Rewired element of the action's first keyboard binding.
 fn key_name(game: &Game, action: i32) -> String {
@@ -433,6 +491,11 @@ struct Hud {
     /// Hit marker: seconds left, fade time, critical.
     marker: (f32, f32, bool),
     feed: Vec<FeedLine>,
+    /// The ability slot's picture and duration frame (their images are off in the scene), the cooldown the
+    /// countdown started from (`None`: not on cooldown) and the seconds left of the "used" pulse.
+    ability_icon: Option<Entity>,
+    ability_max: Option<f32>,
+    ability_used: f32,
 }
 
 #[derive(SystemParam)]
@@ -539,6 +602,9 @@ fn spawn(
         armor: Bar::default(),
         marker: (0.0, 0.0, false),
         feed: Vec::new(),
+        ability_icon: None,
+        ability_max: None,
+        ability_used: 0.0,
     });
 }
 
@@ -606,7 +672,8 @@ fn prepare(
         ("HUDEffects", false),
         ("CrosshairContainer/KillIndicator", false),
         ("WebProV1/Minimap", false),
-        // `AbilitySlotUI._hideIfEmpty`: no abilities in the classic kit.
+        // `AbilitySlotUI._hideIfEmpty`: the ability slot shows with a champion (`update`); no champion has an
+        // ultimate.
         ("WebProV1/Abilities", false),
         ("WebProV1/UltimateSlotUI", false),
         // `SetPlayerAvatar`: the avatar only with `ShowTeammateHud`.
@@ -687,6 +754,13 @@ fn prepare(
     ] {
         fitted(&mut commands, at(p), Some(s));
     }
+    hud.ability_icon = fitted(&mut commands, at(&format!("{ABILITY}/Image")), None);
+    // `_durationImage` is disabled in the scene (`HandleDurationAbility` enables it): no image was converted.
+    if let Some(e) = at(&format!("{ABILITY}/Duration")) {
+        commands
+            .entity(e)
+            .insert(ImageNode::new(sprite(&server, "frame-br")));
+    }
     hud.feed_icons = FEED_ITEMS
         .iter()
         .filter_map(|item| {
@@ -721,7 +795,7 @@ fn fit(boxes: Query<(&Fit, &ComputedNode, &Children)>, mut nodes: Query<&mut Nod
 }
 
 /// Hits and kills, before `fx` takes the frame's events (`SceneSet::Frame`).
-fn events(sim: Res<Sim>, hud: Option<ResMut<Hud>>) {
+fn events(sim: Res<Sim>, hud: Option<ResMut<Hud>>, ui: Option<Res<Ui>>) {
     let Some(mut hud) = hud else { return };
     let w = sim.world();
     let name = |id: u32| {
@@ -774,7 +848,7 @@ fn events(sim: Res<Sim>, hud: Option<ResMut<Hud>>) {
                             .avatar(k)
                             .and_then(|a| a.weapons.get(usize::from(slot)))
                             .map(|s| w.cfg.kit[s.def].id.as_str()),
-                        // shortcut: an ability's kill shows no icon yet; the champions UI (Task 16 B4) adds it.
+                        // An ability's icon is set below.
                         DamageCause::Fall
                         | DamageCause::Storm
                         | DamageCause::Explosion
@@ -783,17 +857,30 @@ fn events(sim: Res<Sim>, hud: Option<ResMut<Hud>>) {
                     };
                     (name(k), weapon)
                 });
-                let line = feed_line(
+                let mut line = feed_line(
                     &name(victim),
                     killer.as_ref().map(|(n, wpn)| (n.as_str(), *wpn)),
                     cause,
                     headshot,
                 );
+                // An ability's kill: its icon (`SetIconByDamageSource`, the ability id as damage source).
+                if let (Some(_), DamageCause::Ability { ability }, Some(ui)) = (&killer, cause, &ui)
+                {
+                    if let Some(def) = w.cfg.abilities.abilities.get(usize::from(ability)) {
+                        line.icon = ability_feed_icon(&ui.file.ability_icons, def).to_owned();
+                        line.angle = 0.0;
+                    }
+                }
                 hud.feed.push(line);
                 // Three `FeedItems`, reused oldest first, the newest last (`GetNextFeedItem`).
                 let extra = hud.feed.len().saturating_sub(FEED_ITEMS.len());
                 hud.feed.drain(..extra);
             }
+            // `OnAbilityUsed`: the slot's `AbilityUsed` trigger.
+            SimEvent::Ability {
+                player,
+                what: AbilityEvent::Used { slot: 0 },
+            } if player == sim.me => hud.ability_used = USED_TIME,
             _ => {}
         }
     }
@@ -807,6 +894,7 @@ fn update(
     server: Res<AssetServer>,
     time: Res<Time>,
     state: Res<MatchUi>,
+    keymap: Option<Res<Keymap>>,
     trees: Query<&Tree>,
     mut visibility: Query<&mut Visibility>,
     mut fits: Query<&mut Fit>,
@@ -1024,6 +1112,95 @@ fn update(
     }
     hud.marker.0 = (left - dt).max(0.0);
 
+    // The ability slot (`AbilitySlotUI`, slot 0 = `Ability1`).
+    let kit = rusty1v1_sim::abilities::kit(w, sim.me);
+    let slot = kit.and_then(|k| {
+        k.slots
+            .first()
+            .filter(|s| s.ability.is_some())
+            .map(|s| (k, s))
+    });
+    parts.show(at("WebProV1/Abilities"), slot.is_some());
+    if let Some((k, s)) = slot {
+        let def = &cfg.abilities.abilities[usize::from(s.ability.unwrap_or_default())];
+        let full = def.value(k.level, "Cooldown") * mode.ability_cooldown_multiplier;
+        hud.ability_max = s
+            .on_cooldown()
+            .then(|| hud.ability_max.unwrap_or(s.cooldown));
+        let duration = Class::of(&def.class)
+            .and_then(Class::duration_key)
+            .zip(s.ends.filter(|_| s.activated))
+            .map(|(key, end)| {
+                (
+                    end.saturating_sub(w.tick) as f32 * cfg.dt,
+                    def.value(k.level, key),
+                )
+            });
+        let v = ability_view(s, full, hud.ability_max.unwrap_or(full), duration);
+        let a = |p: &str| at(&join(ABILITY, p));
+        if let (Some(icon), Some(name)) = (hud.ability_icon, ui.file.ability_icons.get(&def.id)) {
+            parts.image(icon, &sprite(&server, name));
+            if let Some(mut f) = a("Image").and_then(|e| fits.get_mut(e).ok()) {
+                let want = aspect(&ui, name);
+                if f.0 != want {
+                    f.0 = want;
+                }
+            }
+        }
+        // shortcut: the radial fills (`Image.Type` Filled, Radial 360 from the top) drop from the top instead;
+        // a radial fill needs its own UI material.
+        let mut cut = |e: Option<Entity>, fill: f32| {
+            if let Some(mut n) = e.and_then(|e| parts.nodes.get_mut(e).ok()) {
+                let top = Val::Percent((1.0 - fill) * 100.0);
+                if n.top != top {
+                    n.top = top;
+                }
+            }
+        };
+        cut(
+            a("CooldownFrame/CooldownImage"),
+            v.cooldown.map_or(0.0, |c| c.1),
+        );
+        cut(a("Duration"), v.duration.unwrap_or(0.0));
+        cut(
+            a("Stocks/Outline"),
+            v.stocks.and_then(|s| s.1).unwrap_or(1.0),
+        );
+        parts.show(a("CooldownFrame"), v.cooldown.is_some());
+        if let Some((secs, _)) = v.cooldown {
+            parts.text(a("CooldownFrame/CooldownText"), &secs.to_string(), None);
+        }
+        parts.show(a("Activated"), v.activated);
+        parts.show(a("Duration"), v.duration.is_some());
+        parts.show(a("Stocks"), v.stocks.is_some());
+        if let Some((n, refill)) = v.stocks {
+            parts.text(a("Stocks/AmountText"), &n.to_string(), None);
+            parts.show(a("Stocks/Outline"), refill.is_some());
+        }
+        parts.show(a("Disabled"), false);
+        // `ActionDisplay`: the key of `Ability1` in the player's bindings.
+        if let Some(k) = &keymap {
+            parts.text(
+                a("ActionKey/WText (TMP)"),
+                &k.label(Action::Ability(0)),
+                None,
+            );
+        }
+        // `AbilitySlotUsed`: the outline pulse.
+        let used = hud.ability_used;
+        parts.show(a("Outline"), used > 0.0);
+        if used > 0.0 {
+            let k = 1.0 - used / USED_TIME;
+            if let Some(mut tr) = a("Outline").and_then(|e| parts.transforms.get_mut(e).ok()) {
+                tr.scale = Vec2::splat(1.0 + 0.33 * k);
+            }
+            parts.color(a("Outline"), Color::WHITE.with_alpha(1.0 - k));
+        }
+        hud.ability_used = (used - dt).max(0.0);
+    } else {
+        hud.ability_max = None;
+    }
+
     // Kill feed.
     for l in &mut hud.feed {
         l.age += dt;
@@ -1054,7 +1231,7 @@ fn update(
             line.headshot,
         );
         if let Some(&icon) = hud.feed_icons.get(k) {
-            parts.image(icon, &sprite(&server, line.icon));
+            parts.image(icon, &sprite(&server, &line.icon));
             if let Ok(mut t) = parts.transforms.get_mut(icon) {
                 let r = Rot2::degrees(line.angle);
                 if t.rotation != r {
@@ -1063,7 +1240,7 @@ fn update(
             }
             let first = p("/Container/KillVariant/Container/FirstIcon");
             if let Some(mut f) = first.and_then(|e| fits.get_mut(e).ok()) {
-                let want = aspect(&ui, line.icon);
+                let want = aspect(&ui, &line.icon);
                 if f.0 != want {
                     f.0 = want;
                 }
@@ -1435,6 +1612,55 @@ mod tests {
     }
 
     #[test]
+    fn the_ability_slot_counts_down_from_a_kit() {
+        // A 3-stock slot with one used: 2 left; the refill ring shows the part done, cooldown 6 s with 4.5 s to go:
+        // 1 - 4.5 / 6 = 0.25.
+        let s = Slot {
+            ability: Some(0),
+            cooldown: 4.5,
+            reuse: 0.0,
+            stock: 2,
+            max_stock: 3,
+            activated: false,
+            ends: None,
+        };
+        let v = ability_view(&s, 6.0, 6.0, None);
+        assert_eq!(v.cooldown, None, "a stock left: not on cooldown");
+        assert_eq!(v.stocks, Some((2, Some(0.25))));
+        // No stock left with 2.2 s to go of a countdown that started at 4: ceil 2.2 = 3, fill 2.2 / 4 = 0.55.
+        let s = Slot {
+            stock: 0,
+            cooldown: 2.2,
+            ..s
+        };
+        let v = ability_view(&s, 6.0, 4.0, None);
+        assert_eq!(v.cooldown.map(|c| c.0), Some(3));
+        assert!((v.cooldown.unwrap().1 - 0.55).abs() < 1e-6);
+        // A one-stock duration ability running: activated, the duration frame at 1.5 / 6 = 0.25 left, no stocks.
+        let s = Slot {
+            ability: Some(0),
+            cooldown: 0.0,
+            reuse: 0.0,
+            stock: 1,
+            max_stock: 1,
+            activated: true,
+            ends: Some(100),
+        };
+        let v = ability_view(&s, 20.0, 20.0, Some((1.5, 6.0)));
+        assert_eq!(
+            (v.activated, v.stocks, v.duration),
+            (true, None, Some(0.25))
+        );
+        // Activated and on cooldown (a stock ability out of stocks): the cooldown state wins.
+        let s = Slot {
+            stock: 0,
+            cooldown: 5.0,
+            ..s
+        };
+        assert!(!ability_view(&s, 20.0, 20.0, None).activated);
+    }
+
+    #[test]
     fn kill_feed_lines() {
         let l = feed_line(
             "Friend",
@@ -1445,7 +1671,7 @@ mod tests {
         assert_eq!(
             (
                 l.left.as_str(),
-                l.icon,
+                l.icon.as_str(),
                 l.angle,
                 l.headshot,
                 l.right.as_deref()
@@ -1454,7 +1680,7 @@ mod tests {
         );
         let l = feed_line("Friend", None, DamageCause::Fall, false);
         assert_eq!(
-            (l.left.as_str(), l.icon, l.right),
+            (l.left.as_str(), l.icon.as_str(), l.right),
             ("Friend", FALL_ICON, None)
         );
         let l = feed_line(
@@ -1465,6 +1691,19 @@ mod tests {
         );
         assert_eq!(l.icon, DEFAULT_ICON);
         assert_eq!(fit_percent(2.0, 1.0), (50.0, 100.0));
+        let data = crate::sim::tests::data();
+        let def = |id: &str| data.abilities.by_id(id).unwrap().1;
+        let icons = [
+            ("lol.1v1.abilities.dash", "Quick_Active_0"),
+            ("lol.1v1.abilities.aqua_cannon", "Poseidon_Active"),
+        ]
+        .map(|(a, b)| (a.to_owned(), b.to_owned()))
+        .into();
+        let dash = def("lol.1v1.abilities.dash");
+        assert_eq!(ability_feed_icon(&icons, dash), "Quick_Active_0");
+        // Aqua Cannon is not in the `Abilities` registry: `TryGetAbility` fails, the default icon shows.
+        let aqua = def("lol.1v1.abilities.aqua_cannon");
+        assert_eq!(ability_feed_icon(&icons, aqua), DEFAULT_ICON);
         assert_eq!(fit_percent(1.0, 2.0), (100.0, 50.0));
     }
 }

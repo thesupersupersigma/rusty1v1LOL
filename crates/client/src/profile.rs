@@ -76,6 +76,9 @@ pub struct Profile {
     /// The champion played, an id of `abilities.ron` (`UserChampions.SelectedChampion`); `None` is the default
     /// (Quick, `GameProperties.DefaultChampion`). Task 16.
     pub champion: Option<String>,
+    /// The skin equipped per champion, champion id → skin id (`ServerSkinsEntry.EquippedChampionSkins`; a champion
+    /// without one wears its default skin, `GetEquippedChampionSkin`). Task 16, `champions.rs`.
+    pub champion_skins: BTreeMap<String, String>,
     /// The emote wheel's slots, ids of `locker.ron` (`""`: empty); `None` is the default wheel
     /// (`ServerUser.Skins.EquippedEmotes`).
     pub emotes: Option<Vec<String>>,
@@ -99,6 +102,7 @@ impl Default for Profile {
             skin: None,
             pickaxe: None,
             champion: None,
+            champion_skins: BTreeMap::new(),
             emotes: None,
             mode: DEFAULT_MODE.into(),
             server: String::new(),

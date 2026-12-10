@@ -13,6 +13,12 @@ pub struct Texts {
     /// Mode card names by mode (`ModesMenuSettings`).
     #[serde(default)]
     pub modes: HashMap<String, String>,
+    /// `Ability.DisplayName` and `DescriptionFormat` by ability id (Task 16).
+    #[serde(default)]
+    pub abilities: HashMap<String, (String, String)>,
+    /// `ChampionData.UpgradeTexts` by champion id: (`AbilityType` 0 active / 1 passive, long, short) per level.
+    #[serde(default)]
+    pub champions: HashMap<String, Vec<(u8, String, String)>>,
 }
 
 impl Texts {

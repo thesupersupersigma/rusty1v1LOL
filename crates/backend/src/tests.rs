@@ -155,6 +155,23 @@ fn the_profile_is_imported_once_and_clients_cannot_write_stats() {
     );
     let bad = r#"{"cosmetics":{"skin":"lol.1v1.playerskins.pack.nope"}}"#;
     assert_eq!(call(&b, &t, "PUT", "/me/profile", bad).0, 400);
+    // The champion and the skins per champion are checked against abilities.ron and skins.ron (Task 16).
+    for bad in [
+        r#"{"cosmetics":{"champion":"lol.1v1.champions.nope"}}"#,
+        r#"{"cosmetics":{"champion_skins":{"lol.1v1.champions.nope":"lol.1v1.playerskins.pack.quick.cyber"}}}"#,
+        r#"{"cosmetics":{"champion_skins":{"lol.1v1.champions.violet":"lol.1v1.playerskins.pack.nope"}}}"#,
+    ] {
+        assert_eq!(call(&b, &t, "PUT", "/me/profile", bad).0, 400, "{bad}");
+    }
+    let good = r#"{"cosmetics":{"champion":"lol.1v1.champions.violet",
+        "champion_skins":{"lol.1v1.champions.violet":"lol.1v1.playerskins.pack.violet.dark"}}}"#;
+    let (s, me) = call(&b, &t, "PUT", "/me/profile", good);
+    assert_eq!(s, 200, "{me}");
+    assert_eq!(me["cosmetics"]["champion"], "lol.1v1.champions.violet");
+    assert_eq!(
+        me["cosmetics"]["champion_skins"]["lol.1v1.champions.violet"],
+        "lol.1v1.playerskins.pack.violet.dark"
+    );
     let (s, me) = call(
         &b,
         &t,
