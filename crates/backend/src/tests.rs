@@ -199,6 +199,42 @@ fn the_profile_is_imported_once_and_clients_cannot_write_stats() {
 }
 
 #[test]
+fn a_counted_match_moves_the_hidden_mmr() {
+    let b = dev("mmr");
+    let id = |t: &str| call(&b, t, "GET", "/me", "").1["id"].as_u64().unwrap();
+    let (a, c) = (id(&guest(&b)), id(&guest(&b)));
+    let row = |account, result, kills, placement| PlayerResult {
+        account,
+        result,
+        kills,
+        deaths: 0,
+        placement,
+        places: 2,
+        team_kills: 0,
+        left: false,
+        timed_out: false,
+    };
+    let d = data();
+    // A custom game (1v1) counts nothing; FFA_Normal does. The Elo moves by 16 each way (rating.rs tests).
+    let duel = [
+        row(a, MatchResult::Win, 3, 1),
+        row(c, MatchResult::Loss, 1, 2),
+    ];
+    b.record(d.modes.mode("1v1").unwrap(), &duel).unwrap();
+    assert_eq!(b.mmr(a).unwrap(), rating::Mmr::default());
+    b.record(d.modes.mode("FFA_Normal").unwrap(), &duel)
+        .unwrap();
+    let (ma, mc) = (b.mmr(a).unwrap(), b.mmr(c).unwrap());
+    assert!((ma.elo - 1016.0).abs() < 1e-6 && (mc.elo - 984.0).abs() < 1e-6);
+    assert!((ma.mu - 27.635220).abs() < 1e-3 && (mc.mu - 22.364780).abs() < 1e-3);
+    // Nothing in the API shows it.
+    let me = call(&b, &guest(&b), "GET", "/me/progression", "")
+        .1
+        .to_string();
+    assert!(!me.contains("elo") && !me.contains("sigma"));
+}
+
+#[test]
 fn migrations_run_once() {
     let cfg = Config {
         db: temp_db("migrate"),

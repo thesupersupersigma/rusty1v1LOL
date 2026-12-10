@@ -13,6 +13,7 @@ pub mod limit;
 pub mod names;
 pub mod progression;
 pub mod quests;
+pub mod rating;
 pub mod social;
 
 use rusqlite::{params, Connection, OptionalExtension};
@@ -342,6 +343,13 @@ impl Backend {
 
     /// The game server's end of a match (`GameManager.PostGameUpdates` → `GeneralDataModel.UpdateLocalStats`):
     /// counted only for modes that count (`api::counts`). Never reachable from a client's request.
+    /// An account's hidden MMR (`rating.rs`; the defaults before its first counted match). Never sent to a client.
+    pub fn mmr(&self, account: u64) -> Result<rating::Mmr, String> {
+        let mut db = self.db();
+        let tx = db.transaction().map_err(|e| e.to_string())?;
+        rating::load(&tx, account).map_err(|e| e.to_string())
+    }
+
     pub fn record(&self, mode: &ModeInfo, results: &[PlayerResult]) -> Result<(), String> {
         if !api::counts(mode) {
             return Ok(());
@@ -371,6 +379,19 @@ impl Backend {
             progression::on_result(&tx, mode, r).map_err(|e| e.to_string())?;
             quests::on_result(&tx, mode, r).map_err(|e| e.to_string())?;
         }
+        // The hidden MMR (`MmrHelper.UpdateMMR`), from everyone's before the match: accounts that exist only.
+        let known: Vec<PlayerResult> = results
+            .iter()
+            .filter(|r| {
+                tx.query_row("SELECT 1 FROM accounts WHERE id = ?1", [r.account], |_| {
+                    Ok(())
+                })
+                .optional()
+                .is_ok_and(|x| x.is_some())
+            })
+            .cloned()
+            .collect();
+        rating::on_match(&tx, &known).map_err(|e| e.to_string())?;
         tx.commit().map_err(|e| e.to_string())
     }
 }
