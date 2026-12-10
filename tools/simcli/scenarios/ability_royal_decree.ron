@@ -1,0 +1,18 @@
+// Caesar's Royal Decree (Task 16, abilities/defence.rs): Q channels 0.8 s and summons a soldier 3 m ahead that
+// builds for 3 s and gets up for 0.9 s; a second stock after the 0.8 s reuse delay summons another (2 alive at
+// most). With no enemy player in range they stand; the owner's emote within 5 m makes them emote for 3 s.
+(
+  name: "ability: royal decree",
+  mode: "Practice",
+  seed: 1,
+  champion: Some("lol.1v1.champions.caesar"),
+  steps: [
+    (ticks: 30, note: Some("spawn drop, AR out"), yaw: Some(-90.0), input: (slot: Some(2))),
+    (ticks: 1, note: Some("Q: the first soldier"), input: (ability: Some(0))),
+    (ticks: 20, note: Some("it builds (3 s)"), yaw: Some(-50.0)),
+    (ticks: 1, note: Some("Q: the second soldier"), input: (ability: Some(0))),
+    (ticks: 85, note: Some("both build and get up"), yaw: Some(-70.0)),
+    (ticks: 1, note: Some("emote: the soldiers emote"), input: (emote: Some(0))),
+    (ticks: 40, note: Some("they emote for 3 s")),
+  ],
+)

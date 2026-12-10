@@ -545,6 +545,11 @@ pub fn sweep(w: &World, owner: EntityId, a: Vec3, b: Vec3, r: f32, heads: bool) 
         .filter(|v| v.alive && v.id != owner)
         .map(|v| (v.id, v.hitboxes(&w.cfg)))
         .collect();
+    // Ability constructs (Task 16): none without champions.
+    let constructs: Vec<(u32, Solid)> = crate::abilities::construct_solids(w, Some(owner))
+        .into_iter()
+        .filter(|(_, s)| near(s.aabb()))
+        .collect();
     let contact = |c: Vec3| -> Option<Contact> {
         for &(id, ((hc, hr), (ba, bb, br))) in &bodies {
             if heads && c.distance(hc) < hr + r {
@@ -566,6 +571,15 @@ pub fn sweep(w: &World, owner: EntityId, a: Vec3, b: Vec3, r: f32, heads: bool) 
             }
         }
         let surface = |(n, depth): (Vec3, f32)| c - n * (r - depth);
+        for (id, s) in &constructs {
+            if let Some(h) = s.sphere_contact(c, r) {
+                return Some(Contact {
+                    target: Target::Construct(*id),
+                    head: false,
+                    point: surface(h),
+                });
+            }
+        }
         for &(pid, s) in &pieces {
             if let Some(h) = s.sphere_contact(c, r) {
                 return Some(Contact {
@@ -705,8 +719,10 @@ pub fn explode(
         // count that surface, one on the far side of a wall does **(inferred)**.
         let len = to.length();
         let obscured = len > 0.02
-            && w.solid_ray(c, -to / len, len)
-                .is_some_and(|t| t < len - 0.01);
+            && (w.solid_ray(c, -to / len, len)
+                .is_some_and(|t| t < len - 0.01)
+                // The obstruction layers hold `Barrier` too (Sentinel's barrier, Task 16).
+                || crate::abilities::blast_blocked(w, source, c, pos));
         if !spared && !obscured {
             let feet = w.avatars[v as usize].pos;
             match blast {
@@ -784,6 +800,26 @@ pub fn explode(
             let force = knockback_force(w, v, pos, data);
             knockback(w, v, force);
         }
+    }
+    // Ability constructs (`Barrier` and `Player` are hit layers; Task 16): `ApplyDamage` on an `IDamageable` that is
+    // no player: a weapon's `DamageToPlayers` (`CalculateDamageResult`), an ability's damage, a prop's
+    // `GetExplosionDamage` (`DamageToBuildings` less its distance share).
+    for (c, at) in crate::abilities::construct_targets(w, source, pos, r) {
+        let d = match blast {
+            Blast::Ability(_) => source.map_or(0, |s| {
+                let d = crate::abilities::ability_damage(w, s, data.damage_to_players);
+                (d * crate::abilities::offence_mult(w, s)) as i32
+            }),
+            Blast::Weapon(_, def) => source.map_or(0, |s| {
+                let a = &w.avatars[s as usize];
+                let base = combat::player_base_damage(def, a.max_health, a.max_armor)
+                    * crate::abilities::offence_mult(w, s);
+                let mult = combat::distance_multiplier(def, at.distance(pos));
+                combat::hit_damage(base, 1, 0, 1.0, mult)
+            }),
+            Blast::Prop => prop_blast_damage(data, at, pos),
+        };
+        crate::abilities::hit_construct(w, source, c, d, at, events);
     }
     // Pieces (Wall, Floor, Ramp, Roof, Building layers).
     let pieces: Vec<(u32, Vec3)> = w
