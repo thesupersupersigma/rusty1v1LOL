@@ -10,6 +10,10 @@ pub const PARTY_MAX_PLAYERS: usize = 16;
 pub struct Player {
     pub id: u64,
     pub name: String,
+    /// The equipped skin, for a party's members only (their characters in the lobby, `PartyMemberInfo.Skin`);
+    /// a skin id the data knows, else none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skin: Option<String>,
 }
 
 /// `FriendStatus` (`DEC/FriendStatus.cs`), as far as the screens use it (`FriendDisplayItem.GetStatusText`).
