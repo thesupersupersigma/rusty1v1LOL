@@ -82,3 +82,134 @@ Each family's section below says, per ability, what is 1:1, what is **(inferred)
 
 Tests: `cargo test -p rusty1v1-sim --test abilities` (the core: slots, stocks, reuse delay, duration, respawn and dive
 resets, ability damage and multipliers, speed statuses, the channel, determinism and restore).
+
+## Defence (B3)
+
+`crates/sim/src/abilities/defence.rs`; the client's look in `crates/client/src/ability_fx_defence.rs`. Every number
+is the champion's level-10 value from `abilities.ron` (the original's assets), `DEC` = `ignored/decompiled/1v1`,
+`AB` = `DEC/Justplay/Gameplay/Abilities`, `GO` = `EXP/GameObject` (the prefabs).
+
+### Constructs as targets (shared hook)
+
+The barrier, a soldier and a snowball are `IDamageable`s that are no player, build or prop (`HitType.Barrier`, or
+`Friend` for the owner's side). They are `Target::Construct(id)`:
+
+| Where | What | Original |
+|---|---|---|
+| `abilities::construct_solids(w, shooter)` | the colliders a shooter meets: the barrier's two boxes (left out for its owner and his teammates), a soldier's capsule, a snowball's sphere | `CombatHelper.HasHitBarrier` (`DEC/CombatHelper.cs:144-165`), `HitscanWeaponModel.ShouldIgnoreHit` |
+| `World::cast` | hitscan and melee rays take the nearest construct like a piece | `HitscanWeaponModel.GetTargetsFromRaycastNonAlloc`: one target, the first sorted hit |
+| `projectile::sweep` | projectiles stop on a construct | `Projectile.HandleCollisions` (`DEC/Justplay/Projectiles/Projectile.cs:206-221`) |
+| `World::apply_hit` | a weapon's `DamageToPlayers` x the shooter's `OffenceMultiplier`, no headshot, no damage modifiers | `CalculateDamageResult` (`DEC/CombatHelper.cs:256-276`) |
+| `projectile::explode` | constructs in the radius take a weapon's player damage, an ability's damage, or a prop's `DamageToBuildings` less falloff; a barrier between a player and the blast shields him | `ExplosionProcessor.ApplyDamage`, `IsTargetObscured` (obstruction layers hold `Barrier`, `docs/map/combat.md` §3.6) |
+| `abilities::hit_construct` → `defence::hit_construct` | only an enemy player's damage counts | the `*TakeHitRPC`s' `!player.IsOnMyTeam(_owner)` |
+
+A soldier or snowball of one's own side still stops one's shots (a `Friend` hit deals nothing) - 1:1. Another
+family's construct (Shadow Clone's decoy) can add its colliders to `construct_solids` and its damage to
+`hit_construct` under its own ids. Without champions the hooks return at once: no world without a champion changed.
+
+### Barrier Shockwave (Sentinel)
+
+| Rule | Status |
+|---|---|
+| `Perform` → `PerformAbility`: `ChannelAbility(ChannelDuration 0.5, playAnimation: false)` (no `PowerUp`), the owner's `BarrierAppear` trigger, the barrier up | 1:1 (`AB/BarrierShockwaveBehaviour.cs:160-181`) |
+| The barrier each frame: owner's centre + aim direction x `BarrierDistance` 1.5 + up x `BarrierHeightOffset` 0.5, `LookRotation(aim)` (pitched) | 1:1 (`HandleBarrierMovement`, `:272-279`); the aim point is the camera ray's end within 1000 m **(inferred)**: `PlayerIK.AimPosition` is not ported |
+| Its colliders: boxes 6.5 x 3 x 0.1 and 6 x 2.5 x 0.1 (0.2 m behind), triggers | 1:1 (`GO/BarrierShockwave.prefab`); taken relative to the root **(inferred)** |
+| Enemy shots, projectiles and blasts hit it; the owner's and his teammates' pass | 1:1 (`HasHitBarrier`; layer `PlayerNoCollision` for teammates) |
+| `BarrierShockwaveHitRPC`: an enemy's damage is soaked (`_damageSoaked += damage`, `_hitCount++`) | 1:1 (`:260-270`) |
+| Players behind it are shielded from blasts | 1:1 (obstruction layers) |
+| After `Duration` 4 s: the shockwave, an `OverlapBox` of `ShockwaveWidth` 6.5 x `ShockwaveHeight` 3 x `ShockwaveRange` 6 ahead of the owner's centre, turned like the barrier | 1:1 (`CalculateHits`, `:193-210`); the overlap tests the head sphere and body capsule |
+| Each enemy player in it: `RoundToInt(soaked x DamageSoakedMultiplier 0.3)` + `CalculateAbilityDamage(BaseDamagePercent 10 %)` = 20, x defence x offence; knockback `forward x 400 + up x 150` | 1:1 (`ApplyHit`, `:212-229`); banker's rounding like `Mathf.RoundToInt` |
+| The owner dies: the barrier goes without a shockwave | 1:1 (`OnPlayerDisabled`) |
+| Cooldown after the duration (`IDurationAbility`) | 1:1 (the core) |
+| `ZoomSettings` (distance 3.5, FOV 50, right offset 0.257, 0.7 s) while the barrier is up, then back | 1:1 when not aiming (`CameraManager.SetActiveZoomInfo`, `ResetActiveZoomInfo`); the sim's camera (`Aim::zoom_to`), so the shot rays follow. Aiming during it returns to the default camera, not to these **(inferred)**: the rig has no `_activeZoomInfo` |
+| `DespawnDelay`, sounds, VFX | client; stand-ins (below) |
+
+### Protective Armor (Sentinel's passive)
+
+| Rule | Status |
+|---|---|
+| `TimeSinceInCombat` = min(`TimeSinceAttacked`, `TimeSinceDamaged`): 0 at spawn, a fired weapon (not consumable or restorative) and a player's damage reset it | 1:1 (`DEC/PlayerController.cs:261`, `WeaponsController.cs:1150-1153`, `PlayerHealth.cs:476-479`) |
+| Over `TimeOutOfCombatUntilTrigger` 6 s (strictly): the status, damage taken x (1 - 90 %) | 1:1 (`AB/ProtectiveArmorBehaviour.cs:69-76`, `DEC/Justplay/Gameplay/ProtectiveArmorStatus.cs:122-137`) |
+| A player's damage: it lingers `LingerDuration` 0.5 s, then goes (once) | 1:1 (`OnDamageTaken`, `:151-160`) |
+| `CanBeTriggered = false` (LOL Ball) removes it | 1:1 (`:49-63`) |
+
+### Royal Decree (Caesar)
+
+| Rule | Status |
+|---|---|
+| `ChannelAbility(ChannelTime 0.8, false)`, the summon trigger (`SummonAnimation`, UX data: `ThrowBall` **(inferred)**) | 1:1 (`AB/RoyalDecreeBehaviour.cs:43-63`) |
+| Spawn `SpawnDistance` 3 ahead of the feet, or where a ray from the centre meets `GroundLayerMask`; facing the owner | 1:1; the soldier's rigidbody falling is a snap to what is under the point **(inferred)** |
+| 2 stocks (`MaxStock`), `ReuseDelay` 0.8 s | 1:1 (the core) |
+| `MaxCapacity` 2: a third soldier removes the oldest | 1:1 (`AB/RoyalDecreeSoldier.cs:433-440`) |
+| Health `(int)MaxHealth x HPMult` (1.0); it starts at 0 and grows with the construction over `TimeToConstruct` 3 s; then `ConstructionCompleteDelay` 0.9 s getting up | 1:1 (`ResetValues`, `HandleConstruction`, `:443-464, 592-612`); its first `Update` is the tick after the summon |
+| Capsule r 0.5, h 2: shots hit it; an enemy's damage `_hp -= damage`, it falls below 0 (not at 0) | 1:1 (`GO/RoyalDecree.prefab`, `RoyalDecreeTakeHitRPC`, `:359-371`) |
+| `FindTarget`: enemy players (not invisible) within `DetectionRadius` 42 (centres) in sight (`GroundLayerMask` linecast); the last found wins | 1:1 (`:500-550`) |
+| `ShouldStopFollowingTarget`: dead, untargetable or out of range | 1:1 |
+| Turns `Lerp(rot, target, dt x RotationSpeed 20)` (whole at 20 Hz) | 1:1 |
+| `CanFireAtTarget`: off cooldown and `IsPlayerInFieldOfView(42, 10°, 135°)` | 1:1 (`DEC/Justplay/Bots/BotUtils.cs:102-125`) |
+| `FireAtTarget`: `Fire` trigger, cooldown `1 / FirePerSecond` (0.5 s); the javelin at `OnFireAnimationEvent` 0.209 s later (clip `Grenade_throw with event`, `FireSpeed` 1) | 1:1 (the clip's event); the hand's position (centre + 0.75 forward + 0.6 up) **(inferred)** |
+| Javelin: speed 55, no gravity, size 0.2, lifetime 10 s, `ProcessHitDamage(ability, DamageMultiplier 0.05)` = 10 on players, 10 on builds and constructs | 1:1 (`JavelinProjectileData`, `DEC/Justplay/Projectiles/DamagingProjectile.cs`); props stop it without damage **(inferred)**: `Prop` is not on its layers but the sweep cannot pass them |
+| The owner's emote within `EmoteRange` 5 of a built, idle soldier: it emotes `EmoteTime` 3 s facing him | 1:1 (`:621-656`) |
+| Owner dies, is downed or dives; a Clash round ends: soldiers fall; `DeathAnimationTime` 1 s dissolve without a collider | 1:1 (`:466-488`, `RoyalDecreeBehaviour.OnRoundOver`) |
+| Soldiers block players' movement (rigidbody, mass 999) | **missing**: the player controller only collides with map and builds |
+| Health bar, dissolve, sounds | client; stand-ins |
+
+### City Of Gold (Caesar's passive)
+
+| Rule | Status |
+|---|---|
+| The owner's builds: `MaxHealth = RoundToInt(material health x (1 + BonusHPPercentage 60 / 100))` | 1:1 (`AB/CityOfGoldPassive.cs:14-20`, `DEC/Building.cs:645-650`); `World::place` |
+| Holds with the ball (`SetCanBeTriggered` does nothing) | 1:1 |
+| The gold building material (`CityOfGoldUXData.BuildingMaterial`) | **missing**: the pieces' look is `pieces.rs` (not this area); for the master |
+
+### Snowball (Frosty)
+
+| Rule | Status |
+|---|---|
+| `Perform`: movement overridden, gravity off, `IsChannellingAbility` held (`Kit::channel_held`) until the ball bursts; persistent ability (`abilities::finish` at the end) | 1:1 (`AB/SnowballAbility.cs:40-51`, `DEC/SnowballBehaviour.cs:116-137`) |
+| Ball at the centre, size `InitializeSize` 2 (sphere r 0.5 x size), health `(int)MaxHealth x SnowballHPMult` (100), mass 1 with gravity | 1:1 (`ResetValues`, `GO/Snowball.prefab`) |
+| `MoveRigidbody`: `velocity = Lerp(velocity, input in the player's frame x MovementForce 20, fixedDeltaTime)` | 1:1 (`:398-410`); the angular velocity is only the look (not ported) |
+| `GrowInSize`: speed² >= `SpeedToGrowThreshold` 0.5: size += (level step distance)² x `SizeIncreasePerDistance`² up to `MaxSize` 5 | 1:1 (`:412-432`; the step is the sim's 0.05 s like the original's `fixedDeltaTime`) |
+| The rigidbody's step: gravity 9.81, push out of map and builds | **(inferred)**: no PhysX; the push-out removes the velocity into the surface |
+| `OnCollisionEnter`: impulse >= `ForceForCrash` 10, or another player's body (tagged `Player`: enemies, their soldiers and balls) bursts it | 1:1 rule; the impulse is the removed normal velocity x mass **(inferred)** |
+| The rider's feet follow the ball's centre; `SnapPositionDistance` 5 | 1:1 (`LateUpdate`, `TrySnapToPlayerPosition`) |
+| Enemy damage soaks into its health; below 0 it bursts | 1:1 (`SnowballTakeHitRPC`) |
+| Ability1 again bursts it; `Cancel` too; owner dies, downed or dives: bursts | 1:1 (`HandleInputs`, `CancelSnowball`, `:374-396`); all after the 0.2 s `_collisionGracePeriod` (`_canExplode`) |
+| Burst: blast radius `size x ExplosionRadiusMult` 1.2, `DamageToPlayers` = lerp(`ExplosionMinDamageMult` 0.1, `ExplosionMaxDamageMult` 0.5, size 2..5) as the ability multiplier, `ExplosionDamageToBuildings` 150, force 100 / up 175, VFX `Snowball`, no falloff, the source not immune to force; the rider `ApplyKnockback(up x 175)`; then cooldown | 1:1 (`CollideSnowballRPC`, `:262-303`) |
+| Aiming stops (`SetWeaponZoom(isManual)`); `CameraSettings` (distance 10, FOV 50, 0.7 s) until the burst | 1:1 (`InitializeCamera` / `ResetCamera`, `Aim::zoom_to`); back to the default over the camera's zoom-out time **(inferred)** |
+| Falling while riding: the original sets `IsGrounded` at the start; the rider's fall height after the ball is the port's usual | **(inferred)** |
+| Rolling sound volume, health bar, `HideBarrierHud` | client; not ported (HUD is B4's) |
+
+### Frosty Recovery (Frosty's passive)
+
+| Rule | Status |
+|---|---|
+| Damage from another player, off cooldown: `_currentCooldown = Cooldown` 25 s and an ice chunk | 1:1 (`AB/FrostyRecoveryBehaviour.cs:89-108`); one's own damage does not count (`value.IsMine()`) |
+| The chunk: from the centre, `insideUnitSphere` levelled, normalised x `SidewaysForce` 4, + `UpForce` 8 up; `GravityScale` 10, lifetime 10 s, size 0.2; stops on map geometry and builds (its `_collisionLayers`) | 1:1 (`ProjectileData`, `GO/FrostyRecoveryProjectile.prefab`); the direction comes from the world's generator **(inferred)** |
+| It leaves Frosty Goo where it lands; the goo rests on what is under it | 1:1 (`FrostyRecoveryProjectile.HandleCollisionEnter`); the rest **(inferred)** like `items.rs` |
+| Goo: taken on touch after 0.5 s (sphere r 0.6, 0.5 m up), not when downed; the dropper heals `ceil(MaxHealth x HealPercentage 50 %)` (health, then armour); an enemy takes it for nothing; teammates cannot | 1:1 (`AB/FrostyRecoveryPickup.cs:237-264`, `GO/FrostyRecoveryPickup.prefab`, `PlayerHealth.HealPlayer`) |
+| Gone after `Duration` 10 s, or when the dropper dies | 1:1 (`OnTimeout`, `OnPlayerDisabled`) |
+| Off-screen indicator, sounds, VFX | client; stand-ins |
+
+### Client (`ability_fx_defence.rs`)
+
+Stand-ins **(inferred)**: none of the abilities' prefabs, VFX or sounds are in `ignored/assets/` (the ripped OGGs
+`BarrierShockwave{Appear,Blast,Absorb}SFX`, `RoyalDecree{,Construction,Throw,Destroy}SFX`, `SnowballRollSFX`,
+`FrostyRecoverySFX` and the meshes `SM_Chr_Captain_Male_01` / the barrier VFX exist under `ignored/ripped/`; adding
+them is `select_assets.py`'s job). Drawn: the barrier as a translucent blue 6.5 x 3 m pane; the shockwave as a
+fading box of its area; Protective Armor as a pale shell; soldiers as gold capsules (see-through while building
+or dissolving); javelins as rods; the snowball as a white sphere of its size and its burst as a fading sphere (the
+`Exploded` event draws the usual blast too); the ice chunk and the goo as light-blue spheres.
+
+Animator triggers these abilities fire (for B4's Abilities layer): `BarrierAppear` on `Used` of Barrier Shockwave
+(`BarrierShockwaveBehaviour.PerformAbility`); the summon trigger (`RoyalDecreeUXData.SummonAnimation`, taken as
+`ThrowBall`) on `Used` of Royal Decree; no `PowerUp` for any of them (`playAnimation: false`). The Snowball plays no
+owner trigger.
+
+For the master: the barrier's `ZoomSettings` and the Snowball's `CameraSettings` are set on the sim's camera
+(`camera.rs` `Aim::zoom_to`, a small public wrapper), not in this file: the camera is the sim's and the shot rays
+come from it. Keeping them as the original's `_activeZoomInfo` across aiming would need a field in `Aim`.
+
+Tests: `cargo test -p rusty1v1-sim --test abilities_defence` (one per ability and passive, numbers worked out in
+the comments, plus determinism and restore). Scenarios: `ability_barrier_shockwave`, `ability_royal_decree`,
+`ability_snowball`.
