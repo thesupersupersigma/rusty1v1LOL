@@ -19,8 +19,14 @@ A plan, not set in stone. Task numbers ahead are rough; each phase may take more
 tasks than listed. Versions: `v0.N.0` = after task N, side quests and fixes take the
 patch number (`v0.2.1`, `v0.5.2`...), `v1.0.0` = the revival is fully done (see 1.11).
 
-**Where we are (2026-12-10):** Tasks 01–15 done on tsss-server (1.19), latest tag **v0.15.0** (to deploy:
-`docs/port/deploy.md` §9). Task 15: the play-test-5 bugs fixed (`docs/port/bugs.md`), public-safe guest accounts with a
+**Where we are (2026-12-10):** Tasks 01–16 done on tsss-server (1.19), latest tag **v0.16.0** (to deploy, once:
+`docs/port/deploy.md` §10, then §1a for every update). Task 16: **champions and abilities** (`docs/port/abilities.md`):
+every player has a champion in every mode (default Quick, all 11 selectable, level 0 as the original's new players),
+the 26 abilities ported in the sim with their passives, the champion screens, the HUD ability slot and the animator's
+Abilities layer; the web build is published to `/storage/rusty1v1/web` by `tools/publish-web.sh`, never read from the
+checkout (1.29); the original's hidden Elo/OpenSkill rebuilt (`docs/port/rating-research.md`); a new recovery code;
+party members in the lobby. Protocol 9.
+Earlier: Task 15 (v0.15.0): Task 15: the play-test-5 bugs fixed (`docs/port/bugs.md`), public-safe guest accounts with a
 recovery code and rate limits, QUIC for self-hosted servers (`docs/port/selfhost.md`), matchmaking by trophies like the
 original (`docs/port/backend.md` §9.5).
 Earlier: Tasks 01–14, **v0.14.0**.
@@ -78,7 +84,7 @@ Still open: the Windows build on real Windows, Violet's own three clips (optiona
 | 14 | **Coolify deploy + our backend:** the server as a Coolify Docker Compose app (1.20), then accounts/profiles on tsss-server (replacing the local profile), stats, trophies / trophy road / rank road, quests, friends + party, as the original (earned progression only; no real-money purchases; 1.26) | ✅ v0.14.0 |
 | – | **Super:** play test 5 over the tunnel (public site, 1.28): "very buggy", `docs/port/bugs.md` | ✅ 2026-12-09 |
 | 15 | **Playtest fixes, native UDP + self-hosting, rating & matchmaking:** the play-test-5 bugs, public-safe accounts without Access (device guests + recovery code, rate limits), an optional encrypted UDP transport (QUIC) for self-hosted servers next to the WebSocket, anyone can host the server, the original's rating and rating-based matchmaking (1.27, 1.28) | ✅ v0.15.0 |
-| 16 | **Champions & abilities:** the 26 abilities, champions screens, loadouts, the rest of the locker (pickaxes, emotes, stickers if not done in 13); safe publishing of the web build, the original's online rating researched and rebuilt, a new recovery code (1.29) | in progress |
+| 16 | **Champions & abilities:** the 26 abilities, champions screens, loadouts, the rest of the locker (pickaxes, emotes, stickers if not done in 13); safe publishing of the web build, the original's online rating researched and rebuilt, a new recovery code (1.29) | ✅ v0.16.0 |
 | 17 | **Remaining screens** the backend unlocks (battle pass, daily spins, news, leaderboards, events) with earned currency only | planned |
 | 18 | **Platform pass:** real Windows/macOS/Chromebook testing, performance on real GPUs, controller support if the original had it | planned |
 | – | **v1.0.0**: the full game ported 1:1 (1.11) | after Task 18 |
@@ -429,6 +435,9 @@ would keep the old folder after the rename). Updating = build → publish → (s
 - **Keep first-come matching in casual modes** on a small server (the original's behaviour).
 - **Keep the art-free mode button** (the original scene has the image off, B-05).
 - **A way to issue a new recovery code**, which invalidates the old one.
+- Later the same day: **champion levels 1:1 with the original**: everyone plays level 0 (where the original's players
+  started; upgrades came from shards), so no passives (they need level 3), and no server setting for it
+  (`docs/port/abilities.md` §2). Levelling can come with Task 17's earned rewards.
 
 ---
 
@@ -599,3 +608,8 @@ would keep the old folder after the rename). Updating = build → publish → (s
   live site is published with `tools/publish-web.sh` to `/storage/rusty1v1/web`, never read from the checkout (1.29).
   Super's decisions: research the original's rating before building one, first-come matching in casual modes stays,
   the art-free mode button stays, a new recovery code can be issued.
+- **2026-12-10**: Task 16 done (v0.16.0): the ability core in the sim and five subagents (mobility, offence, defence
+  abilities; champion screens, HUD slot and Abilities layer; recovery code, profile layout, party in the lobby); the
+  original's hidden Elo/OpenSkill rebuilt after researching how its rating worked (matchmaking was by trophies, as
+  Task 15 did). Champions play at level 0 like the original (Super). A subagent's screenshot run reached the live
+  site once and made a guest account "Alpha" (the native client defaults to it; rule added to briefs).
