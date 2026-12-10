@@ -495,8 +495,7 @@ fn sprint_is_faster_for_four_seconds() {
 
 #[test]
 fn slice_cuts_the_players_its_casts_reach() {
-    // Slice level 10: Distance 10, Speed 70 (3 ticks: 10.5 m), PercentageDamage 20 → ceil(200 x 20) = 4000,
-    // SliceHitboxSize 1, PostDashActionDelay 0.35. The casts start one step ahead (3.5 m) and reach 7 m: a player
+    // Slice level 10: Distance 10, Speed 70 (3 ticks: 10.5 m), SliceHitboxSize 1, PostDashActionDelay 0.35. The casts start one step ahead (3.5 m) and reach 7 m: a player
     // 5 m ahead is cut, one 1.5 m ahead is not (the original's `_previousPosition` never moves).
     let (mut w, p) = champ("lol.1v1.champions.quick");
     give(&mut w, p, "lol.1v1.abilities.slice");
@@ -505,14 +504,15 @@ fn slice_cuts_the_players_its_casts_reach() {
     w.avatars[near as usize].pos.z = 0.0;
     let ev = w.step(&[press(p), inp(far), inp(near)]);
     assert!(mob(&ev, mobility::Event::SliceHit { target: far }));
-    assert!(ev.iter().any(|e| matches!(
+    // The cut deals nothing: `SliceAbility` is no `IDamagingAbility`, the original's damage call throws on the null.
+    assert!(!ev.iter().any(|e| matches!(
         e,
         SimEvent::Ability {
-            what: AbilityEvent::Hit { damage: 4000, .. },
+            what: AbilityEvent::Hit { .. },
             ..
         }
     )));
-    assert!(!w.avatars[far as usize].alive);
+    assert!(w.avatars[far as usize].alive);
     // The first slice channels the last one's 0 s + 0.35 s.
     assert!((abilities::kit(&w, p).unwrap().channel - 0.35).abs() < 1e-6);
     run(&mut w, inp(p), 2);
