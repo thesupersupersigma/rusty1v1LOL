@@ -2,7 +2,7 @@
 //! which piece is targeted, whether it is yours and in range, and whether the shape exists.
 use bevy::input::mouse::AccumulatedMouseScroll;
 use bevy::prelude::*;
-use rusty1v1_data::building::BuildPieceDef;
+use rusty1v1_data::building::{BuildPieceDef, BuildingType};
 use rusty1v1_sim::building as bld;
 use rusty1v1_sim::collide::Obb;
 use rusty1v1_sim::event::EditReject;
@@ -22,6 +22,8 @@ pub struct Editing {
     pub hovered: Option<usize>,
     /// While the mouse is held: whether the drag adds or removes tiles (set by the first one).
     drag: Option<bool>,
+    /// Ramps: the arrow tiles (`DirectionalEditableBuilding`).
+    pub ramp: Option<bld::RampEdit>,
 }
 
 #[derive(Resource, Default)]
@@ -38,15 +40,6 @@ fn set_tile(def: &BuildPieceDef, mask: u32, slot: usize, solid: bool) -> u32 {
     } else {
         mask & !bit(def, slot)
     }
-}
-
-/// The entry of the edit table after `mask`, wrapping. Ramps are edited by cycling it (shortcut:
-/// the original drags a path across arrow tiles; add that when ramp editing matters in play).
-fn next_pattern(def: &BuildPieceDef, mask: u32) -> u32 {
-    let after = def.edit_patterns.iter().map(|e| e.mask).find(|&m| m > mask);
-    after
-        .or_else(|| def.edit_patterns.first().map(|e| e.mask))
-        .unwrap_or(mask)
 }
 
 /// Nearest tile the ray enters.
@@ -94,11 +87,13 @@ fn edit_mode(
         if pressed(Action::Edit) && me.alive {
             match sim.world().edit_target(sim.me) {
                 Ok(piece) => {
+                    let p = &sim.world().pieces[&piece];
                     editor.0 = Some(Editing {
                         piece,
-                        mask: sim.world().pieces[&piece].mask,
+                        mask: p.mask,
                         hovered: None,
                         drag: None,
+                        ramp: (p.kind == BuildingType::Ramp).then(|| bld::RampEdit::new(p.mask)),
                     });
                     controls.editing = true;
                     play(&mut commands, &lib, "audio/edit_start");
@@ -130,14 +125,14 @@ fn edit_mode(
     let before = edit.mask;
     let s = &profile.settings;
     let released = |a: Action| grab.captured && keymap.just_released(a, &keys, &mouse);
-    if pressed(Action::ResetEdit) {
-        edit.mask = bld::full_mask(def);
-    }
     // "Scroll wheel reset": the wheel resets the piece and confirms (`EditingManager.
     // CheckScrollWheelReset` / `ResetBuild`, `EditingManager.cs:409-431`).
     let wheel_reset = grab.captured && s.scroll_wheel_reset && wheel.delta.y != 0.0;
-    if wheel_reset {
-        edit.mask = bld::full_mask(def);
+    if pressed(Action::ResetEdit) || wheel_reset {
+        edit.mask = bld::reset_mask(def, piece.mask);
+        if edit.ramp.is_some() {
+            edit.ramp = Some(bld::RampEdit::new(edit.mask));
+        }
     }
     // "Edit on release" confirms when the place button goes up, "Reset edit choice" when the reset
     // button does (`EditingManager.cs:257-273`).
@@ -145,18 +140,26 @@ fn edit_mode(
         || wheel_reset
         || (s.edit_on_release && released(Action::Place))
         || (s.reset_edit_without_confirm && released(Action::ResetEdit));
-    if pressed(Action::Place) {
-        if tiles.is_empty() {
-            edit.mask = next_pattern(def, edit.mask);
-        } else {
+    let held = grab.captured && keymap.pressed(Action::Place, &keys, &mouse);
+    if let Some(ramp) = &mut edit.ramp {
+        // `EditingManager.cs:100-157`: each frame the button is down, the tile under the
+        // crosshair; its release ends the drag
+        match (held, edit.hovered) {
+            (true, Some(h)) => ramp.toggle(h),
+            (true, None) => {}
+            (false, _) => ramp.finish(),
+        }
+        edit.mask = ramp.mask();
+    } else {
+        if pressed(Action::Place) {
             edit.drag = edit.hovered.map(|h| edit.mask & bit(def, h) == 0);
         }
-    }
-    if !(grab.captured && keymap.pressed(Action::Place, &keys, &mouse)) {
-        edit.drag = None;
-    }
-    if let (Some(solid), Some(h)) = (edit.drag, edit.hovered) {
-        edit.mask = set_tile(def, edit.mask, h, solid);
+        if !held {
+            edit.drag = None;
+        }
+        if let (Some(solid), Some(h)) = (edit.drag, edit.hovered) {
+            edit.mask = set_tile(def, edit.mask, h, solid);
+        }
     }
     if edit.mask != before {
         play(&mut commands, &lib, "audio/edit_tile");
@@ -197,25 +200,6 @@ mod tests {
         let door = set_tile(wall, set_tile(wall, full, 4, false), 7, false);
         assert_eq!(door, 493);
         assert_eq!(set_tile(wall, set_tile(wall, door, 4, true), 7, true), full);
-    }
-
-    #[test]
-    fn ramps_cycle_through_the_whole_table() {
-        let data = crate::sim::tests::data();
-        let ramp = data
-            .building
-            .pieces
-            .iter()
-            .find(|p| p.bits_per_slot == 3)
-            .unwrap();
-        let mut mask = bld::full_mask(ramp);
-        let mut seen = std::collections::HashSet::new();
-        for _ in 0..ramp.edit_patterns.len() {
-            mask = next_pattern(ramp, mask);
-            assert!(ramp.edit_patterns.iter().any(|e| e.mask == mask));
-            seen.insert(mask);
-        }
-        assert_eq!(seen.len(), ramp.edit_patterns.len());
     }
 
     #[test]

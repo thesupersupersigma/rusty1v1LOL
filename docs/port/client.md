@@ -98,7 +98,10 @@ gamepad and touch. A phone can load the web build but cannot play it.
 **Edit mode:** look at your own piece from close up and press G. Hold LMB and drag over tiles to
 remove or restore them (the first tile decides which), RMB restores everything, G confirms; the
 message line names the resulting shape. Confirm while looking at a solid part of the piece, because
-the sim edits whatever is under the crosshair. Ramps cycle through their edit table with each click.
+the sim edits whatever is under the crosshair. Ramps are edited as in the original: their 8 tiles lie flat
+under the ramp; hold LMB on a corner and drag through the next corners (2: half ramp, 3: L, 4: U, rising
+along the drag), or on an edge tile and onto another tile (a full ramp rising away from that edge); RMB
+resets to the full ramp along the current shape.
 A weapon or build key cancels.
 
 ## Command line
@@ -496,8 +499,8 @@ it, falling off the map and back, and the HUD at 800x600 (before and after).
 3. Camera, shots, collision and aiming differences are the sim's ([sim.md](sim.md), differences 4
    and 7). Camera zoom and recoil are drawn between two 20 Hz ticks.
 4. Doors swing at once to open or shut (as the original's `DoorOption` sets the angle); no sounds.
-5. Edit mode: tiles are boxes; ramps are edited by cycling shapes, not by dragging arrows; roofs show
-   their 2x2 grid flat; no confirm-on-release setting.
+5. Edit mode: tiles are boxes; ramp tiles show on/off but not their arrows (the preview shows the
+   shape); roofs show their 2x2 grid flat; no confirm-on-release setting.
 6. Effects are placeholders (flash sphere, line tracer, plain numbers); no particles, piece health
    fade, dissolve or placement slide.
 7. Lighting is one directional light (all WebGL2 allows) and ambient: no shadows, skybox or URP post effects. The small

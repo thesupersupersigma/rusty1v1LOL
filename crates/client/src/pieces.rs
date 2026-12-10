@@ -237,7 +237,7 @@ pub(crate) struct PieceViews {
 /// Edit mask and door swing.
 type PlacedKey = (u32, u32);
 type GhostKey = (BuildingType, bool, [u32; 4]);
-type OverlayKey = (PieceId, u32, Option<usize>);
+type OverlayKey = (PieceId, u32, Option<usize>, Option<[bool; 8]>);
 
 #[allow(clippy::too_many_arguments)]
 fn placed(
@@ -345,14 +345,17 @@ fn overlay(
     editor: Res<Editor>,
     mut views: ResMut<PieceViews>,
 ) {
-    let key = editor.0.as_ref().map(|e| (e.piece, e.mask, e.hovered));
+    let key = editor
+        .0
+        .as_ref()
+        .map(|e| (e.piece, e.mask, e.hovered, e.ramp.as_ref().map(|r| r.on)));
     if views.overlay.as_ref().map(|o| o.1) == key {
         return;
     }
     for e in views.overlay.take().map(|o| o.0).unwrap_or_default() {
         commands.entity(e).despawn();
     }
-    let Some(key @ (id, mask, hovered)) = key else {
+    let Some(key @ (id, mask, hovered, ramp)) = key else {
         return;
     };
     let cfg = &sim.world().cfg;
@@ -365,7 +368,7 @@ fn overlay(
     let valid = def.edit_patterns.iter().any(|e| e.mask == mask);
     let tiles = bld::tiles(&cfg.building.constants, def, piece);
     let mut spawned = Vec::new();
-    if tiles.is_empty() {
+    if ramp.is_some() {
         // Ramps: show the shape the current arrow pattern would give.
         let preview = imagined(def, piece.kind, piece.pos, piece.yaw_deg, mask);
         spawned.extend(spawn_shape(
@@ -380,7 +383,7 @@ fn overlay(
     }
     let n = def.mask_slots.len() as u32;
     for (i, tile) in tiles.iter().enumerate() {
-        let solid = mask >> (n - 1 - i as u32) & 1 == 1;
+        let solid = ramp.map_or(mask >> (n - 1 - i as u32) & 1 == 1, |on| on[i]);
         let material = if hovered == Some(i) {
             &mats.tile_hovered
         } else if solid && valid {
