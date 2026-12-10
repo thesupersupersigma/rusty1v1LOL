@@ -196,9 +196,10 @@ A desktop browser with WebGL2, keyboard and mouse. Two windows of one browser wo
 ## 7. Native clients
 
 The native client (Linux, Windows, macOS packages) plays on **this server by default**, over
-`wss://1v1.thesupersupersigma.com/ws` like the web build, with its own guest account (the same recovery code works
-in both). Another server: `--server <address>` or the server field in the settings; `udp://host:9800` for a
-self-hosted server with QUIC (`docs/port/selfhost.md`).
+`wss://1v1.thesupersupersigma.com/ws` like the web build (through the tunnel: WebSocket only, never UDP), with its
+own guest account (a recovery code from the web build signs it in to the same account). Another server: the lobby's
+**Join server** button, the server field in the settings or `--server <address>`; `udp://host:9800` for a
+self-hosted server with QUIC ([selfhost.md](selfhost.md)).
 
 ## 8. Testing the image locally (what Task 14 did; never Coolify's containers)
 

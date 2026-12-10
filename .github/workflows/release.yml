@@ -102,5 +102,8 @@ jobs:
 
           The original game's art and sounds are **not included**. Supply them with `--assets <dir>`,
           or as an `assets/` folder next to the program (web: next to `index.html`). See `docs/port/ci.md`.
+
+          The Linux, Windows and macOS packages also hold the game server, `rusty1v1-server`, for hosting
+          your own (it needs no assets). See `docs/port/selfhost.md`.
           NOTE
           gh release create "$TAG" packages/* --verify-tag --title "rusty1v1LOL $TAG" --notes-file notes.md

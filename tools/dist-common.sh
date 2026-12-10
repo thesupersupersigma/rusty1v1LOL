@@ -1,6 +1,9 @@
 # Shared by the tools/build-*.sh scripts and tools/package.sh. Source it; do not run it.
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 TARGET_DIR=${CARGO_TARGET_DIR:-$ROOT/target}
+# The bundled SQLite of the server's backend uses GetTickCount64, which older mingw headers hide below Windows Vista's
+# API level: ask for Windows 7's.
+export CFLAGS_x86_64_pc_windows_gnu=${CFLAGS_x86_64_pc_windows_gnu:--D_WIN32_WINNT=0x0601}
 cd "$ROOT"
 
 die() {

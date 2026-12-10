@@ -22,7 +22,9 @@ COPY data/original /app/data
 USER rusty1v1
 ENV RUSTY1V1_BIND=0.0.0.0:9800 \
     RUSTY1V1_WEB_ROOT=/srv/web
-EXPOSE 9800
+# TCP: the web build, the game's WebSocket and the API. UDP: QUIC, only with RUSTY1V1_UDP_BIND / --udp-bind (a
+# self-hosted server, docs/port/selfhost.md); declaring it publishes nothing, so Coolify's app is unchanged.
+EXPOSE 9800/tcp 9800/udp
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
     CMD curl -fsS http://127.0.0.1:9800/healthz || exit 1
 # SIGTERM (docker stop, a Coolify redeploy) stops the server cleanly.
