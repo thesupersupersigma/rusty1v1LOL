@@ -168,7 +168,7 @@ ending (or stop the app in Coolify first): `cd /storage/rusty1v1 && cp rusty1v1.
 
 1. Open `https://1v1.thesupersupersigma.com`.
 2. Log in through Cloudflare Access: the email address you allowed, then the code Cloudflare emails them.
-3. Wait for "Click to play" (the first visit downloads ~55 MB), click it; the first time, choose a display name
+3. Wait for the download (the first visit downloads ~55 MB; the page goes into the game by itself); the first time, choose a display name
    (unique). Press Play.
 
 A desktop browser with WebGL2, keyboard and mouse. Two windows of one browser work, two tabs do not.
