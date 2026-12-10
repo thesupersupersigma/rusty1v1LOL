@@ -31,6 +31,10 @@ pub struct Scenario {
     /// local room with one player and its bots.
     #[serde(default)]
     pub min_players: Option<u8>,
+    /// The champion the player plays (an id of `abilities.ron`, Task 16), at `abilities::DEFAULT_LEVEL`. `simcli`
+    /// gives none without it (as before Task 16); the client's game always has one (the default when unset).
+    #[serde(default)]
+    pub champion: Option<String>,
     pub steps: Vec<Step>,
 }
 
@@ -71,8 +75,8 @@ fn practice() -> String {
 }
 
 /// `ticks` steps with the same input. Held: move, fire, aim, place. Pressed on the step's first
-/// tick only: jump, crouch, reload, slot, build, rotate, interact, edit, fast dive. Look carries over
-/// between steps.
+/// tick only: jump, crouch, reload, slot, build, rotate, interact, edit, fast dive, ability. Look carries
+/// over between steps.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct Step {
@@ -170,6 +174,7 @@ impl Script {
                     interact: false,
                     edit: None,
                     fast_dive: false,
+                    ability: None,
                     ..input
                 };
             }

@@ -703,7 +703,8 @@ pub(crate) mod tests {
             // The bare sim, as simcli plays it, with the champion the room gives (the default one, Task 16).
             let mut w = SimWorld::new(&data, &sc.mode, sc.seed).unwrap();
             let p = w.add_player(&mut Vec::new());
-            w.set_champion(p, "", rusty1v1_sim::abilities::DEFAULT_LEVEL);
+            let champion = sc.champion.as_deref().unwrap_or_default();
+            w.set_champion(p, champion, rusty1v1_sim::abilities::DEFAULT_LEVEL);
             let mut script = Script::new(sc.steps.clone(), w.avatar(p).unwrap().yaw);
             while let Some(t) = script.next_tick(&mut w, p) {
                 w.step(&[t.input]);
@@ -715,7 +716,7 @@ pub(crate) mod tests {
                 Some(sc.steps.clone()),
                 None,
                 "Player",
-                (&data.skins.default, "", ""),
+                (&data.skins.default, "", champion),
             )
             .unwrap();
             assert!(j.poll());

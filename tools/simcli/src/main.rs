@@ -119,6 +119,9 @@ fn run(o: &Opts) -> Result<(), String> {
     let mut w = World::new(&data, &sc.mode, seed).map_err(|e| e.to_string())?;
     let mut spawn_ev = Vec::new();
     let p = w.add_player(&mut spawn_ev);
+    if let Some(c) = &sc.champion {
+        w.set_champion(p, c, rusty1v1_sim::abilities::DEFAULT_LEVEL);
+    }
     let names: Vec<String> = w.cfg.kit.iter().map(|d| d.asset.clone()).collect();
     let mut sum = Summary {
         scenario: sc.name.clone(),
