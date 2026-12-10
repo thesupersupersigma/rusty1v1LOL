@@ -272,6 +272,11 @@ file up first). Task 14's guest tokens keep working.
 
 ## 10. Redeploying for v0.16.0 (Task 16): the one-time switch to `/storage/rusty1v1/web`
 
+What changes for players: champions and their abilities (Q/T in a match), the champion screens, a "New recovery code"
+button on the Profile screen, party members standing in the lobby. Protocol 9: the new page and the new server must go
+live together (the steps below do that). The server adds a `ratings` table itself at start (back the file up first,
+step 3). No new variables to set.
+
 v0.16.0's compose file serves the site from `/storage/rusty1v1/web` instead of the checkout's `dist/web` (section 1a
 explains why). The running v0.15.0 container still reads `dist/web` until the redeploy, so this once the new build goes
 to a scratch folder (`--out`), not `dist/web`: the old site and its server stay untouched and in step until the
