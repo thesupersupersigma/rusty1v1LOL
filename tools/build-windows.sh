@@ -5,8 +5,8 @@ usage() {
   cat <<'USAGE'
 usage: tools/build-windows.sh [--help]
 
-Cross-compiles the client for Windows x86_64 (mingw) into dist/windows/ (rusty1v1.exe, assets/,
-data/), zips it to dist/rusty1v1-windows-x86_64.zip and, where the SMB share exists, copies the zip
+Cross-compiles the client and the server for Windows x86_64 (mingw) into dist/windows/
+(rusty1v1.exe, rusty1v1-server.exe, assets/, data/), zips it to dist/rusty1v1-windows-x86_64.zip and, where the SMB share exists, copies the zip
 to /storage/actuallyStorage/rusty1v1LOL-builds/.
 USAGE
 }
@@ -21,11 +21,12 @@ need_target x86_64-pc-windows-gnu
 command -v x86_64-w64-mingw32-gcc >/dev/null || die "mingw is missing: sudo apt install mingw-w64"
 command -v zip >/dev/null || die "zip is missing: sudo apt install zip"
 
-cargo build --release -p rusty1v1-client --target x86_64-pc-windows-gnu
+cargo build --release -p rusty1v1-client -p rusty1v1-server --target x86_64-pc-windows-gnu
 rm -rf dist/windows
 mkdir -p dist/windows
-cp "$TARGET_DIR/x86_64-pc-windows-gnu/release/rusty1v1.exe" dist/windows/
+cp "$TARGET_DIR/x86_64-pc-windows-gnu/release/rusty1v1.exe" "$TARGET_DIR/x86_64-pc-windows-gnu/release/rusty1v1-server.exe" dist/windows/
 check_mingw_exe dist/windows/rusty1v1.exe
+check_mingw_exe dist/windows/rusty1v1-server.exe
 copy_payload "$ROOT/dist/windows"
 zip_file=$ROOT/dist/rusty1v1-windows-x86_64.zip
 rm -f "$zip_file"

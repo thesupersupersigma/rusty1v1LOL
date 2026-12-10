@@ -30,8 +30,9 @@ pub const USAGE: &str =
   --camera          hold the camera at x,y,z (world metres) looking along yaw,pitch (degrees, the
                     game's convention: yaw 0 faces -Z and grows to the left) (screenshots)
   --capsules        draw players as capsules instead of the character (debugging)
-  --server          the game server the menus play online on (default: this machine, port 9800;
-                    the web build: the page's host, or the one set in the settings)
+  --server          the game server the menus play online on: host:port, ws://host:port or
+                    udp://host:port (QUIC, a self-hosted server; docs/port/selfhost.md). Default: the
+                    one set in the settings, else our server (the web build: the page's own)
   --menu            show the menus even with --screenshot or --exit-at
   --auto            drive the menus and the match unattended, for tests and screenshots
                     (steps separated by ';', docs/port/ui.md \u{a7}9; web: &auto=...)
