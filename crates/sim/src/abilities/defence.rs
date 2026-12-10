@@ -320,6 +320,26 @@ fn ev(events: &mut Vec<SimEvent>, player: EntityId, e: Event) {
     super::push(events, player, AbilityEvent::Defence(e));
 }
 
+/// `CameraManager.SetActiveZoomInfo(settings)` for the player's camera: the ability's `prefix` settings (`Distance`,
+/// `RightOffset`, `FieldOfView`, `ZoomDuration`), or `None`: back to the default (`ResetActiveZoomInfo`).
+fn camera(w: &mut World, p: EntityId, ability: u16, prefix: Option<&str>) {
+    let c = w.cfg.player.camera.clone();
+    let (zoom, duration) = match prefix {
+        Some(k) => (
+            crate::camera::Zoom {
+                distance: konst(w, ability, &format!("{k}.Distance")),
+                right_offset: konst(w, ability, &format!("{k}.RightOffset")),
+                fov_deg: konst(w, ability, &format!("{k}.FieldOfView")),
+            },
+            konst(w, ability, &format!("{k}.ZoomDuration")),
+        ),
+        None => (crate::camera::Zoom::default_of(&c), c.zoom_out_duration),
+    };
+    if let Some(a) = w.avatars.get_mut(p as usize) {
+        a.aim.zoom_to(zoom, duration);
+    }
+}
+
 /// `PlayerController.CenterPosition`.
 fn centre(w: &World, p: EntityId) -> Vec3 {
     crate::ball::center(w, p)
@@ -827,6 +847,7 @@ fn barrier_up(w: &mut World, id: EntityId, ability: u16, level: u8, events: &mut
     if let Some(b) = st_mut(w).and_then(|s| s.barriers.last_mut()) {
         (b.pos, b.dir) = (pos, dir);
     }
+    camera(w, id, ability, Some("ZoomSettings"));
     ev(events, id, Event::BarrierUp { id: bid });
 }
 
@@ -849,6 +870,7 @@ fn shockwave(w: &mut World, bid: u32, events: &mut Vec<SimEvent>) {
     let rot = look_rotation(b.dir);
     let forward = rot * Vec3::Z;
     let area = Obb::new(centre(w, owner) + forward * (range / 2.0), size * 0.5, rot);
+    camera(w, owner, a, None);
     ev(
         events,
         owner,
@@ -1214,6 +1236,10 @@ fn roll(
     if let Some(k) = super::kit_mut(w, id) {
         k.channel_held = true;
     }
+    // `ResetValues`: aiming stops (`SetWeaponZoom(isManual: true)`); `InitializeCamera`.
+    let cam = w.cfg.player.camera.clone();
+    w.avatars[id as usize].aim.stop(&cam, cam.zoom_out_duration);
+    camera(w, id, ability, Some("CameraSettings"));
     let st = st_mut(w).expect("a champion has ability state");
     let bid = st.take_id();
     st.snowballs.push(Snowball {
@@ -1377,6 +1403,7 @@ fn crash(w: &mut World, bid: u32, events: &mut Vec<SimEvent>) -> bool {
         is_source_immune_to_force: false,
         vfx_type: ExplosionVfxType::Snowball,
     };
+    camera(w, owner, a, None);
     ev(
         events,
         owner,
