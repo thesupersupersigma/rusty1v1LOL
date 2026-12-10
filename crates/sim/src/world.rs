@@ -1436,10 +1436,35 @@ impl World {
         Ok(pid)
     }
 
-    /// Edit confirm (`BuildingShapeChangedRemote`, `building.md` §6): the [`World::edit_target`]
-    /// and a mask from its edit table.
+    /// The piece an edit confirm of `id` changes: the [`World::edit_target`], or else the nearest
+    /// of its own pieces in edit range with an edit tile under the crosshair. While editing, the
+    /// original's ray sees only the edited piece's tiles (`ToggleableBuilding`,
+    /// `EditingManager.cs:149-157`) and `Building.ConfirmEdit` changes that piece wherever the
+    /// crosshair is; a ramp's tiles lie under its slope, often behind no front face.
+    pub fn edit_confirm_target(&self, id: EntityId) -> Result<PieceId, EditReject> {
+        let target = self.edit_target(id);
+        let Some((origin, look)) = self.view_ray(id).filter(|_| target.is_err()) else {
+            return target;
+        };
+        let c = &self.cfg.building.constants;
+        self.pieces
+            .values()
+            .filter(|p| p.creator == id && self.in_edit_range(id, p.id))
+            .filter_map(|p| {
+                let tiles = bld::tiles(c, self.cfg.piece(p.kind)?, p);
+                let hits = tiles
+                    .iter()
+                    .filter_map(|t| t.ray(origin, look, c.ray_cast_max_distance));
+                Some((hits.min_by(f32::total_cmp)?, p.id))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map_or(target, |h| Ok(h.1))
+    }
+
+    /// Edit confirm (`BuildingShapeChangedRemote`, `building.md` §6): the
+    /// [`World::edit_confirm_target`] and a mask from its edit table.
     fn edit(&mut self, id: EntityId, mask: u32, events: &mut Vec<SimEvent>) {
-        let pid = match self.edit_target(id) {
+        let pid = match self.edit_confirm_target(id) {
             Ok(pid) => pid,
             Err(reason) => return events.push(SimEvent::EditRejected { player: id, reason }),
         };

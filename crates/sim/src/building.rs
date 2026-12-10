@@ -299,7 +299,7 @@ pub fn conflicts(c: &BuildingConstants, a: (BuildingType, Vec3), b: (BuildingTyp
 }
 
 /// The edit tiles of a wall (3 x 3) or a floor/roof (2 x 2) as boxes, in `mask_slots` order,
-/// solid or not. Ramps have arrow tiles instead and return none.
+/// solid or not; a ramp's 8 tiles in `RampEdit` order.
 pub fn tiles(c: &BuildingConstants, def: &BuildPieceDef, p: &Piece) -> Vec<Obb> {
     let rot = Quat::from_rotation_y(p.yaw_deg.to_radians());
     let (s, h) = (c.size_x, c.size_y);
@@ -307,6 +307,23 @@ pub fn tiles(c: &BuildingConstants, def: &BuildPieceDef, p: &Piece) -> Vec<Obb> 
     let side = match p.kind {
         BuildingType::Wall => 3u32,
         BuildingType::Floor | BuildingType::Roof => 2,
+        // `Ramp.prefab` `EditLayout`: a flat 3 x 3 grid 1.5 m below the pivot without its centre,
+        // tiles 1.55 m apart, 1.8 m wide (corners) or 1.2 m (the arrow tiles' short side), 0.1 thick.
+        BuildingType::Ramp => {
+            let half = |i: f32| if i == 1.0 { 0.6 } else { 0.9 };
+            return (0..9u8)
+                .filter(|&g| g != 4)
+                .map(|g| {
+                    let (row, col) = (f32::from(g / 3), f32::from(g % 3));
+                    let local = Vec3::new((col - 1.0) * 1.55, -1.5, (row - 1.0) * 1.55);
+                    Obb::new(
+                        p.pos + rot * local,
+                        Vec3::new(half(col), slab, half(row)),
+                        rot,
+                    )
+                })
+                .collect();
+        }
         _ => return Vec::new(),
     };
     (0..side * side)
@@ -503,6 +520,225 @@ pub fn full_mask(def: &BuildPieceDef) -> u32 {
         .iter()
         .find(|e| e.option == 0 && e.rotation_y_deg == 0.0)
         .map_or(u32::MAX, |e| e.mask)
+}
+
+/// What RMB (`ResetEdit`) turns a ramp of `mask` into: the full ramp along the current shape's
+/// rotation (`DirectionalEditableBuilding.ResetToggling`, `DirectionalEditableBuilding.cs:394-413`);
+/// other pieces: the full shape.
+pub fn reset_mask(def: &BuildPieceDef, mask: u32) -> u32 {
+    if def.building_type != BuildingType::Ramp {
+        return full_mask(def);
+    }
+    let rot = def.edit_patterns.iter().find(|e| e.mask == mask);
+    let rot = rot.map_or(0.0, |e| e.rotation_y_deg);
+    def.edit_patterns
+        .iter()
+        .find(|e| e.option == 0 && e.rotation_y_deg == rot)
+        .map_or(full_mask(def), |e| e.mask)
+}
+
+/// A ramp edit tile's arrow (`ToggleDirection`); the corner tiles have none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Arrow {
+    None,
+    Empty,
+    Left,
+    Right,
+    Up,
+    Down,
+}
+
+/// The arrow tiles (TC, ML, MR, BC) among the 8, in mask order (`mask_slots`).
+const ARROW_TILES: [usize; 4] = [1, 3, 4, 6];
+
+/// Ramp tile picking, a port of `DirectionalEditableBuilding.cs` (`HandleToggle` 157-270,
+/// `GetStateByToggled` 274-310, `FinishToggling` 361-377). Tiles are row-major over the 3 x 3 grid
+/// without its centre: TL TC TR ML MR BL BC BR (`building::tiles`). Press a corner and drag
+/// through the next corners for a half, L or U ramp (2, 3, 4 corners); press an arrow tile and
+/// drag onto any other tile for a full ramp across it. Releasing after one tile undoes the drag.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RampEdit {
+    pub on: [bool; 8],
+    pub dir: [Arrow; 8],
+    saved: ([bool; 8], [Arrow; 8]),
+    first: usize,
+    last: usize,
+    count: u32,
+    avail: Vec<usize>,
+}
+
+impl RampEdit {
+    /// The tiles of a ramp of shape `mask` (as the last confirmed edit left them).
+    pub fn new(mask: u32) -> Self {
+        let mut e = Self {
+            on: [false; 8],
+            dir: [Arrow::None; 8],
+            saved: ([false; 8], [Arrow::None; 8]),
+            first: 0,
+            last: 0,
+            count: 0,
+            avail: Vec::new(),
+        };
+        for (k, &t) in ARROW_TILES.iter().enumerate() {
+            let v = mask >> (3 * (3 - k)) & 7;
+            e.dir[t] = [
+                Arrow::Empty,
+                Arrow::Left,
+                Arrow::Right,
+                Arrow::Up,
+                Arrow::Down,
+            ][(v as usize).min(4)];
+            e.on[t] = v != 0;
+        }
+        for c in [0, 2, 5, 7] {
+            e.on[c] = [Arrow::Left, Arrow::Right, Arrow::Up, Arrow::Down]
+                .into_iter()
+                .any(|d| e.arrow(c, d, Arrow::None).is_some_and(|a| e.on[a]));
+        }
+        // a full ramp (two opposite arrows): every tile on, as `ResetToggling` leaves it
+        let arrows = ARROW_TILES.iter().filter(|&&t| e.on[t]).count();
+        if arrows == 2 && ((e.on[1] && e.on[6]) || (e.on[3] && e.on[4])) {
+            e.on = [true; 8];
+        }
+        e.saved = (e.on, e.dir);
+        e
+    }
+
+    /// The edit mask of the tiles (`GetStateByToggled`): 3 bits per arrow tile.
+    pub fn mask(&self) -> u32 {
+        ARROW_TILES.iter().fold(0, |m, &t| {
+            let v = match (self.on[t], self.dir[t]) {
+                (true, Arrow::Left) => 1,
+                (true, Arrow::Right) => 2,
+                (true, Arrow::Up) => 3,
+                (true, Arrow::Down) => 4,
+                _ => 0,
+            };
+            m << 3 | v
+        })
+    }
+
+    fn is_arrow(&self, t: usize) -> bool {
+        self.dir[t] != Arrow::None
+    }
+
+    /// `GetByAdd`: the tile `rows`/`cols` away from `t`, if inside the grid and not the centre.
+    fn by_add(t: usize, rows: i32, cols: i32) -> Option<usize> {
+        let g = if t >= 4 { t + 1 } else { t } as i32;
+        let (r, c) = (g / 3 + rows, g % 3 + cols);
+        let n = r * 3 + c;
+        ((0..3).contains(&r) && (0..3).contains(&c) && n != 4)
+            .then(|| (n - i32::from(n > 4)) as usize)
+    }
+
+    fn step(d: Arrow) -> (i32, i32) {
+        match d {
+            Arrow::Left => (0, -1),
+            Arrow::Right => (0, 1),
+            Arrow::Up => (-1, 0),
+            Arrow::Down => (1, 0),
+            _ => (0, 0),
+        }
+    }
+
+    /// `GetNonArrow`: the next corner along `d` (two tiles from a corner, one from an arrow).
+    fn non_arrow(&self, t: usize, d: Arrow) -> Option<usize> {
+        let (r, c) = Self::step(d);
+        let k = if self.is_arrow(t) { 1 } else { 2 };
+        Self::by_add(t, r * k, c * k)
+    }
+
+    /// `GetArrow`: the tile one step along `d1` (and `d2`).
+    fn arrow(&self, t: usize, d1: Arrow, d2: Arrow) -> Option<usize> {
+        let ((r1, c1), (r2, c2)) = (Self::step(d1), Self::step(d2));
+        Self::by_add(t, r1 + r2, c1 + c2)
+    }
+
+    /// `UpdateAvailableArrows`: the arrows a drag from corner `t` may take point their way.
+    fn update_avail(&mut self, t: usize) {
+        self.avail.clear();
+        for d in [Arrow::Left, Arrow::Right, Arrow::Up, Arrow::Down] {
+            let Some(a) = self.arrow(t, d, Arrow::None).filter(|&a| !self.on[a]) else {
+                continue;
+            };
+            if self.non_arrow(a, d).is_some_and(|n| !self.on[n]) {
+                self.avail.push(a);
+                self.dir[a] = d;
+            }
+        }
+    }
+
+    /// The pointer is (still) on tile `part` with the place button held (`HandleToggle`).
+    pub fn toggle(&mut self, part: usize) {
+        use Arrow::*;
+        if self.count == 0 {
+            self.on = [false; 8];
+            for d in self.dir.iter_mut().filter(|d| **d != None) {
+                *d = Empty;
+            }
+            self.on[part] = true;
+            self.count = 1;
+            (self.first, self.last) = (part, part);
+            if !self.is_arrow(part) {
+                self.update_avail(part);
+                return;
+            }
+            let corners = |a, b| Some((self.non_arrow(part, a)?, self.non_arrow(part, b)?));
+            if let Some((a, b)) = corners(Left, Right).or_else(|| corners(Up, Down)) {
+                self.on[a] = !self.on[a];
+                self.on[b] = !self.on[b];
+            }
+            let arrows = |a, b, c, d| Some((self.arrow(part, a, b)?, self.arrow(part, c, d)?));
+            let pair = [
+                (arrows(Left, Down, Left, Up), Left),
+                (arrows(Right, Down, Right, Up), Right),
+                (arrows(Left, Up, Right, Up), Up),
+                (arrows(Left, Down, Right, Down), Down),
+            ]
+            .into_iter()
+            .find_map(|(p, d)| Some((p?, d)));
+            if let Some(((a, b), d)) = pair {
+                self.dir[a] = d;
+                self.dir[b] = d;
+            }
+        } else if self.on[part] {
+        } else if !self.is_arrow(self.first) {
+            let via = [Left, Right, Up, Down]
+                .into_iter()
+                .find(|&d| self.non_arrow(self.last, d) == Some(part))
+                .and_then(|d| self.arrow(self.last, d, None));
+            let Some(via) = via else {
+                return;
+            };
+            self.on[part] = true;
+            self.count += 1;
+            self.last = part;
+            self.on[via] = !self.on[via];
+            for &a in self.avail.iter().filter(|&&a| a != via) {
+                self.dir[a] = Empty;
+            }
+            self.update_avail(part);
+        } else {
+            self.count += 1;
+            self.last = part;
+            self.on = [true; 8];
+        }
+    }
+
+    /// The place button went up (`FinishToggling`): keep a drag over two tiles or more, undo one
+    /// that touched a single tile.
+    pub fn finish(&mut self) {
+        if self.count > 1 {
+            for &a in &self.avail {
+                self.dir[a] = Arrow::Empty;
+            }
+            self.saved = (self.on, self.dir);
+        } else {
+            (self.on, self.dir) = self.saved;
+        }
+        self.count = 0;
+        self.avail.clear();
+    }
 }
 
 #[cfg(test)]
