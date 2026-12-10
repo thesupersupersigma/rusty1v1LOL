@@ -5,6 +5,7 @@
 #[cfg(all(feature = "dev", not(target_os = "linux")))]
 compile_error!("the `dev` feature (Bevy dynamic linking) is for native Linux only");
 
+mod ability_fx_mobility;
 mod account;
 mod animator;
 mod arena_board;
@@ -223,6 +224,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             quests::QuestsPlugin,
             social::SocialPlugin,
             lobby_player::LobbyPlayerPlugin,
+            ability_fx_mobility::AbilityFxMobilityPlugin,
         ))
         .add_systems(
             Update,

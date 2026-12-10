@@ -1,6 +1,6 @@
-//! The mobility family (Task 16 B1, `abilities/mobility.rs`): Dash + On The Run, Leap + Death From Above, Bat Swarm
-//! + The Thirst, Shadow Clone + Ambush, Sprint, Slice. Level-10 numbers from `abilities.ron`, worked out by hand in
-//! each test (f32 sums of `dt` = 0.05 checked where a threshold depends on them).
+//! The mobility family (Task 16 B1, `abilities/mobility.rs`): Dash and On The Run, Leap and Death From Above, Bat
+//! Swarm and The Thirst, Shadow Clone and Ambush, Sprint, Slice. Level-10 numbers from `abilities.ron`, worked out by
+//! hand in each test (f32 sums of `dt` = 0.05 checked where a threshold depends on them).
 mod common;
 
 use common::*;
