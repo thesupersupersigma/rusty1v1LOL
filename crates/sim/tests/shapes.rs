@@ -597,3 +597,25 @@ fn every_edited_ramp_can_be_walked_up() {
         );
     }
 }
+
+#[test]
+fn an_edit_confirms_on_the_ramps_tiles() {
+    // B4: an edited ramp seen from its low side shows no front face over most of its tiles; the
+    // edit still confirms there (`Building.ConfirmEdit` changes the piece being edited), but a
+    // new edit cannot start there (`EditingManager.CheckInitiated` rays the solid layers only)
+    let (mut w, p, id) = ahead(Ramp);
+    edit(&mut w, p, id, 1057, Vec3::new(45.0, 1.75, -50.0));
+    let def = w.cfg.piece(Ramp).unwrap();
+    let tile = tiles(&w.cfg.building.constants, def, &w.pieces[&id])[5].center;
+    w.step(&[aim_input(&w, p, tile)]);
+    assert!(w.edit_target(p).is_err());
+    assert_eq!(w.edit_confirm_target(p), Ok(id));
+    edit(&mut w, p, id, 216, tile);
+    assert_eq!(w.pieces[&id].option, 0);
+    // not someone else's piece
+    let (mut w, p, id) = ahead(Ramp);
+    edit(&mut w, p, id, 1057, Vec3::new(45.0, 1.75, -50.0));
+    w.pieces.get_mut(&id).unwrap().creator = p + 1;
+    w.step(&[aim_input(&w, p, tile)]);
+    assert!(w.edit_confirm_target(p).is_err());
+}

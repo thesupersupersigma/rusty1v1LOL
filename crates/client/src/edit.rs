@@ -165,15 +165,15 @@ fn edit_mode(
         play(&mut commands, &lib, "audio/edit_tile");
     }
     if confirm {
-        // The sim applies an edit to whatever is under the crosshair, so confirm only on this piece.
-        if sim.world().edit_target(sim.me) == Ok(edit.piece) {
+        // The sim applies an edit to the piece (or edit tile) under the crosshair: only this one.
+        if sim.world().edit_confirm_target(sim.me) == Ok(edit.piece) {
             if edit.mask != piece.mask {
                 controls.edit = Some(edit.mask);
             }
             controls.editing = false;
             return;
         }
-        toast.show("Look at a solid part of the piece to confirm");
+        toast.show("Look at the piece or its tiles to confirm");
     }
     editor.0 = Some(edit);
 }
