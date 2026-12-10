@@ -51,6 +51,8 @@ struct Client {
 }
 
 pub struct Room {
+    /// The champion level every player gets (`--champion-level`; `abilities::DEFAULT_LEVEL` = 10, docs/port/abilities.md §2).
+    pub champion_level: u8,
     world: World,
     mode: String,
     seed: u64,
@@ -141,6 +143,7 @@ impl Room {
             g.expected = (humans + fill) as u32;
         }
         Ok(Self {
+            champion_level: rusty1v1_sim::abilities::DEFAULT_LEVEL,
             fill,
             filled: false,
             history: VecDeque::from([world.state()]),
@@ -348,7 +351,7 @@ impl Room {
         let player = self.world.add_player(&mut self.between);
         // `PlayerChampion.Awake`: the player's `ChampionID` (the default when empty or unknown), at the server's level.
         self.world
-            .set_champion(player, champion, rusty1v1_sim::abilities::DEFAULT_LEVEL);
+            .set_champion(player, champion, self.champion_level);
         let champion = rusty1v1_sim::abilities::champion(&self.world, player)
             .map(|c| c.id.clone())
             .unwrap_or_default();
