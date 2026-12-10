@@ -45,9 +45,6 @@ pub struct Options {
     pub web_root: Option<PathBuf>,
     /// Our backend on the same port (`--db`, `/api/v1`, `docs/port/backend.md`); `None`: none, nobody signs in.
     pub backend: Option<rusty1v1_backend::Config>,
-    /// The champion level every player gets (`--champion-level`, 0..10): 10 by default; 2 or less turns every
-    /// passive off (they need level 3) and gives the original's level-0 cooldowns at 0 (docs/port/abilities.md §2).
-    pub champion_level: u8,
 }
 
 impl Default for Options {
@@ -64,7 +61,6 @@ impl Default for Options {
             bots: 0,
             web_root: None,
             backend: None,
-            champion_level: rusty1v1_sim::abilities::DEFAULT_LEVEL,
         }
     }
 }
@@ -208,7 +204,6 @@ pub fn serve(
     }
     let dt = Duration::from_secs_f32(data.player.time.fixed_delta_time);
     let mut lobby = Lobby::new(data, &opts.mode, opts.seed, opts.max_players);
-    lobby.champion_level = opts.champion_level;
     let backend = match &opts.backend {
         Some(cfg) => Some(Arc::new(rusty1v1_backend::Backend::open(cfg, data)?)),
         None => None,

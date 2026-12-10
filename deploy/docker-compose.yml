@@ -18,9 +18,6 @@ services:
       # The client's address for the rate limits comes from CF-Connecting-IP, believed only from Traefik on the
       # Docker network (docs/port/backend.md §3a).
       RUSTY1V1_TRUST_PROXY: private
-      # The champion level every player gets, 0..10 (docs/port/abilities.md §2): 10 = every passive on (e.g. Quick's
-      # +45 % speed out of combat); 2 or less = no passives and longer cooldowns. Set it in Coolify's variables.
-      RUSTY1V1_CHAMPION_LEVEL: ${RUSTY1V1_CHAMPION_LEVEL:-10}
       # Optional: gate the site with Cloudflare Access (then accounts come from Access instead of device guests).
       RUSTY1V1_ACCESS_TEAM: ${RUSTY1V1_ACCESS_TEAM:-}
       RUSTY1V1_ACCESS_AUD: ${RUSTY1V1_ACCESS_AUD:-}
