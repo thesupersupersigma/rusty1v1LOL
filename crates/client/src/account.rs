@@ -308,6 +308,16 @@ fn sync(
         acc.pending = None;
         answered(&mut acc, &mut profile, &mut flow, answer);
     }
+    // Another server was set (the settings' field, Join by address in `join.rs`): sign in there instead.
+    if acc.step != Step::Start
+        && api_base(&server_url(&setup, &profile)).unwrap_or_default() != acc.base
+    {
+        let last_phase = acc.last_phase;
+        *acc = Account {
+            last_phase,
+            ..default()
+        };
+    }
     let token = profile.guest_tokens.get(&acc.base).cloned();
     let url = |acc: &Account, path: &str| format!("{}{path}", acc.base);
     let next = match acc.step {

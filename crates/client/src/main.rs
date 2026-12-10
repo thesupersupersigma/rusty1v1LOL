@@ -26,6 +26,8 @@ mod hud;
 mod ik;
 mod input;
 mod items_view;
+#[cfg(not(target_arch = "wasm32"))]
+mod join;
 mod locker;
 mod matchui;
 mod menu;
@@ -224,6 +226,9 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             tick.before(scene::SceneSet::Sync)
                 .run_if(resource_exists::<sim::Sim>),
         );
+    // Join by address: native only (the web build plays on its page's server).
+    #[cfg(not(target_arch = "wasm32"))]
+    app.add_plugins(join::JoinPlugin);
     if lockstep {
         app.insert_resource(TimeUpdateStrategy::FixedTimesteps(1));
     }
