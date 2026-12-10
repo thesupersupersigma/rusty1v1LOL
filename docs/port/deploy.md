@@ -55,6 +55,7 @@ is needed at runtime. The settings, as environment variables (flags of `rusty1v1
 | `RUSTY1V1_TRUST_PROXY` | `private` | believe `CF-Connecting-IP` from Traefik (the Docker network), for the per-address limits (`backend.md` §3a) |
 | `RUSTY1V1_GUESTS` | (unset) | guest accounts are the default without Access; `1` keeps them on even with Access |
 | `RUSTY1V1_MAX_CONNECTIONS` | (unset: 256) | game connections at once |
+| `RUSTY1V1_CHAMPION_LEVEL` | `10` (Coolify variable to change it) | the champion level every player gets, 0..10 ([abilities.md](abilities.md) §2): 10 = every passive on; 2 or less = no passives (they need level 3) and longer cooldowns (the original's new players were 0). A redeploy applies it |
 
 Every block below starts with `cd`, so it can be pasted as it is.
 

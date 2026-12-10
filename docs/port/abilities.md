@@ -29,7 +29,10 @@ champion is unlocked at level 10** (`abilities::DEFAULT_LEVEL`), the level `Part
 every player of a friendly battle (`DEC/PartyInfo.cs:136`). A client never sends a level; the server sets it. One
 constant to change if an earned level system comes (Task 17).
 
-Consequence: every passive is on (level >= 3), and cooldowns, ranges and the like are their level-10 values.
+Consequence: every passive is on (level >= 3), and cooldowns, ranges and the like are their level-10 values. It is
+the same for everyone, but faster than the original's new players had it (level 0: no passive, longest cooldowns).
+**The server's owner can change it** (Super's request, 2026-12-10): `rusty1v1-server --champion-level <0..10>` /
+`RUSTY1V1_CHAMPION_LEVEL` (`deploy.md`); 2 or less turns every passive off. Offline play keeps 10.
 
 ## 3. The core (`crates/sim/src/abilities/mod.rs`)
 
