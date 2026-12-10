@@ -776,14 +776,7 @@ fn slice_casts(w: &mut World, id: EntityId, events: &mut Vec<SimEvent>) {
     else {
         return;
     };
-    let level = super::level(w, id);
-    let (pct, size) = {
-        let d = def(w, r.ability);
-        (
-            d.value(level, "PercentageDamage"),
-            d.constant("SliceHitboxSize"),
-        )
-    };
+    let size = def(w, r.ability).constant("SliceHitboxSize");
     let len = r.keep.distance(w.avatars[id as usize].pos);
     if len <= 0.0 {
         return;
@@ -813,8 +806,10 @@ fn slice_casts(w: &mut World, id: EntityId, events: &mut Vec<SimEvent>) {
         if let Some(rr) = player_mut(w, id).and_then(|p| p.rush.as_mut()) {
             rr.hit.push(v);
         }
+        // `ApplyHit`: the hit effect spawns, then `ProcessHitDamage(_player, _ability as IDamagingAbility, ...)` reads
+        // `ability.CanHitAllies` on a null (`SliceAbility` is no `IDamagingAbility`) and throws: no damage
+        // (`DEC/Justplay/Gameplay/Abilities/SliceBehaviour.cs:141-153`), like Electrostorm's.
         push(events, id, Event::SliceHit { target: v });
-        super::hit_player(w, id, v, r.ability, pct, 0.0, events);
     }
 }
 
