@@ -406,7 +406,7 @@ reach the family, so it waits (`Player::pending`) until `mobility::before` reads
 | Slice: `ToggleSliceState(true)` channels the **last** slice's `_sliceDuration` + `PostDashActionDelay` (it runs before the new duration is set: 0.35 s the first time) | 1:1 (`A/SliceBehaviour.cs:67-84, 103-116`) |
 | Direction: the camera's forward (with pitch); velocity `direction * Speed` (70) for `Distance / Speed` (3 ticks, 10.5 m), then stopped | 1:1 (`:38-45, 86-92`) |
 | Each fixed step a sphere of `SliceHitboxSize` (1) from `_previousPosition` (one step ahead, never moved) for the distance to the body: living players of other teams, once each, get the hit effect; `ProcessHitDamage(PercentageDamage)` then throws on a null (`SliceAbility` is no `IDamagingAbility`), so **no damage**, like Electrostorm | 1:1 (`:38-57, 141-154`): reaches 2.5-8 m ahead, so a player right in front is not cut (as the original) |
-| `PercentageDamage` 20 → `CalculateAbilityDamage` = ceil(200 × 20) = **4000** (a kill) | 1:1 as written (same flag as Combust's blast) |
+| `PercentageDamage` 20 would be ceil(200 × 20) = 4000, but the call throws first (`_ability as IDamagingAbility` is null): **no damage** | 1:1 (`SliceBehaviour.cs:148`; fixed by the master) |
 | Trail, hit effect, sound, `SliceAnimation` bool, camera | no UX asset on disk: stand-ins, silent |
 
 ### Bots
