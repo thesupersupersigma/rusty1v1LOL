@@ -9,7 +9,7 @@
 > decisions get made, with a date. The change log stays brief: about 3 sentences per
 > day, no per-commit logging.
 
-Last updated: 2026-12-09
+Last updated: 2026-12-10
 
 ---
 
@@ -78,7 +78,7 @@ Still open: the Windows build on real Windows, Violet's own three clips (optiona
 | 14 | **Coolify deploy + our backend:** the server as a Coolify Docker Compose app (1.20), then accounts/profiles on tsss-server (replacing the local profile), stats, trophies / trophy road / rank road, quests, friends + party, as the original (earned progression only; no real-money purchases; 1.26) | ✅ v0.14.0 |
 | – | **Super:** play test 5 over the tunnel (public site, 1.28): "very buggy", `docs/port/bugs.md` | ✅ 2026-12-09 |
 | 15 | **Playtest fixes, native UDP + self-hosting, rating & matchmaking:** the play-test-5 bugs, public-safe accounts without Access (device guests + recovery code, rate limits), an optional encrypted UDP transport (QUIC) for self-hosted servers next to the WebSocket, anyone can host the server, the original's rating and rating-based matchmaking (1.27, 1.28) | ✅ v0.15.0 |
-| 16 | **Champions & abilities:** the 26 abilities, champions screens, loadouts, the rest of the locker (pickaxes, emotes, stickers if not done in 13) | planned |
+| 16 | **Champions & abilities:** the 26 abilities, champions screens, loadouts, the rest of the locker (pickaxes, emotes, stickers if not done in 13); safe publishing of the web build, the original's online rating researched and rebuilt, a new recovery code (1.29) | in progress |
 | 17 | **Remaining screens** the backend unlocks (battle pass, daily spins, news, leaderboards, events) with earned currency only | planned |
 | 18 | **Platform pass:** real Windows/macOS/Chromebook testing, performance on real GPUs, controller support if the original had it | planned |
 | – | **v1.0.0**: the full game ported 1:1 (1.11) | after Task 18 |
@@ -414,6 +414,22 @@ lobby, the lobby's 1v1 mode icon and top-left player icon shrunk and off-center,
 - **Keep `sim`, `protocol`, `server` and `backend` engine-free** and the client's Bevy parts reusable plugins, for a
   later mash-up with other Rust rewrites (Bevy as the shared client).
 
+### 1.29 Safe publishing, rating research, Task 16 decisions — 2026-12-10
+**Incident (Task 15, 2026-12-10):** the live container bind-mounted the checkout's `dist/web`, so an agent's test
+`tools/build-web.sh` changed the public site for about 20 minutes (it was rebuilt from v0.14.0).
+**Fix (Task 16, Step 0): nothing in the checkout is live any more.** `tools/publish-web.sh` copies a finished build to
+`/storage/rusty1v1/web` beside the live one and swaps it in with a rename, keeping `web.prev` for `--rollback`, and
+refuses an incomplete build; it also copies the name filter's word list to `/storage/rusty1v1/profanity.txt`. The
+compose file mounts `/storage/rusty1v1` read-only on `/srv/live` (the folder, not `web/`, because a mount of `web/`
+would keep the old folder after the rename). Updating = build → publish → (server changed) Coolify Redeploy
+(`docs/port/deploy.md` §1a; the one-time switch: §10). `tools/build-web.sh --out DIR` builds elsewhere.
+**Decisions (Super, 2026-12-10):**
+- **Rating:** no Elo invented blindly; first find out how the original's online rating and matchmaking actually worked
+  (client code, Photon matchmaking, remote config, public sources), then build that (`docs/port/rating-research.md`).
+- **Keep first-come matching in casual modes** on a small server (the original's behaviour).
+- **Keep the art-free mode button** (the original scene has the image off, B-05).
+- **A way to issue a new recovery code**, which invalidates the old one.
+
 ---
 
 ## 2. Under Consideration
@@ -579,3 +595,7 @@ lobby, the lobby's 1v1 mode icon and top-left player icon shrunk and off-center,
   ramp edits, the boot page, the lobby (character, mode button, names), 21-character names, matchmaking by trophies with
   the original's widening window, and self-hosting (guide, Join server, server in packages). Measured: QUIC holds up
   under 5 % loss where TCP stalls.
+- **2026-12-10**: Task 16 (champions & abilities, v0.16.0) started. Step 0 fixed the Task 15 incident for good: the
+  live site is published with `tools/publish-web.sh` to `/storage/rusty1v1/web`, never read from the checkout (1.29).
+  Super's decisions: research the original's rating before building one, first-come matching in casual modes stays,
+  the art-free mode button stays, a new recovery code can be issued.
