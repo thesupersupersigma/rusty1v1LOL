@@ -93,13 +93,20 @@ listing), `limit.rs` unit tests.
 
 ## 4. Display names
 
-`PUT /me/name`: the game's `clean_name` (no control characters, trimmed), cut to the original's 12 characters (§9.4), then the original's
+`PUT /me/name`: the game's `clean_name` (no control characters, cut to **21 characters**, trimmed), then the original's
 `ProfanityHandler.CheckForProfanity` (`DEC/ProfanityHandler.cs`, symbols `0→o @→a !→i 9→g` from `MainMenu.unity`,
 lowercase, every listed word replaced by `*`; a masked name is **kept masked**, as the original did), then unique
 regardless of case (`409` "that name is taken"). The word list is the original's TextAsset
 (`base-list-of-bad-words_text-file_2018_07_30.txt`), read from a path at start (`--profanity`; a mount in the
 container), not committed. The first login asks for a name (the name screen, `EnterNameScreen`); the PC original
 took the Steam nickname and never opened that screen (`docs/port/ui.md` §2). Name-change rules: §9.
+
+**21 characters, a deliberate deviation** (Super's decision, 2026-12-09, play test 5: "thesupersupersigma" and
+"thesuper2sigma" were refused): the original's name fields stop at 12 (`TMP_InputField.m_CharacterLimit: 12` on
+`EnterNameScreen` #60747 and the `ProfilePanel`s #24617, #57523) and `ProfilePanelHandler.TruncateName` cuts a longer
+nickname. One limit everywhere, `rusty1v1_protocol::MAX_NAME` = 21: `clean_name` (the backend's names, the lobby's
+hellos), every name field (`profile_screen::NAME_LIMIT`), the names shown. Texts too long for their box shrink as TMP's
+auto-size does (`ui::AutoSize`, `docs/port/ui.md` §12).
 
 ## 5. The client (`crates/client/src/account.rs`)
 
@@ -304,16 +311,20 @@ counts. **No rank here**: the panel's level and XP bar are off on this screen (`
 bar is the progression part's. **No match history**: the original has none (no class or scene object). **Settings
 sync** has no UI in the original (`FirebaseManager.UpdateUserSettings` → `SettingsManager.SetRemoteSettings`, silent);
 ours is silent too (`PUT /me/profile`, §5). Left out: the Google/Apple sign-in buttons (mobile, `_mobileLogin`), the
-Logout button (off in the scene), "Copy user id" (`DebugInfo`; an internal number), the equipped skin's portrait.
+Logout button (off in the scene), "Copy user id" (`DebugInfo`; an internal number). Since Task 15 the panel's
+avatar is the equipped skin's thumbnail (`ProfilePanelHandler`), and the screen carries the **recovery code** (§3):
+the code where `DebugInfo` shows the user id (`Debug/ID`, with "save this code to sign in on another device", or the
+last refusal), and a code field with "Sign in" where the panel's phone sign-in buttons are (`MobileLogin/Login`, copies
+of the panel's name field and the screen's `Logout` button); `Account::recover`, signed in only, native and web.
 
 **Renaming** (`ProfilePanelHandler.StartEditName` / `OnEndNameEdit`): the pencil opens the panel's input field over the
 name, filled with it; Enter, a click elsewhere or leaving the screen ends the edit, Escape restores the old text, an
 empty one changes nothing (`Connector.OnPlayerNameChanged` skips it). Signed in it goes to `PUT /me/name`; a refusal
 (taken, `409`) opens the name screen with the server's reason (as since Part B, inferred: the original's names were not
 unique and a failed `player/nickname` was only logged). Offline the device's name changes (inferred; the original's
-`EditName` button needed a login). **12 characters**: every name field of the original has `m_CharacterLimit: 12`
-(`EnterNameScreen` #60747, `ProfilePanel`s #24617, #57523) and `TruncateName` cuts a longer nickname
-(`DEC/ProfilePanelHandler.cs:197-204`), so the client's name fields stop at 12, shown names are cut to 12, and
-`PUT /me/name` cuts to 12 before the filter and the uniqueness check (replaces §4's 24). A name typed on the name screen while the first sign-in is under way is sent once signed in (before, the
+`EditName` button needed a login). **21 characters** since Task 15 (§4; the original's fields stop at 12,
+`m_CharacterLimit: 12` on #60747, #24617, #57523, and `TruncateName` cuts, `DEC/ProfilePanelHandler.cs:197-204`): the
+client's name fields stop at 21, shown names are cut to 21, and `PUT /me/name` cuts to 21 before the filter and the
+uniqueness check. A name typed on the name screen while the first sign-in is under way is sent once signed in (before, the
 import's answer replaced it with none and the screen asked again). No cooldown or change limit:
 the original's client has none (the server's `player/nickname` is not on disk).

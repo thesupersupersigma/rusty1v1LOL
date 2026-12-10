@@ -140,8 +140,8 @@ and show the others inactive (on click; the original follows the scroll position
 the default (FFA) and team result boards, the team score boxes and the scoreboard (`team_scores`,
 `scoreboard` screens), the Box family the Clash round screen (`clash`): [modes-arena.md](modes-arena.md),
 [modes-box.md](modes-box.md). Card art keeps its aspect (`Image.preserveAspect`, `ui::Contain`, since
-2026-12-08): before that the art was stretched over its rect and spilled across the neighbouring cards and the
-lobby's mode button (play test 4). Only childless preserve-aspect images are fitted (a scale on the node); the
+2026-12-08): before that the art was stretched over its rect and spilled across the neighbouring cards (play test 4).
+The lobby's mode button shows no art since Task 15 (§12). Only childless preserve-aspect images are fitted (a scale on the node); the
 159 with children stay stretched. Empty grids are 10-15 px off Unity's width (`padding - spacing` there).
 
 ## 4. Result screen counting (what the original counts and keeps)
@@ -285,9 +285,10 @@ Pipeline (no Unity needed):
 * `choose_mode.rs`: the mode select screen (section 3). `matchui.rs`: waiting, eliminated, the win / defeat
   transition, the 1v1 result screen, the pause menu, the stats (section 4). `profile.rs`: section 7.
 
-The web page no longer takes the pointer lock with its "Click to play" button: the menus need the mouse; a
-match takes it with a click (the pause menu's "click to resume", which is also what shows when a match starts
-in a browser, since pointer lock needs a click).
+The web page has no "Click to play" gate (Task 15, B-03): it shows the wasm download (a bar, MB read) and goes
+straight into the game, whose loading screen then shows the art downloading. Browsers need a user gesture for the
+pointer lock and audio: a match takes the pointer with a click (the pause menu's "click to resume", which is also
+what shows when a match starts in a browser), and the page resumes the audio on the first click or key.
 
 ## 9. Testing the UI: `--auto`
 
@@ -384,4 +385,43 @@ Chromium).
   the Zombies wave HUD and board (`zombies_view.rs`), the tutorials' canvas (`training_view.rs`), LOL Ball's messages
   and header (`ball_view.rs`), the BR HUD's counters and weapon icons (`hud.rs`, `br_view.rs`).
 * `--auto` gained `mode:<name>` and `snap:<file>` (§9).
+
+## 12. Task 15 (B3, play test 5)
+
+* **No click gate on the web page** (B-03): §8.2's last paragraph.
+* **The player on the lobby's platform** (B-04, `lobby_player.rs`): `MenuPlayer` #113899 in the equipped skin, idling,
+  drawn by its own camera into a 16:9 texture over the background art, placed as in `MainMenu.unity` (the camera, the
+  camera canvas and the transforms are cited in the file: feet 0.91 m below the camera and 4.18 m in front of it, scale
+  0.943, turned 193°). Not ported: drag to turn, the party members' characters, their emotes; the menu's idle clip is
+  not baked (the game's idle plays, as in the locker).
+* **The lobby's mode button** (B-05): no art. `ChangeModeButton.UpdateButton` swaps `_image`'s sprite only, and that
+  image (`ModeImg` #120460) is inactive in the scene with nothing that activates it (no code, no persistent call), so
+  the original's button is its panel with the mode's name. v0.9-v0.14 turned it on: a 2:1 card art in its 217 × 254
+  preserve-aspect rect centred 136 units left of the button's centre, clipped by the button's mask, so a third of it was
+  cut off at the left and the rest looked shrunk.
+* **The top-left player panel** (B-06): its place and size are the scene's (`TopLeftLayout` #125840, upper-left child
+  alignment: 34 × 48 from the top left, 151 × 127; checked against the drawn panel). What was wrong: the name was cut
+  (no auto-size, below) and the avatar was the scene's placeholder; it is now the equipped skin's thumbnail
+  (`ProfilePanelHandler`: `GetSkinOrDefault(GetEquippedSkin()).ThumbnailPath`), also on the Profile screen. The
+  avatar's rect (`Avatar` / `AvatarDefault`, 290 × 426 larger than the panel, 99 down) shows the thumbnail's upper
+  body, as the scene places it.
+* **TMP auto-size** (`ui::AutoSize`, B-06/B-07; was the `ui/mod.rs` shortcut of texts drawn at their scene size): a
+  text with `enableAutoSizing` that overflows its box (its width; wrapped, its height past one line) shrinks until it
+  fits, down to the range's minimum, from a laid-out size seen two frames running (a text's first layout can be a
+  transient one). The most it grows back to, on a new text, is the scene's size (what TMP computed for the authored
+  text), capped by the range's maximum, so texts that fit keep their look. Texts a screen sizes itself
+  (`settings::fit`) are left to it. **Name slots** without auto-size (a text node whose name contains `Name`:
+  the result rows' `NameText (TMP)`, the kill feed's `KillerNameText`, `UserName`, `Nickname`...) shrink the same way,
+  to half their size at most: there TMP's `Ellipsis` overflow would cut a name longer than the original's 12, and
+  ours go to 21 (B-07; a deviation that follows Super's). Rechecked screens: lobby, mode select, settings, locker, profile, match HUD, pause
+  (`ignored/screenshots/task15/b3/after/`).
+* **Names up to 21 characters** (B-07, a deliberate deviation from the original's 12, `docs/port/backend.md` §4):
+  `rusty1v1_protocol::MAX_NAME`; the name fields stop there; boxes made for 12 shrink the text (above).
+* **Party names in the lobby** (B-08): white, as `PartyPlayer._playerName` (`PlayerData/DataUI/Name` #78566, colour
+  (1, 1, 1), `Blinker-Bold-Overlay SDF`), not the unused `PartyNameContainers`' light blue (0.655, 0.784, 1), which was
+  faint over the sky; a dark shadow added **(inferred)**: they stand over the sky here, the original's over the
+  characters.
+* **Recovery code** on the Profile screen (`docs/port/backend.md` §3, §9.4): the code where `DebugInfo` shows the user
+  id, a code field and "Sign in" where the panel's phone sign-in buttons are. A copied tree's root field works
+  (`ui::fields` joins the path from the root).
 
