@@ -1,0 +1,17 @@
+// Sentinel's Barrier Shockwave (Task 16, abilities/defence.rs): Q channels 0.5 s and raises the barrier 1.5 m
+// ahead of the aim for Duration 4 s (level 10); it follows the look; at 4 s it drops and the 6.5 x 3 x 6 m
+// shockwave goes off ahead (nobody in it here: dummies are no players). The cooldown (13 s) starts then.
+(
+  name: "ability: barrier shockwave",
+  mode: "Practice",
+  seed: 1,
+  champion: Some("lol.1v1.champions.sentinel"),
+  steps: [
+    (ticks: 30, note: Some("spawn drop, AR out"), yaw: Some(-90.0), input: (slot: Some(2))),
+    (ticks: 1, note: Some("Q: channel 0.5 s, the barrier goes up"), input: (ability: Some(0))),
+    (ticks: 30, note: Some("the barrier stands ahead")),
+    (ticks: 20, note: Some("turn: it follows the aim"), yaw: Some(-60.0)),
+    (ticks: 40, note: Some("at 4 s it drops: the shockwave")),
+    (ticks: 1, note: Some("Q on cooldown: fails"), input: (ability: Some(0))),
+  ],
+)

@@ -243,7 +243,7 @@ fn tally(s: &mut Summary, ev: &[SimEvent], p: EntityId, w: &World) {
                         wst.damage_to_players += damage as i64;
                     }
                     Target::Piece(_) => wst.damage_to_pieces += damage as i64,
-                    Target::World | Target::Prop(_) => {}
+                    Target::World | Target::Prop(_) | Target::Construct(_) => {}
                 }
             }
             SimEvent::Damaged {
@@ -335,6 +335,7 @@ fn fmt_event(e: &SimEvent, names: &[String]) -> String {
                 Target::Piece(pc) => format!("piece {pc}"),
                 Target::World => "the ground".into(),
                 Target::Prop(i) => format!("prop {i}"),
+                Target::Construct(c) => format!("construct {c}"),
             };
             format!("  {} hit {t} at {distance:.1} m: {shots} pellet(s), {headshots} head, {damage} dmg", wn(*slot))
         }
@@ -520,6 +521,6 @@ mod tests {
                 n += 1;
             }
         }
-        assert_eq!(n, 19);
+        assert_eq!(n, 22);
     }
 }

@@ -257,4 +257,6 @@ the dummies), `pickaxe_wall` (2 swings), `ramp_fall` (`Arena`: 4-storey ramp rus
 `camera_aim` (hits under the crosshair at 50, 5 and 1 m), `camera_box` (the camera pulled into a
 1x1), `doors` (E opens and closes, walking in opens), `shapes` (over a pyramid roof, a shot through
 a window edit), `sniper_scope` (zoom, aimed shot, re-aim after the reload), `recoil` (the loadout
-SCAR climbing), `map_edge` (off the map and back to spawn).
+SCAR climbing), `map_edge` (off the map and back to spawn), `ability_barrier_shockwave` (Sentinel's barrier
+and shockwave), `ability_royal_decree` (Caesar's two soldiers building and emoting), `ability_snowball` (Frosty
+rolling, growing and bursting; Task 16, [abilities.md](abilities.md) "Defence (B3)").
