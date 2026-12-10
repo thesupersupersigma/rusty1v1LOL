@@ -419,6 +419,21 @@ impl Ui {
                     ChildOf(entity),
                 ))
                 .id();
+            // Name slots without auto-size (result rows, the kill feed, friends' rows) shrink too, to half their
+            // size: their TMP `Ellipsis` cut names longer than the original's 12, ours go to 21 (B-07).
+            let fit = t
+                .auto_size
+                .or_else(|| n.name.contains("Name").then_some([t.size * 0.5, t.size]));
+            if let Some([min, max]) = fit {
+                let size = t.size.max(1.0);
+                commands.entity(label).insert(AutoSize {
+                    min,
+                    max: size.min(max).max(min),
+                    last: size,
+                    manual: false,
+                    seen: Vec2::ZERO,
+                });
+            }
             if let Some((offset, color)) = t.shadow {
                 commands.entity(label).insert(TextShadow {
                     offset: Vec2::from(offset),
@@ -753,7 +768,11 @@ fn fields(
         let Ok(tree) = trees.get(part.root) else {
             continue;
         };
-        let at = |p: &str| tree.get(&format!("{}/Text Area/{p}", part.path));
+        // The field may be a copied tree's root (path "").
+        let at = |p: &str| match part.path.as_str() {
+            "" => tree.get(&format!("Text Area/{p}")),
+            path => tree.get(&format!("{path}/Text Area/{p}")),
+        };
         if let Some(label) = at("Text").and_then(|e| label_of.get(e).ok()) {
             if let Ok(mut t) = labels.get_mut(label.0) {
                 let caret = if f.focused { "|" } else { "" };
@@ -887,6 +906,87 @@ fn fit_contained(
     }
 }
 
+/// TMP auto-size (`enableAutoSizing`, B-06/B-07): a text that no longer fits its box (a 21-character name in a
+/// box made for "PlayerLongName") shrinks until it does, down to the range's minimum. The scene's size (what TMP
+/// computed for the authored text) is the most it grows back to, so texts that fit keep the look they had. A
+/// text whose size a screen sets itself (`settings::fit`) is left to it.
+#[derive(Component)]
+pub struct AutoSize {
+    min: f32,
+    max: f32,
+    /// The size this set last; another one means a screen sizes the text itself.
+    last: f32,
+    manual: bool,
+    /// The laid-out size last frame.
+    seen: Vec2,
+}
+
+/// The size an auto-sized text should have next: back to `max` when its text changed, else smaller by how much
+/// the laid-out text (`have`) overflows its box (`room`): its width; for wrapped text also its height once it has
+/// more than one line (`line`: one line's height; the area goes with the square of the size).
+fn auto_size_step(
+    a: &AutoSize,
+    now: f32,
+    changed: bool,
+    have: Vec2,
+    room: Vec2,
+    line: Option<f32>,
+) -> f32 {
+    if changed {
+        return a.max;
+    }
+    let mut k = room.x / have.x;
+    if line.is_some_and(|l| have.y > room.y && have.y > 1.5 * l) {
+        k = k.min((room.y / have.y).sqrt());
+    }
+    if k < 0.99 {
+        (now * k).floor().clamp(a.min, now)
+    } else {
+        now
+    }
+}
+
+type AutoSized<'a> = (
+    &'a mut AutoSize,
+    Ref<'a, Text>,
+    &'a bevy::text::TextLayoutInfo,
+    &'a TextLayout,
+    &'a ChildOf,
+    &'a mut TextFont,
+);
+
+fn auto_size(mut q: Query<AutoSized>, boxes: Query<&ComputedNode>) {
+    for (mut a, text, info, layout, parent, mut font) in &mut q {
+        let FontSize::Px(now) = font.font_size else {
+            continue;
+        };
+        if a.manual || now != a.last {
+            a.manual = true;
+            continue;
+        }
+        let Ok(room) = boxes.get(parent.parent()).map(ComputedNode::size) else {
+            continue;
+        };
+        // Sizes in physical pixels, both; nothing laid out yet: wait.
+        let have = info.size;
+        if room.x <= 0.0 || room.y <= 0.0 || have.x <= 0.0 {
+            continue;
+        }
+        // Only a layout seen twice counts: a text's first layout can be a transient one (wrapped in a box
+        // not sized yet).
+        let changed = text.is_changed();
+        if !changed && have != std::mem::replace(&mut a.seen, have) {
+            continue;
+        }
+        let line = (layout.linebreak != LineBreak::NoWrap).then_some(1.2 * now * info.scale_factor);
+        let want = auto_size_step(&a, now, changed, have, room, line);
+        if want != now {
+            font.font_size = FontSize::Px(want);
+            a.last = want;
+        }
+    }
+}
+
 pub struct UiPlugin;
 
 impl Plugin for UiPlugin {
@@ -902,7 +1002,10 @@ impl Plugin for UiPlugin {
                     .run_if(resource_exists::<Ui>),
             )
             .add_systems(Update, scale.run_if(resource_exists::<Ui>))
-            .add_systems(PostUpdate, fit_contained.after(bevy::ui::UiSystems::Layout));
+            .add_systems(
+                PostUpdate,
+                (fit_contained, auto_size).after(bevy::ui::UiSystems::Layout),
+            );
     }
 }
 
@@ -950,6 +1053,42 @@ mod tests {
         // A wide rect, pivot on the left: the image keeps to the left edge.
         let (s, d) = contain(Vec2::new(400.0, 100.0), 1.0, Vec2::new(0.0, 0.5));
         assert_eq!((s, d), (Vec2::new(0.25, 1.0), Vec2::new(-150.0, 0.0)));
+    }
+
+    #[test]
+    fn auto_size_shrinks_what_overflows_and_resets_on_new_text() {
+        let a = AutoSize {
+            min: 10.0,
+            max: 21.65,
+            last: 21.65,
+            manual: false,
+            seen: Vec2::ZERO,
+        };
+        let room = Vec2::new(136.0, 24.0);
+        // A 21-character name twice as wide as its box: half the size.
+        let s = auto_size_step(&a, 21.65, false, Vec2::new(272.0, 26.0), room, None);
+        assert_eq!(s, 10.0);
+        // It fits: unchanged; a new text starts again from the scene's size.
+        assert_eq!(
+            auto_size_step(&a, 15.0, false, Vec2::new(100.0, 18.0), room, None),
+            15.0
+        );
+        assert_eq!(
+            auto_size_step(&a, 15.0, true, Vec2::new(100.0, 18.0), room, None),
+            21.65
+        );
+        // Never below the minimum; one wrapped line taller than its box is left alone.
+        assert_eq!(
+            auto_size_step(&a, 12.0, false, Vec2::new(1000.0, 14.0), room, None),
+            10.0
+        );
+        assert_eq!(
+            auto_size_step(&a, 21.0, false, Vec2::new(130.0, 26.0), room, Some(25.2)),
+            21.0
+        );
+        // Three wrapped lines in a one-line box: by the square root of the height.
+        let s = auto_size_step(&a, 20.0, false, Vec2::new(130.0, 72.0), room, Some(24.0));
+        assert_eq!(s, (20.0f32 * (24.0f32 / 72.0).sqrt()).floor());
     }
 
     #[test]
