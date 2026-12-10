@@ -139,7 +139,7 @@ reach the family, so it waits (`Player::pending`) until `mobility::before` reads
 | `ControlFlyBehaviour`: `flySpeed * (camera forward * input.y + camera right * input.x)`; held Crouch down, held Jump up | 1:1 for the camera part (`vThirdPersonMotor.cs:568-583`); **(inferred)** Jump/Crouch: `PlayerInput` has presses, not held buttons, so a press climbs/dives for its tick |
 | `IsGrounded = false`, an aim stops, `ChannelAbility(duration, playAnimation: true)` | 1:1 (`:53-75`) |
 | `Ability1` pressed during the flight cancels it (`ActiveAbilityFailed` fires too) | 1:1 (`:45-51`); **(inferred)** not on the starting press (the original's `async` start makes the same frame miss it) |
-| A cancel ends the flight, the channel and starts the cooldown at once | 1:1: `WaitForSeconds` suppresses the cancellation (`AsyncHelper.cs:56-59`), so `ApplyCooldown`/`DeactivateAbility` run on; done in `mobility::cancel` (the core's `cancel` drops them) |
+| A cancel ends the flight, the channel and starts the cooldown at once | 1:1: `WaitForSeconds` suppresses the cancellation (`AsyncHelper.cs:56-59`), so `ApplyCooldown`/`DeactivateAbility` run on; `mobility::cancel` does it only while the slot is still activated (a core that does it first is not doubled) |
 | A dive or the match's start ends the flight (the slot stays activated until its duration) | 1:1 (`OnDiveStateChanged`, `OnGameStarted`, `:108-119`) |
 | The end: `AppearVFX` + sound again, `ResetLastYPosition`, fly speed back, `SetState(false)` | 1:1 (`:76-85`) |
 | `BatSwarmActivationSFX`, `AppearVFX`, `BatSwarmVFX`, camera settings, HUD effect 3 | sound 1:1; effects: stand-ins (a puff, circling dots; the body hidden instead of faded); camera/HUD: not done here (owned elsewhere) |
