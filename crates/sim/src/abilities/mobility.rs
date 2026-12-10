@@ -437,7 +437,8 @@ pub(crate) fn perform(
 
 /// `ICancelableAbility.Cancel` (Bat Swarm): the flight ends now. The slot's pending cooldown and deactivation run at
 /// once too: `AsyncHelper.WaitForSeconds` suppresses the cancellation (`SuppressCancellationThrow`, `AsyncHelper.cs:
-/// 56-59`), so `PlayerAbilities.ApplyCooldown` / `DeactivateAbility` go on right away.
+/// 56-59`), so `PlayerAbilities.ApplyCooldown` / `DeactivateAbility` go on right away. A core that already does that
+/// in `abilities::cancel` leaves the slot deactivated, and then it is not done twice.
 pub(crate) fn cancel(
     w: &mut World,
     id: EntityId,
@@ -447,7 +448,9 @@ pub(crate) fn cancel(
 ) {
     if class == Class::BatSwarm {
         end_flight(w, id, events);
-        super::finish(w, id, slot, events);
+        if super::kit(w, id).is_some_and(|k| k.slots[slot].activated) {
+            super::finish(w, id, slot, events);
+        }
     }
 }
 
