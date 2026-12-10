@@ -19,7 +19,11 @@ A plan, not set in stone. Task numbers ahead are rough; each phase may take more
 tasks than listed. Versions: `v0.N.0` = after task N, side quests and fixes take the
 patch number (`v0.2.1`, `v0.5.2`...), `v1.0.0` = the revival is fully done (see 1.11).
 
-**Where we are (2026-12-09):** Tasks 01–14 done on tsss-server (1.19), latest tag **v0.14.0**.
+**Where we are (2026-12-10):** Tasks 01–15 done on tsss-server (1.19), latest tag **v0.15.0** (to deploy:
+`docs/port/deploy.md` §9). Task 15: the play-test-5 bugs fixed (`docs/port/bugs.md`), public-safe guest accounts with a
+recovery code and rate limits, QUIC for self-hosted servers (`docs/port/selfhost.md`), matchmaking by trophies like the
+original (`docs/port/backend.md` §9.5).
+Earlier: Tasks 01–14, **v0.14.0**.
 The game opens in **the original's menus** (`docs/port/ui.md`) and plays **73 of the 85 modes** (`docs/port/modes-plan.md`
 §5; the other 12 have no scene in the build or are dead code). Protocol 8. **Deployed as a Coolify Docker Compose app**
 (`deploy/`, `docs/port/deploy.md`): one container, one port for the page, the game (`/ws`), our backend (`/api/v1`) and
@@ -30,7 +34,8 @@ stats, trophies and the rank road, daily/seasonal quests, friends and parties th
 game server; the Profile, Trophy Road, Quests, Friends and Party Up screens. Offline play keeps the local profile.
 **Play test 5 (2026-12-09, v0.14.0):** deployed through Coolify at `https://1v1.thesupersupersigma.com`, multiplayer
 works over the tunnel, but "the game is SO buggy" (`docs/port/bugs.md`). The site is **public, without Cloudflare
-Access** (1.28). Task 15 (playtest fixes, native UDP + self-hosting, rating and matchmaking) is under way.
+Access** (1.28). Task 15 (playtest fixes, native UDP + self-hosting, rating and matchmaking) is done (v0.15.0); Super
+redeploys, then play test 6. Next: Task 16 (champions & abilities).
 Still open: the Windows build on real Windows, Violet's own three clips (optional).
 
 ### Phase 1: first playable — Practice, offline (Tasks 01–06)
@@ -72,7 +77,7 @@ Still open: the Windows build on real Windows, Violet's own three clips (optiona
 | – | **Super:** deploy in Coolify, then the friends play test over the Cloudflare Tunnel behind Access (`docs/port/deploy.md`) | after Task 14 (moved 2026-12-09: deploy through Coolify first) |
 | 14 | **Coolify deploy + our backend:** the server as a Coolify Docker Compose app (1.20), then accounts/profiles on tsss-server (replacing the local profile), stats, trophies / trophy road / rank road, quests, friends + party, as the original (earned progression only; no real-money purchases; 1.26) | ✅ v0.14.0 |
 | – | **Super:** play test 5 over the tunnel (public site, 1.28): "very buggy", `docs/port/bugs.md` | ✅ 2026-12-09 |
-| 15 | **Playtest fixes, native UDP + self-hosting, rating & matchmaking:** the play-test-5 bugs, public-safe accounts without Access (device guests + recovery code, rate limits), an optional encrypted UDP transport (QUIC) for self-hosted servers next to the WebSocket, anyone can host the server, the original's rating and rating-based matchmaking (1.27, 1.28) | in progress |
+| 15 | **Playtest fixes, native UDP + self-hosting, rating & matchmaking:** the play-test-5 bugs, public-safe accounts without Access (device guests + recovery code, rate limits), an optional encrypted UDP transport (QUIC) for self-hosted servers next to the WebSocket, anyone can host the server, the original's rating and rating-based matchmaking (1.27, 1.28) | ✅ v0.15.0 |
 | 16 | **Champions & abilities:** the 26 abilities, champions screens, loadouts, the rest of the locker (pickaxes, emotes, stickers if not done in 13) | planned |
 | 17 | **Remaining screens** the backend unlocks (battle pass, daily spins, news, leaderboards, events) with earned currency only | planned |
 | 18 | **Platform pass:** real Windows/macOS/Chromebook testing, performance on real GPUs, controller support if the original had it | planned |
@@ -489,6 +494,14 @@ lobby, the lobby's 1v1 mode icon and top-left player icon shrunk and off-center,
   channel (`backend.md` §8). Fine for a few friends; revisit only if it ever feels slow.
 - ~~**Matchmaking rating (Task 14):** the original's Elo/OpenSkill (`rating/updateMMR`) is not ported; the lobby matches by
   mode only. Needed?~~ answered 2026-12-09: yes, 1:1 (1.28), Task 15.
+- **Elo/OpenSkill (Task 15):** the original matched by trophies (ported, `backend.md` §9.5); its MMR (`MmrHelper`,
+  `rating/updateMMR`: Elo 1000, OpenSkill mu 25 / sigma 8.33) was computed on JustPlay's server, never shown, and only fed
+  Unity Matchmaker tickets; its update rule is not on disk. Left out. Add an invented one anyway (stored, unused)?
+- **Rating in casual modes (Task 15):** like the original, `PhotonRanked` modes (`1v1`, `2v2`…) only match by rating from
+  100 players online (`LowPopulation`); below that it is first come. Competitive modes always match by rating. Keep?
+- **The lobby mode button (Task 15):** the original never shows mode art on it (`ModeImg` #120460 inactive, only its
+  sprite swapped); ours now shows just the name. Super saw art there in play test 4: confirm the original's look is wanted.
+- **B-01 "very buggy" (play test 5):** needs specifics (mode, what happened, F4 recordings in `recordings/`).
 - Everything else from Task 01 is collected in `docs/map/README.md` §6.
 
 ---
@@ -561,3 +574,8 @@ lobby, the lobby's 1v1 mode icon and top-left player icon shrunk and off-center,
   buggy (`docs/port/bugs.md`). Super made the site public without Access, wants 21-character names, rating and
   rating-based matchmaking 1:1, native clients on our WebSocket with UDP optional for self-hosting (1.27, 1.28); Task
   15 started, champions move to 16.
+- **2026-12-10**: Task 15 done (v0.15.0): public-safe device guests with a recovery code, rate limits and caps; QUIC
+  (`--udp-bind`) next to the WebSocket with native clients defaulting to our `wss://` server; four subagents fixed the
+  ramp edits, the boot page, the lobby (character, mode button, names), 21-character names, matchmaking by trophies with
+  the original's widening window, and self-hosting (guide, Join server, server in packages). Measured: QUIC holds up
+  under 5 % loss where TCP stalls.
