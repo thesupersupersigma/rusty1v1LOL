@@ -613,8 +613,10 @@ pub fn reduce_cooldown(w: &mut World, id: EntityId, slot: usize, amount: f32) {
     }
 }
 
-/// `CancelActiveAbilityRPC`: the pending cooldown and deactivation are dropped (the slot's token is cancelled); the
-/// family's `Cancel` decides what happens next.
+/// `CancelActiveAbilityRPC`: `PlayerAbilitySlot.CancelAbility` cancels the slot's token, and the awaits of a duration
+/// ability's `ApplyCooldown` / `DeactivateAbility` return at once (`AsyncHelper.WaitForSeconds` uses
+/// `SuppressCancellationThrow`), so the cooldown starts and the slot deactivates now; then the ability's
+/// `ICancelableAbility.Cancel`. A persistent ability has nothing pending: its `Cancel` ends it.
 pub fn cancel(w: &mut World, id: EntityId, slot: usize, events: &mut Vec<SimEvent>) {
     let Some(s) = kit_mut(w, id).and_then(|k| k.slots.get_mut(slot)) else {
         return;
@@ -622,9 +624,12 @@ pub fn cancel(w: &mut World, id: EntityId, slot: usize, events: &mut Vec<SimEven
     if s.ability.is_none() || !s.activated {
         return;
     }
-    s.ends = None;
+    let pending = s.ends.is_some();
     let a = s.ability.expect("checked");
     push(events, id, AbilityEvent::Cancelled { slot: slot as u8 });
+    if pending {
+        finish(w, id, slot, events);
+    }
     if let Some(class) = class_of(w, a) {
         match class.family() {
             Family::Mobility => mobility::cancel(w, id, slot, class, events),
