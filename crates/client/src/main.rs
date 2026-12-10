@@ -26,6 +26,7 @@ mod hud;
 mod ik;
 mod input;
 mod items_view;
+mod lobby_player;
 mod locker;
 mod matchui;
 mod menu;
@@ -218,6 +219,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             emote_view::EmoteViewPlugin,
             quests::QuestsPlugin,
             social::SocialPlugin,
+            lobby_player::LobbyPlayerPlugin,
         ))
         .add_systems(
             Update,

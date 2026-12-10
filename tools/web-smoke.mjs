@@ -1,5 +1,5 @@
-// Web smoke test: loads dist/web in headless Chromium (software WebGL2) offline and online, presses
-// "Click to play", walks for two seconds and fails on any panic, page error, shader error or a game
+// Web smoke test: loads dist/web in headless Chromium (software WebGL2) offline and online, waits for the
+// page to go into the game by itself (no click gate since Task 15, B-03), walks for two seconds and fails on any panic, page error, shader error or a game
 // that never starts playing (the online run wears a non-default skin, `&skin=`). Needs Node 22+ (built-in WebSocket) and a Chromium; no npm packages.
 //
 //   cd ~/rusty1v1LOL && node tools/web-smoke.mjs [--chrome <path>] [--shots <dir>] [--web <dir>]
@@ -143,16 +143,16 @@ async function open(url, label, extraFlags = []) {
     writeFileSync(join(shots, name), Buffer.from(data, 'base64'));
   };
   const close = () => { ws.close(); c.killedOnPurpose = true; c.kill('SIGTERM'); };
-  // Loading: the button is enabled once the wasm has started; then it is pressed.
+  // Loading: the page's overlay shows the download and goes away by itself once the wasm has started; no button
+  // (B-03). The game's own first click (pointer lock, audio) is the test's.
   const start = async () => {
     let ready = false;
     for (let t = 0; t < 600 && !ready && !errors.length; t++) {
-      ready = await evaluate("!document.getElementById('play').disabled");
+      ready = await evaluate("document.getElementById('overlay').hidden && !document.getElementById('play')");
       if (!ready) await sleep(500);
     }
     if (errors.length) throw new Error(`page error while loading: ${errors[0]}`);
-    if (!ready) throw new Error(`never ready: ${await evaluate("document.getElementById('status').textContent")}`);
-    await evaluate("document.getElementById('play').click()");
+    if (!ready) throw new Error(`never went into the game: ${await evaluate("document.getElementById('status').textContent")}`);
   };
   return { page, evaluate, screenshot, logs, errors, close, start, net };
 }

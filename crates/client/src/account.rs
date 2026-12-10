@@ -197,7 +197,6 @@ impl Account {
 
     /// Signs this device in with a recovery code (another device's token on this server); a wrong code keeps the
     /// current account and sets [`Account::recover_error`].
-    #[allow(dead_code)] // the recovery code UI comes in Task 15 B3, which drops this allow
     pub fn recover(&mut self, profile: &mut Profile, code: &str) {
         let code = normalize_code(code);
         if self.base.is_empty() || self.pending.is_some() || code.is_empty() {
@@ -211,7 +210,6 @@ impl Account {
     }
 
     /// The backend's address (`https://host/api/v1`), the key of this server's token in the profile.
-    #[allow(dead_code)] // the recovery code UI comes in Task 15 B3, which drops this allow
     pub fn base(&self) -> &str {
         &self.base
     }
@@ -238,7 +236,6 @@ impl Account {
 }
 
 /// This device's recovery code on the server at `base` (its guest token, in groups of four), if it has one.
-#[allow(dead_code)] // the recovery code UI comes in Task 15 B3, which drops this allow
 pub fn recovery_code(profile: &Profile, base: &str) -> Option<String> {
     let t = profile.guest_tokens.get(base)?;
     let chars: Vec<char> = t.chars().collect();

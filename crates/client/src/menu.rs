@@ -405,8 +405,9 @@ fn show(
         // The locker button is switched off in this build (skins moved to the champion screens,
         // which need the backend); it is the way to the locker here (inferred).
         set_display(&mut nodes, lobby.get("LockerButton"), true);
-        // `ProfilePanelHandler`: the nickname, else "Click to change name"; the avatar is the default
-        // one (the original shows the equipped skin's portrait, inferred), not the loading spinner.
+        // `ProfilePanelHandler`: the nickname, else "Click to change name"; the avatar shows the equipped
+        // skin's thumbnail (`OnNoUserInfo`: `_defaultAvatarImage.SetSpriteAsync(GetSkinOrDefault(
+        // GetEquippedSkin()).ThumbnailPath)`), not the loading spinner.
         let avatar = "TopLeftLayout/ProfilePanel/ProfileContainer/ProfileBg/AvatarBg";
         let at = |p: &str| lobby.get(&format!("{avatar}/{p}"));
         let named = profile.name.is_some();
@@ -420,6 +421,7 @@ fn show(
         );
         set_display(&mut nodes, at("Avatar"), false);
         set_display(&mut nodes, at("AvatarDefault"), true);
+        skin_avatar(&mut images, at("AvatarDefault"), &game, &profile, &server);
         // The selected mode on the mode button (`ChangeModeButton.UpdateButton`), with its wins
         // (`ShowWinCount`: "Wins: {0}", for modes that count, `matchui::counts`).
         let button = "BottomPanel/ChangeModeButtonChapter2/Button";
@@ -443,19 +445,11 @@ fn show(
                 &crate::ui::text::format(template, &[&wins.to_string()]),
             );
         }
-        // The card art of the mode (`ChangeModeButton.UpdateButton` sets `_image` from its `ModeUI`).
-        let sprite = ui
-            .file
-            .modes
-            .iter()
-            .find(|m| m.mode == profile.mode)
-            .and_then(|m| m.sprite.clone());
-        let img = lobby.get(&format!("{button}/ModeImg"));
-        set_display(&mut nodes, img, sprite.is_some());
-        if let (Some(img), Some(s)) = (img.and_then(|e| images.get_mut(e).ok()), sprite) {
-            let mut img = img;
-            img.image = server.load(format!("ui/sprites/{s}.png"));
-        }
+        // No mode art (B-05): `ChangeModeButton.UpdateButton` only swaps `_image`'s sprite, and that image
+        // (`ModeImg` #120460) is inactive in the scene with nothing that activates it (no code, no event), so
+        // the original's lobby button shows the mode's name on its panel. Showing it drew the card art cut
+        // off at the button's left edge.
+        set_display(&mut nodes, lobby.get(&format!("{button}/ModeImg")), false);
         let mode_name = mode_display(&ui, &profile.mode);
         set_text(
             &mut texts,
@@ -500,6 +494,31 @@ fn show(
 /// of that index, as "<colour> Team" in the scene's options).
 fn team_label(t: u8) -> String {
     crate::arena_board::team_name(t as usize)
+}
+
+/// A profile panel's avatar: the equipped skin's thumbnail (`ProfilePanelHandler`, `SkinProductData.ThumbnailPath`;
+/// `skins.ron` `thumbnail`, cut into `ui/skins/` like the locker's items).
+pub fn skin_avatar(
+    images: &mut Query<&mut ImageNode>,
+    e: Option<Entity>,
+    game: &Game,
+    profile: &Profile,
+    server: &AssetServer,
+) {
+    let skins = &game.data.skins;
+    let Some(skin) = skins.by_id(crate::locker::equipped(skins, profile)) else {
+        return;
+    };
+    let path = format!("{}/skins/{}.png", crate::ui::ART, skin.thumbnail);
+    if let Some(mut img) = e.and_then(|e| images.get_mut(e).ok()) {
+        if img
+            .image
+            .path()
+            .is_none_or(|p| p.path().to_str() != Some(path.as_str()))
+        {
+            img.image = server.load(path);
+        }
+    }
 }
 
 /// A mode's name as the mode cards show it (`ModesMenuSettings`' display names).

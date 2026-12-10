@@ -765,6 +765,22 @@ fn paint(
                         .entity(n)
                         .insert((Clickable::default(), RelativeCursorPosition::default()));
                 }
+                // B-08: these unused containers' light blue (0.655, 0.784, 1) was faint over the sky. The
+                // original's names are `PartyPlayer._playerName` (`PlayerData/DataUI/Name` #78566): white, in
+                // `Blinker-Bold-Overlay SDF` (no outline). The dark shadow is ours, as the names here stand over
+                // the sky rather than the characters **(inferred)**.
+                if let Some(l) = names
+                    .get(&format!("NameContainer{i}/NameText (TMP)"))
+                    .and_then(|e| labels.get(e).ok())
+                {
+                    commands.entity(l.0).insert((
+                        TextColor(Color::WHITE),
+                        TextShadow {
+                            offset: Vec2::splat(2.0),
+                            color: Color::srgba(0.129, 0.165, 0.278, 0.9),
+                        },
+                    ));
+                }
             }
         }
         let members = party.as_ref().map(|p| order(p, me)).unwrap_or_default();
