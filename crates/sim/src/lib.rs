@@ -6,6 +6,7 @@
 
 pub use rusty1v1_data as data;
 
+pub mod abilities;
 pub mod arena;
 pub mod ball;
 pub mod bot;

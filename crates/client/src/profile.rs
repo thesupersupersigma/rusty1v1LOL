@@ -73,6 +73,9 @@ pub struct Profile {
     pub skin: Option<String>,
     /// The equipped pickaxe, an id of `locker.ron`; `None` is the default (`EquippedWeaponSkins`).
     pub pickaxe: Option<String>,
+    /// The champion played, an id of `abilities.ron` (`UserChampions.SelectedChampion`); `None` is the default
+    /// (Quick, `GameProperties.DefaultChampion`). Task 16.
+    pub champion: Option<String>,
     /// The emote wheel's slots, ids of `locker.ron` (`""`: empty); `None` is the default wheel
     /// (`ServerUser.Skins.EquippedEmotes`).
     pub emotes: Option<Vec<String>>,
@@ -95,6 +98,7 @@ impl Default for Profile {
             name: None,
             skin: None,
             pickaxe: None,
+            champion: None,
             emotes: None,
             mode: DEFAULT_MODE.into(),
             server: String::new(),

@@ -425,7 +425,7 @@ pub fn step(w: &mut World, events: &mut Vec<SimEvent>) {
                     let def = &sp.explosive[i];
                     w.projectiles = Some(st);
                     sync(w);
-                    explode(w, by, None, def.origin, &def.explosion, events);
+                    explode(w, by, Blast::Prop, def.origin, &def.explosion, events);
                     st = w.projectiles.take().expect("put back above");
                 }
                 None => {}
@@ -627,7 +627,7 @@ fn impact(w: &mut World, s: &Shot, hit: Contact, events: &mut Vec<SimEvent>) {
         explode(
             w,
             Some(s.owner),
-            Some((s.slot, &def)),
+            Blast::Weapon(s.slot, &def),
             hit.point,
             &def.explosion,
             events,
@@ -649,12 +649,24 @@ fn impact(w: &mut World, s: &Shot, hit: Contact, events: &mut Vec<SimEvent>) {
 
 // ---------------------------------------------------------------- explosions
 
-/// `ExplosionProcessor.ProcessExplosion` at `pos`. `weapon`: the slot and the weapon of a weapon's blast
-/// (its stats deal the damage); `None`: a prop's (`GetExplosionDamage`). `source`: who caused it.
+/// What set off a blast, which decides its damage (`ExplosionProcessor.ApplyDamage`).
+#[derive(Debug, Clone, Copy)]
+pub enum Blast<'a> {
+    /// A prop's (`GetExplosionDamage`).
+    Prop,
+    /// A weapon's: the slot and the weapon, whose stats deal the damage (`ProcessHitDamage(weapon)`).
+    Weapon(u8, &'a WeaponDef),
+    /// An ability's (an index of `abilities.ron`): `DamageToPlayers` is the ability damage multiplier for
+    /// players, `DamageToBuildings` flat for builds (`ProcessHitDamage(ability)`, Task 16).
+    Ability(u16),
+}
+
+/// `ExplosionProcessor.ProcessExplosion` at `pos`. `blast`: what set it off (its damage rules).
+/// `source`: who caused it.
 pub fn explode(
     w: &mut World,
     source: Option<EntityId>,
-    weapon: Option<(u8, &WeaponDef)>,
+    blast: Blast,
     pos: Vec3,
     data: &ExplosionData,
     events: &mut Vec<SimEvent>,
@@ -686,7 +698,7 @@ pub fn explode(
         .collect();
     for v in victims {
         // `ShouldProcessDamage`: a weapon's or ability's blast spares the source's teammates.
-        let spared = weapon.is_some() && source.is_some_and(|s| mates(w, s, v));
+        let spared = !matches!(blast, Blast::Prop) && source.is_some_and(|s| mates(w, s, v));
         let c = center(w, v);
         let to = c - pos;
         // `Physics.Linecast(blast, centre)`, cast back from the centre: a blast on a surface does not
@@ -697,19 +709,34 @@ pub fn explode(
                 .is_some_and(|t| t < len - 0.01);
         if !spared && !obscured {
             let feet = w.avatars[v as usize].pos;
-            match weapon {
-                Some((slot, def)) => {
+            match blast {
+                Blast::Ability(ability) => {
+                    if let Some(s) = source {
+                        crate::abilities::hit_player(
+                            w,
+                            s,
+                            v,
+                            ability,
+                            data.damage_to_players,
+                            0.0,
+                            events,
+                        );
+                    }
+                }
+                Blast::Weapon(slot, def) => {
                     let s = source.expect("a weapon's blast has a shooter");
                     let lv = combat::level(def);
                     if v == s && !def.can_damage_self {
                         // `ShouldProcessHit`: `Self` only with `CanDamageSelf`.
                     } else {
                         let a = &w.avatars[s as usize];
-                        let base = combat::player_base_damage(def, a.max_health, a.max_armor);
+                        let base = combat::player_base_damage(def, a.max_health, a.max_armor)
+                            * crate::abilities::damage_mult(w, Some(s), v);
                         let dist = feet.distance(pos);
                         let mult = combat::distance_multiplier(def, dist);
                         let mut d =
                             combat::hit_damage(base, 1, 0, lv.damage.headshot_multiplier, mult);
+                        d = crate::abilities::damage_bonus(w, s, v, feet, d);
                         if v == s {
                             d = (d as f32 * lv.damage.damage_to_self_mult).ceil() as i32;
                         }
@@ -734,14 +761,15 @@ pub fn explode(
                         );
                     }
                 }
-                None => {
+                Blast::Prop => {
                     let a = &w.avatars[v as usize];
                     let mut base = data.damage_to_players;
                     if data.is_percentage_damage {
                         base = (a.max_health as f32 * (base / 100.0)).ceil();
                     }
                     let d = base - base * (c.distance(pos) * data.damage_fall_off / r);
-                    let d = d as i32;
+                    // `GetExplosionDamage`: times the target's `DefenceMultiplier` (`ExplosionProcessor.cs:173`).
+                    let d = (d * crate::abilities::damage_mult(w, None, v)) as i32;
                     if d > 0 {
                         w.damage(v, source, DamageCause::Explosion, d, false, false, events);
                     }
@@ -769,8 +797,9 @@ pub fn explode(
         .collect();
     for (pid, at) in pieces {
         let dist = at.distance(pos);
-        let d = match weapon {
-            Some((slot, def)) => {
+        let d = match blast {
+            Blast::Ability(_) => data.damage_to_buildings as i32,
+            Blast::Weapon(slot, def) => {
                 let d = combat::building_damage(def, 1, combat::distance_multiplier(def, dist));
                 if let Some(s) = source {
                     events.push(SimEvent::Hit {
@@ -786,7 +815,7 @@ pub fn explode(
                 }
                 d
             }
-            None => prop_blast_damage(data, at, pos),
+            Blast::Prop => prop_blast_damage(data, at, pos),
         };
         let by = source.unwrap_or(EntityId::MAX);
         w.damage_piece(pid, by, d, false, events);
@@ -811,8 +840,10 @@ pub fn explode(
     for i in hit {
         let at = sp.explosive[i].center;
         let dist = at.distance(pos);
-        let d = match weapon {
-            Some((slot, def)) => {
+        let d = match blast {
+            // (inferred) a prop takes an ability's blast like a build.
+            Blast::Ability(_) => data.damage_to_buildings as i32,
+            Blast::Weapon(slot, def) => {
                 let d = combat::building_damage(def, 1, combat::distance_multiplier(def, dist));
                 if let Some(s) = source {
                     events.push(SimEvent::Hit {
@@ -828,7 +859,7 @@ pub fn explode(
                 }
                 d
             }
-            None => prop_blast_damage(data, at, pos),
+            Blast::Prop => prop_blast_damage(data, at, pos),
         };
         damage_prop(w, i, source, d, events);
     }

@@ -231,6 +231,7 @@ impl Lobby {
                             mode,
                             team,
                             pickaxe,
+                            champion,
                         }) if w.hello.is_none() => {
                             // A signed-in player is the account's name (`api`: names are unique).
                             let bytes = match &w.signed {
@@ -245,6 +246,7 @@ impl Lobby {
                                         mode: mode.clone(),
                                         team,
                                         pickaxe,
+                                        champion,
                                     })
                                 }
                             };
@@ -597,7 +599,7 @@ mod tests {
             Box::new(client),
             data.clone(),
             name,
-            (&data.skins.default, ""),
+            (&data.skins.default, "", ""),
             mode,
             None,
             0,
@@ -627,7 +629,7 @@ mod tests {
             Box::new(client),
             data.clone(),
             &name,
-            (&data.skins.default, ""),
+            (&data.skins.default, "", ""),
             mode,
             None,
             0,
@@ -668,7 +670,7 @@ mod tests {
             Box::new(client),
             data.clone(),
             &name,
-            (&data.skins.default, ""),
+            (&data.skins.default, "", ""),
             mode,
             None,
             0,

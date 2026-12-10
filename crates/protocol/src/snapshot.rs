@@ -59,6 +59,8 @@ pub struct Ext {
     pub training: Option<rusty1v1_sim::training::State>,
     /// Task 13: projectiles, explosive props, platform riders, lock-ons.
     pub projectiles: Option<rusty1v1_sim::projectile::State>,
+    /// Task 16: champions, ability slots, statuses and the abilities' constructs.
+    pub abilities: Option<rusty1v1_sim::abilities::State>,
 }
 
 impl Ext {
@@ -71,6 +73,7 @@ impl Ext {
             zombies: s.zombies.clone(),
             training: s.training.clone(),
             projectiles: s.projectiles.clone(),
+            abilities: s.abilities.clone(),
         }
     }
 }
@@ -157,6 +160,7 @@ impl Snapshot {
                 zombies: None,
                 training: None,
                 projectiles: None,
+                abilities: None,
             },
             (Some(t), Some(b)) if b.tick == t => b.clone(),
             (Some(t), _) => return Err(ProtocolError::MissingBaseline(t)),
@@ -195,7 +199,7 @@ impl Snapshot {
             let e = (**e).clone();
             (s.items, s.bots, s.br, s.ball, s.zombies, s.training) =
                 (e.items, e.bots, e.br, e.ball, e.zombies, e.training);
-            s.projectiles = e.projectiles;
+            (s.projectiles, s.abilities) = (e.projectiles, e.abilities);
         }
         Ok(s)
     }

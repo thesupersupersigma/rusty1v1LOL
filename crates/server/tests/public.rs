@@ -329,6 +329,7 @@ fn quic_signs_in_like_the_websocket() {
             mode: "1v1".into(),
             team: None,
             pickaxe: String::new(),
+            champion: String::new(),
         }));
         for _ in 0..500 {
             if let Some(m) = c.recv() {

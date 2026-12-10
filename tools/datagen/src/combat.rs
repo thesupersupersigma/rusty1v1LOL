@@ -522,8 +522,41 @@ fn abilities(re: &Path, rip: &Path) -> Res<AbilitiesFile> {
         base_ability_damage_modifier: yaml_scalar(&reg, "_baseAbilityDamageModifier")?.parse()?,
         base_ability_power_score_multiplier: yaml_scalar(&reg, "_baseAbilityPowerScoreMultiplier")?
             .parse()?,
+        champions: champions(re, &abilities)?,
+        // `GameProperties.DefaultChampion` (`DEC/Lol/OneVsOne/Settings/GameProperties.cs:211`), a code constant.
+        default_champion: "lol.1v1.champions.quick".to_owned(),
         abilities,
     })
+}
+
+/// `champions.csv` (Task 01, from `Champions.asset`): abilities by asset name, resolved to ids.
+fn champions(re: &Path, abilities: &[AbilityDef]) -> Res<Vec<ChampionDef>> {
+    let t = read_csv(&re.join("combat/champions.csv"))?;
+    let id_of = |r: &Row, h: &str| -> Res<Option<String>> {
+        let name = r.str(h)?.trim();
+        if name.is_empty() {
+            return Ok(None);
+        }
+        let a = abilities
+            .iter()
+            .find(|a| a.asset == name)
+            .ok_or_else(|| format!("champions.csv: {h} {name:?} is not an ability"))?;
+        Ok(Some(a.id.clone()))
+    };
+    let mut out = Vec::new();
+    for r in &t.rows {
+        out.push(ChampionDef {
+            asset: r.str("asset")?.to_owned(),
+            id: r.str("ID")?.to_owned(),
+            active: id_of(r, "Active")?,
+            passive: id_of(r, "Passive")?,
+            ultimate: id_of(r, "Ultimate")?,
+            base_power_score: r.str("BasePowerScore")?.parse()?,
+            power_score_increase_per_level: r.str("PowerScoreIncreasePerLevel")?.parse()?,
+        });
+    }
+    out.sort_by(|a, b| a.asset.cmp(&b.asset));
+    Ok(out)
 }
 
 /// Python dict repr as written by the Task 01 scripts: `{'Radius': 6, 'Force': 1000}` (flat, no commas in values).

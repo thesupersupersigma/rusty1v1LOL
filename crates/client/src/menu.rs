@@ -560,7 +560,11 @@ pub fn play(
             None,
             setup.netsim,
             &name,
-            (&skin, profile.pickaxe.as_deref().unwrap_or_default()),
+            (
+                &skin,
+                profile.pickaxe.as_deref().unwrap_or_default(),
+                profile.champion.as_deref().unwrap_or_default(),
+            ),
         ) {
             Ok(j) => j,
             Err(e) => {
@@ -576,7 +580,11 @@ pub fn play(
             crate::net::connect(&crate::account::with_token(&url, profile)),
             &game.data,
             &name,
-            (&skin, profile.pickaxe.as_deref().unwrap_or_default()),
+            (
+                &skin,
+                profile.pickaxe.as_deref().unwrap_or_default(),
+                profile.champion.as_deref().unwrap_or_default(),
+            ),
             &url,
             &mode.mode_name,
             profile

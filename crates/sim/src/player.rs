@@ -388,6 +388,32 @@ fn foot_offset(cfg: &Config, crouched: bool) -> f32 {
     s[0].y - r
 }
 
+/// What abilities and status effects change in a movement step (`abilities::mods`, Task 16). The
+/// default changes nothing.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Mods {
+    /// `generalSpeedMultiplier`: the product of `ApplySpeedMultiplier(1 + pct / 100)` (statuses, passives);
+    /// it scales the speed like the weapon's `channelSpeedMultiplier` (`vThirdPersonController.cs:243-276`).
+    pub speed: f32,
+    /// Times the gravity (and the extra gravity) while airborne (Death From Above's slow fall).
+    pub gravity: f32,
+    /// No walking or jumping from the input (immobilised, a channel that roots).
+    pub rooted: bool,
+    /// The body's velocity for this step, replacing the input, jump and gravity (a dash, a pull, a flight).
+    pub velocity: Option<Vec3>,
+}
+
+impl Default for Mods {
+    fn default() -> Self {
+        Self {
+            speed: 1.0,
+            gravity: 1.0,
+            rooted: false,
+            velocity: None,
+        }
+    }
+}
+
 /// One movement step for a human avatar. Emits `Jumped`, `Landed` and `CrouchChanged`; returns
 /// the fall height when it just landed (fall damage is the caller's, it needs health).
 pub fn move_avatar(
@@ -395,10 +421,23 @@ pub fn move_avatar(
     input: &PlayerInput,
     cfg: &Config,
     solids: &[&Solid],
+    mods: &Mods,
     events: &mut Vec<SimEvent>,
 ) -> Option<f32> {
     let m = &cfg.player.movement;
     let dt = cfg.dt;
+    let rooted_input;
+    let input = if mods.rooted || mods.velocity.is_some() {
+        rooted_input = PlayerInput {
+            move_x: 0.0,
+            move_y: 0.0,
+            jump: false,
+            ..*input
+        };
+        &rooted_input
+    } else {
+        input
+    };
     // `currentKnockbackDuration -= Time.deltaTime` (`vThirdPersonMotor.cs:722-726`).
     a.knockback = (a.knockback - dt).max(0.0);
 
@@ -512,9 +551,16 @@ pub fn move_avatar(
         } else {
             0.0
         };
-        vy += (cfg.player.time.gravity_y + extra) * dt;
+        vy += (cfg.player.time.gravity_y + extra) * mods.gravity * dt;
     }
     a.vel = Vec3::new(vh.x, vy, vh.y);
+    if let Some(v) = mods.velocity {
+        a.vel = v;
+        a.jump_ticks = 0;
+        if v.y > 0.0 {
+            a.grounded = false;
+        }
+    }
 
     sweep(a, cfg, solids);
     // `PlayerBoundaries`, box modes: the body is held inside the map's box, before the ground
