@@ -13,7 +13,10 @@ bundles (the string tables). Writes, all under ignored/assets/ui/ (never git):
   fonts/<TMP font asset>.<ttf|otf>   the source font of each TMP font asset the layouts name
   texts_en.ron         (tables: {<table GUID>: {<key id>: text}}, table_names: {<GUID>: name},
                         nodes: {"<scene>#<GameObject>": the TMP text as authored},
-                        modes: {<mode>: its name on the mode cards, ModesMenuSettings})
+                        modes: {<mode>: its name on the mode cards, ModesMenuSettings},
+                        abilities: {<ability id>: (name, description)}, `Ability.DisplayName` and
+                        `DescriptionFormat` of each Ability asset (Task 16),
+                        champions: {<champion id>: [(kind, long, short)]}, `ChampionData.UpgradeTexts`)
   manifest.ron         every file above with where it came from
 Other languages in the build: Spanish (es) and Hebrew (he), not extracted.
 """
@@ -30,7 +33,8 @@ from PIL import Image
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 EXP = os.path.join(ROOT, "ignored/ripped/unity/AssetRipper_export_20261111_234728/ExportedProject/Assets")
 BUNDLES = os.path.join(ROOT, "ignored/1v1.LOL/1v1_LOL_Data/StreamingAssets/aa/StandaloneWindows64")
-OUT = os.path.join(ROOT, "ignored/assets/ui")
+# UI_ASSETS_OUT: write elsewhere (a worktree's own copy, for a check), else the shared folder.
+OUT = os.environ.get("UI_ASSETS_OUT") or os.path.join(ROOT, "ignored/assets/ui")
 SCENES = ("MainMenu", "NormalMap")
 
 
@@ -153,6 +157,77 @@ def mode_names(shared, strings, keys):
     return out
 
 
+def yaml_scalar(text, key):
+    """The value of `key:` in Unity YAML: plain, 'single' or "double" quoted, folded over lines as AssetRipper
+    writes long strings (a line break is a space, an empty line a newline)."""
+    m = re.search(r"^( *)" + re.escape(key.strip()) + r": ?(.*)$", text, re.M)
+    if not m:
+        return None
+    indent, first = len(m.group(1)), m.group(2)
+    rest = text[m.end() + 1:].split("\n")
+    quote = first[:1] if first[:1] in "'\"" else ""
+    raw = [first]
+    for ln in rest:
+        if quote:
+            body = "\n".join(raw)
+            closed = re.search(r'(?<!\\)"\s*$', body[1:]) if quote == '"' else re.search(r"(?<!')'\s*$|^'.*[^']'\s*$", body)
+            if len(body) > 1 and closed and (quote == "'" or not body[1:].rstrip().endswith('\\"')):
+                break
+        elif not ln.startswith(" " * (indent + 1)) or not ln.strip():
+            break
+        raw.append(ln)
+    lines = [raw[0]] + [l.strip() for l in raw[1:]]
+    folded = ""
+    for i, l in enumerate(lines):
+        if i == 0:
+            folded = l
+        elif l == "":
+            folded += "\n"
+        else:
+            folded += ("" if folded.endswith("\n") else " ") + l
+    if quote == '"':
+        return json.loads(folded.strip())
+    if quote == "'":
+        return folded.strip()[1:-1].replace("''", "'")
+    return folded.strip()
+
+
+def ability_texts():
+    """Every `Ability` asset (`MonoBehaviour/*.asset` with an `Ability.ID`): its name and description format
+    (`ChampionAbilityDisplay`: `ability.DisplayName`, `GetDescription(level)`)."""
+    out = {}
+    for f in glob.glob(os.path.join(EXP, "MonoBehaviour", "*.asset")):
+        text = open(f, encoding="utf-8").read()
+        if "<DescriptionFormat>k__BackingField" not in text:
+            continue
+        aid = yaml_scalar(text, "  <ID>k__BackingField")
+        if aid:
+            out[aid] = (yaml_scalar(text, "  <DisplayName>k__BackingField") or "",
+                        yaml_scalar(text, "  <DescriptionFormat>k__BackingField") or "")
+    return out
+
+
+def champion_texts():
+    """`ChampionData.UpgradeTexts` of each champion asset (`AbilityUpgradeCardDisplay`): per level, the
+    upgrade's `AbilityType` (0 active, 1 passive), long and short description."""
+    out = {}
+    for f in glob.glob(os.path.join(EXP, "MonoBehaviour", "*.asset")):
+        text = open(f, encoding="utf-8").read()
+        if "<UpgradeTexts>k__BackingField" not in text:
+            continue
+        cid = yaml_scalar(text, "  <ID>k__BackingField")
+        block = text[text.index("<UpgradeTexts>k__BackingField"):]
+        block = block[:block.find("\n  <", 1)] if "\n  <" in block[1:] else block
+        items = []
+        for part in block.split("\n  - ")[1:]:
+            part = "    " + part
+            items.append((int(yaml_scalar(part, "    UpgradeType") or 0),
+                          yaml_scalar(part, "    LongDescription") or "",
+                          yaml_scalar(part, "    ShortDescription") or ""))
+        out[cid] = items
+    return out
+
+
 def node_texts():
     out = {}
     for scene in SCENES:
@@ -179,6 +254,7 @@ def main():
     shared, strings, keys = tables(manifest)
     nodes = node_texts()
     modes = mode_names(shared, strings, keys)
+    abilities, champions = ability_texts(), champion_texts()
     with open(os.path.join(OUT, "texts_en.ron"), "w", encoding="utf-8") as fh:
         fh.write("(\n  tables: {\n")
         for g in sorted(strings):
@@ -195,8 +271,16 @@ def main():
         fh.write("  },\n  modes: {\n")
         for k in sorted(modes):
             fh.write(f"    {ron_str(k)}: {ron_str(modes[k])},\n")
+        fh.write("  },\n  abilities: {\n")
+        for k in sorted(abilities):
+            fh.write(f"    {ron_str(k)}: ({ron_str(abilities[k][0])}, {ron_str(abilities[k][1])}),\n")
+        fh.write("  },\n  champions: {\n")
+        for k in sorted(champions):
+            items = ", ".join(f"({a}, {ron_str(b)}, {ron_str(c)})" for a, b, c in champions[k])
+            fh.write(f"    {ron_str(k)}: [{items}],\n")
         fh.write("  },\n)\n")
     manifest.append(("texts_en.ron", "ignored/re/ui/{MainMenu,NormalMap}.nodes.jsonl (static TMP texts)", "Text"))
+    manifest.append(("texts_en.ron", "MonoBehaviour/*.asset (Ability and ChampionData texts)", "Text"))
     seen = set()
     with open(os.path.join(OUT, "manifest.ron"), "w", encoding="utf-8") as fh:
         fh.write("[\n")

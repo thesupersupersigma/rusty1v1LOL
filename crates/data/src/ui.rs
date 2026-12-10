@@ -24,6 +24,10 @@ pub struct UiFile {
     /// `_offlineModeUis`); their names are texts (`ignored/assets/ui/texts_en.ron`, `modes`).
     #[serde(default)]
     pub modes: Vec<UiMode>,
+    /// `AbilityUXData.Icon` by ability id (`Scripts/Gameplay/AbilitiesSystem/Data/*/* UX.asset`): the ability's
+    /// picture on the champion screens, the HUD's ability slot and the kill feed (Task 16).
+    #[serde(default)]
+    pub ability_icons: std::collections::BTreeMap<String, String>,
 }
 
 /// A `ModeUI`.
@@ -385,6 +389,7 @@ mod tests {
             }],
             sprites: vec![],
             modes: vec![],
+            ability_icons: Default::default(),
         };
         assert!(f.validate().is_err());
     }

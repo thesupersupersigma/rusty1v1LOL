@@ -7,7 +7,7 @@ pub const USAGE: &str =
                 [--script <scenario.ron>] [--screenshot <file.png> --screenshot-at <tick>]...
                 [--exit-at <tick>] [--connect ws://<host>:<port> [--name <name>]]
                 [--netsim latency=80ms,jitter=20ms,loss=2%] [--record <file.jsonl>]
-                [--skin <id>] [--camera <x,y,z,yaw,pitch>] [--capsules]
+                [--skin <id>] [--champion <id>] [--camera <x,y,z,yaw,pitch>] [--capsules]
                 [--server <host:port>] [--menu] [--auto <steps>]
 
   --mode            mode from modes.ron (default: Practice, or the script's)
@@ -24,6 +24,9 @@ pub const USAGE: &str =
   --name            your name online (default Player; web: &name=...)
   --skin            the skin you wear: an id of skins.ron, an id without its lol.1v1.playerskins.pack.
                     start (quick.cyber, 68) or its name (\"Cyber Quick\"); default: the original's, Quick (web: &skin=...)
+  --champion        the champion you play: an id of abilities.ron, an id without its lol.1v1.champions.
+                    start (violet, tron) or its name (\"Jade Dragon\"); default: the one chosen in the
+                    champion screens, else Quick (web: &champion=...)
   --netsim          offline only: delay and drop messages between the game and its in-process
                     server, to try the online prediction locally
   --record          write a session recording for tools/session-report (web build: F4)
@@ -55,6 +58,8 @@ pub struct Cli {
     pub name: Option<String>,
     /// What the player typed after `--skin`; `skins.ron` turns it into an id (boot).
     pub skin: Option<String>,
+    /// What the player typed after `--champion`; `abilities.ron` turns it into an id (boot).
+    pub champion: Option<String>,
     pub netsim: Option<NetSim>,
     pub record: Option<PathBuf>,
     /// Position, yaw and pitch (degrees) of a camera held in place, for screenshots.
@@ -119,6 +124,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, String> {
                 | "--connect"
                 | "--name"
                 | "--skin"
+                | "--champion"
                 | "--netsim"
                 | "--record"
                 | "--camera"
@@ -156,6 +162,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, String> {
             }
             "--name" => cli.name = Some(value),
             "--skin" => cli.skin = Some(value),
+            "--champion" => cli.champion = Some(value),
             "--netsim" => cli.netsim = Some(NetSim::parse(&value)?),
             "--record" => cli.record = Some(value.into()),
             "--server" => cli.server = Some(value),
@@ -212,7 +219,7 @@ fn size(s: &str) -> Option<(u32, u32)> {
     (w > 0 && h > 0).then_some((w, h))
 }
 
-/// Web build: `?connect=ws://host:port&name=Super&skin=quick.cyber` in the page's URL.
+/// Web build: `?connect=ws://host:port&name=Super&skin=quick.cyber&champion=violet` in the page's URL.
 #[cfg(target_arch = "wasm32")]
 pub fn from_page(mut cli: Cli) -> Cli {
     let search = web_sys::window()
@@ -230,6 +237,7 @@ pub fn from_page(mut cli: Cli) -> Cli {
             "connect" => cli.connect = Some(v),
             "name" => cli.name = Some(v),
             "skin" => cli.skin = Some(v),
+            "champion" => cli.champion = Some(v),
             "server" => cli.server = Some(v),
             "auto" => cli.auto = Some(v),
             _ => {}
@@ -261,7 +269,11 @@ mod tests {
             vec![("a.png".into(), 5), ("b.png".into(), 9)]
         );
         assert!(c.lockstep());
-        let c = p("--connect ws://100.101.174.125:9800 --name Super --skin quick.cyber").unwrap();
+        let c = p(
+            "--connect ws://100.101.174.125:9800 --name Super --skin quick.cyber --champion violet",
+        )
+        .unwrap();
+        assert_eq!(c.champion.as_deref(), Some("violet"));
         assert_eq!(c.connect.as_deref(), Some("ws://100.101.174.125:9800"));
         assert_eq!(c.name.as_deref(), Some("Super"));
         assert_eq!(c.skin.as_deref(), Some("quick.cyber"));
@@ -286,6 +298,7 @@ mod tests {
             "--seed",
             "--seed x",
             "--skin",
+            "--champion",
             "--camera 1,2,3",
             "--camera 1,2,3,x,5",
             "--windowed 800",

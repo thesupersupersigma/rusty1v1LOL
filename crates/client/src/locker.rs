@@ -24,8 +24,8 @@
 //!   **(inferred)**.
 //! * Rarity: the build has it only in the backend's data; a skin without one (`None` in `skins.ron`)
 //!   draws and sorts as `Common`, `RarityType`'s first value **(inferred)**.
-//! * The champion tabs under the screen (`BottomAnchor`, `ChampionsNavigationBar`) need the backend:
-//!   hidden, as the lobby hides its backend parts (`docs/port/ui.md` §5).
+//! * The champion tabs under the screen (`BottomAnchor`, `ChampionsNavigationBar`): Champions, Overview and Locker
+//!   (`champions.rs`, Task 16); Loadout hidden (loadouts are off).
 use bevy::camera::visibility::RenderLayers;
 use bevy::camera::RenderTarget;
 use bevy::core_pipeline::tonemapping::Tonemapping;
@@ -218,7 +218,7 @@ pub fn rarity(s: &Skin) -> Rarity {
     s.rarity.unwrap_or(Rarity::Common)
 }
 
-fn rarity_color(r: Rarity) -> Color {
+pub(crate) fn rarity_color(r: Rarity) -> Color {
     let [red, g, b] = RARITY_COLORS[r as usize];
     Color::srgb(red, g, b)
 }
@@ -470,7 +470,7 @@ fn sync(
         if open {
             locker.show(Category::Skins, data, &profile);
             // The parts this port changes once: Skins on, no new-item counters (`LockerQuntityNotifierUI` hides
-            // at 0); the champion tabs hidden; the list's mask graphic not drawn (`Scroll View` #49857:
+            // at 0); the champion tabs' state; the list's mask graphic not drawn (`Scroll View` #49857:
             // `Mask.m_ShowMaskGraphic` 0); the content sized by its fitter from the top (`ContentSizeFitter`
             // vertical preferred, pivot y 1); the wheel's slots take clicks (`DragClickHandler`).
             for (b, _) in CATEGORIES {
@@ -478,7 +478,8 @@ fn sync(
                 set_display(&mut nodes, at(""), true);
                 set_display(&mut nodes, at("/LockerNofication"), false);
             }
-            set_display(&mut nodes, tree.get("SafeArea/BottomAnchor"), false);
+            // The champion tabs (`ChampionsNavigationBar`, Task 16): the locker's tab active.
+            crate::champions::nav_bar(&mut nodes, tree, "SafeArea/BottomAnchor", Screen::Locker);
             if let Some(e) = tree.get(SCROLL) {
                 commands.entity(e).remove::<(BackgroundColor, ImageNode)>();
             }

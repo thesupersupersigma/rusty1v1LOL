@@ -125,6 +125,23 @@ const SCREENS: &[(&str, &str, i64, &[i64])] = &[
     ("confirmation", "MainMenu", 70112, &[]),
     ("toast", "MainMenu", 87585, &[]),
     ("party_popup", "MainMenu", 128263, &[]),
+    // Task 16 (champions): OverlayCanvas's ChampionSelectionScreen (`ChampionSelectionScreen`, its 10 pre-built
+    // `ChampionCard`s), ChampionOverviewScreen (`ChampionOverviewScreen`) without its loadout part
+    // (`LoadoutPlayer`: stats, weapon and armor slots; loadouts are off, brainstorm 1.16), and
+    // ChampionAbilitiesDetailsScreen (`ChampionAbilitiesInfoScreen`, its loadout part left out too) with its
+    // BackgroundCanvas background. The pre-built cards and skin items stay: the screens fill them by index.
+    ("champion_selection", "MainMenu", 110830, &[]),
+    ("champion_overview", "MainMenu", 17096, &[129905]),
+    // Its BackgroundCanvas background (`OverviewScreenBackground`) without the seasonal ones (Halloween 2021,
+    // Christmas 2021, battle pass season 2, chapter 2: off in the scene).
+    (
+        "champion_overview_background",
+        "MainMenu",
+        38041,
+        &[7503, 66993, 72029, 19658],
+    ),
+    ("champion_abilities", "MainMenu", 61991, &[50234]),
+    ("champion_abilities_background", "MainMenu", 21864, &[]),
 ];
 
 /// Like `KEEP_FIRST`, by GameObject: the trophy road's `Content` #42652 (a spacer and 74 tier items).
@@ -640,11 +657,8 @@ fn sprite(exp: &Path, name: &str) -> Res<UiSprite> {
     })
 }
 
-/// `Resources/ModesMenuSettings.asset`: every `ModeUI` (name, card sprite, layout), online list first.
-fn modes(exp: &Path, sprites: &mut BTreeSet<String>) -> Res<Vec<UiMode>> {
-    let path = exp.join("Assets/Resources/ModesMenuSettings.asset");
-    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    // Sprite GUID -> file name, from the export's sprite metas.
+/// Sprite GUID -> file name, from the export's sprite metas.
+fn sprite_guids(exp: &Path) -> Res<HashMap<String, String>> {
     let mut by_guid = HashMap::new();
     let dir = exp.join("Assets/Sprite");
     for f in std::fs::read_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))? {
@@ -659,6 +673,53 @@ fn modes(exp: &Path, sprites: &mut BTreeSet<String>) -> Res<Vec<UiMode>> {
             }
         }
     }
+    Ok(by_guid)
+}
+
+/// `AbilityUXData`: `<ID>` and `<Icon>` (a sprite) of every `* UX.asset` under the abilities' data folder.
+fn ability_icons(
+    exp: &Path,
+    sprites: &mut BTreeSet<String>,
+) -> Res<std::collections::BTreeMap<String, String>> {
+    let by_guid = sprite_guids(exp)?;
+    let mut out = std::collections::BTreeMap::new();
+    let root = exp.join("Assets/Scripts/Gameplay/AbilitiesSystem/Data");
+    let mut dirs = vec![root];
+    while let Some(d) = dirs.pop() {
+        for f in std::fs::read_dir(&d).map_err(|e| format!("{}: {e}", d.display()))? {
+            let p = f?.path();
+            if p.is_dir() {
+                dirs.push(p);
+                continue;
+            }
+            if !p.to_string_lossy().ends_with(" UX.asset") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&p)?;
+            let field = |k: &str| {
+                text.lines()
+                    .find_map(|l| l.trim().strip_prefix(k))
+                    .map(str::trim)
+            };
+            let id = field("<ID>k__BackingField:").filter(|s| !s.is_empty());
+            let icon = field("<Icon>k__BackingField:")
+                .and_then(|v| v.split("guid: ").nth(1))
+                .and_then(|g| by_guid.get(g.split(',').next().unwrap_or(g)));
+            if let (Some(id), Some(icon)) = (id, icon) {
+                sprites.insert(icon.clone());
+                out.insert(id.to_owned(), icon.clone());
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// `Resources/ModesMenuSettings.asset`: every `ModeUI` (name, card sprite, layout), online list first.
+fn modes(exp: &Path, sprites: &mut BTreeSet<String>) -> Res<Vec<UiMode>> {
+    let path = exp.join("Assets/Resources/ModesMenuSettings.asset");
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    // Sprite GUID -> file name, from the export's sprite metas.
+    let by_guid = sprite_guids(exp)?;
     let mut out: Vec<UiMode> = Vec::new();
     let mut offline = false;
     for line in text.lines() {
@@ -716,6 +777,7 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
     }
     let exp = export(re);
     let modes = modes(&exp, &mut sprites)?;
+    let ability_icons = ability_icons(&exp, &mut sprites)?;
     sprites.extend(HUD_SPRITES.iter().map(|s| s.to_string()));
     // The rank icons `RankBarDisplay` and the trophy road put in at run time (`LocalRanksData`).
     sprites.extend(crate::progression::sprites(re)?);
@@ -731,6 +793,7 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
         screens,
         sprites,
         modes,
+        ability_icons,
     };
     file.validate()?;
     Ok(vec![Output {

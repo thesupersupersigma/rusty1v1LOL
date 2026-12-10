@@ -212,6 +212,10 @@ pub struct Cosmetics {
     pub pickaxe: Option<String>,
     /// The emote wheel's slots (`""`: empty).
     pub emotes: Option<Vec<String>>,
+    /// The champion played, an id of `abilities.ron` (`UserChampions.SelectedChampion`; `None`: Quick). Task 16.
+    pub champion: Option<String>,
+    /// The skin equipped per champion (`ServerSkinsEntry.EquippedChampionSkins`), champion id → skin id.
+    pub champion_skins: Option<std::collections::BTreeMap<String, String>>,
 }
 
 /// `GET /api/v1/me`: the signed-in player's account.
