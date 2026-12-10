@@ -49,8 +49,10 @@ pub const PROTOCOL_VERSION: u16 = 8;
 pub const DEFAULT_PORT: u16 = 9800;
 /// Most inputs one [`ClientMsg::Input`] carries (the oldest unconfirmed first).
 pub const MAX_INPUTS: usize = 32;
-/// Longest player name, in characters.
-pub const MAX_NAME: usize = 24;
+/// Longest player name, in characters, everywhere (name fields, the backend, the lobby): **21**, Super's decision
+/// (2026-12-09, play test 5), a deliberate deviation from the original's 12 (`TMP_InputField.m_CharacterLimit: 12`
+/// on every name field, `ProfilePanelHandler.TruncateName`; `docs/port/backend.md` §4).
+pub const MAX_NAME: usize = 21;
 /// Largest message a server accepts from a client, on any transport (a full `Input` is about 1.5 KiB).
 pub const MAX_CLIENT_MSG: usize = 16 * 1024;
 
