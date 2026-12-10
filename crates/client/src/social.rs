@@ -22,6 +22,9 @@ use crate::ui::{srgba, Canvas, Clickable, Clicked, Disabled, Label, TextField, T
 pub const POLL: f32 = 2.0;
 /// `UiManager._defaultToastDuration`.
 const TOAST_SECONDS: f32 = 2.0;
+/// `PartyNameContainers`' name tags (`NameContainer1`..`8`). shortcut: a party of more than 8 shows no names past
+/// the 8th (the original's 16 characters each carried their own), add copies when parties that big are seen.
+pub const NAME_TAGS: usize = 8;
 /// `OnlineFriendsTooltip._cycleSeconds` in the scene.
 const CYCLE_SECONDS: f32 = 7.0;
 /// `GameProperties._onlineStatusColor`, `_offlineStatusColor`, `_unknownStatusColor`.
@@ -114,6 +117,11 @@ impl Social {
 
     fn party(&self) -> Option<&api::Party> {
         self.state.as_ref()?.party.as_ref()
+    }
+
+    /// The party's members, me first (`PartyRoomConnector.UpdatePartyMembersUI`); none outside a party.
+    pub fn members(&self, me: Option<u64>) -> Vec<api::Player> {
+        self.party().map(|p| order(p, me)).unwrap_or_default()
     }
 
     fn leads(&self, me: Option<u64>) -> bool {
@@ -754,7 +762,8 @@ fn paint(
             }
         }
     }
-    // The members' names where their characters stand (`PlayScreen/PartyNameContainers`, 8 of them).
+    // The members' names where their characters stand (`PlayScreen/PartyNameContainers`, 8 of them; placed over
+    // each character's head by `lobby_player.rs`).
     if let (Some(e), Some(names)) = (screens.get("party_names"), tree("party_names")) {
         set_shown(&mut commands, &mut nodes, e, party.is_some() && lobby_up);
         if !social.clickable_names {
@@ -784,7 +793,7 @@ fn paint(
             }
         }
         let members = party.as_ref().map(|p| order(p, me)).unwrap_or_default();
-        for i in 1..=8 {
+        for i in 1..=NAME_TAGS {
             let at = |p: &str| names.get(&format!("NameContainer{i}{p}"));
             let m = members.get(i - 1);
             set_display(&mut nodes, at(""), m.is_some());
@@ -1140,6 +1149,7 @@ mod tests {
                 .map(|id| api::Player {
                     id,
                     name: format!("p{id}"),
+                    skin: None,
                 })
                 .to_vec(),
             mode: String::new(),

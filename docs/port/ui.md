@@ -429,3 +429,35 @@ Chromium).
   id, a code field and "Sign in" where the panel's phone sign-in buttons are. A copied tree's root field works
   (`ui::fields` joins the path from the root).
 
+
+## 13. Task 16 (B5, carry-overs and accounts)
+
+* **The Profile screen's version text over a stat box** (B-12, carry-over from Task 15): the cause was the layout, not
+  the text. `Categories` #21 (the six stats) is scaled 0.8 about its pivot at its top edge, 451 below the screen's top,
+  and sized by its content (a 2 × 3 grid of 500 × 300 cells, 10 apart: 610 tall). Unity keeps the top edge in place;
+  Bevy scales about the centre, so the grid sat 0.2 × 610 / 2 = 61 units low and its second row of boxes ran into
+  `Debug/VersionText (TMP)` (#55, 397 below the centre). `ui::layout::place` now moves a scaled node that is not sized
+  in pixels on both axes (stretched or fitted) by (1 − scale) × (pivot − 0.5) of its own size, so its pivot stays put
+  as in Unity (test `a_scaled_fitted_node_keeps_its_pivot_in_place`). Other nodes this moves to their scene places:
+  the Challenges (quests) screen's `TabsTop` #52326 (scale 0.78, pivot top left) and the match results' `ResultPanel` #682 (scale
+  1.06, pivot top left); the rest so placed are inactive or scaled to 0.
+* **New recovery code** (B-14, `docs/port/backend.md` §3): a "New recovery code" button on the ID row (a copy of the
+  screen's `Logout` #99724, right of the code), and a dialog that is a copy of `ConfirmationPopup` #70112 (as Join
+  server's, §12): "Make a new recovery code? Your current code stops working at once...", Make new code / Cancel; then
+  "Your new recovery code: <code>. The old code no longer works. Write the new one down." or "No new code: <why>"
+  (too many today, no connection, the server's reason), OK. Our addition **(inferred)**: no such screen in the
+  original. Tests: `the_new_code_dialog_says_what_happened`, `account.rs`
+  `a_new_code_replaces_the_devices_token_only_when_the_server_gives_one`.
+* **The party on the lobby's platform** (B-13, `lobby_player.rs`): every member after me stands at the scene's
+  `PartyPlayer (1)`..`(15)` (`PartyPlayersManager._partyPlayers`, transforms from `MainMenu.unity`, listed in the
+  file) in their equipped skin (the backend lists party members' skins, `backend.md` §9.3), idling as the player does;
+  order: me, then the others as they joined (`PartyRoomConnector.UpdatePartyMembersUI`). With 3-4 players `Content`
+  moves to `SmallParty` #128023, with 5 or more to `BigParty` #67943, in a linear move of `_moveTime` = 1 s
+  (`ManageCamera`, `MoveCameToPos`): the camera moves back 0.56 and 2.82 stage units. The name tags (white with the
+  shadow of §12, "(Leader)" after the leader's name) are the party names moved over each character's head, where its
+  `PlayerData` canvas is (1.95 above the feet, #74798), projected through the stage's camera. Not ported: the
+  members' weapons in hand (`MainMenuPlayerWeaponSkinController`: no weapons in the lobby here), their emotes
+  (`EmotePlayer`), the rank icon in the tag, dragging to turn; a party of more than 8 has no tags past the 8th (8
+  name slots; the original had a tag per character). Tests: `party_players_stand_at_the_scenes_places`,
+  `the_camera_moves_back_for_bigger_parties`, `a_name_tag_floats_over_the_head`.
+* Screenshots: `ignored/screenshots/task16/accounts/`.

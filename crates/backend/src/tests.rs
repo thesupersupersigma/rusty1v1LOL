@@ -121,6 +121,58 @@ fn guests_get_an_account_and_choose_a_unique_name() {
 }
 
 #[test]
+fn a_new_recovery_code_replaces_the_old_one() {
+    let b = dev("recovery");
+    assert_eq!(
+        call(&b, "", "POST", "/me/recovery", "").0,
+        401,
+        "signed in only"
+    );
+    let old = guest(&b);
+    call(&b, &old, "PUT", "/me/name", r#"{"name":"Keeper"}"#);
+    let (s, v) = call(&b, &old, "POST", "/me/recovery", "");
+    assert_eq!(s, 200, "{v}");
+    let new = v["token"].as_str().unwrap().to_owned();
+    assert_eq!(new.len(), 26);
+    assert_ne!(new, old);
+    assert_eq!(
+        call(&b, &old, "GET", "/me", "").0,
+        401,
+        "the old code stops working at once"
+    );
+    let (s, me) = call(&b, &new, "GET", "/me", "");
+    assert_eq!(
+        (s, me["name"].as_str()),
+        (200, Some("Keeper")),
+        "same account"
+    );
+    // Only the hash is kept.
+    let logins: Vec<String> = b
+        .db()
+        .prepare("SELECT login FROM accounts")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    assert!(logins
+        .iter()
+        .all(|l| !l.contains(&new) && !l.contains(&old)));
+    // 3 at once, then 3 a day: the first call above and two more, then 429 (the token still works).
+    let mut t = new;
+    for _ in 0..2 {
+        let (s, v) = call(&b, &t, "POST", "/me/recovery", "");
+        assert_eq!(s, 200, "{v}");
+        t = v["token"].as_str().unwrap().to_owned();
+    }
+    assert_eq!(call(&b, &t, "POST", "/me/recovery", "").0, 429);
+    assert_eq!(call(&b, &t, "GET", "/me", "").0, 200);
+    // Another account has its own budget.
+    let other = guest(&b);
+    assert_eq!(call(&b, &other, "POST", "/me/recovery", "").0, 200);
+}
+
+#[test]
 fn guests_are_off_without_dev_mode() {
     let cfg = Config {
         db: temp_db("nodev"),

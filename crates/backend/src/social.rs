@@ -153,7 +153,11 @@ pub fn route(b: &Backend, me: &Account, req: &Request) -> Option<Reply> {
         }
     })();
     let r = r.and_then(|()| {
-        let v = view(&tx, me, now, req.method == "GET").map_err(db_err)?;
+        let mut v = view(&tx, me, now, req.method == "GET").map_err(db_err)?;
+        // Checked on the way in (`PUT /me/profile`) and again on the way out: only skins the data knows.
+        for m in v.party.iter_mut().flat_map(|p| &mut p.members) {
+            m.skin = m.skin.take().filter(|s| b.data.skins.find(s).is_some());
+        }
         tx.commit().map_err(db_err)?;
         Ok(v)
     });
@@ -470,6 +474,7 @@ fn player(id: u64, name: Option<String>) -> Player {
     Player {
         id,
         name: name.unwrap_or_else(|| NO_NAME.to_owned()),
+        skin: None,
     }
 }
 
@@ -580,10 +585,15 @@ fn view(db: &Connection, me: u64, now: u64, drain: bool) -> rusqlite::Result<Soc
     if let Some((id, mut p)) = party {
         p.members = db
             .prepare(
-                "SELECT a.id, a.name FROM party_members m JOIN accounts a ON a.id = m.account
-                 WHERE m.party = ?1 ORDER BY m.joined",
+                "SELECT a.id, a.name, json_extract(a.cosmetics, '$.skin') FROM party_members m
+                 JOIN accounts a ON a.id = m.account WHERE m.party = ?1 ORDER BY m.joined",
             )?
-            .query_map([id], |r| Ok(player(r.get(0)?, r.get(1)?)))?
+            .query_map([id], |r| {
+                Ok(Player {
+                    skin: r.get::<_, Option<String>>(2).ok().flatten(),
+                    ..player(r.get(0)?, r.get(1)?)
+                })
+            })?
             .collect::<rusqlite::Result<_>>()?;
         s.party = Some(p);
     }
@@ -728,6 +738,26 @@ mod tests {
         );
         assert_eq!(s, 200, "{v}");
         assert_eq!(v["party"]["members"].as_array().unwrap().len(), 2);
+        // The members' skins, for their characters in the lobby: a known one is shown, an unknown one (left in
+        // the database by older data) is not, and nobody else's list carries skins.
+        let skin = "lol.1v1.playerskins.pack.quick.cyber";
+        call(
+            &b,
+            &a,
+            "PUT",
+            "/me/profile",
+            &format!(r#"{{"cosmetics":{{"skin":"{skin}"}},"settings":null}}"#),
+        );
+        b.db()
+            .execute(
+                r#"UPDATE accounts SET cosmetics = '{"skin":"gone.skin"}' WHERE id = ?1"#,
+                [z_id],
+            )
+            .unwrap();
+        let (_, v) = call(&b, &z, "GET", "/social", "");
+        assert_eq!(v["party"]["members"][0]["skin"], skin);
+        assert!(v["party"]["members"][1].get("skin").is_none(), "{v}");
+        assert!(v["friends"][0].get("skin").is_none(), "{v}");
         assert_eq!(v["invites"].as_array().unwrap().len(), 0);
         // Alpha sees Zulu in the party.
         let (_, v) = call(&b, &a, "GET", "/social", "");

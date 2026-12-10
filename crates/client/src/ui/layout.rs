@@ -44,6 +44,15 @@ pub fn place(n: &UiNode, parent: Option<&UiLayout>) -> (Node, UiTransform) {
         transform.translation = Val2::new(tx, ty);
         if let (Val::Px(w), Val::Px(h), None) = (node.width, node.height, n.fit) {
             transform.translation = pivot_rotation(r, w, h);
+        } else if r.scale != [1.0; 2] {
+            // Unity scales about the pivot, Bevy about the centre: the centre moves by (1 - scale) of its distance
+            // from the pivot, a fraction of the node's own size, so it holds for stretched and fitted nodes too
+            // (the Profile screen's `Categories` #21, scale 0.8 about its top edge).
+            let pct = |v: Val| if let Val::Percent(p) = v { p } else { 0.0 };
+            transform.translation = Val2::percent(
+                pct(tx) + (1.0 - r.scale[0]) * (r.pivot[0] - 0.5) * 100.0,
+                pct(ty) - (1.0 - r.scale[1]) * (r.pivot[1] - 0.5) * 100.0,
+            );
         }
     }
     // A content size fitter sizes the node to what is in it.
@@ -363,6 +372,32 @@ mod tests {
         assert!((w - (828.0 - 35.659)).abs() < 1e-3 && (h - (119.9 - 13.0)).abs() < 1e-3);
         assert!((x - (7.83 + 35.659 / 2.0)).abs() < 1e-3, "{x}");
         assert!((y - (0.5 + 6.5)).abs() < 1e-3, "{y}");
+    }
+
+    #[test]
+    fn a_scaled_fitted_node_keeps_its_pivot_in_place() {
+        // The Profile screen's `Categories` #21: stretched across, 451 below the top, pivot at its top edge,
+        // scale 0.8, its height from its content. Unity keeps the top edge at 451 (centre 451 + 0.8 h / 2);
+        // Bevy scales about the centre, so the centre must move up by 0.2 h / 2 = 10 % of h.
+        let mut n = node(
+            [0.0, 1.0],
+            [1.0, 1.0],
+            [-0.639, -451.0],
+            [-83.077, 0.0],
+            [0.5, 1.0],
+        );
+        n.rect.scale = [0.8, 0.8];
+        n.fit = Some(UiFit(0, 2));
+        let (_, t) = place(&n, None);
+        assert_eq!(t.translation.x, Val::Percent(0.0), "pivot x in the middle");
+        assert!(
+            matches!(t.translation.y, Val::Percent(p) if (p + 10.0).abs() < 1e-4),
+            "{:?}",
+            t.translation.y
+        );
+        // With h = 610 (2 rows of 300 + 10): unscaled centre 451 + 305 = 756, moved by -61 to 695 = 451 + 0.8 * 305.
+        let h: f32 = 610.0;
+        assert!((451.0 + h / 2.0 - 0.1 * h - (451.0 + 0.8 * h / 2.0)).abs() < 1e-3);
     }
 
     #[test]
