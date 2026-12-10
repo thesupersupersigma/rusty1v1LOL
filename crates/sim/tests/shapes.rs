@@ -4,10 +4,12 @@
 mod common;
 use common::*;
 use glam::Vec3;
+use rusty1v1_sim::building::{reset_mask, tiles, RampEdit};
 use rusty1v1_sim::data::building::BuildingType::{self, *};
 use rusty1v1_sim::event::Target;
 use rusty1v1_sim::player::{body_spheres, rest_height};
 use rusty1v1_sim::{PlayerInput, SimEvent, World};
+use std::collections::HashSet;
 use std::f32::consts::FRAC_PI_2;
 
 const EAST: f32 = -FRAC_PI_2;
@@ -429,4 +431,191 @@ fn an_opening_does_not_stop_an_edit() {
     let through = Vec3::new(45.0, 1.75, -50.0);
     assert!(w.edit_target(p) == Ok(id), "{:?}", w.edit_target(p));
     edit(&mut w, p, id, 511, through);
+}
+
+/// Ramp edits drawn the original's way (`DirectionalEditableBuilding.HandleToggle`), tiles TL 0,
+/// TC 1, TR 2, ML 3, MR 4, BL 5, BC 6, BR 7: the path, the mask `GetStateByToggled` makes of it
+/// and the shape `RampBuilding.toggled_to_state` gives (option, Bevy yaw, x mirrored;
+/// `RampBuilding.cs:18-132`). Options: 0 FullRamp, 1 Half Ramp, 2 "1 Shaped" (L), 3 U Shaped.
+const RAMP_DRAGS: [(&[usize], u32, u8, f32, bool); 28] = [
+    // an arrow tile, then any tile that is off: a full ramp rising away from that edge
+    (&[6, 1], 216, 0, 0.0, false),
+    (&[1, 6], 288, 0, -180.0, false),
+    (&[3, 4], 1026, 0, -90.0, false),
+    (&[4, 3], 513, 0, -270.0, false),
+    // two corners: a half ramp rising from the first to the second
+    (&[0, 2], 1024, 1, -90.0, true),
+    (&[0, 5], 256, 1, -180.0, false),
+    (&[2, 7], 32, 1, -180.0, true),
+    (&[2, 0], 512, 1, -270.0, false),
+    (&[7, 5], 1, 1, -270.0, true),
+    (&[7, 2], 24, 1, 0.0, false),
+    (&[5, 0], 192, 1, 0.0, true),
+    (&[5, 7], 2, 1, -90.0, false),
+    // three corners: the L ramp
+    (&[0, 2, 7], 1056, 2, -90.0, true),
+    (&[0, 5, 7], 258, 2, -180.0, false),
+    (&[2, 7, 5], 33, 2, -180.0, true),
+    (&[2, 0, 5], 768, 2, -270.0, false),
+    (&[7, 5, 0], 193, 2, -270.0, true),
+    (&[7, 2, 0], 536, 2, 0.0, false),
+    (&[5, 0, 2], 1216, 2, 0.0, true),
+    (&[5, 7, 2], 26, 2, -90.0, false),
+    // four corners: the U ramp (up, a landing, up)
+    (&[0, 2, 7, 5], 1057, 3, -90.0, true),
+    (&[0, 5, 7, 2], 282, 3, -180.0, false),
+    (&[2, 7, 5, 0], 225, 3, -180.0, true),
+    (&[2, 0, 5, 7], 770, 3, -270.0, false),
+    (&[7, 5, 0, 2], 1217, 3, -270.0, true),
+    (&[7, 2, 0, 5], 792, 3, 0.0, false),
+    (&[5, 0, 2, 7], 1248, 3, 0.0, true),
+    (&[5, 7, 2, 0], 538, 3, -90.0, false),
+];
+
+/// The mask a drag over `path` leaves on a full ramp.
+fn drag(path: &[usize]) -> u32 {
+    let mut r = RampEdit::new(216);
+    for &t in path {
+        r.toggle(t);
+        r.toggle(t); // the pointer stays on a tile for several frames
+    }
+    r.finish();
+    r.mask()
+}
+
+#[test]
+fn ramp_drags_reach_exactly_the_edit_table() {
+    // every drag over up to 4 tiles: the masks are the 28 of `RampBuilding`, no more, no less
+    let w = World::new(data(), "Practice", 1).unwrap();
+    let table: HashSet<u32> = w
+        .cfg
+        .piece(Ramp)
+        .unwrap()
+        .edit_patterns
+        .iter()
+        .map(|e| e.mask)
+        .collect();
+    assert_eq!(table.len(), 28);
+    let mut seen = HashSet::new();
+    for n in 1..=4u32 {
+        for k in 0..8usize.pow(n) {
+            let path: Vec<usize> = (0..n).map(|i| k / 8usize.pow(i) % 8).collect();
+            seen.insert(drag(&path));
+        }
+    }
+    assert_eq!(seen, table);
+    // one tile and release: nothing changes (`FinishToggling`)
+    assert_eq!(drag(&[0]), 216);
+    assert_eq!(drag(&[3]), 216);
+    // RMB resets to the full ramp along the shape's rotation (`ResetToggling`)
+    let def = w.cfg.piece(Ramp).unwrap();
+    for (path, mask, _, yaw, _) in RAMP_DRAGS {
+        let full = RAMP_DRAGS[..4].iter().find(|d| d.3 == yaw).unwrap().1;
+        assert_eq!(reset_mask(def, mask), full, "{path:?}");
+    }
+}
+
+#[test]
+fn every_ramp_edit_takes_the_shape_of_its_drag() {
+    for (path, mask, option, yaw, mirrored) in RAMP_DRAGS {
+        assert_eq!(drag(path), mask, "{path:?}");
+        let (mut w, p, id) = ahead(Ramp);
+        if mask != 216 {
+            edit(&mut w, p, id, mask, Vec3::new(45.0, 1.75, -50.0));
+        }
+        let def = w.cfg.piece(Ramp).unwrap();
+        let piece = &w.pieces[&id];
+        assert_eq!(piece.option, option, "{path:?}");
+        let e = def.edit_patterns.iter().find(|e| e.mask == mask).unwrap();
+        assert_eq!(
+            (e.rotation_y_deg, e.scale.x < 0.0),
+            (yaw, mirrored),
+            "{path:?}"
+        );
+        // heights over the tiles: up along the path, nothing over the corners it left out
+        let tiles = tiles(&w.cfg.building.constants, def, piece);
+        let h = |t: usize| top(&w, id, tiles[t].center.x, tiles[t].center.z);
+        if option == 0 {
+            let (low, high) = (h(path[0]).unwrap(), h(7 - path[0]).unwrap());
+            assert!(low < 1.0 && high > 1.5, "{path:?}: {low} {high}");
+            continue;
+        }
+        let ys: Vec<f32> = path.iter().map(|&t| h(t).unwrap()).collect();
+        assert!(
+            ys.windows(2).all(|y| y[1] > y[0] - 0.05),
+            "{path:?}: {ys:?}"
+        );
+        assert!(ys[0] < 1.0 && ys[ys.len() - 1] > 2.5, "{path:?}: {ys:?}");
+        for c in [0, 2, 5, 7].into_iter().filter(|c| !path.contains(c)) {
+            assert_eq!(h(c), None, "{path:?}: corner {c}");
+        }
+    }
+}
+
+#[test]
+fn every_edited_ramp_can_be_walked_up() {
+    // from the ground at the low end, walk the path (a full ramp: across it) to the high end
+    for (path, mask, option, ..) in RAMP_DRAGS {
+        let (mut w, p, id) = ahead(Ramp);
+        if mask != 216 {
+            edit(&mut w, p, id, mask, Vec3::new(45.0, 1.75, -50.0));
+        }
+        let def = w.cfg.piece(Ramp).unwrap();
+        let tiles = tiles(&w.cfg.building.constants, def, &w.pieces[&id]);
+        let mut route: Vec<Vec3> = if option == 0 {
+            vec![tiles[path[0]].center, tiles[7 - path[0]].center]
+        } else {
+            path.iter().map(|&t| tiles[t].center).collect()
+        };
+        // from the ground 0.65 m outside the low edge
+        let start = route[0] - (route[1] - route[0]).normalize() * 1.6;
+        route.insert(0, start);
+        place(&mut w, p, start.x, start.z);
+        run(&mut w, idle(p, EAST), 15);
+        let y0 = w.avatar(p).unwrap().pos.y;
+        for to in &route[1..] {
+            for _ in 0..90 {
+                let a = w.avatar(p).unwrap().pos;
+                let d = Vec3::new(to.x - a.x, 0.0, to.z - a.z);
+                if d.length() < 0.3 {
+                    break;
+                }
+                w.step(&[PlayerInput {
+                    move_y: 1.0,
+                    ..idle(p, f32::atan2(-d.x, -d.z))
+                }]);
+            }
+        }
+        run(&mut w, idle(p, EAST), 10);
+        let a = w.avatar(p).unwrap();
+        let end = route[route.len() - 1];
+        let off = Vec3::new(end.x - a.pos.x, 0.0, end.z - a.pos.z).length();
+        assert!(
+            a.grounded && off < 0.6 && a.pos.y > y0 + 1.5,
+            "{path:?}: {} from {y0}",
+            a.pos
+        );
+    }
+}
+
+#[test]
+fn an_edit_confirms_on_the_ramps_tiles() {
+    // B4: an edited ramp seen from its low side shows no front face over most of its tiles; the
+    // edit still confirms there (`Building.ConfirmEdit` changes the piece being edited), but a
+    // new edit cannot start there (`EditingManager.CheckInitiated` rays the solid layers only)
+    let (mut w, p, id) = ahead(Ramp);
+    edit(&mut w, p, id, 1057, Vec3::new(45.0, 1.75, -50.0));
+    let def = w.cfg.piece(Ramp).unwrap();
+    let tile = tiles(&w.cfg.building.constants, def, &w.pieces[&id])[5].center;
+    w.step(&[aim_input(&w, p, tile)]);
+    assert!(w.edit_target(p).is_err());
+    assert_eq!(w.edit_confirm_target(p), Ok(id));
+    edit(&mut w, p, id, 216, tile);
+    assert_eq!(w.pieces[&id].option, 0);
+    // not someone else's piece
+    let (mut w, p, id) = ahead(Ramp);
+    edit(&mut w, p, id, 1057, Vec3::new(45.0, 1.75, -50.0));
+    w.pieces.get_mut(&id).unwrap().creator = p + 1;
+    w.step(&[aim_input(&w, p, tile)]);
+    assert!(w.edit_confirm_target(p).is_err());
 }
