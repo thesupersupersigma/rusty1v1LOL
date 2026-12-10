@@ -5,6 +5,7 @@
 #[cfg(all(feature = "dev", not(target_os = "linux")))]
 compile_error!("the `dev` feature (Bevy dynamic linking) is for native Linux only");
 
+mod ability_fx_defence;
 mod account;
 mod animator;
 mod arena_board;
@@ -224,6 +225,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             social::SocialPlugin,
             lobby_player::LobbyPlayerPlugin,
         ))
+        .add_plugins(ability_fx_defence::AbilityFxDefencePlugin)
         .add_systems(
             Update,
             tick.before(scene::SceneSet::Sync)
