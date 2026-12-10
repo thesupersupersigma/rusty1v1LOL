@@ -98,8 +98,8 @@ pub fn plackett_luce(teams: &[Vec<(f64, f64)>]) -> Vec<Vec<(f64, f64)>> {
     let mut out = Vec::with_capacity(n);
     for i in 0..n {
         let (mut omega, mut delta) = (0.0, 0.0);
-        for q in 0..=i {
-            let quotient = e[i] / sum_q[q];
+        for (q, sum) in sum_q.iter().enumerate().take(i + 1) {
+            let quotient = e[i] / sum;
             omega += if q == i { 1.0 - quotient } else { -quotient };
             delta += quotient * (1.0 - quotient);
         }
