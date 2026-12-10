@@ -602,3 +602,34 @@ fn offence_abilities_are_deterministic() {
     };
     assert_eq!(run(), run());
 }
+
+#[test]
+fn dragons_grasp_pulls_a_practice_dummy() {
+    // Dummies do not run the movement step: the pull moves their body directly (inferred). From 17.7 m (the
+    // `ability_dragons_grasp` scenario) dummy #0 ends 2 m in front of and 0.5 m right of the player.
+    let (mut w, p) = world_with_player("Practice", 4);
+    w.set_champion(p, "lol.1v1.champions.jade", 10);
+    place(&mut w, p, 50.0, -50.0);
+    w.avatars[p as usize].immune_ticks = 0;
+    let d = w
+        .avatars
+        .iter()
+        .position(|a| a.pos.distance(Vec3::new(67.68, a.pos.y, -50.0)) < 0.5)
+        .expect("dummy #0") as EntityId;
+    let to = w.avatars[d as usize].pos + Vec3::Y * 0.9;
+    let i = PlayerInput {
+        ability: Some(0),
+        ..aim_input(&w, p, to)
+    };
+    w.step(&[i]);
+    for _ in 0..40 {
+        w.step(&[PlayerInput { ability: None, ..i }]);
+    }
+    let (fwd, right) = w.avatars[p as usize].basis();
+    let want = w.avatars[p as usize].pos + fwd * 2.0 + right * 0.5;
+    let at = w.avatars[d as usize].pos;
+    assert!(
+        Vec3::new(at.x - want.x, 0.0, at.z - want.z).length() < 0.3,
+        "{at} vs {want}"
+    );
+}
