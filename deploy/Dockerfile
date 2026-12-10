@@ -5,9 +5,12 @@
 FROM rust:1.100.1-bookworm AS build
 WORKDIR /src
 COPY . .
+# The target cache outlives the sources: cargo judges by file times, and a checkout's sources can be older than the
+# cache's last build (another checkout built it later), which ships a stale server. Touching ours rebuilds our crates.
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
-    cargo build --release --locked -p rusty1v1-server \
+    find crates tools -name '*.rs' -exec touch {} + \
+    && cargo build --release --locked -p rusty1v1-server \
     && cp target/release/rusty1v1-server /usr/local/bin/
 
 FROM debian:bookworm-slim
