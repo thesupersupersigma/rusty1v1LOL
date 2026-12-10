@@ -32,10 +32,10 @@ pub mod offence;
 
 /// `PlayerAbilities.MAX_ACTIVE_ABILITIES`.
 pub const MAX_ACTIVE_ABILITIES: usize = 2;
-/// The champion level everyone plays at (Task 16 decision, `abilities.md` §2): champions and their upgrades came
-/// from gacha boxes and coins, which this port has no earned way to give, so every champion is unlocked at the top
-/// level, as `PartyInfo.CustomChampionLevel` (10) gives every player of a friendly battle.
-pub const DEFAULT_LEVEL: u8 = 10;
+/// The champion level everyone plays at (Super's decision 2026-12-10: as the original, `abilities.md` §2): a champion
+/// starts at level 0 (`UserChampions.AddChampion`; the unowned default champion is 0 too, `GetChampionLevel`) and
+/// only upgrades bought with shards raised it, which this port has no earned way to give yet.
+pub const DEFAULT_LEVEL: u8 = 0;
 /// `PlayerAbilities.SetupAbilities`: the passive from this champion level.
 pub const PASSIVE_LEVEL: u8 = 3;
 

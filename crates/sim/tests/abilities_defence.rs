@@ -24,7 +24,7 @@ fn duel(champion: &str, dx: f32) -> (World, EntityId, EntityId) {
     let (mut w, p) = world_with_player("Practice", 7);
     let mut ev = Vec::new();
     let e = w.add_player(&mut ev);
-    w.set_champion(p, champion, abilities::DEFAULT_LEVEL);
+    w.set_champion(p, champion, 10);
     place(&mut w, p, X0, Z0);
     place(&mut w, e, X0 + dx, Z0);
     w.avatars[e as usize].yaw = WEST;
@@ -315,7 +315,7 @@ fn city_of_gold_builds_with_more_health() {
     // RoundToInt(material health x 1.6)). A Quick player's builds keep theirs.
     let build = |champion: &str| {
         let (mut w, p) = world_with_player("Practice", 2);
-        w.set_champion(p, champion, abilities::DEFAULT_LEVEL);
+        w.set_champion(p, champion, 10);
         place(&mut w, p, 40.0, -50.0);
         let ev = w.step(&[PlayerInput {
             player: p,
@@ -386,7 +386,7 @@ fn snowball_velocity_lerps_and_it_grows_with_the_squared_step() {
     // `MoveRigidbody`: v = lerp(v, 20, 0.05): 1.0, then 1.95. `GrowInSize` on the second step: the first physics step
     // moved 1.0 x 0.05 = 0.05 m, so scale += 0.05^2 x 0.2^2 = 0.0001.
     let (mut w, f) = world_with_player("Practice", 3);
-    w.set_champion(f, "lol.1v1.champions.frosty", abilities::DEFAULT_LEVEL);
+    w.set_champion(f, "lol.1v1.champions.frosty", 10);
     place(&mut w, f, X0, Z0);
     w.step(&[press(f, EAST)]);
     let fwd = PlayerInput {

@@ -20,16 +20,19 @@ Here: the room gives every joining player the champion of their `Hello` (protoco
 `World::set_champion`, offline (the in-process room) and online alike. `simcli` scenarios and sim tests that add a
 player without a champion run exactly as before (no ability state, same hashes).
 
-## 2. Champion level: 10 for everyone (decision)
+## 2. Champion level: 0 for everyone, as the original (decision)
 
-The original's level came from shards and coins (`UserChampions.UpgradeChampion`, `ChampionUpgradeCosts`): shards
-from gacha boxes and the battle pass, whose contents are remote config, and coins that were also sold. None of that is
-on disk as earned progression, so (brainstorm 1.26: all cosmetics and champions unlocked, nothing locked) **every
-champion is unlocked at level 10** (`abilities::DEFAULT_LEVEL`), the level `PartyInfo.CustomChampionLevel` gives
-every player of a friendly battle (`DEC/PartyInfo.cs:136`). A client never sends a level; the server sets it. One
-constant to change if an earned level system comes (Task 17).
+A champion's level came from upgrades (`UserChampions.UpgradeChampion`, `ChampionUpgradeCosts`): shards from gacha
+boxes and the battle pass (remote config) plus coins. A champion starts at level 0 (`UserChampions.AddChampion`), and
+the default champion a player does not own is level 0 too (`GetChampionLevel`). There is no earned way to upgrade here
+yet (Task 17), so **every player plays at level 0** (`abilities::DEFAULT_LEVEL`), exactly where the original's players
+started: all 11 champions selectable (brainstorm 1.26: nothing locked), **no passive** (it needs level 3,
+`PlayerAbilities.SetupAbilities`), and every number at its level-0 value (e.g. Dash: cooldown 9 s, 7.5 m). A client
+never sends a level; the server sets it. Super's decision (2026-12-10): keep it 1:1 with the game, no setting.
 
-Consequence: every passive is on (level >= 3), and cooldowns, ranges and the like are their level-10 values.
+Not ported: friendly battles' own level (`PartyInfo.CustomChampionLevel`, 10 by default, chosen by the party leader
+in `PartyFriendlyBattleUI`), as friendly battles are not ported. The family tests use level 10 (and some level 0) to
+check the per-level tables, which every level reads the same way.
 
 ## 3. The core (`crates/sim/src/abilities/mod.rs`)
 
@@ -90,7 +93,7 @@ resets, ability damage and multipliers, speed statuses, the channel, determinism
 Code `crates/sim/src/abilities/offence.rs`, client `crates/client/src/ability_fx_offence.rs`, tests
 `cargo test -p rusty1v1-sim --test abilities_offence`, scenarios `tools/simcli/scenarios/ability_{combust,electro_orb,
 dragons_grasp,aqua_cannon}.ron`. `AB` = `DEC/Justplay/Gameplay/Abilities`. Champion ids: Pyro = `magma`, Electro =
-`tron`, Jade Dragon = `jade`, Poseidon = `poseidon`. Numbers at level 10, power score 0.
+`tron`, Jade Dragon = `jade`, Poseidon = `poseidon`. Numbers quoted at level 10 (players play level 0, §2), power score 0.
 
 **Shared.** Statuses now land on anyone (`PlayerStatusEffects` is on every `PlayerController`): a player without a
 champion (bots, dummies, simcli players) gets a kit with no champion that only holds statuses (`abilities::status_kit`,
@@ -191,7 +194,7 @@ end or cancel (`AquaCannonBehaviour.cs:136, 190`: `Event::CannonCharge` / `Canno
 ## Defence (B3)
 
 `crates/sim/src/abilities/defence.rs`; the client's look in `crates/client/src/ability_fx_defence.rs`. Every number
-is the champion's level-10 value from `abilities.ron` (the original's assets), `DEC` = `ignored/decompiled/1v1`,
+is the champion's level-10 value from `abilities.ron` (players play level 0, §2) (the original's assets), `DEC` = `ignored/decompiled/1v1`,
 `AB` = `DEC/Justplay/Gameplay/Abilities`, `GO` = `EXP/GameObject` (the prefabs).
 
 ### Constructs as targets (shared hook)
@@ -326,7 +329,7 @@ decoys; hashed and snapshotted), client `crates/client/src/ability_fx_mobility.r
 `cargo test -p rusty1v1-sim --test abilities_mobility` (15, numbers worked out in each). Scenarios:
 `tools/simcli/scenarios/ability_{dash,leap,bat_swarm,shadow_clone}.ron` (Sprint and Slice belong to no champion: the
 tests give them to a kit). `DEC/` = `ignored/decompiled/1v1/`, `A/` = `DEC/Justplay/Gameplay/Abilities/`. Numbers are
-level 10 (§2).
+quoted at level 10 (players play level 0, §2).
 
 A press whose direction comes from this tick's input (Dash, Leap, Slice) is performed by the core before the inputs
 reach the family, so it waits (`Player::pending`) until `mobility::before` reads the input in the same step.
