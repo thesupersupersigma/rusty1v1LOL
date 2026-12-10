@@ -851,6 +851,11 @@ fn finish(
 
     let script = setup.script.as_ref();
     let steps = script.map(|s| s.steps.clone());
+    // A scenario's champion, else the profile's (Task 16).
+    let champion = script
+        .and_then(|s| s.champion.as_deref())
+        .or(setup.champion.as_deref())
+        .unwrap_or_default();
     let mut data = art.data.clone();
     fixed.set_timestep_seconds(f64::from(data.player.time.fixed_delta_time));
     commands.insert_resource(Game {
@@ -875,7 +880,7 @@ fn finish(
             (
                 &art.skin,
                 setup.pickaxe.as_deref().unwrap_or_default(),
-                setup.champion.as_deref().unwrap_or_default(),
+                champion,
             ),
             url,
             "",
@@ -902,7 +907,7 @@ fn finish(
             (
                 &art.skin,
                 setup.pickaxe.as_deref().unwrap_or_default(),
-                setup.champion.as_deref().unwrap_or_default(),
+                champion,
             ),
         ) {
             Ok(j) => {
