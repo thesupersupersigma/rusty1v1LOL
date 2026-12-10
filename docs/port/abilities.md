@@ -105,14 +105,24 @@ champion's `UpgradeTexts` to `texts_en.ron` (texts stay out of git). Menu flags 
 | Original | Here | |
 |---|---|---|
 | `ChampionsLobbyButton` → `ChampionSelection` (`OnClickScreenSwitcher` 34) | the lobby's left side shows only it; no new / level-up badges (nothing new, nothing to upgrade) | 1:1; shown offline too **(inferred)**: the original shows it only with a `ServerUser`, here the local profile stands in (as for the locker) |
-| `ChampionSelectionScreen.OnEnable`: "Champions {owned}/{all}", `ChampionCard.Init` per champion, the rest hidden, featured banner | "Champions 11/11"; each card: name, "Lvl. 10", the 10 level segments, level 10, the default skin's thumbnail, the tick on the champion played, `MaxLevelState`; no shard bar, upgrade badge, "find in" or new badge; banner hidden (remote config) | 1:1 at level 10; order = `abilities.ron` (by asset name) **(inferred)**: the original's is the backend's product order; card colour stays the scene's (rarity is backend data) |
-| `ChampionOverviewScreen` | name (both headers), "Lvl. 10" and segments, active and passive (`ChampionAbilityDisplay`: name, "Active" / "Passive", icon, unlocked), Select / Selected, arrows (`BrowseToChampionByOffset`, wrapping), the skin button (current and next skin) and the skins panel, the character in the shown skin; `DetailsPanel` opens the abilities screen | 1:1; the special header for Mythic skins **(inferred)**: `SkinType` is backend data; the character's camera is the locker preview's **(inferred)**, the original's is placed at run time |
-| `ChampionUpgradeUI.RefreshDisplay` at max level | `MaxedButton` ("You've reached Max Level"); no level-up badge, shard bar, upgrade, unlock or "find in" button | the original also turns on `UpgradeButonInactive` (owned, not upgradable) with a coin price, under the max-level panel: left out (no coins here) |
+| `ChampionSelectionScreen.OnEnable`: "Champions {owned}/{all}", `ChampionCard.Init` per champion, the rest hidden, featured banner | "Champions 11/11"; each card: name, "Lvl. n", the level segments (`i < n`), the default skin's thumbnail, the tick on the champion played, `MaxLevelState` at level 10; no shard bar, upgrade badge, "find in" or new badge; banner hidden (remote config) | 1:1 (n = `abilities::DEFAULT_LEVEL`); no shard bar: no shards exist here; order = `abilities.ron` (by asset name) **(inferred)**: the original's is the backend's product order; card colour stays the scene's (rarity is backend data) |
+| `ChampionOverviewScreen` | name (both headers), "Lvl. n" and segments, active and passive (`ChampionAbilityDisplay`: name, "Active" / "Passive", icon, the lock and "Unlocks at level 3" below the passive's level), Select / Selected, arrows (`BrowseToChampionByOffset`, wrapping), the skin button (current and next skin) and the skins panel, the character in the shown skin; `DetailsPanel` opens the abilities screen | 1:1; the special header for Mythic skins **(inferred)**: `SkinType` is backend data; the character's camera is the locker preview's **(inferred)**, the original's is placed at run time |
+| `ChampionUpgradeUI.RefreshDisplay` | `MaxedButton` ("You've reached Max Level") at level 10; no level-up badge, shard bar, upgrade, unlock or "find in" button | the original turns on `UpgradeButonInactive` (owned, not upgradable) with a coin price, and below level 10 the shard bar: left out, nothing can be bought or earned here |
 | `TryButton` (not owned) | hidden | everything is owned |
 | `ChampionSkinsDisplay` / `ChampionSkinItem` | the champion's skins (thumbnail, rarity colour, name, never locked); a click previews it on the character and in the header; closing the panel (the darkener), the arrows, the details or leaving equips it (`EquipSelectedSkin`) | 1:1; the darkener has no `ButtonBehaviourOnAction`, so the port makes it clickable |
-| `ChampionAbilitiesInfoScreen` | the info line, both abilities with description (`GetDescription(10)`) and "Cooldown: n" for the active, the 10 upgrade cards (long text, the upgraded ability's icon, "Lvl. n", all done) | 1:1 |
+| `ChampionAbilitiesInfoScreen` | the info line, both abilities with description (`GetDescription(level)`) and "Cooldown: n" for the active, the 10 upgrade cards (long text, the upgraded ability's icon, "Lvl. n", filled up to the level, locked above it) | 1:1 |
 | `ChampionsNavigationBar` (selection, overview, the locker) | Champions, Overview (`ShowEquippedChampionOverview`), Locker; the current one active | Loadout tab hidden (loadouts are off); the locker now shows the bar too |
 | `SeenContentManager` new badges, `PressOnPlayIndicator` tutorials, analytics | not ported | no seen-content store, no tutorials |
+
+The menu screens show the level everyone plays at (`abilities::DEFAULT_LEVEL`, `champions::LEVEL`; never a
+hard-coded one): out of a match there is no kit to read. In a match
+the HUD reads the kit (`Kit::level`) for cooldowns and durations.
+
+Layout fixes the conversion cannot express (`champions::prepare`): the selection's list is centred at its preferred
+1100 width with the grid's three fixed columns (the layout gave it its minimum width at the left, and the scaled
+cells' rounding wrapped the third), its `Background` covers the screen at 2:1 (`AspectRatioFitter` Envelope
+Parent), the skins panel's darkener is made clickable, and the upgrade cards' icons (no sprite in the scene, so
+drawn white) get an image.
 
 Texts the C# formats (`"Lvl. {0}"`, `"Cooldown: {0}"`, `"Champions {0}/{1}"`, `Ability.Type`) are the decompiled
 defaults without their TMP size and colour tags (not drawn, `ui.md` §8.2); the scene's values differ only in those
@@ -205,3 +215,16 @@ is not found there, so the default icon (`hud::ability_feed_icon`).
 choice (the menus' Play too, `MatchSetup::cli_champion`) without changing it. The same fix applies to `--skin`:
 the menus' Play took the skin the profile had at launch (`MatchSetup::skin`) over the locker's later choice; now
 only a `--skin` overrides the profile (`MatchSetup::cli_skin`).
+
+### 5.8 Screenshots (`ignored/screenshots/task16/champions/`)
+
+`01_lobby_champion_button` (the lobby with the champion button), `02_selection` (the 11 cards, 3 columns, Quick
+ticked), `03_overview_violet` (Violet: name, Lvl. 10 (taken with the base's level 10), Leap and Death From Above, Select, max level, the skin button),
+`04_overview_skins` (the skins panel, Dark Violet picked: on the character and in the header), `05_abilities` (Quick:
+both abilities with descriptions and "Cooldown: 5", the upgrade cards with their icons), `06_lobby_after_select`
+(Violet selected: the lobby wears Dark Violet), `07_locker_tabs` (the locker's champion tabs), `08_hud_ready` (Pyro's
+Combust slot with its icon and Q), `09_hud_combust_pose` (the `Combust` trigger's CombustAppear pose, the slot
+activated with its duration frame), `10_hud_cooldown` (the cooldown frame and seconds). Menus with `--auto` and a
+`--server` on 127.0.0.1 with nothing listening (the local profile); the HUD from an offline `--script` (Pyro presses
+the ability at tick 91).
+
