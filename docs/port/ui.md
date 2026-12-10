@@ -213,6 +213,10 @@ field's look; host:port or a `ws://` URL into `Profile.server`; empty = the page
 (`menu::server_url`), shown as such. The pause menu's Settings opens the same screen over the match; Back closes
 it.
 
+**Join server (Task 15, our addition, native only):** a lobby button at `LeftLayoutHolder`'s place (Party Up's
+`JoinPartyButton` #270) opens a copy of `ConfirmationPopup` #70112 with Party Up's code field #302: the address typed
+there becomes the Server value above and Play is pressed (`crates/client/src/join.rs`, [selfhost.md](selfhost.md) §6).
+
 ## 7. Profile (local, and on our backend since Task 14)
 
 What the original keeps on its servers and this port kept locally until Task 14 (`brainstorm.md` §1.24 / Task 10
