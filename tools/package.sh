@@ -5,8 +5,9 @@ usage() {
   cat <<'USAGE'
 usage: tools/package.sh <target> [--out <dir>] [--help]
 
-Release build of the client for one target, packed with the data pack and a README.txt into
-<dir>/rusty1v1-<version>-<target>.tar.gz or .zip (default dir: dist/release/). Never any assets.
+Release build of the client (and, except for the web, the server rusty1v1-server) for one target,
+packed with the data pack and a README.txt into <dir>/rusty1v1-<version>-<target>.tar.gz or .zip
+(default dir: dist/release/). Never any assets.
 
 Targets: x86_64-unknown-linux-gnu, aarch64-unknown-linux-gnu, x86_64-pc-windows-msvc,
 aarch64-pc-windows-msvc, x86_64-pc-windows-gnu, universal-apple-darwin (macOS only),
@@ -46,12 +47,12 @@ mkdir -p "$stage"
 
 build() {
   need_target "$1"
-  cargo build --release -p rusty1v1-client --target "$1"
+  cargo build --release -p rusty1v1-client -p rusty1v1-server --target "$1"
 }
 case $kind in
   linux)
     build "$target"
-    cp "$TARGET_DIR/$target/release/rusty1v1" "$stage/"
+    cp "$TARGET_DIR/$target/release/rusty1v1" "$TARGET_DIR/$target/release/rusty1v1-server" "$stage/"
     run="./rusty1v1  (needs the ALSA, X11 and xkbcommon-x11 libraries and a graphics driver)"
     ;;
   windows)
@@ -60,15 +61,20 @@ case $kind in
       *) command -v x86_64-w64-mingw32-gcc >/dev/null || die "mingw is missing: sudo apt install mingw-w64" ;;
     esac
     build "$target"
-    cp "$TARGET_DIR/$target/release/rusty1v1.exe" "$stage/"
-    [[ $target == *-msvc ]] || check_mingw_exe "$stage/rusty1v1.exe"
+    cp "$TARGET_DIR/$target/release/rusty1v1.exe" "$TARGET_DIR/$target/release/rusty1v1-server.exe" "$stage/"
+    if [[ $target != *-msvc ]]; then
+      check_mingw_exe "$stage/rusty1v1.exe"
+      check_mingw_exe "$stage/rusty1v1-server.exe"
+    fi
     run="rusty1v1.exe  (unsigned, so SmartScreen may ask first)"
     ;;
   macos)
     build x86_64-apple-darwin
     build aarch64-apple-darwin
-    lipo -create -output "$stage/rusty1v1" \
-      "$TARGET_DIR/x86_64-apple-darwin/release/rusty1v1" "$TARGET_DIR/aarch64-apple-darwin/release/rusty1v1"
+    for bin in rusty1v1 rusty1v1-server; do
+      lipo -create -output "$stage/$bin" \
+        "$TARGET_DIR/x86_64-apple-darwin/release/$bin" "$TARGET_DIR/aarch64-apple-darwin/release/$bin"
+    done
     run="./rusty1v1  (unsigned: first run 'xattr -dr com.apple.quarantine .' in this folder)"
     ;;
   web)
@@ -96,10 +102,21 @@ $assets
 
 Run: $run
 README
+if [ $kind != web ]; then
+  exe=rusty1v1-server
+  [ $kind != windows ] || exe=rusty1v1-server.exe
+  cat >> "$stage/README.txt" <<README
+
+Also in here: the game server, $exe, for hosting your own (it needs no assets, only data/).
+  $exe --bind 0.0.0.0:9800 --udp-bind 0.0.0.0:9800 --db rusty1v1.sqlite
+Open TCP and UDP port 9800; players join with udp://<your address>:9800 (or ws://<your address>:9800).
+$exe --help lists every option; docs/port/selfhost.md in the source has the whole guide.
+README
+fi
 
 # Releases carry no game assets: refuse to pack anything that is not on this list.
 extra=$(cd "$stage" && find . ! -type d ! -path './data/*.ron' ! -path ./data/README.md ! -path ./README.txt \
-  ! -path ./rusty1v1 ! -path ./rusty1v1.exe ! -path ./index.html ! -path ./rusty1v1.js ! -path ./rusty1v1_bg.wasm)
+  ! -path ./rusty1v1 ! -path ./rusty1v1.exe ! -path ./rusty1v1-server ! -path ./rusty1v1-server.exe ! -path ./index.html ! -path ./rusty1v1.js ! -path ./rusty1v1_bg.wasm)
 [ -z "$extra" ] || die "unexpected files in the package: $extra"
 
 out=${out:-$ROOT/dist/release}
