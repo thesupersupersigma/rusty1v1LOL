@@ -266,6 +266,14 @@ why native clients on a self-hosted server can choose UDP; through Super's tunne
 plays well on good links. Handshake: QUIC 1 round trip (TLS 1.3 included); WebSocket over TCP 2 (`ws://`), 3–4 with
 TLS (`wss://`).
 
+**Two native Linux clients over QUIC** (`target/release/rusty1v1 --server udp://… --auto …`, `xvfb-run`, software
+rendering at ~5 fps), Step C of Task 15: against `rusty1v1-server --udp-bind --db` directly, both signed in as guests
+over HTTP and joined over QUIC (`peer="udp:127.0.0.1" account=Some(1)`), played the `1v1` to its result (results
+written), and Play again matched them into a new room. Through a UDP relay with 30 ms one way and 5 % loss
+(`target/t15udp/relay.py`, scratch): the match played to its result; `session-report` of one client: 0 of 175
+snapshots disagreed with the prediction, 19.8 snapshots/s, 12 server ticks never arrived (the lost datagrams, ~4 %),
+3 late commands once playing.
+
 ## 9a. Smoothness pass (Task 07, v0.7.0)
 
 The first play test (2026-12-06, web build, two tabs of one browser, home LAN) stuttered and
