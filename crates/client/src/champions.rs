@@ -1036,6 +1036,9 @@ fn skin_item(p: &mut Paint, t: &Tree, item: &str, s: &Skin, selected: Option<boo
 /// * The selection's `Background` covers the screen at 2:1 (`AspectRatioFitter` Envelope Parent), which the
 ///   layout does not do.
 /// * The upgrade cards' icons have no sprite in the scene (drawn as plain white): they get an image to fill.
+/// * The overview's ability panels' `LockedState` (the passive's lock and "Unlocks at level 3", Task 17) covers its
+///   `Panel` (stretched, the scene's rect) instead of taking a place in the panel's row, which put it off screen:
+///   its lock and text then sit at the panel's right and bottom as placed in the scene.
 fn prepare(
     mut commands: Commands,
     screens: Res<Screens>,
@@ -1070,6 +1073,14 @@ fn prepare(
     // scaled cells' rounding does not wrap the third one.
     if let Some(mut n) = s.get(CARDS).and_then(|e| nodes.get_mut(e).ok()) {
         (n.width, n.min_width) = (Val::Px(1112.0), Val::Px(1112.0));
+    }
+    for k in ["AbilityPanel", "AbilityPanel (1)", "AbilityPanel (2)"] {
+        let at = format!("Holder/HeroPanel/DetailsPanel/AbilityLayout/{k}/Panel/LockedState");
+        if let Some(mut n) = o.get(&at).and_then(|e| nodes.get_mut(e).ok()) {
+            n.position_type = PositionType::Absolute;
+            (n.left, n.right, n.top, n.bottom) = (Val::ZERO, Val::ZERO, Val::ZERO, Val::ZERO);
+            (n.width, n.height) = (Val::Auto, Val::Auto);
+        }
     }
     if let Some(e) = o.get("Holder/SkinsOverlay/Darkener") {
         commands.entity(e).insert((
