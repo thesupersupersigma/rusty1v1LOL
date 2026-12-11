@@ -4,6 +4,7 @@
 //! lands under the picker at the end of one of the three spin animations (`_animations`, `OrderAccordingWinner`), plays
 //! the winning segment's effect (`RouletteView.PlayWinEffect`) and closes. A click speeds the spin up
 //! (`RouletteScreen.SpeedUp`). What the spin pays is the server's (`POST /me/spins/spin`); this only shows it.
+use bevy::audio::{AudioSinkPlayback, Volume};
 use bevy::prelude::*;
 use rusty1v1_protocol::api::spins::Slice;
 use rusty1v1_protocol::api::wallet::{Reward, RewardType};
@@ -25,6 +26,11 @@ const SPINS: [(&str, f32, f32, usize); 3] = [
 ];
 /// `RouletteScreen`: `_speedUpTimeScale`, `_speedUpAnimationEndTime`.
 const SPEED_UP: (f32, f32) = (15.0, 1.0);
+/// `AnimationData._soundClip` of each of [`SPINS`] (MasterAudio groups: one clip as long as the spin, its ticks and
+/// end in it).
+const SPIN_SOUNDS: [&str; 3] = ["SpinSound1", "SpinSound2", "SpinSound3"];
+/// `RouletteScreen._speedUpUnmuteTime`: a sped-up spin is silent until this far through.
+const UNMUTE_AT: f32 = 0.95;
 
 #[derive(Resource, Default)]
 pub struct Roulette {
@@ -52,6 +58,8 @@ struct Active {
     win: Option<usize>,
     /// `SpeedUp`: the spin's normalized time when the screen was pressed.
     speed_up: Option<f32>,
+    /// The spin's sound.
+    sound: Option<Entity>,
 }
 
 /// `OrderAccordingWinner` and `SetInitialSegmentData`: which slice each of the 30 segments shows, and the segment
@@ -116,6 +124,9 @@ fn run(
     server: Res<AssetServer>,
     time: Res<Time>,
     mut look: Look,
+    mut sounds: crate::audio::Sounds,
+    mut sinks: Query<&mut AudioSink>,
+    global: Res<GlobalVolume>,
 ) {
     let Some(ui) = ui else { return };
     if roulette.active.is_none() {
@@ -144,6 +155,7 @@ fn run(
                     spin: None,
                     win: None,
                     speed_up: None,
+                    sound: None,
                 });
             }
         }
@@ -198,6 +210,13 @@ fn run(
                 .id(),
         );
         a.win = Some(win);
+        // `RouletteController.Spin` → `PlaySound`: the spin's group at the animation's speed (1). The WebGL build
+        // played the same clip through the screen's own `AudioSource` (volume 1; the game-sound slider sets it,
+        // `SettingsPanel.OnGameSfxVolumeSliderChanged`) instead.
+        a.sound = sounds.play(&mut commands, SPIN_SOUNDS[a.clip], None, 1.0);
+        if let (true, Some(e)) = (cfg!(target_arch = "wasm32"), a.sound) {
+            commands.entity(e).insert(PlaybackSettings::DESPAWN);
+        }
         return;
     }
     // `OnPointerDown` → `SpeedUp`: from 15 times as fast back to normal by the end of the spin.
@@ -212,6 +231,12 @@ fn run(
             let k = ((n.clamp(start, SPEED_UP.1) - start) / (SPEED_UP.1 - start).max(1e-3))
                 .clamp(0.0, 1.0);
             p.speed = SPEED_UP.0 + (1.0 - SPEED_UP.0) * k;
+            // `ChangeSoundVolume` (0 until `UNMUTE_AT`, then the source's 1 x **(inferred)** the game-sound slider)
+            // and `ChangeSoundTimescale` (the pitch follows the time scale, so the clip keeps up with the wheel).
+            if let Some(mut sink) = a.sound.and_then(|e| sinks.get_mut(e).ok()) {
+                sink.set_volume(Volume::Linear(sped_up_volume(n)) * global.volume);
+                sink.set_speed(p.speed);
+            }
         }
         if !p.done {
             return;
@@ -241,6 +266,15 @@ fn run(
     }
 }
 
+/// `RouletteScreen.SpeedUp`'s `ChangeSoundVolume`: silent until `UNMUTE_AT` of the spin (normalized time `n`).
+fn sped_up_volume(n: f32) -> f32 {
+    if n > UNMUTE_AT {
+        1.0
+    } else {
+        0.0
+    }
+}
+
 fn clip_len(ui: &Ui, name: &str) -> f32 {
     ui.file
         .clips
@@ -262,6 +296,16 @@ impl Plugin for RoulettePlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_sped_up_spin_is_heard_only_at_its_end() {
+        // Pressed at 10 %: silent through 95 % (`>` 0.95), heard after.
+        assert_eq!(sped_up_volume(0.1), 0.0);
+        assert_eq!(sped_up_volume(0.95), 0.0);
+        assert_eq!(sped_up_volume(0.951), 1.0);
+        // Each spin animation has its own sound group.
+        assert_eq!(SPIN_SOUNDS.len(), SPINS.len());
+    }
 
     #[test]
     fn the_winner_lands_under_the_picker() {

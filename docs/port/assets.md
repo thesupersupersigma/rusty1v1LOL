@@ -106,8 +106,8 @@ Weapon textures are embedded in the GLBs (one image each, the pickaxe has 13), s
 ## Game sounds and music (Task 18)
 
 `ignored/assets/audio18/` (`tools/scripts/audio_assets.py`, about 7 minutes): `audio.ron` (every sound group of the
-match, ball and menu scenes, the two playlists, each weapon's sound settings, the footstep triggers), `sfx/` (96
-clips, 5.5 MB) and `music/` (3 songs, 2.0 MB). With it the client plays every weapon's own sounds, footsteps, UI
+match, ball and menu scenes, the two playlists, each weapon's sound settings, the footstep triggers), `sfx/` (99
+clips, 7.0 MB) and `music/` (3 songs, 2.0 MB). With it the client plays every weapon's own sounds, footsteps, UI
 sounds and music; without it the classic kit above. What plays when: [client.md](client.md) "Audio (Task 18)".
 
 ## Ability sounds, effects and models (Task 17)

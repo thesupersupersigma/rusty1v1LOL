@@ -656,12 +656,11 @@ curve), and 2D when its bus has `forceTo2D` (buses `UI`, `IngameHUD`, `MenuHUD`;
 `mixerSpatialBlendType` 1 makes every other group fully 3D). The playlists `Lobby background` (`MainMenu.unity`)
 and `In-Game Platform Phase Background` (the BR and Clash scenes) with each song's volume and loop, and
 MasterAudio's `crossFadeTime` (1 s). Each weapon's `WeaponSoundSettings` (`ignored/re/combat/weapons.csv`,
-`AudioClipType` numbers turned into names). The footstep triggers of `GameObject/PolyPlayer.prefab`. Left out: the
-menu spinner's `SpinSound1-3` (1.5 MB, nothing plays them: spins have no wheel here) and the songs `StoreMusic`
+`AudioClipType` numbers turned into names). The footstep triggers of `GameObject/PolyPlayer.prefab`. Left out: the songs `StoreMusic`
 and `AlbumExtended 3` (the `ScreenMusic` of the Shop and Album screens, which the port does not have). The two WAV
 clips are re-encoded to OGG Vorbis (Bevy reads Vorbis only).
 
-**Size.** 7.6 MB: 5.5 MB of sound effects (96 files), 2.0 MB of music (3 songs), the 70 kB `audio.ron`. None of it
+**Size.** 9.1 MB: 7.0 MB of sound effects (99 files, 1.5 MB of them the three spin clips), 2.0 MB of music (3 songs), the 70 kB `audio.ron`. None of it
 is in the boot set: `audio.ron` is fetched once the game has booted, then every sound effect; a song when it
 first plays (the menu song right after the boot).
 
@@ -708,6 +707,7 @@ listener)**. Looping ability sounds now follow the game-sound slider too (their 
 | Pointer comes over a button / a click (release over it) | `MouseButtonHover` / `MouseButtonClick` | `ButtonBehaviourOnAction` (`ui/mod.rs` `Clickable::entered`, `Clicked`) |
 | A reward claim sent (quests, battle pass, events) | `Success1` | `ChallengeScreenItem._claimSoundFX`, `BattlePassScreenManager._claimAndPurchaseSound` (`account.rs`) |
 | A match found (queue to match) | `MatchFoundSound` | `MatchmakerGameStarter.OnJoinedRoom` |
+| The daily spin's wheel starts (`roulette.rs`) | `SpinSound1` / `2` / `3` for `MegaSpin1` / `2` / `3` (`AnimationData._soundClip`): one clip as long as the spin with its ticks and end in it, at the animation's speed; a sped-up spin is silent until 95 % of it (`_speedUpUnmuteTime`), then at volume 1 **(inferred: x the game-sound slider)**, its speed following the wheel's (`ChangeSoundTimescale`). The web plays the clip at volume 1 (the WebGL build's own `AudioSource`, the same file). The wheel's animation events only start particles (`UnityEventAnimationNotifier` → `UIParticle.Play`); no tick or win sound besides the clip | `RouletteController.Spin` / `PlaySound`, `RouletteScreen.SpeedUp` |
 
 **Music.**
 
@@ -724,7 +724,7 @@ song that ends plays the queued one, else the playlist's next (`isAutoAdvance`, 
 (`_playlistVolumeModifier`: 2 on mobile only).
 
 **Missing:** the empty-clip click (`EmptyClipSound`: the sim has no dry-fire event), the zoom-out sound (no weapon
-has one), the spinner's sounds (spins have no wheel), `Sticker`, the Seeker lock-on, the railgun's charge and the
+has one), `Sticker`, the Seeker lock-on, the railgun's charge and the
 two weapons' `_trailShotSound`, the ultimate-ready `Success1`, the champion upgrade's `Success1`, `HyperModeActivated`,
 the tutorial's, the loadout's equip sounds, the flamethrower's continuous loop (it plays per shot), MasterAudio's
 voice limits and its variations' random pitch and volume. **(inferred):** footsteps take the ground at the avatar's
