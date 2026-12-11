@@ -142,6 +142,14 @@ const SCREENS: &[(&str, &str, i64, &[i64])] = &[
     ),
     ("champion_abilities", "MainMenu", 61991, &[50234]),
     ("champion_abilities_background", "MainMenu", 21864, &[]),
+    // Task 17 (B3): OverlayCanvas's LeaderboardsScreen (`LeaderboardsScreenManager`, its 50 pre-built rows, filled by
+    // index) without the event side tabs (`side-tabs`, `EventSideTabs`: off in the scene, no code turns them on), and
+    // SpecialEventScreen (`ProgressionEventScreen`, its 10 tier items and the last-tier item) without its side tabs
+    // (`EventSideTabs`, off), each with its BackgroundCanvas background.
+    ("leaderboards", "MainMenu", 8733, &[101246, 70023]),
+    ("leaderboards_background", "MainMenu", 41478, &[]),
+    ("event", "MainMenu", 1184, &[55151]),
+    ("event_background", "MainMenu", 77515, &[]),
 ];
 
 /// Like `KEEP_FIRST`, by GameObject: the trophy road's `Content` #42652 (a spacer and 74 tier items).
@@ -176,6 +184,23 @@ const HUD_SPRITES: &[&str] = &[
     "sniper_1",
     "fallen-to-your-death",
     "death-notif",
+];
+
+/// Sprites the menu's code puts in at run time (Task 17, B3): the news banners of `Resources/newsbanner/
+/// NewsBannerData.asset` (`NewsBannerDataMapping.Sprite`, by id: `news.1v1.arena`, `.comp`, `.other_comp`, `.justfall`,
+/// `.justbuild`, `.halloween.2021`, `.pcVersion`, `.christmas.2021`) and the event rewards' coins and tokens
+/// (`ProgressionEventItemDisplay._lolCoinsSprite`, `_gemsSprite` on `ItemReward` #90827).
+const MENU_SPRITES: &[&str] = &[
+    "1v1 Arena",
+    "1v1 comp",
+    "City-map-3",
+    "banner-borderless",
+    "banner-borderless_justbuild",
+    "banner-halloween2021",
+    "banner-pc-version",
+    "banner-christmas2021",
+    "coins-2",
+    "lol-token-pack-1",
 ];
 
 #[derive(Deserialize)]
@@ -779,6 +804,7 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
     let modes = modes(&exp, &mut sprites)?;
     let ability_icons = ability_icons(&exp, &mut sprites)?;
     sprites.extend(HUD_SPRITES.iter().map(|s| s.to_string()));
+    sprites.extend(MENU_SPRITES.iter().map(|s| s.to_string()));
     // The rank icons `RankBarDisplay` and the trophy road put in at run time (`LocalRanksData`).
     sprites.extend(crate::progression::sprites(re)?);
     let sprites = sprites
