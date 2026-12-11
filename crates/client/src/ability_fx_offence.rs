@@ -2,18 +2,47 @@
 //! burns, the Electro Orb and its plasma zone, Dragon's Grasp's chain, the Aqua Cannon's beam, Ocean's Fury,
 //! the Electrostorm and the Smoke Cloud, drawn from the sim's state every frame.
 //!
-//! All stand-ins: the original's effects are particle systems (`CombustAura`, `ElectroField`,
-//! `DragonsGraspProjectile`, `PoseidonAquaCannon` prefabs, `ignored/ripped/.../GameObject/`) that are not ported,
-//! so they are coloured translucent spheres, discs, a beam and chain lines. The sounds (`CombustAppearSFX`,
-//! `ElectroOrbFireSFX`, `DragonsGraspHitSFX`, `AquaCannonBlastSFX`... in `ignored/ripped/primary/Assets/AudioClip/`)
-//! are not in `ignored/assets/` yet, so there are none. Short one-off flashes come from the family's events.
+//! Task 17: the original's sounds (their MasterAudio groups) and particle effects (the `CombustAura`,
+//! `BurnStatusVFX`, `ElectroOrbMuzzle`, `ElectroOrbProjectile`, `ElectroField`, `DragonsGraspProjectile`,
+//! `DragonsGraspImmobilizeVFX`, `DragonsGraspPullVFX`, `PoseidonAquaCannon`, `PoseidonOceansFury` prefabs) through
+//! `ability_art.rs`; each is cited where it plays. Without `ignored/assets/abilities/` (optional) they are silent
+//! and drawn as the Task 16 stand-ins: coloured translucent spheres, discs, a beam and chain lines, and short
+//! flashes from the family's events. The chain itself (a `LineRenderer` of the Jade Dragon skin's
+//! `JadeDragonSkinVFX`) and the Smoke Cloud (no prefab in the export) stay stand-ins.
 use bevy::color::Alpha as _;
 use bevy::prelude::*;
 use rusty1v1_sim::abilities::{offence, AbilityEvent, StatusKind};
-use rusty1v1_sim::SimEvent;
+use rusty1v1_sim::{EntityId, SimEvent};
+use std::collections::HashMap;
 
+use crate::ability_art::{AbilityArt, Kept, Laser};
 use crate::scene::{Alpha, SceneSet};
 use crate::sim::Sim;
+
+/// `Combust UX.asset` `TickBombIntervals`: seconds after the press when `CombustTick` plays (and the white tint).
+const TICK_BOMBS: [f32; 9] = [1.0, 1.5, 2.0, 2.25, 2.5, 2.6, 2.7, 2.8, 2.9];
+
+/// What a kept effect or loop stands for.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Key {
+    Aura(EntityId),
+    Burn(EntityId),
+    Orb(u32),
+    Zone(u32),
+    Grasp(u32),
+    Hold(EntityId),
+    Pull(EntityId),
+    Cannon(EntityId),
+    Fury(EntityId),
+}
+
+#[derive(Resource, Default)]
+struct Art {
+    effects: Kept<Key>,
+    loops: Kept<Key>,
+    /// Each heat wave's age last frame (the tick bombs fire as it passes their times).
+    ticks: HashMap<EntityId, f32>,
+}
 
 const FIRE: Color = Color::srgb(1.0, 0.45, 0.1);
 const PLASMA: Color = Color::srgb(0.45, 0.75, 1.0);
@@ -77,10 +106,11 @@ fn setup(
     commands.insert_resource(a);
 }
 
-/// The family's events: short flashes where something happened (`ChainSnapVFX`, the zone's spawn, the
-/// grasp's return, Conductivity's heal).
-fn events(mut commands: Commands, sim: Res<Sim>) {
+/// The family's events: their sounds and one-shot effects; without the art, short flashes where something
+/// happened (`ChainSnapVFX`, the zone's spawn, the grasp's return, Conductivity's heal).
+fn events(mut commands: Commands, sim: Res<Sim>, mut art: ResMut<AbilityArt>) {
     let w = sim.world();
+    let feet = |p: EntityId| w.avatars.get(p as usize).map_or(Vec3::ZERO, |a| a.pos);
     for e in &sim.events {
         let SimEvent::Ability {
             what: AbilityEvent::Offence(o),
@@ -89,6 +119,68 @@ fn events(mut commands: Commands, sim: Res<Sim>) {
         else {
             continue;
         };
+        let mine = |p: EntityId| p == sim.me;
+        let sound = match o {
+            // `CombustBehaviour.cs:82`: `AppearSound` at the player.
+            offence::Event::Combust { player } => Some(("CombustAppear", Some(feet(player)))),
+            // `ElectroOrbAbility.cs:78`: `FireProjectileSound` at the player.
+            offence::Event::OrbFired { player, .. } => Some(("ElectroOrbFire", Some(feet(player)))),
+            // `ElectroOrbZone.cs:92` / `ElectrostormBehaviour.cs:61`: `_fxSpawnSound` (the storm's group name is
+            // inferred: its prefab is not in the export).
+            offence::Event::Zone {
+                pos, storm, player, ..
+            } => Some(if storm {
+                ("ElectrostormSpawn", Some(feet(player)))
+            } else {
+                ("PlasmaFieldSpawn", Some(pos))
+            }),
+            // `ConductivityBehaviour.cs:59-61`: `HealSound`, 2D, the owner only.
+            offence::Event::Conductivity { player, .. } if mine(player) => {
+                Some(("ConductivitySFX", None))
+            }
+            // `DragonsGraspBehaviour.cs:103, 125, 146`: at the grasper, the hit and pull at the victim unless mine.
+            offence::Event::GraspFired { player } => {
+                Some(("DragonsGraspActivationSFX", Some(feet(player))))
+            }
+            offence::Event::Grasped { player, victim } => Some((
+                "DragonsGraspChainSFX",
+                Some(feet(if mine(player) { player } else { victim })),
+            )),
+            offence::Event::Pulled { player, victim } => Some((
+                "DragonsGraspPullSFX",
+                Some(feet(if mine(player) { player } else { victim })),
+            )),
+            // `AquaCannonBehaviour.cs:160`: the wind-up at the player's position (the blast is kept, `art`).
+            offence::Event::CannonCharge { player } => {
+                Some(("CannonWindUpSFX", Some(feet(player))))
+            }
+            // `OceansFuryBehaviour.cs:89`: `StartSound` at the player.
+            offence::Event::Fury { player, on: true } => {
+                Some(("OceansFuryStartSFX", Some(feet(player))))
+            }
+            // `SmokeCloudAbility.cs:17`: `CloudSpawnSound` at the cloud (group name inferred: no UX asset on disk).
+            offence::Event::Cloud { pos, .. } => Some(("SmokeCloudSpawn", Some(pos))),
+            _ => None,
+        };
+        if let Some((name, at)) = sound {
+            art.sound(&mut commands, name, at);
+        }
+        // `ElectroOrbAbility.cs:74-79`: `FireProjectileVFX` where the orb leaves, along the shot.
+        if let offence::Event::OrbFired { pos, player } = o {
+            let dir = w
+                .avatars
+                .get(player as usize)
+                .map_or(Vec3::NEG_Z, |a| a.look_dir());
+            art.effect(
+                &mut commands,
+                "ElectroOrbMuzzle",
+                Transform::from_translation(pos).looking_to(dir, Vec3::Y),
+                1.0,
+            );
+        }
+        if art.loaded() {
+            continue;
+        }
         let (at, radius, color) = match o {
             offence::Event::Grasped { victim, .. } => (center(w, victim), 1.2, JADE),
             offence::Event::GraspMissed { pos, .. } => (pos, 0.8, JADE),
@@ -154,6 +246,7 @@ fn draw(
     old: Query<Entity, With<Drawn>>,
     mut gizmos: Gizmos,
     time: Res<Time>,
+    art: Res<AbilityArt>,
 ) {
     for e in &old {
         commands.entity(e).despawn();
@@ -165,6 +258,21 @@ fn draw(
     };
     let o = &st.offence;
     let pulse = 1.0 + 0.04 * (time.elapsed_secs() * 9.0).sin();
+    // The chain (the Jade Dragon skin's `LineRenderer`, not in the export) and the cloud are drawn either way.
+    for s in &o.grasps {
+        let t = ((s.age as f32 - 1.0 + alpha.0) * w.cfg.dt).max(0.0);
+        gizmos.line(center(w, s.owner), offence::shot_position(w, s, t), JADE);
+    }
+    for p in &o.pulls {
+        gizmos.line(center(w, p.grasper), center(w, p.victim), JADE);
+    }
+    for c in &o.clouds {
+        let t = Transform::from_translation(c.pos).with_scale(Vec3::splat(c.radius));
+        mesh(&mut commands, &a.sphere, &a.smoke, t);
+    }
+    if art.loaded() {
+        return;
+    }
     // Combust: the heat wave, 1 m above the feet, at its radius.
     for au in &o.auras {
         let c = w.avatars[au.owner as usize].pos + Vec3::Y;
@@ -241,11 +349,6 @@ fn draw(
         let p = at(s);
         let t = Transform::from_translation(p).with_scale(Vec3::splat(0.45));
         mesh(&mut commands, &a.sphere, &a.jade, t);
-        gizmos.line(center(w, s.owner), p, JADE);
-    }
-    // The chain to a grasped player while held or pulled.
-    for p in &o.pulls {
-        gizmos.line(center(w, p.grasper), center(w, p.victim), JADE);
     }
     // Plasma zones and storms: a flat dome on the ground and its edge.
     for z in &o.zones {
@@ -289,23 +392,142 @@ fn draw(
         mesh(&mut commands, &a.cylinder, &a.water, t);
         gizmos.line(c.from, c.to, Color::WHITE);
     }
-    // Smoke clouds (`_cloudObject` scaled to `CloudRadius`).
-    for c in &o.clouds {
-        let t = Transform::from_translation(c.pos).with_scale(Vec3::splat(c.radius));
-        mesh(&mut commands, &a.sphere, &a.smoke, t);
+}
+
+/// The state's effects and looping sounds, kept while what they show lasts; the tick bombs.
+fn art(
+    mut commands: Commands,
+    sim: Res<Sim>,
+    alpha: Res<Alpha>,
+    mut art: ResMut<AbilityArt>,
+    mut kept: ResMut<Art>,
+) {
+    let w = sim.world();
+    let Some(st) = w.abilities.as_ref() else {
+        return;
+    };
+    let o = &st.offence;
+    let feet = |p: EntityId| sim.feet(p, alpha.0);
+    let at = |s: &offence::Shot| {
+        let t = ((s.age as f32 - 1.0 + alpha.0) * w.cfg.dt).max(0.0);
+        offence::shot_position(w, s, t)
+    };
+    let here = |p: Vec3| Transform::from_translation(p);
+    let mut fx: Vec<(Key, &'static str, Transform, f32, f32)> = Vec::new();
+    let mut loops: Vec<(Key, &'static str, Vec3, f32)> = Vec::new();
+    for au in &o.auras {
+        // `CombustBehaviour.Perform`: the aura follows the player (`_followPos`), sized to `HeatWaveRange`
+        // (`SetAuraSize`); `LoopSound` follows him until it goes.
+        fx.push((
+            Key::Aura(au.owner),
+            "CombustAura",
+            here(feet(au.owner)),
+            1.0,
+            au.radius,
+        ));
+        loops.push((Key::Aura(au.owner), "CombustLoop", feet(au.owner), 1.0));
+        // `CombustBehaviour.Update` / `ApplyBombTintEffect`: `TickBombSound` at each `TickBombIntervals` time.
+        let prev = kept.ticks.insert(au.owner, au.age).unwrap_or(0.0);
+        for _ in TICK_BOMBS.into_iter().filter(|&t| prev < t && t <= au.age) {
+            art.sound(&mut commands, "CombustTick", Some(feet(au.owner)));
+        }
     }
+    kept.ticks
+        .retain(|p, _| o.auras.iter().any(|a| a.owner == *p));
+    // `BurnStatus`: `BurnVFX` at the burning player's feet, following him (`BurnStatus.cs:33`).
+    for (&p, k) in &st.kits {
+        if k.statuses.iter().any(|s| s.kind == StatusKind::Burn)
+            && w.avatars.get(p as usize).is_some_and(|a| a.alive)
+        {
+            fx.push((Key::Burn(p), "BurnStatusVFX", here(feet(p)), 1.0, 0.0));
+        }
+    }
+    // `ElectroOrbProjectile`: the orb and its `_ambientSound` loop.
+    for s in &o.orbs {
+        let p = at(s);
+        fx.push((
+            Key::Orb(s.id),
+            "ElectroOrbProjectile",
+            here(p).looking_to(s.dir, Vec3::Y),
+            1.0,
+            0.0,
+        ));
+        loops.push((Key::Orb(s.id), "ElectroOrbProjectileLoopSFX", p, 1.0));
+    }
+    // `ElectroOrbZone` (`SetRadius(ZoneSize)`) and its `_continuousSound`; the Electrostorm's prefab is not in the
+    // export: the plasma zone's effect at its radius stands in **(inferred)**, with `ElectrostormLoop`.
+    for z in &o.zones {
+        fx.push((Key::Zone(z.id), "ElectroField", here(z.pos), 1.0, z.radius));
+        let name = if z.storm {
+            "ElectrostormLoop"
+        } else {
+            "PlasmaFieldLoop"
+        };
+        loops.push((Key::Zone(z.id), name, z.pos, 1.0));
+    }
+    // `DragonsGraspProjectile` flying along the shot.
+    for s in &o.grasps {
+        let t = here(at(s)).looking_to(s.dir, Vec3::Y);
+        fx.push((Key::Grasp(s.id), "DragonsGraspProjectile", t, 1.0, 0.0));
+    }
+    // A grasped player: `ImmobilizeVFX` while held, `PullVFX` while pulled.
+    for p in &o.pulls {
+        let (key, name) = if p.to.is_some() {
+            (Key::Pull(p.victim), "DragonsGraspPullVFX")
+        } else {
+            (Key::Hold(p.victim), "DragonsGraspImmobilizeVFX")
+        };
+        fx.push((key, name, here(feet(p.victim)), 1.0, 0.0));
+    }
+    // `AquaCannonBehaviour.HandleCannonMovement`: the VFX at the nozzle, `LookRotation(-direction)`, stretched to
+    // the beam (`LaserLengthController.ChangeLength`); `CannonBlastSound` follows Poseidon until it stops (`:164-179`).
+    for c in o.cannons.iter().filter(|c| c.firing) {
+        let d = c.to - c.from;
+        let t = here(c.from).looking_to(-d.normalize_or(Vec3::NEG_Z), Vec3::Y);
+        fx.push((Key::Cannon(c.owner), "PoseidonAquaCannon", t, 1.0, 0.0));
+        loops.push((Key::Cannon(c.owner), "CannonBlastSFX", feet(c.owner), 1.0));
+    }
+    // `OceansFuryBehaviour`: `OceansFuryVFX` on Poseidon while it is on.
+    for &p in &o.fury {
+        fx.push((Key::Fury(p), "PoseidonOceansFury", here(feet(p)), 1.0, 0.0));
+    }
+    let kept = &mut *kept;
+    kept.effects.effects(&mut commands, &mut art, fx);
+    kept.loops.sounds(&mut commands, &mut art, loops);
+    for c in o.cannons.iter().filter(|c| c.firing) {
+        if let Some(e) = kept.effects.get(Key::Cannon(c.owner)) {
+            commands
+                .entity(e)
+                .try_insert(Laser(c.to.distance(c.from), c.to));
+        }
+    }
+}
+
+/// A new match starts with nothing kept.
+fn reset(mut kept: ResMut<Art>) {
+    kept.effects.clear();
+    kept.loops.clear();
+    kept.ticks.clear();
 }
 
 pub struct AbilityFxOffencePlugin;
 
 impl Plugin for AbilityFxOffencePlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, setup)
+        app.init_resource::<Art>()
+            .add_systems(Startup, setup)
+            .add_systems(Update, reset.run_if(resource_added::<Sim>))
             // Before `fx.rs` takes the step's events (`SceneSet::Frame`).
             .add_systems(
                 Update,
                 events.in_set(SceneSet::Sync).run_if(resource_exists::<Sim>),
             )
-            .add_systems(Update, (draw, flashes).in_set(SceneSet::Draw));
+            .add_systems(Update, (draw, flashes).in_set(SceneSet::Draw))
+            .add_systems(
+                Update,
+                art.in_set(SceneSet::Draw)
+                    .after(reset)
+                    .run_if(resource_exists::<Sim>),
+            );
     }
 }

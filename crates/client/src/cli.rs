@@ -7,7 +7,8 @@ pub const USAGE: &str =
                 [--script <scenario.ron>] [--screenshot <file.png> --screenshot-at <tick>]...
                 [--exit-at <tick>] [--connect ws://<host>:<port> [--name <name>]]
                 [--netsim latency=80ms,jitter=20ms,loss=2%] [--record <file.jsonl>]
-                [--skin <id>] [--champion <id>] [--camera <x,y,z,yaw,pitch>] [--capsules]
+                [--skin <id>] [--champion <id>] [--champion-level <0..10>]
+                [--camera <x,y,z,yaw,pitch>] [--capsules]
                 [--server <host:port>] [--menu] [--auto <steps>]
 
   --mode            mode from modes.ron (default: Practice, or the script's)
@@ -27,6 +28,8 @@ pub const USAGE: &str =
   --champion        the champion you play: an id of abilities.ron, an id without its lol.1v1.champions.
                     start (violet, tron) or its name (\"Jade Dragon\"); default: the one chosen in the
                     champion screens, else Quick (web: &champion=...)
+  --champion-level  offline only: the champion's level (default the server's, 0; the passive comes at 3),
+                    for tests and screenshots
   --netsim          offline only: delay and drop messages between the game and its in-process
                     server, to try the online prediction locally
   --record          write a session recording for tools/session-report (web build: F4)
@@ -60,6 +63,8 @@ pub struct Cli {
     pub skin: Option<String>,
     /// What the player typed after `--champion`; `abilities.ron` turns it into an id (boot).
     pub champion: Option<String>,
+    /// `--champion-level`: offline, the champion's level in the in-process room (Task 17, for screenshots).
+    pub champion_level: Option<u8>,
     pub netsim: Option<NetSim>,
     pub record: Option<PathBuf>,
     /// Position, yaw and pitch (degrees) of a camera held in place, for screenshots.
@@ -125,6 +130,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, String> {
                 | "--name"
                 | "--skin"
                 | "--champion"
+                | "--champion-level"
                 | "--netsim"
                 | "--record"
                 | "--camera"
@@ -163,6 +169,15 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, String> {
             "--name" => cli.name = Some(value),
             "--skin" => cli.skin = Some(value),
             "--champion" => cli.champion = Some(value),
+            "--champion-level" => {
+                cli.champion_level = Some(
+                    value
+                        .parse()
+                        .ok()
+                        .filter(|l| *l <= 10)
+                        .ok_or(format!("--champion-level {value:?}: expected 0..10"))?,
+                )
+            }
             "--netsim" => cli.netsim = Some(NetSim::parse(&value)?),
             "--record" => cli.record = Some(value.into()),
             "--server" => cli.server = Some(value),
