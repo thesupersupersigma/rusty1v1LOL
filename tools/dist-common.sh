@@ -115,6 +115,14 @@ copy_payload() {
   else
     echo "no $assets/abilities: abilities will be silent with stand-in effects (run tools/scripts/ability_assets.py)"
   fi
+  # The game's sounds and music (tools/scripts/audio_assets.py, docs/port/client.md "Audio (Task 18)"); loaded after
+  # the boot, never part of it.
+  if [ -d "$assets/audio18" ]; then
+    cp -r "$assets/audio18" "$dest/assets/audio18"
+    echo "copied the game's sounds and music ($(find "$dest/assets/audio18" -type f | wc -l) files)"
+  else
+    echo "no $assets/audio18: only the classic kit's sounds, no music (run tools/scripts/audio_assets.py)"
+  fi
   copy_data "$dest"
   echo "copied $count asset files and the data pack into ${dest#"$ROOT"/}"
 }
