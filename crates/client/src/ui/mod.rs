@@ -3,6 +3,7 @@
 //! areas). The screens themselves are in `menu.rs` and `matchui.rs`; they find their nodes by path.
 pub mod layout;
 pub mod nav;
+pub mod radial;
 pub mod text;
 
 use bevy::input::keyboard::{Key, KeyboardInput};
@@ -1006,6 +1007,7 @@ impl Plugin for UiPlugin {
                 PostUpdate,
                 (fit_contained, auto_size).after(bevy::ui::UiSystems::Layout),
             );
+        radial::build(app);
     }
 }
 
