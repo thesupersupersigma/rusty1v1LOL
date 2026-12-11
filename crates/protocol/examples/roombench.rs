@@ -20,7 +20,9 @@ fn main() {
     let data =
         DataPack::load_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/original"))
             .expect("data/original");
+    let opened = Instant::now();
     let mut room = Room::new(&data, mode, 1, humans.max(1)).expect("mode");
+    let opened = opened.elapsed().as_micros();
     room.expect_players(humans);
     let mut host = Host::new(room);
     let mut clients: Vec<(Session, Bot)> = (0..humans)
@@ -65,7 +67,7 @@ fn main() {
     sorted.sort_unstable();
     let pct = |p: f64| sorted[((sorted.len() - 1) as f64 * p) as usize];
     println!(
-        "{mode} humans={humans} ticks={ticks} avatars={} alive={alive} pieces={} | tick us: mean {:.0} p50 {} p99 {} max {} over 50 ms {} | {:.2} % of one core at 20 Hz | {:.0} B/tick sent",
+        "{mode} humans={humans} ticks={ticks} open {opened} us avatars={} alive={alive} pieces={} | tick us: mean {:.0} p50 {} p99 {} max {} over 50 ms {} | {:.2} % of one core at 20 Hz | {:.0} B/tick sent",
         w.avatars.len(),
         w.pieces.len(),
         total as f64 / ticks as f64,
