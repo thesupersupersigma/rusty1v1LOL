@@ -28,9 +28,14 @@ paid them with the champion's shards (gacha boxes, the battle pass) and coins. A
 the shards and coins are **earned** (matches, the battle pass, spins: `docs/port/backend.md` §10, brainstorm 1.30) and
 the champion screens' Upgrade button spends them at the original's costs; a signed-in player plays each champion at
 the account's level (`lobby::Signed::levels` → `Room::set_next_levels`), from level 3 with its passive
-(`PlayerAbilities.SetupAbilities`) and every number at that level's value. Unsigned players, offline rooms without a
-known level, bots and simcli play `abilities::DEFAULT_LEVEL` (0), so scenario hashes do not change. A client never
-sends a level; the server sets it. (Task 16 had everyone at level 0, Super's decision of 2026-12-10, until levels could
+(`PlayerAbilities.SetupAbilities`) and every number at that level's value. **Offline** (the client's in-process
+room) a signed-in player's champion plays the account's last known level too (`wallet::Purse`, `Joining::set_levels`
+→ `Room::set_next_levels`) **(inferred**: the original's offline modes used the logged-in user's champion level, its
+`ChampionLevel` player property). Unsigned players, offline rooms without a known level, bots and simcli play
+`abilities::DEFAULT_LEVEL` (0), so scenario hashes do not change. A client never sends a level; the server (offline:
+the in-process room) sets it. Tests: `-p rusty1v1-server --test champions` (shards and coins earned, three upgrades
+over HTTP, the next match plays Quick at level 3 with its passive, the other account at 0), `-p rusty1v1-client
+sim::tests::offline_plays_the_accounts_level`. (Task 16 had everyone at level 0, Super's decision of 2026-12-10, until levels could
 be earned.)
 
 Not ported: friendly battles' own level (`PartyInfo.CustomChampionLevel`, 10 by default, chosen by the party leader
@@ -461,19 +466,20 @@ champion's `UpgradeTexts` to `texts_en.ron` (texts stay out of git). Menu flags 
 
 | Original | Here | |
 |---|---|---|
-| `ChampionsLobbyButton` → `ChampionSelection` (`OnClickScreenSwitcher` 34) | the lobby's left side shows only it; no new / level-up badges (nothing new, nothing to upgrade) | 1:1; shown offline too **(inferred)**: the original shows it only with a `ServerUser`, here the local profile stands in (as for the locker) |
-| `ChampionSelectionScreen.OnEnable`: "Champions {owned}/{all}", `ChampionCard.Init` per champion, the rest hidden, featured banner | "Champions 11/11"; each card: name, "Lvl. n", the level segments (`i < n`), the default skin's thumbnail, the tick on the champion played, `MaxLevelState` at level 10; no shard bar, upgrade badge, "find in" or new badge; banner hidden (remote config) | 1:1 (n = `abilities::DEFAULT_LEVEL`); no shard bar: no shards exist here; order = `abilities.ron` (by asset name) **(inferred)**: the original's is the backend's product order; card colour stays the scene's (rarity is backend data) |
+| `ChampionsLobbyButton` → `ChampionSelection` (`OnClickScreenSwitcher` 34) | the lobby's left side shows only it; its level-up badge (`UpgradeBadge`) when some champion can be upgraded (`HandleLevelUpBadge`); no new badge (nothing new) | 1:1 (Task 17); shown offline too **(inferred)**: the original shows it only with a `ServerUser`, here the local profile stands in (as for the locker) |
+| `ChampionSelectionScreen.OnEnable`: "Champions {owned}/{all}", `ChampionCard.Init` per champion, the rest hidden, featured banner | "Champions 11/11"; each card: name, "Lvl. n", the level segments (`i < n`), the default skin's thumbnail, the tick on the champion played, below level 10 the shard bar (`ChampionShardProgressionBar`: "{shards}/{cost}" of `UpgradeCosts[n]`, filled `min(shards / cost, 1)`, the level-up green when it can be upgraded, else the champion slider's orange), the upgrade badge (`UpgradeBadge (1)`) when `CanChampionBeUpgraded`, `MaxLevelState` at 10; no "find in" or new badge; banner hidden (remote config) | 1:1 (Task 17: n = the account's level, `Purse`, else 0); order = `abilities.ron` (by asset name) **(inferred)**: the original's is the backend's product order; card colour stays the scene's (rarity is backend data); the shard bar's fill drops from the right (a `fillAmount`, as `progression.rs`) |
 | `ChampionOverviewScreen` | name (both headers), "Lvl. n" and segments, active and passive (`ChampionAbilityDisplay`: name, "Active" / "Passive", icon, the lock and "Unlocks at level 3" below the passive's level), Select / Selected, arrows (`BrowseToChampionByOffset`, wrapping), the skin button (current and next skin) and the skins panel, the character in the shown skin; `DetailsPanel` opens the abilities screen | 1:1; the special header for Mythic skins **(inferred)**: `SkinType` is backend data; the character's camera is the locker preview's **(inferred)**, the original's is placed at run time |
-| `ChampionUpgradeUI.RefreshDisplay` | `MaxedButton` ("You've reached Max Level") at level 10; no level-up badge, shard bar, upgrade, unlock or "find in" button | the original turns on `UpgradeButonInactive` (owned, not upgradable) with a coin price, and below level 10 the shard bar: left out, nothing can be bought or earned here |
+| `ChampionUpgradeUI.RefreshDisplay` | the level-up badge (`InfoPanel/UpgradeBadge`) and `UpgradeButonActive` when `CanChampionBeUpgraded`, else `UpgradeButonInactive`; both with the level's LOL coin price (`_lolCoinsCostTexts`), white, or red when short (`HasEnoughCurrency`); `MaxedButton` ("You've reached Max Level") at level 10 over the inactive button; below 10 the shard bar (`HeroUpgradeProgress`); no unlock or "find in" button (owned), no tutorial `MockButtonActive` | 1:1 (Task 17). `UpgradeClicked` → `POST /me/champions/upgrade` (`backend.md` §10): one level per click, the new wallet repaints the screens; a click while one is on its way does nothing (the original counted clicks and sent them together, `FlushUpgrades`). Its sound (`_upgradeSoundClip`) is not ported. Offline or not signed in: level 0, 0 shards, the inactive button with its price in red (nothing can be spent) |
 | `TryButton` (not owned) | hidden | everything is owned |
 | `ChampionSkinsDisplay` / `ChampionSkinItem` | the champion's skins (thumbnail, rarity colour, name, never locked); a click previews it on the character and in the header; closing the panel (the darkener), the arrows, the details or leaving equips it (`EquipSelectedSkin`) | 1:1; the darkener has no `ButtonBehaviourOnAction`, so the port makes it clickable |
-| `ChampionAbilitiesInfoScreen` | the info line, both abilities with description (`GetDescription(level)`) and "Cooldown: n" for the active, the 10 upgrade cards (long text, the upgraded ability's icon, "Lvl. n", filled up to the level, locked above it) | 1:1 |
+| `ChampionAbilitiesInfoScreen` | the info line, both abilities with description (`GetDescription(level)`) and "Cooldown: n" for the active, the passive's lock below level 3, the 10 upgrade cards (long text, the upgraded ability's icon, "Lvl. n", filled up to the level, locked above it: `championLevel > displayedLevel`) | 1:1, at the account's level (Task 17) |
 | `ChampionsNavigationBar` (selection, overview, the locker) | Champions, Overview (`ShowEquippedChampionOverview`), Locker; the current one active | Loadout tab hidden (loadouts are off); the locker now shows the bar too |
 | `SeenContentManager` new badges, `PressOnPlayIndicator` tutorials, analytics | not ported | no seen-content store, no tutorials |
 
-The menu screens show the level everyone plays at (`abilities::DEFAULT_LEVEL`, `champions::LEVEL`; never a
-hard-coded one): out of a match there is no kit to read. In a match
-the HUD reads the kit (`Kit::level`) for cooldowns and durations.
+The menu screens show each champion at the signed-in account's level (`champions::level`: `UserChampions.
+GetChampionLevel` from `wallet::Purse`, else 0; never a hard-coded one): out of a match there is no kit to read. In a
+match the HUD reads the kit (`Kit::level`) for cooldowns and durations. Coins: the champion screens have no currency
+bar (`_menuScreens` `ShowCurrency` 0, `ui.md` §3); the only coins they show are the upgrade price, as the original.
 
 Layout fixes the conversion cannot express (`champions::prepare`): the selection's list is centred at its preferred
 1100 width with the grid's three fixed columns (the layout gave it its minimum width at the left, and the scaled
@@ -498,13 +504,32 @@ Snowman (Frost) → Frosty; exactly the six champions no other skin is named aft
 champion's default skin is its `.default` skin, else its only one. `Default` and the two zombies belong to no
 champion. Order: `GetSkinsOrdered` (owned, available, rarity: Mythic first, else `skins.ron`'s).
 
+The mapping lives in `rusty1v1_protocol::api::champion_skins` (`champion_of`, `skins_of`, `default_of`,
+`NUMBERED`), shared by the client, the room and the backend.
+
 **Equipping** (`PlayerChampionService.SelectChampion`, `PlayerSkinService.EquipSkin`, `ServerSkinsEntry`): Select
 sets `Profile::champion`, and the character then wears that champion's skin (`EquippedChampionSkin` =
-`GetEquippedChampionSkin(champion)`: its equipped skin, else its default); a skin equipped in a champion's panel is
-kept for that champion (`Profile::champion_skins`) and worn at once when that champion is the one played. **Every
-skin stays wearable from the locker** (its Skins category, `ui.md` §8.3), with any champion: the original's
-`PlayerSkinManager.IsInvalidChampionSkin` (a champion wears only its own skins, else its default) is not ported
-(brainstorm 1.26: nothing locked).
+`GetEquippedChampionSkin(champion)`: its equipped skin, else its default); a skin equipped in a champion's panel or
+the locker is kept for that champion (`Profile::champion_skins`) and worn at once when that champion is the one
+played.
+
+**A champion wears only its own skins, 1:1** (Task 17, Super's decision of 2026-12-11, brainstorm 1.30;
+`PlayerSkinManager.IsInvalidChampionSkin` → `ChangeSkin`, `DEC/PlayerSkinManager.cs:162-167, 243-251`: a player with
+a champion asking for a skin that is not one of `ChampionProductData.Skins` wears the champion's `DefaultSkin`).
+Every skin stays unlocked; the rule only says which champion wears it. Where it applies:
+
+| Where | Original | Here |
+|---|---|---|
+| A match | `ChangeSkin` on every player with a champion | the room: `Room::hello` puts `champion_skins::wear(champion, skin)` in the roster (every human has a champion; a bot has none and wears its own), online and offline alike; a client asking for another champion's skin gets its champion's default (`lobby::tests::a_player_wears_only_its_champions_skins`) |
+| The lobby character, the profile avatar, the `Hello` | `MenuPlayer`: `EquippedChampionSkin`, changed only for a skin of the equipped champion (`OnSkinEquipped`) | `champions::worn` (the played champion's equipped skin, else its default) |
+| The champion screens | `ChampionSkinsDisplay`: the champion's skins | unchanged (they always listed only the champion's own) |
+| The locker's Skins category | (off in the build; `GetAllSkins` and `EquipSkin` into the skin's champion) | the played champion's skins only, equip = `EquipSkin` (`ui.md` §8.3) **(inferred**: the same rule without equips that change nothing on screen) |
+| The backend | `ServerSkinsEntry`, kept valid by its server | `PUT /me/profile` and the import keep the rule (`champion_skins::fix`), and the migration `0601_champion_skins` brings v0.16.0 accounts under it (`backend.md` §5) |
+| The local profile | — | the same fix once the data is loaded (`champions::fix_profile`) |
+
+`Default` and the two zombie skins belong to no champion: in the original only players without a champion wear them
+(bots: the Zombies mode's zombies, `BotController._skinIdsOptions`); a player with a champion asking for one wears
+its champion's default. The same here: bots keep them, humans never wear them, and the locker no longer lists them.
 
 **Stored**: the local profile, and signed in the server's (`Cosmetics::champion`, `champion_skins`, `PUT
 /me/profile` and the import, like the skin and pickaxe; `backend.md` §5); the backend checks the champion ids
@@ -572,6 +597,22 @@ is not found there, so the default icon (`hud::ability_feed_icon`).
 choice (the menus' Play too, `MatchSetup::cli_champion`) without changing it. The same fix applies to `--skin`:
 the menus' Play took the skin the profile had at launch (`MatchSetup::skin`) over the locker's later choice; now
 only a `--skin` overrides the profile (`MatchSetup::cli_skin`).
+
+### 5.9 Screenshots, Task 17 (`ignored/screenshots/task17/champions/`)
+
+Signed in on a local server (`--server ws://127.0.0.1:19810/ws`) whose database was prepared by the ignored test
+`prepare_screenshot_database` (`crates/server/tests/champions.rs`: account 1 has Quick 3, Violet 10, Fang 2 with its
+next 100 shards, Jade Dragon 0 with 10 shards, 2000 coins); one `--auto` run, `target/shots.sh` in the worktree.
+`00_lobby_upgrade_badge` (the champion button's level-up badge: Fang can be upgraded), `01_selection_mixed_levels`
+(Lvl. 0/2, shard bars 0/25, Fang's full green 100/100 with the upgrade badge, Jade Dragon's 10/25),
+`02_overview_pyro_lvl0` (level 0: the passive's lock and "Unlocks at level 3", the inactive Upgrade at 300 coins),
+`03_overview_quick_lvl3_passive` (level 3: the passive unlocked, 40/250, 3000 coins in red), `04_abilities_quick_lvl3`
+(the level's descriptions and "Cooldown: 8", upgrade cards 1-3 filled, 4 locked), `05_overview_fang_lvl2_upgradable`
+(the level-up badge, green bar, the active Upgrade at 1200), `06_overview_fang_lvl3_after_upgrade` (after the click:
+Lvl. 3, 0/250, 800 coins left so 3000 in red, the passive unlocked), `07_overview_violet_lvl10` (max level: "You've
+reached max level", no shard bar), `08_locker_quick_skins` (Quick played: its 10 skins), `09_overview_violet_skins_panel`
+(Dark Violet picked), `10_lobby_violet_dark` (Violet selected: the lobby wears Dark Violet), `11_locker_violet_skins`
+(Violet played: her 3 skins, Dark Violet equipped).
 
 ### 5.8 Screenshots (`ignored/screenshots/task16/champions/`)
 
