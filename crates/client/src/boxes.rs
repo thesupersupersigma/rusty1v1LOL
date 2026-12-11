@@ -158,7 +158,10 @@ pub fn max_time(secs: u64) -> String {
 
 /// The smallest and largest of a reward table (`LootboxOutcomeChances` ranges): what a box may hold.
 fn range(v: [u32; 3]) -> (u32, u32) {
-    (v.into_iter().min().unwrap_or(0), v.into_iter().max().unwrap_or(0))
+    (
+        v.into_iter().min().unwrap_or(0),
+        v.into_iter().max().unwrap_or(0),
+    )
 }
 
 /// A rank's name and icon by its index on the road (`RankDataFactory.GetLevelsRankData()[level]`: `LocalizedName`,
