@@ -89,7 +89,7 @@ from the converted layout, works), **disabled** (shown as the original shows it 
 |---|---|---|---|---|---|
 | Lobby | `PlayScreen` #52 | 0 1 1 1 1 | Profile panel (name, rank bar), mode button (selected mode, its art), Play button, top-left FPS/ping, right side lootboxes, battle pass, quit button | nickname, rank XP, selected mode (`LastUsedModeV2` pref), lootboxes | done: profile name, mode button, Play, quit (native), settings, locker; rank bar when signed in (Task 14); lootboxes, battle pass: hidden (backend); news banners, leaderboards and event buttons when signed in (Task 17, §15) |
 | ChooseMode | `ChangeModesScreen` #130 | 1 1 1 0 0 | "Change Mode", tabs Comp / Casual / Practice / Custom, a scrolling row of mode cards, an info popup | remote config `GameModesV5` (the rotations; **not on disk**), offline modes from `ModesMenuSettings` | done: Practice tab = the offline list (Free Build = `Practice`, Zombies, Aim Trainer, Showdown Practice); `1v1` in Custom (it is a custom mode, `is_custom_game`); the others listed disabled |
-| Settings | `Settings` #183 / page #57748 | 1 1 1 0 0 | Tabs General / Keyboard / Controller; mouse sensitivity X/Y, aim and sniper-aim multipliers, invert Y, auto-open doors, edit on release, reset edit without confirm, scroll-wheel reset, FPS limit, show FPS, quality, SFX / music volume, colour, streamer mode; key bindings (Rewired control mapper) | `PlayerPrefs` (`SettingsPanel.cs`), Rewired | done: General and Keyboard, applied live (§6); Controller hidden (no gamepad); region / language / links disabled or left out; Server field added (B5) |
+| Settings | `Settings` #183 / page #57748 | 1 1 1 0 0 | Tabs General / Keyboard / Controller; mouse sensitivity X/Y, aim and sniper-aim multipliers, invert Y, auto-open doors, edit on release, reset edit without confirm, scroll-wheel reset, FPS limit, show FPS, quality, SFX / music volume, colour, streamer mode; key bindings (Rewired control mapper) | `PlayerPrefs` (`SettingsPanel.cs`), Rewired | done: General, Keyboard and Controller (Task 18: bindings, rebinding, settings; `client.md` "Input devices"), applied live (§6); region / language / links disabled or left out; Server field added (B5) |
 | Locker | `LockerScreen` #79492 | 1 1 1 0 0 | Categories (Skins [off in this build], Pickaxes, Emotes, Stickers), item grid, 3D preview of the character (drag to rotate), equip | owned items (`ServerUser.Skins`), products | done: the Skins category with the played champion's skins (Task 17), preview on the animated character, equip → profile (§8.3); Pickaxes, Emotes, Stickers (Task 13, `skins.md` §8): lists, equip, emote wheel slots, preview; champion tabs hidden (backend) |
 | Profile | `ProfileScreen` #147 | 1 1 1 0 0 | "Player Profile", the profile panel (avatar, name, pencil = rename in place), six stats: 1v1 / Showdown Victories, Total Kills, 1v1 / Showdown Victories %, Kill/Death; version | `ServerUser.GeneralData.Stats` | done (Task 14, `profile_screen.rs`, `backend.md` §9.4): opened by the lobby's profile panel; the account's stats signed in, the local profile's offline; no rank on this screen (`_isXPBarVisible` 0) |
 | EnterName | `EnterNameScreen` #60753 | 0 1 1 0 0 | Name entry | — | done as the first-launch name entry (inferred: on PC the name came from Steam; we have no account), and where a refused name is asked again (`backend.md` §4) |
@@ -187,7 +187,15 @@ guest without those features; their buttons are left out of the lobby rather tha
 `SettingsPanel.cs:372`], quality ◀▶ Low/Medium/High, streamer mode; region, language and links), **Keyboard** =
 `ContentWeb` #267 (the key grid of 27 `ActionDisplay`s, edit on release, scroll wheel reset, Reset keybinds;
 sensitivity X/Y, invert Y, targeting and sniper sensitivity, auto-open doors, reset edit choice), **Controller**
-#271 hidden (no gamepad). The mouse settings sit on the Keyboard tab, as in the original.
+#271 (Task 18): `TopTabs` #29990 **Bindings** = `ControllerKeys` #27895 (the Shooting #87715 and Building #97938
+`RebindManager` columns, 29 `ActionDisplay`s: a click listens 3 s for the next gamepad button, conflicts allowed
+as their `allowConflicts`; the button shows as text, A / B / RT / D-Pad Left..., in place of the
+`GlyphsSettings` sprites **(inferred)**; "Reset to default"; without a gamepad the `Blocker` #129365 "No
+controller found" covers it, its xbox / playstation help links left out as remote config) and **Settings** =
+`Column2` #255 (`ControllerSettings._web*`: sensitivity 35.0 and aim sensitivity 28.0 as percents, build /
+edit / Y-axis multipliers 1.0 as `SettingsInputFloat` "f1", look acceleration, aim assist, edit on release,
+reset edit choice, all on; `ControllerSettings.cs:150-161`). The mouse settings sit on the Keyboard tab, as
+in the original.
 
 Defaults from `SettingsPanel.InitSettingsInputs` (`DEC/SettingsPanel.cs:360-390`): sensitivity X and Y
 **0.28**, aim multiplier **1**, sniper-aim multiplier **1**, invert Y off, auto-open doors on, edit on
@@ -303,7 +311,8 @@ what shows when a match starts in a browser), and the page resumes the audio on 
 `click:<screen>/<path>`, `type:<text>`, `until:<screen>/<path>` / `until:match`, `wait:<s>`, `shot:<file>` (after 1.5 s to settle; `snap:<file>` at once),
 `bot:shooter|builder` (a scripted player from `rusty1v1_protocol::bot` plays the match), `release` (lets go of the
 mouse: the pause menu), `dump:<screen>/<path>` (logs a node and its parents), `mode:<name>` (the mode the lobby
-plays, as a mode card sets it), `quit`. It keeps the player's
+plays, as a mode card sets it), `pad:` (connects a virtual gamepad) / `pad:<button>` / `pad:-<button>` (presses /
+lets go a gamepad button by its Rewired name, `RightTrigger`, `B/Circle`; Task 18), `quit`. It keeps the player's
 profile out of it (memory only). Natively `shot:` writes the file; in a browser it logs `--auto: mark <file>` and
 `tools/web-smoke.mjs` takes the picture. Example: two clients against a server play a 1v1, get the result screen
 and Play again:

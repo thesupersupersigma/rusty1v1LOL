@@ -9,8 +9,10 @@ use rusty1v1_data::input::{InputAction, InputActionsFile};
 use rusty1v1_sim::PlayerInput;
 use std::collections::{BTreeMap, HashSet};
 
+use crate::pad::{ray_sphere, stick_degrees, Assist, LookState, Pad, SPHERE_HEIGHT, SPHERE_RADIUS};
 use crate::profile::{Profile, Settings};
 use crate::sim::Sim;
+use rusty1v1_sim::player::Avatar;
 
 /// What a binding does in this client.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -42,6 +44,10 @@ pub enum Action {
     FastDive,
     /// `Ability1` (52, Q) and `Ability2` (54, T): the champion's ability slots (Task 16).
     Ability(u8),
+    /// Gamepad only (`pad.rs`): `ChangeControllerState` (25), B: building and combat swap.
+    ChangeState,
+    /// Gamepad only: `ScrollBuildings` (11) in the Shooting map, the bumpers; `true` the negative pole.
+    Scroll(bool),
 }
 
 pub const BUILD_ORDER: [BuildingType; 4] = [
@@ -53,7 +59,7 @@ pub const BUILD_ORDER: [BuildingType; 4] = [
 
 /// Rewired action id (and axis direction) to client action. Ids without a client meaning
 /// (traps, abilities, spectate, UI navigation) are `None`.
-fn action(id: i32, negative: bool) -> Option<Action> {
+pub(crate) fn action(id: i32, negative: bool) -> Option<Action> {
     Some(match id {
         0 => Action::Jump,
         1 => Action::Slot(0),
@@ -281,6 +287,8 @@ pub struct Controls {
     pub emote: Option<u16>,
     /// The emote wheel has the mouse: no look, no shooting.
     pub wheel: bool,
+    /// The gamepad's left stick (+y forward); it moves instead of the keys when it is off centre.
+    pub stick: Vec2,
 }
 
 impl Controls {
@@ -300,6 +308,7 @@ impl Controls {
     pub fn release_all(&mut self) {
         self.held.clear();
         self.latched.clear();
+        self.stick = Vec2::ZERO;
     }
 
     /// The command for the next tick: edge actions go out once, held actions every tick.
@@ -309,10 +318,18 @@ impl Controls {
         let axis =
             |plus: Action, minus: Action| f32::from(i8::from(down(plus)) - i8::from(down(minus)));
         let mouse = !self.editing && !self.wheel;
+        let (move_x, move_y) = if self.stick == Vec2::ZERO {
+            (
+                axis(Action::Right, Action::Left),
+                axis(Action::Forward, Action::Back),
+            )
+        } else {
+            (self.stick.x, self.stick.y)
+        };
         let input = PlayerInput {
             player: 0,
-            move_x: axis(Action::Right, Action::Left),
-            move_y: axis(Action::Forward, Action::Back),
+            move_x,
+            move_y,
             yaw,
             pitch,
             jump: hit(Action::Jump),
@@ -411,6 +428,7 @@ fn set_grab(cursor: &mut CursorOptions, grab: bool) {
 
 /// Click captures, Escape releases. In a browser the page owns the pointer lock (Escape never
 /// reaches the game there), so the browser's answer is the truth.
+#[allow(clippy::too_many_arguments)]
 fn grab_cursor(
     keys: Res<ButtonInput<KeyCode>>,
     mouse: Res<ButtonInput<MouseButton>>,
@@ -419,10 +437,14 @@ fn grab_cursor(
     mut grab: ResMut<Grab>,
     pointer: Option<Res<crate::ui::Pointer>>,
     screens: Option<Res<crate::matchui::MatchUi>>,
+    pad: Res<crate::pad::Pad>,
 ) {
     // A click on a menu button, or while a match screen has the mouse, is the screen's.
-    let ui_owns = pointer.is_some_and(|p| p.over_ui)
-        || screens.is_some_and(|s| s.paused || s.result || s.settings);
+    let screen = screens.as_ref().is_some_and(|s| s.result || s.settings);
+    let ui_owns = pointer.is_some_and(|p| p.over_ui) || screen || screens.is_some_and(|s| s.paused);
+    // Start pauses and resumes (`Pause` 17 in both gamepad maps); in a browser the page may refuse the
+    // pointer lock without a click.
+    let start = pad.just_pressed(Action::Release);
     #[cfg(target_arch = "wasm32")]
     let captured = {
         let locked = browser_locked();
@@ -435,11 +457,13 @@ fn grab_cursor(
     #[cfg(not(target_arch = "wasm32"))]
     let captured = cursor.grab_mode != CursorGrabMode::None;
 
-    if captured && keymap.just_pressed(Action::Release, &keys, &mouse) {
+    if captured && (start || keymap.just_pressed(Action::Release, &keys, &mouse)) {
         set_grab(&mut cursor, false);
     } else if !captured && mouse.just_pressed(MouseButton::Left) && !ui_owns {
         set_grab(&mut cursor, true);
         grab.swallow = true;
+    } else if !captured && start && !screen {
+        set_grab(&mut cursor, true);
     }
     if grab.swallow && !mouse.pressed(MouseButton::Left) && !mouse.just_pressed(MouseButton::Left) {
         grab.swallow = false;
@@ -470,12 +494,18 @@ fn collect(
     profile: Res<Profile>,
     mut controls: ResMut<Controls>,
     mut look: ResMut<Look>,
+    pad: Res<Pad>,
+    mut assist: ResMut<Assist>,
+    game: Option<Res<crate::boot::Game>>,
+    time: Res<Time>,
+    mut memory: Local<PadMemory>,
 ) {
     if sim.scripted() {
         return;
     }
     if !grab.captured {
         controls.release_all();
+        assist.stop();
         return;
     }
     if !controls.wheel {
@@ -490,6 +520,22 @@ fn collect(
         };
         controls.observe(action, held, just);
     }
+    if let Some(game) = game {
+        let accel = &game.data.player.look_acceleration;
+        let s = &profile.settings;
+        let dt = time.delta_secs();
+        pad_input(
+            &pad,
+            &sim,
+            s,
+            accel,
+            dt,
+            &mut controls,
+            &mut look,
+            &mut assist,
+            &mut memory,
+        );
+    }
     // Mouse wheel (inferred, `player.md` §5): cycles build pieces while building, else weapons; not
     // with "Scroll wheel reset" on (`PlayerBuildingManager.cs:400`, `WeaponsController.cs:1661`).
     if wheel.delta.y != 0.0 && !profile.settings.scroll_wheel_reset {
@@ -500,26 +546,172 @@ fn collect(
                     let i = BUILD_ORDER.iter().position(|&k| k == kind).unwrap_or(0);
                     Action::Build(BUILD_ORDER[(i + step) % BUILD_ORDER.len()])
                 }
-                None => {
-                    // The next slot the mode lets the player pick (`WeaponsController.cs:1715`).
-                    let w = sim.world();
-                    let n = a.weapons.len().max(1);
-                    let back = if step == 1 { 1 } else { n - 1 };
-                    let pickable = |i: &usize| {
-                        a.weapons.get(*i).is_some_and(|s| {
-                            w.cfg.mode.allow_sniper
-                                || w.cfg.kit[s.def].weapon_type != WeaponType::SniperRifle
-                        })
-                    };
-                    let next = (1..=n)
-                        .map(|k| (usize::from(a.slot) + back * k) % n)
-                        .find(pickable)
-                        .unwrap_or(usize::from(a.slot));
-                    Action::Slot(next as u8)
-                }
+                // The next slot the mode lets the player pick (`WeaponsController.cs:1715`).
+                None => Action::Slot(cycle(&sim, a, step == 1, 0)),
             };
             controls.observe(next, false, true);
         }
+    }
+}
+
+/// The next (or previous) weapon slot from the current one, at `min` or above, that holds a weapon the
+/// mode allows (`WeaponsController.cs:1660-1720`): the current one when there is none.
+fn cycle(sim: &Sim, a: &Avatar, forward: bool, min: usize) -> u8 {
+    let w = sim.world();
+    let n = a.weapons.len().max(1);
+    let back = if forward { 1 } else { n - 1 };
+    let pickable = |i: &usize| {
+        *i >= min
+            && a.weapons.get(*i).is_some_and(|s| {
+                w.cfg.mode.allow_sniper || w.cfg.kit[s.def].weapon_type != WeaponType::SniperRifle
+            })
+    };
+    (1..=n)
+        .map(|k| (usize::from(a.slot) + back * k) % n)
+        .find(pickable)
+        .unwrap_or(usize::from(a.slot)) as u8
+}
+
+/// What the gamepad needs remembered across frames: the weapon before the pickaxe
+/// (`_weaponIndexBeforeSwitchingToPickaxe`) and the last building piece (`currentBuildingType`; Wall
+/// until one is picked, inferred).
+#[derive(Default)]
+pub struct PadMemory {
+    before_pickaxe: Option<u8>,
+    last_build: Option<BuildingType>,
+}
+
+/// The gamepad into `Controls` and `Look` (`pad.rs`).
+#[allow(clippy::too_many_arguments)]
+fn pad_input(
+    pad: &Pad,
+    sim: &Sim,
+    s: &Settings,
+    accel: &rusty1v1_data::player::LookAccelerationParams,
+    dt: f32,
+    controls: &mut Controls,
+    look: &mut Look,
+    assist: &mut Assist,
+    memory: &mut PadMemory,
+) {
+    let w = sim.world();
+    let Some(a) = w.avatar(sim.me) else { return };
+    if a.slot != 0 {
+        memory.before_pickaxe = Some(a.slot);
+    }
+    if a.building.is_some() {
+        memory.last_build = a.building;
+    }
+    for &act in pad.held.union(&pad.pressed) {
+        let just = pad.pressed.contains(&act);
+        match act {
+            // The pickaxe button on the pickaxe goes back to the weapon before it
+            // (`WeaponsController.HandlePickaxeSlotButtonPress`, `:1603-1611`).
+            Action::Slot(0) if a.slot == 0 && a.building.is_none() => {
+                if let Some(slot) = memory.before_pickaxe.filter(|_| just) {
+                    controls.observe(Action::Slot(slot), false, true);
+                }
+            }
+            // B's release: to the last piece from combat (`BuildingManager.cs:169-175`), to the weapon
+            // in hand from building (`WeaponsController.cs:1564-1570`).
+            Action::ChangeState => {
+                let to = match a.building {
+                    Some(_) => Action::Slot(a.slot),
+                    None => Action::Build(memory.last_build.unwrap_or(BuildingType::Wall)),
+                };
+                controls.observe(to, false, true);
+            }
+            // The positive bumper goes one slot back, the negative one forward, never to the pickaxe
+            // with a gamepad (`WeaponsController.cs:1670-1700`).
+            Action::Scroll(negative) if just => {
+                controls.observe(Action::Slot(cycle(sim, a, negative, 1)), false, true);
+            }
+            Action::Scroll(_) => {}
+            _ => controls.observe(act, pad.held.contains(&act), just),
+        }
+    }
+    controls.stick = pad.left;
+    if controls.wheel || !a.alive {
+        assist.stop();
+        return;
+    }
+    let scoped = a.aim.aiming
+        && a.weapons
+            .get(usize::from(a.slot))
+            .is_some_and(|w2| w.cfg.kit[w2.def].zoom.has_scope);
+    let st = LookState {
+        aiming: a.aim.aiming,
+        scoped,
+        building: a.building.is_some(),
+        editing: controls.editing,
+    };
+    let deg = stick_degrees(pad.right, &s.pad, s.sniper_aim, accel, st, dt);
+    look.turn(Vec2::new(deg.x, -deg.y), Vec2::ONE);
+    if pad.last_used && s.pad.auto_aim && a.building.is_none() {
+        let shooting = pad.held.contains(&Action::Fire);
+        aim_assist(sim, a, look, assist, deg, shooting, scoped);
+    } else {
+        assist.stop();
+    }
+}
+
+/// `WeaponsController.HandleAimAssist` with a gamepad (`AimAssistEngager.IsAimAssistEnabled`: the
+/// gamepad used last, "Aim assist" on) for a weapon that `UsesAimAssist`: the crosshair ray from the
+/// shoot ray pose along the view, the weapon's range, must reach an enemy's `AutoAim` sphere before
+/// any building or map collider (`_autoAimMask`: AutoAim, buildings, ground; not the barrier).
+/// Teammates and the player have the sphere off (`PlayerController.cs:434, 442`).
+fn aim_assist(
+    sim: &Sim,
+    a: &Avatar,
+    look: &mut Look,
+    assist: &mut Assist,
+    input: Vec2,
+    shooting: bool,
+    scoped: bool,
+) {
+    let w = sim.world();
+    let cfg = &w.cfg;
+    let Some(def) = a
+        .weapons
+        .get(usize::from(a.slot))
+        .map(|s| &cfg.kit[s.def])
+        .filter(|d| d.uses_aim_assist)
+    else {
+        assist.stop();
+        return;
+    };
+    // Last frame's move turns the camera first, not a sniper's unless scoped (`WeaponsController.cs:
+    // 400-403`, before `HandleAimAssist`).
+    if let Some(m) = assist.pending() {
+        if def.weapon_type != WeaponType::SniperRifle || scoped {
+            look.turn(Vec2::new(m.x, -m.y), Vec2::ONE);
+        }
+    }
+    let view = sim.camera(a.eye(cfg), look.yaw, look.pitch, 1.0);
+    let c = &cfg.player.camera;
+    let o = view.on_axis(if a.aim.aiming {
+        c.aimed_shot_ray_offset
+    } else {
+        c.shot_ray_offset
+    });
+    let wall = w.solid_ray(o, view.forward, def.range).unwrap_or(def.range);
+    let team = |id| w.game.as_ref().and_then(|g| g.team_of(id));
+    let mine = team(a.id);
+    let hit = w
+        .avatars
+        .iter()
+        .filter(|e| e.id != a.id && e.alive && (mine.is_none() || team(e.id) != mine))
+        .filter_map(|e| {
+            let centre = e.pos + Vec3::Y * SPHERE_HEIGHT;
+            let t = ray_sphere(o, view.forward, centre, SPHERE_RADIUS).filter(|t| *t <= wall)?;
+            Some((t, (e.id, e.pos, centre, e.eye(cfg))))
+        })
+        .min_by(|x, y| x.0.total_cmp(&y.0));
+    match hit {
+        Some((_, target)) => {
+            assist.track(&view, a.pos, target, input, shooting);
+        }
+        None => assist.stop(),
     }
 }
 
@@ -531,10 +723,17 @@ impl Plugin for InputPlugin {
             .init_resource::<Controls>()
             .init_resource::<Look>()
             .init_resource::<Grab>()
+            .init_resource::<Pad>()
+            .init_resource::<Assist>()
             // Before `Sim::advance`, so this frame's input reaches this frame's ticks.
             .add_systems(
                 PreUpdate,
-                (grab_cursor, collect, crate::emote_view::wheel_input)
+                (
+                    crate::pad::read,
+                    grab_cursor,
+                    collect,
+                    crate::emote_view::wheel_input,
+                )
                     .chain()
                     .after(bevy::input::InputSystems)
                     .run_if(resource_exists::<Sim>),

@@ -74,11 +74,13 @@ fn edit_mode(
     mut toast: ResMut<Toast>,
     profile: Res<Profile>,
     wheel: Res<AccumulatedMouseScroll>,
+    pad: Res<crate::pad::Pad>,
 ) {
     if sim.scripted() {
         return;
     }
-    let pressed = |a: Action| grab.captured && keymap.just_pressed(a, &keys, &mouse);
+    let pressed =
+        |a: Action| grab.captured && (keymap.just_pressed(a, &keys, &mouse) || pad.just_pressed(a));
     let Some(me) = sim.world().avatar(sim.me) else {
         return;
     };
@@ -124,7 +126,18 @@ fn edit_mode(
     edit.hovered = under_ray(&tiles, origin, view.forward);
     let before = edit.mask;
     let s = &profile.settings;
-    let released = |a: Action| grab.captured && keymap.just_released(a, &keys, &mouse);
+    let released = |a: Action| {
+        grab.captured && (keymap.just_released(a, &keys, &mouse) || pad.released.contains(&a))
+    };
+    // With a gamepad the shoot button edits too (`EditingManager.cs:92-99`) and the Controller tab's
+    // "Edit on release" and "Reset edit choice" apply (`:257, 266`).
+    let either =
+        |f: &dyn Fn(Action) -> bool| f(Action::Place) || (pad.connected && f(Action::Fire));
+    let (on_release, reset_confirms) = if pad.connected {
+        (s.pad.edit_on_release, s.pad.reset_edit_without_confirm)
+    } else {
+        (s.edit_on_release, s.reset_edit_without_confirm)
+    };
     // "Scroll wheel reset": the wheel resets the piece and confirms (`EditingManager.
     // CheckScrollWheelReset` / `ResetBuild`, `EditingManager.cs:409-431`).
     let wheel_reset = grab.captured && s.scroll_wheel_reset && wheel.delta.y != 0.0;
@@ -138,9 +151,10 @@ fn edit_mode(
     // button does (`EditingManager.cs:257-273`).
     let confirm = pressed(Action::Edit)
         || wheel_reset
-        || (s.edit_on_release && released(Action::Place))
-        || (s.reset_edit_without_confirm && released(Action::ResetEdit));
-    let held = grab.captured && keymap.pressed(Action::Place, &keys, &mouse);
+        || (on_release && either(&released))
+        || (reset_confirms && released(Action::ResetEdit));
+    let held = grab.captured
+        && (keymap.pressed(Action::Place, &keys, &mouse) || either(&|a| pad.held.contains(&a)));
     if let Some(ramp) = &mut edit.ramp {
         // `EditingManager.cs:100-157`: each frame the button is down, the tile under the
         // crosshair; its release ends the drag
@@ -151,7 +165,7 @@ fn edit_mode(
         }
         edit.mask = ramp.mask();
     } else {
-        if pressed(Action::Place) {
+        if either(&pressed) {
             edit.drag = edit.hovered.map(|h| edit.mask & bit(def, h) == 0);
         }
         if !held {

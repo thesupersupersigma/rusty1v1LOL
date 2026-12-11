@@ -10,6 +10,9 @@
 //! * `release` lets go of the mouse (the pause menu comes up)
 //!
 //! A step that waits more than 180 s fails the run.
+use bevy::input::gamepad::{
+    GamepadConnection, GamepadConnectionEvent, RawGamepadButtonChangedEvent, RawGamepadEvent,
+};
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{save_to_disk, Screenshot, ScreenshotCaptured};
 use bevy::window::{CursorGrabMode, CursorOptions};
@@ -36,6 +39,9 @@ pub enum Step {
     Dump(String, String),
     /// `mode:<name>`: the mode the lobby plays, as a mode card click sets it (`ModeInfo` name).
     Mode(String),
+    /// `pad:` connects a virtual gamepad; `pad:<button>` presses one (`RightTrigger`, Rewired names,
+    /// `pad.rs`), `pad:-<button>` lets it go (Task 18: the gamepad without a device).
+    Pad(String),
 }
 
 pub fn parse(s: &str) -> Result<Vec<Step>, String> {
@@ -75,6 +81,7 @@ pub fn parse(s: &str) -> Result<Vec<Step>, String> {
                 }
                 "quit" => Step::Quit,
                 "mode" => Step::Mode(v.to_owned()),
+                "pad" => Step::Pad(v.to_owned()),
                 _ => return Err(format!("--auto: unknown step {x:?}")),
             })
         })
@@ -90,6 +97,7 @@ pub struct Autopilot {
     shot_pending: bool,
     shot_done: std::sync::Arc<std::sync::atomic::AtomicBool>,
     bot: Option<Role>,
+    pad: Option<Entity>,
 }
 
 impl Autopilot {
@@ -101,6 +109,7 @@ impl Autopilot {
             shot_pending: false,
             shot_done: Default::default(),
             bot: None,
+            pad: None,
         }
     }
 }
@@ -148,6 +157,7 @@ fn drive(
     mut clicked: MessageWriter<Clicked>,
     mut exit: MessageWriter<AppExit>,
     mut profile: ResMut<crate::profile::Profile>,
+    mut raw: MessageWriter<RawGamepadEvent>,
 ) {
     let mut sim = sim;
     if let (Some(role), Some(s)) = (pilot.bot, sim.as_mut()) {
@@ -188,6 +198,27 @@ fn drive(
         Step::UntilMatch => sim.is_some(),
         Step::Mode(m) => {
             profile.mode.clone_from(m);
+            true
+        }
+        Step::Pad(b) if b.is_empty() => {
+            let e = commands.spawn_empty().id();
+            pilot.pad = Some(e);
+            let connected = GamepadConnection::Connected {
+                name: "autopilot".into(),
+                vendor_id: None,
+                product_id: None,
+            };
+            raw.write(RawGamepadEvent::Connection(GamepadConnectionEvent::new(
+                e, connected,
+            )));
+            true
+        }
+        Step::Pad(b) => {
+            let (name, value) = b.strip_prefix('-').map_or((b.as_str(), 1.0), |n| (n, 0.0));
+            if let (Some(e), Some(button)) = (pilot.pad, crate::pad::button(name)) {
+                let event = RawGamepadButtonChangedEvent::new(e, button, value);
+                raw.write(RawGamepadEvent::Button(event));
+            }
             true
         }
         Step::Type(text) => {

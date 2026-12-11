@@ -92,8 +92,98 @@ Bindings are read from `data/original/input_actions.ron` (the original's Rewired
 | F3 | (client only) | show / hide the debug overlay |
 | F4 | (client only, web) | start / stop a session recording (stopping downloads it) |
 
-Not mapped: Trap (Y), abilities (Q, T), emote wheel (B), free cursor (Left Alt),
-gamepad and touch. A phone can load the web build but cannot play it.
+Not mapped: Trap (Y), free cursor (Left Alt) and touch. A phone can load the web build but cannot
+play it. Gamepads: below.
+
+## Input devices (Task 18)
+
+### What the original had
+
+The build is the **Steam PC build**: `PlatformManager.CheckIsMobile()`, `CheckIsPC()`, `CheckIfWeb()`,
+`CheckIsIos()`, `CheckIsAndroid()` return `false` and `CheckIsSteam()` `true`, as compiled constants
+(`DEC/PlatformManager.cs:63-125`). Every `PlatformManager.IsMobile` branch is dead code here.
+
+| Device | In the build | Here |
+|---|---|---|
+| Keyboard and mouse | Rewired keyboard and mouse maps, category 0 (`Input Manager.prefab`, `rewired_actions.csv`); rebinding with Rewired's `InputMapper` (`RebindManager`) | as before (Input map above, Settings → Keyboard) |
+| Gamepad | Rewired Gamepad Template maps (GUID `83b427e4-...`), category 0 Default (building) and 1 Shooting (combat), switched by the player state (`PlayerController.stateToCategory`, `PlayerController.cs:366-380`; `ChangeState`, `:583-585`); controller look (`InputCalculations.ControllerInput`); aim assist (`AimAssistEnemyFollower`); a Controller settings tab with its own bindings and settings (`ControllerSettings`, `ContentController` #271) | **ported** (`pad.rs`, `settings.rs`): below |
+| Touch | A Rewired custom controller (`TouchController`) with on-screen joysticks and buttons (`MobileHudLayoutManager`, `HudManager._lJoystick`), the `SettingsMobile` page #97 with a Touch tab | **not planned**: every touch path needs `IsMobile`, which is `false` in this build (`InputManager.IsUsingTouchScreen` is `IsMobile && ...`, `InputManager.cs:37-46`; `InputCalculations.cs:33-67`), so the PC build never ran it; the 2026-12-04 brainstorm also said no touch controls for now |
+| UI navigation with a gamepad | `ControllerNavigationHandler`s per screen (`Justplay/Controllers/`, Navigation map category 2: D-pad, A select, B back, bumpers tabs) | **missing**: menus need the mouse (a follow-up; the match itself plays fully on a gamepad) |
+
+`PlayerController.cs:431-437` (asked about in the task): on the player's own avatar, once its skin is in,
+it re-layers the player to `OurPlayer`, turns its own `AutoAim` sphere off and, **if a controller is
+connected and not on mobile, calls `ChangeControllerMapByState()`**, which enables the joystick map of the
+current state's category (`InputManager.SwitchControllerMap(Joystick, GetControllerCurrentCategory(), 0)`,
+`:533-536`). It destroys nothing: there is no `PhotonNetwork.Destroy` there.
+
+### Gamepad (`pad.rs`)
+
+Bevy's gamepad input (the `bevy_gilrs` feature: XInput / Windows.Gaming.Input on Windows, evdev via udev on
+Linux, IOKit on macOS, the browser Gamepad API on the web). The first gamepad counts
+(`maxJoysticksPerPlayer` 1). Bindings are the original's, from `input_actions.ron` `gamepad_default` /
+`gamepad_shooting`; Rewired names to Bevy: A/B/X/Y = South/East/West/North, bumpers = `LeftTrigger` /
+`RightTrigger`, triggers = `LeftTrigger2` / `RightTrigger2`, stick buttons = `LeftThumb` / `RightThumb`.
+
+| Button | Combat (Shooting map) | Building (Default map) |
+|---|---|---|
+| Left stick | move (analog) | move |
+| Right stick | look | look |
+| RT | shoot; in edit mode select tiles | wall + place |
+| LT | aim | ramp + place |
+| RB / LB | next / previous weapon, never the pickaxe | floor / roof + place |
+| A | jump | jump |
+| B | tap: switch to building (the last piece, Wall first **(inferred)**); hold 0.2 s: edit; in edit mode: confirm | tap: back to the weapon; hold: edit |
+| X | reload, interact | ability 2 |
+| Y | ability 1 | ability 1 |
+| Right stick click | crouch, reset edit | rotate, reset edit |
+| D-pad left / down / up / right | pickaxe (again: back to the weapon before it) / emote wheel / drop weapon / - | pickaxe / emote wheel / drop weapon / interact, place |
+| Start | pause; again: resume | pause |
+
+Rules, each from the original:
+* Buttons are down past half way (`InputBehavior` `_buttonDeadZone` 0.5); sticks use Bevy's dead zone
+  (0.05 per axis) **(inferred: the Rewired calibration is not in the export; `defaultJoystickAxis2DDeadZoneType`
+  is radial)**.
+* B: `Edit` is `GetButtonTimedPressDown(7, 0.2)` with a gamepad (`EditingManager.cs:339`), a plain press in
+  edit mode (`:219`); `ChangeControllerState` is the release (`PlayerController.ChangeStatePressed`,
+  `GetButtonUp(25)`), not when the press started in edit mode or edit mode is on (`isChangingStateAllowed`,
+  `EditingManager.cs:51, 398`). From combat it selects the last piece (`BuildingManager.cs:169-175`), from
+  building the weapon in hand (`WeaponsController.cs:1564-1570`).
+* Weapon scroll: the positive pole (LB) goes one slot back, the negative (RB) forward, wrapping between slot 1
+  and the last (`num3 = IsControllerConnected ? 1 : 0`, `WeaponsController.cs:1670-1700`), skipping empty and
+  forbidden (sniper) slots.
+* Pickaxe button on the pickaxe: back to the weapon before it (`HandlePickaxeSlotButtonPress`, `:1603-1611`).
+* In edit mode RT (Shoot) selects tiles like Place (`EditingManager.cs:92-99`); "Edit on release" and
+  "Reset edit choice" are the Controller tab's when a gamepad is connected (`:257, 266`).
+* Emote wheel: hold D-pad down; the right stick picks (`GetJoysticksNormalizedDirection`, thresholds 0.5 and
+  0.9 from `MainMenu.unity`), the stick at rest highlights nothing, the release plays the last pick.
+* Look (`InputCalculations.cs:136-176, 83-95`), degrees a frame: x = stick × (s / 0.4) × 11.4192 × s,
+  y = the same × 0.5 × the Y-axis multiplier, s = sensitivity (0.35); aiming: × a × (a / 0.4) with a = aim
+  sensitivity (0.28) instead of s, × sniper multiplier × 0.25 through a scope; × build / edit multiplier while
+  building / editing; look acceleration (on): each axis through the `LookAccelerationSettings` curve
+  (`curve(|v| × 4) × sign`) and × dt × 120, else × dt × 60. A setting of 0 counts as its default 0.4 / 1
+  (`SetSensitivitySettings`). Full right at 60 fps without acceleration: 3.497 degrees a frame (210 °/s).
+* Aim assist, on by default (`ControllerSettings.AutoAim`, `AimAssistEngager.IsAimAssistEnabled`: a game on,
+  the gamepad used last, the setting on), for weapons with `UsesAimAssist`: the crosshair ray (shoot ray pose
+  along the view, the weapon's range) must reach an enemy's `AutoAim` sphere (radius 0.6 × 2.3013 × 0.95 =
+  1.312 m at 0.963 m above the feet, `PolyPlayer.prefab`) before any building or map collider; teammates have
+  it off. Then `AimAssistEnemyFollower.GetMoveVector`: nothing the first frame on a target; then the target's
+  move across the screen / distance × 40, at most 2, minus the player's own look × 0.5, plus while shooting a
+  sideways pull to the body-to-head line × 5 / distance; nothing past 100 m. The move turns the camera the next
+  frame (`WeaponsController.cs:400-403`), a sniper only scoped. Values: `ControllerSettings.AimAssistSettings`
+  (40, 40, 2, 0.5, 0.5, 5, 100, 5), under `_aimAssistControllerMaximums` (60, 60, 5, 1, 1, 8, 100, 100);
+  Firebase's `ControllerAimAssist` could override them (**inferred: the defaults**). The head is the avatar's
+  eye **(inferred: `SkinManager.PlayerHead`)**; "game started" is "alive in a match with the mouse captured"
+  **(inferred)**; `IsTargettable` (abilities that hide a player) is not checked **(inferred)**.
+* Start pauses and resumes. A browser may refuse the pointer lock without a click: click to resume there.
+
+Tests (hand-computed): `pad::tests` (both maps, B tap / hold / edit mode, rebinding, the stick turn with and
+without acceleration, the follower, the magnet, the sphere ray) and `emote_view::tests::the_stick_picks_like_the_original`.
+They drive Bevy `Gamepad` values synthetically; no real gamepad was available.
+
+**Not ported:** gamepad menu navigation (above); controller glyph sprites (`GlyphsSettings.asset`, text stands
+in, **inferred**); Firebase look-acceleration / aim-assist overrides; `LegacyMagneticAimAssist` (not the default);
+vibration (the original's `JustVibrate` drives phone haptics, `Taptic`, `Justplay/Utils/Vibrations/JustVibrate.cs`;
+no gamepad rumble).
 
 **Edit mode:** look at your own piece from close up and press G. Hold LMB and drag over tiles to
 remove or restore them (the first tile decides which), RMB restores everything, G confirms; the

@@ -35,6 +35,46 @@ pub struct Settings {
     /// The player's key bindings by action pole (`input::pole`, `15+`) to a Rewired element name, `""`
     /// for none; the original's for the others (`RebindManager`, saved by Rewired's user data store).
     pub bindings: BTreeMap<String, String>,
+    /// The Controller tab (`ControllerSettings`).
+    pub pad: PadSettings,
+}
+
+/// `ControllerSettings`' web settings with their defaults (`DEC/ControllerSettings.cs:150-161`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PadSettings {
+    /// `ControllerSensitivity` (0.35) and `ControllerAimSensitivity` (0.28), shown as percents.
+    pub sensitivity: f32,
+    pub aim: f32,
+    /// `ControllerSensitivityBuildMultiplier`, `...EditMultiplier`, `...YAxisMultiplier` (1 each).
+    pub build: f32,
+    pub edit: f32,
+    pub y_axis: f32,
+    /// `ResetEditWithoutConfirm`, `LookAcceleration`, `AutoAim` (aim assist), `EditOnRelease`: all on.
+    pub reset_edit_without_confirm: bool,
+    pub look_acceleration: bool,
+    pub auto_aim: bool,
+    pub edit_on_release: bool,
+    /// The player's gamepad bindings by `pad::pole` (`0:2+`: map category, action, pole) to a Rewired
+    /// element name, `""` for none; the original's for the others.
+    pub bindings: BTreeMap<String, String>,
+}
+
+impl Default for PadSettings {
+    fn default() -> Self {
+        Self {
+            sensitivity: 0.35,
+            aim: 0.28,
+            build: 1.0,
+            edit: 1.0,
+            y_axis: 1.0,
+            reset_edit_without_confirm: true,
+            look_acceleration: true,
+            auto_aim: true,
+            edit_on_release: true,
+            bindings: BTreeMap::new(),
+        }
+    }
 }
 
 impl Default for Settings {
@@ -56,6 +96,7 @@ impl Default for Settings {
             quality: 2,
             fps_limit: 3,
             bindings: BTreeMap::new(),
+            pad: PadSettings::default(),
         }
     }
 }

@@ -58,6 +58,24 @@ pub fn snap(v: Vec2) -> Option<usize> {
     Some(((deg / 45.0).round() as usize) % 8)
 }
 
+/// `ChoiceWheelManager.GetJoysticksNormalizedDirection` (`ChoiceWheelManager.cs:409-436`): each axis
+/// 0 up to `_joystickMinThreshold` 0.5, 0.5 up to `_joystickMaxThreshold` 0.9, else 1 (`MainMenu.unity`);
+/// y is a half when x is.
+pub fn stick_direction(v: Vec2) -> Vec2 {
+    let step = |a: f32| match a.abs() {
+        a if a <= 0.5 => 0.0,
+        a if a <= 0.9 => 0.5,
+        _ => 1.0,
+    };
+    let x = step(v.x);
+    let y = if step(v.y) == 1.0 && x == 0.5 {
+        0.5
+    } else {
+        step(v.y)
+    };
+    Vec2::new(x * v.x.signum(), y * v.y.signum())
+}
+
 /// `ChoiceWheelManager`'s state.
 #[derive(Resource, Debug, Default)]
 pub struct Wheel {
@@ -102,6 +120,21 @@ impl Wheel {
         }
     }
 
+    /// A gamepad's pick (`CalculateChosenOption`): one of the eight directions highlights its option,
+    /// none (the stick at rest) highlights nothing; the last one stays the pick.
+    /// Other values are not one of `_directions` and change nothing.
+    pub fn aim(&mut self, dir: Vec2) {
+        let d = dir.abs();
+        if dir == Vec2::ZERO {
+            self.current = None;
+        } else if [Vec2::X, Vec2::Y, Vec2::splat(0.5)].contains(&d) {
+            self.current = snap(dir);
+        }
+        if let Some(i) = self.current {
+            self.last = self.slots.get(i).cloned().unwrap_or_default();
+        }
+    }
+
     /// `IsButtonUp` → `OnOptionPressed(_lastId)`: the emote to play, if any; the wheel hides.
     pub fn release(&mut self) -> Option<String> {
         self.hide();
@@ -133,6 +166,7 @@ pub fn wheel_input(
     time: Res<Time>,
     mut controls: ResMut<Controls>,
     mut wheel: ResMut<Wheel>,
+    pad: Res<crate::pad::Pad>,
 ) {
     let Some(game) = game else { return };
     let alive = sim.world().avatar(sim.me).is_some_and(|a| a.alive);
@@ -151,14 +185,16 @@ pub fn wheel_input(
             .position(|e| e.id == id)
             .map(|i| i as u16)
     };
-    if keymap.pressed(Action::OpenWheel, &keys, &mouse) {
+    if keymap.pressed(Action::OpenWheel, &keys, &mouse) || pad.held.contains(&Action::OpenWheel) {
         let before = wheel.held;
         wheel.held += time.delta_secs();
         if !wheel.open && before < HOLD_TO_SHOW && wheel.held >= HOLD_TO_SHOW {
             wheel.show(slots(&game.data.locker, &profile));
         }
     }
-    if keymap.just_released(Action::OpenWheel, &keys, &mouse) {
+    if keymap.just_released(Action::OpenWheel, &keys, &mouse)
+        || pad.released.contains(&Action::OpenWheel)
+    {
         wheel.held = 0.0;
         if let Some(i) = wheel.release().and_then(|id| emote_index(&id)) {
             controls.emote = Some(i);
@@ -166,6 +202,9 @@ pub fn wheel_input(
     }
     if wheel.open {
         wheel.point(Vec2::new(motion.delta.x, -motion.delta.y));
+        if pad.last_used {
+            wheel.aim(stick_direction(pad.right));
+        }
         if mouse.just_pressed(MouseButton::Left) {
             if let Some(i) = wheel.click().and_then(|id| emote_index(&id)) {
                 controls.emote = Some(i);
@@ -385,6 +424,24 @@ impl Plugin for EmoteViewPlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_stick_picks_like_the_original() {
+        // 0.5 and below is nothing, up to 0.9 a half, beyond a whole; y halves with a half x.
+        assert_eq!(stick_direction(Vec2::new(0.3, 0.95)), Vec2::new(0.0, 1.0));
+        assert_eq!(stick_direction(Vec2::new(-0.7, 0.95)), Vec2::new(-0.5, 0.5));
+        assert_eq!(stick_direction(Vec2::new(0.95, -0.6)), Vec2::new(1.0, -0.5));
+        let mut w = Wheel {
+            slots: (0..8).map(|i| format!("e{i}")).collect(),
+            ..Wheel::default()
+        };
+        w.aim(stick_direction(Vec2::new(0.95, 0.0))); // right: option 2
+        assert_eq!(w.current, Some(2));
+        w.aim(Vec2::new(1.0, -0.5)); // not a direction: unchanged
+        assert_eq!(w.current, Some(2));
+        w.aim(Vec2::ZERO); // at rest: nothing highlighted, the pick stays
+        assert_eq!((w.current, w.release()), (None, Some("e2".to_owned())));
+    }
 
     #[test]
     fn directions_snap_to_the_eight_options() {
