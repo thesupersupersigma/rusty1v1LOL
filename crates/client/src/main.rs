@@ -26,6 +26,7 @@ mod cli;
 mod debug;
 mod edit;
 mod emote_view;
+mod events;
 mod fx;
 mod hud;
 mod ik;
@@ -33,11 +34,13 @@ mod input;
 mod items_view;
 #[cfg(not(target_arch = "wasm32"))]
 mod join;
+mod leaderboards;
 mod lobby_player;
 mod locker;
 mod matchui;
 mod menu;
 mod net;
+mod news;
 mod pieces;
 mod profile;
 mod profile_screen;
@@ -240,6 +243,9 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
         .add_plugins((
             ability_fx_defence::AbilityFxDefencePlugin,
             ability_art::AbilityArtPlugin,
+            news::NewsPlugin,
+            leaderboards::LeaderboardsPlugin,
+            events::EventsPlugin,
         ))
         .add_systems(
             Update,

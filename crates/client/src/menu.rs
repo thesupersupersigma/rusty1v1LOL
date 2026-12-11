@@ -124,6 +124,10 @@ const MENU_SCREENS: &[(&str, Option<Screen>)] = &[
         Some(Screen::ChampionAbilities),
     ),
     ("champion_abilities", Some(Screen::ChampionAbilities)),
+    ("leaderboards_background", Some(Screen::Leaderboards)),
+    ("leaderboards", Some(Screen::Leaderboards)),
+    ("event_background", Some(Screen::ProgressionEvent)),
+    ("event", Some(Screen::ProgressionEvent)),
     ("top_panel", None),
     ("loader", None),
 ];
@@ -142,7 +146,6 @@ const LOBBY_HIDDEN: &[&str] = &[
     // `LayoutHolder` itself stays: its `InPartyPanel` holds the team dropdown (`show`).
     "RightSidePanel/LayoutHolder/LobbyBanner",
     "RightSidePanel/LayoutHolder/AlbumEventButton Variant",
-    "RightSidePanel/LayoutHolder/ProgressionEventsHolder",
     "RightSidePanel/LayoutHolder/BottomRightLayout",
     "RightSidePanel/FriendlyBattleLayout",
     "RightSidePanel/MenuLootBoxes",
@@ -703,6 +706,9 @@ fn clicks(
             }
             ("lobby", "QuestsButton") if account.signed_in() => {
                 flow.nav.switch(Screen::Quests);
+            }
+            ("lobby", "LeaderboardButton") if account.signed_in() => {
+                flow.nav.switch(Screen::Leaderboards);
             }
             ("lobby", "QuitButton") => {
                 exit.write(AppExit::Success);
