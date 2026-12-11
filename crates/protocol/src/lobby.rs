@@ -794,6 +794,58 @@ mod tests {
     }
 
     #[test]
+    fn a_player_wears_only_its_champions_skins() {
+        // `PlayerSkinManager.IsInvalidChampionSkin`: Violet asking for Quick's Cyber wears Violet's default; Shadow
+        // asking for its Ninja wears it.
+        let d = data();
+        let mut lobby = Lobby::new(&d, "1v1", 0, 0);
+        let looks = [
+            (
+                "lol.1v1.champions.violet",
+                "lol.1v1.playerskins.pack.quick.cyber",
+            ),
+            ("lol.1v1.champions.shadow", "lol.1v1.playerskins.pack.69"),
+        ];
+        let mut c: Vec<Session> = looks
+            .iter()
+            .enumerate()
+            .map(|(i, &(champion, skin))| {
+                let (client, server) = pair(None, 0);
+                lobby.add(Box::new(server));
+                let name = format!("p{i}");
+                Session::queue(
+                    Box::new(client),
+                    d.clone(),
+                    &name,
+                    (skin, "", champion),
+                    "1v1",
+                    None,
+                    0,
+                )
+            })
+            .collect();
+        let mut refs: Vec<&mut Session> = c.iter_mut().collect();
+        run(&mut lobby, &mut refs, 5);
+        let worn: Vec<(&str, &str)> = lobby.rooms()[0]
+            .host
+            .room
+            .roster()
+            .iter()
+            .map(|r| (r.champion.as_str(), r.skin.as_str()))
+            .collect();
+        assert_eq!(
+            worn,
+            [
+                (
+                    "lol.1v1.champions.violet",
+                    "lol.1v1.playerskins.pack.violet.default"
+                ),
+                ("lol.1v1.champions.shadow", "lol.1v1.playerskins.pack.69"),
+            ]
+        );
+    }
+
+    #[test]
     fn a_queue_of_min_players_starts_after_the_autostart_wait() {
         // FFA_Normal: 2-8 players, `MaxWaitTimeUntilAutostart` seconds.
         let d = data();

@@ -5,19 +5,24 @@
 //! `DEC/Justplay/Champions/UI/*`, `DEC/UserChampions.cs`, `DEC/PlayerChampionService.cs`, `DEC/PlayerSkinService.cs`,
 //! `DEC/ServerSkinsEntry.cs`.
 //!
-//! Every champion is owned, at the server's champion level (`abilities::DEFAULT_LEVEL`, `abilities.md` §2); the
-//! screens show that level as the original does (the max-level state only at 10), with nothing to buy: no shards,
-//! coins, upgrade or unlock buttons, no "Try". The champion played is `Profile::champion`, sent
-//! in the `Hello`; signed in, the server keeps it with the profile (`account.rs`, `backend.md`).
+//! Every champion is owned. Its level is the signed-in account's (`wallet::Purse`, `UserChampions.GetChampionLevel`;
+//! offline or not signed in: 0, Task 17, `abilities.md` §2): the cards and the overview show it with the champion's
+//! shards against the next upgrade's cost (`ChampionShardProgressionBar`), the overview's Upgrade button with its
+//! LOL coin price spends them (`ChampionUpgradeUI` → `POST /me/champions/upgrade`), and the abilities screens read
+//! the level's numbers. Nothing is bought with money: shards and coins are earned (`backend.md` §10); no "Try". The
+//! champion played is `Profile::champion`, sent in the `Hello`; signed in, the server keeps it with the profile
+//! (`account.rs`, `backend.md`).
 //!
-//! **Skins per champion** are remote config in the original (`ChampionProductData.Skins`); here they follow the skin
-//! ids **(inferred)**: `lol.1v1.playerskins.pack.<champion>.<variant>` for the five packs named after a champion, and
-//! [`NUMBERED`] for the six numbered Mythic skins. Every skin stays wearable from the locker too, and none is locked.
+//! **A champion wears only its own skins** (Task 17, `rusty1v1_protocol::api::champion_skins`: which skins are whose,
+//! inferred from the skin ids, and `PlayerSkinManager.IsInvalidChampionSkin`). None is locked.
 use bevy::prelude::*;
 use rusty1v1_data::combat::{AbilitiesFile, AbilityDef, ChampionDef};
 use rusty1v1_data::skins::{Skin, SkinsFile};
 use rusty1v1_data::DataPack;
-use rusty1v1_sim::abilities::{Class, DEFAULT_LEVEL, PASSIVE_LEVEL};
+use rusty1v1_protocol::api::champion_skins as rule;
+use rusty1v1_protocol::api::wallet::{Wallet, MAX_LEVEL};
+use rusty1v1_protocol::api::Cosmetics;
+use rusty1v1_sim::abilities::{Class, PASSIVE_LEVEL};
 
 use crate::boot::Game;
 use crate::character::{CharacterArt, Rigs};
@@ -27,25 +32,10 @@ use crate::profile::Profile;
 use crate::skins::Skins;
 use crate::ui::nav::Screen;
 use crate::ui::{Clicked, Label, Tree, Ui, ART};
+use crate::wallet::Purse;
 
 /// What every champion id starts with (`ChampionData.ID`).
 pub const ID_START: &str = "lol.1v1.champions.";
-const SKIN_START: &str = "lol.1v1.playerskins.pack.";
-
-/// The numbered Mythic skins and their champion **(inferred)**: each skin's name carries a champion's internal name,
-/// the one its ability icons are named after (`ui.ron` `ability_icons`: `Midas_Active_0` is Royal Decree's,
-/// `Voltage_*` Electro Orb's, `Blaze_*` Combust's, `Ryujin_*` Dragon's Grasp's, `Shadow_*` Shadow Clone's, `Frost_*`
-/// Snowball's), and four of their packs' animators too (`MidasAnimator`, `VoltageAnimator`, `ShadowAnimator`,
-/// `FrostAnimator`, `docs/port/skins.md` §2). They are exactly the six champions no other skin is named after.
-pub const NUMBERED: [(&str, &str); 6] = [
-    ("lol.1v1.playerskins.pack.65", "lol.1v1.champions.caesar"), // Leader (Midas)
-    ("lol.1v1.playerskins.pack.66", "lol.1v1.champions.tron"),   // Cyborg Ninja (Voltage)
-    ("lol.1v1.playerskins.pack.67", "lol.1v1.champions.magma"),  // Rock Golem (Blaze)
-    ("lol.1v1.playerskins.pack.68", "lol.1v1.champions.jade"),   // Samurai Warrior (Ryujin)
-    ("lol.1v1.playerskins.pack.69", "lol.1v1.champions.shadow"), // Ninja (Shadow)
-    ("lol.1v1.playerskins.pack.293", "lol.1v1.champions.frosty"), // Snowman (Frost)
-];
-
 // ---------------------------------------------------------------- rules (pure)
 
 /// `--champion` / `&champion=`: an id, an id without [`ID_START`] (`violet`, `tron`) or a name (`Jade Dragon`).
@@ -78,47 +68,62 @@ pub fn equipped<'a>(a: &'a AbilitiesFile, profile: &Profile) -> &'a ChampionDef 
         .expect("validated: the default champion exists")
 }
 
-/// `ChampionsUtils.GetChampionBySkin` **(inferred mapping, module doc)**.
+/// `ChampionsUtils.GetChampionBySkin` (`api::champion_skins`, inferred mapping).
 pub fn champion_of_skin<'a>(a: &'a AbilitiesFile, skin: &str) -> Option<&'a ChampionDef> {
-    if let Some((_, c)) = NUMBERED.iter().find(|(s, _)| *s == skin) {
-        return a.champion(c).map(|(_, c)| c);
-    }
-    let rest = skin.strip_prefix(SKIN_START)?;
-    let (champion, _variant) = rest.split_once('.')?;
-    a.champion(&format!("{ID_START}{champion}")).map(|(_, c)| c)
+    rule::champion_of(a, skin)
 }
 
 /// `ChampionProductData.GetSkinsOrdered`: the champion's skins, owned first (all are), then available (unknown
 /// here: all count), then by rarity, highest first; LINQ's `orderby` is stable, so `skins.ron`'s order otherwise.
-pub fn skins<'a>(a: &AbilitiesFile, s: &'a SkinsFile, c: &ChampionDef) -> Vec<&'a Skin> {
-    let mut list: Vec<&Skin> = s
-        .skins
-        .iter()
-        .filter(|k| champion_of_skin(a, &k.id).is_some_and(|x| x.id == c.id))
-        .collect();
+pub fn skins<'a>(a: &'a AbilitiesFile, s: &'a SkinsFile, c: &'a ChampionDef) -> Vec<&'a Skin> {
+    let mut list: Vec<&Skin> = rule::skins_of(a, s, &c.id).collect();
     list.sort_by_key(|k| std::cmp::Reverse(crate::locker::rarity(k) as usize));
     list
 }
 
 /// `ChampionProductData.DefaultSkin` **(inferred)**: its `.default` pack skin, else its only skin.
-pub fn default_skin<'a>(a: &AbilitiesFile, s: &'a SkinsFile, c: &ChampionDef) -> Option<&'a Skin> {
-    let list = skins(a, s, c);
-    list.iter()
-        .find(|k| k.id.ends_with(".default"))
-        .or(list.first())
-        .copied()
+pub fn default_skin<'a>(
+    a: &'a AbilitiesFile,
+    s: &'a SkinsFile,
+    c: &'a ChampionDef,
+) -> Option<&'a Skin> {
+    rule::default_of(a, s, &c.id)
 }
 
-/// `ServerSkinsEntry.GetEquippedChampionSkin`: the champion's equipped skin, else its default, else the equipped
-/// character skin.
+/// `ServerSkinsEntry.GetEquippedChampionSkin`: the champion's equipped skin (one of its own,
+/// `IsInvalidChampionSkin`), else its default.
 pub fn champion_skin(data: &DataPack, profile: &Profile, c: &ChampionDef) -> String {
+    let a = &data.abilities;
     profile
         .champion_skins
         .get(&c.id)
-        .filter(|s| !s.is_empty() && data.skins.by_id(s).is_some())
+        .filter(|s| champion_of_skin(a, s).is_some_and(|x| x.id == c.id))
         .cloned()
-        .or_else(|| default_skin(&data.abilities, &data.skins, c).map(|k| k.id.clone()))
-        .unwrap_or_else(|| crate::locker::equipped(&data.skins, profile).to_owned())
+        .or_else(|| default_skin(a, &data.skins, c).map(|k| k.id.clone()))
+        .unwrap_or_else(|| data.skins.default.clone())
+}
+
+/// `ServerSkinsEntry.EquippedChampionSkin`: what the player wears (the lobby character, the locker's equipped
+/// mark, the `Hello`): the played champion's skin.
+pub fn worn(data: &DataPack, profile: &Profile) -> String {
+    champion_skin(data, profile, equipped(&data.abilities, profile))
+}
+
+/// The local profile under the rule (v0.16.0's locker wore any skin with any champion): `api::champion_skins::fix`,
+/// as the backend's migration does for accounts. Whether it changed.
+pub fn fix_profile(data: &DataPack, p: &mut Profile) -> bool {
+    let mut c = Cosmetics {
+        skin: p.skin.clone(),
+        champion: p.champion.clone(),
+        champion_skins: Some(p.champion_skins.clone()),
+        ..Default::default()
+    };
+    if !rule::fix(&data.abilities, &data.skins, &mut c) {
+        return false;
+    }
+    (p.skin, p.champion) = (c.skin, c.champion);
+    p.champion_skins = c.champion_skins.unwrap_or_default();
+    true
 }
 
 /// `PlayerChampionService.SelectChampion`: the champion played; the character then wears that champion's skin
@@ -143,16 +148,55 @@ pub fn equip_skin(data: &DataPack, profile: &mut Profile, skin: &str) {
     }
 }
 
-/// The level every champion has (`UserChampions.GetChampionLevel`; the server's `abilities::DEFAULT_LEVEL`,
-/// `abilities.md` §2). Out of a match there is no kit to read.
-pub const LEVEL: u8 = DEFAULT_LEVEL;
+/// `UserChampions.GetChampionLevel`: the signed-in account's (`Purse`), else 0 (offline, not signed in: what the
+/// server plays, `abilities.md` §2). Out of a match there is no kit to read.
+pub fn level(wallet: Option<&Wallet>, c: &ChampionDef) -> u8 {
+    wallet.map_or(0, |w| w.level(&c.id))
+}
 
-/// At the top level: the max-level panel shows instead of the upgrade state.
+/// `UserChampions.IsChampionAtMaxLevel`: `Level >= 10`.
 fn maxed(level: u8) -> bool {
     level >= MAX_LEVEL
 }
-/// `UserChampions.IsChampionAtMaxLevel`: `Level >= 10`.
-pub const MAX_LEVEL: u8 = 10;
+
+/// `UserChampions.CanChampionBeUpgraded`: below the top level with the shards and coins of the level's upgrade
+/// (signed in only: there is nothing to spend otherwise).
+pub fn upgradable(wallet: Option<&Wallet>, c: &ChampionDef) -> bool {
+    wallet.is_some_and(|w| w.upgrade_cost(c).is_ok())
+}
+
+/// `ChampionShardProgressionBar.Display`: the fill (`shards / cost`, at most 1; 1 for a free level) and
+/// `"{shards}/{cost}"` of `UpgradeCosts[level]`.
+pub fn shard_bar(wallet: Option<&Wallet>, c: &ChampionDef) -> (f32, String) {
+    let shards = wallet.map_or(0, |w| w.shards(&c.id));
+    let cost = c
+        .upgrade_costs
+        .get(usize::from(level(wallet, c)))
+        .map_or(0, |u| u.shards);
+    let fill = if cost > 0 {
+        (shards as f32 / cost as f32).min(1.0)
+    } else {
+        1.0
+    };
+    (fill, format!("{shards}/{cost}"))
+}
+
+/// `ChampionUpgradeUI.RefreshDisplay`'s `_lolCoinsCostTexts`: the level's LOL coin price, and whether the player
+/// has that many (`HasEnoughCurrency`: neutral colour, else the not-enough red).
+pub fn coin_price(wallet: Option<&Wallet>, c: &ChampionDef) -> (u32, bool) {
+    let coins = c
+        .upgrade_costs
+        .get(usize::from(level(wallet, c)))
+        .map_or(0, |u| u.coins);
+    (coins, wallet.map_or(0, |w| w.coins) >= u64::from(coins))
+}
+
+/// `InventoryUISettings` (`EXP/Resources/InventoryUISettings.asset`): `_levelUpColor`, `_championSliderColor`,
+/// `_neutralColor`, `_notEnoughCurrencyColor`.
+const LEVEL_UP: Color = Color::srgb(0.427_451, 1.0, 0.0);
+const CHAMPION_SLIDER: Color = Color::srgb(0.988_235_3, 0.478_431_37, 0.388_235_3);
+const NEUTRAL: Color = Color::srgb(0.996_078_5, 0.996_078_5, 0.996_078_5);
+const NOT_ENOUGH: Color = Color::srgb(0.925_490_2, 0.0, 0.172_549_02);
 
 /// `ChampionAbilityDisplay.GetUnlockText`: "Unlocks at level {0}" (3 for a passive, 0 for an active).
 pub fn unlock_text(def: &AbilityDef) -> String {
@@ -368,6 +412,7 @@ fn clicks(
     mut state: ResMut<Champions>,
     mut profile: ResMut<Profile>,
     game: Res<Game>,
+    (mut purse, account): (ResMut<Purse>, Res<crate::account::Account>),
 ) {
     let data = &game.data;
     let n = data.abilities.champions.len();
@@ -423,6 +468,21 @@ fn clicks(
                     finish_skins(data, &mut state, &mut profile);
                     flow.go(Screen::ChampionAbilities);
                 }
+                // `ChampionUpgradeUI.UpgradeClicked` (the active button shows only when it can be upgraded): one
+                // level, the server spends the shards and coins and answers the new wallet. One request at a time
+                // (the original batched them, `FlushUpgrades`). Its sound (`_upgradeSoundClip`) is not ported.
+                "UpgradeButonActive" => {
+                    let c = &data.abilities.champions[state.shown.min(n - 1)];
+                    if upgradable(purse.me.as_ref(), c) && !purse.busy() {
+                        let body = serde_json::to_string(
+                            &rusty1v1_protocol::api::wallet::ChampionUpgrade {
+                                champion: c.id.clone(),
+                            },
+                        )
+                        .expect("serializes");
+                        purse.send(&account, &profile, "POST", "/me/champions/upgrade", body);
+                    }
+                }
                 "ChangeSkinButton" => state.skins_open = true,
                 "Darkener" => darkener = true,
                 _ if name.starts_with("ChampionSkinThumbnail") => {
@@ -471,6 +531,8 @@ struct Paint<'w, 's> {
     texts: Query<'w, 's, &'static mut Text>,
     labels: Query<'w, 's, &'static Label>,
     images: Query<'w, 's, &'static mut ImageNode>,
+    transforms: Query<'w, 's, &'static mut bevy::ui::UiTransform>,
+    colors: Query<'w, 's, &'static mut TextColor>,
     server: Res<'w, AssetServer>,
 }
 
@@ -483,6 +545,13 @@ impl Paint<'_, '_> {
         set_text(&mut self.texts, &self.labels, e, s);
     }
 
+    fn text_color(&mut self, e: Option<Entity>, c: Color) {
+        let label = e.and_then(|e| self.labels.get(e).ok());
+        if let Some(mut tc) = label.and_then(|l| self.colors.get_mut(l.0).ok()) {
+            tc.set_if_neq(TextColor(c));
+        }
+    }
+
     /// Puts the picture at `path` (under the asset folder) into the node's image.
     fn image(&mut self, e: Option<Entity>, path: String) {
         if let Some(mut img) = e.and_then(|e| self.images.get_mut(e).ok()) {
@@ -493,6 +562,20 @@ impl Paint<'_, '_> {
             {
                 img.image = self.server.load(path);
             }
+        }
+    }
+
+    /// A filled image (`Image.fillAmount`, horizontal from the left): stretched over `v` of its parent (as
+    /// `progression.rs`).
+    fn fill(&mut self, e: Option<Entity>, v: f32) {
+        let Some(e) = e else { return };
+        if let Ok(mut n) = self.nodes.get_mut(e) {
+            (n.left, n.right) = (Val::ZERO, Val::Percent((1.0 - v.clamp(0.0, 1.0)) * 100.0));
+            (n.top, n.bottom) = (Val::ZERO, Val::ZERO);
+            (n.width, n.height, n.margin) = (Val::Auto, Val::Auto, UiRect::ZERO);
+        }
+        if let Ok(mut t) = self.transforms.get_mut(e) {
+            t.translation = bevy::ui::Val2::ZERO;
         }
     }
 
@@ -514,13 +597,39 @@ fn thumbnail_path(s: &Skin) -> String {
 }
 
 /// `ChampionInfoDisplay.Display`: name, "Lvl. n", the level bar's segments (`i < level`).
-fn info(p: &mut Paint, tree: &Tree, name_at: &str, level_at: &str, bar: &str, c: &ChampionDef) {
+#[allow(clippy::too_many_arguments)]
+fn info(
+    p: &mut Paint,
+    tree: &Tree,
+    name_at: &str,
+    level_at: &str,
+    bar: &str,
+    c: &ChampionDef,
+    level: u8,
+) {
     p.text(tree.get(name_at), name(c));
-    p.text(tree.get(level_at), &level_text(LEVEL));
+    p.text(tree.get(level_at), &level_text(level));
     for i in 0..10 {
         let seg = tree.get(&format!("{bar}/{}", nth("fill-object", i)));
-        p.show(seg, i < usize::from(LEVEL));
+        p.show(seg, i < usize::from(level));
     }
+}
+
+/// `ChampionShardProgressionBar.Display` under `root` (`ProgressBar/Background/Fill`, `ProgressBar/Text (TMP)`):
+/// the level-up colour when it can be upgraded, else the champion slider's.
+fn shards(p: &mut Paint, tree: &Tree, root: &str, wallet: Option<&Wallet>, c: &ChampionDef) {
+    let (fill, text) = shard_bar(wallet, c);
+    let bar = tree.get(&format!("{root}/ProgressBar/Background/Fill"));
+    p.fill(bar, fill);
+    p.color(
+        bar,
+        if upgradable(wallet, c) {
+            LEVEL_UP
+        } else {
+            CHAMPION_SLIDER
+        },
+    );
+    p.text(tree.get(&format!("{root}/ProgressBar/Text (TMP)")), &text);
 }
 
 /// `ChampionAbilityDisplay.Init` (the parts a display has: `name`, `kind`, `description`, `cooldown` are paths or
@@ -533,6 +642,7 @@ fn ability(
     def: Option<&AbilityDef>,
     root: &str,
     parts: [Option<&str>; 6],
+    level: u8,
 ) {
     let [name_at, icon_at, kind_at, desc_at, cd_at, lock_at] = parts;
     let at = |x: Option<&str>| x.and_then(|x| tree.get(&format!("{root}/{x}")));
@@ -545,10 +655,10 @@ fn ability(
     );
     p.text(at(kind_at), kind(def));
     if let Some(t) = texts {
-        p.text(at(desc_at), &description(def, &t.1, LEVEL));
+        p.text(at(desc_at), &description(def, &t.1, level));
     }
     if let Some(cd) = cd_at {
-        let text = cooldown_text(def, LEVEL);
+        let text = cooldown_text(def, level);
         // `_cooldownGameObject`: the layout around the text.
         let layout = cd.rsplit_once('/').map_or(cd, |(l, _)| l);
         p.show(at(Some(layout)), text.is_some());
@@ -557,7 +667,7 @@ fn ability(
     if let Some(i) = icon(ui, &def.id) {
         p.image(at(icon_at), sprite_path(i));
     }
-    p.show(at(lock_at), !unlocked(def, LEVEL));
+    p.show(at(lock_at), !unlocked(def, level));
     // `_unlockText`: the text beside the lock holder.
     if let Some(lock) = lock_at {
         let text = format!(
@@ -589,15 +699,20 @@ fn paint(
     screens: Res<Screens>,
     trees: Query<&Tree>,
     mut p: Paint,
-    mut last: Local<Option<Screen>>,
+    purse: Res<Purse>,
+    mut last: Local<(Option<Screen>, Option<Wallet>)>,
 ) {
     let screen = Some(flow.nav.current());
     let tree = |n: &str| screens.get(n).and_then(|e| trees.get(e).ok());
     // The trees arrive a frame after the screens (commands): paint once they are there.
-    if (!state.dirty && !profile.is_changed() && *last == screen) || tree("lobby").is_none() {
+    if (!state.dirty && !profile.is_changed() && last.0 == screen && last.1 == purse.me)
+        || tree("lobby").is_none()
+    {
         return;
     }
-    (state.dirty, *last) = (false, screen);
+    state.dirty = false;
+    *last = (screen, purse.me.clone());
+    let wallet = purse.me.as_ref();
     let data = &game.data;
     let a = &data.abilities;
     let current = flow.nav.current();
@@ -608,21 +723,22 @@ fn paint(
     }
     let shown = &a.champions[state.shown.min(n - 1)];
 
-    // The lobby's button: shown (the original only signed in; here every player has a champion, inferred), no
-    // badges (nothing new to see, nothing to upgrade).
+    // The lobby's button: shown (the original only signed in; here every player has a champion, inferred); its
+    // level-up badge when some champion can be upgraded (`HandleLevelUpBadge`), no new badge (nothing new to see).
     if let Some(t) = tree("lobby") {
         let b = "LeftLayoutHolder/LeftSidePanel/ChampionsButton/Button";
         p.show(
             t.get("LeftLayoutHolder/LeftSidePanel/ChampionsButton"),
             true,
         );
-        for x in [
-            "UpgradeBadge",
-            "Nofication",
-            "NewBadge",
-            "PressOnPlayIndicator",
+        let any = a.champions.iter().any(|c| upgradable(wallet, c));
+        for (x, on) in [
+            ("UpgradeBadge", any),
+            ("Nofication", false),
+            ("NewBadge", false),
+            ("PressOnPlayIndicator", false),
         ] {
-            p.show(t.get(&format!("{b}/{x}")), false);
+            p.show(t.get(&format!("{b}/{x}")), on);
         }
     }
 
@@ -636,6 +752,7 @@ fn paint(
             let at = |x: &str| t.get(&format!("{card}/{x}"));
             p.show(t.get(&card), k < list.len());
             let Some(c) = list.get(k) else { continue };
+            let level = level(wallet, c);
             info(
                 &mut p,
                 t,
@@ -643,23 +760,31 @@ fn paint(
                 &format!("{card}/Holder/Info/Panel/Text (TMP)"),
                 &format!("{card}/Holder/Info/HeroLevelProgression/Background/Fill"),
                 c,
+                level,
             );
             if let Some(s) = default_skin(a, &data.skins, c) {
                 p.image(at("Holder/ChampionMask/Champion"), thumbnail_path(s));
             }
-            // `ChampionCard.Init` for an owned champion: the max-level state at the top; no shard bar (no shards
-            // here) and no upgrade badge (nothing can be bought).
+            // `ChampionCard.Init` for an owned champion: the level, the shard bar below the top level, the
+            // upgrade badge when it can be upgraded, the max-level state at the top.
             p.text(
                 at("Holder/Info/HeroLevelProgression/LevelPanel/Text (TMP)"),
-                &LEVEL.to_string(),
+                &level.to_string(),
             );
             p.show(at("Holder/Info/HeroLevelProgression"), true);
             p.show(at("Holder/Info/Panel/Text (TMP)"), true);
-            p.show(at("Holder/Info/HeroUpgradeProgress"), false);
-            p.show(at("Holder/UpgradeBadge (1)"), false);
+            p.show(at("Holder/Info/HeroUpgradeProgress"), !maxed(level));
+            shards(
+                &mut p,
+                t,
+                &format!("{card}/Holder/Info/HeroUpgradeProgress"),
+                wallet,
+                c,
+            );
+            p.show(at("Holder/UpgradeBadge (1)"), upgradable(wallet, c));
             p.show(at("Holder/SelectedState"), c.id == mine.id);
             p.show(at("Holder/LockedState"), false);
-            p.show(at("Holder/Info/MaxLevelState"), maxed(LEVEL));
+            p.show(at("Holder/Info/MaxLevelState"), maxed(level));
             p.show(at("NewBadge"), false);
         }
         nav_bar(&mut p.nodes, t, "Holder/BottomAnchor", current);
@@ -667,6 +792,7 @@ fn paint(
 
     let skin_list = skins(a, &data.skins, shown);
     let equipped_skin = champion_skin(data, &profile, shown);
+    let level = level(wallet, shown);
     if let Some(t) = tree("champion_overview").filter(|_| current == Screen::ChampionOverview) {
         let at = |x: &str| t.get(x);
         info(
@@ -676,6 +802,7 @@ fn paint(
             &format!("{OVERVIEW_INFO}/LevelPanel/Text (TMP)"),
             &format!("{OVERVIEW_INFO}/Background/Fill"),
             shown,
+            level,
         );
         p.text(
             at("Holder/HeroPanel/SpecialHeader/HeroNameText (TMP)"),
@@ -721,6 +848,7 @@ fn paint(
             active,
             &format!("{layout}/AbilityPanel"),
             panel,
+            level,
         );
         ability(
             &mut p,
@@ -729,31 +857,45 @@ fn paint(
             passive,
             &format!("{layout}/AbilityPanel (1)"),
             panel,
+            level,
         );
         p.show(at(&format!("{layout}/AbilityPanel (2)")), false);
         let selected = shown.id == mine.id;
         p.show(at("Holder/BottomButtons/TryButton"), false);
         p.show(at("Holder/BottomButtons/SelectButton"), !selected);
         p.show(at("Holder/BottomButtons/SelectedButton"), selected);
-        // `ChampionUpgradeUI.RefreshDisplay`: the max-level state at the top level; no level-up badge, upgrade
-        // button, shard bar or "find in" (owned). The inactive upgrade button the original turns on for an owned
-        // champion it cannot upgrade carries a coin price (and under the top level the shards bar): left out, there
-        // is nothing to buy or earn them with.
+        // `ChampionUpgradeUI.RefreshDisplay` (owned): the level-up badge and the active Upgrade button when it can
+        // be upgraded, else the inactive one; both carry the level's LOL coin price, red when short; the max-level
+        // state at the top; the shard bar below it; no "find in" (owned), no tutorial mock button.
         let up = "Holder/HeroPanel/UpradeComponent";
+        let can = upgradable(wallet, shown);
         p.show(
             at("Holder/HeroPanel/DetailsPanel/InfoPanel/UpgradeBadge"),
-            false,
+            can,
         );
-        p.show(at("Holder/HeroPanel/HeroUpgradeProgress"), false);
+        p.show(at("Holder/HeroPanel/HeroUpgradeProgress"), !maxed(level));
+        shards(
+            &mut p,
+            t,
+            "Holder/HeroPanel/HeroUpgradeProgress",
+            wallet,
+            shown,
+        );
         for (x, on) in [
-            ("UpgradeButonActive", false),
-            ("UpgradeButonInactive", false),
+            ("UpgradeButonActive", can),
+            ("UpgradeButonInactive", !can),
             ("UnlockButonCurrency", false),
             ("UnlockButonFind", false),
             ("MockButtonActive", false),
-            ("MaxedButton", maxed(LEVEL)),
+            ("MaxedButton", maxed(level)),
         ] {
             p.show(at(&format!("{up}/{x}")), on);
+        }
+        let (coins, enough) = coin_price(wallet, shown);
+        for b in ["UpgradeButonActive", "UpgradeButonInactive"] {
+            let e = at(&format!("{up}/{b}/UpgradeLayout/Text (TMP)"));
+            p.text(e, &coins.to_string());
+            p.text_color(e, if enough { NEUTRAL } else { NOT_ENOUGH });
         }
         // `ChampionSkinsDisplay.InitButtonPreview`: the equipped skin and the next one, with more than one skin.
         p.show(at("Holder/ChangeSkinButton"), skin_list.len() > 1);
@@ -802,6 +944,7 @@ fn paint(
             &format!("{i}/DescriptionLayout/HeroLevelProgression/LevelPanel/Text (TMP)"),
             &format!("{i}/DescriptionLayout/HeroLevelProgression/Background/Fill"),
             shown,
+            level,
         );
         let [active, passive] = abilities_of(a, shown);
         let parts = [
@@ -820,6 +963,7 @@ fn paint(
             active,
             &format!("{layout}/HeroAbilityInfoDefault"),
             parts,
+            level,
         );
         ability(
             &mut p,
@@ -828,8 +972,10 @@ fn paint(
             passive,
             &format!("{layout}/HeroAbilityInfoDefault (1)"),
             parts,
+            level,
         );
-        // `AbilityUpgradeCardDisplay.Display(champion, i)`: level i + 1's upgrade, its ability's icon, unlocked.
+        // `AbilityUpgradeCardDisplay.Display(champion, i)`: level i + 1's upgrade, its ability's icon, unlocked up to
+        // the champion's level (`championLevel > displayedLevel`).
         let upgrades = ui.texts.champions.get(&shown.id);
         for k in 0..UPGRADES {
             let card = format!(
@@ -846,7 +992,7 @@ fn paint(
                 at("ProgressBar/Background/Text (TMP)"),
                 &level_text(k as u8 + 1),
             );
-            let done = usize::from(LEVEL) > k;
+            let done = usize::from(level) > k;
             p.show(at("ProgressBar/Background/Fill"), done);
             p.show(at("HeroUpgradeInfoPanel/ItemHolder/LockedState"), !done);
             p.show(at("ProgressNumber/Locked"), !done);
@@ -890,6 +1036,9 @@ fn skin_item(p: &mut Paint, t: &Tree, item: &str, s: &Skin, selected: Option<boo
 /// * The selection's `Background` covers the screen at 2:1 (`AspectRatioFitter` Envelope Parent), which the
 ///   layout does not do.
 /// * The upgrade cards' icons have no sprite in the scene (drawn as plain white): they get an image to fill.
+/// * The overview's ability panels' `LockedState` (the passive's lock and "Unlocks at level 3", Task 17) covers its
+///   `Panel` (stretched, the scene's rect) instead of taking a place in the panel's row, which put it off screen:
+///   its lock and text then sit at the panel's right and bottom as placed in the scene.
 fn prepare(
     mut commands: Commands,
     screens: Res<Screens>,
@@ -924,6 +1073,14 @@ fn prepare(
     // scaled cells' rounding does not wrap the third one.
     if let Some(mut n) = s.get(CARDS).and_then(|e| nodes.get_mut(e).ok()) {
         (n.width, n.min_width) = (Val::Px(1112.0), Val::Px(1112.0));
+    }
+    for k in ["AbilityPanel", "AbilityPanel (1)", "AbilityPanel (2)"] {
+        let at = format!("Holder/HeroPanel/DetailsPanel/AbilityLayout/{k}/Panel/LockedState");
+        if let Some(mut n) = o.get(&at).and_then(|e| nodes.get_mut(e).ok()) {
+            n.position_type = PositionType::Absolute;
+            (n.left, n.right, n.top, n.bottom) = (Val::ZERO, Val::ZERO, Val::ZERO, Val::ZERO);
+            (n.width, n.height) = (Val::Auto, Val::Auto);
+        }
     }
     if let Some(e) = o.get("Holder/SkinsOverlay/Darkener") {
         commands.entity(e).insert((
@@ -1085,20 +1242,38 @@ fn stage(
     );
 }
 
+/// Once the game's data is there: the local profile under the champion-skin rule ([`fix_profile`]), saved when it
+/// changed. Signed in, the account's look (already migrated by the server) replaces it anyway.
+fn migrate_profile(game: Res<Game>, mut profile: ResMut<Profile>, mut done: Local<bool>) {
+    if !std::mem::replace(&mut *done, true)
+        && fix_profile(&game.data, profile.bypass_change_detection())
+    {
+        info!("profile: brought under the champion-skin rule");
+        profile.set_changed();
+    }
+}
+
 pub struct ChampionsPlugin;
 
 impl Plugin for ChampionsPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Champions>().add_systems(
-            Update,
-            (prepare, clicks, paint, stage)
-                .chain()
-                .after(crate::menu::MenuSet)
-                .run_if(resource_exists::<Screens>)
-                .run_if(resource_exists::<Ui>)
-                .run_if(resource_exists::<Game>)
-                .run_if(resource_exists::<Skins>),
-        );
+        app.init_resource::<Champions>()
+            .add_systems(
+                Update,
+                migrate_profile
+                    .run_if(resource_exists::<Game>)
+                    .run_if(resource_exists::<Profile>),
+            )
+            .add_systems(
+                Update,
+                (prepare, clicks, paint, stage)
+                    .chain()
+                    .after(crate::menu::MenuSet)
+                    .run_if(resource_exists::<Screens>)
+                    .run_if(resource_exists::<Ui>)
+                    .run_if(resource_exists::<Game>)
+                    .run_if(resource_exists::<Skins>),
+            );
     }
 }
 
@@ -1239,6 +1414,78 @@ mod tests {
                 "{id} has no {k}"
             );
         }
+    }
+
+    #[test]
+    fn the_screens_show_the_accounts_level_shards_and_price() {
+        let d = data();
+        let violet = find(&d.abilities, "violet").unwrap();
+        // Offline / not signed in: level 0, nothing earned, the first upgrade's cost (25 shards, 300 coins).
+        assert_eq!(level(None, violet), 0);
+        assert_eq!(shard_bar(None, violet), (0.0, "0/25".into()));
+        assert_eq!(coin_price(None, violet), (300, false));
+        assert!(!upgradable(None, violet));
+        // Level 2 (`UpgradeCosts[2]` = 100 shards, 1200 coins) with 60 shards and 5000 coins: 60/100 = 0.6 of the
+        // bar, the price affordable, but not upgradable (shards short).
+        let mut w = Wallet {
+            coins: 5000,
+            ..Default::default()
+        };
+        w.levels.insert(violet.id.clone(), 2);
+        w.shards.insert(violet.id.clone(), 60);
+        assert_eq!(level(Some(&w), violet), 2);
+        assert_eq!(shard_bar(Some(&w), violet), (0.6, "60/100".into()));
+        assert_eq!(coin_price(Some(&w), violet), (1200, true));
+        assert!(!upgradable(Some(&w), violet));
+        // 150 shards: the bar full (at most 1), upgradable; another champion stays at 0.
+        w.shards.insert(violet.id.clone(), 150);
+        assert_eq!(shard_bar(Some(&w), violet).0, 1.0);
+        assert!(upgradable(Some(&w), violet));
+        let quick = find(&d.abilities, "quick").unwrap();
+        assert_eq!(
+            (level(Some(&w), quick), upgradable(Some(&w), quick)),
+            (0, false)
+        );
+        // Coins short: not upgradable, the price red.
+        w.coins = 1199;
+        assert_eq!(coin_price(Some(&w), violet), (1200, false));
+        assert!(!upgradable(Some(&w), violet));
+        // The top level: `UpgradeCosts[10]` is free (0 shards: a full bar), never upgradable, maxed.
+        w.levels.insert(violet.id.clone(), 10);
+        w.coins = 1_000_000;
+        assert_eq!(shard_bar(Some(&w), violet), (1.0, "150/0".into()));
+        assert!(!upgradable(Some(&w), violet) && maxed(level(Some(&w), violet)));
+        // The passive unlocks at 3 (`IsAbilityUnlocked`).
+        let passive = d
+            .abilities
+            .by_id(violet.passive.as_deref().unwrap())
+            .unwrap()
+            .1;
+        assert!(!unlocked(passive, 2) && unlocked(passive, 3));
+    }
+
+    #[test]
+    fn an_old_local_profile_is_brought_under_the_rule() {
+        let d = data();
+        // v0.16.0: Quick played in the Ninja (Shadow's) from the locker.
+        let mut p = Profile {
+            skin: Some("lol.1v1.playerskins.pack.69".into()),
+            ..Profile::default()
+        };
+        assert!(fix_profile(&d, &mut p));
+        assert_eq!(p.champion.as_deref(), Some("lol.1v1.champions.shadow"));
+        assert_eq!(worn(&d, &p), "lol.1v1.playerskins.pack.69");
+        assert!(!fix_profile(&d, &mut p), "once is enough");
+        // A new profile is left alone.
+        let mut p = Profile::default();
+        assert!(!fix_profile(&d, &mut p));
+        assert_eq!(p, Profile::default());
+        // A champion's equipped skin that is not its own is not worn.
+        p.champion_skins.insert(
+            "lol.1v1.champions.quick".into(),
+            "lol.1v1.playerskins.pack.69".into(),
+        );
+        assert_eq!(worn(&d, &p), d.skins.default);
     }
 
     #[test]

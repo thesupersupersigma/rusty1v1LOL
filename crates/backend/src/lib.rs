@@ -10,6 +10,7 @@
 pub mod access;
 pub mod admin;
 pub mod battle_pass;
+pub mod champion_skins;
 pub mod db;
 pub mod events;
 pub mod leaderboards;
@@ -113,6 +114,8 @@ impl Backend {
         conn.busy_timeout(admin::BUSY)
             .map_err(|e| format!("{}: {e}", cfg.db.display()))?;
         db::migrate(&mut conn).map_err(|e| format!("{}: {e}", cfg.db.display()))?;
+        champion_skins::migrate(&mut conn, data)
+            .map_err(|e| format!("{}: {e}", cfg.db.display()))?;
         let names = match &cfg.profanity {
             Some(p) => names::Filter::load(p)?,
             None => names::Filter::default(),
@@ -357,8 +360,8 @@ impl Backend {
             .map_err(|e| error(500, &e.to_string()))
     }
 
-    /// Cosmetics with every id checked against the data (`skins.ron`, `locker.ron`, `abilities.ron`); all are unlocked
-    /// (brainstorm 1.26), so a known id is enough.
+    /// Cosmetics with every id checked against the data (`skins.ron`, `locker.ron`, `abilities.ron`; unknown: refused);
+    /// all are unlocked (brainstorm 1.26), so a known id is enough; then brought under the champion-skin rule.
     fn cosmetics(&self, c: &Cosmetics) -> Result<Cosmetics, String> {
         let known = |ok: bool, id: &str| {
             if ok {
@@ -385,7 +388,11 @@ impl Backend {
             champion(ch)?;
             known(self.data.skins.find(s).is_some(), s)?;
         }
-        Ok(c.clone())
+        // A champion wears only its own skins (Task 17, `api::champion_skins`): what is kept follows the rule, as
+        // the migration does for older accounts (an old client's skin of another champion plays that champion).
+        let mut c = c.clone();
+        api::champion_skins::fix(&self.data.abilities, &self.data.skins, &mut c);
+        Ok(c)
     }
 
     /// The game server's end of a match (`GameManager.PostGameUpdates` → `GeneralDataModel.UpdateLocalStats`):

@@ -90,7 +90,7 @@ from the converted layout, works), **disabled** (shown as the original shows it 
 | Lobby | `PlayScreen` #52 | 0 1 1 1 1 | Profile panel (name, rank bar), mode button (selected mode, its art), Play button, top-left FPS/ping, right side lootboxes, battle pass, quit button | nickname, rank XP, selected mode (`LastUsedModeV2` pref), lootboxes | done: profile name, mode button, Play, quit (native), settings, locker; rank bar when signed in (Task 14); lootboxes, battle pass, news: hidden (backend) |
 | ChooseMode | `ChangeModesScreen` #130 | 1 1 1 0 0 | "Change Mode", tabs Comp / Casual / Practice / Custom, a scrolling row of mode cards, an info popup | remote config `GameModesV5` (the rotations; **not on disk**), offline modes from `ModesMenuSettings` | done: Practice tab = the offline list (Free Build = `Practice`, Zombies, Aim Trainer, Showdown Practice); `1v1` in Custom (it is a custom mode, `is_custom_game`); the others listed disabled |
 | Settings | `Settings` #183 / page #57748 | 1 1 1 0 0 | Tabs General / Keyboard / Controller; mouse sensitivity X/Y, aim and sniper-aim multipliers, invert Y, auto-open doors, edit on release, reset edit without confirm, scroll-wheel reset, FPS limit, show FPS, quality, SFX / music volume, colour, streamer mode; key bindings (Rewired control mapper) | `PlayerPrefs` (`SettingsPanel.cs`), Rewired | done: General and Keyboard, applied live (§6); Controller hidden (no gamepad); region / language / links disabled or left out; Server field added (B5) |
-| Locker | `LockerScreen` #79492 | 1 1 1 0 0 | Categories (Skins [off in this build], Pickaxes, Emotes, Stickers), item grid, 3D preview of the character (drag to rotate), equip | owned items (`ServerUser.Skins`), products | done: the Skins category with the 27 skins, preview on the animated character, equip → profile (§8.3); Pickaxes, Emotes, Stickers (Task 13, `skins.md` §8): lists, equip, emote wheel slots, preview; champion tabs hidden (backend) |
+| Locker | `LockerScreen` #79492 | 1 1 1 0 0 | Categories (Skins [off in this build], Pickaxes, Emotes, Stickers), item grid, 3D preview of the character (drag to rotate), equip | owned items (`ServerUser.Skins`), products | done: the Skins category with the played champion's skins (Task 17), preview on the animated character, equip → profile (§8.3); Pickaxes, Emotes, Stickers (Task 13, `skins.md` §8): lists, equip, emote wheel slots, preview; champion tabs hidden (backend) |
 | Profile | `ProfileScreen` #147 | 1 1 1 0 0 | "Player Profile", the profile panel (avatar, name, pencil = rename in place), six stats: 1v1 / Showdown Victories, Total Kills, 1v1 / Showdown Victories %, Kill/Death; version | `ServerUser.GeneralData.Stats` | done (Task 14, `profile_screen.rs`, `backend.md` §9.4): opened by the lobby's profile panel; the account's stats signed in, the local profile's offline; no rank on this screen (`_isXPBarVisible` 0) |
 | EnterName | `EnterNameScreen` #60753 | 0 1 1 0 0 | Name entry | — | done as the first-launch name entry (inferred: on PC the name came from Steam; we have no account), and where a refused name is asked again (`backend.md` §4) |
 | ChooseDefaultSkin | `ChooseDefaultSkin` #32723 | 0 1 1 0 0 | Four characters, Select | — | hidden: mobile-only first launch in the original; the 4 skins (61–64) are not among the 27 we have |
@@ -108,7 +108,7 @@ Party Up button with `OnlineFriendsTooltip`, the party panel (`InPartyPanel`: co
 clicks the 3D character), Play and the mode button disabled for members, the toast (`ToastMessage` #87585), the
 party invite popup (`ConfirmationPopup` #70112, in the menu only; invites during a match or the queue are declined as
 in `OnPartyInviteReceived`) and the party error popup (`PartyPopupScreen` #128263). `crates/client/src/social.rs`.
-| ChampionSelection, ChampionsOverview, ChampionAbilitiesDetails | `ChampionSelectionScreen` #110830, `ChampionOverviewScreen` #17096, `ChampionAbilitiesDetailsScreen` #61991 | 1 1 1 0 0 | The champions as cards; one champion (abilities, skins, Select); its abilities in full and the 10 level upgrades | `ChampionsConfig` (products, skins: remote), `UserChampions` | done (Task 16, `champions.rs`, [abilities.md](abilities.md) §5): every champion owned at the server's champion level, nothing to buy; skins per champion inferred from the skin ids; Select → `Profile::champion` |
+| ChampionSelection, ChampionsOverview, ChampionAbilitiesDetails | `ChampionSelectionScreen` #110830, `ChampionOverviewScreen` #17096, `ChampionAbilitiesDetailsScreen` #61991 | 1 1 1 0 0 | The champions as cards; one champion (abilities, skins, Select); its abilities in full and the 10 level upgrades | `ChampionsConfig` (products, skins: remote), `UserChampions` | done (Task 16, `champions.rs`, [abilities.md](abilities.md) §5): every champion owned at the account's level (Task 17: shards, the Upgrade button with its coin price, earned only); skins per champion inferred from the skin ids, each champion wears only its own; Select → `Profile::champion` |
 | Loadout, EquipmentEquipSelection, Armory | | | Loadouts | `EquipmentV2`, `equipment/*` | hidden: loadouts are off (`brainstorm.md` §1.16) |
 | PracticeBattle | (no object) | | | | hidden: no object in the scene |
 | News | `NewsScreen` #110326 | | PSF carousel | Playtika gateway | hidden |
@@ -318,8 +318,13 @@ cd ~/rusty1v1LOL && target/release/rusty1v1 --server 127.0.0.1:9800 --auto "type
 with `Ui::spawn_copy` (a copy of a converted subtree under a parent, as its own `Tree`).
 
 * **Decision: the Skins category is on.** In the build its button is off and the screen opens on `Special` (the
-  Pickaxes button): skins moved to the champion screens. Here it opens on Skins with the 27 skins of `skins.ron`,
-  all owned, wearable with any champion (Task 16 also has them per champion, [abilities.md](abilities.md) §5.2).
+  Pickaxes button): skins moved to the champion screens. Here it opens on Skins with **the played champion's skins**
+  (Task 17: a champion wears only its own, [abilities.md](abilities.md) §5.2; Quick 10, Violet 3, Fang and Poseidon
+  2, the others 1), all owned. The original's `SkinsCategoryController` listed every skin (`GetAllSkins`) and
+  `EquipSkin` made one its own champion's equipped skin, worn only when that champion is played
+  (`PlayerSkinService.EquipSkin`, `MenuPlayer.OnSkinEquipped`); listing the played champion's skins is the same rule
+  without equips that change nothing on screen **(inferred)**. `Default` and the zombies (no champion's) are not
+  listed.
   The champion tabs (`BottomAnchor`, `ChampionsNavigationBar`) show since Task 16 (Loadout hidden); the new-item
   counters are hidden.
 * **Pickaxes, Emotes, Stickers** (Task 13, `docs/port/skins.md` §8): the category buttons switch the list
@@ -332,13 +337,15 @@ with `Ui::spawn_copy` (a copy of a converted subtree under a parent, as its own 
   a slot equips the selected item there (`OnEmoteSlotClicked`) and Back leaves; no Equip graphics on the items
   (`_showEquipStateGraphics` 0). Drag and drop and swapping slots are not ported.
 * List order (`CategoryController.GetScrollerItemsOfCategory`): the locker's default skin (`_lockerDefaultSkins` =
-  Quick) first, then by rarity (stable); skins without a rarity count as Common (inferred). Rows of 4
+  Quick's; here the played champion's default, inferred) first, then by rarity (stable); skins without a rarity count
+  as Common (inferred). Rows of 4
   (`_itemsPerRow`); cells shrink to fit as the `HorizontalLayoutGroup` does, height from the `AspectRatioFitter`
   (0.8). Filters show for the rarities present (All, Mythic).
 * Item: rarity colour (`LocalProductsData._rarityDefinitions`), thumbnail (`skins.ron` `thumbnail`, cut by
   `ui_assets.py` into `ui/skins/`), tick when equipped; selected: frame, plus "Equip", or "Equipped" for the
-  equipped one. A click selects (details and preview follow); a click on the selected item equips (`EquipSkin` →
-  `Profile.skin`, saved, sent when joining) and refills the list. Details: name and "{0} Skin" with the rarity's
+  equipped one (the played champion's skin). A click selects (details and preview follow); a click on the selected item
+  equips (`EquipSkin` → the champion's `Profile.champion_skins` and `Profile.skin`, saved, sent when joining) and
+  refills the list. Details: name and "{0} Skin" with the rarity's
   name, in the rarity's colour.
 * Preview (`SkinPreviewPresenter`): a camera on its own render layer draws the skin's model with the game's idle
   (the menu's `new_idle_animation` is not baked) into a 1028×1028 texture shown in `PlayerTexture`; a drag over it
