@@ -160,8 +160,9 @@ Status:
 
 | System | Original | Status | Where / why |
 |---|---|---|---|
-| Weapon, building, footstep, UI sounds (`AudioClipsMapping` volumes) | audio clips | 1:1 clips and volumes; which of two variants plays (inferred) | `client.md` |
-| Music (menu, BR waiting phase) | `BRWaitingPhaseBackgroundMusicController`, menu music | 1:1 | `client.md` |
+| Weapon, building and hit sounds (`AudioClipsMapping` volumes) | per-weapon audio clips | (inferred): the 18 clips of the classic kit with their volumes; other weapons play their type's shot sound, and which of two variants plays is picked by tick parity | `client.md` (inferred) list, `fx.rs` |
+| Footsteps, landing, UI clicks | `vThirdPersonAnimator` footstep events, UI `AudioSource`s | missing | not in `ignored/assets/audio/`; the client plays none |
+| Music (menu, match, BR waiting phase) | `BRWaitingPhaseBackgroundMusicController`, menu music | missing | the music slider is kept but no music plays (`crates/client/src/settings.rs:702`) |
 | Door sounds | `DoorOption` | missing | `client.md` differences 4 |
 | Ability sounds | `*UX.asset` | 1:1 | §6 |
 | Weapon effects (muzzle flash, tracers, impacts), hit effects | particle prefabs | (inferred) placeholders | `client.md` differences 6; Task 18 B3 |
@@ -199,11 +200,11 @@ Photon, news). "missing (real hardware)" rows wait for Super's play test.
 
 | Status | Rows (v0.17.0 + Part A, start of Task 18) |
 |---|---|
-| 1:1 | 62 |
-| (inferred) | 10 |
-| missing | 24 |
+| 1:1 | 60 |
+| (inferred) | 11 |
+| missing | 26 |
 | not planned | 20 |
-| **total** | 116 |
+| **total** | 117 |
 
 ## 14. What changed in Task 18
 
