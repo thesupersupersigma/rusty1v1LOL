@@ -365,7 +365,7 @@ hits on players, white 0.5 s / red 0.8 s on headshots), the kill feed (`KillFeed
 turned by `KillFeedIconAngle`; fall and default icons without a killer; off in offline modes, as in the original),
 the player counters (only without `CanSeePlayerList`) and the tips (emotes until the game starts; free cursor only
 with `IsWeaponHotbarAdjustable`); an ability's kill shows the ability's icon (`SetIconByDamageSource`). It hides while the pause menu or the result screen is up
-(`MainCanvasManager.SetVisibility`). Not ported: crosshair spread, the gradual-reload cooldown ring (radial fill),
+(`MainCanvasManager.SetVisibility`). Not ported: crosshair spread, the gradual-reload cooldown ring,
 the kill-feed animations, the kill indicator and HUD effects. The F1 help (hidden at start), the build/edit
 messages and banners are the port's own overlays at the end of `hud.rs`.
 
@@ -478,3 +478,20 @@ Chromium).
   launch-time skin over the locker's choice (`MatchSetup::cli_skin`).
 * Screenshots: `ignored/screenshots/task16/champions/`.
 
+## 15. Task 17 (B5, bugs and checks)
+
+* **Radial fills** (`ui/radial.rs`, `radial.wesl`): Unity's `Image.Type` Filled with `FillMethod.Radial360` draws the
+  sprite only inside the sector that starts at `fillOrigin` (bottom, right, top, left) and turns `fillAmount` of a full
+  turn about the rect's middle, clockwise or not. A screen puts `ui::radial::Radial { amount, clockwise }` on a converted
+  image node; the UI swaps its `ImageNode` for a UI material with the same sprite and colour that discards what lies
+  outside the sector, and updates it when `amount` changes. `ui.ron` does not keep the fill method, so the screen
+  names the direction from the scene; only the top origin is drawn (every radial fill shown starts there). Used by the HUD (`hud.rs` `RADIALS`, `NormalMap.unity`): the
+  ability slot's cooldown #8587 and duration #6017 (from the top, counter-clockwise), its stock ring #4916 (from the
+  top, clockwise) and the revive ring #2650 (counter-clockwise, `1 - timeLeft / totalTime`, `ChannelActionUI.UpdateUI`;
+  it was drawn full before). The Quests rings keep their conic gradient (their sprite is a plain disc under a ring
+  mask, which the gradient draws exactly). Not drawn, as before: the crosshair's gradual-reload ring #984 (reloads are
+  not gradual here), the open-box and channelled-weapon rings (no such channels), the ultimate slot (no ultimates),
+  the controller key loaders (no controller). Test `a_radial_fill_turns_from_its_origin`; screenshots
+  `ignored/screenshots/task17/bugs/slot_*.png`.
+* **What Task 16's pivot fix moved** (`docs/port/bugs.md` B-15): checked on the screens that show such nodes; all at
+  their scene rects, nothing changed.
