@@ -427,7 +427,45 @@ a player has gets locked.
 | `Inventory.Spins` | `Wallet::spins` (the daily spin's, §11) |
 | `JustPlay.Rewards.Reward {RewardType, Amount, ProductID}` (`DEC/RewardType.cs`: 12 kinds) | `api::wallet::Reward`; `wallet::grant(tx, account, rewards)` pays: coins, tokens, spins and shards (`Blueprints` of a champion) into the wallet, `BPExp` to `battle_pass::add_xp`, `EventXP` to `events::add_xp`; `Product`, the unlocks and `RemoveAds` change nothing (all unlocked, no ads) |
 | `UserChampions.UpgradeChampion` / `CanChampionBeUpgraded` (`DEC/UserChampions.cs:36-115`), costs `ChampionData.UpgradeCosts` (`Champions.asset`: 25, 50, 100, 250, 500, 1000, 2000, 4000, 5000, 8000 shards and 300 … 100000 coins; `LOLTokens` 0 everywhere) | **1:1**: `abilities.ron` `upgrade_costs` (datagen from `champions.csv`), `Wallet::upgrade`; `POST /me/champions/upgrade {champion}` → `Wallet`, `409` with the reason when short or at level 10, `400` unknown |
-| End of match: `GameManager.PostGameUpdates` → `HandleEndOfMatchRewards` → `lootBox/earnEndOfMatchRewards` (a loot box whose contents, remote config `LootBoxesDataV2`, are not on disk) | `wallet::on_result` → `api::wallet::match_rewards`, for modes that count (`api::counts`), never for a leaver: **(inferred)** win 50 coins + 15 shards of the champion played, tie 30 + 8, loss 20 + 5; paid at once (no box to queue or unlock). Level 3 (the passive) is then about 12 wins or 35 matches away |
+| End of match: `GameManager.PostGameUpdates` → `HandleEndOfMatchRewards` → `lootBox/earnEndOfMatchRewards` (a loot box whose contents, remote config `LootBoxesDataV2`, are not on disk) | `wallet::on_result` → `api::wallet::match_rewards`, for modes that count (`api::counts`), never for a leaver: **(inferred)** win 50 coins + 15 shards of the champion played, tie 30 + 8, loss 20 + 5. Since Task 18 they come **in a loot box** (§10.1), paid when the player opens it |
+
+### 10.1 Loot boxes (Task 18)
+
+The original's end-of-match boxes (`UserInventory.LootBoxes`, `InventoryLootBoxData`, `MenuLootBoxes`,
+`LootBoxMenuItem`, `InventoryLootboxPopup`, `OpenLootBoxScreen`; endpoints `lootBox/earnEndOfMatchRewards`,
+`unlockLootBox`, `openGachaLootBox`, `openGachaLootBoxWithGems`, `openGachaLootBoxWithRV`, `queueBox`, `rvTimeCut`;
+remote config `LootBoxesGachaV2`, whose stub is empty: `NumberOfLootBoxSlots 0`, `LootBoxesEnabled false`). Server:
+`crates/backend/src/boxes.rs` (table `boxes(account, state JSON)`, migration `1001_boxes`); rules
+`rusty1v1_protocol::api::boxes`; client `crates/client/src/boxes.rs` (`docs/port/ui.md` §18). **Earned only:** what is
+paid in the original (gems to open now, the LOL+ subscription's queue) or watched (ads that cut the time or open
+now) is left out and not shown.
+
+| Original | Here |
+|---|---|
+| `NumberOfLootBoxSlots` (remote) | **(inferred)** 3: the lobby's `MenuLootBoxes` #58132 holds 3 `LootBoxMenuItem`s and `MenuLootBoxes.HandleRvBadges` sizes its array 3 |
+| `AddLootBoxToInventory`: a match's box goes into the first empty slot (`LootBoxes[i] == null`); every slot full, no box (`ResultScreenLootBoxDisplay._boxSlotsFullString` "All Box Slots Full! Open Boxes to Free Slots") | **1:1**, `Inventory::earn`, from `Backend::record` (`wallet::on_result` → `boxes::on_result`, after the rank road's update); a match with no rewards (a leaver) gives no box |
+| `InventoryLootBoxData {LootboxId, LootboxLevel, LootBoxGuid, StartUnlockTimestamp, TimeCutAmount}` | `StoredBox {id, level, start, rewards}`: `id` new per box (the guid: how the result screen tells the new box), `level` the rank (road index, `RankDataFactory.GetLevelsRankData()`) the player had when it was earned **(inferred**: the server's rule is not in the build; the box shows that rank's name and icon); one box kind (`LootboxId`) |
+| Contents: decided by the server from `LootBoxesGachaV2` (remote, pools by rank) when opened | `api::wallet::match_rewards` (coins + shards of the champion played, §10), fixed when the box is earned and never sent before it is opened (`GET` shows the champion only) |
+| Unlock time: `GachaLootboxData.GetFullUnlockTimeHours` (`ConfigurationsByRank` / a formula, remote), falling back to `DEFAULT_UNLOCK_TIME` = **5 h** | 5 h for every box (`UNLOCK_SECS`): the build's own fallback, the only value on disk; tunable in `api::boxes` |
+| One box at a time: the Start button only shows when `StartUnlockTimestamp <= 0 && !existLootboxMidUnlock` (`InventoryLootboxPopup.HandleStartUnlockButton`); `IsMidUnlock` is false once the time is up | **1:1**, `Inventory::unlock` (`409` "another box is unlocking") |
+| States `BeforeCountdown`, `Countdown`, `Ready` (`LootBoxMenuItem.InitLootboxState`); a ready box opens on a click | **1:1**, `api::boxes::state`, `BoxView::state` |
+| `lootBox/openGachaLootBox` (free once ready) → `OpenLootBoxScreen` → `RewardUtils.ClaimRewards` | `POST /me/boxes/open {slot}`: a ready box leaves its slot and pays through `wallet::grant` in one transaction; the answer lists what it paid (`Opened`) |
+| Gems to open early (`GetFullGemsToOpen`, `openGachaLootBoxWithGems`) | **left out** (bought) |
+| The queue (`LootBoxesQueue`, `MaxLootBoxesQueues`, `queueBox`): only with a LOL+ subscription (`InventoryLootboxPopup.QueueLootboxAsync` shows the subscription popup otherwise) | **left out** (bought); where the original offered it, the slot says "Locked" and the popup shows its locked button **(inferred)** |
+| RV time cut / open now (`BoxTimeCutter`, `rvTimeCut`, `openGachaLootBoxWithRV`) | **left out** (ads) |
+| `NotificationData` (a push notification when a box is ready) | **left out** (no notifications) |
+
+| Method, path | Body → answer |
+|---|---|
+| `GET /me/boxes` | → `Boxes {now, unlock_secs, slots: [BoxView {id, level, state, ready_at, champion} or null; 3]}`; other methods `405` |
+| `POST /me/boxes/unlock` | `{slot}` → `Boxes`; `409` empty slot, already started, another box unlocking; `400` bad JSON |
+| `POST /me/boxes/open` | `{slot}` → `Opened {rewards, level, boxes}`; `409` empty or not ready; `400` bad JSON |
+
+A client names a slot and nothing else (extra fields are ignored); the per-account limiter and body cap apply (§3a).
+**Old accounts lose nothing:** the table is new and starts empty; the wallet is untouched. The change for players:
+a match's coins and shards now wait in a box (five hours to unlock, one box at a time, three slots; a fourth match
+with every slot full earns nothing), as in the original, where Task 17 paid them at once. Tests: `cargo test -p
+rusty1v1-protocol boxes`, `-p rusty1v1-backend boxes wallet battle_pass`.
 
 **The original had no champion XP** (brainstorm 1.30): a level was an upgrade bought with the champion's shards and
 coins. "Levels from playing" is therefore that: matches (and the battle pass, spins, events) earn shards and coins,
@@ -518,11 +556,12 @@ what the server's state says is claimable, a spin's result is the server's.
   reached reward claims it; on a locked one the toast says "Earn more XP to unlock this tier"
   (`_defaultLocalizedNotEnoughXpMessage`). Signed in only (`ScreenFeatureRequirements.Login`); offline all of it is
   hidden.
-* **Missing:** the spin screen itself (`DailySpinDisplayPopup` with its chances list, and the roulette that
-  `RouletteSpinHandler` plays): a popup prefab, not in `MainMenu.unity`'s tree that the converter reads; the spin is
-  shown as a toast. The battle pass XP on the result screens (`BPResultScreenManager` in `SoloEndGameResults`,
-  `BotsPracticeEndGameResults`, `UnrankedProgressResultScreen`, left out of the converted result screens in Task 10):
-  not added. The item preview popups and animations.
+* **Task 18:** the spin plays the roulette (`Canvas_Roullete`, `ui.md` §18) to the slice the server picked, then the
+  toast says what it paid (the results screen `GachaSkinsResults` is not converted). `DailySpinDisplayPopup` (the
+  chances list) is never shown in this build: `DailySpinsUIController.InitComponents` loads it disabled and nothing
+  enables it or listens to its button; the lobby's button spins at once (`OnMenuDailySpinClickEvent`). So it is not
+  ported. The battle pass XP on the result screens: `ui.md` §18.
+* **Missing:** the item preview popups and animations.
 
 Tests: `cargo test -p rusty1v1-protocol api::battle_pass api::spins` (tiers, the XP rule, the free track, the wheel's
 weights, the free spin's schedule), `-p rusty1v1-backend battle_pass spins quests` (claims only reached tiers once and
