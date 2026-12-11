@@ -103,9 +103,10 @@ fn upgrade(b: &Backend, account: u64, body: &[u8]) -> Reply {
 }
 
 /// A signed-in player's decided match of a mode that counts, in the game server's transaction (`Backend::record`):
-/// the end-of-match rewards (`api::wallet::match_rewards`).
+/// the end-of-match rewards (`api::wallet::match_rewards`) in a loot box (`GameManager.HandleEndOfMatchRewards` →
+/// `lootBox/earnEndOfMatchRewards`), paid when the player opens it (`crate::boxes`).
 pub fn on_result(tx: &Transaction, r: &PlayerResult) -> rusqlite::Result<()> {
-    grant(tx, r.account, &match_rewards(r))
+    crate::boxes::on_result(tx, r, match_rewards(r)).map(drop)
 }
 
 #[cfg(test)]
@@ -157,6 +158,8 @@ mod tests {
         let d = data();
         let showdown = d.modes.mode("Showdown").unwrap();
         b.record(showdown, &[won.clone(), won.clone()]).unwrap();
+        // The wins' boxes, opened (Task 18: a match's rewards come in a box, `crate::boxes`).
+        crate::boxes::tests::open_all(&b, id);
         // A mode that does not count earns nothing.
         b.record(
             d.modes.mode("Showdown_Custom").unwrap(),
@@ -173,9 +176,11 @@ mod tests {
             e["error"].as_str().unwrap().contains("300 LOL coins"),
             "{e}"
         );
-        // 4 more wins: 300 coins, 90 shards; the upgrade leaves 0 coins, 65 shards.
-        b.record(showdown, &[won.clone(), won.clone(), won.clone(), won])
-            .unwrap();
+        // 4 more wins (two at a time: 3 box slots): 300 coins, 90 shards; the upgrade leaves 0 coins, 65 shards.
+        b.record(showdown, &[won.clone(), won.clone()]).unwrap();
+        crate::boxes::tests::open_all(&b, id);
+        b.record(showdown, &[won.clone(), won]).unwrap();
+        crate::boxes::tests::open_all(&b, id);
         let (s, w) = call(&b, &t, "POST", "/me/champions/upgrade", up);
         assert_eq!(s, 200, "{w}");
         assert_eq!(w["levels"]["lol.1v1.champions.quick"], 1);

@@ -1,16 +1,15 @@
 //! Daily spins on the client (Task 17 B2, `docs/port/backend.md` §11): the lobby's free prizes button
 //! (`FreePrizesButtonHolder` #65953, `MainMenuFreeItemButton`), shown while the signed-in player has a spin
 //! (`ShouldShowButton`: logged in and `_hasAnySpinsLeft`); a click spins (`POST /me/spins/spin`), the server picks
-//! the slice and pays it, the toast says what it was. The original's spin screen (`DailySpinDisplayPopup`, a popup
-//! prefab, and the roulette `RouletteSpinHandler` plays in the store's results screens) is not in the lobby scene's
-//! tree: not converted. Offline the button stays hidden.
+//! the slice and pays it, and the roulette (`RouletteSpinHandler`, Task 18: `roulette.rs`) spins to it. The
+//! original's spin popup (`DailySpinDisplayPopup`) is never shown in this build (only loaded, `DailySpinsUIController`):
+//! not ported. Offline the button stays hidden.
 use bevy::prelude::*;
 use rusty1v1_protocol::api::spins::{SpinResult, Spins};
 
 use crate::account::{Account, Pending};
 use crate::menu::{set_display, set_text, Flow, Phase, Screens};
 use crate::profile::Profile;
-use crate::social::Social;
 use crate::ui::{Clicked, Label, Tree};
 use crate::wallet::Purse;
 
@@ -30,7 +29,7 @@ pub struct SpinsView {
 fn fetch(
     mut view: ResMut<SpinsView>,
     mut purse: ResMut<Purse>,
-    mut social: ResMut<Social>,
+    mut roulette: ResMut<crate::roulette::Roulette>,
     account: Res<Account>,
     profile: Res<Profile>,
     flow: Res<Flow>,
@@ -43,10 +42,7 @@ fn fetch(
         let state = match answer {
             Ok((200, body)) if spun => serde_json::from_str::<SpinResult>(&body)
                 .map(|r| {
-                    social.toast(format!(
-                        "You won {}!",
-                        crate::battle_pass::describe(&r.reward)
-                    ));
+                    roulette.start(r.slice, r.reward, r.spins.wheel.clone());
                     purse.refresh();
                     r.spins
                 })

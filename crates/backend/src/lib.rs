@@ -10,6 +10,7 @@
 pub mod access;
 pub mod admin;
 pub mod battle_pass;
+pub mod boxes;
 pub mod champion_skins;
 pub mod db;
 pub mod events;
@@ -225,6 +226,7 @@ impl Backend {
                     .or_else(|| quests::route(self, &me, req))
                     .or_else(|| social::route(self, &me, req))
                     .or_else(|| wallet::route(self, &me, req))
+                    .or_else(|| boxes::route(self, &me, req))
                     .or_else(|| battle_pass::route(self, &me, req))
                     .or_else(|| spins::route(self, &me, req))
                     .or_else(|| events::route(self, &me, req))

@@ -861,11 +861,16 @@ fn clicks(
     mut state: ResMut<MatchUi>,
     mut flow: ResMut<Flow>,
     mut controls: ResMut<crate::input::Controls>,
+    mut bp: ResMut<crate::bp_results::BpResults>,
 ) {
     for c in clicked.read() {
         match (c.screen.as_str(), c.name()) {
+            // `MoveToBattlePassScreen` (the boards' Continue): the unranked progress screen first, signed in and for
+            // a mode that counts (`bp_results.rs`), else `ExitGameSession`.
             ("results", "Continue") => {
-                leave.write(Leave::ToLobby);
+                if !bp.take_continue() {
+                    leave.write(Leave::ToLobby);
+                }
             }
             ("results", "Exit") => {
                 leave.write(Leave::ToLobby);

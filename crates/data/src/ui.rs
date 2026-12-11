@@ -28,6 +28,62 @@ pub struct UiFile {
     /// picture on the champion screens, the HUD's ability slot and the kill feed (Task 16).
     #[serde(default)]
     pub ability_icons: std::collections::BTreeMap<String, String>,
+    /// UI animation clips (Task 18): Unity `AnimationClip`s that move, fade and show the converted nodes (the loot
+    /// box opening, the roulette's spin).
+    #[serde(default)]
+    pub clips: Vec<UiClip>,
+}
+
+/// An `AnimationClip` of the UI: curves on the nodes under the animated object, sampled as Unity does (cubic Hermite
+/// between keys; an infinite slope holds the key's value until the next).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct UiClip {
+    /// The clip's file name.
+    pub name: String,
+    /// `m_StopTime`, seconds; `m_LoopTime`.
+    pub length: f32,
+    pub looping: bool,
+    pub curves: Vec<UiCurve>,
+    /// `m_Events`: (time, function name).
+    pub events: Vec<(f32, String)>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct UiCurve {
+    /// From the animated object, `/`-separated names; empty: the object itself.
+    pub path: String,
+    /// The property: `rot.x` … `rot.w` (a local rotation quaternion's components), `pos.x`, `pos.y`
+    /// (`m_LocalPosition`), `scale.x`, `scale.y`, or the float curve's attribute (`m_AnchoredPosition.x`,
+    /// `m_SizeDelta.y`, `m_Color.a`, `m_fontColor.a`, `m_Alpha`, `m_IsActive`, ...).
+    pub prop: String,
+    /// Keys: (time, value, in slope, out slope).
+    pub keys: Vec<[f32; 4]>,
+}
+
+impl UiClip {
+    /// The clip's value of `curve` at `t` seconds (clamped to the keys, as `m_PreInfinity` / `m_PostInfinity` 2).
+    pub fn sample(curve: &UiCurve, t: f32) -> f32 {
+        let k = &curve.keys;
+        let Some(first) = k.first() else { return 0.0 };
+        if t <= first[0] {
+            return first[1];
+        }
+        let i = k.partition_point(|key| key[0] <= t);
+        if i >= k.len() {
+            return k[k.len() - 1][1];
+        }
+        let (a, b) = (k[i - 1], k[i]);
+        let dt = b[0] - a[0];
+        if !a[3].is_finite() || !b[2].is_finite() || dt <= 0.0 {
+            return a[1];
+        }
+        let s = (t - a[0]) / dt;
+        let (s2, s3) = (s * s, s * s * s);
+        (2.0 * s3 - 3.0 * s2 + 1.0) * a[1]
+            + (s3 - 2.0 * s2 + s) * a[3] * dt
+            + (-2.0 * s3 + 3.0 * s2) * b[1]
+            + (s3 - s2) * b[2] * dt
+    }
 }
 
 /// A `ModeUI`.
@@ -390,7 +446,43 @@ mod tests {
             sprites: vec![],
             modes: vec![],
             ability_icons: Default::default(),
+            clips: vec![],
         };
         assert!(f.validate().is_err());
+    }
+
+    #[test]
+    fn a_clip_samples_like_unity() {
+        // Two keys 0 → 10 over 2 s with flat slopes: smoothstep, so 1 s (s = 0.5) gives 5 and 0.5 s
+        // (s = 0.25) gives 10 * (3 * 0.0625 - 2 * 0.015625) = 1.5625; before and after, the end keys.
+        let c = UiCurve {
+            path: String::new(),
+            prop: "m_Color.a".into(),
+            keys: vec![[0.0, 0.0, 0.0, 0.0], [2.0, 10.0, 0.0, 0.0]],
+        };
+        assert_eq!(UiClip::sample(&c, 1.0), 5.0);
+        assert!((UiClip::sample(&c, 0.5) - 1.5625).abs() < 1e-5);
+        assert_eq!(
+            (UiClip::sample(&c, -1.0), UiClip::sample(&c, 3.0)),
+            (0.0, 10.0)
+        );
+        // Linear slopes (5 per second) give a straight line: 0.5 s → 2.5.
+        let lin = UiCurve {
+            keys: vec![[0.0, 0.0, 5.0, 5.0], [2.0, 10.0, 5.0, 5.0]],
+            ..c.clone()
+        };
+        assert!((UiClip::sample(&lin, 0.5) - 2.5).abs() < 1e-5);
+        // An infinite slope steps: the first key's value until the second's time.
+        let step = UiCurve {
+            keys: vec![
+                [0.0, 0.0, f32::INFINITY, f32::INFINITY],
+                [1.0, 1.0, f32::INFINITY, 0.0],
+            ],
+            ..c
+        };
+        assert_eq!(
+            (UiClip::sample(&step, 0.99), UiClip::sample(&step, 1.0)),
+            (0.0, 1.0)
+        );
     }
 }
