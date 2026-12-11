@@ -165,11 +165,42 @@ const SCREENS: &[(&str, &str, i64, &[i64])] = &[
             52132, 42598, 103210, // about popup, item preview, info button
         ],
     ),
+    // Task 18 (loot boxes, `docs/port/ui.md` §18): Popups/MenuLootboxesPopup (`InventoryLootboxPopup`) without what is
+    // sold or remote (the drop-rate list and its info popup, the 3D reward preview, the gems and ad buttons, the
+    // LOL+ queue, the equipment and lab-item prizes); OverlayCanvas/OpenLootBoxScreen (`OpenLootBoxScreen`) without
+    // the lab capsule and the LOL+ booster, its reward cards cut to 2 (`KEEP_FIRST_ID`) and their lab items.
+    (
+        "box_popup",
+        "MainMenu",
+        111758,
+        &[
+            108250, 87660, 123006, // drop rates, their info popup and button
+            26027,  // the 3D reward preview
+            118203, 27196, 97877, // gems, LOL+ queue, ad time cut
+            36695, 117187, // equipment shards, lab item
+        ],
+    ),
+    (
+        "open_box",
+        "MainMenu",
+        34953,
+        &[102770, 133734, 5962, 125581, 64136],
+    ),
+    // The result screens' battle pass XP (`BPResultScreenManager`): UnrankedProgressResultScreen (after Continue on
+    // the 1v1, teams and default boards, `ResultScreenManager.MoveToBattlePassScreen`) without the challenges list
+    // and the ad "x2 XP" button; the solo screen's loot box and battle pass panels (`SoloMatchResultScreen`: the
+    // bots practice screen has the same at the same place), without the ad booster.
+    ("results_bp", "NormalMap", 7672, &[7643, 8342]),
+    ("results_solo_box", "NormalMap", 2503, &[]),
+    ("results_solo_bp", "NormalMap", 2574, &[3353]),
+    // The daily spin's roulette (`RouletteSpinHandler` → `RouletteService`: the addressable `Popups/Canvas_Roullete`,
+    // `RouletteScreen`, `GachaSkinsRoulette`). A prefab, read like a scene.
+    ("roulette", "Canvas_Roullete", 1709254077376921, &[]),
 ];
 
 /// Like `KEEP_FIRST`, by GameObject: the trophy road's `Content` #42652 (a spacer and 74 tier items), the battle
 /// pass's `Grid` #6918 (31 tier items).
-const KEEP_FIRST_ID: &[(i64, usize)] = &[(42652, 2), (6918, 1)];
+const KEEP_FIRST_ID: &[(i64, usize)] = &[(42652, 2), (6918, 1), (118352, 2)];
 
 /// Containers of pre-built copies (the mode cards of every category): only this many of their children
 /// are kept, the rest are the same card again.
@@ -836,6 +867,7 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
         sprites,
         modes,
         ability_icons,
+        clips: crate::ui_clips::read_all(&exp)?,
     };
     file.validate()?;
     Ok(vec![Output {

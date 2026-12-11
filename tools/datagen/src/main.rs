@@ -21,6 +21,7 @@ mod scene;
 mod skins;
 mod training;
 mod ui;
+mod ui_clips;
 mod util;
 mod zombies;
 
