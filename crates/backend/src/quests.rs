@@ -1,11 +1,12 @@
 //! Daily and seasonal quests (Task 14 Part C.2), the original's challenges (`DEC/ChallengesManager.cs`,
 //! `docs/port/backend.md` §9): which are active (from the clock, the same for everyone, as the original's
 //! `challenges/getChallengesData` was), progress from the game server's match results only (`on_result`), claims
-//! of what the server counts as complete. Rewards are battle-pass XP, shown only (no battle pass yet).
-use crate::{db, error, json, parse, Account, Backend, Reply, Request};
+//! of what the server counts as complete. Rewards are battle-pass XP, paid on a claim (`wallet::grant`, Task 17).
+use crate::{db, error, json, parse, wallet, Account, Backend, Reply, Request};
 use rusqlite::{params, OptionalExtension, Transaction};
 use rusty1v1_data::modes::ModeInfo;
 use rusty1v1_protocol::api::quests::{Quest, QuestClaim, QuestType, Quests};
+use rusty1v1_protocol::api::wallet::{Reward, RewardType};
 use rusty1v1_protocol::api::{MatchResult, PlayerResult};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -75,7 +76,7 @@ const STREAK_DAYS: u32 = 5;
 /// (inferred) the daily bonus's XP.
 const DAILY_BONUS_XP: u32 = 300;
 /// `daily_rotation_hour` is remote; (inferred) 0, midnight UTC (the stub's value too).
-const DAY: u64 = 86_400;
+pub(crate) const DAY: u64 = 86_400;
 
 /// The day's daily quests: the same for everyone (the original's definitions came without a login),
 /// (inferred) rotating through the list three at a time.
@@ -196,6 +197,18 @@ impl State {
         Ok(())
     }
 
+    /// The battle-pass XP of a claim (checked by [`State::claim`]): each quest's and the daily bonus's.
+    fn xp_of(&self, c: &QuestClaim) -> u32 {
+        let of = |defs: &mut dyn Iterator<Item = &Def>, ids: &[String]| -> u32 {
+            defs.filter(|d| ids.iter().any(|i| i == d.id))
+                .map(|d| d.xp)
+                .sum()
+        };
+        of(&mut daily_defs(self.day), &c.daily)
+            + of(&mut SEASONAL.iter(), &c.seasonal)
+            + if c.daily_bonus { DAILY_BONUS_XP } else { 0 }
+    }
+
     fn view(&self, now: u64) -> Quests {
         let list = |defs: &mut dyn Iterator<Item = &Def>, p: &Progress| {
             defs.map(|d| {
@@ -252,7 +265,7 @@ fn take(p: &mut Progress, defs: &[&Def], id: &str) -> Result<(), String> {
 }
 
 /// `year * 12 + month - 1` of a day since 1970-01-01 (Howard Hinnant's `civil_from_days`).
-fn month_of(day: u64) -> i64 {
+pub(crate) fn month_of(day: u64) -> i64 {
     let z = day as i64 + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z - era * 146_097;
@@ -265,7 +278,7 @@ fn month_of(day: u64) -> i64 {
 }
 
 /// The day (since 1970-01-01) a month (as [`month_of`]) starts (`days_from_civil`).
-fn first_of_month(month: i64) -> u64 {
+pub(crate) fn first_of_month(month: i64) -> u64 {
     let (y, m) = (month.div_euclid(12), month.rem_euclid(12) + 1);
     let y = if m <= 2 { y - 1 } else { y };
     let era = y.div_euclid(400);
@@ -318,6 +331,9 @@ fn answer(b: &Backend, account: u64, claim: Option<&QuestClaim>, now: u64) -> Re
         s.roll(now);
         if let Some(c) = claim {
             s.claim(c).map_err(|e| error(409, &e))?;
+            // `RewardType.BPExp`: the claimed quests' XP into the battle pass.
+            let xp = Reward::new(RewardType::BPExp, s.xp_of(c));
+            wallet::grant(&tx, account, &[xp]).map_err(|e| error(500, &e.to_string()))?;
         }
         save(&tx, account, &s).map_err(|e| error(500, &e.to_string()))?;
         tx.commit().map_err(|e| error(500, &e.to_string()))?;

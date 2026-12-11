@@ -24,7 +24,7 @@ pub struct Quest {
     pub points_to_complete: u32,
     pub points: u32,
     pub claimed: bool,
-    /// The battle-pass XP it gives (`RewardType.BPExp`): shown only, there is no battle pass yet.
+    /// The battle-pass XP it gives (`RewardType.BPExp`), paid into the battle pass on a claim.
     pub xp: u32,
 }
 
@@ -41,7 +41,7 @@ pub struct Quests {
     pub daily: Vec<Quest>,
     pub seasonal: Vec<Quest>,
     pub daily_bonus_claimed: bool,
-    /// The daily bonus's battle-pass XP (shown only).
+    /// The daily bonus's battle-pass XP (paid on its claim).
     pub daily_bonus_xp: u32,
     /// `CurrentStreak`: daily bonuses claimed on days in a row.
     pub streak: u32,
