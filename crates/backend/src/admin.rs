@@ -24,7 +24,7 @@ pub const USAGE: &str = "usage: rusty1v1-server admin [--db <file>] [--profanity
 
 <who> is a display name (any case) or #<id> from list-accounts (for accounts without a name).
 --db defaults to RUSTY1V1_DB, --profanity to RUSTY1V1_PROFANITY (the server's settings), so in
-the container: docker exec <container> rusty1v1-server admin list-accounts";
+the container: docker exec <container> /app/rusty1v1-server admin list-accounts";
 
 /// Runs one admin command against the database at `path`; the answer to print.
 pub fn run(path: &Path, profanity: Option<&Path>, args: &[String]) -> Result<String, String> {
