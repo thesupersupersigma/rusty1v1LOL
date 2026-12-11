@@ -364,6 +364,55 @@ only read with `--netsim` (native only).
 Since v0.14.0: `--docker <image>` runs every server from the Coolify image, `--lobby <url>` sends the boot, flow and
 `party` runs to a running server (the compose test project), and `party` signs two pages in as LAN guests, makes them
 friends and a party, and checks the leader's Play takes both into one match (`docs/port/deploy.md` §8).
+## Performance and first load (Task 18)
+
+Measured on tsss-server, 2026-12-11, under load average 20–35 (other builds): before = `8d84bcb`, after = this pass,
+every run against a local server. The server side is in [netcode.md](netcode.md) §9c.
+
+**First load to the menus** (headless Chromium from `~/.cache/ms-playwright`, a fresh profile, the page from a local
+`rusty1v1-server --web-root`; scratch script `target/perf/boot.mjs`, built on `tools/web-smoke.mjs`'s boot). Chromium
+asks for brotli on `http://127.0.0.1` too (localhost counts as secure), so the rows hold for the live https site:
+
+| | before | after |
+|---|---|---|
+| Requests before the menus | 621 | 621 |
+| Bytes over the wire before the menus, browser cache on (a real first visit) | 68.7 MB | 52.9 MB |
+| The same with the cache off (`web-smoke.mjs`'s way: the character GLB is then fetched twice) | 72.7 MB | 56.3 MB |
+| wasm (48.96 MB raw) | 12.46 MB gzip | 7.46 MB brotli |
+| UI sprites (444 PNGs) | 31.1 MB | 25.8 MB |
+| `data/ui.ron` (11.1 MB raw) | 0.59 MB gzip | 0.19 MB brotli |
+| Time to the menus (localhost, loaded box; mostly decoding) | 15.5 s | 13.2 s |
+
+What changed:
+
+* **Brotli copies.** `tools/build-web.sh` writes a `.br` (Node's zlib, quality 11) next to every `.gz`; the server
+  already preferred `.br` when the browser accepts it (`http.rs`). Without Node the build stays gzip-only.
+* **Lossless PNGs.** With `oxipng` installed (`cargo install oxipng --locked --root target/tools`) the build
+  recompresses every PNG with `-o 2 --nx`: `--nx` keeps each file's colour type and bit depth, because Bevy picks the
+  texture format from them (a grey PNG made `L8` would load as a red-only texture). All 731 PNGs decode to the same
+  pixels with the same header and chunks (checked with Pillow), 73.7 → 55.6 MB, and a Practice screenshot from the
+  original and the recompressed assets is pixel-identical (`ignored/screenshots/task18/perf/practice_png_*.png`).
+  The oxipng and brotli passes add ~15 minutes to the build on the loaded box.
+* **The character GLB is requested twice** (its glTF, and its raw bytes for the additive clips), but the browser's
+  cache answers the second with a 304 of 159 bytes; it only costs 4 MB with the cache off. A change that asked for
+  the bytes after the glTF was measured, saved nothing, and was reverted.
+* Not done: `wasm-opt -Oz` (13 % smaller raw but only 0.5 % smaller brotlied, and slower code; `-Os` gave the same
+  file as `-O`); loading the screens' sprites or the abilities' art after the menus (a picture could pop in late, a
+  visible change); the code is 31 % `bevy_ecs` and 11 % reflection (`bevy_reflect`, `erased_serde`), which
+  `reflect_auto_register` pulls in and scenes need: not removable without checking every screen.
+
+**Native client on lavapipe** (`xvfb-run`, release, `--connect`/`--server` a local server; frame times from
+`capture.rs`'s exit summary, 900 ticks):
+
+| | before | after |
+|---|---|---|
+| Lobby, 30 s (`--auto "wait:30;quit"`) | CPU 94 s, max RSS 3.59 GB | CPU 88 s, max RSS 3.32 GB |
+| Online `1v1` against `--bots 1` | 176 ms mean, 166 median, 348 max | 176 ms mean, 167 median, 404 max |
+| Online `GrandBattleRoyale`, 15 bots | 356 ms mean, 337 median, 856 max | 252 ms mean, 240 median, 556 max |
+
+The BR gain is `World::camera_at` (the camera's collision against the map and the ~1000 builds, every frame and in the
+prediction). Lavapipe is a software GPU on a busy CPU: compare the columns, not the numbers with a real GPU.
+
 ## How to play
 
 **Since v0.10.0: open the page and use the menus**, as in the original ([ui.md](ui.md)). On tsss-server, once
