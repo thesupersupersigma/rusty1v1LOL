@@ -171,7 +171,7 @@ impl Room {
         let names = rusty1v1_sim::brbots::file();
         let mut rng = rusty1v1_sim::rng::Rng::new(self.seed ^ 0x6e69_636b);
         for i in 0..self.fill {
-            let name = rusty1v1_sim::brbots::nickname(&names, &mut rng)
+            let name = rusty1v1_sim::brbots::nickname(names, &mut rng)
                 .unwrap_or_else(|| format!("Bot {}", i + 1));
             let kind = rusty1v1_sim::bot::BotKind::Br { index: i as u32 };
             self.world.add_bot(kind, &name, &mut self.between);
@@ -195,7 +195,7 @@ impl Room {
                 // A BR bot's skin (`BattleRoyaleBotController.UpdateSkin`); one this build lacks is the default.
                 let skin = match b.kind {
                     rusty1v1_sim::bot::BotKind::Br { index } => rusty1v1_sim::brbots::skin(
-                        &rusty1v1_sim::brbots::file(),
+                        rusty1v1_sim::brbots::file(),
                         &self.world,
                         index,
                         &mut rusty1v1_sim::rng::Rng::new(seed ^ 0x736b_696e),

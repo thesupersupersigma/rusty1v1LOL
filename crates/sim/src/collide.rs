@@ -224,6 +224,24 @@ pub fn ray_near(o: Vec3, d: Vec3, max: f32, (lo, hi): (Vec3, Vec3)) -> bool {
     t0 <= t1
 }
 
+/// Whether the box `lo`..`hi` comes within `r` of `c`, with room for the solids' own tests: a ray's hit on a
+/// mesh may lie up to 1e-5 of a triangle's size outside it ([`TriMesh::ray`]'s slack), and rounding. A
+/// pre-check that never drops a solid a ray from `c` no longer than `r` can hit, or a sphere at `c` of radius `r` touch.
+pub fn box_near((lo, hi): (Vec3, Vec3), c: Vec3, r: f32) -> bool {
+    // The sum of the sides is at least the diagonal, without a square root.
+    let size = hi - lo;
+    let reach = r + 1e-3 + 1e-4 * (size.x + size.y + size.z) + 1e-5 * r;
+    c.max(lo).min(hi).distance_squared(c) <= reach * reach
+}
+
+/// [`ray_near`] for a solid, its box grown as in [`box_near`]: never drops a solid the ray hits.
+pub fn ray_may_hit(o: Vec3, d: Vec3, max: f32, s: &Solid) -> bool {
+    let (lo, hi) = s.aabb();
+    let size = hi - lo;
+    let m = Vec3::splat(1e-4 * (size.x + size.y + size.z) + 1e-5 * max);
+    ray_near(o, d, max, (lo - m, hi + m))
+}
+
 /// Separating axis test of two convex point sets.
 fn separated(a: &[Vec3], b: &[Vec3], axes: impl IntoIterator<Item = Vec3>) -> bool {
     let span = |points: &[Vec3], n: Vec3| {
