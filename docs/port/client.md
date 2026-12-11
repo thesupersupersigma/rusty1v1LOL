@@ -578,6 +578,66 @@ Screenshots (gitignored) in `ignored/screenshots/task05/`, taken in lockstep und
 door shut and open, standing on a pyramid roof, a floor edit, the sniper scope and the shot after
 it, falling off the map and back, and the HUD at 800x600 (before and after).
 
+## Platforms (Task 18)
+
+Checked on tsss-server (Linux x86_64, 2026-12-11, a loaded host: load average 15-42 on 16 cores, so times and fps
+are pessimistic). Wine is not installed and may not be (brainstorm §1.13); nothing was installed but `rustup target add`.
+`release.yml` builds every native target on its own runner (with `libudev-dev`, which `bevy_gilrs` needs on Linux).
+
+| Platform | Built here | `cargo check` | Smoke-tested | Needs real hardware |
+|---|---|---|---|---|
+| Linux x86_64 | yes | yes | native client headless (lavapipe, Settings screenshots); web client in headless Chromium | native client on a real GPU, a gamepad |
+| Windows x86_64 (mingw) | yes, release: `rusty1v1.exe` 115 MB, `rusty1v1-server.exe` 13 MB | yes | no (no Wine) | everything that runs |
+| Windows ARM64 (msvc) | no | fails at `blake3` and `ring` (need clang / the MSVC ARM64 headers); `rusty1v1-sim`, `rusty1v1-data` pass | no | all (CI builds it) |
+| macOS x86_64 / arm64 | no | fails at `blake3`, `ring` (need Apple clang and the SDK); sim and data pass | no | all (CI builds a universal package) |
+| Linux ARM64 | no | fails at `blake3`, `ring` (need `aarch64-linux-gnu-gcc`); `alsa-sys`, `libudev-sys` would need the target's libraries next; sim and data pass | no | all (CI builds it) |
+| Web (wasm32) | yes (`tools/build-web.sh`, fat LTO) | yes | boot, menus, an online Practice match, walking | a real-GPU browser, Chromebook, Firefox / Safari |
+
+The C crates in the way of the cross checks: `blake3` (Bevy), `ring` (quinn / rustls / rcgen in `rusty1v1-protocol`),
+`libsqlite3-sys` (bundled SQLite, the server's backend) on all four; `alsa-sys` and `libudev-sys` (gilrs) on ARM
+Linux. None of it is a code problem: each needs that platform's C toolchain, which the CI runners have.
+
+**Windows exes** (`x86_64-w64-mingw32-objdump -p`): both import only system DLLs (no `libgcc_s`, `libstdc++`,
+`libwinpthread`: `check_mingw_exe` passes). The client imports ADVAPI32, bcrypt, combase, dwmapi, dxgi, gdi32, imm32,
+kernel32, msvcrt, ntdll, ole32, oleaut32, propsys, rpcrt4, setupapi, shell32, uiautomationcore, user32, userenv, uxtheme,
+ws2_32 and `api-ms-win-core-winrt-*` (gilrs' Windows.Gaming.Input backend: Windows 10 or later, input only while the
+window has focus; no XInput import). **Both are console-subsystem exes**: the client has no `windows_subsystem`
+attribute, so Windows opens a console window next to the game (open question: keep it for logs or hide it in release).
+mingw's ld warns "corrupt .drectve at end of def file" on the server (harmless).
+
+**Low-end web run** (`node tools/web-smoke.mjs --only lowend --web target/web --server <rusty1v1-server> --throttle 1,4`;
+its own server on 127.0.0.1, an 800x450 viewport, SwiftShader software GL, CPU throttling through the DevTools
+protocol, a frame counter injected into the page):
+
+| CPU | wasm started | menus up | menus fps | match playing | match fps idle / walking |
+|---|---|---|---|---|---|
+| 1x (3 runs) | 7-9 s | 23-26 s | 12-15 | 29 s | 3-8 / 7.7-9.3 |
+| 4x slower (2 runs) | 22 s | 86-90 s | 3.7-4.1 | 93-95 s | 5-7 / 7 |
+
+The boot fetches 623 requests, 73.1 MB on the wire (149.5 MB unpacked); the wasm is 49.1 MB (12.5 MB gzipped). No
+errors on the page's console. These fps are CPU rendering on a busy host: they bound nothing on a real GPU. Found on
+the way: headless Chromium sometimes refuses the pointer lock to the first synthetic click (the harness clicks up to
+three times), and a `?connect=` page could not join a server started with `--db` (`could not join: disconnected:
+closed (1006)`; the low-end run uses a server without `--db`; open question for the join path's owner).
+
+### Needs real hardware (the playtest checklist)
+
+* **Windows 10 / 11 x86_64:** both exes start; the client's console window; DX12 / Vulkan on NVIDIA, AMD and an Intel
+  iGPU; audio (WASAPI); an Xbox and a PlayStation pad (Windows.Gaming.Input, focus only): the Controller tab's
+  "No controller found" goes away, bindings show, rebinding takes a button, a match plays with the pad (move, look, B
+  tap / hold, aim assist pulls on a bot); the firewall prompt for a LAN server (`--bind 0.0.0.0`, none for 127.0.0.1);
+  SmartScreen's warning on the unsigned exes; a profile under a non-ASCII user name.
+* **Windows ARM64** (a Snapdragon laptop): the CI package starts, D3D12 on Adreno, a pad.
+* **macOS Intel and Apple Silicon:** the universal CI package opens (unsigned, not notarised: right-click Open), Metal,
+  audio, pads through IOKit (Xbox / DualSense over Bluetooth), Retina scaling, Cmd-Q.
+* **Linux ARM64** (a Raspberry Pi 5 or an ARM laptop): the CI package on glibc 2.35 or later, Vulkan or GL ES on the
+  board's GPU, ALSA audio, pads through udev (the user in the `input` group).
+* **Linux x86_64 with a real GPU:** fps in the menus and a busy match (BR with bots); a pad through evdev.
+* **Chromebook:** load time on its CPU (4x throttling here gave 90 s to the menus), WebGL2 on its GPU, pointer lock,
+  a pad through the Gamepad API (Start resumes only after a click: the page owns the pointer lock), the 73 MB
+  download over Wi-Fi.
+* **Other browsers** (Firefox, Safari 17+): WebGL2, pointer lock, the Gamepad API, audio autoplay.
+
 ## Differences from the original
 
 1. The character is any of the original's 27 skins with the original animator, `PlayerIK` for the arms,

@@ -3,7 +3,7 @@
 // that never starts playing (the online run wears a non-default skin, `&skin=`). Needs Node 22+ (built-in WebSocket) and a Chromium; no npm packages.
 //
 //   cd ~/rusty1v1LOL && node tools/web-smoke.mjs [--chrome <path>] [--shots <dir>] [--web <dir>]
-//        [--only boot|offline|online|offline-wave2|online-wave2|flow|flow-tls|party] [--docker <image>] [--lobby <url>]
+//        [--only boot|offline|online|offline-wave2|online-wave2|flow|flow-tls|party|lowend] [--docker <image>] [--lobby <url>]
 //
 // Since v0.10.0 a third run, `flow`, opens two pages on the original's menus and plays the online 1v1 through
 // the server's lobby twice (Play again), driven by the client's `&auto=` test steps.
@@ -21,6 +21,13 @@
 // `party` (Task 14, docs/port/backend.md §9.3): two pages sign in as LAN guests, become friends, form a party and the
 // leader's Play queues both for FFA_Normal; both must play a match. It needs a server with guest accounts: the
 // `--lobby` one, else its own (`--db --dev-accounts`).
+//
+// `lowend` (Task 18, only when named; docs/port/client.md "Platforms"): a low-end machine's run on one server of its own
+// (`--port`, default 9897; `--server <exe>`, `--db <file>`): software WebGL (SwiftShader), an 800x450 window and
+// `--throttle <n>` (CDP CPU slowdown, default 1; 4 is a Chromebook-class guess). Boot to the menus, then an online
+// Practice match (`?connect=`) with a walk; prints load time, wasm and total bytes, and the game's frame rate (its
+// requestAnimationFrame callbacks per second) in the menus, idle in the match and walking.
+//   node tools/web-smoke.mjs --only lowend --web target/web --server target/release/rusty1v1-server --port 18451 --shots <dir>
 import { spawn } from 'node:child_process';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -79,7 +86,7 @@ async function waitHttp(url) {
 }
 
 // One Chromium per run: a minimal CDP client over the browser's WebSocket.
-async function open(url, label, extraFlags = []) {
+async function open(url, label, extraFlags = [], throttle = 0) {
   const profile = join(root, 'target', `web-smoke-${label}`);
   const c = run(chrome, ['--headless=new', '--no-sandbox', `--user-data-dir=${profile}`,
     '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,720',
@@ -98,7 +105,7 @@ async function open(url, label, extraFlags = []) {
   let id = 0;
   const pending = new Map(), logs = [], errors = [];
   // Bytes over the wire and unpacked, per URL (the `boot` measurement).
-  const net = { requests: 0, wire: 0, unpacked: 0, byUrl: new Map() };
+  const net = { requests: 0, wire: 0, unpacked: 0, byUrl: new Map(), sent: new Map(), wasm: null };
   ws.addEventListener('message', (e) => {
     const m = JSON.parse(e.data);
     if (m.id && pending.has(m.id)) {
@@ -114,9 +121,14 @@ async function open(url, label, extraFlags = []) {
       net.unpacked += m.params.dataLength;
     } else if (m.method === 'Network.responseReceived') {
       net.byUrl.set(m.params.requestId, m.params.response.url);
+    } else if (m.method === 'Network.requestWillBeSent') {
+      net.sent.set(m.params.requestId, m.params.timestamp);
     } else if (m.method === 'Network.loadingFinished') {
       net.requests++;
       net.wire += m.params.encodedDataLength;
+      if (net.byUrl.get(m.params.requestId)?.endsWith('.wasm')) {
+        net.wasm = { bytes: m.params.encodedDataLength, s: m.params.timestamp - net.sent.get(m.params.requestId) };
+      }
     } else if (m.method === 'Runtime.exceptionThrown') {
       const text = m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text;
       if (!text.includes('Using exceptions for control flow')) errors.push(text);
@@ -134,6 +146,14 @@ async function open(url, label, extraFlags = []) {
   await page('Network.enable');
   // A fresh profile per run already has an empty cache; this keeps it that way for the measurement.
   await page('Network.setCacheDisabled', { cacheDisabled: true });
+  if (throttle) {
+    await page('Emulation.setCPUThrottlingRate', { rate: throttle });
+    // The page's own size (a headless window's size is not its viewport's).
+    await page('Emulation.setDeviceMetricsOverride', { width: 800, height: 450, deviceScaleFactor: 1, mobile: false });
+    // The game's frames: winit asks for one animation frame per frame.
+    await page('Page.addScriptToEvaluateOnNewDocument', { source: `window.__frames = 0; { const raf = requestAnimationFrame;
+      window.requestAnimationFrame = (cb) => raf((t) => { window.__frames++; cb(t); }); }` });
+  }
   await page('Page.navigate', { url });
   const evaluate = async (expr) => (await page('Runtime.evaluate', { expression: expr, returnByValue: true })).result.value;
   const screenshot = async (name) => {
@@ -253,6 +273,90 @@ async function flow(url, label, extraFlags) {
   } finally {
     close();
   }
+}
+
+// The game's frames per second over `ms` (needs `open(..., throttle)`).
+async function fps(evaluate, ms) {
+  const [f0, t0] = await evaluate('[window.__frames, performance.now()]');
+  await sleep(ms);
+  const [f1, t1] = await evaluate('[window.__frames, performance.now()]');
+  return ((f1 - f0) * 1000) / (t1 - t0);
+}
+
+async function lowend(base, throttle) {
+  const flags = [];
+  const tag = `x${throttle}`;
+  const t0 = Date.now();
+  const a = await open(`${base}/`, `lowend-boot-${tag}`, flags, throttle);
+  let menuFps, ready, menus;
+  try {
+    await a.start();
+    ready = Date.now() - t0;
+    for (let t = 0; t < 1200 && !a.logs.some((l) => /menu\.rs:\d+ menu\b/.test(l)) && !a.errors.length; t++) await sleep(100);
+    if (!a.logs.some((l) => /menu\.rs:\d+ menu\b/.test(l))) throw new Error(`no menus; ${a.errors[0] ?? a.logs.slice(-4).join(' | ')}`);
+    menus = Date.now() - t0;
+    await sleep(2000);
+    menuFps = await fps(a.evaluate, 5000);
+    await a.screenshot(`web-lowend-${tag}-menu.png`);
+    if (a.errors.length) throw new Error(`page error: ${a.errors[0]}`);
+  } finally {
+    a.close();
+  }
+  const mb = (b) => (b / 1e6).toFixed(1);
+  const w = a.net.wasm;
+  console.log(`ok   lowend ${tag} boot: wasm started ${(ready / 1000).toFixed(1)} s, menus ${(menus / 1000).toFixed(1)} s; ` +
+    `${a.net.requests} requests, ${mb(a.net.wire)} MB over the wire (${mb(a.net.unpacked)} MB unpacked); ` +
+    `wasm ${w ? `${mb(w.bytes)} MB in ${w.s.toFixed(1)} s` : '?'}; menus ${menuFps.toFixed(1)} fps`);
+  const port = new URL(base).port;
+  const b = await open(`${base}/?connect=ws://127.0.0.1:${port}/ws&name=Smoke`, `lowend-match-${tag}`, flags, throttle);
+  try {
+    const t1 = Date.now();
+    await b.start();
+    for (let t = 0; t < 600 && !b.logs.some((l) => l.includes('playing')) && !b.errors.length; t++) await sleep(500);
+    if (!b.logs.some((l) => l.includes('playing'))) throw new Error(`never playing; ${b.errors[0] ?? b.logs.slice(-4).join(' | ')}`);
+    const playing = Date.now() - t1;
+    // The click captures the mouse; a slow page may lose the first one's gesture, so up to three.
+    for (let i = 0; i < 3 && !(await b.evaluate('!!document.pointerLockElement')); i++) {
+      for (const type of ['mousePressed', 'mouseReleased']) {
+        await b.page('Input.dispatchMouseEvent', { type, x: 400, y: 225, button: 'left', clickCount: 1 });
+      }
+      await sleep(2000);
+    }
+    const idle = await fps(b.evaluate, 5000);
+    await b.screenshot(`web-lowend-${tag}-match.png`);
+    const key = (type) => b.page('Input.dispatchKeyEvent', { type, key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87 });
+    await key('keyDown');
+    const walking = await fps(b.evaluate, 3000);
+    await key('keyUp');
+    await b.screenshot(`web-lowend-${tag}-walked.png`);
+    // Headless Chromium may refuse the pointer lock to a synthetic click: not the game's fault.
+    const errs = b.errors.filter((e) => !/Pointer Lock/.test(e));
+    if (errs.length) throw new Error(`page error: ${errs[0]}`);
+    console.log(`ok   lowend ${tag} match: playing after ${(playing / 1000).toFixed(1)} s; ${idle.toFixed(1)} fps idle, ` +
+      `${walking.toFixed(1)} fps walking`);
+  } finally {
+    b.close();
+  }
+}
+
+if (arg('--only') === 'lowend') {
+  const web = resolve(arg('--web') ?? join(root, 'dist/web'));
+  const port = Number(arg('--port') ?? 9897);
+  const exe = resolve(arg('--server') ?? join(root, 'target/release/rusty1v1-server'));
+  const db = arg('--db') ? ['--db', resolve(arg('--db'))] : [];
+  run(exe, ['--bind', `127.0.0.1:${port}`, '--web-root', web, '--mode', 'Practice', '--max-players', '1', ...db], 'rusty1v1-server (lowend)');
+  await waitHttp(`http://127.0.0.1:${port}/index.html`);
+  let failed = 0;
+  for (const t of (arg('--throttle') ?? '1').split(',').map(Number)) {
+    try {
+      await lowend(`http://127.0.0.1:${port}`, t);
+    } catch (e) {
+      failed++;
+      console.error(`FAIL lowend x${t}: ${e.message}`);
+    }
+  }
+  cleanup();
+  process.exit(failed ? 1 : 0);
 }
 
 const web = resolve(arg('--web') ?? join(root, 'dist/web'));

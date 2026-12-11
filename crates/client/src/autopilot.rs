@@ -158,6 +158,7 @@ fn drive(
     mut exit: MessageWriter<AppExit>,
     mut profile: ResMut<crate::profile::Profile>,
     mut raw: MessageWriter<RawGamepadEvent>,
+    mut connect: MessageWriter<GamepadConnectionEvent>,
 ) {
     let mut sim = sim;
     if let (Some(role), Some(s)) = (pilot.bot, sim.as_mut()) {
@@ -208,9 +209,8 @@ fn drive(
                 vendor_id: None,
                 product_id: None,
             };
-            raw.write(RawGamepadEvent::Connection(GamepadConnectionEvent::new(
-                e, connected,
-            )));
+            // As `bevy_gilrs` does: `gamepad_connection_system` makes it a `Gamepad`.
+            connect.write(GamepadConnectionEvent::new(e, connected));
             true
         }
         Step::Pad(b) => {

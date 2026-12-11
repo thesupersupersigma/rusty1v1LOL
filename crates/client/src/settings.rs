@@ -708,7 +708,7 @@ fn show(
     mut texts: Query<&mut Text>,
     mut fonts: Query<&mut TextFont>,
     labels: Query<&Label>,
-    pad: Res<crate::pad::Pad>,
+    pads: Query<(), With<bevy::input::gamepad::Gamepad>>,
 ) {
     let Some(tree) = screens.get("settings").and_then(|e| trees.get(e).ok()) else {
         return;
@@ -737,7 +737,7 @@ fn show(
     set_display(
         &mut nodes,
         tree.get(&format!("{CTRL}/ControllerKeys/Blocker")),
-        !pad.connected,
+        pads.is_empty(),
     );
     let mut s = profile.settings.clone();
     // `SettingsToggle.SetValueByPlatform`: `_on` (Active) or `_off` (Inactive).
