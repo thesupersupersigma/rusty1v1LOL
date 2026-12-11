@@ -8,6 +8,7 @@
 #![forbid(unsafe_code)]
 
 pub mod access;
+pub mod admin;
 pub mod db;
 pub mod limit;
 pub mod names;
@@ -102,6 +103,9 @@ impl Backend {
         }
         let mut conn =
             Connection::open(&cfg.db).map_err(|e| format!("{}: {e}", cfg.db.display()))?;
+        // The admin command (`admin.rs`) writes the same file from another process: wait for its lock, don't fail.
+        conn.busy_timeout(admin::BUSY)
+            .map_err(|e| format!("{}: {e}", cfg.db.display()))?;
         db::migrate(&mut conn).map_err(|e| format!("{}: {e}", cfg.db.display()))?;
         let names = match &cfg.profanity {
             Some(p) => names::Filter::load(p)?,

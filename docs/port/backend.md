@@ -147,7 +147,9 @@ One SQLite file (`--db`, `/data/rusty1v1.sqlite` in the container; `rusqlite` wi
 migrations (`db.rs`, table `migrations`): each runs once in its own transaction; a released one is never edited. Core
 table `accounts(id, login UNIQUE, name UNIQUE NOCASE, created, imported, cosmetics JSON, settings JSON, stats JSON)`.
 **Backup** = a copy of the file while no match is ending (or with the app stopped): `deploy.md` §5. Deleting an
-account: `sqlite3 rusty1v1.sqlite "DELETE FROM accounts WHERE name = 'X'"` (with the app stopped).
+account, renaming one or a new recovery code: the admin command, `rusty1v1-server admin ...` on the host while the app
+runs (Task 17, `admin.rs`, `deploy.md` §11). The server's connection waits up to 5 s for a lock (`busy_timeout`), as
+the command does, so neither fails when the other writes.
 
 ## 7. Match results
 
