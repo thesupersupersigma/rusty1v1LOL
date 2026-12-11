@@ -48,8 +48,6 @@ PLAYLISTS = [
 ]
 # MasterAudio's first bus index: 0 is "no bus", 1 "create new"; a DynamicSoundGroupCreator also has "use existing".
 BUS_OFFSET = {"MasterAudio": 2, "creator": 3}
-# Groups nothing in the port plays: the menu's spinner (`RouletteController`, 1.5 MB; spins.rs shows no wheel).
-UNUSED = {"SpinSound1", "SpinSound2", "SpinSound3"}
 
 
 def clip_types():
@@ -175,7 +173,7 @@ def main():
     paths = A.guid_paths()
     for d in ("sfx", "music"):
         os.makedirs(os.path.join(OUT, d), exist_ok=True)
-    skip = set(A.SOUND_GROUPS) | UNUSED  # the abilities' own groups: abilities.ron
+    skip = set(A.SOUND_GROUPS)  # the abilities' own groups: abilities.ron
     sounds = {"__map": True}
     size = 0
     for scene in SCENES:
