@@ -9,7 +9,7 @@
 > decisions get made, with a date. The change log stays brief: about 3 sentences per
 > day, no per-commit logging.
 
-Last updated: 2026-12-10
+Last updated: 2026-12-11
 
 ---
 
@@ -85,7 +85,7 @@ Still open: the Windows build on real Windows, Violet's own three clips (optiona
 | – | **Super:** play test 5 over the tunnel (public site, 1.28): "very buggy", `docs/port/bugs.md` | ✅ 2026-12-09 |
 | 15 | **Playtest fixes, native UDP + self-hosting, rating & matchmaking:** the play-test-5 bugs, public-safe accounts without Access (device guests + recovery code, rate limits), an optional encrypted UDP transport (QUIC) for self-hosted servers next to the WebSocket, anyone can host the server, the original's rating and rating-based matchmaking (1.27, 1.28) | ✅ v0.15.0 |
 | 16 | **Champions & abilities:** the 26 abilities, champions screens, loadouts, the rest of the locker (pickaxes, emotes, stickers if not done in 13); safe publishing of the web build, the original's online rating researched and rebuilt, a new recovery code (1.29) | ✅ v0.16.0 |
-| 17 | **Remaining screens** the backend unlocks (battle pass, daily spins, news, leaderboards, events) with earned currency only | planned |
+| 17 | **Remaining screens** the backend unlocks (battle pass, daily spins, news, leaderboards, events) with earned currency only; champion levels and their own skins 1:1, ability sounds and effects, an admin command (1.30) | in progress (2026-12-11) |
 | 18 | **Platform pass:** real Windows/macOS/Chromebook testing, performance on real GPUs, controller support if the original had it | planned |
 | – | **v1.0.0**: the full game ported 1:1 (1.11) | after Task 18 |
 | ~~08~~ | Local server loopback + `rusty1v1-protocol` (online becomes a transport swap) | → re-scoped 2026-12-04: part of 07+ |
@@ -439,6 +439,28 @@ would keep the old folder after the rename). Updating = build → publish → (s
   started; upgrades came from shards), so no passives (they need level 3), and no server setting for it
   (`docs/port/abilities.md` §2). Levelling can come with Task 17's earned rewards.
 
+### 1.30 Local servers only, Task 17 decisions — 2026-12-11
+**Incident (Task 16, 2026-12-10):** a subagent's native screenshot run connected to the **live** server (the native
+client's default, 1.27) and made a guest account "Alpha" there. Nothing else changed; the account is deleted with the
+admin command below (Super runs it).
+**Rule (every agent, from Task 17): every native or web test connects to a local server the agent started**, given
+explicitly (`--connect`/`--server ws://127.0.0.1:<port>/ws`, the page's `?connect=`); before any native client run,
+check its command line names one. No client may fall back to `1v1.thesupersupersigma.com`. Briefs repeat this verbatim.
+**Decisions (Super, 2026-12-11, his go-ahead on the recommendations):**
+- **Champions wear only their own skins, 1:1** (`PlayerSkinManager.IsInvalidChampionSkin`); every skin stays unlocked.
+- **Champion levels from playing**, no money: levels unlock the passive (level 3+) and the level's numbers as the
+  original. Recorded (Task 17, Step 0): the original had **no champion XP**; a champion levelled by an upgrade paid
+  in its **shards** and LOL coins at `Champions.asset`'s cost table (`UserChampions.UpgradeChampion`, 25 … 8000
+  shards, 300 … 100000 coins), shards and coins coming from end-of-match boxes, the battle pass and spins (amounts
+  remote config). So "XP per match" is ported as that: every counted match earns shards of the champion played and
+  coins (amounts **(inferred)**), and the original's Upgrade button spends them (`docs/port/backend.md`).
+- **Battle pass, daily spins, news, leaderboards, events**: earned rewards only, nothing paid, nothing players have
+  gets locked.
+- **Ability sounds and real effects**: Task 17 may write extracted audio and VFX into new subfolders of
+  `ignored/assets/` (nothing else there).
+- **An admin command** for moderation, run on the host (`docker exec`), never reachable over the network:
+  `rusty1v1-server admin list-accounts | delete-account | rename | reset-recovery`.
+
 ---
 
 ## 2. Under Consideration
@@ -613,3 +635,6 @@ would keep the old folder after the rename). Updating = build → publish → (s
   original's hidden Elo/OpenSkill rebuilt after researching how its rating worked (matchmaking was by trophies, as
   Task 15 did). Champions play at level 0 like the original (Super). A subagent's screenshot run reached the live
   site once and made a guest account "Alpha" (the native client defaults to it; rule added to briefs).
+- **2026-12-11**: Task 17 (v0.17.0: battle pass, daily spins, news, leaderboards, events; champion levels and own skins;
+  ability sounds and effects; an admin command) started. After the Alpha incident every test uses a local server only
+  (1.30); the original levelled champions with shards and coins, not XP, so matches earn those (1.30).
