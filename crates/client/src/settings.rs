@@ -894,7 +894,8 @@ pub(crate) fn fit(
 
 /// Applies the settings that act at once: the key bindings into the `Keymap`, the game-sound volume as
 /// the master volume (`AudioManager.SetGameSfxVolume` sets `MasterAudio.MasterVolumeLevel`,
-/// `AudioManager.cs:27-30`). Music: this port plays none; the value is kept. FPS limit, quality,
+/// `AudioManager.cs:27-30`); the music slider is read each frame by `audio.rs` (`SetMusicVolume`:
+/// `PlaylistMasterVolume`, music only). FPS limit, quality,
 /// streamer mode, colour and auto-open doors are kept, not applied (`docs/port/ui.md` §6).
 fn apply(
     profile: Res<Profile>,

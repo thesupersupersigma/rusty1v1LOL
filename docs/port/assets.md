@@ -103,6 +103,13 @@ Weapon textures are embedded in the GLBs (one image each, the pickaxe has 13), s
 | `audio/build_destroy` | `Building_Destruction.ogg` | BuildingDestruction (17), 0.25 |
 | `audio/edit_start` / `edit_tile` / `edit_finish` | `Edit Building Tiles_Pressing G.ogg` / `Selecting Individual Building Tiles.ogg` / `Execute Edit.ogg` | EditStart (20) 0.3 / EditTile (21) 0.1 / EditFinish (22) 0.15 |
 
+## Game sounds and music (Task 18)
+
+`ignored/assets/audio18/` (`tools/scripts/audio_assets.py`, about 7 minutes): `audio.ron` (every sound group of the
+match, ball and menu scenes, the two playlists, each weapon's sound settings, the footstep triggers), `sfx/` (96
+clips, 5.5 MB) and `music/` (3 songs, 2.0 MB). With it the client plays every weapon's own sounds, footsteps, UI
+sounds and music; without it the classic kit above. What plays when: [client.md](client.md) "Audio (Task 18)".
+
 ## Ability sounds, effects and models (Task 17)
 
 `ignored/assets/abilities/` is its own folder with its own index, so the main manifest stays as it is:
@@ -146,7 +153,7 @@ Items 1 and 2 are settled by Task 06a ([character.md](character.md)): a one-time
    - c. Use a placeholder capsule or your own clips for the first playable (README §5 puts animation at step 6 anyway).
 3. **Ground mesh:** none; it is a built-in cube. Spawn a 100 × 1 × 100 box with `textures/ground` tiled 10 × 10.
 4. **9mm shot sound:** no mapping entry; the name-based pick is **(inferred)**.
-5. Not copied (outside this step): weapon reload/swap/empty-clip sounds, scope sounds, footsteps, weapon VFX prefabs, BR weapon variants (the abilities' are in `abilities/`, above). (The other 26 player skins: Task 09, [skins.md](skins.md).)
+5. Not copied (outside this step): weapon VFX prefabs, BR weapon variants (the abilities' are in `abilities/`, above). (The other 26 player skins: Task 09, [skins.md](skins.md).)
 
 ## Handedness
 

@@ -257,6 +257,9 @@ impl Account {
         body: Option<String>,
     ) -> Option<Pending> {
         self.signed_in().then(|| {
+            if method == "POST" && path.ends_with("/claim") {
+                crate::audio::claimed();
+            }
             let token = profile.guest_tokens.get(&self.base).cloned();
             send(method, format!("{}{path}", self.base), token, body)
         })

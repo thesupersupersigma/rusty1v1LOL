@@ -368,7 +368,8 @@ with the cache bypassed (Ctrl+Shift+R) after a rebuild.
 * Everything goes through `manifest.ron`. A missing manifest, entry or file means a placeholder and a
   warning: flat green ground, the sim's colliders drawn in brick, a box for a weapon, silence.
 * Used entries: `textures/ground` (tiled 10x10, offset 0.25, `Ground08.mat`), the four
-  `building/*_prefab` GLBs, `weapons/*`, `audio/*` (volumes from `AudioClipsMapping`), and
+  `building/*_prefab` GLBs, `weapons/*`, `audio/*` (volumes from `AudioClipsMapping`; only without `audio18/`,
+  "Audio (Task 18)"), and
   `player/character` and the `player/skin/<id>` skins when present (the build scripts copy them only if
   they exist; skins load when the match shows them, your own and the default during the loading screen).
 * Building prefabs: one child node per shape option (matched by `building.ron` option name); only
@@ -638,6 +639,102 @@ closed (1006)`; the low-end run uses a server without `--db`; open question for 
   download over Wi-Fi.
 * **Other browsers** (Firefox, Safari 17+): WebGL2, pointer lock, the Gamepad API, audio autoplay.
 
+## Audio (Task 18)
+
+`crates/client/src/audio.rs` plays the original's sounds and music from `ignored/assets/audio18/` (written by
+`tools/scripts/audio_assets.py`; the web and native builds copy the folder, `tools/dist-common.sh`). The original
+plays every sound as a MasterAudio sound group by name (`AudioManager.PlayClip`, `DEC/AudioManager.cs`; the name is
+an `AudioClipType` or a `[SoundGroup]` string) and its music as MasterAudio playlists (`StartPlaylist`). Without
+the folder the classic kit's 18 clips stand in for the 15 groups they came from and there is no music. The
+abilities' own groups stay `ability_art.rs`'s.
+
+**What the script takes.** Every sound group of `Scenes/Maps/NormalMap.unity` (its `MasterAudio` and the
+`InGameSoundGroups` creator; the other match scenes have the same 120), the ball groups of
+`LOL_Ball/LOLBall_City.unity` and the menu's of `MainMenu.unity`: each group's clips, the group volume x its bus
+volume, each variation's volume, loop, the variation `AudioSource`'s min/max distance and rolloff (and its custom
+curve), and 2D when its bus has `forceTo2D` (buses `UI`, `IngameHUD`, `MenuHUD`; MasterAudio's
+`mixerSpatialBlendType` 1 makes every other group fully 3D). The playlists `Lobby background` (`MainMenu.unity`)
+and `In-Game Platform Phase Background` (the BR and Clash scenes) with each song's volume and loop, and
+MasterAudio's `crossFadeTime` (1 s). Each weapon's `WeaponSoundSettings` (`ignored/re/combat/weapons.csv`,
+`AudioClipType` numbers turned into names). The footstep triggers of `GameObject/PolyPlayer.prefab`. Left out: the
+menu spinner's `SpinSound1-3` (1.5 MB, nothing plays them: spins have no wheel here) and the songs `StoreMusic`
+and `AlbumExtended 3` (the `ScreenMusic` of the Shop and Album screens, which the port does not have). The two WAV
+clips are re-encoded to OGG Vorbis (Bevy reads Vorbis only).
+
+**Size.** 7.6 MB: 5.5 MB of sound effects (96 files), 2.0 MB of music (3 songs), the 70 kB `audio.ron`. None of it
+is in the boot set: `audio.ron` is fetched once the game has booted, then every sound effect; a song when it
+first plays (the menu song right after the boot).
+
+**Volumes and 3D.** A sound plays at group volume x variation volume x the call's volume (`PlayClip(.., volume)`)
+x, for a 3D sound, Unity's rolloff at its distance from the camera, blended by the spatial blend
+(`ability_art::heard`; no panning). The variation is picked at random (MasterAudio's default random play). The
+game-sound slider is Bevy's `GlobalVolume` (`SetGameSfxVolume` = `MasterVolumeLevel`, sound groups only); the music
+slider (`SetMusicVolume` = `PlaylistMasterVolume`) multiplies each song's volume and its fade, set on the music's
+sinks every frame, so the game-sound slider does not touch music (`settings.rs`). A sound called without a
+position (`PlaySound`) is 2D **(inferred: MasterAudio plays it at its own object, which the build keeps with the
+listener)**. Looping ability sounds now follow the game-sound slider too (their sink volume replaced it).
+
+**When sounds play** (`DEC/` call sites):
+
+| Event | Group | Original |
+|---|---|---|
+| A shot (anyone's, 3D at the shooter) | the weapon's `ShootSound` (e.g. `SingleShotAssaultRifle`, the pickaxe's `MeleeSwing`) | `WeaponEffects.PlayFireSoundEffects` |
+| A hit (anyone's, 3D at the shooter) | the weapon's `HitSound` (only the pickaxe has one: `MeleeHit`) | `WeaponEffects.PlayHitSound` |
+| My hit, 2D | `BulletHitBuilding` (piece, prop, barrier, decoy; constructs **(inferred)**), `BulletHitShield` / `ShieldBreak` (the target had armor; break when `armor - damage <= 0`), `HeadShotEffect` / `BulletHitEffect` | `WeaponEffectsUtils.GetAttackHitClipType`, `PlayerController.TakeDamage` |
+| Damage to me (not storm or bleed) | `BulletHitMe` | `PlayerHealth.cs:448, 804, 818` |
+| I die / I kill | `PlayerDeath` / `EnemyKilled` | `PlayerEffects.ApplyDeathSoundEffects` |
+| Weapon switch (3D) | the weapon's `WeaponSwapSound`; the reload sound stops | `WeaponEffects.PlayEquipEffects`, `StopReloadEffects` |
+| Reload start (3D) | the weapon's `ReloadSound` | `WeaponEffects.PlayReloadEffects` |
+| I aim | the weapon's `ZoomInSound` (snipers) | `WeaponsController.ToggleAimingRemote` |
+| Jump, land (3D, anyone) | `PlayerJump`, `PlayerLand` | `vThirdPersonController.cs:150`, `PlayerController.cs:865` |
+| A foot's trigger sphere reaches the ground (3D, anyone; not crouched; 0.15 s apart per player) | `FootstepSound` | `FootStepManager`, `FootStepTrigger` on `Ball_L` / `Ball_R` |
+| Build placed (3D) | `BuildingPlace` | `Building.cs:543` |
+| A piece I broke | `BuildingDestruction` at 0.25 | `Building.TakeHit` (`isLocal`) |
+| The build preview moved or turned | `BuildingSilhouetteMove` | `Building.MoveRenderer` (`pieces.rs`) |
+| Edit start, a tile toggled, an edit confirmed that changed the shape | `EditStart`, `EditTile`, `EditFinish` | `Building.cs:757, 799`, `ToggleableBuildingPart.cs:140` (`edit.rs`) |
+| Door (3D) | `DoorClose` when it was open, else `DoorOpen` | `DoorOption.Interact` |
+| Crate opened (3D) | `ChestLootOpen` | `SupplyCrate._openBoxSound` |
+| I pick something up | `PickUp` | `WeaponPickup` (`PickUpSound`) |
+| An explosion (3D) | `Explosion` **(inferred: no code names it)** | the scenes' group |
+| An explosive prop's fuse starts (3D) | `Siphon` | `ExplosiveProp._explosionPrimedSound` |
+| My drop (BR) | `PlayerRegularDive` loop; `PlayerFastDive` loop while strength >= 0.3; gliding: `PlayerGlideStart`, `PlayerGlide` loop 0.3 s later; landing `PlayerDiveLanding` | `OurPlayerDiveSoundsController` |
+| Match countdown 3, 2, 1 | `GameCountdownTick` | `GameStartingHUD.Update`, `ClashUIController` |
+| A timed match's last 10 s (`DoesTimeEndWithCountdown`) | `GameCountdownTick` each second | `TimerCounter.UpdateTimerContent` |
+| Clash: a round resets / starts | `Pre Round Sound` / `Start Battle Sound` | `ClashUIController.OnRoundReset` / `OnRoundStarted` |
+| BR start (`GameStartTransitionType.Countdown` modes) | `Start Battle Sound` | `BRWaitingPhaseBackgroundMusicController.OnGameStarted` |
+| Final showdown | `Showdown Sound` | `ZoneCircle._finalShowdownSound` |
+| Match end | `VictoryJingle` (won, or a parkour mode) / `DefeatJingle` | `ResultScreenManager.DisplayResultsCoroutine` |
+| LOL Ball: taken, dropped by a death, goal, round reset | `LOLBallYouHaveBall` / `AllyHasBall` / `EnemyHasBall` (nothing when passed within a team, unless to me), `LOLBallAllyDropBall` / `EnemyDropBall`, `LOLBallGoal` + `LOLBallScore`, `LOLBallRoundStart` | `LOLBallSoundManager`, `LOLBallGoal.GoalMade` |
+| Pointer comes over a button / a click (release over it) | `MouseButtonHover` / `MouseButtonClick` | `ButtonBehaviourOnAction` (`ui/mod.rs` `Clickable::entered`, `Clicked`) |
+| A reward claim sent (quests, battle pass, events) | `Success1` | `ChallengeScreenItem._claimSoundFX`, `BattlePassScreenManager._claimAndPurchaseSound` (`account.rs`) |
+| A match found (queue to match) | `MatchFoundSound` | `MatchmakerGameStarter.OnJoinedRoom` |
+
+**Music.**
+
+| When | What | Original |
+|---|---|---|
+| In the menus (and the queue), every screen but Enter Name | `Lobby background` from its first song, `JPMainLoopVersion` (looped), unless music already plays; Enter Name stops it at once | `MainMenuBackgroundMusicController` (`ShouldScreenHaveMusic`: not `PracticeBattle`, not `EnterName`); every port screen's `ScreenMusic` is that song or none |
+| A match starts | the menu music fades out over 0.5 s | `OnGameStarted`, `_audioFadeoutTimeOnStop` 0.5 |
+| BR (and every `GameStartTransitionType.Countdown` mode): the match scene is up | `In-Game Platform Phase Background` (`PlatformMusic`) until the match starts (0.5 s fade), stopped at once at the end, again at the final showdown | `BRWaitingPhaseBackgroundMusicController` |
+| LOL Ball, 26 s left | `In-Game Platform Phase Background` | `LOLBallUIManager._timeRemainingEvents` |
+| Match won | `VictoryMusic` (once), then `JPMainLoopVersion`, which carries into the menus | `ResultScreenManager`: `StartPlaylistOnClip`, `QueuePlaylistClip` |
+
+A new song crossfades over the 1 s `crossFadeTime` when one plays, else starts at once (`fadeInFirstSong` 0); a
+song that ends plays the queued one, else the playlist's next (`isAutoAdvance`, `loopPlaylist`). Playlist volume 1
+(`_playlistVolumeModifier`: 2 on mobile only).
+
+**Missing:** the empty-clip click (`EmptyClipSound`: the sim has no dry-fire event), the zoom-out sound (no weapon
+has one), the spinner's sounds (spins have no wheel), `Sticker`, the Seeker lock-on, the railgun's charge and the
+two weapons' `_trailShotSound`, the ultimate-ready `Success1`, the champion upgrade's `Success1`, `HyperModeActivated`,
+the tutorial's, the loadout's equip sounds, the flamethrower's continuous loop (it plays per shot), MasterAudio's
+voice limits and its variations' random pitch and volume. **(inferred):** footsteps take the ground at the avatar's
+feet height (the original's trigger meets the step layers' colliders) and the sphere at the bone (its 6 cm offset
+left out); every button plays the hover and click (the build turns `_playSound` off on 138 of ~3,600); the
+battle pass claim's sound plays when the claim is sent (the original: on success); other pickups than weapons play
+`PickUp`; the Clash round reset sound from the second round. A note from the original: `FootStepManager` sets
+`_volumeMe` (0.28) on the trigger's own `AudioSource`, which MasterAudio does not play through, so steps are at
+the group's volume for everyone (ported as such).
+
 ## Differences from the original
 
 1. The character is any of the original's 27 skins with the original animator, `PlayerIK` for the arms,
@@ -648,7 +745,8 @@ closed (1006)`; the low-end run uses a server without `--db`; open question for 
 2. No kill cam. The sniper scope is a plain circle with two lines, not the original's art.
 3. Camera, shots, collision and aiming differences are the sim's ([sim.md](sim.md), differences 4
    and 7). Camera zoom and recoil are drawn between two 20 Hz ticks.
-4. Doors swing at once to open or shut (as the original's `DoorOption` sets the angle); no sounds.
+4. Doors swing at once to open or shut (as the original's `DoorOption` sets the angle); their sounds since Task 18
+   ("Audio (Task 18)").
 5. Edit mode: tiles are boxes; ramp tiles show on/off but not their arrows (the preview shows the
    shape); roofs show their 2x2 grid flat; no confirm-on-release setting.
 6. Effects are placeholders (flash sphere, line tracer, plain numbers); no particles, piece health
@@ -667,8 +765,7 @@ closed (1006)`; the low-end run uses a server without `--db`; open question for 
 Wheel cycling; the scope overlay's look; the default pickaxe skin (`Pickaxe_Default`); weapon model
 chosen by `WeaponType`; light setup and colours; the toon brightness on pieces and ground; skin names and rarity, the toon model and its
 0.6 brightness, the weapon's world scale in the hand, the remote players' aim point and the head-forward
-limit of the IK ([character.md](character.md) §9); which of two sound variants
-plays (by tick parity, the original picks at random); damage number style.
+limit of the IK ([character.md](character.md) §9); damage number style; the audio's ("Audio (Task 18)").
 
 ## Open questions
 
