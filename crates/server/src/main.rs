@@ -47,7 +47,8 @@ Every option can also come from the environment (a container's settings): RUSTY1
 RUSTY1V1_UDP_BIND, RUSTY1V1_MODE, RUSTY1V1_DATA, RUSTY1V1_WEB_ROOT, RUSTY1V1_DB,
 RUSTY1V1_ACCESS_TEAM, RUSTY1V1_ACCESS_AUD, RUSTY1V1_ACCESS_CERTS, RUSTY1V1_GUESTS (1 = on),
 RUSTY1V1_PROFANITY, RUSTY1V1_TRUST_PROXY, RUSTY1V1_MAX_CONNECTIONS; flags win.
-Stops cleanly on Ctrl-C and SIGTERM. GET /healthz answers 200 \"ok\" while it runs.";
+Stops cleanly on Ctrl-C and SIGTERM. GET /healthz answers 200 \"ok\" while it runs.
+Moderation on the host (never over the network): rusty1v1-server admin --help";
 
 /// Environment variables read as the flag next to them.
 const ENV: [(&str, &str); 13] = [
@@ -77,6 +78,9 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<(), String> {
+    if std::env::args().nth(1).as_deref() == Some("admin") {
+        return admin(std::env::args().skip(2).collect());
+    }
     let mut opts = Options::default();
     let mut data_dir = None;
     // `RUSTY1V1_*` variables (a container's settings) come first, so a flag on the command line wins.
@@ -175,6 +179,34 @@ fn run() -> Result<(), String> {
     let flag = stop.clone();
     ctrlc::set_handler(move || flag.store(true, Ordering::Relaxed)).map_err(|e| e.to_string())?;
     serve(&data, &opts, stop, None).map(drop)
+}
+
+/// `rusty1v1-server admin [--db f] [--profanity f] <command>`: moderation on the host only (`admin.rs`); the database
+/// and word list default to the server's own settings (`RUSTY1V1_DB`, `RUSTY1V1_PROFANITY`).
+fn admin(mut args: Vec<String>) -> Result<(), String> {
+    use rusty1v1_backend::admin;
+    let mut flag = |name: &str, var: &str| -> Result<Option<PathBuf>, String> {
+        match args.iter().position(|a| a == name) {
+            Some(i) if i + 1 < args.len() => Ok(Some(PathBuf::from(
+                args.drain(i..=i + 1).nth(1).unwrap_or_default(),
+            ))),
+            Some(_) => Err(format!("{name} needs a value")),
+            None => Ok(std::env::var(var)
+                .ok()
+                .filter(|v| !v.is_empty())
+                .map(PathBuf::from)),
+        }
+    };
+    let db = flag("--db", "RUSTY1V1_DB")?;
+    let profanity = flag("--profanity", "RUSTY1V1_PROFANITY")?;
+    if args.is_empty() || args[0] == "--help" || args[0] == "-h" {
+        println!("{}", admin::USAGE);
+        return Ok(());
+    }
+    let db =
+        db.ok_or_else(|| format!("no database: --db <file> or RUSTY1V1_DB\n{}", admin::USAGE))?;
+    println!("{}", admin::run(&db, profanity.as_deref(), &args)?);
+    Ok(())
 }
 
 /// `data/` next to the binary (a package), else the source tree's `data/original`.

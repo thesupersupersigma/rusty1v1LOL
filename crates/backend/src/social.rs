@@ -188,7 +188,7 @@ pub fn queued(b: &Backend, account: u64) -> Option<(u64, usize)> {
 /// Members not seen for [`ONLINE_SECONDS`] leave their party (a Photon party room is left on disconnect,
 /// `PartyRoomConnector.OnDisconnected`); empty parties close and a party whose leader left gets the member who
 /// joined first (the room's next master client, **inferred**).
-fn tidy(db: &Connection, now: u64) -> rusqlite::Result<()> {
+pub(crate) fn tidy(db: &Connection, now: u64) -> rusqlite::Result<()> {
     db.execute(
         "DELETE FROM party_members WHERE account NOT IN (SELECT account FROM presence WHERE seen >= ?1)",
         [now.saturating_sub(ONLINE_SECONDS)],

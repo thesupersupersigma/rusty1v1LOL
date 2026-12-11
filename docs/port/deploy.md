@@ -307,6 +307,42 @@ redeploy switches both at the same moment.
    `listening … web_root=/srv/live/web`. From now on `dist/web` is just a build folder: updates follow section 1a.
    `target/web-v0.16.0` can go once you are happy (`rm -rf ~/rusty1v1LOL/target/web-v0.16.0`).
 
+## 11. Moderation: the admin command (Task 17)
+
+`rusty1v1-server admin` changes the live database from the host, while the app runs. It is a command inside the
+container, not an endpoint: nothing on the network can reach it (`crates/backend/src/admin.rs`). It uses the
+container's own settings (`RUSTY1V1_DB`, `RUSTY1V1_PROFANITY`), so no paths are needed:
+
+```sh
+cd ~/rusty1v1LOL
+C=$(docker ps --filter name=rusty1v1 --format '{{.Names}}' | head -1); echo "$C"   # the app's container
+docker exec "$C" rusty1v1-server admin list-accounts                # id, name, guest/access, created (no tokens, no emails)
+docker exec "$C" rusty1v1-server admin delete-account Alpha         # an account and all of its rows
+docker exec "$C" rusty1v1-server admin rename Alpha Bravo           # a display name (filtered, unique)
+docker exec "$C" rusty1v1-server admin reset-recovery Alpha         # a new recovery code, printed once
+```
+
+`<who>` is a display name in any case, or `#<id>` from the list (guests who never chose a name have none).
+
+**Safe while the server runs.** Each command is one SQLite transaction taken with `BEGIN IMMEDIATE`: SQLite's file
+lock means the command and the server never write at once, and each waits up to 5 s for the other (the server's
+connection has the same wait since v0.17.0, so a match ending during a command is written a moment later, not lost).
+The command refuses, changing nothing, when the file is missing (it never makes one), opens read-only, is not the
+game's database, has not been brought up to date by this version's server (start the app once after an update), or
+stays locked past the wait ("the database is busy ... try again"). The database keeps SQLite's default rollback
+journal (no WAL), so a backup is still a copy of the one file (§5). Take one before a deletion you might regret:
+
+```sh
+cp /storage/rusty1v1/rusty1v1.sqlite /storage/rusty1v1/rusty1v1-$(date +%F-%H%M).sqlite
+```
+
+What each does: **delete-account** removes the account; its friends, requests, presence, party membership, invites,
+quests, progression, wallet and rating go with it (foreign keys), a party it led gets its next member as leader (or
+closes), and its device token stops working (a game already running keeps playing until it ends). **rename** goes
+through the same cleaning and word list as the Profile screen and refuses a name in use. **reset-recovery** works for
+guest accounts only; the old code, and every device signed in with it, stops working at once, as with the Profile
+screen's "New recovery code" (`docs/port/backend.md` §3).
+
 ## Appendix: without Coolify (the Task 13 systemd route, an alternative)
 
 Never applied on tsss-server; kept for a machine without Coolify, or a LAN-only second server.
