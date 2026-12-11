@@ -93,10 +93,7 @@ impl AssetLoader for GlbBytesLoader {
 #[derive(Clone)]
 pub struct CharacterSource {
     pub gltf: Handle<Gltf>,
-    /// Asked for once `gltf` is in (`finish`): a browser then answers it from its cache instead of downloading
-    /// the same 8.7 MB file twice at once.
-    pub bytes: Option<Handle<GlbBytes>>,
-    path: String,
+    pub bytes: Handle<GlbBytes>,
 }
 
 const CHARACTER: &str = "player/character";
@@ -560,8 +557,7 @@ fn texts_then_art(
         .filter(|_| !setup.capsules)
         .map(|p| CharacterSource {
             gltf: server.load::<Gltf>(p.clone()),
-            bytes: None,
-            path: p.clone(),
+            bytes: server.load::<GlbBytes>(p.clone()),
         });
     loading.art = Some(Art {
         data,
@@ -811,7 +807,7 @@ impl Models<'_> {
 fn finish(
     mut commands: Commands,
     server: Res<AssetServer>,
-    loading: Option<ResMut<Loading>>,
+    loading: Option<Res<Loading>>,
     setup: Res<MatchSetup>,
     mut models: Models,
     mut fixed: ResMut<Time<Fixed>>,
@@ -820,12 +816,7 @@ fn finish(
     ui: Option<Res<crate::ui::Ui>>,
     ui_failed: Option<Res<crate::ui::UiFailed>>,
 ) {
-    let Some(mut loading) = loading else { return };
-    if let Some(c) = loading.art.as_mut().and_then(|a| a.character.as_mut()) {
-        if c.bytes.is_none() && server.load_state(c.gltf.id()).is_loaded() {
-            c.bytes = Some(server.load::<GlbBytes>(c.path.clone()));
-        }
-    }
+    let Some(loading) = loading else { return };
     let Some(art) = &loading.art else { return };
     if ui.is_none() && ui_failed.is_none() {
         return; // the screens' sprites are part of the wait
@@ -836,8 +827,10 @@ fn finish(
     let handles: Vec<_> = handles
         .chain(art.ground.iter().map(|h| (GROUND, h.id().untyped())))
         .chain(art.character.iter().flat_map(|c| {
-            let bytes = c.bytes.iter().map(|b| (CHARACTER, b.id().untyped()));
-            std::iter::once((CHARACTER, c.gltf.id().untyped())).chain(bytes)
+            [
+                (CHARACTER, c.gltf.id().untyped()),
+                (CHARACTER, c.bytes.id().untyped()),
+            ]
         }))
         .chain(art.skins.iter().map(|(_, h)| ("a skin", h.id().untyped())))
         .chain(art.maps.iter().map(|h| ("a map mesh or texture", h.id())))
@@ -874,10 +867,7 @@ fn finish(
     lib.sounds
         .retain(|_, h| server.load_state(h.id()).is_loaded());
     lib.character = art.character.clone().filter(|c| {
-        server.load_state(c.gltf.id()).is_loaded()
-            && c.bytes
-                .as_ref()
-                .is_some_and(|b| server.load_state(b.id()).is_loaded())
+        server.load_state(c.gltf.id()).is_loaded() && server.load_state(c.bytes.id()).is_loaded()
     });
     if lib
         .ground
