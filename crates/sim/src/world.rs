@@ -959,6 +959,10 @@ impl World {
             .chain(pieces)
             .filter(|s| near(s.aabb()))
             .collect();
+        let bodies: Vec<Solid> = crate::abilities::body_solids(self)
+            .into_iter()
+            .filter(|s| near(s.aabb()))
+            .collect();
         let (cfg, a) = (&self.cfg, &mut self.avatars[id as usize]);
         a.yaw = input.yaw;
         a.pitch = input.pitch;
@@ -1036,7 +1040,7 @@ impl World {
         }
         a.speed_mult *= mods.speed;
         let velocity = a.vel;
-        let landed = player::move_avatar(a, input, cfg, &solids, &mods, events);
+        let landed = player::move_avatar(a, input, cfg, &solids, &bodies, &mods, events);
         self.auto_open_doors(id, velocity, events);
         if let Some(drop) = landed {
             self.fall_damage(id, drop, events);

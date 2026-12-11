@@ -680,16 +680,8 @@ pub(crate) fn construct_solids(w: &World, shooter: Option<EntityId>) -> Vec<(u32
         }
         out.extend(barrier_boxes(b).map(|o| (b.id, Solid::Box(o))));
     }
-    for s in st.soldiers.iter().filter(|s| s.dead_until.is_none()) {
-        out.push((
-            s.id,
-            Solid::Capsule {
-                a: s.pos + Vec3::Y * SOLDIER_RADIUS,
-                b: s.pos + Vec3::Y * (SOLDIER_HEIGHT - SOLDIER_RADIUS),
-                r: SOLDIER_RADIUS,
-            },
-        ));
-    }
+    let living = st.soldiers.iter().filter(|s| s.dead_until.is_none());
+    out.extend(living.map(|s| s.id).zip(body_solids(w)));
     for b in &st.snowballs {
         out.push((
             b.id,
@@ -701,6 +693,27 @@ pub(crate) fn construct_solids(w: &World, shooter: Option<EntityId>) -> Vec<(u32
         ));
     }
     out
+}
+
+/// The living soldiers' capsules, which block every player's movement, the owner's too: `RoyalDecree.prefab` is a
+/// non-kinematic `Rigidbody` (mass 999, `m_Constraints` 122: x, z and every rotation frozen) with a solid
+/// `CapsuleCollider` (r 0.5, h 2) on layer 8 `Player`, which the physics matrix (`DynamicsManager.asset`
+/// `m_LayerCollisionMatrix`) makes collide with `OurPlayer` (the local player, `PlayerController.cs:431`) and
+/// `BotPlayer` (`:426`); `DestroyRoyalDecreeRPC` turns the collider off (`RoyalDecreeSoldier.cs:300`). Another
+/// client's player (layer `Player`) passes through on that client, but each body is moved by its own client.
+pub(crate) fn body_solids(w: &World) -> Vec<Solid> {
+    let Some(st) = st(w) else {
+        return Vec::new();
+    };
+    st.soldiers
+        .iter()
+        .filter(|s| s.dead_until.is_none())
+        .map(|s| Solid::Capsule {
+            a: s.pos + Vec3::Y * SOLDIER_RADIUS,
+            b: s.pos + Vec3::Y * (SOLDIER_HEIGHT - SOLDIER_RADIUS),
+            r: SOLDIER_RADIUS,
+        })
+        .collect()
 }
 
 /// A construct's `CenterPosition`.

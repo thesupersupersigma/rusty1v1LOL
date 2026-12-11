@@ -262,7 +262,7 @@ family's construct (Shadow Clone's decoy) can add its colliders to `construct_so
 | Javelin: speed 55, no gravity, size 0.2, lifetime 10 s, `ProcessHitDamage(ability, DamageMultiplier 0.05)` = 10 on players, 10 on builds and constructs | 1:1 (`JavelinProjectileData`, `DEC/Justplay/Projectiles/DamagingProjectile.cs`); props stop it without damage **(inferred)**: `Prop` is not on its layers but the sweep cannot pass them |
 | The owner's emote within `EmoteRange` 5 of a built, idle soldier: it emotes `EmoteTime` 3 s facing him | 1:1 (`:621-656`) |
 | Owner dies, is downed or dives; a Clash round ends: soldiers fall; `DeathAnimationTime` 1 s dissolve without a collider | 1:1 (`:466-488`, `RoyalDecreeBehaviour.OnRoundOver`) |
-| Soldiers block players' movement (rigidbody, mass 999) | **missing**: the player controller only collides with map and builds |
+| Soldiers block players' movement: a non-kinematic `Rigidbody` (mass 999, `m_Constraints` 122 = x, z and all rotations frozen) with the solid capsule on layer 8 `Player`, which the physics matrix (`ProjectSettings/DynamicsManager.asset`) makes collide with `OurPlayer` (the local player, `PlayerController.cs:431`) and `BotPlayer` (`:426`), so every player and bot, the owner included; the collider goes off when it falls (`RoyalDecreeSoldier.cs:300`) | 1:1 since Task 17 (`abilities::body_solids`, the player sweep's extra colliders; test `royal_decree_soldiers_block_players`). Not ground: `groundLayer` leaves `Player` out, so one standing on a soldier is not grounded. No scenario hash changed (no scenario walks into a soldier) |
 | Health bar, dissolve, sounds | client; stand-ins |
 
 ### City Of Gold (Caesar's passive)
@@ -536,8 +536,9 @@ ultimates). Shown with a champion (`_hideIfEmpty`). Read each frame from `abilit
 | `ActionDisplay` of action 52 | `Keymap::label(Ability(0))`: the player's binding (Q by default) |
 | `ActiveAbilityFailed` | nothing: no UI subscribes to it in the original (`PlayerAbilities.cs:45, 146, 316` only) |
 
-**Shortcut:** the cooldown, duration and stock images are radial fills (Radial 360 from the top); here they drop
-from the top (a radial fill needs its own UI material).
+The cooldown, duration and stock images are radial fills (`Image.Type` Filled, Radial 360 from the top; the
+cooldown #8587 and duration #6017 counter-clockwise, the stock ring #4916 clockwise, `NormalMap.unity`), drawn as
+such since Task 17 by `ui::radial` (a UI material that cuts the sprite to the sector, `ui.md` "Task 17 (B5)").
 
 ### 5.5 The Abilities animator layer
 
