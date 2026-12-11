@@ -12,6 +12,10 @@ from Super is in the row).
 **Task 17 (2026-12-11):** `bugs.txt` read again (11 lines, unchanged since play test 5) and `recordings/` checked
 (still empty): nothing new. B-15 to B-17 are Task 17 B5's checks and the two items moved to it.
 
+**Task 18 (2026-12-11):** `bugs.txt` read again (11 lines, unchanged since play test 5, file dated 2026-12-09) and
+`recordings/` checked (still empty): nothing new. Super has not played v0.16/v0.17 yet; his next play test (v0.18.0)
+follows `playtest-checklist.md`. Task 18's own finds are B-18 onward.
+
 Reproduced in Step 0 (2026-12-09) with the v0.14.0 native client under `xvfb-run` (`--auto`, screenshots in
 `ignored/screenshots/task15/step0/`) and by reading the code.
 

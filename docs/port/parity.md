@@ -1,0 +1,211 @@
+# Parity: every system of the original, and where the port stands (Task 18)
+
+This is the **v1.0.0 checklist** (brainstorm §1.11: v1.0.0 = the full game ported 1:1). One row per system of the
+original 1v1.LOL build (Unity 2022.3.53f1, Mono, the Steam/WebGL PC build in `ignored/`), with its status in the port
+and a citation or reason. Details live in the linked docs; this file only says where each thing stands.
+
+Status:
+- **1:1**: the original's rules, numbers and look, cited (small documented deviations that do not change play, e.g.
+  the authoritative server, are allowed and named).
+- **(inferred)**: ported and playable, but a rule or number that decides what the player sees is a guess, because the
+  original kept it in remote config or it is not on disk; the guess is named and tunable.
+- **missing**: in the original and wanted for v1.0.0, not ported yet.
+- **not planned**: deliberately out, with the reason (no scene in the build, dead code, real money, ads, third-party
+  services, or a decision in brainstorm.md).
+
+`DEC/` = `ignored/decompiled/1v1/`, `EXP/` = the AssetRipper export, `RE/` = `ignored/re/`.
+
+## 1. Modes (85 `ModeInfo` entries, `ModesProperties.asset`; per mode: [modes-plan.md](modes-plan.md) §5)
+
+| System | Original | Status | Where / why |
+|---|---|---|---|
+| Arena family (13: `1v1`, `1v1_Competitive`, `1v1_Custom`, `2v2`–`4v4`, `Arena`, `Deathmatch_Custom`, `FFA_Normal`, `FreeForAll`, `Party`, `Teams_2v2`) | `GameManager` state machine, win handlers (`modes.md` §3-§4) | 1:1 | [modes-arena.md](modes-arena.md) |
+| Box family (11: 7 Box Fight, 4 Clash Box with rounds and VS screen) | `BoxFight*` scenes, `ClashManager` | 1:1 | [modes-box.md](modes-box.md) |
+| Zone family (8: `BattleRoyale*` on NormalMapZone, Zone Wars on Cubes, CityMap Zone Wars) | `ZoneCircle` phases | 1:1 | [modes-zone.md](modes-zone.md), [modes-clashmaps.md](modes-clashmaps.md) |
+| Clash on its own maps (6) | Zombies / Clash_City / Clash_Western pools, destructible scene builds kept across rounds | 1:1 | [modes-clashmaps.md](modes-clashmaps.md) |
+| Battle Royale (18: Grand, Mini, Showdown, solos to squads, zero builds, practice/FTUE) | platform, dive/glide, 4-phase zone, loot, crates, potions, power cubes, downed/revive | 1:1, except the bot difficulty by rating | [modes-br.md](modes-br.md); online rooms fill with Easy bots **(inferred)**: the original's online bot count and difficulty were remote config (brainstorm §4) |
+| BR bots | `BotController` FSM, waypoint graph, Dijkstra, aim rolls | 1:1 (state machine, aim rolls); **(inferred)** stepping round a body in the way (Task 18, `sim.md`) | [modes-bots.md](modes-bots.md); `BotsPracticeMatchFTUE`/`MiniBattleRoyaleBots*` bots idle as in the original (BR_Practice_City has no bot graph) |
+| LOL Ball, DogTags (4) | server ball, goals, tags | 1:1 | [modes-ball.md](modes-ball.md) |
+| Farm (3) | Farm zone, trees | 1:1 | [modes-zombies.md](modes-zombies.md) |
+| Zombies (3) | 10 waves, zombie brains | 1:1 except the revive ad and the best-wave record | revive ad: **not planned** (ads); best-wave record: **missing** (`ZombiesBestWave`, backend stat) |
+| Offline training (AimTrainer, WeaponTest, Practice, ShortTutorial, LongTutorial) | `TutorialManager`, `BotController` static bots | 1:1 | [modes-training.md](modes-training.md); Practice's dummies are AimTrainer targets borrowed for practice (brainstorm §1.9) |
+| `FFA_Winter`, `Gulag` ×3, `PipeRun` ×3, `Snow_Zone`, `Test`, `Vikings_Custom`, `Vikings_Teams_3v3` (11) | scenes not in the build | not planned | `inventory.md` (the scenes do not exist in this install) |
+| `Pumpkin_Ball` (1) | its managers disable themselves | not planned | dead code (`modes.md` §7.4) |
+| Mode rotation (Comp / Casual tabs) | remote config `GameModesV5` | (inferred) | `ui.md` §3 ChooseMode: the cards the original's `ModesMenuSettings` lists; the rotation is not on disk |
+| Matchmaking | Photon / Unity Matchmaker by trophies, widening window, `LowPopulation` | 1:1 rules | `backend.md` §9.5; the hidden Elo/OpenSkill rebuilt but unused, as the original (`rating-research.md`) |
+| Custom games / party modes, team picking, host button | `PartyIngameSettings`, `CustomGameSettings` | 1:1 | `modes-arena.md`, `netcode.md` §11 |
+| Friendly battles (`PartyFriendlyBattleUI`, `CustomChampionLevel`) | party leader picks a level | missing | `abilities.md` "Not ported" |
+
+## 2. Maps and world
+
+| System | Original | Status | Where / why |
+|---|---|---|---|
+| The 24 playable scenes' collision (boxes, mesh and convex colliders, layers per the matrix) | scene YAML | 1:1 | `datagen` → `data/original/maps/*.ron`, `sim.md` "Map" |
+| Map art (meshes, materials, static batching) | URP scenes | 1:1 meshes and textures; lighting simplified | `client.md` "Map art"; one directional light, no shadows, skybox or URP post effects (`client.md` differences 7) |
+| Destructible scene builds, explosive props, moving platforms, bounce pads, doors | scene objects | 1:1 | `modes-plan.md` §5, Task 13 |
+| Map bounds (`PlayerBoundaries`) | box per map | 1:1, without parkour checkpoints | `sim.md` differences 8 |
+| Players block each other | `DynamicsManager.asset` layer matrix | 1:1 (Task 18) | `sim.md` "Players block each other" |
+| Shadows, skybox, post-processing | URP | missing | needs a real GPU to judge (`client.md` open questions 3); WebGL2 allows one light |
+
+## 3. Player and movement
+
+| System | Original | Status | Where / why |
+|---|---|---|---|
+| Movement (run 6 / walk 4.5 / crouch, jump 5.5, air control, slopes, fall damage) | Invector controller (`player.md` §3) | 1:1 at a fixed 20 Hz step | `sim.md` differences 2-3 |
+| Health, armour, regen, immunity, respawn | `PlayerHealth` | 1:1 | `sim.md` |
+| Downed / revive / bleed-out (BR teams) | `PlayerDownedState` | 1:1 | `modes-br.md` |
+| Knockback, dive, glide, fast dive | `vThirdPersonMotor` | 1:1 | `sim.md`, `modes-br.md` |
+| Camera (shoulder, collision, aim zoom, sniper scope) | `vThirdPersonCamera` | 1:1; scope art (inferred) | `client.md` differences 2 |
+| Hitboxes | bone colliders per skin (`InitializePlayerHitBoxSize`) | (inferred) | body capsule + head sphere (`sim.md` differences 6) |
+| Character model and animator (47 parameters, 6 layers, masks) | `PolyPlayer`, its controller | 1:1 | `character.md` §9 |
+| Aim IK (`PlayerIK`), weapon grips | `PlayerIK` | 1:1; head-forward limit (inferred) | `character.md` §9 |
+| Foot IK | Invector | missing | `client.md` differences 1 |
+| God mode while waiting to dive (`SetGodMode`) | `PlayerController.cs:396-402` | missing | `sim.md` differences 3 ("No god mode") |
+| Emotes, stickers | `EmoteManager` | 1:1 | `skins.md` §8 |
+| Kill cam, spectating | `SpectateManager` | 1:1 spectating; the kill cam not in the PC build's flow **(inferred)** | `client.md` differences 2 |
+
+## 4. Weapons and combat
+
+| System | Original | Status | Where / why |
+|---|---|---|---|
+| Hitscan weapons (falloff, headshots, pellets, bloom, recoil) | `HitscanWeaponModel`, 97 weapon assets | 1:1; spread ratio fixed at `_defaultSpreadRatio` | `sim.md` differences 5 |
+| Projectile and explosive weapons (RPG, grenade launcher, …) | `ProjectileData`, `ExplosionData` | 1:1 | `sim.md`, Task 13 |
+| Pickaxe and melee | box cast | (inferred) 3 × 3 rays | `sim.md` differences 4 |
+| Ammo, reload, equip delay, slots (4/6) | `WeaponsController` | 1:1; auto-reload on empty (inferred) | `sim.md` differences 9-10 |
+| Consumables (potions, power cubes, channels) | `ConsumableWeaponModel` | 1:1 | `modes-br.md` |
+| Loadouts (`EquipmentV2`, Armory) | remote `AreLoadoutsEnabled` | not planned | off: the classic kit (brainstorm §1.16) |
+| Aim assist (`AutoAim` layer, `_autoAimSphere`) | controller/mobile only | missing → Task 18 B4 (controller/mobile only in the original, §11) | `player.md` |
+| Crosshair per weapon, hit marker, damage numbers | `CrosshairDefinition` | 1:1; crosshair spread and the gradual-reload ring missing | `ui.md` §8.4 |
+| Cheat thresholds (`GameProtectionManager`) | remote config | not planned | the server is authoritative (`sim.md` differences 1) |
+
+## 5. Building and editing
+
+| System | Original | Status | Where / why |
+|---|---|---|---|
+| Wall / floor / ramp / roof placement on the 5 × 3.5 m grid, materials, health, collapse | `PlayerBuildingManager`, `BuildingCalculation` | 1:1 snap formulas; support check (inferred equivalence) | `sim.md` differences 7, `building.md` |
+| Edit shapes (all walls, floors, roofs; the 28 ramp shapes), reset, confirm on release | `EditingManager`, `DirectionalEditableBuilding` | 1:1 | `bugs.md` B-02, B-11 |
+| Doors (swing, auto-open) | `DoorOption` | 1:1; no door sounds | `client.md` differences 4 |
+| Placement preview, piece health fade, dissolve, placement slide | building VFX | missing | `client.md` differences 6 |
+| Traps, `CreationManager`, save/load of builds | code without callers | not planned | dead code (`docs/map/README.md` §6) |
+
+## 6. Champions and abilities
+
+| System | Original | Status | Where / why |
+|---|---|---|---|
+| The 26 abilities' rules and numbers | `Abilities.asset`, `DEC/Justplay/Gameplay/Abilities/` | 1:1 | `abilities.md` |
+| Champions, passives, levels 0-10 and the Upgrade at the real cost table | `Champions.asset`, `UserChampions.UpgradeChampion` | 1:1; shards/coins per match (inferred) | `abilities.md`, `backend.md` §10, Task 18 B2 |
+| Champions wear only their own skins | `PlayerSkinManager.IsInvalidChampionSkin` | 1:1 | brainstorm §1.30 |
+| Ultimates | all `UltimateAbility` null | not planned | unshipped in the build (`docs/map/README.md` §6) |
+| Poseidon's abilities | not in `Abilities.asset` | not planned | not in the build |
+| Ability sounds | `*UX.asset` | 1:1 | `abilities.md` §6 |
+| Ability effects (particles, Combust, Dragon's Grasp chain, Smoke Cloud) | particle prefabs | (inferred): approximated emitters, stand-ins for the chain and the cloud | Task 18 B3 |
+| Shadow Clone decoy's knockback | `IKnockbackable` | missing | `abilities.md` Shadow Clone |
+| Combust's white tint, vibration, HUD effect | `Combust UX.asset` | missing (tint, HUD effect); vibration not planned (no device) | `abilities.md` Combust |
+| Ability HUD slot, radial cooldown rings | `AbilitySlotUI` | 1:1 | `bugs.md` B-16 |
+
+## 7. Characters, skins and cosmetics
+
+| System | Original | Status | Where / why |
+|---|---|---|---|
+| The 27 skins of 11 packs on the shared rig, toon material | skin prefabs | 1:1; names and rarity (inferred: Firebase) | `skins.md` |
+| Violet's three own clips | Violet avatar | missing (optional) | needs Unity (`skins.md` §7) |
+| Mythic skins' particle and line effects, hit rim outlines, dissolve | skin prefabs | missing | `skins.md` §6 |
+| Hats and masks (36 + 3) | no screen equips them | not planned | `ui.md` (brainstorm §1.24) |
+| Pickaxes, emotes, stickers, the emote wheel | locker data | 1:1; default wheel (inferred) | `skins.md` §8 |
+| `ChooseDefaultSkin` (4 mobile skins) | mobile first launch | not planned | mobile-only; skins 61-64 not in the build |
+
+## 8. UI screens ([ui.md](ui.md) §3)
+
+| System | Original | Status | Where / why |
+|---|---|---|---|
+| Boot / loading screens | `InitialScene`, `LoaderCanvas` | 1:1 | `ui.md` §3 |
+| Lobby (profile panel, mode button, Play, party members on the platform) | `PlayScreen` | 1:1 | `ui.md` §12-§13 |
+| Mode select | `ChangeModesScreen` | 1:1 layout; rotation (inferred) | §1 |
+| Settings (General, Keyboard) | `SettingsPanel` | 1:1 | `ui.md` §6 |
+| Settings: Controller tab, rebinding | Rewired control mapper | missing → Task 18 B4 | §11 |
+| Locker, champions screens, abilities details | `LockerScreen`, `Champion*Screen` | 1:1 | `ui.md`, `abilities.md` |
+| Profile, name entry, recovery code | `ProfileScreen`, `EnterNameScreen` | 1:1 (recovery code is ours) | `backend.md` §3-§4 |
+| Trophy road, quests, friends, party up | `AccountRoadScreen`, `ChallengesScreen`, `FriendsScreen`, `PartyUpScreen` | 1:1; rank-road rewards not planned (gacha/locks) | `backend.md` §9 |
+| LOL Pass, leaderboards, events | `BattlePassScreen`, `LeaderboardsScreen`, `SpecialEventScreen` | 1:1 free track; premium not planned (bought) | `backend.md` §11-§12 |
+| Daily spin popup and roulette | `DailySpinDisplayPopup`, `RouletteSpinHandler` | missing → Task 18 B1 | `backend.md` §11 |
+| Loot boxes (queue, open animation) | `OpenLootbox`, `lootBox/*` | missing → Task 18 B1 | `backend.md` §10 |
+| Battle pass XP on the result screens | `BPResultScreenManager` | missing → Task 18 B1 | `backend.md` §11 |
+| Result screens (1v1, solo, team, BR, Zombies, Clash VS) | `ResultsScreens` | 1:1; win/defeat transition as a static frame | `ui.md` §3 overlays |
+| HUD (hotbars, ammo, materials, bars, kill feed, counters, minimap) | `Hud`, `WebProV1` | 1:1; kill-feed animations, HUD effects (vignette, speed lines) missing | `ui.md` §8.4 |
+| Pause, waiting, eliminated | overlays | 1:1 | `ui.md` §3 |
+| Shop, purchases, gacha, subscriptions | store screens | not planned | real money (brainstorm §1.26) |
+| Album / sets, age gate, news carousel (PSF), report player | backend screens | not planned | third-party gateway or backend with no use here (`ui.md` §3) |
+| Masks that hide their graphic drawn as white boxes | converter bug | missing (fix) → Task 18 B3 | `ui.md` |
+| Item preview popups and animations | popups | missing | `backend.md` §11 |
+
+## 9. Backend features ([backend.md](backend.md))
+
+| System | Original | Status | Where / why |
+|---|---|---|---|
+| Accounts | Steam ticket | not planned (replaced): device guests + recovery code | brainstorm §1.26, §1.28 (deliberate) |
+| Profile, stats, display names (21 characters) | `ServerUser` | 1:1 stats; 21-character names (Super's choice) | `backend.md` §4-§5 |
+| Trophies, rank road, matchmaking by trophies | `RankRoadManager`, `RatingSettings` | (inferred) trophy steps and thresholds; the formula 1:1 | `backend.md` §9.1, Task 18 B2 |
+| Quests (daily, seasonal), daily bonus, streak | `challenges/*` | (inferred) lists, targets, rewards; the flow 1:1 | `backend.md` §9.2, Task 18 B2 |
+| Friends, parties, invites | `friends/*`, Photon Chat | 1:1; polled every 2 s | `backend.md` §8-§9.3 |
+| Wallet: LOL coins, tokens, champion shards, spins | `Inventory` | 1:1 currencies, earned only | `backend.md` §10 |
+| End-of-match rewards | `lootBox/earnEndOfMatchRewards` | (inferred) amounts; paid at once (no box yet) | Task 18 B1 (flow), B2 (numbers) |
+| LOL Pass (free track), daily spins, weekly event, leaderboards | `battlePass/*`, `dailySpins/*`, `progressionEvents/*`, `leaderboards/*` | (inferred) tiers, XP, slices, schedule | `backend.md` §11-§12, Task 18 B2 |
+| News banners | remote | not planned (replaced): `news.json` on the host | `backend.md` §12 |
+| Premium pass, tier-up, store, RV ads, XP bank, subscriptions | paid / ads | not planned | brainstorm §1.26 |
+| Albums, age gate, analytics, Playtika gateway | backend | not planned | no use without JustPlay's services |
+| Moderation | JustPlay's | not planned (replaced): an admin command on the host | brainstorm §1.30 |
+| Zombies best wave | stat | missing | §1 |
+
+## 10. Audio and VFX
+
+| System | Original | Status | Where / why |
+|---|---|---|---|
+| Weapon, building, footstep, UI sounds (`AudioClipsMapping` volumes) | audio clips | 1:1 clips and volumes; which of two variants plays (inferred) | `client.md` |
+| Music (menu, BR waiting phase) | `BRWaitingPhaseBackgroundMusicController`, menu music | 1:1 | `client.md` |
+| Door sounds | `DoorOption` | missing | `client.md` differences 4 |
+| Ability sounds | `*UX.asset` | 1:1 | §6 |
+| Weapon effects (muzzle flash, tracers, impacts), hit effects | particle prefabs | (inferred) placeholders | `client.md` differences 6; Task 18 B3 |
+| Ability particle effects | particle prefabs | (inferred) approximated | Task 18 B3 |
+| Zone / storm visuals, BR platform | materials | 1:1 geometry, simplified shading | `modes-br.md`, `modes-zone.md` |
+| Win / defeat transition animation, slow motion | animation curves | missing | `ui.md` §3 overlays |
+
+## 11. Input devices
+
+| System | Original | Status | Where / why |
+|---|---|---|---|
+| Mouse and keyboard, the 49 Rewired actions, key rebinding | Rewired | 1:1 actions and defaults; rebinding as the Settings' Keyboard tab | `client.md` "Input map", `ui.md` §6 |
+| Gamepad | Rewired controller maps | missing → Task 18 B4 | `client.md` differences 9 |
+| Touch / mobile controls | `PlatformManager.IsMobile` branches | not planned for now (brainstorm 2026-12-04); Task 18 B4 checks what the PC/WebGL build has | `client.md` open questions 2 |
+
+## 12. Platforms and infrastructure
+
+| System | Original | Status | Where / why |
+|---|---|---|---|
+| Linux x86_64 | – (the original was Windows/WebGL/mobile) | 1:1 (ours, beyond the original): built and smoke-tested on tsss-server (Xvfb, lavapipe) | `client.md` |
+| Web (WebGL2, wasm) | WebGL build | 1:1: built, smoke-tested in headless Chromium, deployed | `deploy.md` |
+| Windows x86_64 | Steam build | missing (real hardware): cross-compiled with mingw; not run on real Windows | Task 18 B4, playtest checklist |
+| macOS (Intel, Apple Silicon), ARM Linux, Windows ARM | – | missing (real hardware): CI builds (Task 04.1); not run on real hardware | Task 18 B4 |
+| Chromebook, real GPUs | – | missing (real hardware): not tested | playtest checklist |
+| Authoritative server, protocol, rooms, lobby, WebSocket and QUIC | Photon PUN 2 (client-authoritative) | not planned (replaced): ours, authoritative (deliberate) | `netcode.md`, brainstorm §1.6 |
+| Self-hosting | – | not planned (replaced): ours (beyond the original) | `selfhost.md` |
+| Steam, Twitch, Photon, Firebase, Addressables CDN | third-party services | not planned | brainstorm §1.13 |
+| Performance (server rooms per core, client frame time, web payload) | – | missing → measured in Task 18 B5 | `netcode.md` §9, `client.md` |
+
+## 13. Totals
+
+Counted over the rows above by the first label of the status column (a row whose core is 1:1 and whose missing part
+has its own row counts as 1:1). "not planned (replaced)" rows are the original's systems we replaced on purpose (accounts,
+Photon, news). "missing (real hardware)" rows wait for Super's play test.
+
+| Status | Rows (v0.17.0 + Part A, start of Task 18) |
+|---|---|
+| 1:1 | 62 |
+| (inferred) | 10 |
+| missing | 24 |
+| not planned | 20 |
+| **total** | 116 |
+
+## 14. What changed in Task 18
+
+- Players block each other (§2, §3).
+- (filled in at the end of Task 18 from the Part B areas)
