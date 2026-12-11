@@ -236,11 +236,18 @@ pub(crate) struct PieceViews {
 
 /// Edit mask and door swing.
 type PlacedKey = (u32, u32);
+
+impl PieceViews {
+    /// The drawn root of a placed piece (City Of Gold paints it, `ability_fx_defence.rs`).
+    pub(crate) fn root(&self, id: PieceId) -> Option<Entity> {
+        self.placed.get(&id).map(|v| v.0)
+    }
+}
 type GhostKey = (BuildingType, bool, [u32; 4]);
 type OverlayKey = (PieceId, u32, Option<usize>, Option<[bool; 8]>);
 
 #[allow(clippy::too_many_arguments)]
-fn placed(
+pub(crate) fn placed(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     sim: Res<Sim>,

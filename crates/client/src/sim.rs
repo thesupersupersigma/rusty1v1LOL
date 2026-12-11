@@ -109,6 +109,18 @@ impl Joining {
         })
     }
 
+    /// Offline: the in-process room gives `champion` (empty: the default) this level (`--champion-level`).
+    pub fn champion_level(&mut self, data: &DataPack, champion: &str, level: u8) {
+        let a = &data.abilities;
+        let id = a
+            .champion(champion)
+            .or_else(|| a.champion(&a.default_champion))
+            .map(|(_, c)| c.id.clone());
+        if let (Some(local), Some(id)) = (self.local.as_mut(), id) {
+            local.room.set_next_levels([(id, level)].into());
+        }
+    }
+
     /// Online over `transport`, to the server at `url`, queueing for `mode` (empty: the server's).
     #[allow(clippy::too_many_arguments)]
     pub fn online(

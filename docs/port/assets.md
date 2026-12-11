@@ -103,6 +103,29 @@ Weapon textures are embedded in the GLBs (one image each, the pickaxe has 13), s
 | `audio/build_destroy` | `Building_Destruction.ogg` | BuildingDestruction (17), 0.25 |
 | `audio/edit_start` / `edit_tile` / `edit_finish` | `Edit Building Tiles_Pressing G.ogg` / `Selecting Individual Building Tiles.ogg` / `Execute Edit.ogg` | EditStart (20) 0.3 / EditTile (21) 0.1 / EditFinish (22) 0.15 |
 
+## Ability sounds, effects and models (Task 17)
+
+`ignored/assets/abilities/` is its own folder with its own index, so the main manifest stays as it is:
+
+- **Rebuild it:** `target/venv/bin/python -I tools/scripts/ability_assets.py` (the repo venv of
+  [skins.md](skins.md): Pillow). It reads the AssetRipper export and the primary export, overwrites the folder's
+  files and prints `38 sound groups, 30 effects (106 emitters), 43 textures`. `--test` runs its parser's self-checks
+  only; `ABILITY_ASSETS_OUT=<dir>` writes elsewhere.
+- **Optional:** without the folder the game runs as before: the abilities are silent and draw Task 16's stand-in
+  shapes, and the log says `no abilities/abilities.ron (tools/scripts/ability_assets.py): abilities are silent and
+  draw stand-ins`. `tools/dist-common.sh` `copy_payload` copies the folder when it exists (also from
+  `RUSTY1V1_ASSETS`), so local Linux, Windows and web builds carry it.
+
+| File | What | Source |
+|---|---|---|
+| `abilities.ron` | `sounds` (group name -> clips, volume = `groupMasterVolume` x the variation's `m_Volume`, looped, spatial blend, the `AudioSource`'s min/max distance and rolloff with its custom curve), `effects` (prefab, or `prefab#GameObject` for a part a behaviour switches on, -> one entry per `ParticleSystem`: transform in the prefab (Bevy space), main module, shape, emission rate and bursts, colour and size over lifetime, rotation, velocity, texture sheet, renderer mode, the material's texture, tint and blending, the mesh), `textures`, `models` | the MasterAudio groups of the abilities' `*SFX.prefab`s and of `Scenes/Maps/NormalMap.unity`; `GameObject/<effect>.prefab` and their materials (`Material/*.mat`) |
+| `audio/*.ogg` | the 38 groups' clips (1.2 MB) | `Assets/AudioClip/` |
+| `textures/*.png` | the particle textures, halved until no side is over 1024 px (6.7 MB); `gold_builds.png` (City Of Gold) | `Assets/Texture2D/` via the materials; `Builds_Golden_0.mat` `_BaseMap` |
+| `meshes/*.glb` | mesh particles' meshes (laser, cone, chain, dragon head ...) | `primary/Assets/Mesh/` |
+| `models/{barrier,snowball,goo,javelin}.glb` | the barrier's shield, the snowball, Frosty Goo's snow mound, the soldier's javelin | `primary/Assets/PrefabHierarchyObject/<prefab>.glb` |
+
+Which ability plays which: [abilities.md](abilities.md) "Sounds and effects (Task 17)".
+
 ## Formats
 
 - **Meshes:** GLB (glTF 2.0 binary) from AssetRipper's Primary Content export. All 1951 GLBs in `ignored/ripped/primary` were scanned: **none has a `skins` or `animations` entry**. AssetRipper writes skinned meshes as static meshes that keep only their `JOINTS_0`/`WEIGHTS_0` vertex attributes.
@@ -121,7 +144,7 @@ Items 1 and 2 are settled by Task 06a ([character.md](character.md)): a one-time
    - c. Use a placeholder capsule or your own clips for the first playable (README §5 puts animation at step 6 anyway).
 3. **Ground mesh:** none; it is a built-in cube. Spawn a 100 × 1 × 100 box with `textures/ground` tiled 10 × 10.
 4. **9mm shot sound:** no mapping entry; the name-based pick is **(inferred)**.
-5. Not copied (outside this step): weapon reload/swap/empty-clip sounds, scope sounds, footsteps, VFX prefabs, BR weapon variants. (The other 26 player skins: Task 09, [skins.md](skins.md).)
+5. Not copied (outside this step): weapon reload/swap/empty-clip sounds, scope sounds, footsteps, weapon VFX prefabs, BR weapon variants (the abilities' are in `abilities/`, above). (The other 26 player skins: Task 09, [skins.md](skins.md).)
 
 ## Handedness
 
