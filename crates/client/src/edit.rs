@@ -8,8 +8,8 @@ use rusty1v1_sim::collide::Obb;
 use rusty1v1_sim::event::EditReject;
 use rusty1v1_sim::world::PieceId;
 
-use crate::boot::Library;
-use crate::fx::{play, Toast};
+use crate::audio::Sounds;
+use crate::fx::Toast;
 use crate::input::{Action, Controls, Grab, Keymap, Look, BUILD_ORDER};
 use crate::profile::Profile;
 use crate::scene::SceneSet;
@@ -67,7 +67,7 @@ fn edit_mode(
     keymap: Res<Keymap>,
     grab: Res<Grab>,
     look: Res<Look>,
-    lib: Res<Library>,
+    mut sounds: Sounds,
     sim: Res<Sim>,
     mut editor: ResMut<Editor>,
     mut controls: ResMut<Controls>,
@@ -96,7 +96,8 @@ fn edit_mode(
                         ramp: (p.kind == BuildingType::Ramp).then(|| bld::RampEdit::new(p.mask)),
                     });
                     controls.editing = true;
-                    play(&mut commands, &lib, "audio/edit_start");
+                    // `Building.StartEditing`.
+                    sounds.play(&mut commands, "EditStart", None, 1.0);
                 }
                 Err(r) => toast.show(refusal(r)),
             }
@@ -162,12 +163,15 @@ fn edit_mode(
         }
     }
     if edit.mask != before {
-        play(&mut commands, &lib, "audio/edit_tile");
+        // `ToggleableBuildingPart.Toggle`.
+        sounds.play(&mut commands, "EditTile", None, 1.0);
     }
     if confirm {
         // The sim applies an edit to the piece (or edit tile) under the crosshair: only this one.
         if sim.world().edit_confirm_target(sim.me) == Ok(edit.piece) {
             if edit.mask != piece.mask {
+                // `Building.FinishToggling`: `EditFinish` when the shape changed (`IsEdited`).
+                sounds.play(&mut commands, "EditFinish", None, 1.0);
                 controls.edit = Some(edit.mask);
             }
             controls.editing = false;

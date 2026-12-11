@@ -94,6 +94,9 @@ pub struct Clickable {
     /// The image the tint goes to, and its colour at rest.
     tinted: Option<(Entity, Color)>,
     pressed: bool,
+    over: bool,
+    /// The pointer came over it this frame (`OnPointerEnter`: the hover sound, `audio.rs`).
+    pub entered: bool,
 }
 
 impl Clickable {
@@ -688,6 +691,10 @@ fn buttons(
         }
         let over = cursor.cursor_over() && shown(e, &nodes);
         over_any |= over;
+        let entered = over && !c.over && !disabled;
+        if (c.over, c.entered) != (over, entered) {
+            (c.over, c.entered) = (over, entered);
+        }
         let tint = if disabled {
             c.disabled_tint
         } else if over {

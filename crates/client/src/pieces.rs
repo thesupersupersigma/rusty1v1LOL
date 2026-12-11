@@ -288,6 +288,7 @@ pub(crate) fn placed(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn ghost(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -296,6 +297,7 @@ fn ghost(
     mats: Res<PieceMats>,
     editor: Res<Editor>,
     mut views: ResMut<PieceViews>,
+    mut sounds: crate::audio::Sounds,
 ) {
     let wanted = sim
         .world()
@@ -316,6 +318,12 @@ fn ghost(
     });
     if views.ghost.as_ref().map(|g| g.1) == key {
         return;
+    }
+    // `Building.MoveRenderer`: the same piece's silhouette moved or turned.
+    if let (Some((_, (k0, _, p0))), Some((k1, _, p1))) = (&views.ghost, &key) {
+        if k0 == k1 && p0 != p1 {
+            sounds.play(&mut commands, "BuildingSilhouetteMove", None, 1.0);
+        }
     }
     if let Some((e, _)) = views.ghost.take() {
         commands.entity(e).despawn();

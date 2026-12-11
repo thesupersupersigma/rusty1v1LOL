@@ -40,6 +40,9 @@ pub struct ArtFile {
 pub struct SoundDef {
     pub clips: Vec<String>,
     pub volume: f32,
+    /// Each variation's own volume (`audio18/audio.ron`; empty in `abilities.ron`, whose `volume` has the first
+    /// variation's in it).
+    pub volumes: Vec<f32>,
     pub looped: bool,
     pub spatial: f32,
     pub min_distance: f32,
@@ -196,11 +199,9 @@ impl AbilityArt {
             .seed
             .wrapping_mul(1_664_525)
             .wrapping_add(1_013_904_223);
-        let clip = def
-            .clips
-            .get((self.seed >> 16) as usize % def.clips.len().max(1))?;
-        let source = self.clips.get(clip)?.clone();
-        let volume = def.volume * at.map_or(1.0, |p| heard(def, p.distance(self.listener)));
+        let i = (self.seed >> 16) as usize % def.clips.len().max(1);
+        let source = self.clips.get(def.clips.get(i)?)?.clone();
+        let volume = crate::audio::volume(def, i, 1.0, at.map(|p| p.distance(self.listener)));
         let mode = if def.looped {
             PlaybackSettings::LOOP
         } else {
@@ -1027,9 +1028,11 @@ fn soft_dot() -> Image {
     )
 }
 
-/// The camera is the listener; looping 3D sounds follow its distance.
+/// The camera is the listener; looping 3D sounds follow its distance (and the game-sound slider, which a sink's
+/// own volume replaces).
 fn listen(
     camera: Option<Single<&GlobalTransform, With<MainCamera>>>,
+    global: Res<GlobalVolume>,
     mut art: ResMut<AbilityArt>,
     mut sinks: Query<(&SoundAt, &mut AudioSink)>,
 ) {
@@ -1038,7 +1041,7 @@ fn listen(
     for (at, mut sink) in &mut sinks {
         if let Some(def) = art.file.sounds.get(&at.0) {
             let v = def.volume * at.2 * heard(def, at.1.distance(art.listener));
-            sink.set_volume(Volume::Linear(v));
+            sink.set_volume(Volume::Linear(v) * global.volume);
         }
     }
 }

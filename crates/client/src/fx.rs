@@ -1,13 +1,10 @@
-//! What the sim's events look and sound like: muzzle flashes, tracers, damage numbers, dummy
-//! flashes, messages and sounds (the hit marker is the HUD's, `hud.rs`). All placeholders; none of it feeds back.
-use bevy::audio::Volume;
+//! What the sim's events look like: muzzle flashes, tracers, damage numbers, dummy flashes and messages (the hit
+//! marker is the HUD's, `hud.rs`; the sounds `audio.rs`'s). All placeholders; none of it feeds back.
 use bevy::prelude::*;
 use rusty1v1_data::combat::AttackType;
-use rusty1v1_data::combat::WeaponType;
 use rusty1v1_sim::event::{BuildReject, Target};
 use rusty1v1_sim::{combat, projectile, SimEvent};
 
-use crate::boot::Library;
 use crate::input::Look;
 use crate::scene::{muzzle, Alpha, Avatars, MainCamera, MapProp, SceneSet};
 use crate::sim::Sim;
@@ -20,15 +17,6 @@ const TRACER_MAX: f32 = 80.0;
 
 const BODY: Color = Color::WHITE;
 const HEADSHOT: Color = Color::srgb(1.0, 0.85, 0.1);
-
-pub fn play(commands: &mut Commands, lib: &Library, name: &str) {
-    if let Some((source, volume)) = lib.sound(name) {
-        commands.spawn((
-            AudioPlayer::new(source),
-            PlaybackSettings::DESPAWN.with_volume(Volume::Linear(volume)),
-        ));
-    }
-}
 
 /// A short message in the middle of the screen.
 #[derive(Resource, Default)]
@@ -48,7 +36,7 @@ impl Toast {
 pub(crate) struct Tracers(Vec<(Vec3, Vec3, f32)>);
 
 #[derive(Resource)]
-struct FlashAssets(Handle<Mesh>, Handle<StandardMaterial>);
+pub(crate) struct FlashAssets(Handle<Mesh>, Handle<StandardMaterial>);
 
 #[derive(Component)]
 struct Expires(f32);
@@ -91,7 +79,7 @@ fn setup(
 /// Task 13 placeholders (the original's explosion prefabs, projectile meshes and trails are not ported):
 /// a fireball growing to the blast radius and fading.
 #[derive(Resource)]
-struct BlastAssets(Handle<Mesh>, Handle<StandardMaterial>);
+pub(crate) struct BlastAssets(Handle<Mesh>, Handle<StandardMaterial>);
 
 #[derive(Component)]
 struct Blast {
@@ -138,10 +126,9 @@ fn rejection(r: BuildReject) -> &'static str {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn events(
+pub(crate) fn events(
     mut commands: Commands,
     mut sim: ResMut<Sim>,
-    lib: Res<Library>,
     alpha: Res<Alpha>,
     mut look: ResMut<Look>,
     mut avatars: ResMut<Avatars>,
@@ -168,27 +155,8 @@ fn events(
                     continue;
                 };
                 if combat::is_melee(def) {
-                    play(
-                        &mut commands,
-                        &lib,
-                        if tick % 2 == 0 {
-                            "audio/melee_swing_1"
-                        } else {
-                            "audio/melee_swing_2"
-                        },
-                    );
                     continue;
                 }
-                play(
-                    &mut commands,
-                    &lib,
-                    match def.weapon_type {
-                        WeaponType::Shotgun => "audio/shot_shotgun",
-                        WeaponType::SniperRifle => "audio/shot_sniper",
-                        WeaponType::Pistol => "audio/shot_pistol",
-                        _ => "audio/shot_ar",
-                    },
-                );
                 let (yaw, pitch) = if player == me {
                     (look.yaw, look.pitch)
                 } else {
@@ -223,14 +191,12 @@ fn events(
             }
             SimEvent::Hit {
                 shooter,
-                slot,
                 target,
                 point,
                 headshots,
                 damage,
                 ..
             } if shooter == me => {
-                let melee = weapon(shooter, slot).is_some_and(combat::is_melee);
                 let nudge = ((tick % 5) as f32 - 2.0) * 14.0;
                 match target {
                     Target::Avatar(v) => {
@@ -246,17 +212,6 @@ fn events(
                         if let Some(view) = avatars.views.get_mut(v as usize) {
                             view.flash = DUMMY_FLASH;
                         }
-                        play(
-                            &mut commands,
-                            &lib,
-                            if melee {
-                                "audio/melee_hit"
-                            } else if headshots > 0 {
-                                "audio/hit_head"
-                            } else {
-                                "audio/hit_body"
-                            },
-                        );
                     }
                     Target::Piece(_) => {
                         number(
@@ -267,28 +222,10 @@ fn events(
                             20.0,
                             nudge,
                         );
-                        play(
-                            &mut commands,
-                            &lib,
-                            if tick % 2 == 0 {
-                                "audio/hit_building_1"
-                            } else {
-                                "audio/hit_building_2"
-                            },
-                        );
                     }
                     Target::World | Target::Prop(_) | Target::Construct(_) | Target::Decoy(_) => {}
                 }
             }
-            SimEvent::Damaged { victim, .. } if victim == me => play(
-                &mut commands,
-                &lib,
-                if tick % 2 == 0 {
-                    "audio/hit_me_1"
-                } else {
-                    "audio/hit_me_2"
-                },
-            ),
             SimEvent::Exploded {
                 pos,
                 radius,
@@ -301,11 +238,7 @@ fn events(
                     Transform::from_translation(pos).with_scale(Vec3::splat(0.01)),
                     Blast { radius, age: 0.0 },
                 ));
-                play(&mut commands, &lib, "audio/build_destroy");
             }
-            SimEvent::PieceBuilt { .. } => play(&mut commands, &lib, "audio/build_place"),
-            SimEvent::PieceRemoved { .. } => play(&mut commands, &lib, "audio/build_destroy"),
-            SimEvent::PieceEdited { .. } => play(&mut commands, &lib, "audio/edit_finish"),
             // Holding the button over a filled slot is refused every tick; that needs no message.
             SimEvent::BuildRejected { player, reason, .. }
                 if player == me && reason != BuildReject::Occupied =>

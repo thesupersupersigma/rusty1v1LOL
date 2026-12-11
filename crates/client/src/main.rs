@@ -13,6 +13,7 @@ mod account;
 mod animator;
 mod arena_board;
 mod arena_hud;
+mod audio;
 mod autopilot;
 mod ball_view;
 mod battle_pass;
@@ -252,6 +253,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
         .add_plugins((
             ability_fx_defence::AbilityFxDefencePlugin,
             ability_art::AbilityArtPlugin,
+            audio::AudioPlugin,
             news::NewsPlugin,
             leaderboards::LeaderboardsPlugin,
             events::EventsPlugin,
