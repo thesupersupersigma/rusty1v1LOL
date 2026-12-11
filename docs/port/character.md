@@ -113,7 +113,7 @@ Weapons, all in `DEC/WeaponsController.cs`. Trigger names come from each weapon 
 | Parameter | Type | Driven by |
 |---|---|---|
 | `MovesetId` | float | `:445-453` (`FixedUpdate`): the weapon's `PlayerMovesetID` while the aim pose is on, else 0; damp time 0.1 s |
-| `WeaponId` | float | `:1341` on equip, `ShootAnimationType`: 0 melee, 1 rifle, 2 shotgun; the Shot layer also has 3 (RPG) and 4 (kunai) **(inferred)** |
+| `WeaponId` | float | `:1341` on equip, `ShootAnimationType`: 0 melee, 1 rifle, 2 shotgun; the Shot layer also has 3 (RPG) and 4 (kunai) (**1:1**, Task 18: `DEC/WeaponShotAnimationType.cs` Default, Rifle, Shotgun, RPG, Kunai) |
 | `IdlePickaxe`, `IdlePistol`, `IdleRifle`, `IdleShotgun`, `IdleRPG`, `IdleKunai` | trigger | `:1340` on equip; `:425-436` when the aim pose ends, 1 s after the last shot or aim (`:34`); `:1203` after a channelled item |
 | `AimingPistol`, `AimingRifle`, `AimingShotgun`, `AimingRPG` | trigger | `:2104` aim button (RPC); `:1247-1253` when firing from the hip |
 | `ReloadPistol`, `ReloadRifle`, `ReloadShotgun`, `ReloadRPG` | trigger | `:2287-2288` |

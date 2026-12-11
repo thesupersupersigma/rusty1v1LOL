@@ -110,7 +110,8 @@ state)**. `sim::arena` only knows Custom1v1Map's `/Bouncepad`, so these live her
 
 ## 4. Client (`crates/client/src/ball_view.rs`)
 
-* The loose ball: a sphere (radius 0.375: the `Mesh` child's 1.5 scale over the collider, **inferred**; orange,
+* The loose ball: a sphere (radius 0.30: the `Mesh` child's 1.5 scale x `Neon_Ball`'s bounds extent 0.2004, **1:1**
+  since Task 18, was 0.375 inferred; orange,
   **inferred**: the ball's mesh, trail and shadow are not converted); hidden while held or after a goal.
 * `_indicator`: a yellow cone over the ball, or over the holder's head while held (`LateUpdate`) **(inferred
   shape and colour)**. It follows the sim's position of the holder (remote players are drawn a little behind).

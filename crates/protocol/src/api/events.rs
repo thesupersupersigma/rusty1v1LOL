@@ -6,7 +6,6 @@
 //!
 //! The event itself was remote config (`ProgressionEventsConfigV2`, `progressionEvents/getActiveEventConfig`), not on
 //! disk: [`current`] is an **(inferred)** weekly event built with the original's types and rules.
-use super::wallet::{Reward, RewardType};
 use super::{MatchResult, PlayerResult};
 use rusty1v1_data::modes::ModeInfo;
 use serde::{Deserialize, Serialize};
@@ -59,12 +58,8 @@ pub struct Action {
     pub text: String,
 }
 
-/// `EventTier`: reached at `xp`; its rewards are paid by a claim.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Tier {
-    pub xp: u32,
-    pub rewards: Vec<Reward>,
-}
+/// `EventTier`: reached at `xp`; its rewards are paid by a claim. Defined with the data (`rewards.ron`).
+pub use rusty1v1_data::rewards::EventTier as Tier;
 
 /// `ProgressionEventData` (the fields the port uses) and the player's `ProgressionEventModel`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -151,8 +146,9 @@ const FIRST_MONDAY: u64 = 4 * 86_400;
 
 /// **(inferred)** The event of the week holding `now` (the original's were remote config): "Weekly Event", every
 /// mode that counts, Monday 00:00 UTC to the next; XP for playing, winning, eliminating and playing the week's
-/// champion (`ConditionType::Champion`, the champions in turn); ten tiers of LOL coins and tokens, the original's
-/// reward types (`ProgressionEventItemDisplay`: `_lolCoinsSprite`, `_gemsSprite`).
+/// champion (`ConditionType::Champion`, the champions in turn); tiers of LOL coins and tokens, the original's
+/// reward types (`ProgressionEventItemDisplay`: `_lolCoinsSprite`, `_gemsSprite`). The XP and tiers are
+/// `rewards.ron`'s `event`.
 pub fn current(now: u64) -> Event {
     let week = now.saturating_sub(FIRST_MONDAY) / WEEK;
     let start = FIRST_MONDAY + week * WEEK;
@@ -167,9 +163,7 @@ pub fn current(now: u64) -> Event {
         kind,
         value: value.to_owned(),
     };
-    let coins = |n| Reward::new(RewardType::LOLCoins, n);
-    let tokens = |n| Reward::new(RewardType::LOLTokens, n);
-    let tier = |xp, rewards| Tier { xp, rewards };
+    let n = &super::rewards().event;
     Event {
         id: "weekly".into(),
         occurrence: format!("week-{week}"),
@@ -180,38 +174,32 @@ pub fn current(now: u64) -> Event {
         end: start + WEEK,
         modes: Vec::new(),
         actions: vec![
-            action(ActionType::PlayMatch, vec![], 10, "Play a match".into()),
+            action(
+                ActionType::PlayMatch,
+                vec![],
+                n.play_xp,
+                "Play a match".into(),
+            ),
             action(
                 ActionType::PlayMatch,
                 vec![cond(ConditionType::MatchResult, "Win")],
-                20,
+                n.win_xp,
                 "Win a match".into(),
             ),
             action(
                 ActionType::Eliminate,
                 vec![],
-                5,
+                n.kill_xp,
                 "Eliminate a player".into(),
             ),
             action(
                 ActionType::PlayMatch,
                 vec![cond(ConditionType::Champion, champion)],
-                15,
+                n.champion_xp,
                 format!("Play a match as {champion_name}"),
             ),
         ],
-        tiers: vec![
-            tier(50, vec![coins(100)]),
-            tier(125, vec![coins(150)]),
-            tier(225, vec![tokens(10)]),
-            tier(350, vec![coins(250)]),
-            tier(500, vec![coins(300)]),
-            tier(675, vec![tokens(20)]),
-            tier(875, vec![coins(400)]),
-            tier(1100, vec![coins(500)]),
-            tier(1300, vec![tokens(30)]),
-            tier(1500, vec![coins(1000), tokens(50)]),
-        ],
+        tiers: n.tiers.clone(),
         xp: 0,
         claimed: Vec::new(),
         now,

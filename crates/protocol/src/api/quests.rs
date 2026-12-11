@@ -3,15 +3,9 @@
 //! written by the game server only; a client may only claim what the server already counts as complete.
 use serde::{Deserialize, Serialize};
 
-/// `ChallengeType` (`DEC/ChallengeType.cs`): the kinds a match's result shows the game server (the others need
-/// what only the original's client counted: damage, builds, potions, time, spins, ads...).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum QuestType {
-    WinGame,
-    DefeatEnemies,
-    PlayMatch,
-    FinishDailyChallenges,
-}
+/// `ChallengeType` (`DEC/ChallengeType.cs`), the kinds a match's result shows: defined with the quest lists
+/// (`rusty1v1_data::rewards`, `data/inferred/rewards.ron`).
+pub use rusty1v1_data::rewards::QuestType;
 
 /// One quest and the player's progress (`ChallengeData` + `UserChallengeData`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -15,62 +15,8 @@ use std::collections::BTreeMap;
 /// `UserChampions.IsChampionAtMaxLevel` / `GetChampionLevel`'s clamp (`DEC/UserChampions.cs:79-85, 117-124`).
 pub const MAX_LEVEL: u8 = 10;
 
-/// `JustPlay.Rewards.RewardType` (`DEC/RewardType.cs`), in the original's order.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum RewardType {
-    /// Battle-pass XP (`battle_pass`).
-    BPExp,
-    /// LOL coins (`CurrencyType.LC`, `GeneralData.HardCurrency`).
-    LOLCoins,
-    /// A product: a skin, pickaxe, emote... Everything is unlocked here, so it is shown, never granted.
-    Product,
-    /// LOL tokens (`CurrencyType.LT`, `GeneralData.LoLTokens`).
-    LOLTokens,
-    /// Free spins of the daily spin (`spins`).
-    FreeSpins,
-    /// One spin (`spins`).
-    Spin,
-    /// Ads are off here: nothing.
-    RemoveAds,
-    /// An upgradeable product's blueprints: a champion's shards when `product` is a champion id
-    /// (`LootBoxRewardItem`: `ChampionProductData` → `ChampionShardsIcon`).
-    Blueprints,
-    /// Unlocks: nothing is locked here, nothing to do.
-    EquipmentUnlock,
-    ModeUnlock,
-    Equipment,
-    /// A progression event's XP (`events`).
-    EventXP,
-}
-
-/// `JustPlay.Rewards.Reward {RewardType, Amount, ProductID}` (the analytics fields `RewardInfo`, `TransactionID` left).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Reward {
-    pub kind: RewardType,
-    pub amount: u32,
-    /// `ProductID`: the champion of `Blueprints`, the item of `Product`; `None` otherwise.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub product: Option<String>,
-}
-
-impl Reward {
-    pub fn new(kind: RewardType, amount: u32) -> Self {
-        Self {
-            kind,
-            amount,
-            product: None,
-        }
-    }
-
-    /// `amount` shards of `champion`.
-    pub fn shards(champion: &str, amount: u32) -> Self {
-        Self {
-            kind: RewardType::Blueprints,
-            amount,
-            product: Some(champion.to_owned()),
-        }
-    }
-}
+/// `JustPlay.Rewards.RewardType` and `Reward`: defined with the data (`rusty1v1_data::rewards`), which lists rewards.
+pub use rusty1v1_data::rewards::{Reward, RewardType};
 
 /// `GET /api/v1/me/wallet`: written by the game server and the features' claims only.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -164,38 +110,27 @@ pub struct ChampionUpgrade {
     pub champion: String,
 }
 
-/// LOL coins a match earns, by result **(inferred)**: the original's end-of-match rewards were loot boxes
-/// (`lootBox/earnEndOfMatchRewards`, `GameManager.HandleEndOfMatchRewards`) whose contents were remote config
-/// (`LootBoxesDataV2`, not on disk); a box's worth is paid at once here, no box to queue or unlock.
-pub const MATCH_COINS: [(MatchResult, u32); 3] = [
-    (MatchResult::Win, 50),
-    (MatchResult::Tie, 30),
-    (MatchResult::Loss, 20),
-];
-
-/// Shards of the champion played that a match earns, by result **(inferred)**, as [`MATCH_COINS`]: level 3 (the
-/// passive) costs 25 + 50 + 100 = 175 shards and 300 + 600 + 1200 = 2100 coins, about 12 wins or 35 matches.
-pub const MATCH_SHARDS: [(MatchResult, u32); 3] = [
-    (MatchResult::Win, 15),
-    (MatchResult::Tie, 8),
-    (MatchResult::Loss, 5),
-];
-
 /// What a decided match earns a signed-in player (`GameManager.PostGameUpdates` → `HandleEndOfMatchRewards`): only for
 /// modes that count (the caller checks `api::counts`, as `PostGameUpdates` returns before it), nothing for a leaver
-/// **(inferred)**: as the rank road gives a leaver nothing positive. Shards go to the champion played.
+/// **(inferred)**: as the rank road gives a leaver nothing positive. Shards go to the champion played. The amounts
+/// are `rewards.ron`'s `match_rewards` **(inferred)**: the original's end-of-match rewards were loot boxes
+/// (`lootBox/earnEndOfMatchRewards`, `GameManager.HandleEndOfMatchRewards`) whose contents were remote config
+/// (`LootBoxesDataV2`, not on disk); a box's worth is paid at once here. Level 3 (the passive) costs 25 + 50 + 100 =
+/// 175 shards and 300 + 600 + 1200 = 2100 coins: about 12 wins or 35 matches at the file's numbers.
 pub fn match_rewards(r: &PlayerResult) -> Vec<Reward> {
+    let m = &super::rewards().match_rewards;
     if r.left {
         return Vec::new();
     }
-    let pick = |t: &[(MatchResult, u32); 3]| {
-        t.iter()
-            .find(|(m, _)| *m == r.result)
-            .map_or(0, |(_, n)| *n)
+    let n = match r.result {
+        MatchResult::Win => m.win,
+        MatchResult::Tie => m.tie,
+        MatchResult::Loss => m.loss,
+        MatchResult::None => Default::default(),
     };
-    let mut out = vec![Reward::new(RewardType::LOLCoins, pick(&MATCH_COINS))];
+    let mut out = vec![Reward::new(RewardType::LOLCoins, n.coins)];
     if !r.champion.is_empty() {
-        out.push(Reward::shards(&r.champion, pick(&MATCH_SHARDS)));
+        out.push(Reward::shards(&r.champion, n.shards));
     }
     out
 }

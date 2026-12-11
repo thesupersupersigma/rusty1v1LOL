@@ -5,19 +5,17 @@
 //! is shown locked behind them.
 //!
 //! The original's tiers, rewards and XP table were remote config (`BattlePassV4` → `battle_pass`, the stub's is
-//! empty): the values here are **(inferred)**, the shapes and rules the client's.
-use super::wallet::{Reward, RewardType};
+//! empty): the numbers are **(inferred)**, in `data/inferred/rewards.ron` (`battle_pass`); the shapes and rules
+//! are the client's.
+use super::wallet::Reward;
 use super::{MatchResult, PlayerResult};
 use rusty1v1_data::modes::ModeInfo;
 use serde::{Deserialize, Serialize};
 
-/// Tiers 0 to 30 **(inferred)**: the scene's battle pass screen has 31 pre-built `TierItem`s (`Grid` #6918).
+/// Tiers 0 to 30: the scene's battle pass screen has 31 pre-built `TierItem`s (`Grid` #6918) and its about page
+/// says "30 tiers of brand new amazing rewards!" (`BattlePassScreen/Content/AboutPopup/Popup/Page 1/Details`, also
+/// the `Battle pass` string table's "30 tiers of amazing new prizes"). `rewards.ron` must have this many.
 pub const TIERS: usize = 31;
-/// XP from one tier to the next **(inferred)**: a month of play (a few matches and the quests a day) reaches the end.
-pub const TIER_XP: u32 = 1000;
-/// `BattlePassData.placement_xp` **(inferred)**: `[0]` a win, then by placement scaled to the mode's size
-/// ([`match_xp`]).
-pub const PLACEMENT_XP: [u32; 10] = [150, 100, 90, 80, 70, 60, 50, 40, 35, 30];
 /// The champions whose shards the free track gives, in turn **(inferred)**: every champion of `abilities.ron`.
 pub const SHARD_CHAMPIONS: [&str; 11] = [
     "lol.1v1.champions.quick",
@@ -36,7 +34,8 @@ pub const SHARD_CHAMPIONS: [&str; 11] = [
 /// `BattlePassTierData.XP`: the XP tier `tier` needs (tier 0 needs none: `TierItem.InitBar`'s `index == 0 &&
 /// tierXP == 0`, `BGProgressIndicator`'s `tiers[0].XP == 0`).
 pub fn tier_xp(tier: usize) -> u32 {
-    tier.min(TIERS - 1) as u32 * TIER_XP
+    let t = &super::rewards().battle_pass.tiers;
+    t[tier.min(t.len() - 1)].xp
 }
 
 /// The last tier's XP: a season's XP never goes past it (`BattlePassManager.ClampUserXP`).
@@ -46,7 +45,8 @@ pub fn max_xp() -> u32 {
 
 /// `BattlePassManager.GetCurrentTier`: the highest tier whose XP is reached.
 pub fn tier_of(xp: u32) -> usize {
-    ((xp / TIER_XP) as usize).min(TIERS - 1)
+    let t = &super::rewards().battle_pass.tiers;
+    t.iter().rposition(|t| xp >= t.xp).unwrap_or(0)
 }
 
 /// `ModeInfo.GetModeBattlePassXP` (`DEC/ModeInfo.cs:637-648`) with `GetBpXpEarned`'s leaver rule
@@ -58,36 +58,28 @@ pub fn match_xp(mode: &ModeInfo, r: &PlayerResult) -> u32 {
     if r.left {
         return 0;
     }
+    let placement_xp = &super::rewards().battle_pass.placement_xp;
     if r.result == MatchResult::Win {
-        return PLACEMENT_XP[0];
+        return placement_xp[0];
     }
     let scaled = r.placement as f32 / r.places.max(1) as f32 * f32::from(mode.max_players);
     // `Mathf.RoundToInt` rounds halves to even.
     let a = (scaled.round_ties_even() as usize)
-        .min(PLACEMENT_XP.len())
+        .min(placement_xp.len())
         .max(2);
-    PLACEMENT_XP[a - 1]
+    placement_xp[a - 1]
 }
 
-/// `BattlePassTierData.FreeRewards` of `tier` **(inferred)**: the original's were products (coin packs, loot boxes,
-/// skins...); here what is earned: a spin at tier 0 and every fifth tier, 1000 LOL coins at the last, 150 coins on
-/// the other odd tiers, 25 shards of a champion (in turn) on the rest: 12 x 150 + 1000 = 2800 coins, 6 spins and 12 x 25 shards
-/// a season.
+/// `BattlePassTierData.FreeRewards` of `tier` **(inferred)**, `rewards.ron`: the original's were products (coin
+/// packs, loot boxes, skins...); here what is earned. The file's: a spin at tier 0 and every fifth tier, 1000 LOL
+/// coins at the last, 150 coins on the other odd tiers, 25 shards of a champion (in turn) on the rest: 12 x 150 +
+/// 1000 = 2800 coins, 6 spins and 12 x 25 shards a season.
 pub fn free_rewards(tier: usize) -> Vec<Reward> {
-    if tier == TIERS - 1 {
-        vec![Reward::new(RewardType::LOLCoins, 1000)]
-    } else if tier.is_multiple_of(5) {
-        vec![Reward::new(RewardType::Spin, 1)]
-    } else if tier % 2 == 1 {
-        vec![Reward::new(RewardType::LOLCoins, 150)]
-    } else {
-        // Tiers 2, 4, 6, 8, 12...: one champion after the other.
-        let n = tier / 2 - tier / 10 - 1;
-        vec![Reward::shards(
-            SHARD_CHAMPIONS[n % SHARD_CHAMPIONS.len()],
-            25,
-        )]
-    }
+    super::rewards()
+        .battle_pass
+        .tiers
+        .get(tier)
+        .map_or_else(Vec::new, |t| t.free.clone())
 }
 
 /// One tier of the free track and the player's state of it (`BattlepassItem`).
@@ -145,6 +137,7 @@ pub struct BattlePassClaim {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::api::wallet::RewardType;
 
     fn data() -> rusty1v1_data::DataPack {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/original");
@@ -174,6 +167,7 @@ mod tests {
 
     #[test]
     fn tiers_and_xp() {
+        // rewards.ron: tier n at n x 1000 XP.
         assert_eq!((tier_xp(0), tier_xp(1), tier_xp(30)), (0, 1000, 30_000));
         assert_eq!(max_xp(), 30_000);
         // 999 XP: still tier 0; 1000: tier 1; 30 500 (past the end): the last.

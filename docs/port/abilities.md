@@ -226,7 +226,7 @@ family's construct (Shadow Clone's decoy) can add its colliders to `construct_so
 | Rule | Status |
 |---|---|
 | `Perform` → `PerformAbility`: `ChannelAbility(ChannelDuration 0.5, playAnimation: false)` (no `PowerUp`), the owner's `BarrierAppear` trigger, the barrier up | 1:1 (`AB/BarrierShockwaveBehaviour.cs:160-181`) |
-| The barrier each frame: owner's centre + aim direction x `BarrierDistance` 1.5 + up x `BarrierHeightOffset` 0.5, `LookRotation(aim)` (pitched) | 1:1 (`HandleBarrierMovement`, `:272-279`); the aim point is the camera ray's end within 1000 m **(inferred)**: `PlayerIK.AimPosition` is not ported |
+| The barrier each frame: owner's centre + aim direction x `BarrierDistance` 1.5 + up x `BarrierHeightOffset` 0.5, `LookRotation(aim)` (pitched) | 1:1 (`HandleBarrierMovement`, `:272-279`); the aim point is `PlayerIK.AimPosition`: camera position + camera forward x 100, no ray cast (**1:1** since Task 18, `DEC/PlayerIK.cs:130`; was the camera ray's end within 1000 m, inferred). Bots use the same (the original's `GetBotVisualAimingPoint` lerp is not ported) |
 | Its colliders: boxes 6.5 x 3 x 0.1 and 6 x 2.5 x 0.1 (0.2 m behind), triggers | 1:1 (`GO/BarrierShockwave.prefab`); taken relative to the root **(inferred)** |
 | Enemy shots, projectiles and blasts hit it; the owner's and his teammates' pass | 1:1 (`HasHitBarrier`; layer `PlayerNoCollision` for teammates) |
 | `BarrierShockwaveHitRPC`: an enemy's damage is soaked (`_damageSoaked += damage`, `_hitCount++`) | 1:1 (`:260-270`) |

@@ -21,67 +21,28 @@ pub const MIGRATIONS: &[(&str, &str)] = &[(
     );",
 )];
 
-/// A quest's definition (`ChallengeData`).
-struct Def {
-    id: &'static str,
-    kind: QuestType,
-    mode: Option<&'static str>,
-    target: u32,
-    xp: u32,
-}
-
-const fn def(id: &'static str, kind: QuestType, target: u32, xp: u32) -> Def {
-    Def {
-        id,
-        kind,
-        mode: None,
-        target,
-        xp,
-    }
-}
-
-const fn in_mode(d: Def, mode: &'static str) -> Def {
-    Def {
-        mode: Some(mode),
-        ..d
-    }
-}
-
+use rusty1v1_data::rewards::{QuestDef as Def, DAILY_QUESTS as DAILY_COUNT};
+use rusty1v1_protocol::api::rewards;
 use QuestType::*;
 
-// The original's quest lists are remote data (`challenges/getChallengesData`, not on disk), so these are
-// (inferred): the kinds a match result shows, ids numbered as the original's, XP made up.
-// shortcut: a Rust table, not a data file; move it to RON if anyone wants to edit quests.
-const DAILY: &[Def] = &[
-    def("1", PlayMatch, 3, 100),
-    def("2", WinGame, 1, 150),
-    def("3", DefeatEnemies, 5, 100),
-    def("4", PlayMatch, 5, 150),
-    def("5", WinGame, 3, 250),
-    def("6", DefeatEnemies, 15, 200),
-    in_mode(def("7", PlayMatch, 2, 150), "BoxFight_1v1"),
-];
-const SEASONAL: &[Def] = &[
-    def("101", FinishDailyChallenges, 10, 1000),
-    def("102", WinGame, 25, 1000),
-    def("103", DefeatEnemies, 100, 1000),
-    def("104", PlayMatch, 50, 1000),
-    in_mode(def("105", WinGame, 5, 500), "1v1_Clash"),
-    in_mode(def("106", DefeatEnemies, 25, 500), "BattleRoyale"),
-];
-/// The daily quests a day has: the scene's three `QuestItem`s (`DailyItems` #2745).
-const DAILY_COUNT: usize = 3;
+/// The original's quest lists are remote data (`challenges/getChallengesData`, not on disk), so these are
+/// (inferred), in `data/inferred/rewards.ron` (`quests`): the kinds a match result shows, ids numbered as the
+/// original's, XP made up. A day has the scene's three (`DAILY_COUNT`).
+fn daily() -> &'static [Def] {
+    &rewards().quests.daily
+}
+fn seasonal() -> &'static [Def] {
+    &rewards().quests.seasonal
+}
 /// `StreakBonusDaysCount` is remote; this is `ChallengesStreakBonusDisplay.DEFAULT_TARGET_PROGRESS_VALUE`.
 const STREAK_DAYS: u32 = 5;
-/// (inferred) the daily bonus's XP.
-const DAILY_BONUS_XP: u32 = 300;
 /// `daily_rotation_hour` is remote; (inferred) 0, midnight UTC (the stub's value too).
 pub(crate) const DAY: u64 = 86_400;
 
 /// The day's daily quests: the same for everyone (the original's definitions came without a login),
 /// (inferred) rotating through the list three at a time.
 fn daily_defs(day: u64) -> impl Iterator<Item = &'static Def> {
-    (0..DAILY_COUNT).map(move |i| &DAILY[(day as usize * DAILY_COUNT + i) % DAILY.len()])
+    (0..DAILY_COUNT).map(move |i| &daily()[(day as usize * DAILY_COUNT + i) % daily().len()])
 }
 
 /// `Challenge.IsModeConditionMet` (`DEC/Challenge.cs:161-176`).
@@ -139,7 +100,7 @@ impl State {
     /// match counts towards `FinishDailyChallenges` (`EventOccurred`).
     fn progress(&mut self, mode: &ModeInfo, r: &PlayerResult) {
         let points = |d: &Def| {
-            if d.mode.is_some_and(|m| !mode_met(mode, m)) {
+            if d.mode.as_deref().is_some_and(|m| !mode_met(mode, m)) {
                 return 0;
             }
             match d.kind {
@@ -155,7 +116,7 @@ impl State {
                 finished += 1;
             }
         }
-        for d in SEASONAL {
+        for d in seasonal() {
             let n = if d.kind == FinishDailyChallenges {
                 finished
             } else {
@@ -173,11 +134,13 @@ impl State {
         for id in &c.daily {
             take(&mut s.daily, &today, id)?;
         }
-        let seasonal: Vec<_> = SEASONAL.iter().collect();
+        let seasonal: Vec<_> = seasonal().iter().collect();
         for id in &c.seasonal {
             take(&mut s.seasonal, &seasonal, id)?;
         }
-        let all_claimed = today.iter().all(|d| s.daily.get(d.id).is_some_and(|p| p.1));
+        let all_claimed = today
+            .iter()
+            .all(|d| s.daily.get(&d.id).is_some_and(|p| p.1));
         if c.daily_bonus {
             if s.daily_bonus || !all_claimed {
                 return Err("the daily bonus is not claimable".into());
@@ -200,23 +163,25 @@ impl State {
     /// The battle-pass XP of a claim (checked by [`State::claim`]): each quest's and the daily bonus's.
     fn xp_of(&self, c: &QuestClaim) -> u32 {
         let of = |defs: &mut dyn Iterator<Item = &Def>, ids: &[String]| -> u32 {
-            defs.filter(|d| ids.iter().any(|i| i == d.id))
-                .map(|d| d.xp)
-                .sum()
+            defs.filter(|d| ids.contains(&d.id)).map(|d| d.xp).sum()
         };
         of(&mut daily_defs(self.day), &c.daily)
-            + of(&mut SEASONAL.iter(), &c.seasonal)
-            + if c.daily_bonus { DAILY_BONUS_XP } else { 0 }
+            + of(&mut seasonal().iter(), &c.seasonal)
+            + if c.daily_bonus {
+                rewards().quests.daily_bonus_xp
+            } else {
+                0
+            }
     }
 
     fn view(&self, now: u64) -> Quests {
         let list = |defs: &mut dyn Iterator<Item = &Def>, p: &Progress| {
             defs.map(|d| {
-                let (points, claimed) = p.get(d.id).copied().unwrap_or_default();
+                let (points, claimed) = p.get(&d.id).copied().unwrap_or_default();
                 Quest {
-                    id: d.id.into(),
+                    id: d.id.clone(),
                     kind: d.kind,
-                    mode: d.mode.map(Into::into),
+                    mode: d.mode.clone(),
                     points_to_complete: d.target,
                     points,
                     claimed,
@@ -227,9 +192,9 @@ impl State {
         };
         Quests {
             daily: list(&mut daily_defs(self.day), &self.daily),
-            seasonal: list(&mut SEASONAL.iter(), &self.seasonal),
+            seasonal: list(&mut seasonal().iter(), &self.seasonal),
             daily_bonus_claimed: self.daily_bonus,
-            daily_bonus_xp: DAILY_BONUS_XP,
+            daily_bonus_xp: rewards().quests.daily_bonus_xp,
             streak: self.streak,
             streak_days: STREAK_DAYS,
             streak_bonus_claimed: self.streak_bonus,
@@ -389,11 +354,11 @@ mod tests {
             ((day + 1) * DAY, 20_819 * DAY)
         );
         assert_eq!(v.daily.len(), DAILY_COUNT);
-        assert_eq!(v.seasonal.len(), SEASONAL.len());
+        assert_eq!(v.seasonal.len(), seasonal().len());
         // Every day has its own three; the list comes round again after a week.
-        let ids = |d| daily_defs(d).map(|d| d.id).collect::<Vec<_>>();
+        let ids = |d| daily_defs(d).map(|d| d.id.as_str()).collect::<Vec<_>>();
         assert_ne!(ids(day), ids(day + 1));
-        assert_eq!(ids(day), ids(day + DAILY.len() as u64));
+        assert_eq!(ids(day), ids(day + daily().len() as u64));
     }
 
     #[test]

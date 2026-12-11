@@ -25,8 +25,9 @@ const BARRIER_BOXES: [(Vec3, Vec3); 2] = [
     (Vec3::new(6.5, 3.0, 0.1), Vec3::ZERO),
     (Vec3::new(6.0, 2.5, 0.1), Vec3::new(0.0, 0.0, -0.2)),
 ];
-/// How far the barrier's aim point is looked for (inferred: `PlayerIK.AimPosition` is where the camera ray ends).
-const AIM_RANGE: f32 = 1000.0;
+/// `PlayerIK.AimPosition` of the owner: a fixed point this far along the camera's forward, no ray cast
+/// (`_camTransform.position + _camTransform.forward * 100f`, `DEC/PlayerIK.cs:130`).
+const AIM_DISTANCE: f32 = 100.0;
 /// `RoyalDecree.prefab` `_mainCollider`: a capsule of radius 0.5 and height 2 standing on the soldier's feet.
 pub const SOLDIER_RADIUS: f32 = 0.5;
 pub const SOLDIER_HEIGHT: f32 = 2.0;
@@ -832,9 +833,9 @@ fn barrier_place(w: &World, owner: EntityId, barrier: u32) -> (Vec3, Vec3) {
     });
     let c = centre(w, owner);
     let look = w.avatars[owner as usize].look_dir();
-    let dir = w
-        .aim_point(owner, AIM_RANGE)
-        .map_or(look, |p| (p - c).normalize_or(look));
+    let dir = w.camera(owner).map_or(look, |cam| {
+        (cam.position + cam.forward * AIM_DISTANCE - c).normalize_or(look)
+    });
     (c + dir * dist + Vec3::Y * up, dir)
 }
 

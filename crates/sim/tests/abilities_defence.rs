@@ -112,6 +112,10 @@ fn barrier_soaks_enemy_shots_and_the_shockwave_returns_them() {
     assert_eq!(b.blast_at, t0 + 80);
     assert!((b.pos - (centre(&w, s) + b.dir * 1.5 + Vec3::Y * 0.5)).length() < 1e-4);
     assert!(b.dir.x > 0.95, "{:?}", b.dir);
+    // Facing `PlayerIK.AimPosition`: camera + forward x 100, not where the camera ray hits (the enemy 5 m away).
+    let cam = w.camera(s).unwrap();
+    let aim = (cam.position + cam.forward * 100.0 - centre(&w, s)).normalize();
+    assert!((b.dir - aim).length() < 1e-4, "{:?} {aim:?}", b.dir);
     // The channel: 0.5 s with no shooting, `PowerUp` off (`playAnimation: false`).
     let k = abilities::kit(&w, s).unwrap();
     assert!(k.channel > 0.0 && !k.power_up);
