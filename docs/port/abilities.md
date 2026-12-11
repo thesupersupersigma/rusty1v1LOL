@@ -598,6 +598,18 @@ choice (the menus' Play too, `MatchSetup::cli_champion`) without changing it. Th
 the menus' Play took the skin the profile had at launch (`MatchSetup::skin`) over the locker's later choice; now
 only a `--skin` overrides the profile (`MatchSetup::cli_skin`).
 
+### 5.8 Screenshots (`ignored/screenshots/task16/champions/`)
+
+`01_lobby_champion_button` (the lobby with the champion button), `02_selection` (the 11 cards, 3 columns, Quick
+ticked), `03_overview_violet` (Violet: name, Lvl. 10 (taken with the base's level 10), Leap and Death From Above, Select, max level, the skin button),
+`04_overview_skins` (the skins panel, Dark Violet picked: on the character and in the header), `05_abilities` (Quick:
+both abilities with descriptions and "Cooldown: 5", the upgrade cards with their icons), `06_lobby_after_select`
+(Violet selected: the lobby wears Dark Violet), `07_locker_tabs` (the locker's champion tabs), `08_hud_ready` (Pyro's
+Combust slot with its icon and Q), `09_hud_combust_pose` (the `Combust` trigger's CombustAppear pose, the slot
+activated with its duration frame), `10_hud_cooldown` (the cooldown frame and seconds). Menus with `--auto` and a
+`--server` on 127.0.0.1 with nothing listening (the local profile); the HUD from an offline `--script` (Pyro presses
+the ability at tick 91).
+
 ### 5.9 Screenshots, Task 17 (`ignored/screenshots/task17/champions/`)
 
 Signed in on a local server (`--server ws://127.0.0.1:19810/ws`) whose database was prepared by the ignored test
@@ -613,16 +625,3 @@ Lvl. 3, 0/250, 800 coins left so 3000 in red, the passive unlocked), `07_overvie
 reached max level", no shard bar), `08_locker_quick_skins` (Quick played: its 10 skins), `09_overview_violet_skins_panel`
 (Dark Violet picked), `10_lobby_violet_dark` (Violet selected: the lobby wears Dark Violet), `11_locker_violet_skins`
 (Violet played: her 3 skins, Dark Violet equipped).
-
-### 5.8 Screenshots (`ignored/screenshots/task16/champions/`)
-
-`01_lobby_champion_button` (the lobby with the champion button), `02_selection` (the 11 cards, 3 columns, Quick
-ticked), `03_overview_violet` (Violet: name, Lvl. 10 (taken with the base's level 10), Leap and Death From Above, Select, max level, the skin button),
-`04_overview_skins` (the skins panel, Dark Violet picked: on the character and in the header), `05_abilities` (Quick:
-both abilities with descriptions and "Cooldown: 5", the upgrade cards with their icons), `06_lobby_after_select`
-(Violet selected: the lobby wears Dark Violet), `07_locker_tabs` (the locker's champion tabs), `08_hud_ready` (Pyro's
-Combust slot with its icon and Q), `09_hud_combust_pose` (the `Combust` trigger's CombustAppear pose, the slot
-activated with its duration frame), `10_hud_cooldown` (the cooldown frame and seconds). Menus with `--auto` and a
-`--server` on 127.0.0.1 with nothing listening (the local profile); the HUD from an offline `--script` (Pyro presses
-the ability at tick 91).
-
