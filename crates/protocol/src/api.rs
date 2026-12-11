@@ -8,6 +8,9 @@ use rusty1v1_sim::EntityId;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+pub mod events;
+pub mod leaderboards;
+pub mod news;
 pub mod progression;
 pub mod quests;
 pub mod social;
