@@ -47,9 +47,10 @@ impl Screen {
             | Screen::ChampionOverview
             | Screen::ChampionAbilities => (true, true, true, false),
             Screen::EnterName => (false, true, true, false),
-            Screen::Quests | Screen::Leaderboards | Screen::ProgressionEvent | Screen::BattlePass => {
-                (true, false, true, false)
-            }
+            Screen::Quests
+            | Screen::Leaderboards
+            | Screen::ProgressionEvent
+            | Screen::BattlePass => (true, false, true, false),
         };
         ScreenFlags {
             navigation: nav,
