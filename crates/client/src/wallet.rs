@@ -69,7 +69,7 @@ fn fetch(mut p: ResMut<Purse>, account: Res<Account>, profile: Res<Profile>, flo
     let id = account.me.as_ref().map(|m| m.id);
     if p.account != id {
         // Signed in as someone else without passing through signed-out (`Account::recover`): not their wallet.
-        (p.account, p.me, p.asked) = (id, None, false);
+        (p.account, p.me, p.asked, p.pending) = (id, None, false, None);
     }
     if let Some(answer) = p.pending.as_ref().and_then(Pending::take) {
         p.pending = None;
