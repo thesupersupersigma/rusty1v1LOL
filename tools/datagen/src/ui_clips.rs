@@ -59,8 +59,11 @@ fn num(s: &str) -> Res<f32> {
     })
 }
 
+/// A key's value or slope by component (`x`, `y`, `z`, `w`).
+type Components = Vec<(char, f32)>;
+
 /// `{x: 1, y: 2, z: 3, w: 4}` or a plain number (as `x`).
-fn vector(s: &str) -> Res<Vec<(char, f32)>> {
+fn vector(s: &str) -> Res<Components> {
     let s = s.trim();
     let Some(inner) = s.strip_prefix('{').and_then(|s| s.strip_suffix('}')) else {
         return Ok(vec![('x', num(s)?)]);
@@ -78,7 +81,8 @@ pub fn parse(name: &str, text: &str) -> Res<UiClip> {
     // The curve section being read: its property prefix ("rot", "pos", "scale", "euler"; "" = float curves).
     let mut section: Option<&str> = None;
     let mut in_events = false;
-    let mut keys: Vec<(f32, Vec<(char, f32)>, Vec<(char, f32)>, Vec<(char, f32)>)> = Vec::new();
+    // Per key: time, then value, in slope and out slope by component.
+    let mut keys: Vec<(f32, Components, Components, Components)> = Vec::new();
     let mut attribute = String::new();
     let mut clip = UiClip {
         name: name.to_owned(),
@@ -165,6 +169,14 @@ pub fn parse(name: &str, text: &str) -> Res<UiClip> {
             attribute.clear();
         }
     }
+    // A legacy clip's `m_StopTime` can be shorter than its keys (the roulette's spins say 1 s and run 12.75 s): the
+    // clip lasts until its last key, as `AnimationClip.length`.
+    let last = clip
+        .curves
+        .iter()
+        .filter_map(|c| c.keys.last().map(|k| k[0]))
+        .fold(0.0, f32::max);
+    clip.length = clip.length.max(last);
     if clip.length <= 0.0 {
         return Err(format!("{name}: no m_StopTime").into());
     }
@@ -230,6 +242,9 @@ AnimationClip:
 ";
         let c = parse("X", text).unwrap();
         assert_eq!((c.length, c.looping), (12.75, true));
+        // A stop time shorter than the keys: the last key's time.
+        let short = text.replace("m_StopTime: 12.75", "m_StopTime: 0.25");
+        assert_eq!(parse("X", &short).unwrap().length, 0.5);
         assert_eq!(
             c.events,
             vec![(0.38333333, "OnOpeningAnimationFinished".into())]
