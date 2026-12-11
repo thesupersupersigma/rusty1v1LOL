@@ -273,6 +273,47 @@ fn royal_decree_builds_a_soldier_that_throws_javelins_and_can_be_shot_down() {
 }
 
 #[test]
+fn royal_decree_soldiers_block_players() {
+    // `RoyalDecree.prefab`: a solid capsule (r 0.5) on a rigidbody on layer `Player`, which the physics matrix makes
+    // collide with `OurPlayer` and `BotPlayer`. Caesar walks east into his own soldier (3 m ahead): he stops with
+    // his body (r 0.3 x scale 0.95 = 0.285) against it, centres 0.5 + 0.285 = 0.785 apart. The same walk without a
+    // soldier goes past its place. The enemy stands 30 m west, behind Caesar.
+    let walk = |summon: bool| {
+        let (mut w, c, e) = duel("lol.1v1.champions.caesar", -30.0);
+        let start = w.avatar(c).unwrap().pos.x;
+        if summon {
+            w.step(&[press(c, EAST), idle(e, WEST)]);
+        }
+        // The 0.8 s channel (16 ticks), then 3 s forward.
+        for _ in 0..16 {
+            w.step(&[idle(c, EAST), idle(e, WEST)]);
+        }
+        let fwd = PlayerInput {
+            move_y: 1.0,
+            ..idle(c, EAST)
+        };
+        for _ in 0..60 {
+            w.step(&[fwd, idle(e, WEST)]);
+        }
+        let soldier = defence(&w).soldiers.first().map(|s| s.pos.x);
+        (start, w.avatar(c).unwrap().pos, soldier)
+    };
+    let (start, at, soldier) = walk(true);
+    let soldier = soldier.unwrap();
+    assert!((soldier - (start + 3.0)).abs() < 1e-3);
+    assert!(
+        (soldier - 0.785 - at.x).abs() < 0.01,
+        "{} {}",
+        at.x,
+        soldier
+    );
+    assert!((at.z - Z0).abs() < 1e-3);
+    let (_, free, none) = walk(false);
+    assert!(none.is_none());
+    assert!(free.x > soldier + 1.0, "{}", free.x);
+}
+
+#[test]
 fn royal_decree_keeps_two_soldiers_and_two_stocks() {
     // MaxStock 2 with ReuseDelay 0.8 s (16 ticks); MaxCapacity 2: a third soldier removes the oldest. The mode's
     // cooldown multiplier at 0 refills the stocks at once so the third summon need not wait 12 s.

@@ -1103,6 +1103,14 @@ pub(crate) fn construct_solids(
     defence::construct_solids(w, shooter)
 }
 
+/// The constructs that block players' movement: Royal Decree's living soldiers (`defence::body_solids`).
+pub(crate) fn body_solids(w: &World) -> Vec<crate::collide::Solid> {
+    if w.abilities.is_none() {
+        return Vec::new();
+    }
+    defence::body_solids(w)
+}
+
 /// The constructs a blast of `source` at `pos` with radius `r` reaches, once each, with the point its damage is
 /// measured from (`ExplosionProcessor.ProcessColliderHit`).
 pub(crate) fn construct_targets(

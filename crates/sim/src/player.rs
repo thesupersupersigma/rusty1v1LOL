@@ -424,12 +424,16 @@ impl Default for Mods {
 }
 
 /// One movement step for a human avatar. Emits `Jumped`, `Landed` and `CrouchChanged`; returns
-/// the fall height when it just landed (fall damage is the caller's, it needs health).
+/// the fall height when it just landed (fall damage is the caller's, it needs health). `bodies` block the
+/// body but are no ground: rigidbodies on the `Player` layer, which `groundLayer` leaves out (Royal Decree's
+/// soldiers).
+#[allow(clippy::too_many_arguments)]
 pub fn move_avatar(
     a: &mut Avatar,
     input: &PlayerInput,
     cfg: &Config,
     solids: &[&Solid],
+    bodies: &[Solid],
     mods: &Mods,
     events: &mut Vec<SimEvent>,
 ) -> Option<f32> {
@@ -578,7 +582,7 @@ pub fn move_avatar(
     }
 
     if mods.collide {
-        sweep(a, cfg, solids);
+        sweep(a, cfg, solids, bodies);
     } else {
         a.pos += a.vel * dt;
     }
@@ -713,7 +717,7 @@ fn dive_velocity(a: &mut Avatar, input: &PlayerInput, cfg: &Config) -> Vec3 {
 
 /// Moves by `vel * dt` in sub-steps no longer than half the capsule radius, pushing out of every
 /// solid after each one and removing the velocity into the contact (slide).
-fn sweep(a: &mut Avatar, cfg: &Config, solids: &[&Solid]) {
+fn sweep(a: &mut Avatar, cfg: &Config, solids: &[&Solid], bodies: &[Solid]) {
     let (spheres, r) = body_spheres(cfg, a.crouched);
     let dist = a.vel.length() * cfg.dt;
     // shortcut: at most 64 sub-steps (77 m/s; falls are cut off at the map bounds), raise it if
@@ -725,7 +729,7 @@ fn sweep(a: &mut Avatar, cfg: &Config, solids: &[&Solid]) {
         for _ in 0..4 {
             let mut hit = false;
             for s in spheres {
-                for b in solids {
+                for b in solids.iter().copied().chain(bodies) {
                     if let Some((nrm, depth)) = b.sphere_contact(a.pos + s, r) {
                         a.pos += nrm * depth;
                         let vn = a.vel.dot(nrm);
