@@ -11,6 +11,7 @@ use glam::Vec3;
 use rusty1v1_sim::bot::{BotKind, Brain, Nav};
 use rusty1v1_sim::brbots::{self, Attack, BrBot, State};
 use rusty1v1_sim::game::Phase;
+use rusty1v1_sim::player::{Avatar, AvatarKind};
 use rusty1v1_sim::rng::Rng;
 use rusty1v1_sim::{EntityId, PlayerInput, SimEvent, World};
 
@@ -689,4 +690,65 @@ fn names_and_skins_from_the_original() {
     }
     let practice = world_on("BotsPracticeMatchFTUE", "BR_Practice_City");
     assert_eq!(brbots::skin(&f, &practice, 0, &mut rng), None);
+}
+
+#[test]
+fn a_bot_gets_past_a_player_standing_in_its_way() {
+    // Players block each other (`DynamicsManager.asset` layer matrix: `BotPlayer` against `Player` and `BotPlayer`).
+    // The original's bots have no avoidance: a body in the way slides the capsule round it, and `HandleBotMobility`
+    // jumps when it moved under 0.4 m in 0.5 s. A body that is never a target (an AimTrainer dummy, also a
+    // `BotPlayer`) stands on the straight line between the two nodes of the bot's loop; the bot still reaches the far
+    // node without passing through it.
+    let mut m = Match::new("BotsPracticeMatch", "BR_City", 1, 5);
+    assert!(m.until(400, |m| m.in_progress()));
+    let b = m.id(0);
+    put(&mut m.w, m.human, Vec3::new(500.0, 0.0, 500.0), 0.0);
+    m.land();
+    let nav = Nav::of(&m.w).unwrap();
+    let clear = |a: Vec3, b: Vec3| {
+        [0.3, 1.0, 1.7]
+            .iter()
+            .all(|&h| rusty1v1_sim::bot::line_of_sight(&m.w, a + Vec3::Y * h, b + Vec3::Y * h))
+    };
+    let (u, v) = (0..nav.graph.nodes.len() as u32)
+        .flat_map(|u| {
+            nav.graph.nodes[u as usize]
+                .links
+                .iter()
+                .map(move |&v| (u, v))
+        })
+        .find(|&(u, v)| {
+            let (a, b) = (nav.pos(u), nav.pos(v));
+            (10.0..25.0).contains(&a.distance(b)) && a.y.abs() < 0.1 && clear(a, b)
+        })
+        .expect("an open edge");
+    let (pu, pv) = (nav.pos(u), nav.pos(v));
+    let bot = &mut m.bots[0].1;
+    (bot.nodes, bot.cur, bot.intermediate) = (brbots::loop_through(&nav, &[pu, pv]), 0, 0);
+    put(&mut m.w, b, pu + Vec3::Y * 0.5, 0.0);
+    let d = m.w.avatars.len() as EntityId;
+    let kind = AvatarKind::Dummy {
+        respawn_delay: None,
+        die_in_one_hit: false,
+    };
+    m.w.avatars
+        .push(Avatar::new(d, kind, pu.lerp(pv, 0.5), 0.0));
+    // Closest approach of the two bodies' centres and whether the bot got to the far node.
+    let (mut closest, mut reached) = (f32::MAX, false);
+    for _ in 0..1200 {
+        m.step(PlayerInput::default());
+        let (h, a) = (m.w.avatars[d as usize].pos, m.w.avatars[b as usize].pos);
+        closest = closest.min(h.distance(a));
+        if Vec3::new(a.x - pv.x, 0.0, a.z - pv.z).length() < 1.0 {
+            reached = true;
+            break;
+        }
+    }
+    // Two capsules of radius 0.285 never overlap: centres at least 0.57 apart (less a contact's slop), more when one
+    // jumps over the other.
+    assert!(closest > 0.55, "the bot walked through the body: {closest}");
+    assert!(
+        reached,
+        "the bot never got past the body (closest {closest})"
+    );
 }

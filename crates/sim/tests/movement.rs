@@ -268,3 +268,39 @@ fn team_modes_without_score_on_death_use_a_random_spawn() {
     let to = left_to(&ev).expect("left the map");
     assert!(w.cfg.map.spawns.single.iter().any(|s| s.position == to));
 }
+
+/// A walks east (+X) for 3 s towards B, who stands 3 m ahead; returns A's and B's final x.
+fn walk_into(race: bool) -> (f32, f32) {
+    let (mut w, a) = world_with_player("Practice", 3);
+    if race {
+        w.cfg.mode.win_condition_type = rusty1v1_data::modes::WinConditionType::Race;
+    }
+    let b = w.add_player(&mut Vec::new());
+    place(&mut w, a, 40.0, -50.0);
+    place(&mut w, b, 43.0, -50.0);
+    let east = -std::f32::consts::FRAC_PI_2;
+    let input = |p, move_y| PlayerInput {
+        player: p,
+        yaw: east,
+        slot: Some(2),
+        move_y,
+        ..Default::default()
+    };
+    for _ in 0..60 {
+        w.step(&[input(a, 1.0), input(b, 0.0)]);
+    }
+    (w.avatar(a).unwrap().pos.x, w.avatar(b).unwrap().pos.x)
+}
+
+#[test]
+fn players_block_each_other() {
+    // `DynamicsManager.asset` m_LayerCollisionMatrix: `OurPlayer`/`BotPlayer` collide with `Player`, so A stops with
+    // the two capsules touching: radius 0.3 x root scale 0.95 = 0.285 each, centres 0.57 apart. B (standing, no
+    // input) is pushed by nobody: the original's bodies are moved only by their own controller.
+    let (a, b) = walk_into(false);
+    assert!((b - 43.0).abs() < 1e-3, "{b}");
+    assert!((b - a - 0.57).abs() < 0.01, "{a} {b}");
+    // Race modes put the others on `PlayerNoCollision` (`PlayerController.cs:412-415`): 6 m/s x 3 s = 18 m on.
+    let (a, _) = walk_into(true);
+    assert!(a > 55.0, "{a}");
+}

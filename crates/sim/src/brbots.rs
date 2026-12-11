@@ -931,7 +931,7 @@ impl BrBot {
             let d = p - a.pos;
             let (s, c) = crate::math::sin_cos(yaw);
             let (fwd, right) = (Vec2::new(-s, -c), Vec2::new(c, -s));
-            let flat = Vec2::new(d.x, d.z);
+            let flat = round_bodies(w, me, Vec2::new(d.x, d.z));
             let local = Vec2::new(flat.dot(right), flat.dot(fwd)).normalize_or_zero();
             // `Sprint(false)` runs (`vThirdPersonAnimator`: tier 1 instead of 1.5); the port always sprints, so
             // a run is the same input scaled by run / sprint speed.
@@ -1296,4 +1296,31 @@ impl BrBot {
             .collect();
         (!others.is_empty()).then(|| others[self.rng.index(others.len())])
     }
+}
+
+/// The walk `to` (flat, towards the goal) turned 45° away from the nearest living body standing in the way: within
+/// 1.2 m ahead, its centre under 0.7 m (two body radii and a margin) off the line, the goal beyond it. **(inferred)**
+/// The original's bots have no avoidance (no `NavMeshAgent`; `BotMovement` pushes straight at the next point and
+/// `HandleBotMobility` only jumps when stuck), but its physics slides capsules round each other; ours meet a body
+/// exactly head-on and would stop there, so the bot steps round it (players block each other since Task 18).
+fn round_bodies(w: &World, me: EntityId, to: Vec2) -> Vec2 {
+    let a = &w.avatars[me as usize];
+    let (dir, far) = (to.normalize_or_zero(), to.length());
+    let ahead = |o: &crate::player::Avatar| {
+        let rel = Vec2::new(o.pos.x - a.pos.x, o.pos.z - a.pos.z);
+        let (along, side) = (rel.dot(dir), dir.perp_dot(rel));
+        (o.id != me && o.alive && along > 0.0 && along < 1.2_f32.min(far) && side.abs() < 0.7)
+            .then_some((along, side))
+    };
+    let Some((_, side)) = w
+        .avatars
+        .iter()
+        .filter_map(ahead)
+        .min_by(|x, y| x.0.total_cmp(&y.0))
+    else {
+        return to;
+    };
+    // `perp` is a quarter turn counter-clockwise; step to the side the body is not on (clockwise when dead ahead).
+    let away = if side >= 0.0 { -dir.perp() } else { dir.perp() };
+    (dir + away).normalize() * far
 }

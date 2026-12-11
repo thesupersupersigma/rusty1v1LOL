@@ -174,8 +174,12 @@ pub fn run_nudged(frames: Frames, net: Net, mut nudge: Option<Vec3>) -> Report {
         }
     };
     let me = sim.me;
-    let mut look = sim.world().avatar(me).unwrap().yaw;
-    let mut remote_yaw = 0.0f32;
+    // Nobody walks into a body (players block each other since Task 18). The two spawn at (40, -50) and (60, -50) in
+    // join order; the Practice dummies stand east of them (`practice.ron`: (60, -55), (60, -45), (67.68, -55..-45)).
+    // The own player walks west (-X) along z = -50, the other north-west, 3.5 m clear of the dummy at (60, -45) and
+    // off the own player's line from either spawn.
+    let mut look = std::f32::consts::FRAC_PI_2;
+    let mut remote_yaw = 3.0 * std::f32::consts::FRAC_PI_4;
     // Two machines: the server's ticks are out of phase with the client's frames and its clock
     // runs 0.05 % slow.
     let (mut t, mut server_next) = (0.0f64, 0.023f64);

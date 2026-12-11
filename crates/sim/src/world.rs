@@ -939,6 +939,33 @@ impl World {
         events.push(SimEvent::LeftBoundaries { player: id, to });
     }
 
+    /// The other living players' capsules, which block `id`: the physics matrix (`DynamicsManager.asset`
+    /// `m_LayerCollisionMatrix`) makes `OurPlayer` (the local player, `PlayerController.cs:431`) and `BotPlayer`
+    /// (`:426`) collide with `Player` and `BotPlayer`, so every body is stopped by every other, teammates too. Race
+    /// modes put the others on `PlayerNoCollision` (`PlayerController.cs:412-415`), and a body whose colliders are
+    /// off (Bat Swarm's flight, [`player::Mods::collide`]) blocks nobody; a dash or slice and its post delay ignore
+    /// every other player both ways (`Physics.IgnoreCollision`, `DashBehaviour.cs:91-103`).
+    fn player_bodies(&self, id: EntityId) -> Vec<Solid> {
+        let race = self.cfg.mode.win_condition_type == rusty1v1_data::modes::WinConditionType::Race;
+        if race || crate::abilities::passes_players(self, id) {
+            return Vec::new();
+        }
+        self.avatars
+            .iter()
+            .filter(|o| o.id != id && o.alive)
+            .filter(|o| !crate::abilities::passes_players(self, o.id))
+            .filter(|o| crate::abilities::mods(self, o.id).collide)
+            .map(|o| {
+                let (s, r) = player::body_spheres(&self.cfg, o.crouched);
+                Solid::Capsule {
+                    a: o.pos + s[0],
+                    b: o.pos + s[2],
+                    r,
+                }
+            })
+            .collect()
+    }
+
     fn act(&mut self, id: EntityId, input: &PlayerInput, events: &mut Vec<SimEvent>) {
         let mods = crate::abilities::mods(self, id);
         // Only solids within reach of this tick's motion matter to the controller: 3 m covers the
@@ -961,6 +988,7 @@ impl World {
             .collect();
         let bodies: Vec<Solid> = crate::abilities::body_solids(self)
             .into_iter()
+            .chain(self.player_bodies(id))
             .filter(|s| near(s.aabb()))
             .collect();
         let (cfg, a) = (&self.cfg, &mut self.avatars[id as usize]);

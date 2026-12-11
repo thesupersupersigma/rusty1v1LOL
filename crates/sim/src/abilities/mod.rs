@@ -1103,6 +1103,11 @@ pub(crate) fn construct_solids(
     defence::construct_solids(w, shooter)
 }
 
+/// `id` passes through other players (a dash or slice, `mobility::passes_players`).
+pub(crate) fn passes_players(w: &World, id: EntityId) -> bool {
+    w.abilities.is_some() && mobility::passes_players(w, id)
+}
+
 /// The constructs that block players' movement: Royal Decree's living soldiers (`defence::body_solids`).
 pub(crate) fn body_solids(w: &World) -> Vec<crate::collide::Solid> {
     if w.abilities.is_none() {

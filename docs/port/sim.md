@@ -222,6 +222,36 @@ Shared by the six wave-2 families (`docs/port/modes-plan.md` §4a); each family 
   `simcli` scenarios hash as in v0.11.0.
 * Box fights keep the sniper in its slot and refuse its key (`WeaponsController.cs:1558`; Task 11 removed it).
 
+## Players block each other (Task 18)
+
+The original's physics matrix (`ProjectSettings/DynamicsManager.asset` `m_LayerCollisionMatrix`, layer names in
+`TagManager.asset`) makes the local player (`OurPlayer`, layer 19, `PlayerController.cs:431`) and bots (`BotPlayer`,
+31, `:426`) collide with `Player` (8) and `BotPlayer`: every body stops every other, teammates and training targets
+too. The sim does the same in `World::player_bodies`: each living player's capsule (`player::body_spheres`, standing or
+crouched) joins the solids of the movement sweep of every other player, like Royal Decree's soldiers
+(`abilities::body_solids`). Exceptions, each from the original:
+
+| Case | Rule | Source |
+|---|---|---|
+| Race modes | the others are on `PlayerNoCollision`: nobody blocks | `PlayerController.cs:412-415` |
+| A dash or slice | the dasher ignores every other player both ways, until its `PostDashDelay` / `PostDashActionDelay` after it ends (`mobility::Player::through_until`) | `DashBehaviour.cs:91-103`, `SliceBehaviour.cs:116-137` |
+| Bat Swarm's flight | the body's colliders are off (`Mods::collide`) | `BatSwarmBehaviour` |
+| Dead players | no body | – |
+
+Standing on another player's head is not ground (the ground check ignores bodies, as the original's `groundLayer`
+has no player layer), so a body on top slides off. A pushed body does not move: each body is moved only by its own
+controller in the original, and ours by its own input.
+- **Prediction** stays exact for the own player away from others (`crates/client/src/sim/smooth.rs`: 0 corrections
+  offline and over a loopback); against another player the client predicts against where that player was in the newest
+  snapshot, so a contact with a moving player can be corrected one round trip later, like any other prediction of
+  someone else's action (`netcode.md` §5).
+- **Bots** (BR) have no avoidance in the original (no `NavMeshAgent`; `HandleBotMobility` jumps when stuck). Ours meet a
+  body exactly head-on where Unity's capsules would slide, so **(inferred)** a BR bot turns its walk 45° away from a
+  living body within 1.2 m ahead (`brbots::round_bodies`; test `a_bot_gets_past_a_player_standing_in_its_way`).
+- **Hashes:** no `simcli` scenario changed (none walks into another body); the WeaponTest projectile scenario
+  (`crates/sim/tests/projectile.rs` `SCENARIO_HASH`, `0x5853_4e76_1315_9cab` → `0x9d90_78e4_02b4_023a`) did: its walk
+  to the platform meets a training target. The client's smoothness test now walks clear of the Practice dummies.
+
 ## (inferred) list
 
 Head hitbox (radius 0.16 × 0.95, centre at the capsule top); dummy immunity none; dummies do not

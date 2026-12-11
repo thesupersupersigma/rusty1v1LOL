@@ -407,7 +407,8 @@ fn the_scenario_is_deterministic() {
 }
 
 // Task 13 merge: the datagen transform fix (WeaponTestOffline rounding) and the grounding tolerance moved it.
-const SCENARIO_HASH: u64 = 0x5853_4e76_1315_9cab;
+// Task 18: players block each other; the walk to the platform now meets a target (`BotPlayer` layer) on the way.
+const SCENARIO_HASH: u64 = 0x9d90_78e4_02b4_023a;
 
 /// `tests/weapons_rpg_barrels.ron` (a simcli scenario, kept out of `tools/simcli/scenarios/`: WeaponTest's
 /// walking targets are moved by the room's brains, which the bare sim of simcli and of the client's loopback test

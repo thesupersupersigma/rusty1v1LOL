@@ -119,6 +119,8 @@ with a good one). Measurements: §9b.
   tick`); a wrong guess is gone within a round trip. A snapshot that moves the own player's
   predicted position is drawn as a correction that fades out over about 100 ms (more than 2 m, or
   a spawn: at once); on a LAN there are none (section 9).
+  Since Task 18 players block each other (`sim.md` "Players block each other"): the replay meets the other players
+  where the newest snapshot has them, so walking into a moving player may be corrected a round trip later.
 - **Interpolation:** other players are drawn on the client's own clock, `delay` ticks behind it,
   between the two snapshots around that moment (position, yaw the short way round, pitch); never
   past the newest snapshot. The delay is fitted to how late snapshots arrived in the last 2 s

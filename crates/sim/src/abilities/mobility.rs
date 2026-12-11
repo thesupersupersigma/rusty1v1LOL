@@ -62,6 +62,9 @@ pub struct Player {
     pub since_attacked: f32,
     pub since_damaged: f32,
     pub boosted: bool,
+    /// `Physics.IgnoreCollision` with every other player after a dash or slice ended: until this tick (its
+    /// `PostDashDelay` / `PostDashActionDelay`, `DashBehaviour.cs:80-103`, `SliceBehaviour.cs:116-137`).
+    pub through_until: Option<u64>,
 }
 
 /// A dash (`DashBehaviour`) or a slice (`SliceBehaviour`).
@@ -283,6 +286,11 @@ fn can_act(w: &World, id: EntityId) -> bool {
 
 /// Bat Swarm's flight turns the player's colliders off (`SetState`: `nonTriggerCollider.enabled = false`): shots,
 /// projectiles and blasts pass through.
+/// A dash or slice and its post delay ignore every other player's colliders (`ToggleDashState`/`ToggleSliceState`).
+pub fn passes_players(w: &World, id: EntityId) -> bool {
+    player(w, id).is_some_and(|p| p.rush.is_some() || p.through_until.is_some_and(|t| w.tick < t))
+}
+
 pub fn intangible(w: &World, id: EntityId) -> bool {
     player(w, id).is_some_and(|p| p.flight.is_some())
 }
@@ -819,6 +827,15 @@ fn end_rush(w: &mut World, id: EntityId, events: &mut Vec<SimEvent>) {
         return;
     };
     w.avatars[id as usize].vel = if r.slice { Vec3::ZERO } else { r.keep };
+    let delay = def(w, r.ability).constant(if r.slice {
+        "PostDashActionDelay"
+    } else {
+        "PostDashDelay"
+    });
+    let until = w.tick + ticks(delay, w.cfg.dt) as u64;
+    if let Some(p) = player_mut(w, id) {
+        p.through_until = Some(until);
+    }
     push(
         events,
         id,
