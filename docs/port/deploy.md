@@ -316,10 +316,10 @@ container's own settings (`RUSTY1V1_DB`, `RUSTY1V1_PROFANITY`), so no paths are 
 ```sh
 cd ~/rusty1v1LOL
 C=$(docker ps --filter name=rusty1v1 --format '{{.Names}}' | head -1); echo "$C"   # the app's container
-docker exec "$C" rusty1v1-server admin list-accounts                # id, name, guest/access, created (no tokens, no emails)
-docker exec "$C" rusty1v1-server admin delete-account Alpha         # an account and all of its rows
-docker exec "$C" rusty1v1-server admin rename Alpha Bravo           # a display name (filtered, unique)
-docker exec "$C" rusty1v1-server admin reset-recovery Alpha         # a new recovery code, printed once
+docker exec "$C" /app/rusty1v1-server admin list-accounts                # id, name, guest/access, created (no tokens, no emails)
+docker exec "$C" /app/rusty1v1-server admin delete-account Alpha         # an account and all of its rows
+docker exec "$C" /app/rusty1v1-server admin rename Alpha Bravo           # a display name (filtered, unique)
+docker exec "$C" /app/rusty1v1-server admin reset-recovery Alpha         # a new recovery code, printed once
 ```
 
 `<who>` is a display name in any case, or `#<id>` from the list (guests who never chose a name have none).
