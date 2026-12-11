@@ -97,8 +97,9 @@ from the converted layout, works), **disabled** (shown as the original shows it 
 | Shop, BuyItemPreview, GeneralItemPreview, PurchaseSuccess, CoinPurchaseSuccess, PremiumPurchaseSuccess, OpenLootbox, LootboxPurchaseSuccess, LootboxItemPreview, GachaSkinsResults, ProductReceived, RewardClaim, SubscriptionRewards | | | Store, purchases, gacha | `ProductsV9`, `StoreSettingsV13`, `product/*`, `lootBox/*` | hidden: economy (backend.md §9); the original without its servers never reaches the menu at all (backend.md §0.6) |
 | TrophyRoad | `AccountRoadScreen` #128412 | 1 1 1 0 1 | The rank road: a tier item per rank (icon, `<DIVISION> <n>`, trophies needed, bar, rewards) | rank road (`backend.md` §9.1) | done (Task 14) when signed in, opened from the lobby's rank bar; rewards left out (none here) |
 | Quests | `ChallengesScreen` #101764, `QuestsContent` #2743 | 1 0 1 0 0 | Daily / Seasonal tabs, quests with progress and claim, daily bonus, streak, countdown | `challenges/*`, `ChallengesV2` | done when signed in (Task 14, `backend.md` §9.2), from the lobby's `QuestsButton` #60940; offline hidden |
-| BattlePass, AlbumScreen, SetScreen | | | Progression | `battlePass/*` | hidden: backend |
+| BattlePass | `BattlePassScreen` #6917 | 1 0 1 0 1 | The LOL Pass: tiers with their free and premium rewards, the bar between tiers, XP to the next tier, season countdown, "lol pass" / "quests" tabs, premium "Activate" | `battlePass/*`, `BattlePassV4` | done when signed in (Task 17, §15, `backend.md` §11): the free track only; premium (bought) left out of the screen |
 | Leaderboards, ProgressionEvent | `LeaderboardsScreen` #8733, `SpecialEventScreen` #1184 | 1 0 1 0 0 | Boards with tabs and rows; an event's tiers, progress, claims | `leaderboards/*`, `progressionEvents/*` | done when signed in (Task 17, §15, `backend.md` §12) |
+| AlbumScreen, SetScreen | | | Progression | `albums/*` | hidden: backend |
 | Party (Party Up) | `PartyUpScreen` #223 | 1 1 1 0 0 | "Create party", party code field, "Join with code", "Play with friends" → Friends | `friends/*`, Photon party rooms | done when signed in (Task 14, `backend.md` §9.3): create, join with the 5-digit code, Go to Friends; copy/share hidden (no clipboard) |
 | Friends | `FriendsScreen` #96165 | 1 1 1 0 0 | Tabs Friends / Recent / Invites, "Online (n)", rows (`FriendDisplayItem`: name, status, last online, Invite, Join, Full, Accept, Reject, options → Remove with a confirmation), add by id | `UserFriends`, Photon Chat status | done when signed in: friends added **by display name** (the field still says "Enter friend ID"); Recent stays empty (no history kept); copy id, paste, invite link hidden |
 | GuardianEmail | | | Age gate | `ageGate/*` | hidden: backend |
@@ -519,3 +520,32 @@ login, `LeaderboardsLobbyButton.SetVisibility`; the event's XP and model a user,
 | Event | `SpecialEventScreen` #1184 (`ProgressionEventScreen`, `ProgressionEventsTierItem`, `ProgressionEventsInfoToolTip`), lobby `ProgressionEventsHolder/ProgressionEventButton` #95510 | `events.rs`: ten tier items (XP, the reward's sprite and amount, the bar filled from the previous tier, the XP tooltip over the bar being filled, Claim when reached, the check when claimed), the last-tier item, the countdown (`d'd 'h'h 'm'm'`), the info text and the "?" tooltip with the actions, GO PLAY! → modes; the lobby button's countdown ("Ended" after) and badge while a tier waits. The event's art was downloaded (logo, banner, XP icon, tier pictures): the name is drawn where the logo was, the XP icons are left out, the scene's background and lobby icon stay. No "Get more!" (nothing sold), the tooltip's own background (`tooltip.asset` on a content-size-fitted `bg`) is not drawn, no claim animations or flying icons, no toasts ("Claim Failed", "Get more event points to unlock tier") |
 
 Screenshots: `ignored/screenshots/task17/screens/`.
+## 17. Task 17 (B2, battle pass, daily spins, currencies)
+
+Rules and endpoints: [backend.md](backend.md) §11. Client: `battle_pass.rs`, `spins.rs`, `currency.rs`.
+
+* **Battle pass screen** (`battle_pass` in `ui.ron`: `BattlePassScreen` #6917): converted without the premium track
+  (its side panel and background stripes, the sticky "Activate" panel, the buy scripts, each tier's premium and
+  unique items and tier-up button), the about popup, the item preview and the info button; `Grid` #6918 keeps its
+  first `TierItem` (`KEEP_FIRST_ID`), copied once per tier (trees `battle_pass_tier<n>`, so `--auto` can click
+  `battle_pass_tier1/FreeItem`). `BattlePassScreenManager.SetGrid` → `TierItem.InitBar` (bar from the last tier,
+  off for a free tier 0; tier number achieved / not; the crown on the last) and `BattlepassItemDisplay.Init` (reward
+  icon `lol-coin` / `lol-token` / `free-spin-icon-p1` / `BluePrints_Icon_Champion`, the amount, `Claimed`,
+  `ClaimButton` and the claimable glow); `BPProgressionDisplay` (next tier, fill, `xp/length` or "Complete",
+  inferred text); the timer (`{0}d {1}h`, under a day `H:M:S`); then `ScrollToTierItem` puts the current tier 1.5
+  cells from the left (a jump, not the original's slide). `RewardsMask`'s `ScrollRect` content is its direct `Grid`
+  (`ui/mod.rs` now finds a `Grid` content too). The masks that do not show their graphic (`m_ShowMaskGraphic` 0:
+  `RewardsMask`, the items' `BackgroundMaskHolder` and `Mask`) are drawn by the converter; this screen clears them
+  (the converter itself is left as it is). Clicks: a reached reward claims it; a locked one toasts
+  "Earn more XP to unlock this tier"; the quests tab opens Quests. The season's background and banner art
+  (`BackgroundImage`, `banner_image`) were remote: the scene's defaults stay.
+* **Lobby:** the battle pass button's two variants (`BattlePassButtonNoNotifications` / `WithNotifications` with the
+  claimable count, `BPMenuBar`); the free prizes button (`FreePrizesButtonHolder`, only it of its row) while a spin
+  is available, a click spins, the toast tells the reward. They and the top panel's currencies run after the menu
+  (which hides them whenever it redraws) and show only signed in.
+* **Top panel:** `CurrenicesHolder` (coins, tokens; the tokens meter gets the `lol-token` icon as
+  `CurrencyMeterDisplay.Init` does) where `ShowCurrency` is on: lobby, battle pass, trophy road, champion overview.
+* Not converted: the daily spin popup and the roulette (a prefab, not in the scene's tree; see backend.md §11.3), the
+  battle pass XP panels of the result screens.
+* `ui_assets.py` must run again into the shared folder at release (new sprites of the battle pass screen).
+* Screenshots: `ignored/screenshots/task17/battlepass/`.

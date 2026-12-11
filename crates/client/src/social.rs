@@ -128,7 +128,8 @@ impl Social {
         self.party().is_some_and(|p| Some(p.leader) == me)
     }
 
-    fn toast(&mut self, s: impl Into<String>) {
+    /// Shows `s` in the menu's toast (`UiManager._toastMessage`) for a while.
+    pub fn toast(&mut self, s: impl Into<String>) {
         self.toast = Some((s.into(), TOAST_SECONDS));
     }
 

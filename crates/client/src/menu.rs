@@ -128,6 +128,7 @@ const MENU_SCREENS: &[(&str, Option<Screen>)] = &[
     ("leaderboards", Some(Screen::Leaderboards)),
     ("event_background", Some(Screen::ProgressionEvent)),
     ("event", Some(Screen::ProgressionEvent)),
+    ("battle_pass", Some(Screen::BattlePass)),
     ("top_panel", None),
     ("loader", None),
 ];
