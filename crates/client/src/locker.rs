@@ -7,8 +7,11 @@
 //! Decisions and differences:
 //! * **The Skins category is switched on.** In this build its button (`Button_Category_Skins` #43218) is
 //!   off and the screen opens on `Special` (the Pickaxes button, `_defaultCategory: 4`): skins moved to
-//!   the champion screens, which need the backend. Here the locker opens on Skins and lists the 27 skins
-//!   of `skins.ron`, every one owned (no backend, no store).
+//!   the champion screens, which need the backend. Here the locker opens on Skins and lists the skins of the
+//!   champion played (a champion wears only its own, Task 17: `api::champion_skins`; the original's
+//!   `GetAllSkins` listed every skin, and equipping one made it its own champion's equipped skin, worn only when
+//!   that champion is played (`PlayerSkinService.EquipSkin`, `MenuPlayer.OnSkinEquipped`): listing the played
+//!   champion's skins is that rule without equips that change nothing on screen **(inferred)**), every one owned.
 //! * **Pickaxes** (`SpecialCategoryController`: the weapon skins of type `Melee`), **Emotes** and **Stickers**
 //!   (`EmotesCategoryController` with `_emoteType` Dance / Sticker) list `locker.ron` (Task 13), every item owned
 //!   **(inferred**: ownership is the backend's). A pickaxe is equipped like a skin (select, then press again;
@@ -33,9 +36,11 @@ use bevy::prelude::*;
 use bevy::render::render_resource::TextureFormat;
 use bevy::ui::RelativeCursorPosition;
 use bevy::world_serialization::WorldInstanceReady;
+use rusty1v1_data::combat::AbilitiesFile;
 use rusty1v1_data::locker::EmoteKind;
 use rusty1v1_data::skins::{Rarity, Skin, SkinsFile};
 use rusty1v1_data::DataPack;
+use rusty1v1_protocol::api::champion_skins;
 use rusty1v1_sim::EntityId;
 
 use crate::boot::Game;
@@ -113,11 +118,11 @@ pub struct Entry {
     pub rarity: Rarity,
 }
 
-/// A category's list in the original's order, of `filter`'s rarity. Skins: [`items`]; the others in `locker.ron`'s
-/// order (`GetAllProducts`; with one rarity the rarity sort keeps it).
-pub fn entries(data: &DataPack, cat: Category, filter: Filter) -> Vec<Entry> {
+/// A category's list in the original's order, of `filter`'s rarity. Skins: [`items`] of `champion`; the others in
+/// `locker.ron`'s order (`GetAllProducts`; with one rarity the rarity sort keeps it).
+pub fn entries(data: &DataPack, cat: Category, filter: Filter, champion: &str) -> Vec<Entry> {
     let all: Vec<Entry> = match cat {
-        Category::Skins => items(&data.skins, None)
+        Category::Skins => items(&data.abilities, &data.skins, champion, None)
             .into_iter()
             .map(|s| Entry {
                 id: s.id.clone(),
@@ -166,7 +171,7 @@ pub fn pickaxe<'a>(data: &'a DataPack, profile: &Profile) -> &'a str {
 /// `IsProductEquipped` in a category.
 pub fn is_equipped(data: &DataPack, profile: &Profile, cat: Category, id: &str) -> bool {
     match cat {
-        Category::Skins => equipped(&data.skins, profile) == id,
+        Category::Skins => crate::champions::worn(data, profile) == id,
         Category::Pickaxes => pickaxe(data, profile) == id,
         Category::Emotes | Category::Stickers => crate::emote_view::slots(&data.locker, profile)
             .iter()
@@ -223,36 +228,33 @@ pub(crate) fn rarity_color(r: Rarity) -> Color {
     Color::srgb(red, g, b)
 }
 
-/// The equipped skin (`IsProductEquipped`): the profile's, else the starting default.
-pub fn equipped<'a>(skins: &'a SkinsFile, profile: &Profile) -> &'a str {
-    profile
-        .skin
-        .as_deref()
-        .and_then(|id| skins.by_id(id))
-        .unwrap_or_else(|| skins.default_skin())
-        .id
-        .as_str()
-}
-
 /// The list in the original's order (`CategoryController.GetScrollerItemsOfCategory`,
-/// `DEC/Locker/Category/CategoryController.cs:130-144`): the skins of the filter, the locker's default
-/// skins first (`GameProperties._lockerDefaultSkins` = `[quick.default]`, skins.ron's `default`), then the
-/// rest by rarity; LINQ's `orderby` is stable, so equal rarities keep skins.ron's order. All are owned
-/// here, so there are no locked items after them.
-pub fn items(skins: &SkinsFile, filter: Filter) -> Vec<&Skin> {
-    let mut list: Vec<&Skin> = skins
-        .skins
-        .iter()
+/// `DEC/Locker/Category/CategoryController.cs:130-144`): `champion`'s skins of the filter, its default skin first
+/// (the original's `GameProperties._lockerDefaultSkins` = `[quick.default]`, Quick's: here the shown champion's
+/// **(inferred)**), then the rest by rarity; LINQ's `orderby` is stable, so equal rarities keep skins.ron's order.
+/// All are owned here, so there are no locked items after them.
+pub fn items<'a>(
+    a: &'a AbilitiesFile,
+    skins: &'a SkinsFile,
+    champion: &'a str,
+    filter: Filter,
+) -> Vec<&'a Skin> {
+    let default = champion_skins::default_of(a, skins, champion).map(|s| s.id.as_str());
+    let mut list: Vec<&Skin> = champion_skins::skins_of(a, skins, champion)
         .filter(|s| filter.is_none_or(|f| rarity(s) == f))
         .collect();
-    list.sort_by_key(|s| (s.id != skins.default, rarity(s) as usize));
+    list.sort_by_key(|s| (Some(s.id.as_str()) != default, rarity(s) as usize));
     list
 }
 
 /// Which rarity filters show (`CategoryController.HandleFilterButtonActivation`, `:146-165`): the ones
 /// some item of the category has. `All` always shows.
-pub fn filter_shown(data: &DataPack, cat: Category, filter: Filter) -> bool {
-    filter.is_none_or(|f| entries(data, cat, None).iter().any(|e| e.rarity == f))
+pub fn filter_shown(data: &DataPack, cat: Category, filter: Filter, champion: &str) -> bool {
+    filter.is_none_or(|f| {
+        entries(data, cat, None, champion)
+            .iter()
+            .any(|e| e.rarity == f)
+    })
 }
 
 /// The locker's state (`LockerScreenController`, `CategoryController`, `LockerScrollerController`).
@@ -282,6 +284,8 @@ pub struct Locker {
     texture: Option<Entity>,
     /// The items in the list: (skin id, tree root).
     items: Vec<(String, Entity)>,
+    /// The champion played when it opened: whose skins the Skins category lists.
+    champion: String,
 }
 
 impl Locker {
@@ -295,7 +299,10 @@ impl Locker {
         self.filter = None;
         self.selected = None;
         self.customizing = false;
-        self.preview = equipped(&data.skins, profile).to_owned();
+        self.champion = crate::champions::equipped(&data.abilities, profile)
+            .id
+            .clone();
+        self.preview = crate::champions::worn(data, profile);
         (self.details, self.item) = match cat {
             Category::Skins => (Some(self.preview.clone()), None),
             Category::Pickaxes => {
@@ -343,10 +350,10 @@ impl Locker {
             return;
         }
         // `PlayerSkinService.EquipSkin` / `PlayerWeaponSkinService.EquipWeaponSkin` set the server's equipped
-        // item; here the profile (saved).
+        // item; here the profile (saved). A skin becomes its champion's (the one played: the list has only its own).
         match cat {
             Category::Skins => {
-                profile.skin = Some(id.to_owned());
+                crate::champions::equip_skin(data, profile, id);
                 self.preview = id.to_owned();
             }
             _ => profile.pickaxe = Some(id.to_owned()),
@@ -527,7 +534,7 @@ fn sync(
         };
         let (in_content, in_row) = (layout("locker", CONTENT), layout(ROW, ""));
         // `FillScroller`: rows of four (`ScrollerRow.Show`), placeholders after a short row's items.
-        for chunk in entries(data, cat, locker.filter).chunks(PER_ROW) {
+        for chunk in entries(data, cat, locker.filter, &locker.champion).chunks(PER_ROW) {
             let Some(row) =
                 ui.spawn_copy(&mut commands, &server, ROW, "", content, in_content, ROW)
             else {
@@ -569,7 +576,7 @@ fn sync(
     // The filters (`HandleFilterButtonActivation`, `FocusOnFilter`).
     for (name, f) in FILTERS {
         let e = tree.get(&format!("{FILTER}/{name}"));
-        set_display(&mut nodes, e, filter_shown(data, cat, f));
+        set_display(&mut nodes, e, filter_shown(data, cat, f, &locker.champion));
         let [r, g, b] = FILTER_COLORS[usize::from(f == locker.filter)];
         recolor(e, Color::srgb(r, g, b), &mut looks);
     }
@@ -605,10 +612,11 @@ fn sync(
     // The details (`LockerUI.SetProductPreview`, `EnableProductDetails`): name and tier in the rarity's
     // colour, the tick (owned), no lock, no limited-edition badge.
     let at = |p: &str| tree.get(&format!("{DETAILS}/{p}"));
-    let shown = locker
-        .details
-        .as_deref()
-        .and_then(|id| entries(data, cat, None).into_iter().find(|e| e.id == id));
+    let shown = locker.details.as_deref().and_then(|id| {
+        entries(data, cat, None, &locker.champion)
+            .into_iter()
+            .find(|e| e.id == id)
+    });
     set_display(&mut nodes, tree.get(DETAILS), shown.is_some());
     if let Some(s) = shown {
         let r = s.rarity;
@@ -702,7 +710,8 @@ fn setup_copies(
         let Some(id) = item_id(&t.screen) else {
             continue;
         };
-        let list = list.get_or_insert_with(|| entries(&game.data, locker.category, None));
+        let list = list
+            .get_or_insert_with(|| entries(&game.data, locker.category, None, &locker.champion));
         let (Some(item), Some(sprite)) = (
             list.iter().find(|e| e.id == id),
             t.get(locker.category.picture_node()),
@@ -798,7 +807,7 @@ fn paint(
         return;
     }
     let cat = locker.category;
-    let list = entries(&game.data, cat, None);
+    let list = entries(&game.data, cat, None, &locker.champion);
     // `_showEquipStateGraphics`: on for Skins and Special, off for Emotes and Stickers
     // (`EXP/MonoBehaviour/*CategoryController.asset`).
     let equip_graphics = cat.emotes().is_none();
@@ -1180,38 +1189,52 @@ impl Plugin for LockerPlugin {
 mod tests {
     use super::*;
 
-    fn skins() -> SkinsFile {
-        ron::from_str(include_str!("../../../data/original/skins.ron")).expect("skins.ron")
-    }
-
     #[test]
-    fn the_list_is_the_default_skin_then_by_rarity_in_file_order() {
-        let s = skins();
-        let all = items(&s, None);
-        assert_eq!(all.len(), 27);
-        assert_eq!(all[0].id, s.default);
-        // The rest: every skin without a rarity (as Common) in skins.ron's order, then the six Mythic.
+    fn the_list_is_the_champions_default_skin_then_by_rarity_in_file_order() {
+        let d = crate::sim::tests::data();
+        let (a, s) = (&d.abilities, &d.skins);
+        // Quick: its 10 skins, its default first, the rest (no rarity: Common) in skins.ron's order.
+        let quick = items(a, s, "lol.1v1.champions.quick", None);
+        assert_eq!(quick.len(), 10);
+        assert_eq!(quick[0].id, s.default);
         let rest: Vec<&str> = s
             .skins
             .iter()
-            .filter(|x| x.id != s.default && x.rarity.is_none())
-            .chain(s.skins.iter().filter(|x| x.rarity == Some(Rarity::Mythic)))
+            .filter(|x| x.id.starts_with("lol.1v1.playerskins.pack.quick.") && x.id != s.default)
             .map(|x| x.id.as_str())
             .collect();
-        let got: Vec<&str> = all[1..].iter().map(|x| x.id.as_str()).collect();
+        let got: Vec<&str> = quick[1..].iter().map(|x| x.id.as_str()).collect();
         assert_eq!(got, rest);
-        assert_eq!(got.last(), Some(&"lol.1v1.playerskins.pack.293"));
-        // The Mythic filter: those six; only All and Mythic have skins to show.
-        assert_eq!(items(&s, Some(Rarity::Mythic)).len(), 6);
-        let d = crate::sim::tests::data();
-        let shown: Vec<bool> = FILTERS
-            .iter()
-            .map(|f| filter_shown(&d, Category::Skins, f.1))
-            .collect();
-        assert_eq!(shown, [true, false, false, false, true]);
+        // Violet: its default first; Shadow: its one Mythic skin.
+        let violet = items(a, s, "lol.1v1.champions.violet", None);
+        assert_eq!(
+            violet.iter().map(|x| x.id.as_str()).collect::<Vec<_>>(),
+            [
+                "lol.1v1.playerskins.pack.violet.default",
+                "lol.1v1.playerskins.pack.violet.rainbow",
+                "lol.1v1.playerskins.pack.violet.dark"
+            ]
+        );
+        let shadow = "lol.1v1.champions.shadow";
+        assert_eq!(items(a, s, shadow, Some(Rarity::Mythic)).len(), 1);
+        assert!(items(a, s, "lol.1v1.champions.quick", Some(Rarity::Mythic)).is_empty());
+        // The filters: the rarities the champion's skins have (Shadow: All and Mythic; Quick: All).
+        let shown = |c: &str| -> Vec<bool> {
+            FILTERS
+                .iter()
+                .map(|f| filter_shown(&d, Category::Skins, f.1, c))
+                .collect()
+        };
+        assert_eq!(shown(shadow), [true, false, false, false, true]);
+        assert_eq!(
+            shown("lol.1v1.champions.quick"),
+            [true, false, false, false, false]
+        );
         // The other categories: everything Common (inferred), so only All.
         for c in [Category::Pickaxes, Category::Emotes, Category::Stickers] {
-            assert!(FILTERS[1..].iter().all(|f| !filter_shown(&d, c, f.1)));
+            assert!(FILTERS[1..]
+                .iter()
+                .all(|f| !filter_shown(&d, c, f.1, shadow)));
         }
     }
 
@@ -1221,34 +1244,42 @@ mod tests {
         let s = &d.skins;
         let mut p = Profile::default();
         let mut l = Locker::default();
-        assert_eq!(equipped(s, &p), s.default);
+        let worn = |p: &Profile| crate::champions::worn(&d, p);
+        assert_eq!(worn(&p), s.default);
         l.show(Category::Skins, &d, &p);
         assert_eq!(
             (l.details.as_deref(), l.refill),
             (Some(s.default.as_str()), Some(true))
         );
+        assert_eq!(l.champion, "lol.1v1.champions.quick");
         l.refill = None;
-        let ninja = "lol.1v1.playerskins.pack.69";
+        let cyber = "lol.1v1.playerskins.pack.quick.cyber";
         // A first click selects: details and preview follow, nothing is equipped.
-        l.press(ninja, &d, &mut p);
+        l.press(cyber, &d, &mut p);
         assert_eq!(
             (l.selected.as_deref(), l.preview.as_str()),
-            (Some(ninja), ninja)
+            (Some(cyber), cyber)
         );
         assert_eq!(p.skin, None);
-        // A second click equips: the profile (what joining sends), the list again without a scroll reset.
-        l.press(ninja, &d, &mut p);
-        assert_eq!(p.skin.as_deref(), Some(ninja));
-        assert_eq!(equipped(s, &p), ninja);
+        // A second click equips: Quick's skin (what joining sends), the list again without a scroll reset.
+        l.press(cyber, &d, &mut p);
+        assert_eq!(p.skin.as_deref(), Some(cyber));
+        assert_eq!(p.champion_skins["lol.1v1.champions.quick"], cyber);
+        assert_eq!(worn(&p), cyber);
         assert_eq!((l.selected.clone(), l.refill), (None, Some(false)));
         // Pressing the equipped one again changes nothing.
         l.refill = None;
-        l.press(ninja, &d, &mut p);
-        l.press(ninja, &d, &mut p);
-        assert_eq!((p.skin.as_deref(), l.refill), (Some(ninja), None));
-        // An unknown equipped id falls back to the default.
-        p.skin = Some("gone".into());
-        assert_eq!(equipped(s, &p), s.default);
+        l.press(cyber, &d, &mut p);
+        l.press(cyber, &d, &mut p);
+        assert_eq!((p.skin.as_deref(), l.refill), (Some(cyber), None));
+        // Another champion played: its own skins, its own equipped one.
+        crate::champions::select(&d, &mut p, "lol.1v1.champions.violet");
+        l.show(Category::Skins, &d, &p);
+        assert_eq!(l.champion, "lol.1v1.champions.violet");
+        assert_eq!(l.preview, "lol.1v1.playerskins.pack.violet.default");
+        assert!(entries(&d, Category::Skins, None, &l.champion)
+            .iter()
+            .all(|e| e.id.starts_with("lol.1v1.playerskins.pack.violet.")));
     }
 
     #[test]
@@ -1257,7 +1288,7 @@ mod tests {
         let mut p = Profile::default();
         let mut l = Locker::default();
         l.show(Category::Pickaxes, &d, &p);
-        let list = entries(&d, Category::Pickaxes, None);
+        let list = entries(&d, Category::Pickaxes, None, "");
         assert_eq!(list.len(), 13);
         assert_eq!(list[0].id, d.locker.default_pickaxe);
         assert_eq!(
@@ -1286,9 +1317,9 @@ mod tests {
             l.details, None,
             "details hidden until something is selected"
         );
-        let stickers = entries(&d, Category::Stickers, None);
+        let stickers = entries(&d, Category::Stickers, None, "");
         assert_eq!(stickers.len(), 76);
-        assert_eq!(entries(&d, Category::Emotes, None).len(), 24);
+        assert_eq!(entries(&d, Category::Emotes, None, "").len(), 24);
         // A slot click with nothing selected does nothing.
         l.customize(true);
         l.slot(2, &d, &mut p);
@@ -1335,7 +1366,8 @@ mod tests {
         assert_eq!(l.refill, None, "the focused filter does nothing");
         assert_eq!(item_id("locker_item:Default"), Some("Default"));
         assert_eq!(item_id("locker_row"), None);
-        let s = skins();
+        let d = crate::sim::tests::data();
+        let s = &d.skins;
         let plain = s.by_id("Default").unwrap();
         assert_eq!(rarity_color(rarity(plain)), rarity_color(Rarity::Common));
         assert_eq!(
