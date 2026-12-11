@@ -529,7 +529,7 @@ pub fn skin_avatar(
     server: &AssetServer,
 ) {
     let skins = &game.data.skins;
-    let Some(skin) = skins.by_id(crate::locker::equipped(skins, profile)) else {
+    let Some(skin) = skins.by_id(&crate::champions::worn(&game.data, profile)) else {
         return;
     };
     let path = format!("{}/skins/{}.png", crate::ui::ART, skin.thumbnail);
@@ -561,19 +561,18 @@ pub fn play(
     setup: &MatchSetup,
     profile: &Profile,
     mode: &ModeInfo,
+    purse: &crate::wallet::Purse,
 ) {
     let name = profile.name.clone().unwrap_or_else(|| setup.name.clone());
     let skin = setup
         .cli_skin
         .as_deref()
         .and_then(|k| game.data.skins.find(k))
-        .or_else(|| {
-            profile
-                .skin
-                .as_deref()
-                .and_then(|k| game.data.skins.find(k))
-        })
-        .map_or_else(|| game.data.skins.default.clone(), |s| s.id.clone());
+        .map_or_else(
+            // The played champion's skin (the server holds every player to the same rule, Task 17).
+            || crate::champions::worn(&game.data, profile),
+            |s| s.id.clone(),
+        );
     let champion = setup
         .cli_champion
         .as_deref()
@@ -594,7 +593,17 @@ pub fn play(
                 champion,
             ),
         ) {
-            Ok(j) => j,
+            Ok(mut j) => {
+                // The signed-in account's champion levels, as last fetched (Task 17).
+                j.set_levels(
+                    purse
+                        .me
+                        .as_ref()
+                        .map(|w| w.levels.clone())
+                        .unwrap_or_default(),
+                );
+                j
+            }
             Err(e) => {
                 commands.insert_resource(JoinFailed(e));
                 return;
@@ -641,6 +650,7 @@ fn clicks(
     mut exit: MessageWriter<AppExit>,
     mut account: ResMut<crate::account::Account>,
     social: Res<crate::social::Social>,
+    purse: Res<crate::wallet::Purse>,
 ) {
     let mut joining = joining;
     for c in clicked.read() {
@@ -668,7 +678,7 @@ fn clicks(
                         flow.play_again = Some(0.0);
                         flow.dirty = true;
                     }
-                    Some(m) => play(&mut commands, &mut flow, &game, &setup, &profile, m),
+                    Some(m) => play(&mut commands, &mut flow, &game, &setup, &profile, m, &purse),
                     None => commands.insert_resource(JoinFailed(format!(
                         "{mode} is not playable in this version"
                     ))),
@@ -923,7 +933,7 @@ fn play_again(
     game: Res<Game>,
     setup: Res<MatchSetup>,
     profile: Res<Profile>,
-    account: Res<crate::account::Account>,
+    (account, purse): (Res<crate::account::Account>, Res<crate::wallet::Purse>),
 ) {
     let Some(left) = flow.play_again else { return };
     let left = left - time.delta_secs();
@@ -939,7 +949,7 @@ fn play_again(
     }
     let mode = flow.mode.clone();
     if let Some(m) = game.data.modes.mode(&mode) {
-        play(&mut commands, &mut flow, &game, &setup, &profile, m);
+        play(&mut commands, &mut flow, &game, &setup, &profile, m, &purse);
     }
 }
 

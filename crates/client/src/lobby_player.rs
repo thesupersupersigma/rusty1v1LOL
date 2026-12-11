@@ -178,7 +178,7 @@ fn lobby_stage(
     mut images: ResMut<Assets<Image>>,
     server: Res<AssetServer>,
     time: Res<Time>,
-    (account, social): (Res<Account>, Res<Social>),
+    (account, social, game): (Res<Account>, Res<Social>, Option<Res<crate::boot::Game>>),
     (mut transforms, mut nodes): (Query<&mut Transform>, Query<&mut Node>),
 ) {
     let shown =
@@ -250,7 +250,11 @@ fn lobby_stage(
         commands.remove_resource::<LobbyStage>();
         return;
     }
-    let skin = crate::locker::equipped(&skins.data, &profile).to_owned();
+    // `MenuPlayer.OnChampionSelected` / `OnSkinEquipped`: the played champion's skin (`EquippedChampionSkin`).
+    let skin = game.map_or_else(
+        || skins.data.default.clone(),
+        |g| crate::champions::worn(&g.data, &profile),
+    );
     show_skin(
         &mut commands,
         &mut lobby.stage,

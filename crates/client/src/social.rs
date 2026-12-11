@@ -189,7 +189,12 @@ fn poll(
     profile: Res<Profile>,
     time: Res<Time>,
     mut flow: ResMut<Flow>,
-    (game, setup, ui): (Res<Game>, Res<MatchSetup>, Res<Ui>),
+    (game, setup, ui, purse): (
+        Res<Game>,
+        Res<MatchSetup>,
+        Res<Ui>,
+        Res<crate::wallet::Purse>,
+    ),
 ) {
     if !account.signed_in() {
         if social.state.is_some() {
@@ -260,6 +265,7 @@ fn poll(
                                     &setup,
                                     &profile,
                                     m,
+                                    &purse,
                                 );
                             }
                         }
@@ -293,7 +299,7 @@ fn follow(
     account: Res<Account>,
     mut profile: ResMut<Profile>,
     mut flow: ResMut<Flow>,
-    (game, setup): (Res<Game>, Res<MatchSetup>),
+    (game, setup, purse): (Res<Game>, Res<MatchSetup>, Res<crate::wallet::Purse>),
     joining: Option<ResMut<Joining>>,
 ) {
     let Some(state) = social.state.clone() else {
@@ -346,7 +352,7 @@ fn follow(
             social.queue_seen = seq;
             if let Some(m) = game.data.modes.mode(&q.mode) {
                 info!("party: queueing for {} with the leader", q.mode);
-                crate::menu::play(&mut commands, &mut flow, &game, &setup, &profile, m);
+                crate::menu::play(&mut commands, &mut flow, &game, &setup, &profile, m, &purse);
                 social.queued_by_party = true;
             }
         }
@@ -375,7 +381,7 @@ fn clicks(
     screens: Res<Screens>,
     trees: Query<&Tree>,
     mut fields: Query<&mut TextField>,
-    (game, setup): (Res<Game>, Res<MatchSetup>),
+    (game, setup, purse): (Res<Game>, Res<MatchSetup>, Res<crate::wallet::Purse>),
     mut commands: Commands,
     ui: Res<Ui>,
 ) {
@@ -408,9 +414,15 @@ fn clicks(
                 let mode = profile.mode.clone();
                 match game.data.modes.mode(&mode) {
                     // Offline modes are played alone (the original's private party room for them: left out).
-                    Some(m) if m.is_offline => {
-                        crate::menu::play(&mut commands, &mut flow, &game, &setup, &profile, m)
-                    }
+                    Some(m) if m.is_offline => crate::menu::play(
+                        &mut commands,
+                        &mut flow,
+                        &game,
+                        &setup,
+                        &profile,
+                        m,
+                        &purse,
+                    ),
                     Some(_) if crate::menu::playable(&mode) => {
                         let body = serde_json::json!({"mode": mode});
                         social.send(&account, &profile, "/party/play", body, Then::Play(mode));

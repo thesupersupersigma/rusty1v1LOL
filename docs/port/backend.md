@@ -146,6 +146,16 @@ The local profile file stays the device's cache (and the offline profile).
 One SQLite file (`--db`, `/data/rusty1v1.sqlite` in the container; `rusqlite` with SQLite compiled in). Named
 migrations (`db.rs`, table `migrations`): each runs once in its own transaction; a released one is never edited. Core
 table `accounts(id, login UNIQUE, name UNIQUE NOCASE, created, imported, cosmetics JSON, settings JSON, stats JSON)`.
+**Code migration** `0601_champion_skins` (Task 17, `champion_skins.rs`): v0.16.0 let any skin be worn with any
+champion; from v0.17.0 a champion wears only its own (`docs/port/abilities.md` §5.2). It needs the game data, so it
+is Rust, run by `Backend::open` after the SQL ones, once, in its own transaction, recorded in `migrations`. Each
+account's `cosmetics` goes through `api::champion_skins::fix` **(inferred**, the least surprising fix): entries of
+`champion_skins` that are not that champion's skin are dropped; a `skin` of another champion makes that champion the
+one played (the player keeps the look they chose) and its equipped skin; a skin of the played champion becomes its
+equipped skin; a skin of no champion (`Default`, a zombie) gives way to the played champion's own; `skin` then names
+what is worn. Cosmetics that do not read are left as they are. Test: `champion_skins::tests` (hand-made old
+accounts, once only, and `PUT /me/profile`). The client's local profile gets the same fix when the game's data is
+loaded (`champions::fix_profile`).
 **Backup** = a copy of the file while no match is ending (or with the app stopped): `deploy.md` §5. Deleting an
 account, renaming one or a new recovery code: the admin command, `rusty1v1-server admin ...` on the host while the app
 runs (Task 17, `admin.rs`, `deploy.md` §11). The server's connection waits up to 5 s for a lock (`busy_timeout`), as
@@ -169,7 +179,7 @@ in `crates/server/tests/backend.rs`.
 | `POST /guest` | anyone (guests on, §3; rate limited per address, §3a) | → `{token}` |
 | `GET /me` | signed in | → `Me {id, name, cosmetics, settings, stats, imported}` |
 | `PUT /me/name` | signed in | `{name}` → `Me`; `400` empty, `409` taken |
-| `PUT /me/profile` | signed in | `{cosmetics, settings}` → `Me`; `400` unknown item; other fields ignored. `cosmetics`: `skin`, `pickaxe`, `emotes`, and since Task 16 `champion` (an `abilities.ron` champion id, `UserChampions.SelectedChampion`) and `champion_skins` (champion id → skin id, `EquippedChampionSkins`), each checked against the data pack |
+| `PUT /me/profile` | signed in | `{cosmetics, settings}` → `Me`; `400` unknown item; other fields ignored. `cosmetics`: `skin`, `pickaxe`, `emotes`, and since Task 16 `champion` (an `abilities.ron` champion id, `UserChampions.SelectedChampion`) and `champion_skins` (champion id → skin id, `EquippedChampionSkins`), each checked against the data pack; since Task 17 what is kept follows "a champion wears only its own skins" (`api::champion_skins::fix`, §6): a `champion_skins` entry of another champion's skin is dropped, a `skin` of another champion plays that champion (an old client's locker choice keeps its look), a skin of no champion is replaced by the played champion's own |
 | `POST /me/import` | signed in, once | `{name?, cosmetics, settings}` → `Me`; `409` the second time |
 | `POST /me/recovery` | signed in, guests (§3) | no body → `{token}`, the new recovery code; the old one stops working; `400` not a guest, `429` over the limits |
 

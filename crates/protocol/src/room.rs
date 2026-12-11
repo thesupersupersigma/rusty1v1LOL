@@ -382,10 +382,18 @@ impl Room {
             seed: self.seed,
             tick: self.world.tick,
         }));
+        // `PlayerSkinManager.IsInvalidChampionSkin`: only the champion's own skins, else its default (Task 17).
+        let skin = crate::api::champion_skins::wear(
+            &self.world.cfg.abilities,
+            &self.skins,
+            &champion,
+            &self.skins.resolve(skin).id,
+        )
+        .to_owned();
         self.roster.push(RosterEntry {
             player,
             name: clean_name(name).expect("checked above"),
-            skin: self.skins.resolve(skin).id.clone(),
+            skin,
             pickaxe: self.locker.resolve_pickaxe(pickaxe).id.clone(),
             champion,
             kills: 0,
