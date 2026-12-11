@@ -1275,6 +1275,14 @@ impl World {
         self.shapes.get(&pid)
     }
 
+    /// The builds' shapes whose box comes within `r` of `c` ([`collide::box_near`]), by id: what a sphere
+    /// there or a ray from there no longer than `r` can touch.
+    pub(crate) fn shapes_near(&self, c: Vec3, r: f32) -> impl Iterator<Item = (PieceId, &Shape)> {
+        (self.shapes.iter())
+            .filter(move |(_, s)| collide::box_near(s.aabb, c, r))
+            .map(|(&pid, s)| (pid, s))
+    }
+
     fn reshape(&mut self, pid: PieceId) {
         let shape = self.pieces.get(&pid).and_then(|p| match p.is_scene() {
             true => Some(self.cfg.scene.get(pid as usize)?.shape.clone()),
@@ -1400,14 +1408,24 @@ impl World {
         let a = &self.avatars[id as usize];
         let (spheres, r) = player::body_spheres(&self.cfg, a.crouched);
         // Unity's default contact offset 0.01 (`DynamicsManager`).
-        let touched = self.shapes.iter().find_map(|(&pid, shape)| {
-            let hit = shape.solids.iter().filter(|s| s.door).any(|s| {
-                spheres
-                    .iter()
-                    .any(|c| s.solid.sphere_contact(a.pos + *c, r + 0.01).is_some())
+        // One sphere round the body's spheres (on a vertical segment) skips the builds out of reach.
+        let (mid, half) = (
+            (spheres[0] + spheres[2]) / 2.0,
+            (spheres[2] - spheres[0]).length() / 2.0,
+        );
+        let reach = |s: &&Shape| collide::box_near(s.aabb, a.pos + mid, half + r + 0.01);
+        let touched = self
+            .shapes
+            .iter()
+            .filter(|s| reach(&s.1))
+            .find_map(|(&pid, shape)| {
+                let hit = shape.solids.iter().filter(|s| s.door).any(|s| {
+                    spheres
+                        .iter()
+                        .any(|c| s.solid.sphere_contact(a.pos + *c, r + 0.01).is_some())
+                });
+                hit.then_some(pid)
             });
-            hit.then_some(pid)
-        });
         let entered = touched.filter(|&p| a.door_touch != Some(p));
         self.avatars[id as usize].door_touch = touched;
         if let Some(pid) = entered.filter(|p| self.pieces[p].door_deg == 0.0) {
@@ -1420,11 +1438,22 @@ impl World {
     /// `IsTouchingGround`-style test: map ground within `sizeXY/2` of the slot (`building.md` §4:
     /// `OverlapSphere(position, sizeXY/2)` finds a collider tagged `Ground`).
     fn on_ground(&self, pos: Vec3) -> bool {
+        self.ground_test()(pos)
+    }
+
+    /// [`World::on_ground`] for many slots: the map's boxes are worked out once and skip the solids out of reach.
+    fn ground_test(&self) -> impl Fn(Vec3) -> bool + '_ {
         let r = self.cfg.building.constants.size_xy / 2.0;
-        self.cfg
+        let solids: Vec<_> = self
+            .cfg
             .static_solids
             .iter()
-            .any(|b| b.sphere_contact(pos, r).is_some())
+            .map(|s| (s.aabb(), s))
+            .collect();
+        move |pos| {
+            (solids.iter())
+                .any(|(b, s)| collide::box_near(*b, pos, r) && s.sphere_contact(pos, r).is_some())
+        }
     }
 
     fn piece_touches(&self, p: &Piece, bounds: (Vec3, Vec3)) -> bool {
@@ -1627,13 +1656,25 @@ impl World {
                     .get(p.id as usize)
                     .is_some_and(|s| s.grounded)
         };
+        let on_ground = self.ground_test();
         let mut supported: Vec<bool> = ids
             .iter()
-            .map(|i| grounded(&self.pieces[i]) || self.on_ground(self.pieces[i].pos))
+            .map(|i| grounded(&self.pieces[i]) || on_ground(self.pieces[i].pos))
             .collect();
+        drop(on_ground);
         let mut stack: Vec<usize> = (0..ids.len()).filter(|&i| supported[i]).collect();
+        // Only pieces whose low x lies within the widest piece (and a metre of slack) of this one's box can touch
+        // it: sorted by low x, a pop tests that run instead of every piece (the same closure; was ~25 ms per
+        // destroyed build on the Battle Royale map's ~960 scene pieces).
+        let mut by_x: Vec<usize> = (0..ids.len()).collect();
+        by_x.sort_by(|&i, &j| bounds[i].0.x.total_cmp(&bounds[j].0.x));
+        let lows: Vec<f32> = by_x.iter().map(|&i| bounds[i].0.x).collect();
+        let wide = bounds.iter().fold(0.0f32, |w, b| w.max(b.1.x - b.0.x));
         while let Some(i) = stack.pop() {
-            for j in 0..ids.len() {
+            let (from, to) = (bounds[i].0.x - wide - 1.0, bounds[i].1.x + 1.0);
+            let first = lows.partition_point(|&x| x < from);
+            let run = by_x[first..].iter().take_while(|&&j| bounds[j].0.x <= to);
+            for &j in run {
                 if !supported[j] && bld::touching(bounds[i], bounds[j], 0.05, c.size_x / 4.0) {
                     supported[j] = true;
                     stack.push(j);
@@ -1869,20 +1910,38 @@ impl World {
     pub fn camera_at(&self, id: EntityId, eye: &Eye) -> Camera {
         let (yaw, pitch) = camera::kicked(eye.yaw, eye.pitch, eye.recoil);
         let mut cam = camera::rig(eye.pivot, yaw, pitch, eye.zoom);
+        // Every collision ray starts at the pivot and is at most the zoom's distance long, so only what comes that
+        // close can stop one: picked once for the four rays (a speed-up only, the same hits).
+        let reach = eye.zoom.distance;
+        let near = |b| collide::box_near(b, eye.pivot, reach);
+        let statics: Vec<&Solid> = (self.cfg.static_solids.iter())
+            .filter(|s| near(s.aabb()))
+            .collect();
+        let shapes: Vec<&Shape> = self.shapes.values().filter(|s| near(s.aabb)).collect();
         camera::collide(
             &mut cam,
             eye.pivot,
             eye.zoom,
             &self.cfg.player.camera,
-            |o, d, max| self.camera_obstacle(id, o, d, max),
+            |o, d, max| {
+                debug_assert!(o == eye.pivot && max <= reach);
+                self.camera_obstacle(id, o, d, max, (&statics, &shapes))
+            },
         );
         cam.position += cam.right * eye.shake.x + cam.up * eye.shake.y;
         cam
     }
 
     /// The first thing on a camera collision ray (`vThirdPersonCamera.cullingLayer`: map, builds
-    /// and other players; not the own player and not bots).
-    fn camera_obstacle(&self, own: EntityId, o: Vec3, d: Vec3, max: f32) -> Option<f32> {
+    /// and other players; not the own player and not bots), among the map's and the builds' `near` solids.
+    fn camera_obstacle(
+        &self,
+        own: EntityId,
+        o: Vec3,
+        d: Vec3,
+        max: f32,
+        (statics, shapes): (&[&Solid], &[&Shape]),
+    ) -> Option<f32> {
         let others = self
             .avatars
             .iter()
@@ -1891,12 +1950,12 @@ impl World {
                 let (_, (a, b, r)) = v.hitboxes(&self.cfg);
                 collide::ray_capsule(o, d, a, b, r, max)
             });
-        let map = self
-            .cfg
-            .static_solids
+        let map = statics.iter().filter_map(|b| b.ray(o, d, max));
+        let pieces = shapes
             .iter()
-            .filter_map(|b| b.ray(o, d, max));
-        let pieces = self.piece_hits(o, d, max).map(|h| h.0);
+            .filter(|s| collide::ray_near(o, d, max, s.aabb))
+            .flat_map(|s| s.solids.iter().filter(|s| s.blocks_shots))
+            .filter_map(|s| s.solid.ray(o, d, max));
         others.chain(map).chain(pieces).min_by(f32::total_cmp)
     }
 
@@ -2210,7 +2269,8 @@ impl World {
                 take(t, Target::Avatar(v.id), false);
             }
         }
-        for b in &self.cfg.static_solids {
+        let statics = self.cfg.static_solids.iter();
+        for b in statics.filter(|b| collide::ray_may_hit(o, d, range, b)) {
             if let Some(t) = b.ray(o, d, range) {
                 take(t, self.solid_target(b), false);
             }

@@ -239,6 +239,49 @@ v0.5.1 on `box_1x1`, `practice_basics` and `doors`; all 10 Practice scenarios ha
 over localhost WebSockets, a third turned away) both end with every client holding the server's
 exact state, the same pieces and scoreboard, its own player within 5 cm.
 
+## 9c. Performance pass (Task 18, tsss-server, 2026-12-11)
+
+Release builds; the box (2× Xeon E5620, 16 threads, no AVX) was shared with five other builds, load average 20–35
+throughout, so the absolute times are pessimistic and the before/after pairs were run back to back. "Before" is
+`8d84bcb`, "after" this pass. No game behaviour changed: all 26 `simcli` scenario hashes, the pinned hashes in
+`crates/sim/tests/projectile.rs` and the bytes each room sends per tick are identical.
+
+**One room's server work per tick** (`cargo run --release -p rusty1v1-protocol --example roombench -- <mode> <humans>
+<ticks>`: one `Host` with scripted players over in-memory connections, lock-step; times each `Host::tick`, which is
+read + step + snapshots + encoding, the server thread's work for that room):
+
+| Room (2400 ticks) | before: mean / p99 / max | after: mean / p99 / max | share of one core at 20 Hz |
+|---|---|---|---|
+| `1v1`, 2 players | 38 µs / 62 µs / 12 ms | 34 µs / 61 µs / 0.3 ms | 0.08 % → 0.07 % |
+| `GrandBattleRoyale`, 1 player + 15 bots | 8.3 ms / 33 ms / 126 ms (3 ticks over 50 ms) | 2.3 ms / 7.2 ms / 16 ms (none) | 16.5 % → 4.6 % |
+| `Zombies`, 1 player (+ waves) | 53 µs / 140 µs / 0.2 ms | 52 µs / 114 µs / 0.2 ms | 0.11 % → 0.10 % |
+| `Practice`, 2 players + dummies | 57 µs / 130 µs / 0.3 ms | 47 µs / 88 µs / 0.2 ms | 0.11 % → 0.09 % |
+| Opening a `GrandBattleRoyale` room (`Room::new`) | ~270 ms | ~13 ms | (on the tick thread: every room waited) |
+
+**Rooms per core.** All rooms tick on the server's one game thread, so a tick is late when their sum passes 50 ms.
+By the means: ~6 Battle Royale rooms with bots before (and its 33 ms p99 and 126 ms spikes made late ticks with one
+room), ~20 after (~12 keeping room for a p99 tick); 1v1 and Zombies rooms cost well under 0.1 ms, so hundreds fit
+and the network threads, not the tick, are the limit. A real server with `--mode GrandBattleRoyale --max-players 1
+--bots 8` (8 rooms of 16, scripted clients over localhost WebSockets competing for the same cores) logged 678
+`tick_overrun`s in 70 s before and 227 after (most when the box's load peaked); `busy_percent` 86–98 % before, 50–84 %
+after. Opening rooms stalled every room: 15 BR rooms opening in one tick took 40 s of that tick on the loaded box
+(both runs; the load test's "after" server predates the `projectile::init` fix, which takes a room's opening from ~270
+to ~13 ms in `roombench`).
+
+What was slow, and what changed (each the same result, only fewer things tested):
+
+| Where | Before | Change |
+|---|---|---|
+| BR bots aiming (`World::look_to` → `camera_at`: ~9 camera rigs per shot, 4 rays each, each ray against all ~430 map solids and ~960 builds) | 67 % of a BR tick | `camera_at` picks the solids whose box comes within the camera's reach of its pivot once, for its four rays (`collide::box_near`, with a margin for a mesh hit's slack) |
+| Supply crates (`items::crates`) cloned the map's crate list with its loot lists every tick | 0.56 ms a tick | read by index; a crate's loot is cloned when it drops |
+| A destroyed build's support check (`check_support`): every pair of ~1000 pieces, and every unheld piece against every map solid | 25 ms per destroyed build | pieces sorted by their box's low x (only a run is tested), the map's boxes worked out once (`ground_test`) |
+| Each BR brain parsed `bots.ron` (68 KB) | 95 ms first tick | parsed once (`brbots::file()`, a `OnceLock`) |
+| The bots' pickaxe-reach test against every build; shot rays (`cast`) against every map solid | | pre-checked by box (`World::shapes_near`, `collide::ray_may_hit`) |
+| `projectile::init`: every map solid against every collider of every explosive prop | ~255 ms per BR world | the prop's own colliders picked once |
+
+The same `camera_at` serves the client every frame: the native client on lavapipe in a BR room drew 356 ms frames on
+average before and 252 ms after (`client.md`, "Performance").
+
 ## 9b. WebSocket vs QUIC (Task 15, tsss-server, 2026-12-09)
 
 Two scripted players (`protocol::bot`, a builder and a shooter) on one local `rusty1v1-server --udp-bind` in Practice,

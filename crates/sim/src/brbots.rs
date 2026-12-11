@@ -78,13 +78,17 @@ const ROOM_WEAPON_LEVEL: f32 = 1.0;
 /// `WeaponStatsDatabase.LoadoutMeleeWeapon` (`modes.ron` `loadout.loadout_melee_weapon`).
 pub const LOADOUT_MELEE: &str = "lol.1v1.weapons.melee.defaultpickaxe_loadout";
 
-/// `bots.ron`, compiled in: a brain gets no data pack (`bot::brain(kind, seed)`).
-pub fn file() -> BotsFile {
-    rusty1v1_data::io::from_ron(
-        include_str!("../../../data/original/bots.ron"),
-        std::path::Path::new("bots.ron"),
-    )
-    .expect("data/original/bots.ron parses")
+/// `bots.ron`, compiled in: a brain gets no data pack (`bot::brain(kind, seed)`). Parsed once: a room's
+/// fifteen brains parsing it each took ~70 ms of one tick.
+pub fn file() -> &'static BotsFile {
+    static FILE: std::sync::OnceLock<BotsFile> = std::sync::OnceLock::new();
+    FILE.get_or_init(|| {
+        rusty1v1_data::io::from_ron(
+            include_str!("../../../data/original/bots.ron"),
+            std::path::Path::new("bots.ron"),
+        )
+        .expect("data/original/bots.ron parses")
+    })
 }
 
 /// The `BotsManager` of `w`'s scene.
@@ -196,8 +200,7 @@ pub fn init_bot(w: &mut World, id: EntityId) {
     let Some(index) = br_index(w, id) else {
         return;
     };
-    let f = file();
-    let Some(m) = manager(&f, w) else {
+    let Some(m) = manager(file(), w) else {
         return;
     };
     if let Some(&p) = m.spawn_points.get(index) {
@@ -324,7 +327,7 @@ struct Movement {
 pub struct BrBot {
     index: usize,
     rng: Rng,
-    data: BotsFile,
+    data: &'static BotsFile,
     diff: BotDifficulty,
     pub state: State,
     pub target: Option<EntityId>,
@@ -404,8 +407,8 @@ impl BrBot {
 
     /// `BattleRoyaleBotController.InitBot`; `false` when it throws (the scene has no graph).
     fn init(&mut self, w: &World, me: EntityId) -> bool {
-        self.diff = difficulty(&self.data, w);
-        let Some(first) = manager(&self.data, w)
+        self.diff = difficulty(self.data, w);
+        let Some(first) = manager(self.data, w)
             .and_then(|m| m.bots.get(self.index))
             .and_then(|b| b.paths.first())
             .cloned()
@@ -852,7 +855,10 @@ impl BrBot {
         let a = &w.avatars[me as usize];
         // `OverlapSphere(MeleeHitOrigin, 1.45, BuildingsLayerMask)`: swing at a build in reach.
         let origin = a.melee_origin(&w.cfg);
-        let near = w.pieces.keys().filter_map(|&p| w.piece_shape(p)).any(|s| {
+        let mut near = w
+            .shapes_near(origin, PICKAXE_REACH)
+            .filter(|p| w.pieces.contains_key(&p.0));
+        let near = near.any(|(_, s)| {
             s.solids
                 .iter()
                 .any(|p| p.solid.sphere_contact(origin, PICKAXE_REACH).is_some())
@@ -1081,7 +1087,7 @@ impl Brain for BrBot {
         // state is by then (the delayed call is not cancelled); `isBot` sends no user id.
         if self.emote_at.is_some_and(|t| now(w) >= t) {
             self.emote_at = None;
-            let ids = manager(&self.data, w)
+            let ids = manager(self.data, w)
                 .and_then(|m| m.bots.get(self.index))
                 .map(|b| b.emotes.clone())
                 .unwrap_or_default();

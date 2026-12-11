@@ -188,27 +188,28 @@ pub fn init(w: &mut World) {
     let map = &w.cfg.map;
     let mut cache = Cache::default();
     for p in &sp.explosive {
-        // The same solids `world::static_solids` made of these colliders.
+        // The same solids `world::static_solids` made of these colliders. The prop's own colliders and meshes are
+        // picked once, not per map solid (that was ~250 ms of a Battle Royale room's start).
+        let boxes: Vec<Solid> = (map.colliders.iter())
+            .filter(|b| owns(&p.path, &b.path))
+            .map(|b| Solid::Box(solid_of(b)))
+            .collect();
+        let meshes: Vec<_> = (map.meshes.iter())
+            .filter(|m| owns(&p.path, &m.path))
+            .collect();
         let mine: Vec<Solid> = w
             .cfg
             .static_solids
             .iter()
             .filter(|s| {
-                map.colliders
-                    .iter()
-                    .filter(|b| owns(&p.path, &b.path))
-                    .any(|b| **s == Solid::Box(solid_of(b)))
-                    || map
-                        .meshes
-                        .iter()
-                        .filter(|m| owns(&p.path, &m.path))
-                        .any(|m| {
-                            let (lo, hi) = s.aabb();
-                            matches!(s, Solid::Mesh(_))
-                                && m.vertices
-                                    .iter()
-                                    .all(|v| v.cmpge(lo - 1e-3).all() && v.cmple(hi + 1e-3).all())
-                        })
+                boxes.contains(s)
+                    || meshes.iter().any(|m| {
+                        let (lo, hi) = s.aabb();
+                        matches!(s, Solid::Mesh(_))
+                            && m.vertices
+                                .iter()
+                                .all(|v| v.cmpge(lo - 1e-3).all() && v.cmple(hi + 1e-3).all())
+                    })
             })
             .cloned()
             .collect();

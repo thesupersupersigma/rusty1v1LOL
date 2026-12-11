@@ -18,7 +18,11 @@ player's browser ─https/wss─▶ Cloudflare ─tunnel─▶ cloudflared ─ht
 
 * **One port for everything:** the page, its wasm and assets, the game's WebSocket on `/ws`, the backend's API and
   the health check, all on the container's port 9800. Files are sent with their types, revalidated with `ETag`s and
-  as the `.gz` copies `tools/build-web.sh` makes.
+  as the `.br` (brotli, preferred) or `.gz` copies `tools/build-web.sh` makes (Task 18: the `.br` copies need Node on
+  the build machine, the lossless PNG pass `oxipng` in `target/tools/bin`; `docs/port/client.md`, "Performance and
+  first load"). Cloudflare asks the origin for brotli and passes a `br` answer on **(inferred** from Cloudflare's
+  documentation; check once with `curl -sI -H 'Accept-Encoding: br' https://<host>/rusty1v1_bg.wasm`, which should
+  show `content-encoding: br`).
 * **The page finds its server by itself**: opened as `https://host`, it plays on `wss://host/ws`.
 * **Cloudflare terminates TLS**; Traefik and the container speak plain HTTP, and nothing is reachable from outside
   except through the tunnel. The server takes the player's address for its rate limits from Cloudflare's

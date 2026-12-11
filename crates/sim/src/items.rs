@@ -581,11 +581,11 @@ fn use_touch(w: &mut World, player: EntityId, kind: &PickupKind) -> bool {
 
 /// Supply crates: open while a living player stays in range, drops after the delay, gone after that.
 fn crates(w: &mut World, events: &mut Vec<SimEvent>) {
-    let Some(defs) = w.cfg.map.loot.as_ref().map(|l| l.crates.clone()) else {
-        return;
-    };
+    let n = w.cfg.map.loot.as_ref().map_or(0, |l| l.crates.len());
     let dt = w.cfg.dt;
-    for (i, def) in defs.iter().enumerate() {
+    for i in 0..n {
+        // By index, not a copy of the list: a crate's loot lists are cloned only when it drops them.
+        let def = &w.cfg.map.loot.as_ref().expect("counted above").crates[i];
         let state = w.items.as_ref().and_then(|x| x.crates.get(i).copied());
         let Some(state) = state else { continue };
         let in_range = |w: &World, p: EntityId| {
@@ -610,7 +610,7 @@ fn crates(w: &mut World, events: &mut Vec<SimEvent>) {
             }
             CrateState::Opening { by, ticks: t } => CrateState::Opening { by, ticks: t - 1 },
             CrateState::Opened { drops: 1, gone } => {
-                crate_drops(w, def);
+                crate_drops(w, &def.clone());
                 CrateState::Opened { drops: 0, gone }
             }
             CrateState::Opened { drops: 0, gone } if gone <= 1 => CrateState::Gone,
