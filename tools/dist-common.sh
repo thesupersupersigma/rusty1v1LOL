@@ -69,7 +69,8 @@ copy_data() {
 # manifest.ron, the character GLB when the Unity bake has made one, the skin GLBs, the UI and map folders);
 # other skinned meshes and the Unity YAML stay out.
 copy_payload() {
-  local dest=$1 assets=$ROOT/ignored/assets path name kind count=0
+  # RUSTY1V1_ASSETS: another assets tree (a test build with its own ui/ from UI_ASSETS_OUT), else ignored/assets.
+  local dest=$1 assets=${RUSTY1V1_ASSETS:-$ROOT/ignored/assets} path name kind count=0
   [ -f "$assets/manifest.ron" ] || die "no $assets/manifest.ron (see docs/port/assets.md)"
   rm -rf "$dest/assets"
   mkdir -p "$dest/assets"
