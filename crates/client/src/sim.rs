@@ -129,6 +129,16 @@ impl Joining {
         }
     }
 
+    /// Offline, before the first [`Joining::poll`]: the in-process room plays the player's champion at these levels
+    /// (champion id → level: the signed-in account's last known, `wallet::Purse`; **inferred**: the original's
+    /// offline modes used the logged-in user's champion level, `PlayerChampion`'s `ChampionLevel` property). Unset:
+    /// `abilities::DEFAULT_LEVEL`, as online without an account. Online the server reads the account itself.
+    pub fn set_levels(&mut self, levels: std::collections::BTreeMap<String, u8>) {
+        if let Some(h) = &mut self.local {
+            h.room.set_next_levels(levels);
+        }
+    }
+
     /// Exchanges messages; true once the world is there.
     pub fn poll(&mut self) -> bool {
         if let Some(h) = &mut self.local {
@@ -732,6 +742,25 @@ pub(crate) mod tests {
             );
             assert_eq!(w.state_hash(), s.world().state_hash(), "{name}");
         }
+    }
+
+    #[test]
+    fn offline_plays_the_accounts_level() {
+        let d = data();
+        let look = (d.skins.default.as_str(), "", "lol.1v1.champions.violet");
+        let level = |levels: Option<&[(&str, u8)]>| {
+            let mut j = Joining::offline(&d, "Practice", 0, None, None, "Player", look).unwrap();
+            if let Some(l) = levels {
+                j.set_levels(l.iter().map(|(c, n)| (c.to_string(), *n)).collect());
+            }
+            while !j.poll() {}
+            let s = j.into_sim();
+            rusty1v1_sim::abilities::kit(s.world(), s.me).unwrap().level
+        };
+        assert_eq!(level(None), rusty1v1_sim::abilities::DEFAULT_LEVEL);
+        assert_eq!(level(Some(&[("lol.1v1.champions.violet", 3)])), 3);
+        // Another champion's level is not Violet's.
+        assert_eq!(level(Some(&[("lol.1v1.champions.quick", 7)])), 0);
     }
 
     #[test]
