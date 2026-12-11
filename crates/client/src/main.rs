@@ -50,6 +50,7 @@ mod social;
 mod toon;
 mod training_view;
 mod ui;
+mod wallet;
 mod warmup;
 mod zombies_view;
 mod zone_view;
@@ -199,6 +200,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             net::NetPlugin,
             debug::DebugPlugin,
         ))
+        .add_plugins(wallet::WalletPlugin)
         .add_plugins((
             ui::UiPlugin,
             menu::MenuPlugin,
