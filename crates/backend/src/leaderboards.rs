@@ -50,7 +50,16 @@ pub const MIGRATIONS: &[(&str, &str)] = &[(
 
 /// **(inferred)** The boards (the original's were remote config): its two category kinds, `Main` with a tab of its
 /// own and `Sub` under a parent tab. (column, id, name, title, description, category, parent).
-const BOARDS: &[(&str, &str, &str, &str, &str, Category, Option<&str>)] = &[
+type BoardDef = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    Category,
+    Option<&'static str>,
+);
+const BOARDS: &[BoardDef] = &[
     (
         "trophies",
         "trophies",
@@ -267,5 +276,73 @@ mod tests {
             405
         );
         assert_eq!(call(&b, "", "GET", "/leaderboards", "").0, 401);
+    }
+
+    /// Not a check: fills a local database for the Task 17 screenshots (`RUSTY1V1_SEED_DB`, a server's `--db`, may be
+    /// open in that server) through the game server's own record path: five named players and the account named
+    /// `RUSTY1V1_SEED_ME` with matches, so the boards and the event have something to show.
+    #[test]
+    #[ignore]
+    fn seed_a_screenshot_database() {
+        let (Some(db), Some(me)) = (
+            std::env::var_os("RUSTY1V1_SEED_DB"),
+            std::env::var("RUSTY1V1_SEED_ME").ok(),
+        ) else {
+            return;
+        };
+        let cfg = crate::Config {
+            db: db.into(),
+            guests: true,
+            ..Default::default()
+        };
+        let data = crate::tests::data();
+        let b = crate::Backend::open(&cfg, &data).unwrap();
+        let mode = data.modes.mode("1v1_Competitive").unwrap().clone();
+        let me: u64 = b
+            .db()
+            .query_row("SELECT id FROM accounts WHERE name = ?1", [&me], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        let week = rusty1v1_protocol::api::events::current(crate::db::now());
+        let champion = week.actions[3].conditions[0].value.clone();
+        let mut ids = Vec::new();
+        for name in ["Nova", "Blaze", "Kite", "Ruby", "Zed"] {
+            let t = guest(&b);
+            call(
+                &b,
+                &t,
+                "PUT",
+                "/me/name",
+                &format!(r#"{{"name":"{name}"}}"#),
+            );
+            ids.push(call(&b, &t, "GET", "/me", "").1["id"].as_u64().unwrap());
+        }
+        // (winner, loser, winner's kills, times): Nova strongest, Zed weakest; `me` wins 3 as the week's champion.
+        let plan = [
+            (0, 4, 4, 5),
+            (1, 3, 3, 3),
+            (2, 4, 2, 2),
+            (0, 1, 5, 2),
+            (3, 4, 1, 1),
+        ];
+        for (w, l, k, n) in plan {
+            for _ in 0..n {
+                b.record(
+                    &mode,
+                    &[
+                        result(ids[w], MatchResult::Win, k),
+                        result(ids[l], MatchResult::Loss, 1),
+                    ],
+                )
+                .unwrap();
+            }
+        }
+        for _ in 0..3 {
+            let mut r = result(me, MatchResult::Win, 3);
+            r.champion = champion.clone();
+            b.record(&mode, &[r, result(ids[4], MatchResult::Loss, 0)])
+                .unwrap();
+        }
     }
 }
