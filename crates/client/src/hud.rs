@@ -29,6 +29,7 @@ use crate::input::{Action, Grab, Keymap, BUILD_ORDER};
 use crate::matchui::MatchUi;
 use crate::scene::SceneSet;
 use crate::sim::Sim;
+use crate::ui::radial::Radial;
 use crate::ui::{Clickable, Label, Tree, Ui, ART};
 
 // ---------------------------------------------------------------- what the original shows
@@ -445,6 +446,25 @@ const USED_TIME: f32 = 1.0 / 3.0;
 
 /// The ability slot of the PC layout (`WebProV1/Abilities`, `_slotIndex` 0 = `Ability1`).
 const ABILITY: &str = "WebProV1/Abilities/AbilitiesParent/Slot1/Container";
+/// The HUD's radially filled images that are drawn (`Image.Type` Filled, `Radial360`; `NormalMap.unity`: fill origin
+/// 2 = top, `m_FillClockwise`): the ability slot's cooldown #8587 and duration #6017 (counter-clockwise), its stock
+/// refill #4916 (clockwise), the revive ring #2650 (counter-clockwise). Not drawn: the crosshair's gradual-reload
+/// ring #984 and the other channels' rings (not ported).
+const RADIALS: [(&str, bool); 4] = [
+    (
+        "WebProV1/Abilities/AbilitiesParent/Slot1/Container/CooldownFrame/CooldownImage",
+        false,
+    ),
+    (
+        "WebProV1/Abilities/AbilitiesParent/Slot1/Container/Duration",
+        false,
+    ),
+    (
+        "WebProV1/Abilities/AbilitiesParent/Slot1/Container/Stocks/Outline",
+        true,
+    ),
+    ("ChannelActionUIController/Revive/FIllImage", false),
+];
 
 /// `ActionDisplay.UpdateDisplay`: the Rewired element of the action's first keyboard binding.
 fn key_name(game: &Game, action: i32) -> String {
@@ -505,11 +525,21 @@ struct Parts<'w, 's> {
     labels: Query<'w, 's, &'static Label>,
     images: Query<'w, 's, &'static mut ImageNode>,
     transforms: Query<'w, 's, &'static mut UiTransform>,
+    radials: Query<'w, 's, &'static mut Radial>,
 }
 
 impl Parts<'_, '_> {
     fn show(&mut self, e: Option<Entity>, on: bool) {
         crate::menu::set_display(&mut self.nodes, e, on);
+    }
+
+    /// A radially filled image's `fillAmount`.
+    fn fill(&mut self, e: Option<Entity>, amount: f32) {
+        if let Some(mut r) = e.and_then(|e| self.radials.get_mut(e).ok()) {
+            if r.amount != amount {
+                r.amount = amount;
+            }
+        }
     }
 
     fn text(&mut self, e: Option<Entity>, s: &str, color: Option<Color>) {
@@ -660,6 +690,14 @@ fn prepare(
         // (the `*Web` copies have `_showOnPC`, the others only phone flags).
         if n.scripts.iter().any(|s| s == "PlatformVisibility") && !n.name.ends_with("Web") {
             parts.show(at(path), false);
+        }
+    }
+    for (path, clockwise) in RADIALS {
+        if let Some(e) = at(path) {
+            commands.entity(e).insert(Radial {
+                amount: 1.0,
+                clockwise,
+            });
         }
     }
     // `ActionDisplay`: a key text, so no controller glyph.
@@ -1050,7 +1088,7 @@ fn update(
 
     // The revive channel (`ChannelActionUIController` → `ChannelActionUI` of `PlayerChannelType.Revive`): on the
     // reviver and on the one revived (`ChannelReviveRemote`), "{time left:0.0}s" (`ChannelActionUI.UpdateUI`;
-    // the ring's radial fill is not drawn, inferred).
+    // fill `1 - timeLeft / totalTime`).
     let reviving = w.avatars.iter().find_map(|x| {
         let (r, t) = x.downed?.revive?;
         (x.id == sim.me || r == sim.me).then_some(t)
@@ -1060,6 +1098,8 @@ fn update(
     if let Some(t) = reviving {
         let left = t as f32 * cfg.dt;
         parts.text(revive("TimerText (TMP)"), &format!("{left:.1}s"), None);
+        let total = cfg.player.health.time_to_revive.max(cfg.dt);
+        parts.fill(revive("FIllImage"), 1.0 - left / total);
     }
 
     // Crosshair, scope (`HudManager.SetCrossHairs`, `ActivateScope`: the crosshair's alpha goes to 0).
@@ -1147,22 +1187,13 @@ fn update(
                 }
             }
         }
-        // shortcut: the radial fills (`Image.Type` Filled, Radial 360 from the top) drop from the top instead;
-        // a radial fill needs its own UI material.
-        let mut cut = |e: Option<Entity>, fill: f32| {
-            if let Some(mut n) = e.and_then(|e| parts.nodes.get_mut(e).ok()) {
-                let top = Val::Percent((1.0 - fill) * 100.0);
-                if n.top != top {
-                    n.top = top;
-                }
-            }
-        };
-        cut(
+        // The radial fills (`RADIALS`).
+        parts.fill(
             a("CooldownFrame/CooldownImage"),
             v.cooldown.map_or(0.0, |c| c.1),
         );
-        cut(a("Duration"), v.duration.unwrap_or(0.0));
-        cut(
+        parts.fill(a("Duration"), v.duration.unwrap_or(0.0));
+        parts.fill(
             a("Stocks/Outline"),
             v.stocks.and_then(|s| s.1).unwrap_or(1.0),
         );
