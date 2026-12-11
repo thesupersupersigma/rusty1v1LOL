@@ -163,9 +163,7 @@ impl State {
     /// The battle-pass XP of a claim (checked by [`State::claim`]): each quest's and the daily bonus's.
     fn xp_of(&self, c: &QuestClaim) -> u32 {
         let of = |defs: &mut dyn Iterator<Item = &Def>, ids: &[String]| -> u32 {
-            defs.filter(|d| ids.iter().any(|i| *i == d.id))
-                .map(|d| d.xp)
-                .sum()
+            defs.filter(|d| ids.contains(&d.id)).map(|d| d.xp).sum()
         };
         of(&mut daily_defs(self.day), &c.daily)
             + of(&mut seasonal().iter(), &c.seasonal)
