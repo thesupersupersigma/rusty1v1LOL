@@ -263,7 +263,10 @@ fn build(
     mut graphs: ResMut<Assets<AnimationGraph>>,
 ) {
     let Some(src) = &lib.character else { return };
-    let (Some(gltf), Some(glb)) = (gltfs.get(&src.gltf), bytes.get(&src.bytes)) else {
+    let (Some(gltf), Some(glb)) = (
+        gltfs.get(&src.gltf),
+        src.bytes.as_ref().and_then(|b| bytes.get(b)),
+    ) else {
         return;
     };
     let fail = |why: String| warn!("character: {why}; players are capsules");
