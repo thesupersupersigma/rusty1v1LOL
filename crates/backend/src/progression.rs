@@ -17,7 +17,7 @@ pub const MIGRATIONS: &[(&str, &str)] = &[(
     );",
 )];
 
-fn load(db: &rusqlite::Connection, account: u64) -> rusqlite::Result<Progression> {
+pub(crate) fn load(db: &rusqlite::Connection, account: u64) -> rusqlite::Result<Progression> {
     let text: Option<String> = db
         .query_row(
             "SELECT data FROM progression WHERE account = ?1",

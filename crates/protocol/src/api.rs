@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 pub mod battle_pass;
+pub mod boxes;
 pub mod champion_skins;
 pub mod events;
 pub mod leaderboards;

@@ -308,13 +308,10 @@ mod tests {
         let bp: BattlePass =
             serde_json::from_value(call(&b, &t, "GET", "/me/battle-pass", "").1).unwrap();
         assert_eq!(u64::from(bp.xp), 1050 + xp);
-        // Tier 1: 150 coins, on top of the 7 wins' 7 x 50.
+        // Tier 1: 150 coins (the wins' coins wait in their loot boxes, `crate::boxes`).
         let (s, v) = claim(r#"{"tiers":[1]}"#);
         assert_eq!(s, 200, "{v}");
         assert!(v["tiers"][1]["claimed"].as_bool().unwrap());
-        assert_eq!(
-            call(&b, &t, "GET", "/me/wallet", "").1["coins"],
-            7 * 50 + 150
-        );
+        assert_eq!(call(&b, &t, "GET", "/me/wallet", "").1["coins"], 150);
     }
 }
