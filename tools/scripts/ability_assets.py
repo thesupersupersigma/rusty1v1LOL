@@ -796,7 +796,12 @@ def main():
     from PIL import Image
 
     texfiles = {"__map": True}
+    # `TextureImporter` `wrapU` 0 (Repeat): a tiled line or trail repeats the texture; the others clamp.
+    repeat = []
     for name, src in textures.items():
+        meta = src + ".meta"
+        if os.path.exists(meta) and any(ln.strip() == "wrapU: 0" for ln in open(meta, encoding="utf-8")):
+            repeat.append(name)
         dst = os.path.join(OUT, "textures", name + ".png")
         if src == DEFAULT_PARTICLE:
             default_particle(dst)
@@ -820,7 +825,7 @@ def main():
     with open(os.path.join(OUT, "abilities.ron"), "w", encoding="utf-8") as f:
         f.write("// Written by tools/scripts/ability_assets.py from the AssetRipper export; docs/port/abilities.md.\n")
         f.write(ron({"version": 2, "sounds": sounds, "effects": effects, "textures": texfiles, "models": models,
-                     "lines": lines}) + "\n")
+                     "lines": lines, "repeat": sorted(repeat)}) + "\n")
     count = sum(len(v) for k, v in effects.items() if k != "__map")
     print(f"{len(groups)} sound groups, {len(effects) - 1} effects ({count} emitters), {len(textures)} textures -> {OUT}")
 

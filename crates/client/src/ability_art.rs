@@ -10,6 +10,7 @@
 use bevy::audio::Volume;
 use bevy::camera::visibility::NoFrustumCulling;
 use bevy::gltf::{Gltf, GltfMaterialName, GltfMesh};
+use bevy::image::{ImageAddressMode, ImageLoaderSettings, ImageSampler, ImageSamplerDescriptor};
 use bevy::mesh::{Indices, VertexAttributeValues};
 use bevy::prelude::*;
 use bevy::world_serialization::WorldAssetRoot;
@@ -37,6 +38,8 @@ pub struct ArtFile {
     pub textures: HashMap<String, String>,
     pub models: HashMap<String, ModelDef>,
     pub lines: HashMap<String, LineDef>,
+    /// Textures whose Unity wrap mode is Repeat (the others clamp): tiled lines and trails repeat them.
+    pub repeat: Vec<String>,
 }
 
 /// A MasterAudio sound group: its clips (one is picked), `groupMasterVolume` x the variation's volume, looped,
@@ -550,8 +553,20 @@ fn finish(
         }
     }
     for (name, path) in &file.textures {
-        art.textures
-            .insert(name.clone(), server.load(format!("abilities/{path}")));
+        let repeat = file.repeat.contains(name);
+        let handle = server
+            .load_builder()
+            .with_settings(move |s: &mut ImageLoaderSettings| {
+                if repeat {
+                    s.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+                        address_mode_u: ImageAddressMode::Repeat,
+                        address_mode_v: ImageAddressMode::Repeat,
+                        ..ImageSamplerDescriptor::linear()
+                    });
+                }
+            })
+            .load::<Image>(format!("abilities/{path}"));
+        art.textures.insert(name.clone(), handle);
     }
     for (name, def) in &file.models {
         art.models

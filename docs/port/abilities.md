@@ -667,7 +667,7 @@ entity. A client that finds an older file uses none of it (the log says to rerun
 | Sub-emitters | birth (following its parent) and death sub-emitters with their probability, the sub-system emitting from the parent's place as it would on its own; inherits colour and size when asked | 1:1 for birth and death; collision/trigger/manual are never started (no collisions here) |
 | Noise | a smooth value noise of the particle's position x `frequency`, scrolled, over the octaves, x strength, as a velocity | **(inferred)**: Unity's curl noise is not reproduced, only its kind of wander |
 | Renderer | billboard, stretched (length and velocity scale), horizontal, vertical, mesh (the mesh's GLB copied per particle in the emitter's axes) | as Task 17 |
-| Materials | each shader as its pass in the build (blend states read with UnityPy from the build's `unitybuiltinshaders` and `abilitiesuxdata` bundles): Particles/Standard Unlit (texture x `_Color` x vertex colour, + `_EmissionMap` x `_EmissionColor` with `_EMISSION`, blended by its `_SrcBlend`/`_DstBlend`), Legacy Particles/Additive (x 2 `_TintColor`, additive), Mobile Particles Additive / Alpha Blended / Multiply (no colour property), `UI/Unlit/Transparent` (only `FallBack "UI/Default"`: alpha blended, x `_Color`), UI/Unlit/Detail (as UI/Default), `UI/Additive` (One One), PolygonArsenal's soft additive, URP Particles/Unlit (`_BaseColor`, by its blend), RubfishVFX's water and `UnlitVfxShader` as before; a material without a texture is white (the shaders' default); Unity's built-in `Default-Particle` texture (`{fileID: 10300}`, not in the export) is read from the build's `abilitiesuxdata` bundle with UnityPy | 1:1 colour and blending; not done: soft particles, camera fading, `UI/Unlit/Detail`'s detail texture, `UnlitVfxShader`'s colour ramp; blending is in linear light (the original's project is gamma) |
+| Materials | each shader as its pass in the build (blend states read with UnityPy from the build's `unitybuiltinshaders` and `abilitiesuxdata` bundles): Particles/Standard Unlit (texture x `_Color` x vertex colour, + `_EmissionMap` x `_EmissionColor` with `_EMISSION`, blended by its `_SrcBlend`/`_DstBlend`), Legacy Particles/Additive (x 2 `_TintColor`, additive), Mobile Particles Additive / Alpha Blended / Multiply (no colour property), `UI/Unlit/Transparent` (only `FallBack "UI/Default"`: alpha blended, x `_Color`), UI/Unlit/Detail (as UI/Default), `UI/Additive` (One One), PolygonArsenal's soft additive, URP Particles/Unlit (`_BaseColor`, by its blend), RubfishVFX's water and `UnlitVfxShader` as before; a material without a texture is white (the shaders' default); Unity's built-in `Default-Particle` texture (`{fileID: 10300}`, not in the export) is read from the build's `abilitiesuxdata` bundle with UnityPy; each texture repeats or clamps as its import setting (`wrapU`) says | 1:1 colour and blending; not done: soft particles, camera fading, `UI/Unlit/Detail`'s detail texture, `UnlitVfxShader`'s colour ramp; blending is in linear light (the original's project is gamma) |
 | Not done | collision, lights, force over lifetime, size/colour/rotation by speed, custom data, external forces, sorting fudge, the billboard's maximum screen size | missing |
 
 Special shaders are approximated as before: RubfishVFX's fresnel water (the cannon) is its `_MainColor` at opacity
@@ -698,6 +698,17 @@ follow both players. The material's shader is `FadeToonShader` (lit): drawn unli
 **Projectiles (Task 18).** The Electro Orb's and Dragon's Grasp's projectile effects go at once with the projectile
 (`MF_AutoPool.Despawn` deactivates the pooled GameObject, particles and trails with it); Task 17 let their particles
 live on, so the grasp's skull (6 s life) hung where it hit. Other effects stop emitting and fade as before.
+
+**Screenshots, Task 18** (`ignored/screenshots/task18/fx/{before,after}/`, the same offline `--script` runs with the
+base build and the old `abilities.ron` (before) and this one with the new file (after), a local server named on each
+command line): `01_combust_{56,60,85,100}` and `01b_combust_side_*` (from 9 m: before a pale lilac dome, after an
+orange-red sphere with its red emission and the burns' flames on the dummies), `02_electro_orb_{55,80}` (the zone's
+lightning trails and white `Dust` diamonds, untextured as in the prefab), `03_dragons_grasp_*` and
+`03b_dragons_grasp_side_{62,66,70,74}` (the skull and its tapering trail in flight; on the hit the projectile goes and
+the green chain line runs from Jade to the victim, thinning out by 0.83 s), `04_aqua_cannon_*`, `05_barrier_*`
+(unchanged: the shield model), `06_royal_decree_*` (a warmer gold aura), `07_snowball_*`, `08_dash_*` (fainter:
+`DashFX`'s glow is alpha blended at alpha 0.14, its skin tint missing as before), `09_leap_*`, `10_bat_swarm_*` (the
+bats' sub-emitted multiply smoke in Unity's `Default-Particle`), `11_shadow_clone_*`.
 
 | Ability | Sounds (group: when, 2D/3D) | Effects and meshes | Status |
 |---|---|---|---|
