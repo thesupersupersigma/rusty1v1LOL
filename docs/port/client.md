@@ -798,14 +798,14 @@ the group's volume for everyone (ported as such).
    ("Audio (Task 18)").
 5. Edit mode: tiles are boxes; ramp tiles show on/off but not their arrows (the preview shows the
    shape); roofs show their 2x2 grid flat; no confirm-on-release setting.
-6. Effects are placeholders (flash sphere, line tracer, plain numbers); no particles, piece health
-   fade, dissolve or placement slide.
+6. Weapon effects are placeholders (flash sphere, line tracer, plain numbers); no piece health fade, dissolve or
+   placement slide. The abilities' particle systems are the original's since Task 18 (`abilities.md` §6).
 7. Lighting is one directional light (all WebGL2 allows) and ambient: no shadows, skybox or URP post effects. The small
    see-through gaps in walls are in the original `Wall_New` mesh; walls collide as the original's
    solid boxes.
 8. The ground collider floats 9 cm above the ground mesh, as in the original, so feet do too.
 9. The original's menus, HUD and result screen since v0.10.0 ([ui.md](ui.md) lists what is 1:1, disabled or
-   hidden); no gamepad or touch.
+   hidden); gamepads since Task 18 ("Input devices (Task 18)"); no touch (dead code in the PC build).
 10. Web: WebGL2 without multisampling; Escape belongs to the browser; sound starts after the first
     click.
 

@@ -431,6 +431,69 @@ Something wrong? The page: `tools/publish-web.sh --rollback` (section 1a). The s
 v0.16.0 one → Redeploy; its database still opens (the new tables are ignored), or copy
 `rusty1v1-before-v0.17.0.sqlite` back with the app stopped.
 
+## 14. Redeploying for v0.18.0 (Task 18)
+
+What changes for players: players block each other (as the original); end-of-match coins and shards come in loot
+boxes (three slots, five hours to unlock, one at a time, as the original); the daily spin plays its roulette; the LOL
+Pass XP shows on the result screens; the abilities' particle effects as the original's; no white boxes on any screen;
+the original's sounds and music; gamepads; Battle Royale rooms about 3.6x cheaper on the server; a smaller first load
+(brotli, recompressed PNGs). Still protocol 9, so the page and the server may go live in either order (until both are
+new, bumping into another player may be corrected for a moment: only the new server blocks). At its first start the
+server adds the `boxes` table (`backend.md` §10.1); nothing existing changes. No new variables; the compose file is
+unchanged. Everything live changes only in steps 5 and 7.
+
+1. **tsss-server shell**, back up the database (seconds):
+   ```sh
+   cd /storage/rusty1v1 && cp rusty1v1.sqlite rusty1v1-before-v0.18.0.sqlite && ls -l rusty1v1*.sqlite
+   ```
+2. **tsss-server shell**, the new art into `ignored/` (a few minutes; nothing live changes): the new screens' sprites
+   (475 sprites after it, was 444), the abilities' effects data version 2 (Task 18's particle systems; without it the
+   game draws the old stand-ins), and the roulette's tree that `datagen --check` needs. The sounds and music
+   (`ignored/assets/audio18/`, 9.1 MB) were already written during the task; the check below lists them.
+   ```sh
+   cd ~/rusty1v1LOL
+   target/venv/bin/python -I tools/scripts/ui_assets.py
+   target/venv/bin/python -I tools/scripts/ability_assets.py
+   target/venv/bin/python -I tools/scripts/ui_tree.py ignored/ripped/unity/AssetRipper_export_20261111_234728/ExportedProject/Assets/Prefabs/GachaSkins/Canvas_Roullete.prefab
+   ls ignored/assets/ui/sprites | wc -l && ls ignored/assets/audio18 && cargo run -q -p datagen -- --check
+   ```
+3. **tsss-server shell**, once: the lossless PNG pass the web build uses (already installed in `target/tools/bin`
+   during Task 18; this does nothing if it is there). Node is needed too for the `.br` copies (`node --version`).
+   ```sh
+   cd ~/rusty1v1LOL
+   ls target/tools/bin/oxipng || cargo install oxipng --locked --root target/tools
+   ```
+4. **tsss-server shell**, the web build into a scratch folder (~35 min, 15 more than before for the PNGs and brotli;
+   nothing live changes):
+   ```sh
+   cd ~/rusty1v1LOL
+   tools/build-web.sh --out target/web-v0.18.0
+   ```
+5. **tsss-server shell**, publish it (players get the new page on their next reload):
+   ```sh
+   cd ~/rusty1v1LOL
+   tools/publish-web.sh --from target/web-v0.18.0
+   ```
+6. **tsss-server shell**, push the release (with Auto Deploy on, Coolify starts redeploying now; the `v0.18.0` tag also
+   builds every native package on GitHub for the play test):
+   ```sh
+   cd ~/rusty1v1LOL
+   git push --follow-tags
+   ```
+7. **Coolify** → the rusty1v1 app → **Redeploy** (skip if Auto Deploy already did). Matches in progress end.
+8. Check it (section 5), and that brotli reaches the browser through Cloudflare (`content-encoding: br`; if it says
+   `gzip` or nothing, the page still works, only bigger):
+   ```sh
+   cd ~/rusty1v1LOL
+   curl -sI -H 'Accept-Encoding: br' https://1v1.thesupersupersigma.com/rusty1v1_bg.wasm | grep -i -E 'HTTP|content-encoding|content-length'
+   C=$(docker ps --filter name=rusty1v1 --format '{{.Names}}' | head -1); docker logs "$C" 2>&1 | grep -m1 listening
+   ```
+9. Then the play test: `docs/port/playtest-checklist.md`.
+
+Something wrong? The page: `tools/publish-web.sh --rollback` (section 1a). The server: Coolify → Deployments → the
+v0.17.0 one → Redeploy; its database still opens (the `boxes` table is ignored; coins and shards still in unopened
+boxes stay there until v0.18.0 runs again), or copy `rusty1v1-before-v0.18.0.sqlite` back with the app stopped.
+
 ## Appendix: without Coolify (the Task 13 systemd route, an alternative)
 
 Never applied on tsss-server; kept for a machine without Coolify, or a LAN-only second server.

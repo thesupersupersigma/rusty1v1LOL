@@ -200,15 +200,31 @@ Counted over the rows above by the first label of the status column (a row whose
 has its own row counts as 1:1). "not planned (replaced)" rows are the original's systems we replaced on purpose (accounts,
 Photon, news). "missing (real hardware)" rows wait for Super's play test.
 
-| Status | Rows (v0.17.0 + Part A, start of Task 18) |
-|---|---|
-| 1:1 | 60 |
-| (inferred) | 11 |
-| missing | 26 |
-| not planned | 20 |
-| **total** | 117 |
+| Status | Start of Task 18 (v0.17.0 + Part A) | End of Task 18 (v0.18.0) |
+|---|---|---|
+| 1:1 | 60 | 74 |
+| (inferred) | 11 | 9 |
+| missing | 26 | 15 |
+| not planned | 20 | 21 |
+| **total** | 117 | 119 |
+
+(Two rows were split during the task: the daily spin's roulette and its never-shown preview popup, the ability effects
+and Smoke Cloud's look.)
 
 ## 14. What changed in Task 18
 
-- Players block each other (§2, §3).
-- (filled in at the end of Task 18 from the Part B areas)
+- **Part A:** players block each other (§2, §3; `sim.md`), this table.
+- **B1** (missing features): loot boxes with the original's slots, unlock and opening animation; the daily spin's
+  roulette; the LOL Pass XP on the result screens and the unranked progress screen (§8, §9).
+- **B2** (inferred → real values): the build has no defaults for the reward tables (remote config), so they stay
+  inferred and moved to `data/inferred/rewards.ron`; the battle pass's 31 tiers, the leaderboards' 50 rows, the LOL Ball's
+  size and the barrier's 100 m aim point are the original's (§9, `backend.md` §13).
+- **B3** (effects): Unity's particle modules evaluated as Unity does (curves, gradients, bursts, trails, sub-emitters,
+  the build's blend states), Combust's real colours, Dragon's Grasp's chain; masks that hide their graphic on every
+  screen (§6, §8, §10).
+- **B4** (input and platforms): gamepads with the original's maps, look, aim assist and Controller tab; touch is dead
+  code in this build (not planned); Windows cross-built (not run: no Wine), the other native targets need their SDKs
+  (CI builds them), a low-end web run (§11, §12).
+- **B5** (performance): BR rooms about 3.6x cheaper, room opening 20x faster, the first web load 23 % smaller (§12).
+- **B6** (audio): the original's sound groups per weapon and event, footsteps, UI sounds, music playlists, the spin's
+  sound (§10).
