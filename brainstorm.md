@@ -19,13 +19,16 @@ A plan, not set in stone. Task numbers ahead are rough; each phase may take more
 tasks than listed. Versions: `v0.N.0` = after task N, side quests and fixes take the
 patch number (`v0.2.1`, `v0.5.2`...), `v1.0.0` = the revival is fully done (see 1.11).
 
-**Where we are (2026-12-10):** Tasks 01–16 done on tsss-server (1.19), latest tag **v0.16.0** (to deploy, once:
-`docs/port/deploy.md` §10, then §1a for every update). Task 16: **champions and abilities** (`docs/port/abilities.md`):
-every player has a champion in every mode (default Quick, all 11 selectable, level 0 as the original's new players),
-the 26 abilities ported in the sim with their passives, the champion screens, the HUD ability slot and the animator's
-Abilities layer; the web build is published to `/storage/rusty1v1/web` by `tools/publish-web.sh`, never read from the
-checkout (1.29); the original's hidden Elo/OpenSkill rebuilt (`docs/port/rating-research.md`); a new recovery code;
-party members in the lobby. Protocol 9.
+**Where we are (2026-12-11):** Tasks 01–17 done on tsss-server (1.19), latest tag **v0.17.0** (to deploy:
+`docs/port/deploy.md` §13, then §1a for every update). Task 17: **the backend's remaining screens and earned
+progression** (1.30): a wallet of earned LOL coins, tokens, champion shards and spins (`docs/port/backend.md` §10);
+champions level up with the original's Upgrade at its real costs and play at the account's level, and wear only their
+own skins (old accounts migrated); the LOL Pass (free track) and daily spins (§11); news banners from
+`/storage/rusty1v1/news.json`, leaderboards and a weekly event (§12); the 26 abilities' sounds, particle effects and
+models (`docs/port/abilities.md` §6); radial cooldown rings, Royal Decree's soldiers block players; an admin command
+for moderation on the host (`deploy.md` §11). Protocol 9 (unchanged).
+Earlier: Task 16 (v0.16.0): champions and the 26 abilities, the champion screens, safe publishing to
+`/storage/rusty1v1/web`, the original's hidden Elo/OpenSkill rebuilt, a new recovery code, party members in the lobby.
 Earlier: Task 15 (v0.15.0): Task 15: the play-test-5 bugs fixed (`docs/port/bugs.md`), public-safe guest accounts with a
 recovery code and rate limits, QUIC for self-hosted servers (`docs/port/selfhost.md`), matchmaking by trophies like the
 original (`docs/port/backend.md` §9.5).
@@ -85,7 +88,7 @@ Still open: the Windows build on real Windows, Violet's own three clips (optiona
 | – | **Super:** play test 5 over the tunnel (public site, 1.28): "very buggy", `docs/port/bugs.md` | ✅ 2026-12-09 |
 | 15 | **Playtest fixes, native UDP + self-hosting, rating & matchmaking:** the play-test-5 bugs, public-safe accounts without Access (device guests + recovery code, rate limits), an optional encrypted UDP transport (QUIC) for self-hosted servers next to the WebSocket, anyone can host the server, the original's rating and rating-based matchmaking (1.27, 1.28) | ✅ v0.15.0 |
 | 16 | **Champions & abilities:** the 26 abilities, champions screens, loadouts, the rest of the locker (pickaxes, emotes, stickers if not done in 13); safe publishing of the web build, the original's online rating researched and rebuilt, a new recovery code (1.29) | ✅ v0.16.0 |
-| 17 | **Remaining screens** the backend unlocks (battle pass, daily spins, news, leaderboards, events) with earned currency only; champion levels and their own skins 1:1, ability sounds and effects, an admin command (1.30) | in progress (2026-12-11) |
+| 17 | **Remaining screens** the backend unlocks (battle pass, daily spins, news, leaderboards, events) with earned currency only; champion levels and their own skins 1:1, ability sounds and effects, an admin command (1.30) | ✅ v0.17.0 |
 | 18 | **Platform pass:** real Windows/macOS/Chromebook testing, performance on real GPUs, controller support if the original had it | planned |
 | – | **v1.0.0**: the full game ported 1:1 (1.11) | after Task 18 |
 | ~~08~~ | Local server loopback + `rusty1v1-protocol` (online becomes a transport swap) | → re-scoped 2026-12-04: part of 07+ |
@@ -548,6 +551,14 @@ check its command line names one. No client may fall back to `1v1.thesupersupers
   100 players online (`LowPopulation`); below that it is first come. Competitive modes always match by rating. Keep?
 - **The lobby mode button (Task 15):** the original never shows mode art on it (`ModeImg` #120460 inactive, only its
   sprite swapped); ours now shows just the name. Super saw art there in play test 4: confirm the original's look is wanted.
+- **Task 17's inferred values:** match coins/shards (win 50 + 15, tie 30 + 8, loss 20 + 5), the LOL Pass (31 tiers of
+  1000 XP, monthly seasons, its free track), the daily spin (one free a day, 8 slices), the weekly event (10 tiers) and
+  the leaderboards (all-time trophies, victories, eliminations) were remote config in the original (`backend.md`
+  §10-§12). Keep, or tune after play test 6?
+- **Migrated looks (Task 17):** an account that wore another champion's skin in v0.16.0 now plays that skin's champion
+  (it keeps its look). Fine, or reset those to Quick instead?
+- **Players blocking each other (Task 17 B5):** the original's physics matrix makes players collide with each other
+  (`OurPlayer` against `Player`); ours pass through. Port it (changes scenario hashes), or keep?
 - **B-01 "very buggy" (play test 5):** needs specifics (mode, what happened, F4 recordings in `recordings/`).
 - Everything else from Task 01 is collected in `docs/map/README.md` §6.
 
@@ -638,3 +649,7 @@ check its command line names one. No client may fall back to `1v1.thesupersupers
 - **2026-12-11**: Task 17 (v0.17.0: battle pass, daily spins, news, leaderboards, events; champion levels and own skins;
   ability sounds and effects; an admin command) started. After the Alpha incident every test uses a local server only
   (1.30); the original levelled champions with shards and coins, not XP, so matches earn those (1.30).
+- **2026-12-11**: Task 17 done (v0.17.0): an admin command and the earned-progression core (wallet, rewards, champion
+  levels at the original's upgrade costs), then five subagents: champion levels/upgrades and own skins (with a migration
+  of old looks), the LOL Pass and daily spins, news/leaderboards/events, the abilities' sounds and particle effects, and
+  bug checks (radial rings, blocking soldiers). Every test used local servers only; no scenario hash changed.
