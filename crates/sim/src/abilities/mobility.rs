@@ -1231,6 +1231,7 @@ fn move_decoys(w: &mut World, events: &mut Vec<SimEvent>) {
             &input,
             &w.cfg,
             &solids,
+            &[],
             &Mods::default(),
             &mut Vec::new(),
         );
