@@ -74,7 +74,7 @@ Status:
 | Ammo, reload, equip delay, slots (4/6) | `WeaponsController` | 1:1; auto-reload on empty (inferred) | `sim.md` differences 9-10 |
 | Consumables (potions, power cubes, channels) | `ConsumableWeaponModel` | 1:1 | `modes-br.md` |
 | Loadouts (`EquipmentV2`, Armory) | remote `AreLoadoutsEnabled` | not planned | off: the classic kit (brainstorm §1.16) |
-| Aim assist (`AutoAim` layer, `_autoAimSphere`) | controller/mobile only | missing → Task 18 B4 (controller/mobile only in the original, §11) | `player.md` |
+| Aim assist (`AutoAim` layer, `_autoAimSphere`) | `AimAssistEnemyFollower`, gamepad only on PC | 1:1 follower assist with the code's defaults (remote override not on disk) | `client.md` "Input devices (Task 18)"; the "magnetic" variant (not the default) missing |
 | Crosshair per weapon, hit marker, damage numbers | `CrosshairDefinition` | 1:1; crosshair spread and the gradual-reload ring missing | `ui.md` §8.4 |
 | Cheat thresholds (`GameProtectionManager`) | remote config | not planned | the server is authoritative (`sim.md` differences 1) |
 
@@ -93,12 +93,13 @@ Status:
 | System | Original | Status | Where / why |
 |---|---|---|---|
 | The 26 abilities' rules and numbers | `Abilities.asset`, `DEC/Justplay/Gameplay/Abilities/` | 1:1 | `abilities.md` |
-| Champions, passives, levels 0-10 and the Upgrade at the real cost table | `Champions.asset`, `UserChampions.UpgradeChampion` | 1:1; shards/coins per match (inferred) | `abilities.md`, `backend.md` §10, Task 18 B2 |
+| Champions, passives, levels 0-10 and the Upgrade at the real cost table | `Champions.asset`, `UserChampions.UpgradeChampion` | 1:1; shards and coins from loot boxes (amounts inferred, `rewards.ron`) | `abilities.md`, `backend.md` §10, §13 |
 | Champions wear only their own skins | `PlayerSkinManager.IsInvalidChampionSkin` | 1:1 | brainstorm §1.30 |
 | Ultimates | all `UltimateAbility` null | not planned | unshipped in the build (`docs/map/README.md` §6) |
 | Poseidon's abilities | not in `Abilities.asset` | not planned | not in the build |
 | Ability sounds | `*UX.asset` | 1:1 | `abilities.md` §6 |
-| Ability effects (particles, Combust, Dragon's Grasp chain, Smoke Cloud) | particle prefabs | (inferred): approximated emitters, stand-ins for the chain and the cloud | Task 18 B3 |
+| Ability effects (particles, Combust, Dragon's Grasp chain) | particle prefabs, `DragonsGraspChainSnapVFX` | 1:1 Unity particle modules (curves, gradients, emission, trails, sub-emitters, the build's blend states); collision, lights, force over lifetime, curl noise missing (Task 18 B3) | `abilities.md` §6 |
+| Smoke Cloud's look | its prefab is in no bundle of the build | (inferred) a grey sphere of the cloud's radius, hidden from inside your side's cloud as the original's rule | `abilities.md` Smoke Cloud |
 | Shadow Clone decoy's knockback | `IKnockbackable` | missing | `abilities.md` Shadow Clone |
 | Combust's white tint, vibration, HUD effect | `Combust UX.asset` | missing (tint, HUD effect); vibration not planned (no device) | `abilities.md` Combust |
 | Ability HUD slot, radial cooldown rings | `AbilitySlotUI` | 1:1 | `bugs.md` B-16 |
@@ -122,20 +123,21 @@ Status:
 | Lobby (profile panel, mode button, Play, party members on the platform) | `PlayScreen` | 1:1 | `ui.md` §12-§13 |
 | Mode select | `ChangeModesScreen` | 1:1 layout; rotation (inferred) | §1 |
 | Settings (General, Keyboard) | `SettingsPanel` | 1:1 | `ui.md` §6 |
-| Settings: Controller tab, rebinding | Rewired control mapper | missing → Task 18 B4 | §11 |
+| Settings: Controller tab, rebinding | `ControllerSettings`, Rewired control mapper | 1:1 defaults and the 28 rebindable bindings (Task 18 B4); button names as text, not the glyph images | `client.md` "Input devices (Task 18)", `ui.md` |
 | Locker, champions screens, abilities details | `LockerScreen`, `Champion*Screen` | 1:1 | `ui.md`, `abilities.md` |
 | Profile, name entry, recovery code | `ProfileScreen`, `EnterNameScreen` | 1:1 (recovery code is ours) | `backend.md` §3-§4 |
 | Trophy road, quests, friends, party up | `AccountRoadScreen`, `ChallengesScreen`, `FriendsScreen`, `PartyUpScreen` | 1:1; rank-road rewards not planned (gacha/locks) | `backend.md` §9 |
 | LOL Pass, leaderboards, events | `BattlePassScreen`, `LeaderboardsScreen`, `SpecialEventScreen` | 1:1 free track; premium not planned (bought) | `backend.md` §11-§12 |
-| Daily spin popup and roulette | `DailySpinDisplayPopup`, `RouletteSpinHandler` | missing → Task 18 B1 | `backend.md` §11 |
-| Loot boxes (queue, open animation) | `OpenLootbox`, `lootBox/*` | missing → Task 18 B1 | `backend.md` §10 |
-| Battle pass XP on the result screens | `BPResultScreenManager` | missing → Task 18 B1 | `backend.md` §11 |
+| Daily spin roulette | `Canvas_Roullete` (`RouletteScreen`, `GachaSkinsRoulette`) | 1:1 layout and animations (Task 18 B1); slice art and names (inferred), spin sounds and the `GachaSkinsResults` screen missing | `ui.md` §18 |
+| Daily spin preview popup | `DailySpinDisplayPopup` | not planned | never shown in this build: `DailySpinsUIController` loads it disabled and nothing enables it (`ui.md` §18) |
+| Loot boxes (slots, unlock, open animation) | `MenuLootBoxes`, `InventoryLootboxPopup`, `OpenLootBoxScreen`, `lootBox/*` | 1:1 rules and animations (Task 18 B1); 3 slots and the box's name (inferred); gems, the LOL+ queue and ad time cuts not planned (paid/ads) | `backend.md` §10.1, `ui.md` §18 |
+| Battle pass XP on the result screens | `BPResultScreenManager`, `UnrankedProgressResultScreen` | 1:1 (Task 18 B1); the "x2 XP" ad button not planned | `ui.md` §18 |
 | Result screens (1v1, solo, team, BR, Zombies, Clash VS) | `ResultsScreens` | 1:1; win/defeat transition as a static frame | `ui.md` §3 overlays |
 | HUD (hotbars, ammo, materials, bars, kill feed, counters, minimap) | `Hud`, `WebProV1` | 1:1; kill-feed animations, HUD effects (vignette, speed lines) missing | `ui.md` §8.4 |
 | Pause, waiting, eliminated | overlays | 1:1 | `ui.md` §3 |
 | Shop, purchases, gacha, subscriptions | store screens | not planned | real money (brainstorm §1.26) |
 | Album / sets, age gate, news carousel (PSF), report player | backend screens | not planned | third-party gateway or backend with no use here (`ui.md` §3) |
-| Masks that hide their graphic drawn as white boxes | converter bug | missing (fix) → Task 18 B3 | `ui.md` |
+| Masks that hide their graphic | `Mask.m_ShowMaskGraphic` 0 | 1:1 in the converter for every screen (Task 18 B3) | `ui.md` §19 |
 | Item preview popups and animations | popups | missing | `backend.md` §11 |
 
 ## 9. Backend features ([backend.md](backend.md))
@@ -148,8 +150,8 @@ Status:
 | Quests (daily, seasonal), daily bonus, streak | `challenges/*` | (inferred) lists, targets, rewards; the flow 1:1 | `backend.md` §9.2, Task 18 B2 |
 | Friends, parties, invites | `friends/*`, Photon Chat | 1:1; polled every 2 s | `backend.md` §8-§9.3 |
 | Wallet: LOL coins, tokens, champion shards, spins | `Inventory` | 1:1 currencies, earned only | `backend.md` §10 |
-| End-of-match rewards | `lootBox/earnEndOfMatchRewards` | (inferred) amounts; paid at once (no box yet) | Task 18 B1 (flow), B2 (numbers) |
-| LOL Pass (free track), daily spins, weekly event, leaderboards | `battlePass/*`, `dailySpins/*`, `progressionEvents/*`, `leaderboards/*` | (inferred) tiers, XP, slices, schedule | `backend.md` §11-§12, Task 18 B2 |
+| End-of-match rewards | `lootBox/earnEndOfMatchRewards` | (inferred) amounts (`rewards.ron`: remote `LootBoxesDataV2` had no defaults); now in loot boxes (§8) | `backend.md` §10, §13 |
+| LOL Pass (free track), daily spins, weekly event, leaderboards | `battlePass/*`, `dailySpins/*`, `progressionEvents/*`, `leaderboards/*` | (inferred) tiers' XP, rewards, slices, schedule (tunable in `rewards.ron`; remote config without defaults, Task 18 B2); 31 tiers and 50 rows per board 1:1 | `backend.md` §11-§13 |
 | News banners | remote | not planned (replaced): `news.json` on the host | `backend.md` §12 |
 | Premium pass, tier-up, store, RV ads, XP bank, subscriptions | paid / ads | not planned | brainstorm §1.26 |
 | Albums, age gate, analytics, Playtika gateway | backend | not planned | no use without JustPlay's services |
@@ -166,7 +168,7 @@ Status:
 | Door sounds | `DoorOption` | missing | `client.md` differences 4 |
 | Ability sounds | `*UX.asset` | 1:1 | §6 |
 | Weapon effects (muzzle flash, tracers, impacts), hit effects | particle prefabs | (inferred) placeholders | `client.md` differences 6; Task 18 B3 |
-| Ability particle effects | particle prefabs | (inferred) approximated | Task 18 B3 |
+| Ability particle effects | particle prefabs | 1:1 (Task 18 B3, see §6) | `abilities.md` §6 |
 | Zone / storm visuals, BR platform | materials | 1:1 geometry, simplified shading | `modes-br.md`, `modes-zone.md` |
 | Win / defeat transition animation, slow motion | animation curves | missing | `ui.md` §3 overlays |
 
@@ -175,8 +177,8 @@ Status:
 | System | Original | Status | Where / why |
 |---|---|---|---|
 | Mouse and keyboard, the 49 Rewired actions, key rebinding | Rewired | 1:1 actions and defaults; rebinding as the Settings' Keyboard tab | `client.md` "Input map", `ui.md` §6 |
-| Gamepad | Rewired controller maps | missing → Task 18 B4 | `client.md` differences 9 |
-| Touch / mobile controls | `PlatformManager.IsMobile` branches | not planned for now (brainstorm 2026-12-04); Task 18 B4 checks what the PC/WebGL build has | `client.md` open questions 2 |
+| Gamepad | Rewired controller maps (combat and building categories) | 1:1 maps, look formula, acceleration, B tap/hold, emote stick (Task 18 B4); stick dead zone (inferred); menu navigation with a pad missing | `client.md` "Input devices (Task 18)" |
+| Touch / mobile controls | `IsMobile` branches | not planned | the Steam PC build compiles `IsMobile` false (`PlatformManager.cs:63-125`): every touch branch is dead code in it (Task 18 B4) |
 
 ## 12. Platforms and infrastructure
 
@@ -184,8 +186,8 @@ Status:
 |---|---|---|---|
 | Linux x86_64 | – (the original was Windows/WebGL/mobile) | 1:1 (ours, beyond the original): built and smoke-tested on tsss-server (Xvfb, lavapipe) | `client.md` |
 | Web (WebGL2, wasm) | WebGL build | 1:1: built, smoke-tested in headless Chromium, deployed | `deploy.md` |
-| Windows x86_64 | Steam build | missing (real hardware): cross-compiled with mingw; not run on real Windows | Task 18 B4, playtest checklist |
-| macOS (Intel, Apple Silicon), ARM Linux, Windows ARM | – | missing (real hardware): CI builds (Task 04.1); not run on real hardware | Task 18 B4 |
+| Windows x86_64 | Steam build | missing (real hardware): cross-compiled with mingw, imports only system DLLs; not run (no Wine here, no installs allowed) | `client.md` "Platforms (Task 18)", `playtest-checklist.md` |
+| macOS (Intel, Apple Silicon), ARM Linux, Windows ARM | – | missing (real hardware): `cargo check` stops at `blake3`/`ring` (need the Apple SDK / clang); CI builds them (Task 04.1) | `client.md` "Platforms (Task 18)" |
 | Chromebook, real GPUs | – | missing (real hardware): not tested | playtest checklist |
 | Authoritative server, protocol, rooms, lobby, WebSocket and QUIC | Photon PUN 2 (client-authoritative) | not planned (replaced): ours, authoritative (deliberate) | `netcode.md`, brainstorm §1.6 |
 | Self-hosting | – | not planned (replaced): ours (beyond the original) | `selfhost.md` |
