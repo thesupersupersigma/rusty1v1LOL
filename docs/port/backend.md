@@ -401,3 +401,46 @@ by hand; `close_ratings_match_at_once_and_far_ones_after_the_window_widens`;
 (a client cannot write trophies or ratings; `trophies` reads what `record` wrote), `cargo test -p rusty1v1-server
 --test progression` (two signed-in bots play `BoxFight_1v1_Competitive` twice through the real server; after the
 second match, matched by rating, Alpha has 40 trophies and a `BoxOneVsOne` rating of 16, computed by hand).
+
+## 10. Wallet, rewards and champion levels (Task 17, Part A2)
+
+The account's earned things (`crates/backend/src/wallet.rs`, types and rules `rusty1v1_protocol::api::wallet`; table
+`wallet(account, data JSON)`, migration `0501_wallet`). **Earned only** (brainstorm 1.26, 1.30): written by the game
+server, by the features' claims and by an upgrade that spends what was earned; no endpoint takes money, and nothing
+a player has gets locked.
+
+| Original | Here |
+|---|---|
+| `GeneralData.HardCurrency` (LOL coins, `CurrencyType.LC`), `LoLTokens` (LT) | `Wallet::coins`, `tokens` |
+| `UserChampions.OwnedChampions[id].Level`, `ChampionShards` (`DEC/UserChampions.cs`) | `Wallet::levels` (absent = 0, `GetChampionLevel`), `shards`; every champion is owned |
+| `Inventory.Spins` | `Wallet::spins` (the daily spin's, §11) |
+| `JustPlay.Rewards.Reward {RewardType, Amount, ProductID}` (`DEC/RewardType.cs`: 12 kinds) | `api::wallet::Reward`; `wallet::grant(tx, account, rewards)` pays: coins, tokens, spins and shards (`Blueprints` of a champion) into the wallet, `BPExp` to `battle_pass::add_xp`, `EventXP` to `events::add_xp`; `Product`, the unlocks and `RemoveAds` change nothing (all unlocked, no ads) |
+| `UserChampions.UpgradeChampion` / `CanChampionBeUpgraded` (`DEC/UserChampions.cs:36-115`), costs `ChampionData.UpgradeCosts` (`Champions.asset`: 25, 50, 100, 250, 500, 1000, 2000, 4000, 5000, 8000 shards and 300 … 100000 coins; `LOLTokens` 0 everywhere) | **1:1**: `abilities.ron` `upgrade_costs` (datagen from `champions.csv`), `Wallet::upgrade`; `POST /me/champions/upgrade {champion}` → `Wallet`, `409` with the reason when short or at level 10, `400` unknown |
+| End of match: `GameManager.PostGameUpdates` → `HandleEndOfMatchRewards` → `lootBox/earnEndOfMatchRewards` (a loot box whose contents, remote config `LootBoxesDataV2`, are not on disk) | `wallet::on_result` → `api::wallet::match_rewards`, for modes that count (`api::counts`), never for a leaver: **(inferred)** win 50 coins + 15 shards of the champion played, tie 30 + 8, loss 20 + 5; paid at once (no box to queue or unlock). Level 3 (the passive) is then about 12 wins or 35 matches away |
+
+**The original had no champion XP** (brainstorm 1.30): a level was an upgrade bought with the champion's shards and
+coins. "Levels from playing" is therefore that: matches (and the battle pass, spins, events) earn shards and coins,
+and the champion screens' Upgrade button spends them.
+
+**In a match** a champion plays at the account's level: the server reads `wallet::levels` when a signed-in player
+connects (`lobby::Signed::levels`), and the room gives the joining player's champion that level
+(`Room::set_next_levels` → `World::set_champion`), as the original's `ChampionLevel` player property
+(`Connector.cs:360-400`). A client never sends a level; unsigned players and bots play `abilities::DEFAULT_LEVEL` (0).
+`PlayerResult::champion` (from the room's roster) says which champion's shards a match earns.
+
+| Method, path | Body → answer |
+|---|---|
+| `GET /me/wallet` | → `Wallet {coins, tokens, shards: {champion: n}, levels: {champion: n}, spins}`; other methods `405` |
+| `POST /me/champions/upgrade` | `{champion}` → `Wallet`; `409` not enough / top level, `400` unknown champion or bad JSON |
+
+Tests: `cargo test -p rusty1v1-protocol wallet` (costs to level 10, match rewards, saturation),
+`-p rusty1v1-backend wallet` (only the server earns; upgrades), `-p rusty1v1-protocol lobby::tests::a_signed_player`.
+
+## 11. Battle pass and daily spins (Task 17, Part B2)
+
+(Part B2 fills this in: `battle_pass.rs`, `spins.rs`.)
+
+## 12. News, leaderboards and events (Task 17, Part B3)
+
+(Part B3 fills this in: `news.rs`, `leaderboards.rs`, `events.rs`.)
+

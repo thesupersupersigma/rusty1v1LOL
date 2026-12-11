@@ -28,6 +28,12 @@ pub fn all() -> Vec<&'static [(&'static str, &'static str)]> {
         crate::quests::MIGRATIONS,
         crate::social::MIGRATIONS,
         crate::rating::MIGRATIONS,
+        crate::wallet::MIGRATIONS,
+        crate::battle_pass::MIGRATIONS,
+        crate::spins::MIGRATIONS,
+        crate::events::MIGRATIONS,
+        crate::leaderboards::MIGRATIONS,
+        crate::news::MIGRATIONS,
     ]
 }
 

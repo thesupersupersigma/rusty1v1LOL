@@ -352,6 +352,7 @@ mod tests {
             team_kills: 0,
             left,
             timed_out: false,
+            champion: String::new(),
         }
     }
 

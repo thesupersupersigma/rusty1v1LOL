@@ -20,15 +20,18 @@ Here: the room gives every joining player the champion of their `Hello` (protoco
 `World::set_champion`, offline (the in-process room) and online alike. `simcli` scenarios and sim tests that add a
 player without a champion run exactly as before (no ability state, same hashes).
 
-## 2. Champion level: 0 for everyone, as the original (decision)
+## 2. Champion level: the account's, earned (Task 17)
 
-A champion's level came from upgrades (`UserChampions.UpgradeChampion`, `ChampionUpgradeCosts`): shards from gacha
-boxes and the battle pass (remote config) plus coins. A champion starts at level 0 (`UserChampions.AddChampion`), and
-the default champion a player does not own is level 0 too (`GetChampionLevel`). There is no earned way to upgrade here
-yet (Task 17), so **every player plays at level 0** (`abilities::DEFAULT_LEVEL`), exactly where the original's players
-started: all 11 champions selectable (brainstorm 1.26: nothing locked), **no passive** (it needs level 3,
-`PlayerAbilities.SetupAbilities`), and every number at its level-0 value (e.g. Dash: cooldown 9 s, 7.5 m). A client
-never sends a level; the server sets it. Super's decision (2026-12-10): keep it 1:1 with the game, no setting.
+A champion's level comes from upgrades (`UserChampions.UpgradeChampion`, `ChampionData.UpgradeCosts`): the original
+paid them with the champion's shards (gacha boxes, the battle pass) and coins. A champion starts at level 0
+(`UserChampions.AddChampion`), and a champion a player does not own is level 0 too (`GetChampionLevel`). Since Task 17
+the shards and coins are **earned** (matches, the battle pass, spins: `docs/port/backend.md` §10, brainstorm 1.30) and
+the champion screens' Upgrade button spends them at the original's costs; a signed-in player plays each champion at
+the account's level (`lobby::Signed::levels` → `Room::set_next_levels`), from level 3 with its passive
+(`PlayerAbilities.SetupAbilities`) and every number at that level's value. Unsigned players, offline rooms without a
+known level, bots and simcli play `abilities::DEFAULT_LEVEL` (0), so scenario hashes do not change. A client never
+sends a level; the server sets it. (Task 16 had everyone at level 0, Super's decision of 2026-12-10, until levels could
+be earned.)
 
 Not ported: friendly battles' own level (`PartyInfo.CustomChampionLevel`, 10 by default, chosen by the party leader
 in `PartyFriendlyBattleUI`), as friendly battles are not ported. The family tests use level 10 (and some level 0) to

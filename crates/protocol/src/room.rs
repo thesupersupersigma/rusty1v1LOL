@@ -73,6 +73,9 @@ pub struct Room {
     /// Bots the room adds once its human players are in (`sim::bot::fill_count`), and whether it did.
     fill: usize,
     filled: bool,
+    /// The next player's champion levels (champion id → level: the backend's account, Task 17), set by the lobby
+    /// just before its hello ([`Room::set_next_levels`]); none: every champion at `abilities::DEFAULT_LEVEL`.
+    next_levels: BTreeMap<String, u8>,
 }
 
 /// The presses of `late` (a command that missed its tick) added to `now`, so a jump, build or
@@ -154,6 +157,7 @@ impl Room {
             next_client: 0,
             log: VecDeque::new(),
             between: Vec::new(),
+            next_levels: BTreeMap::new(),
             roster: Vec::new(),
             roster_tick: 0,
             brains: BTreeMap::new(),
@@ -229,6 +233,12 @@ impl Room {
         if let Some(g) = &mut self.world.game {
             g.next_party = party;
         }
+    }
+
+    /// The next player to join plays each champion at the account's level (`UserChampions.GetChampionLevel`, the
+    /// original's `ChampionLevel` player property: `Connector.cs:360-400`); a client never sends a level.
+    pub fn set_next_levels(&mut self, levels: BTreeMap<String, u8>) {
+        self.next_levels = levels;
     }
 
     pub fn world(&self) -> &World {
@@ -346,9 +356,16 @@ impl Room {
             return;
         }
         let player = self.world.add_player(&mut self.between);
-        // `PlayerChampion.Awake`: the player's `ChampionID` (the default when empty or unknown), at the server's level.
-        self.world
-            .set_champion(player, champion, rusty1v1_sim::abilities::DEFAULT_LEVEL);
+        // `PlayerChampion.Awake`: the player's `ChampionID` (the default when empty or unknown), at the account's
+        // level for it (the lobby's `set_next_levels`), else the server's default.
+        let levels = std::mem::take(&mut self.next_levels);
+        let a = &self.world.cfg.abilities;
+        let level = a
+            .champion(champion)
+            .or_else(|| a.champion(&a.default_champion))
+            .and_then(|(_, c)| levels.get(&c.id).copied())
+            .unwrap_or(rusty1v1_sim::abilities::DEFAULT_LEVEL);
+        self.world.set_champion(player, champion, level);
         let champion = rusty1v1_sim::abilities::champion(&self.world, player)
             .map(|c| c.id.clone())
             .unwrap_or_default();

@@ -11,7 +11,7 @@
 use rusty1v1_data::modes::{MatchmakingType, ModeInfo};
 use rusty1v1_data::DataPack;
 use rusty1v1_sim::{EntityId, SimEvent};
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 
 use crate::api::{self, PlayerResult};
 
@@ -43,6 +43,8 @@ pub struct Signed {
     /// The matchmaking rating: the account's trophies (`GameModeConnector.GetUserRating`, `DEC/Assets/Scripts/
     /// GameModeConnector.cs:270-278`: the rank road's XP, the same for every mode). Unsigned connections have 0.
     pub rating: i32,
+    /// Each champion's level (`api::wallet::Wallet::levels`, Task 17): what the room plays it at.
+    pub levels: BTreeMap<String, u8>,
 }
 
 /// The decided match of a room, for the backend.
@@ -504,6 +506,12 @@ impl Lobby {
             let (hello, _, name) = w.hello.expect("queued");
             host.room
                 .set_next_party(w.signed.as_ref().and_then(|s| s.party).map(|p| p.0));
+            host.room.set_next_levels(
+                w.signed
+                    .as_ref()
+                    .map(|s| s.levels.clone())
+                    .unwrap_or_default(),
+            );
             let client = host.join(w.transport, &hello);
             if let (Some(s), Some(p)) = (w.signed, host.room.player_of(client)) {
                 accounts.push((p, s.account));
@@ -623,6 +631,7 @@ mod tests {
                 name: Some(name.clone()),
                 party,
                 rating: 0,
+                levels: BTreeMap::new(),
             }),
         );
         Session::queue(
@@ -664,6 +673,7 @@ mod tests {
                 name: Some(name.clone()),
                 party,
                 rating,
+                levels: BTreeMap::new(),
             }),
         );
         Session::queue(
@@ -726,6 +736,61 @@ mod tests {
         let w = lobby.rooms()[0].host.room.world();
         let g = w.game.as_ref().unwrap();
         assert_eq!((g.players.len(), g.teams.len()), (4, 4));
+    }
+
+    #[test]
+    fn a_signed_player_plays_its_champion_at_the_accounts_level() {
+        let d = data();
+        let mut lobby = Lobby::new(&d, "1v1", 0, 0);
+        let mut c: Vec<Session> = [
+            ("lol.1v1.champions.violet", 4u8),
+            ("lol.1v1.champions.fang", 0),
+        ]
+        .iter()
+        .enumerate()
+        .map(|(i, &(champion, _))| {
+            let (client, server) = pair(None, 0);
+            // Account 1 has Violet at 4 (and Quick at 7, not played); account 2 nothing.
+            let levels = if i == 0 {
+                BTreeMap::from([
+                    ("lol.1v1.champions.violet".to_owned(), 4),
+                    ("lol.1v1.champions.quick".to_owned(), 7),
+                ])
+            } else {
+                BTreeMap::new()
+            };
+            let name = format!("p{i}");
+            lobby.add_signed(
+                Box::new(server),
+                Some(Signed {
+                    account: i as u64 + 1,
+                    name: Some(name.clone()),
+                    party: None,
+                    rating: 0,
+                    levels,
+                }),
+            );
+            Session::queue(
+                Box::new(client),
+                d.clone(),
+                &name,
+                (&d.skins.default, "", champion),
+                "1v1",
+                None,
+                0,
+            )
+        })
+        .collect();
+        let mut refs: Vec<&mut Session> = c.iter_mut().collect();
+        run(&mut lobby, &mut refs, 5);
+        let slot = &lobby.rooms()[0];
+        let w = slot.host.room.world();
+        let level = |account: u64| {
+            let p = slot.accounts.iter().find(|a| a.1 == account).unwrap().0;
+            rusty1v1_sim::abilities::kit(w, p).unwrap().level
+        };
+        assert_eq!(level(1), 4, "Violet at the account's 4, not Quick's 7");
+        assert_eq!(level(2), rusty1v1_sim::abilities::DEFAULT_LEVEL);
     }
 
     #[test]

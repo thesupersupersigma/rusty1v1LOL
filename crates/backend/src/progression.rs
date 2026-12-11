@@ -98,6 +98,7 @@ mod tests {
             team_kills: 0,
             left: false,
             timed_out: false,
+            champion: String::new(),
         };
         let d = crate::tests::data();
         b.record(

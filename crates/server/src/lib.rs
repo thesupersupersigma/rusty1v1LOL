@@ -322,6 +322,10 @@ pub fn serve(
                         rating: backend
                             .as_deref()
                             .map_or(0, |b| rusty1v1_backend::progression::trophies(b, a.id)),
+                        levels: backend
+                            .as_deref()
+                            .map(|b| rusty1v1_backend::wallet::levels(b, a.id))
+                            .unwrap_or_default(),
                         name: a.name,
                     });
                     let party = signed.as_ref().and_then(|s| s.party);
