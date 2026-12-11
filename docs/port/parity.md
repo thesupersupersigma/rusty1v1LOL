@@ -162,10 +162,10 @@ Status:
 
 | System | Original | Status | Where / why |
 |---|---|---|---|
-| Weapon, building and hit sounds (`AudioClipsMapping` volumes) | per-weapon audio clips | (inferred): the 18 clips of the classic kit with their volumes; other weapons play their type's shot sound, and which of two variants plays is picked by tick parity | `client.md` (inferred) list, `fx.rs` |
-| Footsteps, landing, UI clicks | `vThirdPersonAnimator` footstep events, UI `AudioSource`s | missing | not in `ignored/assets/audio/`; the client plays none |
-| Music (menu, match, BR waiting phase) | `BRWaitingPhaseBackgroundMusicController`, menu music | missing | the music slider is kept but no music plays (`crates/client/src/settings.rs:702`) |
-| Door sounds | `DoorOption` | missing | `client.md` differences 4 |
+| Weapon, building and hit sounds | MasterAudio sound groups, each weapon's `WeaponSoundSettings` | 1:1 groups, clips, volumes, 2D/3D and rolloff per weapon and event (Task 18 B6); missing: the empty-clip click, railgun charge, Seeker lock-on, the flamethrower's loop, voice limits and random pitch | `client.md` "Audio (Task 18)" |
+| Footsteps, landing, UI clicks, match and BR sounds | `FootStepManager`, `ButtonBehaviourOnAction`, HUD groups | 1:1 groups and events (Task 18 B6); footstep contact (inferred: the foot sphere at the feet's height) | `client.md` "Audio (Task 18)" |
+| Music (menu, match, BR waiting phase, victory) | MasterAudio playlists, `MainMenuBackgroundMusicController`, `BRWaitingPhaseBackgroundMusicController` | 1:1 playlists, crossfade, fades and which screens play what (Task 18 B6); the music slider works | `client.md` "Audio (Task 18)" |
+| Door sounds | `DoorOption` | 1:1 (Task 18 B6) | `client.md` "Audio (Task 18)" |
 | Ability sounds | `*UX.asset` | 1:1 | §6 |
 | Weapon effects (muzzle flash, tracers, impacts), hit effects | particle prefabs | (inferred) placeholders | `client.md` differences 6; Task 18 B3 |
 | Ability particle effects | particle prefabs | 1:1 (Task 18 B3, see §6) | `abilities.md` §6 |
@@ -192,7 +192,7 @@ Status:
 | Authoritative server, protocol, rooms, lobby, WebSocket and QUIC | Photon PUN 2 (client-authoritative) | not planned (replaced): ours, authoritative (deliberate) | `netcode.md`, brainstorm §1.6 |
 | Self-hosting | – | not planned (replaced): ours (beyond the original) | `selfhost.md` |
 | Steam, Twitch, Photon, Firebase, Addressables CDN | third-party services | not planned | brainstorm §1.13 |
-| Performance (server rooms per core, client frame time, web payload) | – | missing → measured in Task 18 B5 | `netcode.md` §9, `client.md` |
+| Performance (server rooms per core, client frame time, web payload) | – | 1:1 (ours): measured and improved in Task 18 B5: a BR room with 15 bots 8.3 → 2.3 ms a tick (~20 rooms per core), opening a room 270 → 13 ms, first web load 68.7 → 52.9 MB; the same looks and hashes | `netcode.md` §9c, `client.md` |
 
 ## 13. Totals
 
