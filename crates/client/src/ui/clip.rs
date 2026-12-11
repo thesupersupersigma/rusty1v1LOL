@@ -1,0 +1,275 @@
+//! Plays `ui.ron`'s animation clips (Task 18, `docs/port/ui.md` §18) on a spawned tree: Unity's `Animator` /
+//! `Animation` moving, turning, scaling, fading, showing and hiding the converted nodes under the animated object.
+//! A moved node is placed again from its converted rect with the clip's values in it ([`super::layout::place`]),
+//! so anchors and pivots work as in Unity. Clips in a [`ClipPlayer`]'s queue play one after the other (an
+//! `Animator`'s states chained by exit time 1); a clip's events are kept for the screen to read. A player is an
+//! entity of its own naming its tree; it goes when the tree goes.
+use bevy::prelude::*;
+use rusty1v1_data::ui::{UiClip, UiLayout, UiNode, UiRect};
+use std::collections::{HashMap, VecDeque};
+
+use super::{layout, Label, Tree, Ui};
+
+/// Plays clips on the nodes of `tree` (an entity with a [`Tree`]: a spawned screen or copy).
+#[derive(Component, Debug)]
+pub struct ClipPlayer {
+    pub tree: Entity,
+    /// Seconds to wait before the first clip (`LootBoxRewardItem.SetAnimationDelay`).
+    pub delay: f32,
+    /// The `ui.ron` screen whose converted nodes the tree is (the base the curves change).
+    pub screen: String,
+    /// The animated object's path in that screen (`""`: its root).
+    pub root: String,
+    /// Clips to play, the current one first.
+    pub queue: VecDeque<String>,
+    /// Seconds into the current clip.
+    pub t: f32,
+    /// Playback speed (`AnimationState.speed`).
+    pub speed: f32,
+    /// Events reached so far (`m_Events` function names), in order.
+    pub fired: Vec<String>,
+    /// Every clip played to its end.
+    pub done: bool,
+    /// The current clip's next event.
+    next_event: usize,
+    /// Converted nodes by path, without their children (the base of every frame).
+    base: HashMap<String, Option<(UiNode, Option<UiLayout>)>>,
+}
+
+impl ClipPlayer {
+    pub fn new(tree: Entity, screen: &str, root: &str, clips: &[&str]) -> Self {
+        Self {
+            tree,
+            delay: 0.0,
+            screen: screen.to_owned(),
+            root: root.to_owned(),
+            queue: clips.iter().map(|c| c.to_string()).collect(),
+            t: 0.0,
+            speed: 1.0,
+            fired: Vec::new(),
+            done: false,
+            next_event: 0,
+            base: HashMap::new(),
+        }
+    }
+
+    fn base(&mut self, ui: &Ui, path: &str) -> Option<&(UiNode, Option<UiLayout>)> {
+        let screen = &self.screen;
+        self.base
+            .entry(path.to_owned())
+            .or_insert_with(|| {
+                let n = ui.node(screen, path)?;
+                let parent = path.rsplit_once('/').map_or("", |p| p.0);
+                let layout = (!path.is_empty())
+                    .then(|| ui.node(screen, parent).and_then(|p| p.layout.clone()))
+                    .flatten();
+                let mut n = n.clone();
+                n.children.clear();
+                Some((n, layout))
+            })
+            .as_ref()
+    }
+}
+
+/// A clip's rect values applied to `r` (the node's converted rect); `false` if none of them changes the rect.
+pub fn apply_rect(clip: &UiClip, path: &str, t: f32, r: &mut UiRect) -> bool {
+    let mut q = None::<[f32; 4]>;
+    let mut moved = false;
+    for c in clip.curves.iter().filter(|c| c.path == path) {
+        let v = UiClip::sample(c, t);
+        let slot = match c.prop.as_str() {
+            "pos.x" | "m_AnchoredPosition.x" => &mut r.pos[0],
+            "pos.y" | "m_AnchoredPosition.y" => &mut r.pos[1],
+            "m_SizeDelta.x" => &mut r.size[0],
+            "m_SizeDelta.y" => &mut r.size[1],
+            "scale.x" => &mut r.scale[0],
+            "scale.y" => &mut r.scale[1],
+            p if p.starts_with("rot.") => {
+                let i = "xyzw".find(&p[4..]).unwrap_or(0);
+                q.get_or_insert([0.0, 0.0, 0.0, 1.0])[i] = v;
+                continue;
+            }
+            _ => continue,
+        };
+        *slot = v;
+        moved = true;
+    }
+    if let Some([_, _, z, w]) = q {
+        // A rotation about the screen normal (the UI turns about z only): 2 atan2(z, w), counter-clockwise.
+        r.rotation = (2.0 * z.atan2(w)).to_degrees();
+        moved = true;
+    }
+    moved
+}
+
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
+fn play(
+    mut commands: Commands,
+    time: Res<Time>,
+    ui: Option<Res<Ui>>,
+    mut players: Query<(Entity, &mut ClipPlayer)>,
+    trees: Query<&Tree>,
+    mut nodes: Query<(&mut Node, &mut UiTransform)>,
+    mut images: Query<&mut ImageNode>,
+    labels: Query<&Label>,
+    mut colors: Query<&mut TextColor>,
+) {
+    let Some(ui) = ui else { return };
+    for (pe, mut p) in &mut players {
+        let Ok(tree) = trees.get(p.tree) else {
+            commands.entity(pe).despawn();
+            continue;
+        };
+        if p.done {
+            continue;
+        }
+        if p.delay > 0.0 {
+            p.delay -= time.delta_secs();
+            continue;
+        }
+        let Some(name) = p.queue.front().cloned() else {
+            p.done = true;
+            continue;
+        };
+        let Some(clip) = ui.file.clips.iter().find(|c| c.name == name) else {
+            warn!("ui clip {name:?} not in ui.ron");
+            p.queue.pop_front();
+            continue;
+        };
+        p.t += time.delta_secs() * p.speed;
+        let t = p.t.min(clip.length);
+        while let Some((at, f)) = clip.events.get(p.next_event) {
+            if *at > t {
+                break;
+            }
+            p.fired.push(f.clone());
+            p.next_event += 1;
+        }
+        let mut paths: Vec<&str> = clip.curves.iter().map(|c| c.path.as_str()).collect();
+        paths.dedup();
+        for cp in paths {
+            let path = match (p.root.as_str(), cp) {
+                ("", c) => c.to_owned(),
+                (r, "") => r.to_owned(),
+                (r, c) => format!("{r}/{c}"),
+            };
+            let Some(e) = tree.get(&path) else { continue };
+            let Some((base, parent)) = p.base(&ui, &path).cloned() else {
+                continue;
+            };
+            let mut n = base;
+            if apply_rect(clip, cp, t, &mut n.rect) {
+                let (placed, tf) = layout::place(&n, parent.as_ref());
+                if let Ok((mut node, mut transform)) = nodes.get_mut(e) {
+                    node.position_type = placed.position_type;
+                    (node.left, node.right, node.top, node.bottom) =
+                        (placed.left, placed.right, placed.top, placed.bottom);
+                    (node.width, node.height, node.margin) =
+                        (placed.width, placed.height, placed.margin);
+                    *transform = tf;
+                }
+            }
+            for c in clip.curves.iter().filter(|c| c.path == cp) {
+                let v = UiClip::sample(c, t);
+                match c.prop.as_str() {
+                    "m_IsActive" => {
+                        if let Ok((mut node, _)) = nodes.get_mut(e) {
+                            let d = if v > 0.5 {
+                                Display::Flex
+                            } else {
+                                Display::None
+                            };
+                            if node.display != d {
+                                node.display = d;
+                            }
+                        }
+                    }
+                    "m_Color.a" | "m_Alpha" | "m_fontColor.a" => {
+                        if c.prop != "m_fontColor.a" {
+                            if let Ok(mut img) = images.get_mut(e) {
+                                img.color.set_alpha(v);
+                            }
+                        }
+                        if c.prop != "m_Color.a" || images.get(e).is_err() {
+                            if let Some(mut tc) =
+                                labels.get(e).ok().and_then(|l| colors.get_mut(l.0).ok())
+                            {
+                                tc.0.set_alpha(v);
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        if p.t >= clip.length {
+            if p.queue.len() > 1 {
+                p.t -= clip.length;
+                p.queue.pop_front();
+                p.next_event = 0;
+            } else if clip.looping {
+                p.t %= clip.length;
+                p.next_event = 0;
+            } else {
+                p.done = true;
+            }
+        }
+    }
+}
+
+pub struct ClipPlugin;
+
+impl Plugin for ClipPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(PostUpdate, play.before(bevy::ui::UiSystems::Layout));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rusty1v1_data::ui::UiCurve;
+
+    #[test]
+    fn a_clip_moves_and_turns_a_rect() {
+        // Half a turn over 1 s: the quaternion's z goes 0 → 1, w 1 → 0 (flat slopes); at 0.5 s both are
+        // 0.5, so the angle is 2 atan2(0.5, 0.5) = 90 degrees. The y position steps from 0 to -179.
+        let k = |a: f32, b: f32| vec![[0.0, a, 0.0, 0.0], [1.0, b, 0.0, 0.0]];
+        let curve = |prop: &str, keys| UiCurve {
+            path: "Box".into(),
+            prop: prop.into(),
+            keys,
+        };
+        let clip = UiClip {
+            name: "x".into(),
+            length: 1.0,
+            looping: false,
+            curves: vec![
+                curve("rot.z", k(0.0, 1.0)),
+                curve("rot.w", k(1.0, 0.0)),
+                curve(
+                    "m_AnchoredPosition.y",
+                    vec![
+                        [0.0, 0.0, f32::INFINITY, f32::INFINITY],
+                        [0.5, -179.0, 0.0, 0.0],
+                    ],
+                ),
+                curve("m_IsActive", k(0.0, 1.0)),
+            ],
+            events: vec![],
+        };
+        let mut r = UiRect {
+            anchor_min: [0.5; 2],
+            anchor_max: [0.5; 2],
+            pos: [24.0, 10.0],
+            size: [100.0; 2],
+            pivot: [0.5; 2],
+            scale: [1.0; 2],
+            rotation: 0.0,
+        };
+        assert!(apply_rect(&clip, "Box", 0.5, &mut r));
+        assert!((r.rotation - 90.0).abs() < 1e-3, "{}", r.rotation);
+        assert_eq!(r.pos, [24.0, -179.0]);
+        assert!(!apply_rect(&clip, "Other", 0.5, &mut r));
+    }
+}

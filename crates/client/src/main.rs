@@ -17,6 +17,8 @@ mod autopilot;
 mod ball_view;
 mod battle_pass;
 mod boot;
+mod boxes;
+mod bp_results;
 mod br_view;
 mod capture;
 mod champions;
@@ -48,6 +50,7 @@ mod profile;
 mod profile_screen;
 mod progression;
 mod quests;
+mod roulette;
 mod scene;
 mod settings;
 mod sim;
@@ -214,6 +217,12 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             battle_pass::BattlePassPlugin,
             spins::SpinsPlugin,
             currency::CurrencyPlugin,
+        ))
+        // Task 18: loot boxes, the roulette, the battle pass XP on the result screens.
+        .add_plugins((
+            boxes::BoxesPlugin,
+            roulette::RoulettePlugin,
+            bp_results::BpResultsPlugin,
         ))
         .add_plugins((
             ui::UiPlugin,
