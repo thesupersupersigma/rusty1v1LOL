@@ -63,13 +63,17 @@ pub const BANNERS: &[(&str, &str, OnClick)] = &[
 ];
 
 /// The screen a click opens: the asset's action, then `MoveToScreen` (`ConfigBannerUi` adds both listeners). The
-/// store and the battle pass are not in this port (no shop; the battle pass is another part's): nothing.
+/// store is not in this port (no shop): nothing.
 pub fn target(b: &Banner) -> Option<Screen> {
     let action = BANNERS
         .iter()
         .find(|x| x.0 == b.id)
         .map_or(OnClick::None, |x| x.2);
-    let by_action = (action == OnClick::NavigateToModesMenu).then_some(Screen::ChooseMode);
+    let by_action = match action {
+        OnClick::NavigateToModesMenu => Some(Screen::ChooseMode),
+        OnClick::NavigateToBattlePass => Some(Screen::BattlePass),
+        OnClick::None | OnClick::NavigateToStore => None,
+    };
     let by_name = match b.screen.as_str() {
         "Lobby" => Some(Screen::Lobby),
         "Profile" => Some(Screen::Profile),
@@ -78,6 +82,7 @@ pub fn target(b: &Banner) -> Option<Screen> {
         "ChooseMode" => Some(Screen::ChooseMode),
         "Party" => Some(Screen::PartyUp),
         "Quests" => Some(Screen::Quests),
+        "BattlePass" => Some(Screen::BattlePass),
         "TrophyRoad" => Some(Screen::TrophyRoad),
         "Friends" => Some(Screen::Friends),
         "Leaderboards" => Some(Screen::Leaderboards),
@@ -361,6 +366,10 @@ mod tests {
             Some(Screen::Leaderboards)
         );
         assert_eq!(target(&banner("mine", "Shop")), None);
+        assert_eq!(
+            target(&banner("mine", "BattlePass")),
+            Some(Screen::BattlePass)
+        );
         assert_eq!(slot(0), "Button");
         assert_eq!(slot(5), "Button (5)");
     }

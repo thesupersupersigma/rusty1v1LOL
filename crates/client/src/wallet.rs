@@ -23,14 +23,7 @@ pub struct Purse {
     account: Option<u64>,
 }
 
-// The champion screens and the battle pass, spins and events use these (Task 17 Part B); the master drops the allow.
-#[allow(dead_code)]
 impl Purse {
-    /// The level the account plays `champion` at (`UserChampions.GetChampionLevel`: 0 when unknown).
-    pub fn level(&self, champion: &str) -> u8 {
-        self.me.as_ref().map_or(0, |w| w.level(champion))
-    }
-
     /// Sends a request whose `200` answer is the whole new wallet (`POST /me/champions/upgrade`, ...). `false`: not
     /// signed in or one is already on its way.
     pub fn send(
