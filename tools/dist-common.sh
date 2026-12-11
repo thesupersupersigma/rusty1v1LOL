@@ -108,6 +108,13 @@ copy_payload() {
   else
     echo "no $assets/maps: the maps other than NormalMap will be grey (run tools/scripts/map_assets.py)"
   fi
+  # The abilities' sounds, effects and models (tools/scripts/ability_assets.py, docs/port/abilities.md).
+  if [ -d "$assets/abilities" ]; then
+    cp -r "$assets/abilities" "$dest/assets/abilities"
+    echo "copied the ability art ($(find "$dest/assets/abilities" -type f | wc -l) files)"
+  else
+    echo "no $assets/abilities: abilities will be silent with stand-in effects (run tools/scripts/ability_assets.py)"
+  fi
   copy_data "$dest"
   echo "copied $count asset files and the data pack into ${dest#"$ROOT"/}"
 }
