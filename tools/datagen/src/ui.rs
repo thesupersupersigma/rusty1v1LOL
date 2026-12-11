@@ -142,10 +142,26 @@ const SCREENS: &[(&str, &str, i64, &[i64])] = &[
     ),
     ("champion_abilities", "MainMenu", 61991, &[50234]),
     ("champion_abilities_background", "MainMenu", 21864, &[]),
+    // Task 17 (B2): OverlayCanvas/BattlePassScreen (`BattlePassScreenManager`, the LOL Pass) with its first
+    // `TierItem` only (`KEEP_FIRST_ID`, copied per tier), without the premium track (bought: its side panel and
+    // background stripes, the sticky "Activate" panel, the buy scripts, each tier's premium and unique items and
+    // tier-up button), the about popup, the item preview popup and the info button.
+    (
+        "battle_pass",
+        "MainMenu",
+        6917,
+        &[
+            81285, 93285, 107309, 89343, // premium side panel and stripes
+            128703, 47922, // sticky panel, buy scripts
+            15500, 14462, 22703, // the tier's premium and unique items, tier-up button
+            52132, 42598, 103210, // about popup, item preview, info button
+        ],
+    ),
 ];
 
-/// Like `KEEP_FIRST`, by GameObject: the trophy road's `Content` #42652 (a spacer and 74 tier items).
-const KEEP_FIRST_ID: &[(i64, usize)] = &[(42652, 2)];
+/// Like `KEEP_FIRST`, by GameObject: the trophy road's `Content` #42652 (a spacer and 74 tier items), the battle
+/// pass's `Grid` #6918 (31 tier items).
+const KEEP_FIRST_ID: &[(i64, usize)] = &[(42652, 2), (6918, 1)];
 
 /// Containers of pre-built copies (the mode cards of every category): only this many of their children
 /// are kept, the rest are the same card again.
