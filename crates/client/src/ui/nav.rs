@@ -22,6 +22,8 @@ pub enum Screen {
     ChampionSelection,
     ChampionOverview,
     ChampionAbilities,
+    /// Task 17 (`battle_pass.rs`): `ScreenName.BattlePass` (10), signed in only.
+    BattlePass,
 }
 
 impl Screen {
@@ -41,7 +43,7 @@ impl Screen {
             | Screen::ChampionOverview
             | Screen::ChampionAbilities => (true, true, true, false),
             Screen::EnterName => (false, true, true, false),
-            Screen::Quests => (true, false, true, false),
+            Screen::Quests | Screen::BattlePass => (true, false, true, false),
         };
         ScreenFlags {
             navigation: nav,

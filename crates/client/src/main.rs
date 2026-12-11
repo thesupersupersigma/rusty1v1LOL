@@ -14,6 +14,7 @@ mod arena_board;
 mod arena_hud;
 mod autopilot;
 mod ball_view;
+mod battle_pass;
 mod boot;
 mod br_view;
 mod capture;
@@ -22,6 +23,7 @@ mod character;
 mod choose_mode;
 mod clash_view;
 mod cli;
+mod currency;
 mod debug;
 mod edit;
 mod emote_view;
@@ -47,6 +49,7 @@ mod settings;
 mod sim;
 mod skins;
 mod social;
+mod spins;
 mod toon;
 mod training_view;
 mod ui;
@@ -201,6 +204,12 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             debug::DebugPlugin,
         ))
         .add_plugins(wallet::WalletPlugin)
+        // Task 17 B2: the battle pass, daily spins, the top panel's currencies.
+        .add_plugins((
+            battle_pass::BattlePassPlugin,
+            spins::SpinsPlugin,
+            currency::CurrencyPlugin,
+        ))
         .add_plugins((
             ui::UiPlugin,
             menu::MenuPlugin,

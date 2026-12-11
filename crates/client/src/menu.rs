@@ -124,6 +124,7 @@ const MENU_SCREENS: &[(&str, Option<Screen>)] = &[
         Some(Screen::ChampionAbilities),
     ),
     ("champion_abilities", Some(Screen::ChampionAbilities)),
+    ("battle_pass", Some(Screen::BattlePass)),
     ("top_panel", None),
     ("loader", None),
 ];
