@@ -22,6 +22,10 @@ pub enum Screen {
     ChampionSelection,
     ChampionOverview,
     ChampionAbilities,
+    /// Task 17 (B3): `ScreenName.Leaderboards` (29, `leaderboards.rs`) and `ProgressionEvent` (32, `events.rs`),
+    /// signed in only.
+    Leaderboards,
+    ProgressionEvent,
 }
 
 impl Screen {
@@ -41,7 +45,9 @@ impl Screen {
             | Screen::ChampionOverview
             | Screen::ChampionAbilities => (true, true, true, false),
             Screen::EnterName => (false, true, true, false),
-            Screen::Quests => (true, false, true, false),
+            Screen::Quests | Screen::Leaderboards | Screen::ProgressionEvent => {
+                (true, false, true, false)
+            }
         };
         ScreenFlags {
             navigation: nav,

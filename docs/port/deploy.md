@@ -343,6 +343,38 @@ through the same cleaning and word list as the Profile screen and refuses a name
 guest accounts only; the old code, and every device signed in with it, stops working at once, as with the Profile
 screen's "New recovery code" (`docs/port/backend.md` §3).
 
+## 12. News banners: `news.json` (Task 17)
+
+The lobby's news banners come from a file next to the database: **`/storage/rusty1v1/news.json`** on the host
+(`/data/news.json` in the container; with another `RUSTY1V1_DB`, `news.json` in that file's folder). No setting and no
+restart: the server reads it again whenever it changes (players see it the next time their lobby opens). No file = no
+news. Format (`docs/port/backend.md` §12.1):
+
+```json
+{
+  "show_banner": true,
+  "banners": [
+    { "id": "news.1v1.pcVersion", "message": "The PC version is back!" },
+    { "id": "news.1v1.halloween.2021", "message": "Spooky modes" },
+    { "id": "welcome", "title": "Welcome to the revival!", "message": "Climb the leaderboards", "screen": "Leaderboards" }
+  ]
+}
+```
+
+* `show_banner`: `false` hides all of them.
+* `id`: one of the original's banners draws its picture: `news.1v1.arena`, `news.1v1.comp`, `news.1v1.other_comp`,
+  `news.1v1.justfall`, `news.1v1.justbuild`, `news.1v1.halloween.2021` (a click opens the modes), `news.1v1.pcVersion`,
+  `news.1v1.christmas.2021`. Any other id (1-64 characters) is a plain text banner showing `title`.
+* `message` (up to 120 characters): the line under the banner. `title` (up to 60): a text banner's text.
+* `screen` (optional): what a click opens: `ChooseMode`, `Leaderboards`, `ProgressionEvent`, `Quests`, `Profile`,
+  `Locker`, `Settings`, `Party`, `Friends`, `TrophyRoad`, `ChampionSelection`, `Lobby`.
+* At most 6 banners are shown (the first 6). The file may be up to 64 KiB.
+
+A mistake (bad JSON, an unknown field, a text too long, an unknown screen) turns the news off until it is fixed and
+logs why (`level=warn event=news ...` in the app's log in Coolify); the game keeps running. A good file logs
+`level=info event=news banners=<n>`. Edit it as uid 1000 (`nano /storage/rusty1v1/news.json`); check it with
+`python3 -m json.tool /storage/rusty1v1/news.json` before saving if unsure.
+
 ## Appendix: without Coolify (the Task 13 systemd route, an alternative)
 
 Never applied on tsss-server; kept for a machine without Coolify, or a LAN-only second server.

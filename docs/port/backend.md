@@ -442,5 +442,122 @@ Tests: `cargo test -p rusty1v1-protocol wallet` (costs to level 10, match reward
 
 ## 12. News, leaderboards and events (Task 17, Part B3)
 
-(Part B3 fills this in: `news.rs`, `leaderboards.rs`, `events.rs`.)
+Three features of the original's lobby that lived on JustPlay's servers and remote config (`map §7`): the news
+banners, the leaderboards and the progression events. Backend `crates/backend/src/{news,leaderboards,events}.rs`,
+types and rules `rusty1v1_protocol::api::{news,leaderboards,events}`, client `crates/client/src/{news,leaderboards,
+events}.rs` (screens: `docs/port/ui.md` §15). All three need a signed-in player (every endpoint but `POST /guest`
+does, §8); offline the lobby hides them, as the original's did without a login or a connection.
+
+### 12.1 News
+
+**The original** (`DEC/NewsBannerController.cs`, `MainMenuSettings.cs`, `NewsBannerSettings.cs`, `ScrollViewSnapper.cs`,
+`ScrollItemPicker.cs`): remote config `FirebaseGeneralConfigData.MainMenuSettings` decided everything: `ShowBanner`
+and a list of `Banners {Id, Link, MoveToScreen, NewsMessage, ImageUrl}`. The lobby's `Banner` #14923 has six slots
+(`_banners`; `ConfigureScrollItems` takes `Min(6, Banners.Count)`); each slot shows the sprite of its id in
+`Resources/newsbanner/NewsBannerData.asset` (8 ids: `news.1v1.arena`, `.comp`, `.other_comp`, `.justfall`,
+`.justbuild`, `.halloween.2021`, `.pcVersion`, `.christmas.2021`), else the image downloaded from `ImageUrl`, else a
+loading sprite. A click runs the asset's `newsBannerActionOnClick` (`None`, `NavigateToStore`, `NavigateToModesMenu`
+(halloween), `NavigateToBattlePass`; christmas goes to the store), opens `Link` in a browser and switches to
+`MoveToScreen` (a `ScreenName`), all three. The banners slide every `_changeBannerInterval` = 7 s, a picker
+(`NewsItemPicker1..6`, white / grey 0.46) jumps to one, the strip under them shows the shown one's `NewsMessage` (hidden
+when empty). Shown only with `ShowBanner`, outside a party and while connected (`ShouldShowBanners`). The PSF
+"News" carousel (`LobbyBanner` #8690, `CarouselShowButton`, `NewsScreen`) was Playtika's gateway: left out (§2).
+
+**Here.** The news are a file Super edits on the server, `news.json` **in the database's folder** (`/data/news.json`
+in the container; `deploy.md` §12), read again whenever its modification time changes; `GET /news` answers it.
+
+| Field | Original | Here |
+|---|---|---|
+| `show_banner` | `ShowBanner` | same; default `false` |
+| `banners[].id` | `Id` | same; an id of the asset draws its sprite and does its action, **any other id is a text banner** (ours, **(inferred)**: the panel in the leaderboard rows' blue, `title` over it) |
+| `banners[].message` | `NewsMessage` | same |
+| `banners[].title` | none | a text banner's text |
+| `banners[].screen` | `MoveToScreen` | same names (`ScreenName`); the ones this port has open (`ChooseMode`, `Leaderboards`, `ProgressionEvent`, `Quests`, `Profile`, `Locker`, `Settings`, `Party`, `Friends`, `TrophyRoad`, `ChampionSelection`, `Lobby`), the others do nothing |
+| `Link`, `ImageUrl` | external link, downloaded image | **missing**: no external links or downloaded art (the client has no browser opener; art comes only from the game's own files) |
+| `NavigateToStore`, `NavigateToBattlePass` | store, battle pass | nothing (no store; the battle pass is Part B2's screen, wired at merge) |
+
+**Limits** (the server must not trust even Super's file to be sane): over 64 KiB, not JSON, an unknown field, an id
+empty or over 64 characters, a title over 60, a message over 120, an unknown `screen` or a control character → the
+**whole file is not used** (no news), logged once as `level=warn event=news file=... error=...`; the server keeps
+running. More than 6 banners → the first 6 (the original's cut). A missing file is no news, silently. Tests: `cargo
+test -p rusty1v1-backend news` (a good file and a change of it, ten bad files, the cut, the endpoint).
+
+### 12.2 Leaderboards
+
+**The original** (`DEC/Justplay/Leaderboards/`, `FirebaseLeaderboard*.cs`, `UserLeaderboard*.cs`): boards belonged to
+timed **events** (remote config `Leaderboards`: `are_events_enabled`, `events {event_name, begin_date, end_date,
+ui_settings, leaderboards}`, `leaderboards {leaderboard_size, leaderboard_name, title, description (and their finished
+variants), category_type Main|Sub, parent_category, filters (Region, Mode, Skin), rewards by place range "1-3",
+is_influencer_leaderboard}`). JustPlay's server kept the points (`UserLeaderboardData {Points, DidClaim,
+FinalPlacement}`, raised on wins: `UpdateUserProgress(didWin, ...)`) and answered `leaderboards/getLeaderboardsData`
+(per board a list of `{ID, Nickname, Points}`); after an event `checkForClaimableRewards` paid the place's rewards
+(`RewardClaimer`, "You placed #n!"). The screen (`LeaderboardsScreen` #8733): up to 2 main tabs, sub tabs (8, each
+with a skin's picture) under a parent tab, 50 pre-built rows (place, name, points, the place's reward), the own row
+"{0} (You)" docked under them (its place only when within the list), the title and description, an "ENDS IN" timer,
+an event banner image. Which boards the original actually ran (regions such as "Israel", influencer skins: the scene's
+placeholders) is not on disk.
+
+**Here** (**(inferred)** boards; all-time, as our stats are, not per event):
+
+| Board | Category | Points (written only by the game server) |
+|---|---|---|
+| Trophies ("Trophy Leaders") | Main | the rank road's trophies (`progression`, §9.1) |
+| Victories ("Most Victories") | Sub of "Stats" | `Stats.victories` summed over every mode (modes that count, §7) |
+| Eliminations ("Most Eliminations") | Sub of "Stats" | `Stats.total_kills` |
+
+Region boards (no regions kept), mode boards (possible from `victories`, not asked for) and skin boards (influencer
+campaigns) are left out. `GET /leaderboards` → `Leaderboards {boards: [Board {id, name, title, description, category,
+parent, top: [Placement {name, points, me}], rank, points}]}`: the top **50** (the scene's rows) named players with
+more than 0 points, more first, **ties to the older account** (lower id; the original's order was its server's);
+`rank` is the asker's place on the whole board by that order (`None` without points or a name) and `me` marks their
+row: **names only**, no account ids, no logins. **Cheap:** table `leaderboard(account, trophies, victories, kills)`
+(migration `0901_leaderboards`, filled from the existing accounts) with an index per board, kept up to date by
+triggers on `accounts.stats` and `progression.data` (the game server's writes), so a board is an index walk and a
+rank a count over the index. **Placement rewards: left out**: their tables were remote config, and an all-time board
+never ends, so there is no moment to pay a place. No timer and no banner (no event end, no downloaded art). Any other
+method `405`. Test: `boards_order_ties_and_my_own_place` (four named players and an unnamed one through
+`Backend::record`: order, a tie, the asker's place and flag, trophies as `/me/progression` says, no ids, `405`, `401`).
+
+### 12.3 Progression events
+
+**The original** (`DEC/Justplay/ProgressionEvents/`, `FirebaseProgressionEventsData`, `ProgressionEventData`,
+`UserProgressionEvents`): remote config `ProgressionEventsConfigV2` and `progressionEvents/getActiveEventConfig` named
+the active event: `display_name`, `start_date`/`end_date`, `game_modes`, art URLs (`xp_sprite`, `mode_badge`,
+`lobby_button`, `event_screen {logo, banner_image, background_image}`, each tier's `product_image`: downloaded and
+cached), `info_text`, `actions [{type, conditions, xp, challenge_text}]`, `tiers [{xp, rewards}]`, `event_id`,
+`occurence_id`. The client counted XP (`ProgressionEventsManager.ActionOccured`): `PlayMatch` at the end of a match
+not left, `Eliminate` per kill, `Headshot`, `OpenSupplyCrate`, dog tags, `ChampionAbilityUsed` (× uses),
+`UpgradeChampion` and `OpenBox` in the lobby; each action only in the event's modes, below its last tier
+(`MaxXP`), with all its conditions met (`IsActionConditionMet`: `Weapon`, `WeaponType`, `Placement`, `TopPlacement`,
+`Score` (score-based modes), `MatchResult`, `Champion` (`PhotonNetwork.LocalPlayer.ChampionID`), `InParty`,
+`WinInParty`), and sent the total (`progressionEvents/updateProgress`); `claimTier` paid a reached tier's rewards
+(coins, tokens, products, spins, loot boxes). `RewardType.EventXP` added XP from elsewhere.
+
+**Here.** The event is **(inferred)** (`api::events::current`): "Weekly Event", Monday 00:00 UTC to the next Monday
+(occurrence `week-<n>`), every mode that counts:
+
+| Action (`challenge_text`) | Rule | XP |
+|---|---|---|
+| Play a match | `PlayMatch`, not left | 10 |
+| Win a match | `PlayMatch` + `MatchResult` = `Win` | 20 |
+| Eliminate a player | `Eliminate`, per kill | 5 |
+| Play a match as {champion} | `PlayMatch` + `Champion` = the week's (the 11 champions in turn) | 15 |
+
+Tiers: 50 / 125 / 225 / 350 / 500 / 675 / 875 / 1100 / 1300 / 1500 XP, rewards 100 coins, 150 coins, 10 tokens, 250
+coins, 300 coins, 20 tokens, 400 coins, 500 coins, 30 tokens, 1000 coins + 50 tokens (a match is worth ~30 XP, so the
+last tier is about 50 matches a week). The XP is counted **by the game server** (`events::on_result` in
+`Backend::record`, `api::events::match_xp`): `PlayMatch` and `Eliminate` with the conditions a result shows
+(placement, kills as the score of a score-based mode, result, champion); `Weapon`, `WeaponType`, the party conditions
+and `OpenLootboxOfRarity` are never met and `Headshot`, crates, tags, ability uses, upgrades and boxes earn nothing
+(a match result does not carry them; the event above uses none). XP stops at the last tier and a gain is capped there
+(**(inferred)** from `OnPurchasedEventXP`'s `Math.Min(xp, MaxXP)`); `EventXP` rewards (`wallet::grant` →
+`events::add_xp`) add the same way. Claims: `POST /me/events/claim {occurrence, tier}` → `Event`, `409` unless that tier
+of the running occurrence is reached and not claimed; paid by `wallet::grant` in the same transaction, once. Unclaimed
+tiers end with their week, as the original's screen only ever showed the active event. Nothing is sold: no
+monetization button ("Get more!", `show_monetization_button`), no bought XP. Storage: `events(account, event,
+occurrence, xp, claimed)` (migration `0801_events`). `GET /me/events` → `Event` (the definition with `xp`, `claimed`,
+`now`); any other method on `/me/events` `405`. Tests: `cargo test -p rusty1v1-protocol events` (weeks and champions by
+hand, each action's XP, the cap, every condition, claimable tiers), `-p rusty1v1-backend events` (XP from
+`Backend::record` only, claims only when reached and only once, coins paid once, a custom mode earns nothing, the cap
+of reward XP, the champion list is the data's).
 
