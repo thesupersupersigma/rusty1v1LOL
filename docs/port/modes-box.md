@@ -119,7 +119,7 @@ tick after 90 + ~15 s: no score, round 2), `clash_teams_swap_spawn_groups_each_r
 scoreboard (`ClashModeScoreboard`: "Round n", "Final Round" when `round > ScoreToWin*2-2`, "Match Over"; a
 win/lose dot per round from `results`) shown during the first countdown from 1 + 2.5 s in
 (`CloseIntroScreen`, `_delayBeforeShowingScoreboardAtStart`), during each reset's wait, and for 3.5 s after
-the match ends; the countdown 3, 2, 1 then "GO!" for 1 s **(inferred**: animator clips not converted).
+the match ends; the countdown 3, 2, 1 then "GO!" for 1 s (**1:1**, Task 18: `ClashGo.anim` `m_StopTime` 1.0167 at 60 fps, each `ClashCount.anim` tick 1 s; the clips themselves are not converted).
 The board shows for 1.84 s after each trigger, the length of its animator (`1v1ClashScoreboard.controller`:
 `ScoreboardEnter2` 0.483 s, `ScoreboardIdle` 0.333 s at speed 0.3, `ScoreboardExit2` 0.25 s fading out), so the
 countdown digit (white, over the title's place) shows alone, as in the original (Task 12; until v0.11.0 the

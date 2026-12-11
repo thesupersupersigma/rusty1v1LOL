@@ -161,7 +161,7 @@ every BR scene), then `SpectateManager.OnKillCamFinished` (`DEC/SpectateManager.
 ## 7. Drawing (client)
 
 * `br_view.rs`: the platform's props (`BR_Waiting_Platform/*`) hide when the sim's platform is gone and come back for
-  a new match **(inferred: the `DissolveEffect` shader and particles are not ported; the props vanish at 1 s)**.
+  a new match **(inferred: the `DissolveEffect` shader and particles are not ported)**; the props vanish at 1 s (**1:1**, Task 18: `_dissolveDuration` 1, `DEC/WaitingPlatform.cs:24`, kept by all 8 scene copies).
   Task 13: once hidden they stay hidden for that match (`Match::round`): a prediction correction that restores a
   state from before the dissolve for a frame no longer shows them again (unit test in `br_view.rs`; the session side
   is checked by `crates/protocol/tests/br_platform.rs`, a lossy, late loopback where the predicted platform never

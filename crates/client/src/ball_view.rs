@@ -15,9 +15,9 @@ use crate::scene::SceneSet;
 use crate::sim::Sim;
 use crate::ui::Tree;
 
-/// The ball's visible size: `Mesh` child scale 1.5 over the collider's 0.25 radius **(inferred: the mesh's
-/// own size is not converted)**.
-const BALL_RADIUS: f32 = 0.375;
+/// The ball's visible size: the `Mesh` child (scale 1.5, `LOLBall_Arena.unity:238317`) of `Mesh/Neon_Ball.asset`, whose
+/// bounds' extent is 0.2004: 0.2004 x 1.5 = 0.30 (the collider is 0.25).
+const BALL_RADIUS: f32 = 0.30;
 const BALL_COLOR: Color = Color::srgb(1.0, 0.55, 0.1);
 const INDICATOR_COLOR: Color = Color::srgb(1.0, 0.85, 0.1);
 /// The indicator floats this far over the holder's feet (`PlayerController.HeadPosition` and the arrow's

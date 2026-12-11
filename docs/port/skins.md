@@ -270,7 +270,8 @@ no picture and is not listed **(inferred)**), the 100 emotes in `_emotes` order 
 state's exit transition starts (clip length / speed × exit time along the chain, e.g. Flair 0.85 → Flair2 0.899 =
 3.69 s), a sticker `_stickerDisplayTime`. Names are made from the asset names **(inferred)**, every item is `Common`
 **(inferred)**, the default wheel is the first six dances and two stickers **(inferred**; offline the original's
-wheel is empty). The pictures are copied by `tools/scripts/extract_locker_art.py` to `ignored/assets/ui/locker/`
+wheel is empty; its 8 slots are real, `_defaultOfflineEmotesNumber` 8 in `Resources/GameProperties.asset:48`, the items
+were remote `DefaultProducts`). The pictures are copied by `tools/scripts/extract_locker_art.py` to `ignored/assets/ui/locker/`
 (art: never in git).
 
 **Pickaxes.** The locker's Pickaxes category (`SpecialCategoryController`) lists them; equip is select, then press
