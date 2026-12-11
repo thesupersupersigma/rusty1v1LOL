@@ -655,7 +655,6 @@ fn paint(
     (ui, server, time): (Res<Ui>, Res<AssetServer>, Res<Time>),
     mut fonts: Query<&mut TextFont>,
     (game, profile): (Res<Game>, Res<Profile>),
-    mut backgrounds: Query<&mut BackgroundColor>,
 ) {
     let signed = account.signed_in() && social.state.is_some();
     let me = account.me.as_ref().map(|m| m.id);
@@ -869,7 +868,6 @@ fn paint(
         &mut nodes,
         &mut text,
         &mut images,
-        &mut backgrounds,
     );
     // The popups and the toast.
     let ask = social.ask.clone().filter(|_| in_menu);
@@ -945,7 +943,6 @@ fn friends_screen<'a>(
     nodes: &mut Query<&mut Node>,
     text: &mut dyn FnMut(Option<Entity>, &str),
     images: &mut Query<&mut ImageNode>,
-    backgrounds: &mut Query<&mut BackgroundColor>,
 ) {
     let Some(t) = tree("friends") else { return };
     let tab = social.tab;
@@ -1004,16 +1001,6 @@ fn friends_screen<'a>(
         list.is_empty(),
     );
     text(t.get("Content/ScrollRect/EmptyListText"), &empty);
-    // shortcut: the list's `Mask` hides its own white graphic (`m_ShowMaskGraphic` 0), which the converter does not
-    // carry yet; cleared here until `ui.ron` has it.
-    if let Some(mut b) = t
-        .get("Content/ScrollRect")
-        .and_then(|x| backgrounds.get_mut(x).ok())
-    {
-        if b.0.alpha() > 0.0 {
-            b.0 = Color::NONE;
-        }
-    }
     // The sidebar: no clipboard (Copy my id, paste) and no link invites (mobile only, `Awake`).
     for p in [
         "Sidebar/CopyUidButton",

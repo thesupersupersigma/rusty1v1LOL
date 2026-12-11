@@ -477,8 +477,7 @@ fn sync(
         if open {
             locker.show(Category::Skins, data, &profile);
             // The parts this port changes once: Skins on, no new-item counters (`LockerQuntityNotifierUI` hides
-            // at 0); the champion tabs' state; the list's mask graphic not drawn (`Scroll View` #49857:
-            // `Mask.m_ShowMaskGraphic` 0); the content sized by its fitter from the top (`ContentSizeFitter`
+            // at 0); the champion tabs' state; the content sized by its fitter from the top (`ContentSizeFitter`
             // vertical preferred, pivot y 1); the wheel's slots take clicks (`DragClickHandler`).
             for (b, _) in CATEGORIES {
                 let at = |p: &str| tree.get(&format!("{CATEGORY}/{b}{p}"));
@@ -487,9 +486,6 @@ fn sync(
             }
             // The champion tabs (`ChampionsNavigationBar`, Task 16): the locker's tab active.
             crate::champions::nav_bar(&mut nodes, tree, "SafeArea/BottomAnchor", Screen::Locker);
-            if let Some(e) = tree.get(SCROLL) {
-                commands.entity(e).remove::<(BackgroundColor, ImageNode)>();
-            }
             if let Some(mut n) = tree.get(CONTENT).and_then(|e| nodes.get_mut(e).ok()) {
                 n.bottom = Val::Auto;
                 n.margin.bottom = Val::ZERO;
