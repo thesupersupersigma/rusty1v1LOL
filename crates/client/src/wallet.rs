@@ -19,6 +19,8 @@ pub struct Purse {
     pending: Option<Pending>,
     asked: bool,
     last_phase: Option<Phase>,
+    /// The account the wallet is of: another one (a recovery code) fetches again.
+    account: Option<u64>,
 }
 
 // The champion screens and the battle pass, spins and events use these (Task 17 Part B); the master drops the allow.
@@ -64,6 +66,11 @@ fn fetch(mut p: ResMut<Purse>, account: Res<Account>, profile: Res<Profile>, flo
         p.asked = false;
     }
     p.last_phase = Some(flow.phase);
+    let id = account.me.as_ref().map(|m| m.id);
+    if p.account != id {
+        // Signed in as someone else without passing through signed-out (`Account::recover`): not their wallet.
+        (p.account, p.me, p.asked) = (id, None, false);
+    }
     if let Some(answer) = p.pending.as_ref().and_then(Pending::take) {
         p.pending = None;
         match answer {
