@@ -24,7 +24,7 @@ glam = { version = "0.33", features = ["serde", "libm"] }
 gltf = "1"
 bevy = { version = "=0.20.1", default-features = false, features = [
   "std", "async_executor", "multi_threaded", "bevy_log", "reflect_auto_register",
-  "bevy_asset", "bevy_winit", "x11", "keyboard", "mouse",
+  "bevy_asset", "bevy_winit", "x11", "keyboard", "mouse", "bevy_gilrs",
   "bevy_render", "bevy_core_pipeline", "bevy_pbr", "bevy_gltf", "png",
   "bevy_animation", "gltf_animation",
   "bevy_ui", "bevy_ui_render", "default_font",

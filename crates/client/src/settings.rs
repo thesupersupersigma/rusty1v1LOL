@@ -5,7 +5,7 @@
 //!
 //! Tabs (`BottomTabs` #104670, `BottomTabsHelper`): General = `ContentGame` #440, Keyboard =
 //! `ContentWeb` #267 (the key bindings and the mouse settings), Controller = `ContentController` #271
-//! (hidden: no gamepad support).
+//! (`pad.rs`: its Bindings and Settings pages, `ControllerSettings`).
 use bevy::audio::{GlobalVolume, Volume};
 use bevy::diagnostic::{DiagnosticsStore, FrameTimeDiagnosticsPlugin};
 use bevy::prelude::*;
@@ -24,12 +24,13 @@ use crate::ui::{shown, Clickable, Clicked, Disabled, Label, TextField, Tree, Ui}
 const GAME: &str = "Content/ContentGame[FirstActivated]";
 const WEB: &str = "Content/ContentWeb[ShouldBeDisabled]";
 const TABS: &str = "Content/BottomTabs";
+const CTRL: &str = "Content/ContentController[ShouldBeDisabled]";
 
 /// `SettingsToggle`s of the PC page and what they set (`SettingsPanel._web*Toggle`, `SettingsPanel.cs:
 /// 60-109`; the scene object of each from the panel's fields): #89001, #126981, #19148, #19147,
 /// #19195, #19131, #57660.
 type Flag = fn(&mut Settings) -> &mut bool;
-const TOGGLES: [(&str, Flag); 7] = [
+const TOGGLES: [(&str, Flag); 11] = [
     ("ShowFPS (Web)", |s| &mut s.show_fps),
     ("StreamerMode (Web)", |s| &mut s.streamer_mode),
     ("EditOnRelease (Web)", |s| &mut s.edit_on_release),
@@ -39,16 +40,74 @@ const TOGGLES: [(&str, Flag); 7] = [
     ("ResetEditOnRelease (Web)", |s| {
         &mut s.reset_edit_without_confirm
     }),
+    // `ControllerSettings._web*` (#86197, #25740, #19187, #133469).
+    ("WebControllerLookAcceleration", |s| {
+        &mut s.pad.look_acceleration
+    }),
+    ("WebControllerAutoAim", |s| &mut s.pad.auto_aim),
+    ("WebControllerEditOnRelease", |s| &mut s.pad.edit_on_release),
+    ("WebControllerResetEditChoice", |s| {
+        &mut s.pad.reset_edit_without_confirm
+    }),
 ];
 
 /// `SettingsInputPercents` fields: sensitivity X #67, Y #74528, targeting (`ZoomedInMultiplier`)
 /// #74558, sniper #74559.
 type Number = fn(&mut Settings) -> &mut f32;
-const PERCENTS: [(&str, Number); 4] = [
+const PERCENTS: [(&str, Number); 6] = [
     ("SensitivityX", |s| &mut s.sensitivity[0]),
     ("SensitivityY", |s| &mut s.sensitivity[1]),
     ("ZoomSensetivity (Web)", |s| &mut s.aim),
     ("SniperSensetivity (Web)", |s| &mut s.sniper_aim),
+    // The controller's (#74531, #74552).
+    ("WebControllerSensitivity", |s| &mut s.pad.sensitivity),
+    ("WebControllerAimSensitivity", |s| &mut s.pad.aim),
+];
+
+/// `SettingsInputFloat`s of the controller (#74557, #74545, #74546): the value with one decimal
+/// (`ToString("f1")`), what is typed taken as it is (`float.TryParse`, `SettingsInputFloat.cs:49-55`).
+const FLOATS: [(&str, Number); 3] = [
+    ("WebControllerBuildMultiplier", |s| &mut s.pad.build),
+    ("WebControllerEditMultiplier", |s| &mut s.pad.edit),
+    ("WebControllerYAxisMultiplier", |s| &mut s.pad.y_axis),
+];
+
+/// The controller's `ActionDisplay`s (`ControllerKeys/Categories`, scene order: Shooting #87715 then
+/// Building #97938, both `RebindManager`s with `allowConflicts`): map category, Rewired action, pole.
+/// #127272 shoot, #15587 aim, #39707 reload, #104852 previous / #32672 next item, #24840 throw, #94445
+/// ability, #14882 switch mode, #134016 edit, #900 reset edit, #33138 pickaxe, #122664 interact, #19277
+/// jump, #95438 emote, #6137 crouch; #57920 ramp, #71248 roof, #14396 wall, #123523 floor, #31139 rotate,
+/// #42161 ability, #63494 switch mode, #102303 edit, #37311 reset edit, #3103 pickaxe, #119545 interact,
+/// #52909 jump, #35723 emote.
+const PAD_KEYS: [(u8, i32, bool); 28] = [
+    (1, 18, false),
+    (1, 19, false),
+    (1, 20, false),
+    (1, 11, true),
+    (1, 11, false),
+    (1, 48, false),
+    (1, 52, false),
+    (1, 25, false),
+    (1, 7, false),
+    (1, 8, false),
+    (1, 1, false),
+    (1, 9, false),
+    (1, 0, false),
+    (1, 32, false),
+    (1, 26, false),
+    (0, 4, false),
+    (0, 5, false),
+    (0, 2, false),
+    (0, 3, false),
+    (0, 10, false),
+    (0, 52, false),
+    (0, 25, false),
+    (0, 7, false),
+    (0, 8, false),
+    (0, 1, false),
+    (0, 9, false),
+    (0, 0, false),
+    (0, 32, false),
 ];
 
 /// `SettingsSlider`s under `Game/Sound`: game SFX #53007, music #81375 (0 to 1).
@@ -125,16 +184,22 @@ const LISTEN_SECONDS: f32 = 3.0;
 struct Page {
     /// The settings tree this was set up for.
     root: Option<Entity>,
-    /// `BottomTabsHelper._currTab`: General first (`BottomTabsHelper.cs:12`).
-    keyboard: bool,
-    /// Listening for a key for this `KEYS` entry, seconds left.
+    /// `BottomTabsHelper._currTab`: General (0) first (`BottomTabsHelper.cs:12`), Keyboard 1,
+    /// Controller 2.
+    tab: u8,
+    /// The Controller tab's `TopTabs`: Bindings (`ControllerKeys`) first, else Settings (`Column2`).
+    pad_settings: bool,
+    /// Listening for a key for this `KEYS` entry (or, `pad`, `PAD_KEYS`), seconds left.
     listening: Option<(usize, f32)>,
+    pad_listening: bool,
     /// The volume slider being dragged (`SLIDERS` index).
     dragging: Option<usize>,
     /// Each field's focus last frame and the text it was given.
     fields: HashMap<Entity, (bool, String)>,
     /// The `ActionKey`s and their key texts, in `KEYS` order.
     keys: Vec<(Entity, Entity)>,
+    /// The controller's `ActionDisplay`s and their key texts, in `PAD_KEYS` order.
+    pad_keys: Vec<(Entity, Entity)>,
     /// The quality bars and their colour when off.
     bars: Vec<(Entity, Color)>,
     server: Option<Entity>,
@@ -281,7 +346,14 @@ fn setup(
         tree.get(&format!("{WEB}/Keys/HowToBindButton")),
         false,
     );
-    set_display(&mut nodes, tree.get(&format!("{TABS}/Controller")), false);
+    // "No controller found": the help links are remote config (`RemoteConfigLink`), left out as above.
+    for b in ["xBoxButton", "pSButton", "NintendoButton"] {
+        set_display(
+            &mut nodes,
+            tree.get(&format!("{CTRL}/ControllerKeys/Blocker/{b}")),
+            false,
+        );
+    }
     // Only the English texts are extracted: the language button shows "English" and does nothing.
     if let Some(e) = game("Profile/LanguageSelectMainButton") {
         commands.entity(e).insert(Disabled);
@@ -328,6 +400,38 @@ fn setup(
         if let Some(t) = text {
             page.keys.push((key, t));
         }
+    }
+    // The controller's: every `ActionDisplay` of the two columns of each category, the key as text
+    // (`ActionDisplay.UpdateDisplay` falls back to `elementIdentifierName` without a glyph; the glyph
+    // sprites of `GlyphsSettings.asset` are not converted).
+    page.pad_keys.clear();
+    for (cat, cols) in [
+        ("Shooting", ["Shooting1", "Shooting2"]),
+        ("Building", ["Building1", "Building2"]),
+    ] {
+        for col in cols {
+            let path = format!("{CTRL}/ControllerKeys/Categories/{cat}/{col}");
+            for key in tree.get(&path).map(children).unwrap_or_default() {
+                let mut text = None;
+                for c in children(key) {
+                    match name_of(c).as_deref() {
+                        Some("WText (TMP)") => text = Some(c),
+                        Some("ControllerKeyImage") => set_display(&mut nodes, Some(c), false),
+                        _ => {}
+                    }
+                }
+                if let Some(t) = text {
+                    page.pad_keys.push((key, t));
+                }
+            }
+        }
+    }
+    if page.pad_keys.len() != PAD_KEYS.len() {
+        warn!(
+            "settings: {} controller bindings, expected {}",
+            page.pad_keys.len(),
+            PAD_KEYS.len()
+        );
     }
     if page.keys.len() != KEYS.len() {
         warn!(
@@ -382,8 +486,11 @@ fn clicks(
         match c.name() {
             // `BottomTabsButton.Init`: the inactive button of a tab opens it (`BottomTabsHelper.
             // OnButtonPressed`).
-            "InActive" if parent == "General" => page.keyboard = false,
-            "InActive" if parent == "Keyboard" => page.keyboard = true,
+            "InActive" if parent == "General" => page.tab = 0,
+            "InActive" if parent == "Keyboard" => page.tab = 1,
+            "InActive" if parent == "Controller" => page.tab = 2,
+            // The Controller tab's own tabs (`TopTabs` #29990).
+            "Inactive" if c.path.contains("TopTabs") => page.pad_settings = parent == "Settings",
             // Both halves of a `SettingsToggle` call `SetValue()`: the other state
             // (`SettingsToggle.cs:312-315`, the buttons' `m_OnClick`).
             "Active" | "Inactive" => {
@@ -399,15 +506,20 @@ fn clicks(
                 profile.settings.fps_limit = (profile.settings.fps_limit + 1) % FPS.len();
             }
             // `RebindManager.RestoreDefaults`: the default maps again.
+            "ResetKeybindsButton" if c.path.contains("ContentController") => {
+                profile.settings.pad.bindings.clear();
+            }
             "ResetKeybindsButton" => profile.settings.bindings.clear(),
             // `RebindManager.OnRebindClicked`: "..." until a key comes, one at a time.
             "Bg" if page.listening.is_none() => {
                 let key = parents.get(c.entity).ok().map(ChildOf::parent);
-                page.listening = page
-                    .keys
-                    .iter()
-                    .position(|k| Some(k.0) == key)
-                    .map(|i| (i, LISTEN_SECONDS));
+                let find = |list: &[(Entity, Entity)]| list.iter().position(|k| Some(k.0) == key);
+                let (i, pad) = match find(&page.keys) {
+                    Some(i) => (Some(i), false),
+                    None => (find(&page.pad_keys), true),
+                };
+                page.listening = i.map(|i| (i, LISTEN_SECONDS));
+                page.pad_listening = pad;
             }
             _ => {}
         }
@@ -423,10 +535,29 @@ fn listen(
     mut page: ResMut<Page>,
     mut profile: ResMut<Profile>,
     game: Res<Game>,
+    pads: Query<&bevy::input::gamepad::Gamepad>,
 ) {
     let Some((i, left)) = page.listening else {
         return;
     };
+    // A controller binding takes the next gamepad button; conflicts are allowed there
+    // (`RebindManager.allowConflicts` on #87715 and #97938).
+    if page.pad_listening {
+        let pressed = pads
+            .iter()
+            .flat_map(|g| g.get_just_pressed())
+            .find_map(|b| crate::pad::element(*b));
+        page.listening = match pressed {
+            Some(e) => {
+                let (cat, id, negative) = PAD_KEYS[i];
+                let key = crate::pad::pole(cat, id, negative);
+                profile.settings.pad.bindings.insert(key, e.to_owned());
+                None
+            }
+            None => Some((i, left - time.delta_secs())).filter(|l| l.1 > 0.0),
+        };
+        return;
+    }
     let pressed = keys
         .get_just_pressed()
         .map(|k| Binding::Key(*k))
@@ -461,9 +592,12 @@ fn fields(
         .server
         .and_then(|e| trees.get(e).ok())
         .and_then(|t| t.get("InputField (TMP)"));
-    let mut list: Vec<(Entity, Option<Number>)> = PERCENTS
+    let field = |name: &str| named(tree, &format!("{name}/InputField (TMP)"));
+    let mut list: Vec<(Entity, Option<(Number, bool)>)> = PERCENTS
         .iter()
-        .filter_map(|(name, f)| Some((named(tree, &format!("{name}/InputField (TMP)"))?, Some(*f))))
+        .map(|(name, f)| (*name, (*f, true)))
+        .chain(FLOATS.iter().map(|(name, f)| (*name, (*f, false))))
+        .filter_map(|(name, f)| Some((field(name)?, Some(f))))
         .collect();
     list.extend(server.map(|e| (e, None)));
     for (e, number) in list {
@@ -484,11 +618,21 @@ fn fields(
         let ended = std::mem::take(was) || f.value != *last;
         let s = &mut profile;
         let want = match number {
-            Some(get) => {
-                if let Some(v) = parse_percent(&f.value).filter(|_| ended) {
+            Some((get, percent)) => {
+                let parsed = if percent {
+                    parse_percent(&f.value)
+                } else {
+                    f.value.trim().parse().ok().filter(|v: &f32| v.is_finite())
+                };
+                if let Some(v) = parsed.filter(|_| ended) {
                     *get(&mut s.settings) = v;
                 }
-                percent_text(*get(&mut s.settings.clone()))
+                let v = *get(&mut s.settings.clone());
+                if percent {
+                    percent_text(v)
+                } else {
+                    format!("{v:.1}")
+                }
             }
             None => {
                 f.max = f.max.max(200);
@@ -564,19 +708,37 @@ fn show(
     mut texts: Query<&mut Text>,
     mut fonts: Query<&mut TextFont>,
     labels: Query<&Label>,
+    pads: Query<(), With<bevy::input::gamepad::Gamepad>>,
 ) {
     let Some(tree) = screens.get("settings").and_then(|e| trees.get(e).ok()) else {
         return;
     };
     // `BottomTabsButton.ChangeButtonState`: the tab's active button and its page.
-    for (tab, content, on) in [
-        ("General", GAME, !page.keyboard),
-        ("Keyboard", WEB, page.keyboard),
-    ] {
+    for (i, (tab, content)) in [("General", GAME), ("Keyboard", WEB), ("Controller", CTRL)]
+        .into_iter()
+        .enumerate()
+    {
+        let on = usize::from(page.tab) == i;
         set_display(&mut nodes, tree.get(content), on);
         set_display(&mut nodes, tree.get(&format!("{TABS}/{tab}/Active")), on);
         set_display(&mut nodes, tree.get(&format!("{TABS}/{tab}/InActive")), !on);
     }
+    // The Controller tab: Bindings or Settings (`TopTabs`), and "No controller found" over the
+    // bindings without one (`ControllerOptions._controllerBlockers`, `ControllerOptions.cs:18-24`).
+    for (tab, content, on) in [
+        ("Keys", "ControllerKeys", !page.pad_settings),
+        ("Settings", "Column2", page.pad_settings),
+    ] {
+        set_display(&mut nodes, tree.get(&format!("{CTRL}/{content}")), on);
+        let top = |p: &str| tree.get(&format!("{CTRL}/TopTabs/{tab}/{p}"));
+        set_display(&mut nodes, top("Active"), on);
+        set_display(&mut nodes, top("Inactive"), !on);
+    }
+    set_display(
+        &mut nodes,
+        tree.get(&format!("{CTRL}/ControllerKeys/Blocker")),
+        pads.is_empty(),
+    );
     let mut s = profile.settings.clone();
     // `SettingsToggle.SetValueByPlatform`: `_on` (Active) or `_off` (Inactive).
     for (name, flag) in TOGGLES {
@@ -657,7 +819,7 @@ fn show(
     let actions = &game.data.input_actions.actions;
     for (i, (_, text)) in page.keys.iter().enumerate() {
         let (id, negative) = KEYS[i];
-        let label = if page.listening.is_some_and(|l| l.0 == i) {
+        let label = if !page.pad_listening && page.listening.is_some_and(|l| l.0 == i) {
             "...".to_owned()
         } else {
             actions
@@ -669,6 +831,39 @@ fn show(
         };
         set_text(&mut texts, &labels, Some(*text), &label);
         if let Some((size, range)) = key_box {
+            fit(
+                &mut fonts,
+                &labels,
+                Some(*text),
+                fit_size(&label, size, range),
+            );
+        }
+    }
+    // The controller's: the first button of the action in its map, "..." while listening.
+    let pad_box = ui
+        .node(
+            "settings",
+            &format!("{CTRL}/ControllerKeys/Categories/Shooting/Shooting1/Shoot/WText (TMP)"),
+        )
+        .and_then(|n| Some((Vec2::from(n.rect.size), n.text.as_ref()?.auto_size?)));
+    for (i, (_, text)) in page.pad_keys.iter().enumerate() {
+        let (cat, id, negative) = PAD_KEYS[i];
+        let label = if page.pad_listening && page.listening.is_some_and(|l| l.0 == i) {
+            "...".to_owned()
+        } else {
+            actions
+                .iter()
+                .find(|a| a.id == id)
+                .and_then(|a| {
+                    crate::pad::elements(a, cat, negative, &s.pad.bindings)
+                        .into_iter()
+                        .next()
+                })
+                .map(|e| crate::pad::label(&e).to_owned())
+                .unwrap_or_default()
+        };
+        set_text(&mut texts, &labels, Some(*text), &label);
+        if let Some((size, range)) = pad_box {
             fit(
                 &mut fonts,
                 &labels,

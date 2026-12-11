@@ -43,6 +43,7 @@ mod matchui;
 mod menu;
 mod net;
 mod news;
+mod pad;
 mod pieces;
 mod profile;
 mod profile_screen;

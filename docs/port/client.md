@@ -92,8 +92,98 @@ Bindings are read from `data/original/input_actions.ron` (the original's Rewired
 | F3 | (client only) | show / hide the debug overlay |
 | F4 | (client only, web) | start / stop a session recording (stopping downloads it) |
 
-Not mapped: Trap (Y), abilities (Q, T), emote wheel (B), free cursor (Left Alt),
-gamepad and touch. A phone can load the web build but cannot play it.
+Not mapped: Trap (Y), free cursor (Left Alt) and touch. A phone can load the web build but cannot
+play it. Gamepads: below.
+
+## Input devices (Task 18)
+
+### What the original had
+
+The build is the **Steam PC build**: `PlatformManager.CheckIsMobile()`, `CheckIsPC()`, `CheckIfWeb()`,
+`CheckIsIos()`, `CheckIsAndroid()` return `false` and `CheckIsSteam()` `true`, as compiled constants
+(`DEC/PlatformManager.cs:63-125`). Every `PlatformManager.IsMobile` branch is dead code here.
+
+| Device | In the build | Here |
+|---|---|---|
+| Keyboard and mouse | Rewired keyboard and mouse maps, category 0 (`Input Manager.prefab`, `rewired_actions.csv`); rebinding with Rewired's `InputMapper` (`RebindManager`) | as before (Input map above, Settings → Keyboard) |
+| Gamepad | Rewired Gamepad Template maps (GUID `83b427e4-...`), category 0 Default (building) and 1 Shooting (combat), switched by the player state (`PlayerController.stateToCategory`, `PlayerController.cs:366-380`; `ChangeState`, `:583-585`); controller look (`InputCalculations.ControllerInput`); aim assist (`AimAssistEnemyFollower`); a Controller settings tab with its own bindings and settings (`ControllerSettings`, `ContentController` #271) | **ported** (`pad.rs`, `settings.rs`): below |
+| Touch | A Rewired custom controller (`TouchController`) with on-screen joysticks and buttons (`MobileHudLayoutManager`, `HudManager._lJoystick`), the `SettingsMobile` page #97 with a Touch tab | **not planned**: every touch path needs `IsMobile`, which is `false` in this build (`InputManager.IsUsingTouchScreen` is `IsMobile && ...`, `InputManager.cs:37-46`; `InputCalculations.cs:33-67`), so the PC build never ran it; the 2026-12-04 brainstorm also said no touch controls for now |
+| UI navigation with a gamepad | `ControllerNavigationHandler`s per screen (`Justplay/Controllers/`, Navigation map category 2: D-pad, A select, B back, bumpers tabs) | **missing**: menus need the mouse (a follow-up; the match itself plays fully on a gamepad) |
+
+`PlayerController.cs:431-437` (asked about in the task): on the player's own avatar, once its skin is in,
+it re-layers the player to `OurPlayer`, turns its own `AutoAim` sphere off and, **if a controller is
+connected and not on mobile, calls `ChangeControllerMapByState()`**, which enables the joystick map of the
+current state's category (`InputManager.SwitchControllerMap(Joystick, GetControllerCurrentCategory(), 0)`,
+`:533-536`). It destroys nothing: there is no `PhotonNetwork.Destroy` there.
+
+### Gamepad (`pad.rs`)
+
+Bevy's gamepad input (the `bevy_gilrs` feature: XInput / Windows.Gaming.Input on Windows, evdev via udev on
+Linux, IOKit on macOS, the browser Gamepad API on the web). The first gamepad counts
+(`maxJoysticksPerPlayer` 1). Bindings are the original's, from `input_actions.ron` `gamepad_default` /
+`gamepad_shooting`; Rewired names to Bevy: A/B/X/Y = South/East/West/North, bumpers = `LeftTrigger` /
+`RightTrigger`, triggers = `LeftTrigger2` / `RightTrigger2`, stick buttons = `LeftThumb` / `RightThumb`.
+
+| Button | Combat (Shooting map) | Building (Default map) |
+|---|---|---|
+| Left stick | move (analog) | move |
+| Right stick | look | look |
+| RT | shoot; in edit mode select tiles | wall + place |
+| LT | aim | ramp + place |
+| RB / LB | next / previous weapon, never the pickaxe | floor / roof + place |
+| A | jump | jump |
+| B | tap: switch to building (the last piece, Wall first **(inferred)**); hold 0.2 s: edit; in edit mode: confirm | tap: back to the weapon; hold: edit |
+| X | reload, interact | ability 2 |
+| Y | ability 1 | ability 1 |
+| Right stick click | crouch, reset edit | rotate, reset edit |
+| D-pad left / down / up / right | pickaxe (again: back to the weapon before it) / emote wheel / drop weapon / - | pickaxe / emote wheel / drop weapon / interact, place |
+| Start | pause; again: resume | pause |
+
+Rules, each from the original:
+* Buttons are down past half way (`InputBehavior` `_buttonDeadZone` 0.5); sticks use Bevy's dead zone
+  (0.05 per axis) **(inferred: the Rewired calibration is not in the export; `defaultJoystickAxis2DDeadZoneType`
+  is radial)**.
+* B: `Edit` is `GetButtonTimedPressDown(7, 0.2)` with a gamepad (`EditingManager.cs:339`), a plain press in
+  edit mode (`:219`); `ChangeControllerState` is the release (`PlayerController.ChangeStatePressed`,
+  `GetButtonUp(25)`), not when the press started in edit mode or edit mode is on (`isChangingStateAllowed`,
+  `EditingManager.cs:51, 398`). From combat it selects the last piece (`BuildingManager.cs:169-175`), from
+  building the weapon in hand (`WeaponsController.cs:1564-1570`).
+* Weapon scroll: the positive pole (LB) goes one slot back, the negative (RB) forward, wrapping between slot 1
+  and the last (`num3 = IsControllerConnected ? 1 : 0`, `WeaponsController.cs:1670-1700`), skipping empty and
+  forbidden (sniper) slots.
+* Pickaxe button on the pickaxe: back to the weapon before it (`HandlePickaxeSlotButtonPress`, `:1603-1611`).
+* In edit mode RT (Shoot) selects tiles like Place (`EditingManager.cs:92-99`); "Edit on release" and
+  "Reset edit choice" are the Controller tab's when a gamepad is connected (`:257, 266`).
+* Emote wheel: hold D-pad down; the right stick picks (`GetJoysticksNormalizedDirection`, thresholds 0.5 and
+  0.9 from `MainMenu.unity`), the stick at rest highlights nothing, the release plays the last pick.
+* Look (`InputCalculations.cs:136-176, 83-95`), degrees a frame: x = stick × (s / 0.4) × 11.4192 × s,
+  y = the same × 0.5 × the Y-axis multiplier, s = sensitivity (0.35); aiming: × a × (a / 0.4) with a = aim
+  sensitivity (0.28) instead of s, × sniper multiplier × 0.25 through a scope; × build / edit multiplier while
+  building / editing; look acceleration (on): each axis through the `LookAccelerationSettings` curve
+  (`curve(|v| × 4) × sign`) and × dt × 120, else × dt × 60. A setting of 0 counts as its default 0.4 / 1
+  (`SetSensitivitySettings`). Full right at 60 fps without acceleration: 3.497 degrees a frame (210 °/s).
+* Aim assist, on by default (`ControllerSettings.AutoAim`, `AimAssistEngager.IsAimAssistEnabled`: a game on,
+  the gamepad used last, the setting on), for weapons with `UsesAimAssist`: the crosshair ray (shoot ray pose
+  along the view, the weapon's range) must reach an enemy's `AutoAim` sphere (radius 0.6 × 2.3013 × 0.95 =
+  1.312 m at 0.963 m above the feet, `PolyPlayer.prefab`) before any building or map collider; teammates have
+  it off. Then `AimAssistEnemyFollower.GetMoveVector`: nothing the first frame on a target; then the target's
+  move across the screen / distance × 40, at most 2, minus the player's own look × 0.5, plus while shooting a
+  sideways pull to the body-to-head line × 5 / distance; nothing past 100 m. The move turns the camera the next
+  frame (`WeaponsController.cs:400-403`), a sniper only scoped. Values: `ControllerSettings.AimAssistSettings`
+  (40, 40, 2, 0.5, 0.5, 5, 100, 5), under `_aimAssistControllerMaximums` (60, 60, 5, 1, 1, 8, 100, 100);
+  Firebase's `ControllerAimAssist` could override them (**inferred: the defaults**). The head is the avatar's
+  eye **(inferred: `SkinManager.PlayerHead`)**; "game started" is "alive in a match with the mouse captured"
+  **(inferred)**; `IsTargettable` (abilities that hide a player) is not checked **(inferred)**.
+* Start pauses and resumes. A browser may refuse the pointer lock without a click: click to resume there.
+
+Tests (hand-computed): `pad::tests` (both maps, B tap / hold / edit mode, rebinding, the stick turn with and
+without acceleration, the follower, the magnet, the sphere ray) and `emote_view::tests::the_stick_picks_like_the_original`.
+They drive Bevy `Gamepad` values synthetically; no real gamepad was available.
+
+**Not ported:** gamepad menu navigation (above); controller glyph sprites (`GlyphsSettings.asset`, text stands
+in, **inferred**); Firebase look-acceleration / aim-assist overrides; `LegacyMagneticAimAssist` (not the default);
+vibration (the original's `JustVibrate` drives phone haptics, `Taptic`, `Justplay/Utils/Vibrations/JustVibrate.cs`;
+no gamepad rumble).
 
 **Edit mode:** look at your own piece from close up and press G. Hold LMB and drag over tiles to
 remove or restore them (the first tile decides which), RMB restores everything, G confirms; the
@@ -487,6 +577,66 @@ Screenshots (gitignored) in `ignored/screenshots/task05/`, taken in lockstep und
 1280x720: hits under the crosshair from 50, 5 and 1 m, inside a 1x1 (before and after), a center
 door shut and open, standing on a pyramid roof, a floor edit, the sniper scope and the shot after
 it, falling off the map and back, and the HUD at 800x600 (before and after).
+
+## Platforms (Task 18)
+
+Checked on tsss-server (Linux x86_64, 2026-12-11, a loaded host: load average 15-42 on 16 cores, so times and fps
+are pessimistic). Wine is not installed and may not be (brainstorm §1.13); nothing was installed but `rustup target add`.
+`release.yml` builds every native target on its own runner (with `libudev-dev`, which `bevy_gilrs` needs on Linux).
+
+| Platform | Built here | `cargo check` | Smoke-tested | Needs real hardware |
+|---|---|---|---|---|
+| Linux x86_64 | yes | yes | native client headless (lavapipe, Settings screenshots); web client in headless Chromium | native client on a real GPU, a gamepad |
+| Windows x86_64 (mingw) | yes, release: `rusty1v1.exe` 115 MB, `rusty1v1-server.exe` 13 MB | yes | no (no Wine) | everything that runs |
+| Windows ARM64 (msvc) | no | fails at `blake3` and `ring` (need clang / the MSVC ARM64 headers); `rusty1v1-sim`, `rusty1v1-data` pass | no | all (CI builds it) |
+| macOS x86_64 / arm64 | no | fails at `blake3`, `ring` (need Apple clang and the SDK); sim and data pass | no | all (CI builds a universal package) |
+| Linux ARM64 | no | fails at `blake3`, `ring` (need `aarch64-linux-gnu-gcc`); `alsa-sys`, `libudev-sys` would need the target's libraries next; sim and data pass | no | all (CI builds it) |
+| Web (wasm32) | yes (`tools/build-web.sh`, fat LTO) | yes | boot, menus, an online Practice match, walking | a real-GPU browser, Chromebook, Firefox / Safari |
+
+The C crates in the way of the cross checks: `blake3` (Bevy), `ring` (quinn / rustls / rcgen in `rusty1v1-protocol`),
+`libsqlite3-sys` (bundled SQLite, the server's backend) on all four; `alsa-sys` and `libudev-sys` (gilrs) on ARM
+Linux. None of it is a code problem: each needs that platform's C toolchain, which the CI runners have.
+
+**Windows exes** (`x86_64-w64-mingw32-objdump -p`): both import only system DLLs (no `libgcc_s`, `libstdc++`,
+`libwinpthread`: `check_mingw_exe` passes). The client imports ADVAPI32, bcrypt, combase, dwmapi, dxgi, gdi32, imm32,
+kernel32, msvcrt, ntdll, ole32, oleaut32, propsys, rpcrt4, setupapi, shell32, uiautomationcore, user32, userenv, uxtheme,
+ws2_32 and `api-ms-win-core-winrt-*` (gilrs' Windows.Gaming.Input backend: Windows 10 or later, input only while the
+window has focus; no XInput import). **Both are console-subsystem exes**: the client has no `windows_subsystem`
+attribute, so Windows opens a console window next to the game (open question: keep it for logs or hide it in release).
+mingw's ld warns "corrupt .drectve at end of def file" on the server (harmless).
+
+**Low-end web run** (`node tools/web-smoke.mjs --only lowend --web target/web --server <rusty1v1-server> --throttle 1,4`;
+its own server on 127.0.0.1, an 800x450 viewport, SwiftShader software GL, CPU throttling through the DevTools
+protocol, a frame counter injected into the page):
+
+| CPU | wasm started | menus up | menus fps | match playing | match fps idle / walking |
+|---|---|---|---|---|---|
+| 1x (3 runs) | 7-9 s | 23-26 s | 12-15 | 29 s | 3-8 / 7.7-9.3 |
+| 4x slower (2 runs) | 22 s | 86-90 s | 3.7-4.1 | 93-95 s | 5-7 / 7 |
+
+The boot fetches 623 requests, 73.1 MB on the wire (149.5 MB unpacked); the wasm is 49.1 MB (12.5 MB gzipped). No
+errors on the page's console. These fps are CPU rendering on a busy host: they bound nothing on a real GPU. Found on
+the way: headless Chromium sometimes refuses the pointer lock to the first synthetic click (the harness clicks up to
+three times), and a `?connect=` page could not join a server started with `--db` (`could not join: disconnected:
+closed (1006)`; the low-end run uses a server without `--db`; open question for the join path's owner).
+
+### Needs real hardware (the playtest checklist)
+
+* **Windows 10 / 11 x86_64:** both exes start; the client's console window; DX12 / Vulkan on NVIDIA, AMD and an Intel
+  iGPU; audio (WASAPI); an Xbox and a PlayStation pad (Windows.Gaming.Input, focus only): the Controller tab's
+  "No controller found" goes away, bindings show, rebinding takes a button, a match plays with the pad (move, look, B
+  tap / hold, aim assist pulls on a bot); the firewall prompt for a LAN server (`--bind 0.0.0.0`, none for 127.0.0.1);
+  SmartScreen's warning on the unsigned exes; a profile under a non-ASCII user name.
+* **Windows ARM64** (a Snapdragon laptop): the CI package starts, D3D12 on Adreno, a pad.
+* **macOS Intel and Apple Silicon:** the universal CI package opens (unsigned, not notarised: right-click Open), Metal,
+  audio, pads through IOKit (Xbox / DualSense over Bluetooth), Retina scaling, Cmd-Q.
+* **Linux ARM64** (a Raspberry Pi 5 or an ARM laptop): the CI package on glibc 2.35 or later, Vulkan or GL ES on the
+  board's GPU, ALSA audio, pads through udev (the user in the `input` group).
+* **Linux x86_64 with a real GPU:** fps in the menus and a busy match (BR with bots); a pad through evdev.
+* **Chromebook:** load time on its CPU (4x throttling here gave 90 s to the menus), WebGL2 on its GPU, pointer lock,
+  a pad through the Gamepad API (Start resumes only after a click: the page owns the pointer lock), the 73 MB
+  download over Wi-Fi.
+* **Other browsers** (Firefox, Safari 17+): WebGL2, pointer lock, the Gamepad API, audio autoplay.
 
 ## Differences from the original
 
