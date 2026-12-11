@@ -256,6 +256,7 @@ mod tests {
             team_kills: 0,
             left: false,
             timed_out: false,
+            champion: String::new(),
         };
         assert_eq!(update(&[row(1, 3, 1)], &[Mmr::default()]), vec![None]);
         // Two teams of two: team 1 (accounts 1, 2) first. Kills order: 1 (5), 3 (4), 2 (1), 4 (0).

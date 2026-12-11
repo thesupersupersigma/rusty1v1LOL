@@ -245,6 +245,7 @@ fn the_profile_is_imported_once_and_clients_cannot_write_stats() {
         team_kills: 0,
         left: false,
         timed_out: false,
+        champion: String::new(),
     };
     let d = data();
     b.record(d.modes.mode("1v1").unwrap(), std::slice::from_ref(&won))
@@ -282,6 +283,7 @@ fn a_counted_match_moves_the_hidden_mmr() {
         team_kills: 0,
         left: false,
         timed_out: false,
+        champion: String::new(),
     };
     let d = data();
     // A custom game (1v1) counts nothing; FFA_Normal does. The Elo moves by 16 each way (rating.rs tests).

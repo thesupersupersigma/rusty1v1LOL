@@ -2458,6 +2458,52 @@
       ultimate: None,
       base_power_score: 0,
       power_score_increase_per_level: 0,
+      upgrade_costs: [
+        (
+          shards: 25,
+          coins: 300,
+        ),
+        (
+          shards: 50,
+          coins: 600,
+        ),
+        (
+          shards: 100,
+          coins: 1200,
+        ),
+        (
+          shards: 250,
+          coins: 3000,
+        ),
+        (
+          shards: 500,
+          coins: 6000,
+        ),
+        (
+          shards: 1000,
+          coins: 12000,
+        ),
+        (
+          shards: 2000,
+          coins: 24000,
+        ),
+        (
+          shards: 4000,
+          coins: 48000,
+        ),
+        (
+          shards: 5000,
+          coins: 60000,
+        ),
+        (
+          shards: 8000,
+          coins: 100000,
+        ),
+        (
+          shards: 0,
+          coins: 0,
+        ),
+      ],
     ),
     (
       asset: "Electro",
@@ -2467,6 +2513,52 @@
       ultimate: None,
       base_power_score: 0,
       power_score_increase_per_level: 0,
+      upgrade_costs: [
+        (
+          shards: 25,
+          coins: 300,
+        ),
+        (
+          shards: 50,
+          coins: 600,
+        ),
+        (
+          shards: 100,
+          coins: 1200,
+        ),
+        (
+          shards: 250,
+          coins: 3000,
+        ),
+        (
+          shards: 500,
+          coins: 6000,
+        ),
+        (
+          shards: 1000,
+          coins: 12000,
+        ),
+        (
+          shards: 2000,
+          coins: 24000,
+        ),
+        (
+          shards: 4000,
+          coins: 48000,
+        ),
+        (
+          shards: 5000,
+          coins: 60000,
+        ),
+        (
+          shards: 8000,
+          coins: 100000,
+        ),
+        (
+          shards: 0,
+          coins: 0,
+        ),
+      ],
     ),
     (
       asset: "Fang",
@@ -2476,6 +2568,52 @@
       ultimate: None,
       base_power_score: 0,
       power_score_increase_per_level: 0,
+      upgrade_costs: [
+        (
+          shards: 25,
+          coins: 300,
+        ),
+        (
+          shards: 50,
+          coins: 600,
+        ),
+        (
+          shards: 100,
+          coins: 1200,
+        ),
+        (
+          shards: 250,
+          coins: 3000,
+        ),
+        (
+          shards: 500,
+          coins: 6000,
+        ),
+        (
+          shards: 1000,
+          coins: 12000,
+        ),
+        (
+          shards: 2000,
+          coins: 24000,
+        ),
+        (
+          shards: 4000,
+          coins: 48000,
+        ),
+        (
+          shards: 5000,
+          coins: 60000,
+        ),
+        (
+          shards: 8000,
+          coins: 100000,
+        ),
+        (
+          shards: 0,
+          coins: 0,
+        ),
+      ],
     ),
     (
       asset: "Frosty",
@@ -2485,6 +2623,52 @@
       ultimate: None,
       base_power_score: 0,
       power_score_increase_per_level: 0,
+      upgrade_costs: [
+        (
+          shards: 25,
+          coins: 300,
+        ),
+        (
+          shards: 50,
+          coins: 600,
+        ),
+        (
+          shards: 100,
+          coins: 1200,
+        ),
+        (
+          shards: 250,
+          coins: 3000,
+        ),
+        (
+          shards: 500,
+          coins: 6000,
+        ),
+        (
+          shards: 1000,
+          coins: 12000,
+        ),
+        (
+          shards: 2000,
+          coins: 24000,
+        ),
+        (
+          shards: 4000,
+          coins: 48000,
+        ),
+        (
+          shards: 5000,
+          coins: 60000,
+        ),
+        (
+          shards: 8000,
+          coins: 100000,
+        ),
+        (
+          shards: 0,
+          coins: 0,
+        ),
+      ],
     ),
     (
       asset: "Jade Dragon",
@@ -2494,6 +2678,52 @@
       ultimate: None,
       base_power_score: 0,
       power_score_increase_per_level: 0,
+      upgrade_costs: [
+        (
+          shards: 25,
+          coins: 300,
+        ),
+        (
+          shards: 50,
+          coins: 600,
+        ),
+        (
+          shards: 100,
+          coins: 1200,
+        ),
+        (
+          shards: 250,
+          coins: 3000,
+        ),
+        (
+          shards: 500,
+          coins: 6000,
+        ),
+        (
+          shards: 1000,
+          coins: 12000,
+        ),
+        (
+          shards: 2000,
+          coins: 24000,
+        ),
+        (
+          shards: 4000,
+          coins: 48000,
+        ),
+        (
+          shards: 5000,
+          coins: 60000,
+        ),
+        (
+          shards: 8000,
+          coins: 100000,
+        ),
+        (
+          shards: 0,
+          coins: 0,
+        ),
+      ],
     ),
     (
       asset: "Poseidon",
@@ -2503,6 +2733,52 @@
       ultimate: None,
       base_power_score: 0,
       power_score_increase_per_level: 0,
+      upgrade_costs: [
+        (
+          shards: 25,
+          coins: 300,
+        ),
+        (
+          shards: 50,
+          coins: 600,
+        ),
+        (
+          shards: 100,
+          coins: 1200,
+        ),
+        (
+          shards: 250,
+          coins: 3000,
+        ),
+        (
+          shards: 500,
+          coins: 6000,
+        ),
+        (
+          shards: 1000,
+          coins: 12000,
+        ),
+        (
+          shards: 2000,
+          coins: 24000,
+        ),
+        (
+          shards: 4000,
+          coins: 48000,
+        ),
+        (
+          shards: 5000,
+          coins: 60000,
+        ),
+        (
+          shards: 8000,
+          coins: 100000,
+        ),
+        (
+          shards: 0,
+          coins: 0,
+        ),
+      ],
     ),
     (
       asset: "Pyro",
@@ -2512,6 +2788,52 @@
       ultimate: None,
       base_power_score: 0,
       power_score_increase_per_level: 0,
+      upgrade_costs: [
+        (
+          shards: 25,
+          coins: 300,
+        ),
+        (
+          shards: 50,
+          coins: 600,
+        ),
+        (
+          shards: 100,
+          coins: 1200,
+        ),
+        (
+          shards: 250,
+          coins: 3000,
+        ),
+        (
+          shards: 500,
+          coins: 6000,
+        ),
+        (
+          shards: 1000,
+          coins: 12000,
+        ),
+        (
+          shards: 2000,
+          coins: 24000,
+        ),
+        (
+          shards: 4000,
+          coins: 48000,
+        ),
+        (
+          shards: 5000,
+          coins: 60000,
+        ),
+        (
+          shards: 8000,
+          coins: 100000,
+        ),
+        (
+          shards: 0,
+          coins: 0,
+        ),
+      ],
     ),
     (
       asset: "Quick",
@@ -2521,6 +2843,52 @@
       ultimate: None,
       base_power_score: 0,
       power_score_increase_per_level: 0,
+      upgrade_costs: [
+        (
+          shards: 25,
+          coins: 300,
+        ),
+        (
+          shards: 50,
+          coins: 600,
+        ),
+        (
+          shards: 100,
+          coins: 1200,
+        ),
+        (
+          shards: 250,
+          coins: 3000,
+        ),
+        (
+          shards: 500,
+          coins: 6000,
+        ),
+        (
+          shards: 1000,
+          coins: 12000,
+        ),
+        (
+          shards: 2000,
+          coins: 24000,
+        ),
+        (
+          shards: 4000,
+          coins: 48000,
+        ),
+        (
+          shards: 5000,
+          coins: 60000,
+        ),
+        (
+          shards: 8000,
+          coins: 100000,
+        ),
+        (
+          shards: 0,
+          coins: 0,
+        ),
+      ],
     ),
     (
       asset: "Sentinel",
@@ -2530,6 +2898,52 @@
       ultimate: None,
       base_power_score: 0,
       power_score_increase_per_level: 0,
+      upgrade_costs: [
+        (
+          shards: 25,
+          coins: 300,
+        ),
+        (
+          shards: 50,
+          coins: 600,
+        ),
+        (
+          shards: 100,
+          coins: 1200,
+        ),
+        (
+          shards: 250,
+          coins: 3000,
+        ),
+        (
+          shards: 500,
+          coins: 6000,
+        ),
+        (
+          shards: 1000,
+          coins: 12000,
+        ),
+        (
+          shards: 2000,
+          coins: 24000,
+        ),
+        (
+          shards: 4000,
+          coins: 48000,
+        ),
+        (
+          shards: 5000,
+          coins: 60000,
+        ),
+        (
+          shards: 8000,
+          coins: 100000,
+        ),
+        (
+          shards: 0,
+          coins: 0,
+        ),
+      ],
     ),
     (
       asset: "Shadow",
@@ -2539,6 +2953,52 @@
       ultimate: None,
       base_power_score: 0,
       power_score_increase_per_level: 0,
+      upgrade_costs: [
+        (
+          shards: 25,
+          coins: 300,
+        ),
+        (
+          shards: 50,
+          coins: 600,
+        ),
+        (
+          shards: 100,
+          coins: 1200,
+        ),
+        (
+          shards: 250,
+          coins: 3000,
+        ),
+        (
+          shards: 500,
+          coins: 6000,
+        ),
+        (
+          shards: 1000,
+          coins: 12000,
+        ),
+        (
+          shards: 2000,
+          coins: 24000,
+        ),
+        (
+          shards: 4000,
+          coins: 48000,
+        ),
+        (
+          shards: 5000,
+          coins: 60000,
+        ),
+        (
+          shards: 8000,
+          coins: 100000,
+        ),
+        (
+          shards: 0,
+          coins: 0,
+        ),
+      ],
     ),
     (
       asset: "Violet",
@@ -2548,6 +3008,52 @@
       ultimate: None,
       base_power_score: 0,
       power_score_increase_per_level: 0,
+      upgrade_costs: [
+        (
+          shards: 25,
+          coins: 300,
+        ),
+        (
+          shards: 50,
+          coins: 600,
+        ),
+        (
+          shards: 100,
+          coins: 1200,
+        ),
+        (
+          shards: 250,
+          coins: 3000,
+        ),
+        (
+          shards: 500,
+          coins: 6000,
+        ),
+        (
+          shards: 1000,
+          coins: 12000,
+        ),
+        (
+          shards: 2000,
+          coins: 24000,
+        ),
+        (
+          shards: 4000,
+          coins: 48000,
+        ),
+        (
+          shards: 5000,
+          coins: 60000,
+        ),
+        (
+          shards: 8000,
+          coins: 100000,
+        ),
+        (
+          shards: 0,
+          coins: 0,
+        ),
+      ],
     ),
   ],
 )

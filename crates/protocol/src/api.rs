@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 pub mod progression;
 pub mod quests;
 pub mod social;
+pub mod wallet;
 
 /// The API's path prefix; a breaking change gets a new version beside it.
 pub const PREFIX: &str = "/api/v1";
@@ -115,6 +116,9 @@ pub struct PlayerResult {
     pub left: bool,
     /// The match ran out of time (no legacy rating change: `GameManager`'s `_remainingTime > 0`).
     pub timed_out: bool,
+    /// The champion played (`PlayerChampion`'s id, the room's roster); what its shards go to (Task 17, `wallet`).
+    #[serde(default)]
+    pub champion: String,
 }
 
 /// The results of the players of `roster` that have an account (`accounts`: player → account). A player whose
@@ -158,6 +162,7 @@ pub fn results(
                 team_kills,
                 left: !row.connected,
                 timed_out: outcome.timed_out,
+                champion: row.champion.clone(),
             })
         })
         .collect()

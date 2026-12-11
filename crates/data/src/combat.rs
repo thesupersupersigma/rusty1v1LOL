@@ -746,8 +746,8 @@ pub struct AbilitiesFile {
     pub champions: Vec<ChampionDef>,
 }
 
-/// One `ChampionData` (`DEC/Justplay/Champions/ChampionData.cs`). Which skins belong to it and its
-/// upgrade costs come from the backend or are not used here (docs/map/combat.md §3.6).
+/// One `ChampionData` (`DEC/Justplay/Champions/ChampionData.cs`). Which skins belong to it comes from the backend
+/// (docs/map/combat.md §3.6, `docs/port/abilities.md` §5.2).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ChampionDef {
     /// Asset name, e.g. `"Quick"`.
@@ -760,6 +760,20 @@ pub struct ChampionDef {
     pub ultimate: Option<String>,
     pub base_power_score: i32,
     pub power_score_increase_per_level: i32,
+    /// `UpgradeCosts[level]`: what going from `level` to `level + 1` costs (`UserChampions.UpgradeChampion`,
+    /// `DEC/UserChampions.cs:36-61`); 11 entries, the last (level 10, the top) 0. `LOLTokens` is 0 everywhere in the
+    /// build's assets, so only shards and coins are kept.
+    #[serde(default)]
+    pub upgrade_costs: Vec<UpgradeCost>,
+}
+
+/// One `ChampionUpgradeCosts` (`DEC/Justplay/Champions/ChampionUpgradeCosts.cs`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct UpgradeCost {
+    /// The champion's own shards (`UserChampions.ChampionShards`).
+    pub shards: u32,
+    /// LOL coins (`CurrencyType.LC`).
+    pub coins: u32,
 }
 
 /// One `Ability` ScriptableObject (`abilities.csv` row; class under

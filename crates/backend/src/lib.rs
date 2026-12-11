@@ -9,13 +9,19 @@
 
 pub mod access;
 pub mod admin;
+pub mod battle_pass;
 pub mod db;
+pub mod events;
+pub mod leaderboards;
 pub mod limit;
 pub mod names;
+pub mod news;
 pub mod progression;
 pub mod quests;
 pub mod rating;
 pub mod social;
+pub mod spins;
+pub mod wallet;
 
 use rusqlite::{params, Connection, OptionalExtension};
 use rusty1v1_data::modes::ModeInfo;
@@ -215,6 +221,12 @@ impl Backend {
                 return progression::route(self, &me, req)
                     .or_else(|| quests::route(self, &me, req))
                     .or_else(|| social::route(self, &me, req))
+                    .or_else(|| wallet::route(self, &me, req))
+                    .or_else(|| battle_pass::route(self, &me, req))
+                    .or_else(|| spins::route(self, &me, req))
+                    .or_else(|| events::route(self, &me, req))
+                    .or_else(|| leaderboards::route(self, &me, req))
+                    .or_else(|| news::route(self, &me, req))
                     .unwrap_or_else(|| error(404, "no such endpoint"))
             }
         };
@@ -413,6 +425,9 @@ impl Backend {
             .map_err(|e| e.to_string())?;
             progression::on_result(&tx, mode, r).map_err(|e| e.to_string())?;
             quests::on_result(&tx, mode, r).map_err(|e| e.to_string())?;
+            wallet::on_result(&tx, r).map_err(|e| e.to_string())?;
+            battle_pass::on_result(&tx, mode, r).map_err(|e| e.to_string())?;
+            events::on_result(&tx, mode, r).map_err(|e| e.to_string())?;
         }
         // The hidden MMR (`MmrHelper.UpdateMMR`), from everyone's before the match: accounts that exist only.
         let known: Vec<PlayerResult> = results

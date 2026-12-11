@@ -553,6 +553,27 @@ fn champions(re: &Path, abilities: &[AbilityDef]) -> Res<Vec<ChampionDef>> {
             ultimate: id_of(r, "Ultimate")?,
             base_power_score: r.str("BasePowerScore")?.parse()?,
             power_score_increase_per_level: r.str("PowerScoreIncreasePerLevel")?.parse()?,
+            upgrade_costs: {
+                let list = |h: &str| -> Res<Vec<u32>> {
+                    r.str(h)?
+                        .split(';')
+                        .map(|v| Ok(v.trim().parse()?))
+                        .collect()
+                };
+                let (shards, coins) = (list("upgrade_shards")?, list("upgrade_coins")?);
+                if shards.len() != 11 || coins.len() != 11 {
+                    return Err(format!(
+                        "champions.csv: {} needs 11 upgrade costs",
+                        r.str("asset")?
+                    )
+                    .into());
+                }
+                shards
+                    .into_iter()
+                    .zip(coins)
+                    .map(|(shards, coins)| UpgradeCost { shards, coins })
+                    .collect()
+            },
         });
     }
     out.sort_by(|a, b| a.asset.cmp(&b.asset));
