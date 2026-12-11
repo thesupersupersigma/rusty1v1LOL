@@ -237,8 +237,6 @@ fn draw(
         t.get(&format!("{ROOT}/GoToInfluencersIShoptemButton")),
         false,
     );
-    // The list's `Mask` hides its own graphic (`m_ShowMaskGraphic` 0).
-    p.tint(t.get(&format!("{LIST}/DarkFrame/scroll-list")), Color::NONE);
     p.show(t.get(&format!("{ROOT}/Title/Timer")), false);
     let boards = view.boards.clone();
     let Some(l) = &boards else {

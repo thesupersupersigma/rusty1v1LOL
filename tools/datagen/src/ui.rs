@@ -527,6 +527,7 @@ fn convert(
         scripts: Vec::new(),
         children: Vec::new(),
     };
+    let mut hide_graphic = false;
     for c in &n.components {
         let f = &c.fields;
         // A disabled component does nothing in the original.
@@ -652,7 +653,11 @@ fn convert(
                 });
             }
             "ButtonBehaviourOnAction" => out.button = Some(behaviour(f)),
-            "UnityEngine.UI.Mask" | "UnityEngine.UI.RectMask2D" => out.clip = true,
+            "UnityEngine.UI.Mask" | "UnityEngine.UI.RectMask2D" => {
+                out.clip = true;
+                // `Mask.m_ShowMaskGraphic` 0: the graphic only masks, Unity does not draw it (Task 18).
+                hide_graphic |= c.kind == "UnityEngine.UI.Mask" && !flag(&f["m_ShowMaskGraphic"]);
+            }
             "UnityEngine.UI.ScrollRect" => {
                 out.scroll = Some([flag(&f["m_Horizontal"]), flag(&f["m_Vertical"])]);
             }
@@ -683,6 +688,9 @@ fn convert(
                 }
             }
         }
+    }
+    if hide_graphic {
+        out.image = None;
     }
     let keep = KEEP_FIRST
         .iter()
@@ -903,5 +911,30 @@ mod tests {
             ]),
         };
         assert_eq!(rect(Some(&r)).rotation, 90.0);
+    }
+
+    #[test]
+    fn a_mask_that_hides_its_graphic_has_no_image() {
+        // A white `Image` under a `Mask`: drawn with `m_ShowMaskGraphic` 1, not with 0 (both clip), and drawn
+        // again when that `Mask` is disabled (a disabled component does nothing).
+        let node = |show: &str, enabled: &str| {
+            let n: Node = serde_json::from_value(serde_json::json!({
+                "id": 1, "name": "Mask", "active": true, "parent": 0, "children": [],
+                "rect": {},
+                "components": [
+                    {"type": "UnityEngine.UI.Image", "fields": {"m_Color": {"r": "1", "g": "1", "b": "1", "a": "1"}}},
+                    {"type": "UnityEngine.UI.Mask", "fields": {"m_Enabled": enabled, "m_ShowMaskGraphic": show}},
+                ],
+            }))
+            .unwrap();
+            let nodes = HashMap::from([(1, n)]);
+            convert(&nodes, 1, &[], &mut BTreeSet::new()).unwrap()
+        };
+        let shown = node("1", "1");
+        assert!(shown.image.is_some() && shown.clip);
+        let hidden = node("0", "1");
+        assert!(hidden.image.is_none() && hidden.clip);
+        let off = node("0", "0");
+        assert!(off.image.is_some() && !off.clip);
     }
 }

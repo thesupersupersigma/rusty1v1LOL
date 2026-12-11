@@ -544,8 +544,8 @@ Rules and endpoints: [backend.md](backend.md) §11. Client: `battle_pass.rs`, `s
   inferred text); the timer (`{0}d {1}h`, under a day `H:M:S`); then `ScrollToTierItem` puts the current tier 1.5
   cells from the left (a jump, not the original's slide). `RewardsMask`'s `ScrollRect` content is its direct `Grid`
   (`ui/mod.rs` now finds a `Grid` content too). The masks that do not show their graphic (`m_ShowMaskGraphic` 0:
-  `RewardsMask`, the items' `BackgroundMaskHolder` and `Mask`) are drawn by the converter; this screen clears them
-  (the converter itself is left as it is). Clicks: a reached reward claims it; a locked one toasts
+  `RewardsMask`, the items' `BackgroundMaskHolder` and `Mask`) are no longer drawn: the converter leaves their
+  image out since Task 18 (below). Clicks: a reached reward claims it; a locked one toasts
   "Earn more XP to unlock this tier"; the quests tab opens Quests. The season's background and banner art
   (`BackgroundImage`, `banner_image`) were remote: the scene's defaults stay.
 * **Lobby:** the battle pass button's two variants (`BattlePassButtonNoNotifications` / `WithNotifications` with the
@@ -593,3 +593,18 @@ a 428.67-wide rect ((557 + 2 × 43) / 3 / 0.5). The slots are asked for again wh
 | Daily spin popup | `Canvas_DailySpinPreviewPopup` (`DailySpinDisplayPopup`) | **not ported:** never shown in this build (`DailySpinsUIController` loads it disabled; nothing enables it or listens to its button) |
 
 Screenshots: `ignored/screenshots/task18/missing/`.
+## 19. Task 18: masks that hide their graphic (every screen)
+
+A `Mask` with `m_ShowMaskGraphic: 0` uses its `Image` only to clip its children; Unity draws nothing of it. The
+converter drew that image (white boxes over lists and reward cells), and Task 17 cleared it screen by screen. Now
+`tools/datagen/src/ui.rs` (`convert`) leaves the image out of `ui.ron` for every enabled `Mask` that hides its
+graphic (the node still clips, `clip: true`; a disabled `Mask` does nothing, so its image stays). In the scenes 636 such
+masks (598 in `MainMenu`, 19 in `NormalMap`, 19 in `Zombies`), none of them a button (so no hover tint loses its
+target); in the converted screens of `ui.ron` that is 61 images fewer and nothing else changed (`git diff`: 427 lines
+removed, none added). `RectMask2D` has no graphic. `SoftMask` (`SoftMasking.SoftMask`, a plugin) is not a `Mask` and draws its
+source graphic: the scenes hide those by an alpha of 0 already, so they are unchanged. The per-screen clears that
+this replaces are gone: the battle pass's `RewardsMask` and its items' `BackgroundMaskHolder` / `Mask`
+(`battle_pass.rs`), the friends list (`social.rs`), the leaderboards list (`leaderboards.rs`) and the locker list
+(`locker.rs`). Test: `a_mask_that_hides_its_graphic_has_no_image` (shown, hidden, disabled). Screenshots of every main
+screen before and after: `ignored/screenshots/task18/fx/ui/{before,after}/`.
+

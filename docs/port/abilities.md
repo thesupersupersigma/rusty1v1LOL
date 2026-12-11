@@ -153,7 +153,7 @@ Test: a player 3 m away takes 6 burns + 80 by 3 s, 4 more burns after: 180.
 | Then pulled to `grasper + forward * 2 + right * 0.5` over `hit + ImmobilizeDuration + PullDuration - now` (0.4 s), `MoveTowards` per fixed step, then down onto the ground under the head | `DragonsGraspBehaviour.cs:49-71, 147-160` | 1:1; the `SweepTest` push-off (`PullCollisionHitOffset`) is left to the body's own collision (inferred); dummies are moved directly (inferred) |
 | A teammate stops it without effect; a dead player or a build refunds (`RefundOnMiss` 5.5 s); nothing hit by the end of its life refunds | `DragonsGraspBehaviour.cs:106-113, 118-122, 163-179` | 1:1 (`abilities::reduce_cooldown`); a build also takes the 20 (`ProcessHitDamage` on `HitType.Building`) |
 | Props, the Barrier Shockwave's barrier | `DragonsGraspProjectile.prefab` (`Barrier` layer) | props: refund, no damage (inferred); barriers: missing (defence family) |
-| Chain and dragon-head VFX, `ChainsEffectDuration` HUD | `DragonsGraspBehaviour.cs:181-243` | client: `DragonsGraspProjectile` (its skull and trail), `ImmobilizeVFX`, `PullVFX` (§6); the chain is the Jade Dragon skin's `LineRenderer` (not in the export): a jade line (stand-in); the HUD missing |
+| Chain and dragon-head VFX, `ChainsEffectDuration` HUD | `DragonsGraspBehaviour.cs:181-243` | client: `DragonsGraspProjectile` (its skull and trail), `ImmobilizeVFX`, `PullVFX` (§6); the chain on the hit: `DragonsGraspChainSnapVFX` (Task 18, §6 "Lines"); the skin's own dragon (`JadeDragonSkinVFX`) missing (skin parts); the HUD missing |
 | Spiritual Presence: any damage whose source is `TriggerAbility` (the grasp) gives `DefenceMultiplier x (1 - 60 * 0.01)` = 0.40000004 for 5 s (`RefreshDuration`) | `AB/SpiritualPresenceBehaviour.cs:30-36`, `Data/SpiritualPresence/SpiritualPresenceStatus.cs:13-35` | 1:1 |
 
 ### Aqua Cannon (Poseidon) + Ocean's Fury
@@ -177,14 +177,15 @@ Test: a player 3 m away takes 6 burns + 80 by 3 s, 4 more burns after: 180.
 |---|---|---|
 | Electrostorm: channel 0.7 s with `PowerUp`; 0.2 s later, if alive, a storm following the user, `Radius` 7 + `_colliderMarginSize` 0.5 (class default: its prefab is not in the export), `Duration` 4 s (slot duration 4 s, cooldown 18 s) | `AB/ElectrostormAbility.cs:20-44`, `DEC/ElectrostormBehaviour.cs:55-90` | 1:1 |
 | Its damage (`DamagePerSecond * TickInterval` = 5, i.e. 1000 a tick) never happens: `ElectrostormAbility` is not an `IDamagingAbility`, `Abilities.GetAbility(id) as IDamagingAbility` is null and `ProcessHitDamage` throws on it for the first player in the storm (the user himself) | `DamagingAreaBehaviour.cs:116`, `CombatHelper.cs:112-115` | 1:1: the storm hurts nobody |
-| Smoke Cloud: a cloud at the user's feet, mesh scaled to `CloudRadius` 10, for `CloudDuration` 9 s (slot duration too, cooldown 11 s); its only rule is cosmetic (allies inside see out, `_obscuringElement`) | `AB/SmokeCloudAbility.cs:13-29`, `SmokeCloudBehaviour.cs:26-53` | 1:1 in the state; client: `SmokeCloudSpawn` (§6); a grey sphere of that radius (stand-in: the cloud's prefab is not in the export), the inside/outside look missing |
+| Smoke Cloud: a cloud at the user's feet, mesh scaled to `CloudRadius` 10, for `CloudDuration` 9 s (slot duration too, cooldown 11 s); its only rule is cosmetic (allies inside see out, `_obscuringElement`) | `AB/SmokeCloudAbility.cs:13-29`, `SmokeCloudBehaviour.cs:26-53` | 1:1 in the state; client: `SmokeCloudSpawn` (§6); a grey sphere of that radius (stand-in: no prefab in the build); Task 18: hidden while one is inside one's own side's cloud (`ToggleObscuringElements`, the trigger taken as the radius, inferred); the indicators missing |
 
 Both are tested by giving a kit the ability directly (`abilities::kit_mut(...).slots[0].ability`).
 
 ### Client (`ability_fx_offence.rs`)
 
-Task 17: the original's sounds and particle effects through `ability_art.rs` (§6, cited per moment in the code). The
-chain line and the Smoke Cloud's sphere stay stand-ins (their art is not in the export). Without
+Task 17: the original's sounds and particle effects through `ability_art.rs` (§6, cited per moment in the code).
+Task 18: the chain between grasper and victim is `DragonsGraspChainSnapVFX` (§6 "Lines"); the Smoke Cloud's sphere
+stays a stand-in (no prefab in the build), hidden for its side's players inside it. Without
 `ignored/assets/abilities/` (optional) Task 16's stand-ins are drawn instead, redrawn from the state each frame: the
 heat wave as a translucent orange sphere, burns as a flame ball over the head, the orb and the chain's head as
 glowing balls, zones and storms as translucent domes with their edge, the cannon as a glow while it charges and a
@@ -645,55 +646,96 @@ Aqua Cannon's blast, which the original stops) are entities kept while what they
 following the distance each frame. Bevy plays OGG through its default `AudioPlayer`. Headless runs have no audio
 device: `RUST_LOG=rusty1v1::ability_art=debug` logs `ability sound <group>` for every sound asked for.
 
-**Effects.** Every `ParticleSystem` of an effect prefab runs on a CPU emitter (one dynamic mesh per system, rebuilt
-each frame, a child of the effect's entity): duration, looping, start delay, start lifetime / speed / size /
-rotation / colour (between their min and max), 3D start size and rotation, gravity modifier, local or world
-simulation, max particles, emission rate over time and distance, bursts with cycles and intervals, the shape
-(sphere, hemisphere, cone, cone volume, box, circle, edge, rectangle; arc, radius thickness, its own position,
-rotation and scale, random direction), colour over lifetime (colour and alpha keys), size over lifetime, rotation
-over lifetime, velocity over lifetime (local or world), the texture sheet (tiles, cycles, random start frame), and the
-renderer: billboard, stretched (length and velocity scale), horizontal, vertical, mesh (the mesh's GLB copied per
-particle, in the emitter's axes); the material's texture, tint (`_TintColor` x 2 for the legacy particle shaders,
-else `_Color` / `_BaseColor`) and blending (additive or alpha), unlit. Behaviours that resize their effect at run time
-are followed: Combust's `SetAuraSize` (`_particles`' shape radius, `_shieldVFX` x `_shieldVfxScale`), the plasma
-zone's `SetRadius` (`_particleRadiusGrow`, `_particleSizeGrow`), the Aqua Cannon's `LaserLengthController`
-(stretched parts and end point), the snowball's size. **Approximated**: curves are linear between their keys
-(Unity's are Hermite), a curve-valued start value is its range; not done: noise, collision, sub-emitters, trails,
-lights, force over lifetime, limit/inherit velocity, size and colour by speed, custom data, soft particles, sorting
-fudge. Special shaders are approximated: RubfishVFX's fresnel water (the cannon) is its `_MainColor` at
-opacity 0.6 **(inferred)**; the barrier's `SentinelShield` shader graph a see-through sheet of its `_MainTexColor` at
-opacity 0.35 **(inferred)**; Protective Armor's `HexShield` its hex texture glowing in `_ColorA`; the soldiers'
-`Dissolve` is left out. Prefab meshes (the barrier's shield, the snowball, the goo's mound, the javelin, the
-`Hex Shield Bubble`) are AssetRipper's GLBs of the prefabs with their glTF materials, turned like every AssetRipper
-GLB, the prefab's inactive nodes hidden. A material without a texture uses a soft dot (Unity's `Default-Particle`,
-approximated).
+**Effects (Task 18: Unity's particle system, `particles.rs`).** `ability_assets.py` writes every `ParticleSystem`
+of an effect prefab as Unity serializes it (`abilities.ron` `version: 2`: each `MinMaxCurve` with its mode, scalars
+and keys with tangents, each `MinMaxGradient` with its mode, colours and gradients) and the client evaluates them as
+Unity does; each system is one dynamic mesh (and one for its trails), rebuilt each frame, a child of the effect's
+entity. A client that finds an older file uses none of it (the log says to rerun the script).
+
+| Part | How (the original) | Status |
+|---|---|---|
+| Curves | `AnimationCurve.Evaluate`: cubic Hermite between the two keys around `t` (the left key's out-slope, the right key's in-slope, x the keys' time apart), a stepped (infinite) tangent holds the left value, clamped outside the keys | 1:1; weighted tangents taken as plain (one key of all the effects has them) |
+| `MinMaxCurve` | constant; curve x scalar; random between two curves (x scalar); random between two constants | 1:1 |
+| Gradients, `MinMaxGradient` | colour and alpha keys blended apart, `Fixed` mode holds each key back to the one before; colour, gradient, two colours, two gradients, random colour of a gradient | 1:1 (blended in the project's gamma values) |
+| When they are read | start values, rates, burst counts and gravity at the system's normalized time (looping: the cycle's); over-lifetime modules at the particle's normalized age; one random per particle and module, kept for its life (as Unity's per-particle random) | 1:1; the randoms are the client's own (a seed per effect), not Unity's |
+| Main | duration, looping, start delay, lifetime, speed, size (3D), rotation (3D), `randomizeRotationDirection`, start colour, gravity modifier, local or world simulation, max particles | 1:1 |
+| Emission | rate over time and distance, bursts (time, count, cycles, 0 cycles = all along, interval, probability) | 1:1 |
+| Shape | sphere, hemisphere, cone, cone volume, box, circle, edge, rectangle (arc, radius thickness, position, rotation, scale, random direction); mesh and sprite shapes as a point | as Task 17 |
+| Over lifetime | colour, size (separate axes), rotation (separate axes), velocity (linear local or world, orbital about the offset, radial, speed modifier), limit velocity (magnitude or per axis, dampen, drag), inherit velocity (initial or current, from the effect's own movement) | 1:1; dampen made framerate independent at 30 per second **(inferred)** |
+| Texture sheet | grid tiles, whole sheet or one row (fixed or random), frame over time, start frame, cycles | 1:1 (frames as fractions of the sheet, as serialized) |
+| Trails | `TrailModule` particles mode: a ribbon behind each particle (`ratio` of them) through points at least `minVertexDistance` apart, kept `lifetime` x the particle's life, in world or local space; width `widthOverTrail` x the particle's size, colour the particle's x colour over lifetime x `colorOverTrail`; texture stretched, tiled or per segment; trails outlive their particle unless `dieWithParticles`; drawn with the renderer's second material, also for render mode None | 1:1 except ribbon mode, taken as particles mode **(inferred)** (width and colour over the trail run along its length, head to end) |
+| Sub-emitters | birth (following its parent) and death sub-emitters with their probability, the sub-system emitting from the parent's place as it would on its own; inherits colour and size when asked | 1:1 for birth and death; collision/trigger/manual are never started (no collisions here) |
+| Noise | a smooth value noise of the particle's position x `frequency`, scrolled, over the octaves, x strength, as a velocity | **(inferred)**: Unity's curl noise is not reproduced, only its kind of wander |
+| Renderer | billboard, stretched (length and velocity scale), horizontal, vertical, mesh (the mesh's GLB copied per particle in the emitter's axes) | as Task 17 |
+| Materials | each shader as its pass in the build (blend states read with UnityPy from the build's `unitybuiltinshaders` and `abilitiesuxdata` bundles): Particles/Standard Unlit (texture x `_Color` x vertex colour, + `_EmissionMap` x `_EmissionColor` with `_EMISSION`, blended by its `_SrcBlend`/`_DstBlend`), Legacy Particles/Additive (x 2 `_TintColor`, additive), Mobile Particles Additive / Alpha Blended / Multiply (no colour property), `UI/Unlit/Transparent` (only `FallBack "UI/Default"`: alpha blended, x `_Color`), UI/Unlit/Detail (as UI/Default), `UI/Additive` (One One), PolygonArsenal's soft additive, URP Particles/Unlit (`_BaseColor`, by its blend), RubfishVFX's water and `UnlitVfxShader` as before; a material without a texture is white (the shaders' default); Unity's built-in `Default-Particle` texture (`{fileID: 10300}`, not in the export) is read from the build's `abilitiesuxdata` bundle with UnityPy; each texture repeats or clamps as its import setting (`wrapU`) says | 1:1 colour and blending; not done: soft particles, camera fading, `UI/Unlit/Detail`'s detail texture, `UnlitVfxShader`'s colour ramp; blending is in linear light (the original's project is gamma) |
+| Not done | collision, lights, force over lifetime, size/colour/rotation by speed, custom data, external forces, sorting fudge, the billboard's maximum screen size | missing |
+
+Special shaders are approximated as before: RubfishVFX's fresnel water (the cannon) is its `_MainColor` at opacity
+0.6 **(inferred)**; the barrier's `SentinelShield` shader graph a see-through sheet of its `_MainTexColor` at opacity
+0.35 **(inferred)**; Protective Armor's `HexShield` its hex texture glowing in `_ColorA`; the soldiers' `Dissolve` is
+left out. Behaviours that resize their effect at run time are followed: Combust's `SetAuraSize` (`_particles`' shape
+radius, `_shieldVFX` x `_shieldVfxScale`), the plasma zone's `SetRadius` (`_particleRadiusGrow`, `_particleSizeGrow`),
+the Aqua Cannon's `LaserLengthController` (stretched parts and end point), the snowball's size. Prefab meshes (the
+barrier's shield, the snowball, the goo's mound, the javelin, the `Hex Shield Bubble`) are AssetRipper's GLBs of the
+prefabs with their glTF materials, turned like every AssetRipper GLB, the prefab's inactive nodes hidden.
+
+**Combust's colour (Task 18).** Task 17 drew the heat wave's shield (`ShieldSoftRed`, `shield_magic_ADD.mat`) as
+additive because of its name: an orange sphere added over the sky, a pale lilac dome. Its shader is Particles/Standard
+Unlit in `Fade` mode (`_SrcBlend` 5 / `_DstBlend` 10, alpha blended) with `_EMISSION` on: `shield_magic` x the start
+colour (1, 0.385, 0), plus the `Noise` emission map x `_EmissionColor` (1, 0, 0). Now it is an orange-red sphere
+whose red glow pulses with the emission texture, fading in and out over its 1 s life (alpha keys 0, 1 at 0.5, 0).
+The rest of `CombustAura` (`Sparks`, `ChargeupRays`, `Dust`, `ChargeupDust`) and `BurnStatusVFX` keep their own
+materials; their colour over lifetime is now Unity's gradients and curves (Hermite) instead of straight lines.
+
+**Lines (Task 18).** `DragonsGraspChainSnapVFX` is in the export after all (Task 17 looked for a particle system;
+it is a `LineRenderer`): a line from the grasper (`FollowPos` of the grasper + the victim's centre offset) to the
+victim, `FX_Chains.mat` (`chains_loop.png` tiled once per metre, `_Color` (0.081, 0.736, 0)), width 0.7, and its legacy
+clip `DragonsGraspChainSnapAnim` (1 s): the line grows from the grasper (scale 0 to 1 by 0.417 s), flashes white
+and twice as wide at 0.417-0.45 s, then thins to nothing at 0.833 s; the pool takes it back at 2 s
+(`PoolObjectDespawner._delay`). Spawned on the hit (`DragonsGraspHitRPC`, `DragonsGraspBehaviour.cs:131`), its ends
+follow both players. The material's shader is `FadeToonShader` (lit): drawn unlit **(inferred)**.
+
+**Projectiles (Task 18).** The Electro Orb's and Dragon's Grasp's projectile effects go at once with the projectile
+(`MF_AutoPool.Despawn` deactivates the pooled GameObject, particles and trails with it); Task 17 let their particles
+live on, so the grasp's skull (6 s life) hung where it hit. Other effects stop emitting and fade as before.
+
+**Screenshots, Task 18** (`ignored/screenshots/task18/fx/{before,after}/`, the same offline `--script` runs with the
+base build and the old `abilities.ron` (before) and this one with the new file (after), a local server named on each
+command line): `01_combust_{56,60,85,100}` and `01b_combust_side_*` (from 9 m: before a pale lilac dome, after an
+orange-red sphere with its red emission and the burns' flames on the dummies), `02_electro_orb_{55,80}` (the zone's
+lightning trails and white `Dust` diamonds, untextured as in the prefab), `03_dragons_grasp_*` and
+`03b_dragons_grasp_side_{62,66,70,74}` (the skull and its tapering trail in flight; on the hit the projectile goes and
+the green chain line runs from Jade to the victim, thinning out by 0.83 s), `04_aqua_cannon_*`, `05_barrier_*`
+(unchanged: the shield model), `06_royal_decree_*` (a warmer gold aura), `07_snowball_*`, `08_dash_*` (fainter:
+`DashFX`'s glow is alpha blended at alpha 0.14, its skin tint missing as before), `09_leap_*`, `10_bat_swarm_*` (the
+bats' sub-emitted multiply smoke in Unity's `Default-Particle`), `11_shadow_clone_*`.
 
 | Ability | Sounds (group: when, 2D/3D) | Effects and meshes | Status |
 |---|---|---|---|
-| Combust | `CombustAppear` (press, 3D, `CombustBehaviour.cs:82`), `CombustLoop` (looped while the wave lasts, `:83`, stopped `OnDisable`), `CombustTick` (each `TickBombIntervals` time, `:174-182`) | `CombustAura` following Pyro, sized to `HeatWaveRange`; `BurnStatusVFX` on every burning player (`BurnStatus.cs:33`) | sounds 1:1; effects approximated (emitter) |
+| Combust | `CombustAppear` (press, 3D, `CombustBehaviour.cs:82`), `CombustLoop` (looped while the wave lasts, `:83`, stopped `OnDisable`), `CombustTick` (each `TickBombIntervals` time, `:174-182`) | `CombustAura` following Pyro, sized to `HeatWaveRange`; `BurnStatusVFX` on every burning player (`BurnStatus.cs:33`) | sounds 1:1; effects 1:1 (Task 18, the noise inferred) |
 | Inescapable Heat | none (no `SFXGroup`) | none | 1:1 |
-| Electro Orb | `ElectroOrbFire` (3D, `ElectroOrbAbility.cs:78`), `ElectroOrbProjectileLoopSFX` (looped with the orb, `ElectroOrbProjectile.cs:26`), `PlasmaFieldSpawn` / `PlasmaFieldLoop` (the zone, `ElectroOrbZone.cs:92-93`) | `ElectroOrbMuzzle`, `ElectroOrbProjectile`, `ElectroField` (`SetRadius`) | sounds 1:1; effects approximated |
+| Electro Orb | `ElectroOrbFire` (3D, `ElectroOrbAbility.cs:78`), `ElectroOrbProjectileLoopSFX` (looped with the orb, `ElectroOrbProjectile.cs:26`), `PlasmaFieldSpawn` / `PlasmaFieldLoop` (the zone, `ElectroOrbZone.cs:92-93`) | `ElectroOrbMuzzle`, `ElectroOrbProjectile`, `ElectroField` (`SetRadius`) | sounds 1:1; effects 1:1 (Task 18, `particles.rs`) |
 | Conductivity | `ConductivitySFX` (2D, the owner, `ConductivityBehaviour.cs:59-61`) | HUD effect 6: missing (HUD) | sound 1:1 |
-| Dragon's Grasp | `DragonsGraspActivationSFX` (3D, `:103`), `DragonsGraspChainSFX` / `DragonsGraspPullSFX` (3D at the grasper if mine, else the victim, `:125, 146`) | `DragonsGraspProjectile` (the skull mesh particle, sparks, trail) along the chain, `DragonsGraspImmobilizeVFX` while held, `DragonsGraspPullVFX` while pulled; `ChainSnapVFX` has no particle system; the chain line: stand-in (the skin's `LineRenderer`) | sounds 1:1; effects approximated |
+| Dragon's Grasp | `DragonsGraspActivationSFX` (3D, `:103`), `DragonsGraspChainSFX` / `DragonsGraspPullSFX` (3D at the grasper if mine, else the victim, `:125, 146`) | `DragonsGraspProjectile` (the skull mesh particle, sparks, its trails) flying, `DragonsGraspImmobilizeVFX` while held, `DragonsGraspPullVFX` while pulled; the chain: `DragonsGraspChainSnapVFX` (its line and clip, above); the Jade Dragon skin's own dragon (`JadeDragonSkinVFX`: head, path and `LineRenderer`, which the ability hides and lerps back) is a skin part: missing | sounds 1:1; effects 1:1 (Task 18) |
 | Spiritual Presence | none | the Jade skin's `Spiritual_Presence_VFX` part switched on: missing (skin parts) | missing |
-| Aqua Cannon | `CannonWindUpSFX` (3D, `AquaCannonBehaviour.cs:160`), `CannonBlastSFX` (3D, until the beam ends, `:164-179`) | `PoseidonAquaCannon` at the nozzle (`LookRotation(-direction)`), stretched to the beam | sounds 1:1; effect approximated |
-| Ocean's Fury | `OceansFuryStartSFX` (3D, `OceansFuryBehaviour.cs:89`) | `PoseidonOceansFury` while on | sound 1:1; effect approximated |
+| Aqua Cannon | `CannonWindUpSFX` (3D, `AquaCannonBehaviour.cs:160`), `CannonBlastSFX` (3D, until the beam ends, `:164-179`) | `PoseidonAquaCannon` at the nozzle (`LookRotation(-direction)`), stretched to the beam | sounds 1:1; effect 1:1 (Task 18) |
+| Ocean's Fury | `OceansFuryStartSFX` (3D, `OceansFuryBehaviour.cs:89`) | `PoseidonOceansFury` while on | sound 1:1; effect 1:1 (Task 18) |
 | Electrostorm | `ElectrostormSpawn` / `ElectrostormLoop` (`ElectrostormBehaviour.cs:61-62`; the prefab's names are not in the export: the scene's groups by name **(inferred)**) | `ElectroField` at the storm's radius **(inferred)**: its prefab is not in the export | inferred |
-| Smoke Cloud | `SmokeCloudSpawn` (3D, `SmokeCloudAbility.cs:17`; group name inferred, no UX asset) | grey sphere (stand-in: no prefab) | stand-in |
-| Barrier Shockwave | `BarrierShockwaveAppear` (3D, `BarrierShockwaveBehaviour.cs:110`), `BarrierShockwaveAbsorb` (3D at the hit, pitch `1 + hits x 0.05`, `:205`), `BarrierShockwaveBlast` (3D, `:113`) | the shield's meshes (`barrier.glb`) with `_barrierVFX`; `Hit_VFX_Shield` at each soaked hit; `_blastVFX` at the shockwave | sounds 1:1; effects approximated; `DespawnDelay` not drawn |
-| Protective Armor | `BarrierShockwaveAppear` (3D, on, `ProtectiveArmorStatus.cs:33`), `ShadowCloneDisappear` (3D, when a player's damage starts its linger, `:49-54`) | `ProtectiveArmorVFX` while on | sounds 1:1; effect approximated |
+| Smoke Cloud | `SmokeCloudSpawn` (3D, `SmokeCloudAbility.cs:17`; group name inferred, no UX asset) | grey sphere of `CloudRadius` **(inferred)**: no prefab in the build either (Task 18 searched the AssetRipper export and every Addressables bundle: `Smoke Cloud.asset` has no UX data, only a `SmokeCloudAppear` clip, used by `ElectrostormVFX`); hidden for one's own side inside it (`_obscuringElement`); the allied/enemy indicators: missing | stand-in; the inside rule 1:1 |
+| Barrier Shockwave | `BarrierShockwaveAppear` (3D, `BarrierShockwaveBehaviour.cs:110`), `BarrierShockwaveAbsorb` (3D at the hit, pitch `1 + hits x 0.05`, `:205`), `BarrierShockwaveBlast` (3D, `:113`) | the shield's meshes (`barrier.glb`) with `_barrierVFX`; `Hit_VFX_Shield` at each soaked hit; `_blastVFX` at the shockwave | sounds 1:1; effects 1:1 (Task 18); `DespawnDelay` not drawn |
+| Protective Armor | `BarrierShockwaveAppear` (3D, on, `ProtectiveArmorStatus.cs:33`), `ShadowCloneDisappear` (3D, when a player's damage starts its linger, `:49-54`) | `ProtectiveArmorVFX` while on | sounds 1:1; effect 1:1 (Task 18) |
 | Royal Decree | `RoyalDecreeSummonSFX` (3D, `RoyalDecreeBehaviour.cs:47`), `RoyalDecreeConstructionSFX` (looped while it builds, `RoyalDecreeSoldier.cs:346, 516`), `RoyalDecreeThrowSFX` (`:594`), `RoyalDecreeDestroySFX` (`:295`) | `_spawnVFX` (`AuraChargeYellow`) while building, `_destroyVFX` (`FlashExplosionGold`), the javelin's mesh; the soldier: Caesar's Leader skin in `Mythic_Gold_2_0.mat` with the enemy rim (`:517-518`) **(inferred** body**)** | sounds 1:1; soldier approximated |
 | City Of Gold | none | the owner's pieces in `Builds_Golden_0.mat` | 1:1 numbers (toon shader approximated as for every piece) |
-| Snowball | `SnowballAppear` (`SnowballBehaviour.cs:315`), `SnowballRoll` (looped, louder with speed, `:364, 461-474`), `SnowballExplode` (`:283`) | the snowball's mesh at its size with its snow VFX; `SnowballExplosionVFX` at the burst | sounds 1:1 (grounded assumed); effects approximated |
-| Frosty Recovery | `FrostyRecoverySFX` (3D at the chunk, `FrostyRecoveryProjectile.cs:29`) | `ActivationVFX` at Frosty, the chunk's VFX, the goo's mound with `LootRayGreen` (its dropper) / `LootRayRed` (enemies) (`FrostyRecoveryPickup.cs:77-78`) | sound 1:1; effects approximated |
-| Dash | `Dash` (3D, `DashBehaviour.cs:53`) | `DashFX` | sound 1:1; effect approximated; tint missing |
+| Snowball | `SnowballAppear` (`SnowballBehaviour.cs:315`), `SnowballRoll` (looped, louder with speed, `:364, 461-474`), `SnowballExplode` (`:283`) | the snowball's mesh at its size with its snow VFX; `SnowballExplosionVFX` at the burst | sounds 1:1 (grounded assumed); effects 1:1 (Task 18) |
+| Frosty Recovery | `FrostyRecoverySFX` (3D at the chunk, `FrostyRecoveryProjectile.cs:29`) | `ActivationVFX` at Frosty, the chunk's VFX, the goo's mound with `LootRayGreen` (its dropper) / `LootRayRed` (enemies) (`FrostyRecoveryPickup.cs:77-78`) | sound 1:1; effects 1:1 (Task 18) |
+| Dash | `Dash` (3D, `DashBehaviour.cs:53`) | `DashFX` | sound 1:1; effect 1:1 (Task 18); tint missing |
 | On The Run | `OnTheRunSFX` (2D, the owner, `OnTheRunBehaviour.cs:74-76`) | speed lines: HUD (missing) | sound 1:1 |
-| Leap | `LeapSFX` (3D, `LeapAbility.cs:34`) | `LeapVFX` | sound 1:1; effect approximated |
+| Leap | `LeapSFX` (3D, `LeapAbility.cs:34`) | `LeapVFX` | sound 1:1; effect 1:1 (Task 18) |
 | Death From Above | `DeathFromAboveSFX` (2D, the owner, `:110-112`) | HUD effect 4 (missing) | sound 1:1 |
-| Bat Swarm | `BatSwarmActivationSFX` (3D, start and end, `BatSwarmBehaviour.cs:65, 77`) | `BatSwarmAppearVFX` both times, `BatSwarmVFX` while flying | sound 1:1; effects approximated |
+| Bat Swarm | `BatSwarmActivationSFX` (3D, start and end, `BatSwarmBehaviour.cs:65, 77`) | `BatSwarmAppearVFX` both times, `BatSwarmVFX` while flying | sound 1:1; effects 1:1 (Task 18) |
 | The Thirst | none | none | 1:1 |
-| Shadow Clone | `ShadowCloneDisappear` (2D, the owner, `ShadowCloneBehaviour.cs:61`), `ShadowCloneReappear` (3D, `:66`) | `ShadowInvisibilityFX` (the owner and teammates), `ShadowCloneReappearFX`, `_dissipationEffect`; the decoy's name tag and rim (below) | sounds 1:1; effects approximated |
-| Ambush | `AmbushSFX` (2D, the shooter, `AmbushBehaviour.cs:35`) | `AmbushHitFX` at the hit | sound 1:1; effect approximated |
+| Shadow Clone | `ShadowCloneDisappear` (2D, the owner, `ShadowCloneBehaviour.cs:61`), `ShadowCloneReappear` (3D, `:66`) | `ShadowInvisibilityFX` (the owner and teammates), `ShadowCloneReappearFX`, `_dissipationEffect`; the decoy's name tag and rim (below) | sounds 1:1; effects 1:1 (Task 18, `particles.rs`) |
+| Ambush | `AmbushSFX` (2D, the shooter, `AmbushBehaviour.cs:35`) | `AmbushHitFX` at the hit | sound 1:1; effect 1:1 (Task 18) |
 | Sprint | `SprintStart` (3D, `SprintAbility.cs:20`; group name inferred, no UX asset) | stand-in ring | inferred |
 | Slice | `Slice` (3D, `SliceBehaviour.cs:81`; group name inferred) | stand-ins | inferred |
 

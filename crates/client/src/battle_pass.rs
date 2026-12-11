@@ -345,7 +345,6 @@ fn screen(
                 Val::Percent(100.0),
             );
         }
-        look.clear(tree.get("Content/RewardsMask"));
         look.show(tree.get("Content/SeasonalImgHolder"), false);
         look.show(tree.get("Content/RewardsMask/MovingBackground"), false);
     }
@@ -425,15 +424,8 @@ fn screen(
         look.text(r("Details/Text (TMP)"), &reward.amount.to_string());
         look.show(r("Claimed"), t.claimed);
         look.show(r("ClaimButton"), t.claimable());
-        // Masks that do not show their graphic (`m_ShowMaskGraphic` 0; the converter draws it) and the rarity
-        // background (`BattlePassBackgroundSetter`, by product: none here): not drawn.
-        for p in [
-            "BackgroundMaskHolder",
-            "Mask",
-            "BackgroundMaskHolder/Background",
-        ] {
-            look.clear(r(p));
-        }
+        // The rarity background (`BattlePassBackgroundSetter`, by product: none here): not drawn.
+        look.clear(r("BackgroundMaskHolder/Background"));
         look.show(r("LockedPremiumBackground"), false);
         look.show(r("UnlockedPremiumBackground"), false);
     }

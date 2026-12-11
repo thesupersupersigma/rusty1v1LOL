@@ -6,13 +6,15 @@ Usage (the repo venv, docs/port/skins.md):
 
 Reads the AssetRipper export (EXP): the MasterAudio sound groups the abilities play (their `*SFX.prefab`s and the
 `MasterAudio` of `Scenes/Maps/NormalMap.unity`), the effect prefabs the `* UX.asset`s and behaviour prefabs name
-(every `ParticleSystem` with its renderer and material), and a few textures. Writes, all under
-ignored/assets/abilities/ (ABILITY_ASSETS_OUT: elsewhere), never git:
-  abilities.ron        sounds: {<group>: (clips, volume, looped, spatial, rolloff..)}, effects: {<prefab>: [emitter]},
-                       textures: {<name>: path}
+(every `ParticleSystem` with its renderer and material, each module as Unity serializes it: Task 18), the Dragon's
+Grasp chain's `LineRenderer` and clip, and a few textures (Unity's built-in `Default-Particle` from the build's
+`abilitiesuxdata` bundle, with UnityPy). Writes, all under ignored/assets/abilities/ (ABILITY_ASSETS_OUT: elsewhere),
+never git:
+  abilities.ron        version: 2, sounds: {<group>: (clips, volume, looped, spatial, rolloff..)},
+                       effects: {<prefab>: [emitter]}, lines: {<prefab>: line}, textures: {<name>: path}
   audio/<clip>.ogg     every clip a group plays
   textures/<name>.png  every particle texture, and the City Of Gold building texture
-The client reads abilities.ron (`crates/client/src/ability_art.rs`); without the folder the game runs silent with
+The client reads abilities.ron (`crates/client/src/ability_art.rs`, `particles.rs`); without the folder the game runs silent with
 stand-in shapes. Positions and rotations are converted to Bevy space here (mirror Z, docs/port/coordinates.md);
 shape directions stay in the emitter's Unity-local frame (the client mirrors them).
 """
@@ -192,41 +194,26 @@ def sound_groups(path, wanted, paths):
 
 
 # --------------------------------------------------------------------------------------------------------- effects
-def minmax(c, scale=1.0):
-    """A `MinMaxCurve` as the (min, max) a particle starts with: 0 constant, 1 curve (its keys' range times the
-    scalar), 2 two curves, 3 two constants."""
+# Curves and gradients are written as Unity keeps them and evaluated by the client as Unity does
+# (`crates/client/src/particles.rs`): a `MinMaxCurve` is (m: minMaxState 0 constant, 1 curve, 2 two curves, 3 two
+# constants; s: scalar; lo: minScalar; max/min: the curves' keys (time, value, inSlope, outSlope)); a
+# `MinMaxGradient` is (m: 0 colour, 1 gradient, 2 two colours, 3 two gradients, 4 random colour; the colours; the
+# gradients' colour keys (t, r, g, b), alpha keys (t, a) and blend mode).
+def keys(curve):
+    ks = (curve or {}).get("m_Curve") or []
+    if isinstance(ks, dict):
+        ks = [ks]
+    return [[float(num(k.get(f))) for f in ("time", "value", "inSlope", "outSlope")] for k in ks if isinstance(k, dict)]
+
+
+def mmc(c, default=0.0):
+    """A `MinMaxCurve` as it is serialized; a missing one is the constant `default`."""
     if not isinstance(c, dict):
-        return [0.0, 0.0]
+        return {"m": 0, "s": default, "lo": default, "max": [], "min": []}
     mode = int(num(c.get("minMaxState")))
-    s = float(num(c.get("scalar")))
-    if mode == 0:
-        lo = hi = s
-    elif mode == 3:
-        lo, hi = float(num(c.get("minScalar"))), s
-    else:
-        vals = [k[1] for k in curve_keys(c.get("maxCurve"))]
-        if mode == 2:
-            vals += [k[1] for k in curve_keys(c.get("minCurve"))]
-        vals = vals or [1.0]
-        lo, hi = s * min(vals), s * max(vals)
-    return [min(lo, hi) * scale, max(lo, hi) * scale]
-
-
-def over_life(c):
-    """A `MinMaxCurve` over a particle's life as (t, value) keys: constant -> one key; curve -> scalar x keys; two
-    curves -> their mean; two constants -> their mean."""
-    mode = int(num(c.get("minMaxState")))
-    s = float(num(c.get("scalar")))
-    if mode == 0:
-        return [[0.0, s]]
-    if mode == 3:
-        return [[0.0, (s + float(num(c.get("minScalar")))) / 2]]
-    keys = curve_keys(c.get("maxCurve"))
-    if mode == 2:
-        lo = curve_keys(c.get("minCurve"))
-        if len(lo) == len(keys):
-            keys = [[k[0], (k[1] + m[1]) / 2] for k, m in zip(keys, lo)]
-    return [[t, s * v] for t, v in keys] or [[0.0, s]]
+    return {"m": mode, "s": float(num(c.get("scalar"))), "lo": float(num(c.get("minScalar"))),
+            "max": keys(c.get("maxCurve")) if mode in (1, 2) else [],
+            "min": keys(c.get("minCurve")) if mode == 2 else []}
 
 
 def color(d):
@@ -234,31 +221,27 @@ def color(d):
 
 
 def gradient(g):
-    """A Unity `Gradient` (8 key slots, times 0..65535) as colour keys (t, r, g, b) and alpha keys (t, a)."""
+    """A Unity `Gradient` (8 key slots, times 0..65535): colour keys (t, r, g, b), alpha keys (t, a), and
+    `m_Mode` 1 (fixed: no blending between keys)."""
     nc, na = int(num(g.get("m_NumColorKeys"), 2)), int(num(g.get("m_NumAlphaKeys"), 2))
     cs = [[num(g.get(f"ctime{i}")) / 65535.0] + color(g[f"key{i}"])[:3] for i in range(nc)]
     al = [[num(g.get(f"atime{i}")) / 65535.0, color(g[f"key{i}"])[3]] for i in range(na)]
-    return {"colors": cs, "alphas": al}
+    return {"colors": cs, "alphas": al, "fixed": int(num(g.get("m_Mode"))) == 1}
 
 
-def start_colors(c):
-    """`startColor` (a `MinMaxGradient`) as the two colours a particle's start colour lies between: 0 a colour,
-    1 a gradient over the emitter's duration (its first and last keys), 2 two colours, 3 two gradients, 4 random
-    from a gradient (its first and last keys)."""
+WHITE = {"colors": [[0.0, 1.0, 1.0, 1.0]], "alphas": [[0.0, 1.0]], "fixed": False}
+
+
+def mmg(c):
+    """A `MinMaxGradient` as it is serialized."""
     mode = int(num(c.get("minMaxState")))
-    if mode == 0:
-        return [color(c["maxColor"])] * 2
-    if mode == 2:
-        return [color(c["minColor"]), color(c["maxColor"])]
+    return {"m": mode, "max_color": color(c.get("maxColor") or {}), "min_color": color(c.get("minColor") or {}),
+            "max": gradient(c["maxGradient"]) if mode in (1, 3, 4) else WHITE,
+            "min": gradient(c["minGradient"]) if mode == 3 else WHITE}
 
-    def ends(g):
-        gr = gradient(g)
-        a = lambda t: next((k[1] for k in gr["alphas"] if k[0] >= t), gr["alphas"][-1][1])  # noqa: E731
-        return [gr["colors"][0][1:] + [a(0.0)], gr["colors"][-1][1:] + [gr["alphas"][-1][1]]]
 
-    if mode == 3:
-        return [ends(c["minGradient"])[0], ends(c["maxGradient"])[0]]
-    return ends(c["maxGradient"])
+def axes(m, names, default=0.0):
+    return [mmc(m.get(k), default) for k in names]
 
 
 def quat_mul(a, b):
@@ -317,42 +300,127 @@ def bevy_rot(q):
     return [-q[0] + 0.0, -q[1] + 0.0, q[2], q[3]]
 
 
+# Blending (`blend`): 0 alpha (SrcAlpha, OneMinusSrcAlpha), 1 additive (SrcAlpha | One, One), 2 premultiplied
+# (One, OneMinusSrcAlpha), 3 multiply (Zero, SrcColor: the colour lerped to white by its alpha), 4 opaque.
+# The build's own shaders (their passes' blend states read with UnityPy from `unitybuiltinshaders` and
+# `abilitiesuxdata`, docs/port/abilities.md §6): built-in ones by fileID -> (name, blend or None when the material's
+# `_SrcBlend`/`_DstBlend` say, colour property, x2).
+BUILTIN_SHADERS = {
+    200: ("Legacy Shaders/Particles/Additive", 1, "_TintColor", True),
+    201: ("Legacy Shaders/Particles/Additive (Soft)", 1, "_TintColor", True),
+    211: ("Particles/Standard Unlit", None, "_Color", False),
+    10720: ("Mobile/Particles/Additive", 1, None, False),
+    10721: ("Mobile/Particles/Alpha Blended", 0, None, False),
+    10723: ("Mobile/Particles/Multiply", 3, None, False),
+    # `UI/Unlit/Transparent` is only `FallBack "UI/Default"` in the build: One, OneMinusSrcAlpha of a colour it
+    # premultiplies itself, i.e. alpha blending.
+    10760: ("UI/Unlit/Transparent", 0, "_Color", False),
+    10761: ("UI/Unlit/Detail", 0, "_Color", False),
+}
+# Project shaders by their `Shader "name"` -> (blend or None, colour property).
+SHADERS = {
+    "UI/Additive": (1, "_Color"),  # Blend One One (UI/Default's premultiplied colour, inferred)
+    "PolygonArsenal/URP/PolygonArsenal-SpriteShaderSoftADD": (1, "_Color"),  # SrcAlpha One
+    "UnlitVfxShader": (0, "_Color"),  # SrcAlpha OneMinusSrcAlpha; its _ColorA/_ColorB ramp left out (inferred)
+    "Universal Render Pipeline/Particles/Unlit": (None, "_BaseColor"),
+    "FadeToonShader": (None, "_Color"),
+}
+BLENDS = {(5, 10): 0, (5, 1): 1, (1, 1): 1, (1, 10): 2, (0, 3): 3, (2, 0): 3, (1, 0): 4}
+
+
+def shader_name(ref, paths):
+    src = paths.get(ref.get("guid", ""))
+    if not src:
+        return None
+    for ln in open(src, encoding="utf-8", errors="ignore"):
+        if ln.startswith("Shader "):
+            return ln.split('"')[1]
+    return None
+
+
+# Unity's built-in `Default-Particle` texture (`{fileID: 10300}` of `unity_builtin_extra`): not in the AssetRipper export;
+# the build's `abilitiesuxdata` bundle carries a copy, read with UnityPy.
+DEFAULT_PARTICLE = "Default-Particle"
+BUNDLES = os.path.join(ROOT, "ignored/1v1.LOL/1v1_LOL_Data/StreamingAssets/aa/StandaloneWindows64")
+
+
+def default_particle(dst):
+    import glob
+
+    import UnityPy
+
+    env = UnityPy.load(*glob.glob(os.path.join(BUNDLES, "abilitiesuxdata__*.bundle")))
+    for o in env.objects:
+        if o.type.name == "Texture2D" and o.peek_name() == DEFAULT_PARTICLE:
+            o.read().image.save(dst)
+            return
+    raise SystemExit("no Default-Particle in the abilitiesuxdata bundle")
+
+
+def texture(texs, keys_, paths, textures):
+    for key in keys_:
+        t = texs.get(key)
+        ref = t.get("m_Texture") if isinstance(t, dict) else None
+        if isinstance(ref, dict) and fid(ref) == 10300 and not ref.get("guid", "").strip("0f"):
+            textures[DEFAULT_PARTICLE] = DEFAULT_PARTICLE
+            return DEFAULT_PARTICLE
+        g = isinstance(t, dict) and isinstance(t.get("m_Texture"), dict) and t["m_Texture"].get("guid")
+        src = g and paths.get(g)
+        if src and src.endswith(".png"):
+            name = os.path.splitext(os.path.basename(src))[0]
+            textures[name] = src
+            return name
+    return None
+
+
 def material(path, paths, textures):
-    """A particle material: its texture (copied once), tint, blending. Legacy particle shaders tint with
-    `_TintColor` x 2; the Standard/URP particle shaders with `_Color`/`_BaseColor`. Additive when the blend is
-    (SrcAlpha | One, One) or the name/shader says so."""
+    """A particle (or line) material as its shader draws it: texture x tint x vertex colour (+ emission), blended
+    as the shader's pass says (`blend` above). Particles/Standard Unlit adds `_EmissionMap` x `_EmissionColor` when
+    `_EMISSION` is on."""
     doc = Doc(path)
     m = doc.get(doc.of_class(21)[0])[1]
     props = m.get("m_SavedProperties", {})
     texs = props.get("m_TexEnvs") or {}
     floats = props.get("m_Floats") or {}
     cols = props.get("m_Colors") or {}
-    tex = None
-    for key in ("_MainTex", "_BaseMap", "_MainTexture", "_Texture", "_TextureSample0"):
-        t = texs.get(key)
-        g = isinstance(t, dict) and isinstance(t.get("m_Texture"), dict) and t["m_Texture"].get("guid")
-        src = g and paths.get(g)
-        if src and src.endswith(".png"):
-            name = os.path.splitext(os.path.basename(src))[0]
-            textures[name] = src
-            tex = name
-            break
-    if "_TintColor" in cols and "_Mode" not in floats:
-        tint = [min(c * 2, 4.0) for c in color(cols["_TintColor"])]
-    elif "_MainColor" in cols:
-        # RubfishVFX's water shaders (the Aqua Cannon): `_MainColor`, the alpha their fresnel's (inferred 0.6).
-        tint = color(cols["_MainColor"])[:3] + [0.6]
+    tex = texture(texs, ("_MainTex", "_BaseMap", "_MainTexture", "_Texture", "_TextureSample0",
+                         "Texture2D_SpriteShaderSoftADD"), paths, textures)
+    sh = m.get("m_Shader") or {}
+    src_dst = BLENDS.get((int(num(floats.get("_SrcBlend"), 5)), int(num(floats.get("_DstBlend"), 10))), 0)
+    if fid(sh) in BUILTIN_SHADERS and not sh.get("guid", "").strip("0f"):
+        _, blend, key, twice = BUILTIN_SHADERS[fid(sh)]
     else:
-        tint = color(cols.get("_BaseColor") or cols.get("_Color") or {})
-    name = m.get("m_Name", "")
-    src, dst = int(num(floats.get("_SrcBlend"), 5)), int(num(floats.get("_DstBlend"), 10))
-    additive = dst == 1 or "_ADD" in name.upper() or "ADDITIVE" in name.upper()
-    if "_AB" in name and dst != 1:
-        additive = False
-    return {"texture": tex, "tint": tint, "additive": additive, "premultiplied": src == 1 and dst == 10}
+        name = shader_name(sh, paths) or ""
+        blend, key = SHADERS.get(name, (None, "_Color"))
+        twice = False
+        if name.startswith("RubfishVFX"):
+            # RubfishVFX's water shader graphs (the Aqua Cannon): `_MainColor`, the alpha their fresnel's (inferred
+            # 0.6).
+            key = "_MainColor"
+    tint = color(cols.get(key) or {}) if key else [1.0, 1.0, 1.0, 1.0]
+    if key == "_MainColor":
+        tint = tint[:3] + [0.6]
+    if twice:
+        tint = [c * 2 for c in tint]
+    words = m.get("m_ValidKeywords") or m.get("m_ShaderKeywords") or []
+    emission = None
+    if fid(sh) == 211 and "_EMISSION" in (words if isinstance(words, list) else str(words).split()):
+        emission = texture(texs, ("_EmissionMap",), paths, textures)
+    return {"texture": tex, "tint": tint, "blend": src_dst if blend is None else blend,
+            "emission": emission, "emission_color": color(cols.get("_EmissionColor") or {"a": 1, "r": 0, "g": 0, "b": 0})
+            if emission else [0.0, 0.0, 0.0, 1.0]}
 
 
-def emitter(doc, ps_id, paths, textures, top=None, laser=None, sizes=None):
+def look_of(ref, paths, textures):
+    path = paths.get(ref.get("guid", "")) if isinstance(ref, dict) else None
+    if path and path.endswith(".mat"):
+        return material(path, paths, textures)
+    # No material: Unity's magenta in the editor, nothing useful in a build (inferred: a soft white dot).
+    return {"texture": None, "tint": [1.0, 1.0, 1.0, 1.0], "blend": 1, "emission": None,
+            "emission_color": [0.0, 0.0, 0.0, 1.0]}
+
+
+def emitter(doc, ps_id, paths, textures, top=None, laser=None, sizes=None, subs=None):
     ps = doc.get(ps_id)[1]
     go_id = fid(ps["m_GameObject"])
     go = doc.get(go_id)[1]
@@ -361,64 +429,68 @@ def emitter(doc, ps_id, paths, textures, top=None, laser=None, sizes=None):
     for c in go["m_Component"]:
         if doc.raw[fid(c["component"])][0] == 199:
             rend = doc.get(fid(c["component"]))[1]
+    on = lambda m: isinstance(ps.get(m), dict) and int(num(ps[m].get("enabled"))) == 1  # noqa: E731
     mode = int(num(rend.get("m_RenderMode"))) if rend else 5
-    if not active or rend is None or int(num(rend.get("m_Enabled"), 1)) == 0 or mode == 5:
+    # Render mode 5 (None) still draws the trails.
+    if not active or rend is None or int(num(rend.get("m_Enabled"), 1)) == 0 or (mode == 5 and not on("TrailModule")):
         return None
-    mats = [m for m in (rend.get("m_Materials") or []) if isinstance(m, dict) and m.get("guid")]
-    mat_path = paths.get(mats[0]["guid"]) if mats else None
-    look = material(mat_path, paths, textures) if mat_path and mat_path.endswith(".mat") else {
-        "texture": None, "tint": [1, 1, 1, 1], "additive": True, "premultiplied": False}
+    mats = [m for m in (rend.get("m_Materials") or []) if isinstance(m, dict)]
     init = ps["InitialModule"]
     shape = ps["ShapeModule"]
     emission = ps["EmissionModule"]
+    emits = int(num(emission.get("enabled"))) == 1
     bursts = []
     raw_bursts = emission.get("m_Bursts") or []
     if isinstance(raw_bursts, dict):
         raw_bursts = [raw_bursts]
-    for b in raw_bursts if int(num(emission.get("enabled"))) else []:
+    for b in raw_bursts if emits else []:
         if not isinstance(b, dict):
             continue
-        bursts.append({"time": float(num(b.get("time"))), "count": minmax(b.get("countCurve")),
-                       "cycles": int(num(b.get("cycleCount"), 1)), "interval": float(num(b.get("repeatInterval"), 0.01))})
-    on = lambda m: isinstance(ps.get(m), dict) and int(num(ps[m].get("enabled"))) == 1  # noqa: E731
+        bursts.append({"time": float(num(b.get("time"))), "count": mmc(b.get("countCurve")),
+                       "cycles": int(num(b.get("cycleCount"), 1)), "interval": float(num(b.get("repeatInterval"), 0.01)),
+                       "probability": float(num(b.get("probability"), 1))})
+    three = int(num(init.get("size3D"))) == 1
     e = {
         "name": go.get("m_Name", ""),
         "pos": bevy_pos(pos), "rot": bevy_rot(rot), "scale": scl,
         "duration": float(num(ps.get("lengthInSec"), 1)),
         "looping": int(num(ps.get("looping"))) == 1,
-        "delay": minmax(ps.get("startDelay")),
-        "lifetime": minmax(init["startLifetime"]),
-        "speed": minmax(init["startSpeed"]),
-        "size": minmax(init["startSize"]),
-        "rotation": minmax(init["startRotation"]),
-        # `size3D` / `rotation3D`: the start size and rotation per axis (their means; rotations in radians).
-        "size3": [sum(minmax(init[k])) / 2 for k in ("startSize", "startSizeY", "startSizeZ")]
-        if int(num(init.get("size3D"))) else None,
-        "rotation3": [sum(minmax(init[k])) / 2 for k in ("startRotationX", "startRotationY", "startRotation")]
-        if int(num(init.get("rotation3D"))) else None,
-        # ParticleSystemRenderSpace: 0 view, 1 world, 2 local, 3 facing, 4 velocity.
-        "align": int(num(rend.get("m_RenderAlignment"))),
-        "color": start_colors(init["startColor"]),
-        "gravity": minmax(init["gravityModifier"]),
+        # A sub-emitter only emits when its parent's particles are born or die (`SubModule`).
+        "sub": bool(subs and ps_id in subs),
+        "delay": mmc(ps.get("startDelay")),
+        "lifetime": mmc(init["startLifetime"]),
+        "speed": mmc(init["startSpeed"]),
+        # `size3D` / `rotation3D`: the start size and rotation per axis (x, y, z; rotations in radians, z is the
+        # billboard's own).
+        "size": axes(init, ("startSize", "startSizeY", "startSizeZ"), 1.0) if three else [mmc(init["startSize"])],
+        "rotation": axes(init, ("startRotationX", "startRotationY", "startRotation"))
+        if int(num(init.get("rotation3D"))) else [mmc(init["startRotation"])],
+        "flip_rotation": float(num(init.get("randomizeRotationDirection"))),
+        "color": mmg(init["startColor"]),
+        "gravity": mmc(init["gravityModifier"]),
         # `moveWithTransform` is the simulation space: 0 local, 1 world, 2 custom (taken as world).
         "world": int(num(ps.get("moveWithTransform"))) != 0,
         "max": int(num(init.get("maxNumParticles"), 1000)),
-        "rate": minmax(emission["rateOverTime"]) if int(num(emission.get("enabled"))) else [0.0, 0.0],
-        "rate_distance": minmax(emission["rateOverDistance"])[1] if int(num(emission.get("enabled"))) else 0.0,
+        "rate": mmc(emission.get("rateOverTime")) if emits else mmc(None),
+        "rate_distance": mmc(emission.get("rateOverDistance")) if emits else mmc(None),
         "bursts": bursts,
         "shape": None,
-        "color_life": None,
-        "size_life": [],
-        "spin": [0.0, 0.0],
-        "velocity": [0.0, 0.0, 0.0],
-        "velocity_world": False,
-        "sheet": [1, 1],
-        "sheet_cycles": 1.0,
-        "sheet_random": False,
+        "color_life": mmg(ps["ColorModule"]["gradient"]) if on("ColorModule") else None,
+        "size_life": None,
+        "spin": None,
+        "velocity": None,
+        "limit": None,
+        "inherit": None,
+        "noise": None,
+        "sheet": None,
+        "trail": None,
+        "subs": [],
         "render": mode,
         "mesh": None,
         "length_scale": float(num(rend.get("m_LengthScale"), 2)),
         "velocity_scale": float(num(rend.get("m_VelocityScale"))),
+        # `m_MaxParticleSize`: a billboard is never wider than this fraction of the view's height.
+        "max_size": float(num(rend.get("m_MaxParticleSize"), 0.5)),
         # `LaserLengthController.ChangeLength` (the Aqua Cannon): these GameObjects' local scale z becomes the beam's
         # length x `_particlesLengthModifier`; the end point's particles move to where the beam stops.
         "stretch": laser["modifier"] if laser and go_id in laser["stretch"] else 0.0,
@@ -430,8 +502,8 @@ def emitter(doc, ps_id, paths, textures, top=None, laser=None, sizes=None):
         "radius_param": bool(sizes and ps_id in sizes["radius"]),
         "size_param": bool(sizes and ps_id in sizes["size"]),
         "scale_param": sizes["shield"][1] if sizes and sizes["shield"][0] in names_ids(doc, go_id) else 0.0,
+        "material": look_of(mats[0] if mats else None, paths, textures),
     }
-    e.update(look)
     if int(num(shape.get("enabled"))):
         radius = shape.get("radius") or {}
         arc = shape.get("arc") or {}
@@ -447,26 +519,77 @@ def emitter(doc, ps_id, paths, textures, top=None, laser=None, sizes=None):
             "scale": vec(shape.get("m_Scale") or {"x": 1, "y": 1, "z": 1}),
             "random_dir": float(num(shape.get("randomDirectionAmount"))),
         }
-    if on("ColorModule"):
-        g = ps["ColorModule"]["gradient"]
-        key = "maxGradient" if int(num(g.get("minMaxState"))) in (1, 3) else None
-        if key:
-            e["color_life"] = gradient(g[key])
-        elif int(num(g.get("minMaxState"))) == 0:
-            e["color_life"] = {"colors": [[0.0] + color(g["maxColor"])[:3]], "alphas": [[0.0, color(g["maxColor"])[3]]]}
     if on("SizeModule"):
-        e["size_life"] = over_life(ps["SizeModule"]["curve"])
+        m = ps["SizeModule"]
+        e["size_life"] = axes(m, ("curve", "y", "z"), 1.0) if int(num(m.get("separateAxes"))) else [mmc(m["curve"])]
     if on("RotationModule"):
-        e["spin"] = minmax(ps["RotationModule"]["curve"])
+        m = ps["RotationModule"]
+        e["spin"] = axes(m, ("x", "y", "curve")) if int(num(m.get("separateAxes"))) else [mmc(m["curve"])]
     if on("VelocityModule"):
         v = ps["VelocityModule"]
-        e["velocity"] = [sum(minmax(v[k])) / 2 for k in ("x", "y", "z")]
-        e["velocity_world"] = int(num(v.get("inWorldSpace"))) == 1
+        e["velocity"] = {
+            "linear": axes(v, ("x", "y", "z")), "orbital": axes(v, ("orbitalX", "orbitalY", "orbitalZ")),
+            "offset": axes(v, ("orbitalOffsetX", "orbitalOffsetY", "orbitalOffsetZ")), "radial": mmc(v.get("radial")),
+            "speed": mmc(v.get("speedModifier"), 1.0), "world": int(num(v.get("inWorldSpace"))) == 1,
+        }
+    if on("ClampVelocityModule"):
+        v = ps["ClampVelocityModule"]
+        e["limit"] = {
+            "separate": int(num(v.get("separateAxis"))) == 1, "axes": axes(v, ("x", "y", "z"), 1.0),
+            "magnitude": mmc(v.get("magnitude"), 1.0), "world": int(num(v.get("inWorldSpace"))) == 1,
+            "dampen": float(num(v.get("dampen"))), "drag": mmc(v.get("drag")),
+            "drag_size": int(num(v.get("multiplyDragByParticleSize"))) == 1,
+            "drag_velocity": int(num(v.get("multiplyDragByParticleVelocity"))) == 1,
+        }
+    if on("InheritVelocityModule"):
+        v = ps["InheritVelocityModule"]
+        e["inherit"] = {"current": int(num(v.get("m_Mode"))) == 1, "curve": mmc(v.get("m_Curve"))}
+    if on("NoiseModule"):
+        v = ps["NoiseModule"]
+        e["noise"] = {
+            "strength": axes(v, ("strength", "strengthY", "strengthZ"), 1.0)
+            if int(num(v.get("separateAxes"))) else [mmc(v.get("strength"), 1.0)],
+            "frequency": float(num(v.get("frequency"), 0.5)), "damping": int(num(v.get("damping"), 1)) == 1,
+            "octaves": int(num(v.get("octaves"), 1)), "octave_multiplier": float(num(v.get("octaveMultiplier"), 0.5)),
+            "octave_scale": float(num(v.get("octaveScale"), 2)), "scroll": mmc(v.get("scrollSpeed")),
+            "position": mmc(v.get("positionAmount"), 1.0), "rotation": mmc(v.get("rotationAmount")),
+            "size": mmc(v.get("sizeAmount")),
+        }
     if on("UVModule"):
         uv = ps["UVModule"]
-        e["sheet"] = [max(1, int(num(uv.get("tilesX"), 1))), max(1, int(num(uv.get("tilesY"), 1)))]
-        e["sheet_cycles"] = float(num(uv.get("cycles"), 1))
-        e["sheet_random"] = minmax(uv.get("startFrame"))[1] > 0
+        e["sheet"] = {
+            "tiles": [max(1, int(num(uv.get("tilesX"), 1))), max(1, int(num(uv.get("tilesY"), 1)))],
+            # `animationType` 0 whole sheet, 1 single row (`rowMode` 0 custom `rowIndex`, 1 random, 2 mesh).
+            "row": int(num(uv.get("animationType"))) == 1, "row_mode": int(num(uv.get("rowMode"), 1)),
+            "row_index": int(num(uv.get("rowIndex"))),
+            "frame": mmc(uv.get("frameOverTime")), "start": mmc(uv.get("startFrame")),
+            "cycles": float(num(uv.get("cycles"), 1)),
+        }
+    if on("TrailModule"):
+        t = ps["TrailModule"]
+        e["trail"] = {
+            # `mode` 0 particles (a ribbon behind each), 1 ribbon (through the particles; taken as 0, inferred).
+            "ratio": float(num(t.get("ratio"), 1)), "lifetime": mmc(t.get("lifetime"), 1.0),
+            "min_vertex_distance": float(num(t.get("minVertexDistance"), 0.2)),
+            "texture_mode": int(num(t.get("textureMode"))), "world": int(num(t.get("worldSpace"))) == 1,
+            "die_with_particles": int(num(t.get("dieWithParticles"), 1)) == 1,
+            "size_affects_width": int(num(t.get("sizeAffectsWidth"), 1)) == 1,
+            "size_affects_lifetime": int(num(t.get("sizeAffectsLifetime"))) == 1,
+            "inherit_color": int(num(t.get("inheritParticleColor"), 1)) == 1,
+            "life_color": mmg(t["colorOverLifetime"]), "width": mmc(t.get("widthOverTrail"), 1.0),
+            "color_trail": mmg(t["colorOverTrail"]),
+            # The renderer's second material draws the trails.
+            "material": look_of(mats[1] if len(mats) > 1 else None, paths, textures),
+        }
+    if on("SubModule"):
+        raw = ps["SubModule"].get("subEmitters") or []
+        for sub in raw if isinstance(raw, list) else [raw]:
+            if isinstance(sub, dict) and fid(sub.get("emitter")):
+                # `type` 0 birth, 1 collision, 2 death, 3 trigger, 4 manual; the sub-emitter's index is filled in
+                # once the effect's emitters are known.
+                e["subs"].append({"kind": int(num(sub.get("type"))), "system": fid(sub["emitter"]),
+                                  "probability": float(num(sub.get("emitProbability"), 1)),
+                                  "properties": int(num(sub.get("properties")))})
     if mode == 4:
         m = rend.get("m_Mesh") or {}
         src = paths.get(m.get("guid", ""))
@@ -477,6 +600,7 @@ def emitter(doc, ps_id, paths, textures, top=None, laser=None, sizes=None):
             if os.path.exists(glb):
                 MESHES[os.path.basename(glb)] = glb
                 e["mesh"] = "meshes/" + os.path.basename(glb)
+    e["_id"] = ps_id
     return e
 
 
@@ -528,16 +652,67 @@ def effect(name, paths, textures):
         raise SystemExit(f"{prefab}: no GameObject {part}")
     laser = laser_of(doc)
     sizes = sizes_of(doc)
+    subs = set()
+    for f in doc.of_class(198):
+        sm = doc.get(f)[1].get("SubModule") or {}
+        raw = sm.get("subEmitters") or [] if int(num(sm.get("enabled"))) else []
+        subs |= {fid(x.get("emitter")) for x in (raw if isinstance(raw, list) else [raw]) if isinstance(x, dict)}
     out = []
     for f in sorted(doc.of_class(198)):
         ids = names_ids(doc, fid(doc.get(f)[1]["m_GameObject"]))
         inside = [gos[i] for i in ids]
         if (part and top not in ids) or (not part and any(p in inside for p in parts)):
             continue
-        e = emitter(doc, f, paths, textures, top, laser, sizes)
+        e = emitter(doc, f, paths, textures, top, laser, sizes, subs)
         if e:
             out.append(e)
+    # Sub-emitters by their index in the effect's list (one that draws nothing is dropped).
+    index = {e["_id"]: i for i, e in enumerate(out)}
+    for e in out:
+        e["subs"] = [dict(s, system=index[s["system"]]) for s in e["subs"] if s["system"] in index]
+    for e in out:
+        del e["_id"]
     return out
+
+
+# LineRenderer effects (`DragonsGraspChainSnapVFX`): the line, its material and its legacy `Animation` clip.
+LINES = {"DragonsGraspChainSnapVFX": "4acc947e0cb4e6348b2a1bd36e2fc130"}
+
+
+def clip_curves(path):
+    """A legacy AnimationClip's curves the client plays: `scale` (the x of `m_ScaleCurves`) and the float curves
+    by attribute (`material._Color.r`, `m_Parameters.widthMultiplier`, ..)."""
+    doc = Doc(path)
+    clip = doc.get(doc.of_class(74)[0])[1]
+    out = {"__map": True}
+    for c in clip.get("m_ScaleCurves") or []:
+        ks = (c.get("curve") or {}).get("m_Curve") or []
+        out["scale"] = [[float(num(k["time"])), float(num(k["value"]["x"])), float(num(k["inSlope"]["x"])),
+                         float(num(k["outSlope"]["x"]))] for k in (ks if isinstance(ks, list) else [ks])]
+    for c in clip.get("m_FloatCurves") or []:
+        out[c["attribute"]] = keys(c.get("curve"))
+    length = float(num((clip.get("m_AnimationClipSettings") or {}).get("m_StopTime"), 1))
+    return out, length
+
+
+def line_effect(guid, paths, textures):
+    doc = Doc(paths[guid])
+    lr = doc.get(doc.of_class(120)[0])[1]
+    anim = doc.get(doc.of_class(111)[0])[1]
+    par = lr["m_Parameters"]
+    curves, length = clip_curves(paths[anim["m_Animation"]["guid"]])
+    pts = lr.get("m_Positions") or []
+    mats = [m for m in (lr.get("m_Materials") or []) if isinstance(m, dict)]
+    return {
+        # Unity space (the client turns them): the points in the line's local frame (`m_UseWorldSpace` 0).
+        "points": [vec(p) for p in (pts if isinstance(pts, list) else [pts])],
+        "width": float(num(par.get("widthMultiplier"), 1)), "width_curve": keys(par.get("widthCurve")),
+        "color": gradient(par["colorGradient"]),
+        # `textureMode` 0 stretch, 1 tile (once per world unit x `textureScale`).
+        "texture_mode": int(num(par.get("textureMode"))), "texture_scale": vec(par.get("textureScale") or {}, "xy"),
+        "material": look_of(mats[0] if mats else None, paths, textures),
+        "clip": curves, "clip_length": length,
+    }
 
 
 # -------------------------------------------------------------------------------------------------------- writing
@@ -573,7 +748,8 @@ def ron(v, ind=""):
     raise TypeError(v)
 
 
-OPTIONAL = {"shape", "color_life", "texture", "mesh", "size3", "rotation3"}
+OPTIONAL = {"shape", "color_life", "texture", "mesh", "size_life", "spin", "velocity", "limit", "inherit", "noise",
+            "sheet", "trail", "emission"}
 
 
 def opt(k, x, ind):
@@ -614,13 +790,23 @@ def main():
             print("no prefab", name)
             continue
         effects[name] = effect(name, paths, textures)
+    lines = {"__map": True, **{name: line_effect(guid, paths, textures) for name, guid in LINES.items()}}
     for name, guid in TEXTURES.items():
         textures[name] = paths[guid]
     from PIL import Image
 
     texfiles = {"__map": True}
+    # `TextureImporter` `wrapU` 0 (Repeat): a tiled line or trail repeats the texture; the others clamp.
+    repeat = []
     for name, src in textures.items():
+        meta = src + ".meta"
+        if os.path.exists(meta) and any(ln.strip() == "wrapU: 0" for ln in open(meta, encoding="utf-8")):
+            repeat.append(name)
         dst = os.path.join(OUT, "textures", name + ".png")
+        if src == DEFAULT_PARTICLE:
+            default_particle(dst)
+            texfiles[name] = "textures/" + name + ".png"
+            continue
         img = Image.open(src)
         if max(img.size) > MAX_TEXTURE:
             k = max(img.size) // MAX_TEXTURE
@@ -636,39 +822,31 @@ def main():
     for name, (prefab, hide) in MODELS.items():
         shutil.copyfile(os.path.join(PRIMARY, prefab + ".glb"), os.path.join(OUT, "models", name + ".glb"))
         models[name] = {"path": "models/" + name + ".glb", "hide": hide, "glow": {"__map": True, **GLOW.get(name, {})}}
-    for e in (x for k, v in effects.items() if k != "__map" for x in v):
-        e["shape"] = None if e["shape"] is None else e["shape"]
-        for k in ("bursts",):
-            e[k] = [dict(b) for b in e[k]]
-        e["size_life"] = [tuple(k) for k in e["size_life"]]
-        e["color"] = [tuple(c) for c in e["color"]]
-        if e["color_life"]:
-            e["color_life"] = {"colors": [tuple(c) for c in e["color_life"]["colors"]],
-                               "alphas": [tuple(a) for a in e["color_life"]["alphas"]]}
-        if e["texture"]:
-            e["texture"] = e["texture"]
     with open(os.path.join(OUT, "abilities.ron"), "w", encoding="utf-8") as f:
         f.write("// Written by tools/scripts/ability_assets.py from the AssetRipper export; docs/port/abilities.md.\n")
-        f.write(ron({"sounds": sounds, "effects": effects, "textures": texfiles, "models": models}) + "\n")
+        f.write(ron({"version": 2, "sounds": sounds, "effects": effects, "textures": texfiles, "models": models,
+                     "lines": lines, "repeat": sorted(repeat)}) + "\n")
     count = sum(len(v) for k, v in effects.items() if k != "__map")
     print(f"{len(groups)} sound groups, {len(effects) - 1} effects ({count} emitters), {len(textures)} textures -> {OUT}")
 
 
 def test():
-    # A two-constant MinMaxCurve is (minScalar, scalar); a curve is the scalar times its keys' range.
-    assert minmax({"minMaxState": "3", "scalar": "1.3", "minScalar": "0.6"}) == [0.6, 1.3]
-    assert minmax({"minMaxState": "1", "scalar": "2", "maxCurve": {"m_Curve": [{"time": "0", "value": "1"},
-                                                                                {"time": "1", "value": "0.5"}]}}) == [1.0, 2.0]
-    # Over life: constant -> one key; curve -> scalar x keys.
-    assert over_life({"minMaxState": "0", "scalar": "3"}) == [[0.0, 3.0]]
-    assert over_life({"minMaxState": "1", "scalar": "2", "maxCurve": {"m_Curve": [{"time": "0", "value": "1"},
-                                                                                   {"time": "1", "value": "0"}]}}) == [
-        [0.0, 2.0], [1.0, 0.0]]
+    # A MinMaxCurve keeps its mode, scalars and (for curve modes) its keys with their tangents.
+    assert mmc({"minMaxState": "3", "scalar": "1.3", "minScalar": "0.6"}) == {"m": 3, "s": 1.3, "lo": 0.6, "max": [],
+                                                                              "min": []}
+    c = mmc({"minMaxState": "1", "scalar": "2", "maxCurve": {"m_Curve": [
+        {"time": "0", "value": "1", "inSlope": "0", "outSlope": "-1"}, {"time": "1", "value": "0.5", "inSlope": "Infinity",
+                                                                       "outSlope": "0"}]}})
+    assert c["m"] == 1 and c["s"] == 2.0 and c["max"][0] == [0.0, 1.0, 0.0, -1.0] and c["max"][1][2] == float("inf")
+    assert mmc(None, 1.0) == {"m": 0, "s": 1.0, "lo": 1.0, "max": [], "min": []}
     # Gradient times are 0..65535; only the first m_NumColorKeys / m_NumAlphaKeys slots count.
     g = {"m_NumColorKeys": "2", "m_NumAlphaKeys": "2", "ctime0": "0", "ctime1": "65535", "atime0": "0",
          "atime1": "65535", "key0": {"r": "1", "g": "0", "b": "0", "a": "1"}, "key1": {"r": "0", "g": "0", "b": "1",
                                                                                          "a": "0"}}
-    assert gradient(g) == {"colors": [[0.0, 1.0, 0.0, 0.0], [1.0, 0.0, 0.0, 1.0]], "alphas": [[0.0, 1.0], [1.0, 0.0]]}
+    assert gradient(g) == {"colors": [[0.0, 1.0, 0.0, 0.0], [1.0, 0.0, 0.0, 1.0]], "alphas": [[0.0, 1.0], [1.0, 0.0]],
+                           "fixed": False}
+    # Blend states: (SrcAlpha, One) adds, (SrcAlpha, OneMinusSrcAlpha) blends.
+    assert BLENDS[(5, 1)] == 1 and BLENDS[(5, 10)] == 0
     # Euler (0, 90, 0) turns +Z to +X; mirroring to Bevy keeps the turn consistent: S(R v) == R_b (S v).
     q = euler_quat([0, 90, 0])
     assert all(abs(a - b) < 1e-9 for a, b in zip(quat_rot(q, [0, 0, 1]), [1, 0, 0]))

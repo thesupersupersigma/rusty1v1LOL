@@ -108,8 +108,10 @@ Weapon textures are embedded in the GLBs (one image each, the pickaxe has 13), s
 `ignored/assets/abilities/` is its own folder with its own index, so the main manifest stays as it is:
 
 - **Rebuild it:** `target/venv/bin/python -I tools/scripts/ability_assets.py` (the repo venv of
-  [skins.md](skins.md): Pillow). It reads the AssetRipper export and the primary export, overwrites the folder's
-  files and prints `38 sound groups, 30 effects (106 emitters), 43 textures`. `--test` runs its parser's self-checks
+  [skins.md](skins.md): Pillow, UnityPy). It reads the AssetRipper export, the primary export and (for Unity's
+  built-in `Default-Particle` texture only) the build's `abilitiesuxdata` bundle, overwrites the folder's files and
+  prints `38 sound groups, 30 effects (115 emitters), 50 textures` (Task 18; layout `version: 2`, which the Task 18
+  client needs: an older file is not used). `--test` runs its parser's self-checks
   only; `ABILITY_ASSETS_OUT=<dir>` writes elsewhere.
 - **Optional:** without the folder the game runs as before: the abilities are silent and draw Task 16's stand-in
   shapes, and the log says `no abilities/abilities.ron (tools/scripts/ability_assets.py): abilities are silent and
@@ -118,7 +120,7 @@ Weapon textures are embedded in the GLBs (one image each, the pickaxe has 13), s
 
 | File | What | Source |
 |---|---|---|
-| `abilities.ron` | `sounds` (group name -> clips, volume = `groupMasterVolume` x the variation's `m_Volume`, looped, spatial blend, the `AudioSource`'s min/max distance and rolloff with its custom curve), `effects` (prefab, or `prefab#GameObject` for a part a behaviour switches on, -> one entry per `ParticleSystem`: transform in the prefab (Bevy space), main module, shape, emission rate and bursts, colour and size over lifetime, rotation, velocity, texture sheet, renderer mode, the material's texture, tint and blending, the mesh), `textures`, `models` | the MasterAudio groups of the abilities' `*SFX.prefab`s and of `Scenes/Maps/NormalMap.unity`; `GameObject/<effect>.prefab` and their materials (`Material/*.mat`) |
+| `abilities.ron` | `sounds` (group name -> clips, volume = `groupMasterVolume` x the variation's `m_Volume`, looped, spatial blend, the `AudioSource`'s min/max distance and rolloff with its custom curve), `effects` (prefab, or `prefab#GameObject` for a part a behaviour switches on, -> one entry per `ParticleSystem`: transform in the prefab (Bevy space), every module as Unity serializes it: curves with their keys and tangents, gradients, min/max modes (Task 18), the renderer, the material as its shader draws it (texture, tint, blending, emission) and the trail's material, the mesh), `lines` (`DragonsGraspChainSnapVFX`: the `LineRenderer`, its material and its clip's curves), `textures`, `models` | the MasterAudio groups of the abilities' `*SFX.prefab`s and of `Scenes/Maps/NormalMap.unity`; `GameObject/<effect>.prefab` and their materials (`Material/*.mat`) |
 | `audio/*.ogg` | the 38 groups' clips (1.2 MB) | `Assets/AudioClip/` |
 | `textures/*.png` | the particle textures, halved until no side is over 1024 px (6.7 MB); `gold_builds.png` (City Of Gold) | `Assets/Texture2D/` via the materials; `Builds_Golden_0.mat` `_BaseMap` |
 | `meshes/*.glb` | mesh particles' meshes (laser, cone, chain, dragon head ...) | `primary/Assets/Mesh/` |

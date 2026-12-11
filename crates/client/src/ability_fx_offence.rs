@@ -7,15 +7,16 @@
 //! `DragonsGraspImmobilizeVFX`, `DragonsGraspPullVFX`, `PoseidonAquaCannon`, `PoseidonOceansFury` prefabs) through
 //! `ability_art.rs`; each is cited where it plays. Without `ignored/assets/abilities/` (optional) they are silent
 //! and drawn as the Task 16 stand-ins: coloured translucent spheres, discs, a beam and chain lines, and short
-//! flashes from the family's events. The chain itself (a `LineRenderer` of the Jade Dragon skin's
-//! `JadeDragonSkinVFX`) and the Smoke Cloud (no prefab in the export) stay stand-ins.
+//! flashes from the family's events. Task 18: the chain between grasper and victim is `DragonsGraspChainSnapVFX`
+//! (its `LineRenderer` and clip, `ability_art.rs` lines); the Smoke Cloud has no prefab in the original build: a
+//! grey sphere stands in, hidden for its side's players inside it (`_obscuringElement`).
 use bevy::color::Alpha as _;
 use bevy::prelude::*;
 use rusty1v1_sim::abilities::{offence, AbilityEvent, StatusKind};
 use rusty1v1_sim::{EntityId, SimEvent};
 use std::collections::HashMap;
 
-use crate::ability_art::{AbilityArt, Kept, Laser};
+use crate::ability_art::{AbilityArt, Kept, Laser, LineFx};
 use crate::scene::{Alpha, SceneSet};
 use crate::sim::Sim;
 
@@ -40,9 +41,16 @@ enum Key {
 struct Art {
     effects: Kept<Key>,
     loops: Kept<Key>,
+    /// The projectiles' effects (pooled: gone with the projectile).
+    shots: Kept<Key>,
     /// Each heat wave's age last frame (the tick bombs fire as it passes their times).
     ticks: HashMap<EntityId, f32>,
+    /// The chains shown (`DragonsGraspChainSnapVFX`): the line, the grasper and the victim.
+    chains: Vec<(Entity, EntityId, EntityId)>,
 }
+
+/// `PlayerController.CenterPosition` above the feet (the chain's `positionOffset`, as `center` here).
+const CENTER: f32 = 0.9;
 
 const FIRE: Color = Color::srgb(1.0, 0.45, 0.1);
 const PLASMA: Color = Color::srgb(0.45, 0.75, 1.0);
@@ -108,7 +116,12 @@ fn setup(
 
 /// The family's events: their sounds and one-shot effects; without the art, short flashes where something
 /// happened (`ChainSnapVFX`, the zone's spawn, the grasp's return, Conductivity's heal).
-fn events(mut commands: Commands, sim: Res<Sim>, mut art: ResMut<AbilityArt>) {
+fn events(
+    mut commands: Commands,
+    sim: Res<Sim>,
+    mut art: ResMut<AbilityArt>,
+    mut kept: ResMut<Art>,
+) {
     let w = sim.world();
     let feet = |p: EntityId| w.avatars.get(p as usize).map_or(Vec3::ZERO, |a| a.pos);
     for e in &sim.events {
@@ -178,6 +191,19 @@ fn events(mut commands: Commands, sim: Res<Sim>, mut art: ResMut<AbilityArt>) {
                 1.0,
             );
         }
+        // `DragonsGraspHitRPC`: `ChainSnapVFX` at the victim, `Setup(grasper, victim, victim centre - feet)`: from
+        // the grasper's feet + that offset to the victim's (`DragonsGraspChainSnapVFX`, `:131`).
+        if let offence::Event::Grasped { player, victim } = o {
+            let up = Vec3::Y * CENTER;
+            if let Some(e) = art.line(
+                &mut commands,
+                "DragonsGraspChainSnapVFX",
+                feet(player) + up,
+                feet(victim) + up,
+            ) {
+                kept.chains.push((e, player, victim));
+            }
+        }
         if art.loaded() {
             continue;
         }
@@ -200,10 +226,16 @@ fn events(mut commands: Commands, sim: Res<Sim>, mut art: ResMut<AbilityArt>) {
     }
 }
 
+/// `SmokeCloudBehaviour.ToggleObscuringElements`: the cloud's obscuring element is off while the local player
+/// (`me`, his centre) is inside an allied cloud (his own or a teammate's), on otherwise.
+fn cloud_shown(c: &offence::Cloud, allied: bool, me: Option<Vec3>) -> bool {
+    !(allied && me.is_some_and(|m| m.distance(c.pos) < c.radius))
+}
+
 fn center(w: &rusty1v1_sim::World, p: u32) -> Vec3 {
     w.avatars
         .get(p as usize)
-        .map_or(Vec3::ZERO, |a| a.pos + Vec3::Y * 0.9)
+        .map_or(Vec3::ZERO, |a| a.pos + Vec3::Y * CENTER)
 }
 
 fn flashes(
@@ -258,20 +290,32 @@ fn draw(
     };
     let o = &st.offence;
     let pulse = 1.0 + 0.04 * (time.elapsed_secs() * 9.0).sin();
-    // The chain (the Jade Dragon skin's `LineRenderer`, not in the export) and the cloud are drawn either way.
+    // The cloud (no prefab in the build: a grey sphere of `CloudRadius`). `SmokeCloudBehaviour.
+    // ToggleObscuringElements`: one's own or a teammate's cloud hides its obscuring element while one is inside
+    // (`OnTriggerEnter`/`Exit` of `Layer.OurPlayer`, `_isAlliedCloud`, `SmokeCloudBehaviour.cs:26-53`), so allies
+    // inside see out; the trigger taken as the cloud's radius around the player's centre (inferred).
+    let me = w
+        .avatars
+        .get(sim.me as usize)
+        .map(|a| a.pos + Vec3::Y * CENTER);
+    for c in &o.clouds {
+        let allied = c.owner == sim.me || rusty1v1_sim::abilities::teammates(w, c.owner, sim.me);
+        if !cloud_shown(c, allied, me) {
+            continue;
+        }
+        let t = Transform::from_translation(c.pos).with_scale(Vec3::splat(c.radius));
+        mesh(&mut commands, &a.sphere, &a.smoke, t);
+    }
+    if art.loaded() {
+        return;
+    }
+    // The stand-in chain: along the shot, then between grasper and victim.
     for s in &o.grasps {
         let t = ((s.age as f32 - 1.0 + alpha.0) * w.cfg.dt).max(0.0);
         gizmos.line(center(w, s.owner), offence::shot_position(w, s, t), JADE);
     }
     for p in &o.pulls {
         gizmos.line(center(w, p.grasper), center(w, p.victim), JADE);
-    }
-    for c in &o.clouds {
-        let t = Transform::from_translation(c.pos).with_scale(Vec3::splat(c.radius));
-        mesh(&mut commands, &a.sphere, &a.smoke, t);
-    }
-    if art.loaded() {
-        return;
     }
     // Combust: the heat wave, 1 m above the feet, at its radius.
     for au in &o.auras {
@@ -401,7 +445,18 @@ fn art(
     alpha: Res<Alpha>,
     mut art: ResMut<AbilityArt>,
     mut kept: ResMut<Art>,
+    mut lines: Query<&mut LineFx>,
 ) {
+    // `DragonsGraspChainSnapVFX.LateUpdate`: the line's root follows the grasper, its end the victim.
+    kept.chains.retain(|&(e, grasper, victim)| {
+        let Ok(mut l) = lines.get_mut(e) else {
+            return false;
+        };
+        let up = Vec3::Y * CENTER;
+        l.from = sim.feet(grasper, alpha.0) + up;
+        l.to = sim.feet(victim, alpha.0) + up;
+        true
+    });
     let w = sim.world();
     let Some(st) = w.abilities.as_ref() else {
         return;
@@ -443,9 +498,10 @@ fn art(
         }
     }
     // `ElectroOrbProjectile`: the orb and its `_ambientSound` loop.
+    let mut shots: Vec<(Key, &'static str, Transform, f32, f32)> = Vec::new();
     for s in &o.orbs {
         let p = at(s);
-        fx.push((
+        shots.push((
             Key::Orb(s.id),
             "ElectroOrbProjectile",
             here(p).looking_to(s.dir, Vec3::Y),
@@ -468,7 +524,7 @@ fn art(
     // `DragonsGraspProjectile` flying along the shot.
     for s in &o.grasps {
         let t = here(at(s)).looking_to(s.dir, Vec3::Y);
-        fx.push((Key::Grasp(s.id), "DragonsGraspProjectile", t, 1.0, 0.0));
+        shots.push((Key::Grasp(s.id), "DragonsGraspProjectile", t, 1.0, 0.0));
     }
     // A grasped player: `ImmobilizeVFX` while held, `PullVFX` while pulled.
     for p in &o.pulls {
@@ -493,6 +549,7 @@ fn art(
     }
     let kept = &mut *kept;
     kept.effects.effects(&mut commands, &mut art, fx);
+    kept.shots.shots(&mut commands, &mut art, shots);
     kept.loops.sounds(&mut commands, &mut art, loops);
     for c in o.cannons.iter().filter(|c| c.firing) {
         if let Some(e) = kept.effects.get(Key::Cannon(c.owner)) {
@@ -506,8 +563,10 @@ fn art(
 /// A new match starts with nothing kept.
 fn reset(mut kept: ResMut<Art>) {
     kept.effects.clear();
+    kept.shots.clear();
     kept.loops.clear();
     kept.ticks.clear();
+    kept.chains.clear();
 }
 
 pub struct AbilityFxOffencePlugin;
@@ -529,5 +588,26 @@ impl Plugin for AbilityFxOffencePlugin {
                     .after(reset)
                     .run_if(resource_exists::<Sim>),
             );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn allies_inside_their_cloud_see_out() {
+        let c = offence::Cloud {
+            owner: 0,
+            pos: Vec3::ZERO,
+            radius: 10.0,
+            start: 0,
+            ends: 100,
+        };
+        // 3 m from the centre of a 10 m cloud: an ally does not see it, an enemy does; 12 m out both see it.
+        let inside = Some(Vec3::new(3.0, 0.9, 0.0));
+        assert!(!cloud_shown(&c, true, inside));
+        assert!(cloud_shown(&c, false, inside));
+        assert!(cloud_shown(&c, true, Some(Vec3::new(12.0, 0.9, 0.0))));
     }
 }
