@@ -366,7 +366,7 @@ news. Format (`docs/port/backend.md` §12.1):
   `news.1v1.justfall`, `news.1v1.justbuild`, `news.1v1.halloween.2021` (a click opens the modes), `news.1v1.pcVersion`,
   `news.1v1.christmas.2021`. Any other id (1-64 characters) is a plain text banner showing `title`.
 * `message` (up to 120 characters): the line under the banner. `title` (up to 60): a text banner's text.
-* `screen` (optional): what a click opens: `ChooseMode`, `Leaderboards`, `ProgressionEvent`, `Quests`, `Profile`,
+* `screen` (optional): what a click opens: `ChooseMode`, `Leaderboards`, `ProgressionEvent`, `BattlePass`, `Quests`, `Profile`,
   `Locker`, `Settings`, `Party`, `Friends`, `TrophyRoad`, `ChampionSelection`, `Lobby`.
 * At most 6 banners are shown (the first 6). The file may be up to 64 KiB.
 
@@ -374,6 +374,58 @@ A mistake (bad JSON, an unknown field, a text too long, an unknown screen) turns
 logs why (`level=warn event=news ...` in the app's log in Coolify); the game keeps running. A good file logs
 `level=info event=news banners=<n>`. Edit it as uid 1000 (`nano /storage/rusty1v1/news.json`); check it with
 `python3 -m json.tool /storage/rusty1v1/news.json` before saving if unsure.
+
+## 13. Redeploying for v0.17.0 (Task 17)
+
+What changes for players: the battle pass (LOL Pass), daily spins, coins and tokens in the lobby, news banners,
+leaderboards, a weekly event; champions level up with earned shards and coins and wear only their own skins; the
+abilities' sounds and effects. Still protocol 9, so the page and the server may go live in either order (the new page
+on the old server hides the new screens; the new endpoints answer 404 until the redeploy). At its first start the
+server adds its tables (`wallet`, battle pass, spins, events, leaderboard) and moves any account that wore another
+champion's skin to that champion (`backend.md` §5): back the database up first (step 1). No new variables; the compose
+file is unchanged. The order is the safe one: everything live changes only in steps 4 and 6.
+
+1. **tsss-server shell**, back up the database (seconds):
+   ```sh
+   cd /storage/rusty1v1 && cp rusty1v1.sqlite rusty1v1-before-v0.17.0.sqlite && ls -l rusty1v1*.sqlite
+   ```
+2. **tsss-server shell**, the new UI art and texts into `ignored/assets/ui/` (v0.17.0's screens need 26 more
+   sprites; a minute; the abilities' sounds and effects are already in `ignored/assets/abilities/`, made by
+   `tools/scripts/ability_assets.py` during the task):
+   ```sh
+   cd ~/rusty1v1LOL
+   target/venv/bin/python -I tools/scripts/ui_assets.py
+   ls ignored/assets/abilities/manifest.ron && ls ignored/assets/ui/sprites | wc -l    # 444
+   ```
+3. **tsss-server shell**, the web build into a scratch folder (~20 min; nothing live changes):
+   ```sh
+   cd ~/rusty1v1LOL
+   tools/build-web.sh --out target/web-v0.17.0
+   ```
+4. **tsss-server shell**, publish it (players get the new page on their next reload):
+   ```sh
+   cd ~/rusty1v1LOL
+   tools/publish-web.sh --from target/web-v0.17.0
+   ```
+5. **tsss-server shell**, push the release (with Auto Deploy on, Coolify starts redeploying now):
+   ```sh
+   cd ~/rusty1v1LOL
+   git push --follow-tags
+   ```
+6. **Coolify** → the rusty1v1 app → **Redeploy** (skip if Auto Deploy already did). Matches in progress end.
+7. Check it (section 5), then the admin command and the first moderation (section 11):
+   ```sh
+   cd ~/rusty1v1LOL
+   C=$(docker ps --filter name=rusty1v1 --format '{{.Names}}' | head -1); echo "$C"
+   docker logs "$C" 2>&1 | grep -m1 listening
+   docker exec "$C" /app/rusty1v1-server admin list-accounts
+   docker exec "$C" /app/rusty1v1-server admin delete-account Alpha
+   ```
+8. Optional: news banners (section 12): `nano /storage/rusty1v1/news.json`.
+
+Something wrong? The page: `tools/publish-web.sh --rollback` (section 1a). The server: Coolify → Deployments → the
+v0.16.0 one → Redeploy; its database still opens (the new tables are ignored), or copy
+`rusty1v1-before-v0.17.0.sqlite` back with the app stopped.
 
 ## Appendix: without Coolify (the Task 13 systemd route, an alternative)
 
