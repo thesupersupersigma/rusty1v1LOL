@@ -5,6 +5,7 @@
 #[cfg(all(feature = "dev", not(target_os = "linux")))]
 compile_error!("the `dev` feature (Bevy dynamic linking) is for native Linux only");
 
+mod ability_art;
 mod ability_fx_defence;
 mod ability_fx_mobility;
 mod ability_fx_offence;
@@ -167,6 +168,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             pickaxe: player.pickaxe.clone(),
             champion: cli.champion.clone().or_else(|| player.champion.clone()),
             cli_champion: cli.champion,
+            champion_level: cli.champion_level,
             netsim: cli.netsim,
             capsules: cli.capsules,
             menus,
@@ -235,7 +237,10 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             ability_fx_mobility::AbilityFxMobilityPlugin,
             champions::ChampionsPlugin,
         ))
-        .add_plugins(ability_fx_defence::AbilityFxDefencePlugin)
+        .add_plugins((
+            ability_fx_defence::AbilityFxDefencePlugin,
+            ability_art::AbilityArtPlugin,
+        ))
         .add_systems(
             Update,
             tick.before(scene::SceneSet::Sync)

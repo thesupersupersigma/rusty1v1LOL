@@ -145,6 +145,8 @@ pub struct MatchSetup {
     pub champion: Option<String>,
     /// `--champion` alone: the menus play it over the profile's choice.
     pub cli_champion: Option<String>,
+    /// `--champion-level`: offline, the level the in-process room gives the champion (Task 17).
+    pub champion_level: Option<u8>,
     /// Offline: simulated network on the in-process pipe.
     pub netsim: Option<NetSim>,
     /// `--capsules`: no character model.
@@ -197,8 +199,9 @@ const WEAPON_MODELS: [&str; 5] = [
     "weapons/sniper",
     "weapons/pistol_9mm",
 ];
-/// Logical name and `AudioClipsMapping` volume (`docs/port/assets.md`).
-pub const SOUNDS: [(&str, f32); 26] = [
+/// Logical name and `AudioClipsMapping` volume (`docs/port/assets.md`). The abilities' sounds are
+/// `ability_art.rs`'s (their own folder, `abilities/`).
+pub const SOUNDS: [(&str, f32); 18] = [
     ("audio/shot_pistol", 0.2),
     ("audio/shot_ar", 0.2),
     ("audio/shot_shotgun", 0.2),
@@ -217,16 +220,6 @@ pub const SOUNDS: [(&str, f32); 26] = [
     ("audio/edit_start", 0.3),
     ("audio/edit_tile", 0.1),
     ("audio/edit_finish", 0.15),
-    // Mobility abilities (Task 16 B1, `ability_fx_mobility.rs`): their sound groups' `groupMasterVolume`; the Dash and
-    // Shadow Clone groups are in the scenes' MasterAudio, (inferred) 1.
-    ("audio/ability_dash", 1.0),
-    ("audio/ability_leap", 0.724436),
-    ("audio/ability_death_from_above", 1.0),
-    ("audio/ability_bat_swarm", 1.0),
-    ("audio/ability_on_the_run", 0.398_107_17),
-    ("audio/ability_ambush", 0.512_861_4),
-    ("audio/ability_shadow_disappear", 1.0),
-    ("audio/ability_shadow_reappear", 1.0),
 ];
 
 /// The prefab each of [`WEAPON_MODELS`] comes from (`Assets/GameObject/<prefab>.prefab`, the keys of
@@ -945,8 +938,11 @@ fn finish(
                 champion,
             ),
         ) {
-            Ok(j) => {
+            Ok(mut j) => {
                 info!("match: mode {mode}, seed {seed}");
+                if let Some(level) = setup.champion_level {
+                    j.champion_level(&data, champion, level);
+                }
                 j
             }
             Err(e) => {

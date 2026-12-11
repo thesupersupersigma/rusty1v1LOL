@@ -120,7 +120,7 @@ champion (bots, dummies, simcli players) gets a kit with no champion that only h
 | Burn: `DamagePerSecond` = `CalculateAbilityDamage(10 * 0.01)` = 20, `(int)(20 * 0.5 * defence * offence)` = 10 every 0.5 s for 3 s; a reapplication refreshes the duration only (`RefreshDuration`), the tick clock runs on | `CombustBehaviour.cs:71-79`, `Data/Burn/BurnStatus.cs:17, 44-60` | 1:1; the tick comes before the duration (`PlayerStatusEffects.cs:53-67`): 6 ticks per 3 s (3 - 60 x 0.05 leaves 2e-6) |
 | After 3 s: a blast at the user's centre, `DamageToPlayers 40 * 0.01` = 0.4 → 80, builds 150, force 1000 / up 600, the user immune to it | `CombustBehaviour.cs:87-92, 157-166` | 1:1 (`abilities::explode`) |
 | The user dies (`OnPlayerDisabled`): the wave goes without its blast | `CombustBehaviour.cs:168-172` | 1:1 |
-| `TickBombIntervals` tints and sounds, vibration, `HUDEffect` | `CombustBehaviour.cs:102-106, 174-182` | client only; not drawn (UX asset not read) |
+| `TickBombIntervals` sounds, tints, vibration, `HUDEffect` | `CombustBehaviour.cs:102-106, 174-182`, `Combust UX.asset` | client: `CombustTick` at each interval (§6); the white tint, vibration and HUD effect missing |
 | Inescapable Heat: the **static** `BurnStatus.OnBurnApplied` (a new burn, not a refresh) gives every living holder `+35 %` speed for 3 s (`RefreshDuration`), whoever burnt whom; `SetCanBeTriggered` does nothing | `AB/InescapableHeatBehaviour.cs:17-27`, `InescapableHeatPassive.cs:20-22`, `BurnStatus.cs:41` | 1:1 (a burn on a Pyro speeds that Pyro up too) |
 
 Test: a player 3 m away takes 6 burns + 80 by 3 s, 4 more burns after: 180.
@@ -136,7 +136,7 @@ Test: a player 3 m away takes 6 burns + 80 by 3 s, 4 more burns after: 180.
 | A tick that hurt slows `-30 %` for 0.5 s (`MovementSpeedStatus`, id per source) | `ElectroOrbZone.cs:118-125` | 1:1 (statuses match by ability, not by source: two Electros' slows share one, inferred) |
 | The owner dead: `SourcePlayer == null`, no more ticks | `DamagingAreaBehaviour.cs:113` | (inferred): the dead controller is destroyed |
 | Conductivity: on a zone tick on its owner in his own zone, not immune, armour not full: `ceil(MaxArmor * (HealPercentagePerSecond / ZoneDuration) * 0.01)` = ceil(100 * 6 / 4 * 0.01) = **2** armour | `AB/ConductivityBehaviour.cs:49-66` | 1:1 (`Healed` event) |
-| Zone particles' radius, HUD effects, sounds | `ElectroOrbZone.cs:102-175` | client: a translucent dome and its edge (stand-in) |
+| Zone particles' radius, HUD effects, sounds | `ElectroOrbZone.cs:88-175` | client: `ElectroField` resized like `SetRadius`, `PlasmaFieldSpawn` / `PlasmaFieldLoop` (§6); HUD effects missing |
 
 ### Dragon's Grasp (Jade Dragon) + Spiritual Presence
 
@@ -148,7 +148,7 @@ Test: a player 3 m away takes 6 burns + 80 by 3 s, 4 more burns after: 180.
 | Then pulled to `grasper + forward * 2 + right * 0.5` over `hit + ImmobilizeDuration + PullDuration - now` (0.4 s), `MoveTowards` per fixed step, then down onto the ground under the head | `DragonsGraspBehaviour.cs:49-71, 147-160` | 1:1; the `SweepTest` push-off (`PullCollisionHitOffset`) is left to the body's own collision (inferred); dummies are moved directly (inferred) |
 | A teammate stops it without effect; a dead player or a build refunds (`RefundOnMiss` 5.5 s); nothing hit by the end of its life refunds | `DragonsGraspBehaviour.cs:106-113, 118-122, 163-179` | 1:1 (`abilities::reduce_cooldown`); a build also takes the 20 (`ProcessHitDamage` on `HitType.Building`) |
 | Props, the Barrier Shockwave's barrier | `DragonsGraspProjectile.prefab` (`Barrier` layer) | props: refund, no damage (inferred); barriers: missing (defence family) |
-| Chain and dragon-head VFX, `ChainsEffectDuration` HUD | `DragonsGraspBehaviour.cs:181-243` | client: a jade ball and a chain line (stand-in) |
+| Chain and dragon-head VFX, `ChainsEffectDuration` HUD | `DragonsGraspBehaviour.cs:181-243` | client: `DragonsGraspProjectile` (its skull and trail), `ImmobilizeVFX`, `PullVFX` (§6); the chain is the Jade Dragon skin's `LineRenderer` (not in the export): a jade line (stand-in); the HUD missing |
 | Spiritual Presence: any damage whose source is `TriggerAbility` (the grasp) gives `DefenceMultiplier x (1 - 60 * 0.01)` = 0.40000004 for 5 s (`RefreshDuration`) | `AB/SpiritualPresenceBehaviour.cs:30-36`, `Data/SpiritualPresence/SpiritualPresenceStatus.cs:13-35` | 1:1 |
 
 ### Aqua Cannon (Poseidon) + Ocean's Fury
@@ -164,7 +164,7 @@ Test: a player 3 m away takes 6 burns + 80 by 3 s, 4 more burns after: 180.
 | A grasp on a firing Poseidon: the grasp's immobilisation refreshes the cannon's (same id) and the cannon then removes it, so the pull starts at once | (consequence of the above) | 1:1, tested |
 | Outside the `Abilities.asset` registry (`docs/map/combat.md` §6 Q2): `Abilities.TryGetAbility` fails, so its hits give no ultimate charge (`AbilityUtils.cs:25`), are not `DamageDealtByAbility` (`InGamePlayerInfo.cs:148`), get the kill feed's default icon (`KillFeedItem.cs:188`), and `WeaponMismatchCheatDetector` (`:36-50`) compares them with the held weapon and counts a mismatch | as cited | none of it applies here: no ultimates, no cheat detectors; the port finds abilities by index, so Poseidon plays normally. The kill feed's icon is the champions UI's |
 | Ocean's Fury: on damage taken, a heal, being downed or dying: active and (downed, dead or health / max > 0.5) → off; inactive and <= 0.5 → on: `DefenceMultiplier x (1 - 0.4)`, `OffenceMultiplier x 1.4` | `AB/OceansFuryBehaviour.cs:42-99` | 1:1 (event-driven like the original: a downed Poseidon's bleed toggles it) |
-| Beam VFX, camera zoom and shake, crosshair, aim assist | `AquaCannonBehaviour.cs:136-196, 363-400` | client: a blue beam and a nozzle glow (stand-in); zoom, shake and aim assist missing |
+| Beam VFX, camera zoom and shake, crosshair, aim assist | `AquaCannonBehaviour.cs:136-196, 340-400`, `LaserLengthController` | client: `PoseidonAquaCannon` at the nozzle, stretched to the beam (§6); zoom, shake and aim assist missing |
 
 ### Electrostorm and Smoke Cloud (no champion)
 
@@ -172,20 +172,18 @@ Test: a player 3 m away takes 6 burns + 80 by 3 s, 4 more burns after: 180.
 |---|---|---|
 | Electrostorm: channel 0.7 s with `PowerUp`; 0.2 s later, if alive, a storm following the user, `Radius` 7 + `_colliderMarginSize` 0.5 (class default: its prefab is not in the export), `Duration` 4 s (slot duration 4 s, cooldown 18 s) | `AB/ElectrostormAbility.cs:20-44`, `DEC/ElectrostormBehaviour.cs:55-90` | 1:1 |
 | Its damage (`DamagePerSecond * TickInterval` = 5, i.e. 1000 a tick) never happens: `ElectrostormAbility` is not an `IDamagingAbility`, `Abilities.GetAbility(id) as IDamagingAbility` is null and `ProcessHitDamage` throws on it for the first player in the storm (the user himself) | `DamagingAreaBehaviour.cs:116`, `CombatHelper.cs:112-115` | 1:1: the storm hurts nobody |
-| Smoke Cloud: a cloud at the user's feet, mesh scaled to `CloudRadius` 10, for `CloudDuration` 9 s (slot duration too, cooldown 11 s); its only rule is cosmetic (allies inside see out, `_obscuringElement`) | `AB/SmokeCloudAbility.cs:13-29`, `SmokeCloudBehaviour.cs:26-53` | 1:1 in the state; client: a grey sphere of that radius (stand-in), the inside/outside look missing |
+| Smoke Cloud: a cloud at the user's feet, mesh scaled to `CloudRadius` 10, for `CloudDuration` 9 s (slot duration too, cooldown 11 s); its only rule is cosmetic (allies inside see out, `_obscuringElement`) | `AB/SmokeCloudAbility.cs:13-29`, `SmokeCloudBehaviour.cs:26-53` | 1:1 in the state; client: `SmokeCloudSpawn` (§6); a grey sphere of that radius (stand-in: the cloud's prefab is not in the export), the inside/outside look missing |
 
 Both are tested by giving a kit the ability directly (`abilities::kit_mut(...).slots[0].ability`).
 
 ### Client (`ability_fx_offence.rs`)
 
-Redrawn from the state each frame, all stand-ins (the original's effects are particle systems): the heat wave as a
-translucent orange sphere, burns as a flame ball over the head, the orb and the chain's head as glowing balls, the
-chain and the pull as a line, zones and storms as translucent domes with their edge, the cannon as a glow while it
-charges and a blue beam, Ocean's Fury as a blue ring, the cloud as a grey sphere; short flashes on the family's events.
-No sounds: the clips (`CombustAppearSFX`, `CombustLoopSFX`, `CombustTickSFX`, `ElectroOrbFireSFX`,
-`ElectroOrbjProjectileLoopSFX`, `DragonsGraspActivationSFX`, `DragonsGraspHitSFX`, `DragonsGraspPullSFX`,
-`AquaCannonWindUpSFX`, `AquaCannonBlastSFX`, `ElectrostormLoopSFX`, `SmokeCloudSpawn`) are in
-`ignored/ripped/primary/Assets/AudioClip/` but not yet in `ignored/assets/`.
+Task 17: the original's sounds and particle effects through `ability_art.rs` (§6, cited per moment in the code). The
+chain line and the Smoke Cloud's sphere stay stand-ins (their art is not in the export). Without
+`ignored/assets/abilities/` (optional) Task 16's stand-ins are drawn instead, redrawn from the state each frame: the
+heat wave as a translucent orange sphere, burns as a flame ball over the head, the orb and the chain's head as
+glowing balls, zones and storms as translucent domes with their edge, the cannon as a glow while it charges and a
+blue beam, Ocean's Fury as a blue ring; short flashes on the family's events.
 
 Animator (owned by the champions UI): Combust `SetTrigger(AppearAnimationID)` = `Combust` on the press
 (`CombustBehaviour.cs:84`); Electro Orb `SetTrigger(FireProjectileAnimation)` = `FireOrb` on the press
@@ -233,7 +231,7 @@ family's construct (Shadow Clone's decoy) can add its colliders to `construct_so
 | The owner dies: the barrier goes without a shockwave | 1:1 (`OnPlayerDisabled`) |
 | Cooldown after the duration (`IDurationAbility`) | 1:1 (the core) |
 | `ZoomSettings` (distance 3.5, FOV 50, right offset 0.257, 0.7 s) while the barrier is up, then back | 1:1 when not aiming (`CameraManager.SetActiveZoomInfo`, `ResetActiveZoomInfo`); the sim's camera (`Aim::zoom_to`), so the shot rays follow. Aiming during it returns to the default camera, not to these **(inferred)**: the rig has no `_activeZoomInfo` |
-| `DespawnDelay`, sounds, VFX | client; stand-ins (below) |
+| `DespawnDelay`, sounds, VFX | client: the shield's meshes, `_barrierVFX`, `_blastVFX`, `_hitVFXPrefab`, the three sounds, the absorb pitched up per hit (§6); `DespawnDelay` (the barrier lingering 1 s after the blast) not drawn |
 
 ### Protective Armor (Sentinel's passive)
 
@@ -263,7 +261,7 @@ family's construct (Shadow Clone's decoy) can add its colliders to `construct_so
 | The owner's emote within `EmoteRange` 5 of a built, idle soldier: it emotes `EmoteTime` 3 s facing him | 1:1 (`:621-656`) |
 | Owner dies, is downed or dives; a Clash round ends: soldiers fall; `DeathAnimationTime` 1 s dissolve without a collider | 1:1 (`:466-488`, `RoyalDecreeBehaviour.OnRoundOver`) |
 | Soldiers block players' movement (rigidbody, mass 999) | **missing**: the player controller only collides with map and builds |
-| Health bar, dissolve, sounds | client; stand-ins |
+| Health bar, dissolve, sounds | client: the four sounds, `_spawnVFX` while it builds, `_destroyVFX`, the gold soldier with the enemy rim (§6); health bar and the dissolve shader missing |
 
 ### City Of Gold (Caesar's passive)
 
@@ -271,7 +269,7 @@ family's construct (Shadow Clone's decoy) can add its colliders to `construct_so
 |---|---|
 | The owner's builds: `MaxHealth = RoundToInt(material health x (1 + BonusHPPercentage 60 / 100))` | 1:1 (`AB/CityOfGoldPassive.cs:14-20`, `DEC/Building.cs:645-650`); `World::place` |
 | Holds with the ball (`SetCanBeTriggered` does nothing) | 1:1 |
-| The gold building material (`CityOfGoldUXData.BuildingMaterial`) | **missing**: the pieces' look is `pieces.rs` (not this area); for the master |
+| The gold building material (`CityOfGoldUXData.BuildingMaterial` -> `Golden_0.asset` -> `Builds_Golden_0.mat`) | client: the owner's pieces in `FadeToonShader` with the golden numbers and `Stone_builds_color_map_0.png` (§6) |
 
 ### Snowball (Frosty)
 
@@ -289,7 +287,7 @@ family's construct (Shadow Clone's decoy) can add its colliders to `construct_so
 | Burst: blast radius `size x ExplosionRadiusMult` 1.2, `DamageToPlayers` = lerp(`ExplosionMinDamageMult` 0.1, `ExplosionMaxDamageMult` 0.5, size 2..5) as the ability multiplier, `ExplosionDamageToBuildings` 150, force 100 / up 175, VFX `Snowball`, no falloff, the source not immune to force; the rider `ApplyKnockback(up x 175)`; then cooldown | 1:1 (`CollideSnowballRPC`, `:262-303`) |
 | Aiming stops (`SetWeaponZoom(isManual)`); `CameraSettings` (distance 10, FOV 50, 0.7 s) until the burst | 1:1 (`InitializeCamera` / `ResetCamera`, `Aim::zoom_to`); back to the default over the camera's zoom-out time **(inferred)** |
 | Falling while riding: the original sets `IsGrounded` at the start; the rider's fall height after the ball is the port's usual | **(inferred)** |
-| Rolling sound volume, health bar, `HideBarrierHud` | client; not ported (HUD is B4's) |
+| Rolling sound volume, health bar, `HideBarrierHud` | client: `SnowballRoll` louder with speed (`CalculateRollingSoundVolume`, on the ground assumed), `SnowballAppear`, `SnowballExplode`, the snowball's mesh and VFX (§6); health bar and `HideBarrierHud` not ported |
 
 ### Frosty Recovery (Frosty's passive)
 
@@ -300,17 +298,18 @@ family's construct (Shadow Clone's decoy) can add its colliders to `construct_so
 | It leaves Frosty Goo where it lands; the goo rests on what is under it | 1:1 (`FrostyRecoveryProjectile.HandleCollisionEnter`); the rest **(inferred)** like `items.rs` |
 | Goo: taken on touch after 0.5 s (sphere r 0.6, 0.5 m up), not when downed; the dropper heals `ceil(MaxHealth x HealPercentage 50 %)` (health, then armour); an enemy takes it for nothing; teammates cannot | 1:1 (`AB/FrostyRecoveryPickup.cs:237-264`, `GO/FrostyRecoveryPickup.prefab`, `PlayerHealth.HealPlayer`) |
 | Gone after `Duration` 10 s, or when the dropper dies | 1:1 (`OnTimeout`, `OnPlayerDisabled`) |
-| Off-screen indicator, sounds, VFX | client; stand-ins |
+| Off-screen indicator, sounds, VFX | client: `FrostyRecoverySFX`, `ActivationVFX`, the chunk's VFX, the goo's snow mound and its green (dropper) / red (enemies) loot ray (§6); the off-screen indicator missing |
 
 ### Client (`ability_fx_defence.rs`)
 
-Stand-ins **(inferred)**: none of the abilities' prefabs, VFX or sounds are in `ignored/assets/` (the ripped OGGs
-`BarrierShockwave{Appear,Blast,Absorb}SFX`, `RoyalDecree{,Construction,Throw,Destroy}SFX`, `SnowballRollSFX`,
-`FrostyRecoverySFX` and the meshes `SM_Chr_Captain_Male_01` / the barrier VFX exist under `ignored/ripped/`; adding
-them is `select_assets.py`'s job). Drawn: the barrier as a translucent blue 6.5 x 3 m pane; the shockwave as a
-fading box of its area; Protective Armor as a pale shell; soldiers as gold capsules (see-through while building
-or dissolving); javelins as rods; the snowball as a white sphere of its size and its burst as a fading sphere (the
-`Exploded` event draws the usual blast too); the ice chunk and the goo as light-blue spheres.
+Task 17: the original's sounds, particle effects and prefab meshes through `ability_art.rs` (§6). The soldier is
+**(inferred)** Caesar's own Leader skin (`lol.1v1.playerskins.pack.65`) in `Mythic_Gold_2_0.mat`, idling: the
+original's `SM_Chr_Captain_Male_01` is no baked skin here (it would need `charbake`), and its throw and emote clips
+are not played. Without `ignored/assets/abilities/` (optional), Task 16's stand-ins: the barrier as a translucent
+blue 6.5 x 3 m pane; the shockwave as a fading box of its area; Protective Armor as a pale shell; soldiers as gold
+capsules (see-through while building or dissolving; also until Caesar's skin has loaded); javelins as rods; the
+snowball as a white sphere of its size and its burst as a fading sphere (the `Exploded` event draws the usual blast
+too); the ice chunk and the goo as light-blue spheres.
 
 Animator triggers these abilities fire (for B4's Abilities layer): `BarrierAppear` on `Used` of Barrier Shockwave
 (`BarrierShockwaveBehaviour.PerformAbility`); the summon trigger (`RoyalDecreeUXData.SummonAnimation`, taken as
@@ -348,7 +347,7 @@ reach the family, so it waits (`Player::pending`) until `mobility::before` reads
 | Ends with the velocity set to `_previousVelocity` (the input direction, ~1 m/s) | 1:1 (`DisableDash`, `:61-66`) |
 | A second dash while one runs ends the first | 1:1 (`PerformDash`, `:44-49`; unreachable with the 0.25 s reuse delay) |
 | Players' colliders ignore each other during the dash; `DashPhysicMaterial`; `PostDashDelay` (only the animator's damp time and the collision ignore) | moot: the sim has no player-player collision and no friction materials |
-| Sound `Dash`, `DashEffect`, tint (0.79, 0.90, 1) | sound 1:1 (`DashSFX.ogg`); effect and tint: stand-in streak |
+| Sound `Dash`, `DashEffect`, tint (0.79, 0.90, 1) | sound and `DashFX` (§6); the tint missing |
 | Animator: `SetBool(DashAnimation, ..)` | `DashAnimation` is empty in `Dash UX.asset`: no parameter set |
 | On The Run: `TimeSinceInCombat = min(TimeSinceAttacked, TimeSinceDamaged)` ≥ `TimeUntilTrigger` (6 s) → `ApplySpeedMultiplier(45)`, below → removed; only with `CanAct`, the match not over and the passive on | 1:1 (`A/OnTheRunBehaviour.cs:34-48, 67-92`): `StatusKind::Speed` 45 |
 | `TimeSinceAttacked` = 0 on firing a weapon that is neither consumable nor restorative, counts only while `CanAct`; `TimeSinceDamaged` = 0 on a hit with a damager, counts always; both 0 at spawn | 1:1 (`WeaponsController.cs:377, 1150-1153`, `PlayerHealth.cs:166, 476-479`): the family's own clocks (not the core's `Kit::last_attacked/last_damaged`, which count damage dealt and start "never") |
@@ -364,7 +363,7 @@ reach the family, so it waits (`Player::pending`) until `mobility::before` reads
 | `ResetLastYPosition`: the fall does no fall damage | 1:1 (`PlayerController.cs:957-960, 859-866`) |
 | An aim stops (`SetWeaponZoom(isManual: true)`) | 1:1; held aim re-aims after Rewired's short press like any stopped aim |
 | `ForceReloadAllWeapons(100)`: each ammo weapon's reload cancelled, `min(size - mag, floor(size * pct))` from the reserve | 1:1 (`WeaponsController.cs:2320-2334`, `WeaponModel.cs:324-334, 397-412`) |
-| `LeapSFX`, `SpawnVFX` | sound 1:1; effect: stand-in ring |
+| `LeapSFX`, `SpawnVFX` | sound and `LeapVFX` (§6) |
 | Death From Above: the grounded state changing ends the slow fall; landing makes it available (`_isSlowDownAvailable`) | 1:1 (`A/DeathFromAboveBehaviour.cs:75-83`) |
 | Starting to aim in the air (passive on) starts it, stopping ends it | 1:1 (`:60-73`); seen after the step's move, as the aim changes after the move |
 | On: `extraGravity *= 0.015`, `useGravity = false`, air control 0 for `SlowDownDuration` (3 s), `KnockbackMultiplier *= 0.1`, `jumpCounter = 0`, velocity × 0.15, used up | 1:1 (`:90-116`): `Mods::{gravity, use_gravity, air_control}`, `knockback_multiplier` in `projectile::knockback` |
@@ -384,7 +383,7 @@ reach the family, so it waits (`Player::pending`) until `mobility::before` reads
 | A cancel ends the flight, the channel and starts the cooldown at once | 1:1: `WaitForSeconds` suppresses the cancellation (`AsyncHelper.cs:56-59`), so `ApplyCooldown`/`DeactivateAbility` run on; `mobility::cancel` does it only while the slot is still activated (a core that does it first is not doubled) |
 | A dive or the match's start ends the flight (the slot stays activated until its duration) | 1:1 (`OnDiveStateChanged`, `OnGameStarted`, `:108-119`) |
 | The end: `AppearVFX` + sound again, `ResetLastYPosition`, fly speed back, `SetState(false)` | 1:1 (`:76-85`) |
-| `BatSwarmActivationSFX`, `AppearVFX`, `BatSwarmVFX`, camera settings, HUD effect 3 | sound 1:1; effects: stand-ins (a puff, circling dots; the body hidden instead of faded); camera/HUD: not done here (owned elsewhere) |
+| `BatSwarmActivationSFX`, `AppearVFX`, `BatSwarmVFX`, camera settings, HUD effect 3 | sound, `BatSwarmAppearVFX` both times, `BatSwarmVFX` while flying (§6; the body hidden instead of faded); camera/HUD: not done here (owned elsewhere) |
 | The Thirst: every hit the player deals (weapon, ability, blast; not on oneself) heals `Max(RoundToInt(Damage * DamageSiphonPercent * 0.01), 1)` health (15 %), banker's rounding, up to the max, never armor | 1:1 (`A/TheThirstBehaviour.cs:26-35`, `PlayerHealth.cs:528-541, 688-710`); `Damage` is the hit before clamping (the core now passes it, see below); (inferred) not on a dead body |
 
 ### Shadow: Shadow Clone + Ambush
@@ -395,22 +394,22 @@ reach the family, so it waits (`Player::pending`) until `mobility::before` reads
 | Any hit by an enemy dissipates it: hitscan, melee, projectiles (`Target::Decoy`), blasts | 1:1 (`HitShadowCloneRPC`, `:154-175`); the owner's and teammates' shots pass (`PlayerNoCollision`); its knockback (`IKnockbackable`) is **missing** |
 | Teleport along the horizontal velocity (forward under √0.05) over `TeleportDistance` (7), a sphere of 0.5 cast from the centre against `TeleportColliderMask` (Default, 7, Wall, Ramp, Roof, Ground, InvisibleWall: map solids and pieces but floors; no props, no players), stopping 0.5 short | 1:1 (`:73-102`); the cast is sampled every half radius and bisected, a solid it starts in ignored as in Unity |
 | Invisible (`StatusKind::Invisible`) and not targettable for `InvisibilityDuration` (1.5 s), `SpeedMultiplier` (30 %) faster, weapons away for 1.5 + `ReappearDuration` 0.5 s | 1:1 (`PerformInvisibility`, `:45-71`) |
-| Everyone's renderers dissolve (the owner's too); owner and teammates see `InvisibilityEffect`; `ShadowCloneDisappear` (owner), `ShadowCloneReappear`, `ReappearEffect`, a 0.5 s dissolve back | sounds 1:1; hidden body 1:1; effects: stand-ins (rings, puffs), the reappear is instant |
-| The decoy drawn as the owner (skin, rim outline, indicator, a weapon clone) | the owner's character in its skin, idling **(inferred)**; outline, indicator, weapon clone missing |
+| Everyone's renderers dissolve (the owner's too); owner and teammates see `InvisibilityEffect`; `ShadowCloneDisappear` (owner), `ShadowCloneReappear`, `ReappearEffect`, a 0.5 s dissolve back | sounds, `ShadowInvisibilityFX`, `ShadowCloneReappearFX`, `_dissipationEffect` (§6); hidden body 1:1; the reappear is instant (no dissolve shader) |
+| The decoy drawn as the owner (skin, rim outline, indicator, a weapon clone) | the owner's character in its skin, idling **(inferred)**; the owner's name tag for the others and the enemy rim (§6); the weapon clone missing |
 | Ambush: a weapon hit whose direction (hit point − `DamagerPos`) is within `BackAttackAngle` (60°) of the victim's forward adds `BonusDamageMultiplier` (0.3) of the damage, `ceil` below 1 else rounded; only the shooter's own passive | 1:1 (`A/AmbushDamageModifier.cs:20-35`) through the core's `damage_bonus`; **(inferred)** `DamagerPos` = the shooter's camera pivot (the shot ray's origin) |
-| `SuccessfulHitVFX` at the hit, `AmbushSFX` (shooter), ` <sprite=0>` on the damage number | sound 1:1 (the client recomputes the rule on the hit); effect: stand-in; damage-number sprite: missing (HUD) |
+| `SuccessfulHitVFX` at the hit, `AmbushSFX` (shooter), ` <sprite=0>` on the damage number | sound and `AmbushHitFX` (§6; the client recomputes the rule on the hit); damage-number sprite: missing (HUD) |
 
 ### Unused: Sprint and Slice
 
 | Rule | Status |
 |---|---|
 | Sprint: `ApplySpeedMultiplier(SpeedBonusPercentage)` (160) for `SpeedDuration` (4 s, `IDurationAbility`), removed if alive | 1:1 (`A/SprintAbility.cs:14-47`) |
-| Sprint's sounds, effects, animator float, camera | no UX asset on disk: silent, `Event::Sprint` (stand-in ring) |
+| Sprint's sounds, effects, animator float, camera | no UX asset on disk: the scene's group `SprintStart` at the start **(inferred** by name**)**, `Event::Sprint` (stand-in ring) |
 | Slice: `ToggleSliceState(true)` channels the **last** slice's `_sliceDuration` + `PostDashActionDelay` (it runs before the new duration is set: 0.35 s the first time) | 1:1 (`A/SliceBehaviour.cs:67-84, 103-116`) |
 | Direction: the camera's forward (with pitch); velocity `direction * Speed` (70) for `Distance / Speed` (3 ticks, 10.5 m), then stopped | 1:1 (`:38-45, 86-92`) |
 | Each fixed step a sphere of `SliceHitboxSize` (1) from `_previousPosition` (one step ahead, never moved) for the distance to the body: living players of other teams, once each, get the hit effect; `ProcessHitDamage(PercentageDamage)` then throws on a null (`SliceAbility` is no `IDamagingAbility`), so **no damage**, like Electrostorm | 1:1 (`:38-57, 141-154`): reaches 2.5-8 m ahead, so a player right in front is not cut (as the original) |
 | `PercentageDamage` 20 would be ceil(200 × 20) = 4000, but the call throws first (`_ability as IDamagingAbility` is null): **no damage** | 1:1 (`SliceBehaviour.cs:148`; fixed by the master) |
-| Trail, hit effect, sound, `SliceAnimation` bool, camera | no UX asset on disk: stand-ins, silent |
+| Trail, hit effect, sound, `SliceAnimation` bool, camera | no UX asset on disk: the scene's group `Slice` **(inferred** by name**)**; trail and hit: stand-ins |
 
 ### Bots
 
@@ -585,3 +584,108 @@ activated with its duration frame), `10_hud_cooldown` (the cooldown frame and se
 `--server` on 127.0.0.1 with nothing listening (the local profile); the HUD from an offline `--script` (Pyro presses
 the ability at tick 91).
 
+
+## 6. Sounds and effects (Task 17, `ability_art.rs`)
+
+The original's sounds, particle effects and prefab meshes, read from `ignored/assets/abilities/` (written by
+`tools/scripts/ability_assets.py`, [assets.md](assets.md) "Ability sounds, effects and models"). **Optional**: without
+the folder the abilities are silent and the families draw their Task 16 stand-ins; the log says so once. The family
+files (`ability_fx_offence.rs`, `ability_fx_defence.rs`, `ability_fx_mobility.rs`) decide what plays when, from the
+sim's events and state, and cite the original at each place; `ability_art.rs` plays it.
+
+**Sounds.** Each name is a MasterAudio sound group (`AudioManager.PlayClip(name, ..)`, `DEC/AudioManager.cs:87-107`):
+its clips (one picked at random when it has several variations), `groupMasterVolume` x the variation's volume,
+looped or not, and its `AudioSource`'s 3D settings. `PlayClip(name)` without a place is 2D (`PlaySoundAndForget`):
+played at the group's volume. With a place or transform it is 3D (`PlaySound3DAtVector3` / `AtTransform`): here the
+volume is the group's times Unity's rolloff for the camera's distance (custom curve over distance / max distance,
+logarithmic or linear), blended by the group's `spatialBlendType` (`ForceTo3D` for all of these); there is no stereo
+panning **(inferred)**: the client plays every sound 2D, like the weapons' (`fx.rs`). Looping groups (and the
+Aqua Cannon's blast, which the original stops) are entities kept while what they belong to lasts, their volume
+following the distance each frame. Bevy plays OGG through its default `AudioPlayer`. Headless runs have no audio
+device: `RUST_LOG=rusty1v1::ability_art=debug` logs `ability sound <group>` for every sound asked for.
+
+**Effects.** Every `ParticleSystem` of an effect prefab runs on a CPU emitter (one dynamic mesh per system, rebuilt
+each frame, a child of the effect's entity): duration, looping, start delay, start lifetime / speed / size /
+rotation / colour (between their min and max), 3D start size and rotation, gravity modifier, local or world
+simulation, max particles, emission rate over time and distance, bursts with cycles and intervals, the shape
+(sphere, hemisphere, cone, cone volume, box, circle, edge, rectangle; arc, radius thickness, its own position,
+rotation and scale, random direction), colour over lifetime (colour and alpha keys), size over lifetime, rotation
+over lifetime, velocity over lifetime (local or world), the texture sheet (tiles, cycles, random start frame), and the
+renderer: billboard, stretched (length and velocity scale), horizontal, vertical, mesh (the mesh's GLB copied per
+particle, in the emitter's axes); the material's texture, tint (`_TintColor` x 2 for the legacy particle shaders,
+else `_Color` / `_BaseColor`) and blending (additive or alpha), unlit. Behaviours that resize their effect at run time
+are followed: Combust's `SetAuraSize` (`_particles`' shape radius, `_shieldVFX` x `_shieldVfxScale`), the plasma
+zone's `SetRadius` (`_particleRadiusGrow`, `_particleSizeGrow`), the Aqua Cannon's `LaserLengthController`
+(stretched parts and end point), the snowball's size. **Approximated**: curves are linear between their keys
+(Unity's are Hermite), a curve-valued start value is its range; not done: noise, collision, sub-emitters, trails,
+lights, force over lifetime, limit/inherit velocity, size and colour by speed, custom data, soft particles, sorting
+fudge. Special shaders are approximated: RubfishVFX's fresnel water (the cannon) is its `_MainColor` at
+opacity 0.6 **(inferred)**; the barrier's `SentinelShield` shader graph a see-through sheet of its `_MainTexColor` at
+opacity 0.35 **(inferred)**; Protective Armor's `HexShield` its hex texture glowing in `_ColorA`; the soldiers'
+`Dissolve` is left out. Prefab meshes (the barrier's shield, the snowball, the goo's mound, the javelin, the
+`Hex Shield Bubble`) are AssetRipper's GLBs of the prefabs with their glTF materials, turned like every AssetRipper
+GLB, the prefab's inactive nodes hidden. A material without a texture uses a soft dot (Unity's `Default-Particle`,
+approximated).
+
+| Ability | Sounds (group: when, 2D/3D) | Effects and meshes | Status |
+|---|---|---|---|
+| Combust | `CombustAppear` (press, 3D, `CombustBehaviour.cs:82`), `CombustLoop` (looped while the wave lasts, `:83`, stopped `OnDisable`), `CombustTick` (each `TickBombIntervals` time, `:174-182`) | `CombustAura` following Pyro, sized to `HeatWaveRange`; `BurnStatusVFX` on every burning player (`BurnStatus.cs:33`) | sounds 1:1; effects approximated (emitter) |
+| Inescapable Heat | none (no `SFXGroup`) | none | 1:1 |
+| Electro Orb | `ElectroOrbFire` (3D, `ElectroOrbAbility.cs:78`), `ElectroOrbProjectileLoopSFX` (looped with the orb, `ElectroOrbProjectile.cs:26`), `PlasmaFieldSpawn` / `PlasmaFieldLoop` (the zone, `ElectroOrbZone.cs:92-93`) | `ElectroOrbMuzzle`, `ElectroOrbProjectile`, `ElectroField` (`SetRadius`) | sounds 1:1; effects approximated |
+| Conductivity | `ConductivitySFX` (2D, the owner, `ConductivityBehaviour.cs:59-61`) | HUD effect 6: missing (HUD) | sound 1:1 |
+| Dragon's Grasp | `DragonsGraspActivationSFX` (3D, `:103`), `DragonsGraspChainSFX` / `DragonsGraspPullSFX` (3D at the grasper if mine, else the victim, `:125, 146`) | `DragonsGraspProjectile` (the skull mesh particle, sparks, trail) along the chain, `DragonsGraspImmobilizeVFX` while held, `DragonsGraspPullVFX` while pulled; `ChainSnapVFX` has no particle system; the chain line: stand-in (the skin's `LineRenderer`) | sounds 1:1; effects approximated |
+| Spiritual Presence | none | the Jade skin's `Spiritual_Presence_VFX` part switched on: missing (skin parts) | missing |
+| Aqua Cannon | `CannonWindUpSFX` (3D, `AquaCannonBehaviour.cs:160`), `CannonBlastSFX` (3D, until the beam ends, `:164-179`) | `PoseidonAquaCannon` at the nozzle (`LookRotation(-direction)`), stretched to the beam | sounds 1:1; effect approximated |
+| Ocean's Fury | `OceansFuryStartSFX` (3D, `OceansFuryBehaviour.cs:89`) | `PoseidonOceansFury` while on | sound 1:1; effect approximated |
+| Electrostorm | `ElectrostormSpawn` / `ElectrostormLoop` (`ElectrostormBehaviour.cs:61-62`; the prefab's names are not in the export: the scene's groups by name **(inferred)**) | `ElectroField` at the storm's radius **(inferred)**: its prefab is not in the export | inferred |
+| Smoke Cloud | `SmokeCloudSpawn` (3D, `SmokeCloudAbility.cs:17`; group name inferred, no UX asset) | grey sphere (stand-in: no prefab) | stand-in |
+| Barrier Shockwave | `BarrierShockwaveAppear` (3D, `BarrierShockwaveBehaviour.cs:110`), `BarrierShockwaveAbsorb` (3D at the hit, pitch `1 + hits x 0.05`, `:205`), `BarrierShockwaveBlast` (3D, `:113`) | the shield's meshes (`barrier.glb`) with `_barrierVFX`; `Hit_VFX_Shield` at each soaked hit; `_blastVFX` at the shockwave | sounds 1:1; effects approximated; `DespawnDelay` not drawn |
+| Protective Armor | `BarrierShockwaveAppear` (3D, on, `ProtectiveArmorStatus.cs:33`), `ShadowCloneDisappear` (3D, when a player's damage starts its linger, `:49-54`) | `ProtectiveArmorVFX` while on | sounds 1:1; effect approximated |
+| Royal Decree | `RoyalDecreeSummonSFX` (3D, `RoyalDecreeBehaviour.cs:47`), `RoyalDecreeConstructionSFX` (looped while it builds, `RoyalDecreeSoldier.cs:346, 516`), `RoyalDecreeThrowSFX` (`:594`), `RoyalDecreeDestroySFX` (`:295`) | `_spawnVFX` (`AuraChargeYellow`) while building, `_destroyVFX` (`FlashExplosionGold`), the javelin's mesh; the soldier: Caesar's Leader skin in `Mythic_Gold_2_0.mat` with the enemy rim (`:517-518`) **(inferred** body**)** | sounds 1:1; soldier approximated |
+| City Of Gold | none | the owner's pieces in `Builds_Golden_0.mat` | 1:1 numbers (toon shader approximated as for every piece) |
+| Snowball | `SnowballAppear` (`SnowballBehaviour.cs:315`), `SnowballRoll` (looped, louder with speed, `:364, 461-474`), `SnowballExplode` (`:283`) | the snowball's mesh at its size with its snow VFX; `SnowballExplosionVFX` at the burst | sounds 1:1 (grounded assumed); effects approximated |
+| Frosty Recovery | `FrostyRecoverySFX` (3D at the chunk, `FrostyRecoveryProjectile.cs:29`) | `ActivationVFX` at Frosty, the chunk's VFX, the goo's mound with `LootRayGreen` (its dropper) / `LootRayRed` (enemies) (`FrostyRecoveryPickup.cs:77-78`) | sound 1:1; effects approximated |
+| Dash | `Dash` (3D, `DashBehaviour.cs:53`) | `DashFX` | sound 1:1; effect approximated; tint missing |
+| On The Run | `OnTheRunSFX` (2D, the owner, `OnTheRunBehaviour.cs:74-76`) | speed lines: HUD (missing) | sound 1:1 |
+| Leap | `LeapSFX` (3D, `LeapAbility.cs:34`) | `LeapVFX` | sound 1:1; effect approximated |
+| Death From Above | `DeathFromAboveSFX` (2D, the owner, `:110-112`) | HUD effect 4 (missing) | sound 1:1 |
+| Bat Swarm | `BatSwarmActivationSFX` (3D, start and end, `BatSwarmBehaviour.cs:65, 77`) | `BatSwarmAppearVFX` both times, `BatSwarmVFX` while flying | sound 1:1; effects approximated |
+| The Thirst | none | none | 1:1 |
+| Shadow Clone | `ShadowCloneDisappear` (2D, the owner, `ShadowCloneBehaviour.cs:61`), `ShadowCloneReappear` (3D, `:66`) | `ShadowInvisibilityFX` (the owner and teammates), `ShadowCloneReappearFX`, `_dissipationEffect`; the decoy's name tag and rim (below) | sounds 1:1; effects approximated |
+| Ambush | `AmbushSFX` (2D, the shooter, `AmbushBehaviour.cs:35`) | `AmbushHitFX` at the hit | sound 1:1; effect approximated |
+| Sprint | `SprintStart` (3D, `SprintAbility.cs:20`; group name inferred, no UX asset) | stand-in ring | inferred |
+| Slice | `Slice` (3D, `SliceBehaviour.cs:81`; group name inferred) | stand-ins | inferred |
+
+**The decoy as the player.** `ShadowCloneController.InitializeShadowClone` (`:120-150`) gives the decoy the owner's
+indicator (`InitPlayerIndicator`: his nickname, `CopyValues` of his own indicator) and `ToggleRendererRimOutline(
+PlayerColors.GetRimOutlineForPlayer(_owner))`. Here the others see the owner's name tag over the decoy, drawn as
+`net.rs` draws a player's (the owner's own decoy has none, as his own indicator); and the decoy gets the enemy rim of
+`PlayerColors.asset` (`EnemyRimOutline`: colour (1, 0.212, 0.322), `RimMin` 0.1, `RimMax` 0.5) for players of
+another side. So that the decoy cannot be told from its owner, enemy players get the same rim, as in the original
+(`PlayerSkinManager.UpdateSilhouettesAndOutlines`: every other player, teammates cleared); one's own and teammates'
+bodies keep their material's own rim (`_cachedRimOutlineData`). The rim is the toon shader's (`toon.rs`), set on each
+avatar's own material copies.
+
+**City Of Gold.** `CityOfGoldPassive.Initialize` sets `PlayerBuildingManager.BuildingMaterial` to the UX asset's
+`BuildingMaterial` (`Golden_0.asset`, `lol.1v1.buildsmaterial.golden`), whose material is `Builds_Golden_0.mat`:
+`FadeToonShader` (like the bricks' `Builds_Brick.mat`) with `_Color` (1, 0.722, 0), `_HColor` (0.726, 0.524, 0),
+`_SColor` (0.553, 0.461, 0.329), `_SpecularColor` (1, 0.720, 0), ramp 0.5 / 0.2 and `_BaseMap`
+`Stone_builds_color_map_0.png`. Every piece whose creator has the passive (champion level 3 and up) is drawn with it.
+
+**`--champion-level <0..10>`** (offline only): the level the in-process room gives the champion (`Room::
+set_next_levels`), so passives (level 3) can be seen offline; for tests and screenshots.
+
+**Screenshots** (`ignored/screenshots/task17/fx/`, offline `--script` runs of the `ability_*` scenarios, headless with
+lavapipe; captures run the effects on the sim's clock, one tick per frame): `01_combust_{60,85}` (the heat wave's
+embers and rays, burns on the dummies), `02_electro_orb_{55,80}` (the orb in flight, the plasma zone), `03_dragons_
+grasp_{62,70,79}` (the skull flying, the victim held, pulled), `04_aqua_cannon_{54,90}` (from the side: the water
+beam), `05_barrier_*` (the shield and its blast), `06_royal_decree_{45,150,170}` (the spawn aura, the gold soldiers),
+`07_snowball_{80,107}` (the ball, the burst), `08_dash`, `09_leap`, `10_bat_swarm_{36,55}` (the bats),
+`11_shadow_clone_{50,76,105}` (the invisibility effect, the own decoy without tag or rim, the dissipation),
+`12_protective_armor_180` (the hex bubble), `13_city_of_gold_50` (the golden box), `14_oceans_fury_100`,
+`15_ambush_93` (a back hit: 30 + 30 % = 39), `16_decoy_viewer_*` (online, a viewer and a Shadow on a local server,
+an overhead camera: from 52 to 70 a second `Shadow` tag stands where the decoy is; the owner's body is not drawn there
+either while his skin loads on the viewer, so this capture shows the tags, not the bodies), `17_no_ability_art_85`
+(without the folder: the stand-ins). The enemy rim shows on every dummy of the offline captures.
+Passives need `--champion-level 10`. Sounds: the runs' logs (`RUST_LOG=rusty1v1::ability_art=debug`) list every group
+asked for; there is no audio device headless.
