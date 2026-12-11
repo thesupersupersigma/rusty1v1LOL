@@ -487,10 +487,12 @@ impl Ui {
             );
         }
         if let Some(axes) = n.scroll {
-            // ScrollRect: the content is `Viewport/Content` or a direct `Content`.
+            // ScrollRect: the content is `Viewport/Content` or a direct `Content` (the battle pass's
+            // `RewardsMask`: a direct `Grid`).
             let content = paths
                 .get(&format!("{path}/Viewport/Content"))
                 .or_else(|| paths.get(&format!("{path}/Content")))
+                .or_else(|| paths.get(&format!("{path}/Grid")))
                 .copied();
             if let Some(content) = content {
                 commands.entity(entity).insert(Scroll {

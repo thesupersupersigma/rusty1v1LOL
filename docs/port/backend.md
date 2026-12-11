@@ -253,8 +253,9 @@ server does, in `quests::on_result`, and a client can only claim.
   counts the streak up (the original's client did, `ClaimDailyBonus`); the streak bonus at `StreakBonusDaysCount`
   days (remote; 5, `ChallengesStreakBonusDisplay.DEFAULT_TARGET_PROGRESS_VALUE`). **(inferred)** A day without the
   daily bonus ends a streak; a claimed streak bonus starts a new one the next day.
-* **Rewards:** battle-pass XP in the original (`RewardType.BPExp`; amounts remote, ours **(inferred)**); no battle pass
-  until Task 16, so they are **shown only**, nothing is paid. Rerolls cost a currency (`RerollData`): **left out**.
+* **Rewards:** battle-pass XP in the original (`RewardType.BPExp`; amounts remote, ours **(inferred)**); since Task 17
+  a claim pays the claimed quests' XP and the daily bonus's into the battle pass (`wallet::grant`, §11). The streak
+  bonus shows no reward and pays none. Rerolls cost a currency (`RerollData`): **left out**.
   Premium (battle-pass) quests: none.
 * **Storage:** `quests(account, state JSON)`, one row per account.
 
@@ -448,7 +449,85 @@ Tests: `cargo test -p rusty1v1-protocol wallet` (costs to level 10, match reward
 
 ## 11. Battle pass and daily spins (Task 17, Part B2)
 
-(Part B2 fills this in: `battle_pass.rs`, `spins.rs`.)
+The original's LOL Pass (`DEC/BattlePassManager.cs`, `BattlePassScreenManager.cs`, `TierItem.cs`,
+`BattlepassItemDisplay.cs`, user-doc section `BattlePass` = `UserBattlePass {Seasons: {id: BattlePassSeason {XP,
+EarnedRewards, ClaimedRewards, ...}}, XPBankData}`, endpoints `battlePass/*`, remote config `BattlePassV4` +
+`XPBank`) and its daily spins (`DEC/DailySpins/`, `DailySpinsConfigModel`, `DailySpinUserData`, endpoints
+`dailySpins/{getDailySpinData,consumeSpin,consumeRv}`, `lootBox/claimSpins`, remote config `DailySpinsConfig`).
+Server: `crates/backend/src/battle_pass.rs`, `spins.rs` (tables `battle_pass(account, state JSON)` and
+`spins(account, state JSON)`, migrations `0601_battle_pass`, `0701_spins`); types and rules
+`rusty1v1_protocol::api::{battle_pass, spins}`; client `crates/client/src/{battle_pass,spins,currency}.rs`.
+**Earned only:** nothing is sold, nothing a player has is locked. Every value below that was remote config (the
+stubs' are empty: `pass_list: []`, `DailySpinsConfig.is_enabled false`) is **(inferred)**, kept as constants in
+`api::battle_pass` / `api::spins`.
+
+### 11.1 Battle pass
+
+| Original | Here |
+|---|---|
+| Tiers (`BattlePassData.tiers[].xp`, remote) | **(inferred)** 31 tiers, 0 to 30 (the scene's 31 pre-built `TierItem`s), tier *n* at *n* x 1000 XP; tier 0 at 0 XP (`TierItem.InitBar`'s `index == 0 && tierXP == 0`). `GetCurrentTier`, `GetNextTier`, `GetTierLength` **1:1** on that table |
+| `ClampUserXP`: a season's XP stops at the last tier's | **1:1** (30 000) |
+| Seasons: `current_season`, `start_date`, `end_date` (remote, `IsMidSeason` = between them) | **(inferred)** calendar months, UTC, by the server's clock (the same reset as the seasonal quests); id `YYYY-MM`; always mid-season |
+| Match XP: the server's `updateProgressAndStats` with `ShouldUpdateBattlePass` (the FTUE lock), `ModeInfo.GetModeBattlePassXP` (`DEC/ModeInfo.cs:637-648`), `GetBpXpEarned` (`DEC/BattlePassManager.cs:239-262`) | **1:1 rule**, `api::battle_pass::match_xp`, called by `Backend::record` (modes that count): a win `placement_xp[0]`; else index `max(min(RoundToInt(placement / players x maxPlayers), len), 2) - 1` (`RoundToInt` rounds halves to even); a leaver 0. `placement_xp` **(inferred)**: 150, 100, 90, 80, 70, 60, 50, 40, 35, 30 |
+| `RewardType.BPExp` rewards (quests) | `wallet::grant` → `battle_pass::add_xp` (the quests' claim pays them since Task 17, §9.2) |
+| RV boost (`BoostEndTime`, double XP for an ad, `battlePass/boostXPGain`) | **left out** (ads) |
+| XP bank (`XPBank`: a cap on match XP refilled with a purchase; `is_active` false in the stub) | **left out** (refilled with money; off in the stub) |
+| Free track (`free_rewards`, product ids, remote) | **(inferred)**, `free_rewards(tier)`: a spin at tiers 0, 5, 10, 15, 20, 25; 1000 LOL coins at 30; 150 coins on the other odd tiers; 25 shards on the rest, each of the 11 champions in turn (`SHARD_CHAMPIONS`). A season: 2800 coins, 6 spins, 12 x 25 shards |
+| `EarnedRewards` (written by the server when a tier is reached) | derived: every tier whose XP is reached |
+| `battlePass/claimReward {rewardId, rewardTier, seasonId, isRewardPremium}`, one reward | `POST /me/battle-pass/claim {tiers}`: any number of reached, unclaimed tiers, all or nothing (`409` otherwise, `400` more than 31), paid through `wallet::grant`; extra fields (`premium`) ignored |
+| `BPEndOfSeasonManager.ClaimPreviousSeasonsRewards`: a past season's earned, unclaimed rewards are claimed | **1:1** server-side: the first touch of a new season pays them, then starts it at 0 XP |
+| Premium track (`premium_rewards`, unique items, `IsPremium`, `battlePass/buyPremium`, subscriptions) and tier-up (`buyTierUp`, `tier_up_price`) | **left out**: bought. Not shown at all (not shown locked): the screen has no premium row, no "Activate", no tier-up buttons |
+| `battlePass/engageFirstTimeWithBpSeason`, analytics, `banner_image`, `BackgroundImage`, `LobbyButtonImage` (remote art) | **left out** (analytics; the art is not on disk) |
+
+| Method, path | Body → answer |
+|---|---|
+| `GET /me/battle-pass` | → `BattlePass {season, now, ends, xp, tiers: [Tier {xp, rewards: [Reward], earned, claimed}]}`; other methods `405` |
+| `POST /me/battle-pass/claim` | `{tiers: [n]}` → `BattlePass`; `409` not reached / claimed / twice, `400` bad JSON or too many |
+
+### 11.2 Daily spins
+
+| Original | Here |
+|---|---|
+| `DailySpinsConfigModel.MaxDailySpins`, `HoursToRefresh` (remote) | **(inferred)** 1 free spin, back 24 h after it was used (`DailySpinsController.StartTimer` counts from `LastTimeUsed`) |
+| `DailySpinUserData {SpinsLeft, MaxSpins, LastTimeUsed}`; a new account | the same, stored per account; **(inferred)** a new account starts with its free spin |
+| `dailySpins/consumeSpin` (`FreeSpinsHandler`), then `lootBox/claimSpins` for `Inventory.Spins` (`InventorySpinsClaimer`) | `POST /me/spins/spin` (no body; anything sent is ignored): the free spin if left, else one of `Wallet::spins` (earned from the battle pass and the wheel); `409` none |
+| RV spins (`MaxRV`, `consumeRv`, `RvSpinHandler`) | **left out** (ads) |
+| The wheel: a loot box's content (`Product` → `LootBoxesGachaV2`, remote), picked by the server | **(inferred)** `api::spins::wheel()`, 8 weighted slices out of 100: 100 coins (30), 250 coins (15), 1000 coins (2), 10 tokens (10), 50 tokens (3), 20 shards (25), 50 shards (10), another spin (5); shards go to a champion the server picks. The server alone picks: SplitMix64 of the account, its spin count and the clock; paid through `wallet::grant` |
+
+| Method, path | Body → answer |
+|---|---|
+| `GET /me/spins` | → `Spins {free_left, free_max, earned, now, next_free, wheel: [Slice {reward, weight}]}`; other methods `405` |
+| `POST /me/spins/spin` | → `SpinResult {slice, reward, spins}`; `409` no spin left |
+
+Every request is the account's (rate limited by the per-account limiter, §3a; the body cap applies). Nothing a client
+sends writes XP, tiers, spins or currencies: XP comes from `Backend::record` and from rewards, the claims only pay
+what the server's state says is claimable, a spin's result is the server's.
+
+### 11.3 The client
+
+* **Lobby:** the battle pass button (`BattlePassButton` → `BPMenuBar`): with or without the notification of claimable
+  tiers, the next tier's number, `xp/length` and the bar; the season's art (`LobbyButtonImage`) is remote: hidden.
+  The free prizes button (`FreePrizesButtonHolder`, `MainMenuFreeItemButton`) while a spin is available (its "Free"
+  label, `xN` for more than one (inferred); the RV icon off); a click spins and the toast says what was won. The top
+  panel's currencies (`CurrenicesHolder`: `CoinMeter`, `LoLTokensMeters`, `{n:n0}`) on the screens whose
+  `ShowCurrency` is on (lobby, battle pass, trophy road, champion overview), without the "+" (the store).
+* **Battle pass screen** (`BattlePassScreen` #6917, `ui.md` §15): one copy of the scene's first `TierItem` per tier,
+  the bar to each tier, the tier numbers (achieved or not, the crown on the last), the free reward (icon, amount,
+  claimed check, claimable glow), the XP to the next tier (`BPProgressionDisplay`), the season's countdown
+  (`{0}d {1}h`, then `H:M:S`), the "lol pass" / "quests" tabs; it opens scrolled to the current tier. A click on a
+  reached reward claims it; on a locked one the toast says "Earn more XP to unlock this tier"
+  (`_defaultLocalizedNotEnoughXpMessage`). Signed in only (`ScreenFeatureRequirements.Login`); offline all of it is
+  hidden.
+* **Missing:** the spin screen itself (`DailySpinDisplayPopup` with its chances list, and the roulette that
+  `RouletteSpinHandler` plays): a popup prefab, not in `MainMenu.unity`'s tree that the converter reads; the spin is
+  shown as a toast. The battle pass XP on the result screens (`BPResultScreenManager` in `SoloEndGameResults`,
+  `BotsPracticeEndGameResults`, `UnrankedProgressResultScreen`, left out of the converted result screens in Task 10):
+  not added. The item preview popups and animations.
+
+Tests: `cargo test -p rusty1v1-protocol api::battle_pass api::spins` (tiers, the XP rule, the free track, the wheel's
+weights, the free spin's schedule), `-p rusty1v1-backend battle_pass spins quests` (claims only reached tiers once and
+all or nothing, a new season pays the last one's, XP from `Backend::record` and from quest claims, spins free then
+earned and paid, a client cannot write XP or spins), `-p rusty1v1-client battle_pass currency`.
 
 ## 12. News, leaderboards and events (Task 17, Part B3)
 
