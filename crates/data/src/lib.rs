@@ -22,6 +22,7 @@ pub mod modes;
 pub mod player;
 pub mod progression;
 pub mod props;
+pub mod rewards;
 pub mod skins;
 pub mod training;
 pub mod ui;
@@ -63,6 +64,9 @@ pub mod files {
     pub const UI: &str = "ui.ron";
     /// Trophies and the rank road (Task 14; embedded by `rusty1v1_protocol::api::progression`).
     pub const PROGRESSION: &str = "progression.ron";
+    /// What players earn (Task 18; every value inferred, so hand-written under `data/inferred/`, not generated;
+    /// embedded by `rusty1v1_protocol::api::rewards`).
+    pub const REWARDS: &str = "rewards.ron";
     /// The other playable map scenes (`docs/port/modes-plan.md` §3), `maps/<Scene>.ron`.
     pub const MAPS: [&str; 23] = [
         "maps/NormalMapZone.ron",

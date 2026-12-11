@@ -19,6 +19,26 @@ pub mod social;
 pub mod spins;
 pub mod wallet;
 
+/// `data/inferred/rewards.ron`, embedded and checked: what players earn (match rewards, battle pass, spins, the
+/// weekly event, quests). Every value is (inferred) and tunable there (`docs/port/backend.md` "Real values").
+pub fn rewards() -> &'static rusty1v1_data::rewards::RewardsFile {
+    static T: std::sync::OnceLock<rusty1v1_data::rewards::RewardsFile> = std::sync::OnceLock::new();
+    T.get_or_init(|| {
+        let t: rusty1v1_data::rewards::RewardsFile = rusty1v1_data::io::from_ron(
+            include_str!("../../../data/inferred/rewards.ron"),
+            std::path::Path::new(rusty1v1_data::files::REWARDS),
+        )
+        .expect("data/inferred/rewards.ron parses");
+        t.validate().expect("data/inferred/rewards.ron is valid");
+        assert_eq!(
+            t.battle_pass.tiers.len(),
+            battle_pass::TIERS,
+            "data/inferred/rewards.ron: the battle pass has the scene's 31 tiers"
+        );
+        t
+    })
+}
+
 /// The API's path prefix; a breaking change gets a new version beside it.
 pub const PREFIX: &str = "/api/v1";
 

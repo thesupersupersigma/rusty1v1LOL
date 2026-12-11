@@ -209,8 +209,8 @@ hidden in the build (`_isXPBarVisible` 0 on `ProfilePanel` #166; `XpUiHandler`/`
 |---|---|---|
 | Ranks | `RankDataFactory.Init` from `RankRoadV3` tiers (`xp`, `rank_id`, `rank_division`); look from `Resources/LocalRanksData.asset` (7 divisions: icon, colours); names `Rank names` table (`rank_unranked`, `rank_bronze_1..3`, ... `rank_elite_3`) | **1:1** ids, divisions, icons, colours; one tier per rank (19). **(inferred)** thresholds 0, 25, 50, 100, ... 3500 (`RankRoadV3` is remote config, not on disk) |
 | Seasons | `RankRoadV3.seasons` by date, or `is_account_road_active` (one permanent road) | one permanent road (the account road) **(inferred)**; `RankRoadEndOfSeasonManager` does nothing in the build |
-| Trophies per match | the client's `GetModeRankXPGain` (`RankRoadManager.cs:161-186`): rank of the XP before the match → a list of steps (`RankXPGainPerGameMode`); a win takes step 0, else step `max(RoundToInt(placement / places × min(maxPlayers, steps)), 2) − 1` (half to even); nothing positive for a leaver; `+ kills + team kills` with `ShouldGainTrophiesForKills` (`RankRoadResultScreen.cs:57-67`, `GameManager.DidRankUp`) | **1:1** formula, in `rusty1v1_protocol::api::progression`, applied by the game server only (`progression::on_result`, for modes that count). **(inferred)** steps `[20,10,5,0,0]` (Unranked, Bronze), `[20,5,0,-5,-5]` (Silver, Gold), `[20,0,-5,-10,-10]` (above); trophies never go below 0 **(inferred)**; the daily first-win bonus (`DailyFirstWinTrophies`, remote config) is left out |
-| Legacy rating | `RatingSettings.GetRatingChange` per `RankType` (`GameManager.cs:683-692`, only `ShouldUpdateRank`, not when time ran out), shown as the result boards' "Trophies" | **1:1** steps from `Resources/RatingSettings.asset`, kept per rank type, start 0 **(inferred)** |
+| Trophies per match | the client's `GetModeRankXPGain` (`RankRoadManager.cs:161-186`): rank of the XP before the match → a list of steps (`RankXPGainPerGameMode`); a win takes step 0, else step `max(RoundToInt(placement / places × min(maxPlayers, steps)), 2) − 1` (half to even); nothing positive for a leaver; `+ kills + team kills` with `ShouldGainTrophiesForKills` (`RankRoadResultScreen.cs:57-67`, `GameManager.DidRankUp`) | **1:1** formula, in `rusty1v1_protocol::api::progression`, applied by the game server only (`progression::on_result`, for modes that count). **(inferred)** steps `[20,10,5,0,0]` (Unranked, Bronze), `[20,5,0,-5,-5]` (Silver, Gold), `[20,0,-5,-10,-10]` (above), in `progression.ron` (§13); trophies never go below 0 **(inferred**: the client's local road, `UserRankRoad.AddXPToSeason` `DEC/UserRankRoad.cs:8-16`, does not clamp; the server's rule is not on disk**)**; the daily first-win bonus (`DailyFirstWinTrophies`, remote config) is left out |
+| Legacy rating | `RatingSettings.GetRatingChange` per `RankType` (`GameManager.cs:683-692`, only `ShouldUpdateRank`, not when time ran out), shown as the result boards' "Trophies" | **1:1** steps from `Resources/RatingSettings.asset`, kept per rank type, start 0 (**1:1** since Task 18: the ratings have no initialiser and `GeneralDataModel.DEFAULT_COMPETITIVE_RATING = 0`, `DEC/GeneralDataModel.cs:10`) |
 | Rewards, claiming | tier rewards (loot boxes, LOL coins/tokens, equipment and mode unlocks; `rankRoad/claimRoadReward`), the lobby tooltip for unique rewards | **left out**: the tables are remote config, and every reward type is gacha, a currency or a lock (brainstorm 1.26). So no claim endpoint, no reward counter, no locks |
 | Placement | `MatchResultInfo.GetPlayerPlacement` | `api::placement` (moved from the client), the lobby keeps each room's death ticks for it |
 
@@ -237,8 +237,8 @@ server does, in `quests::on_result`, and a client can only claim.
 
 * **Two lists, as the original:** daily and seasonal (`ChallengeCycleType` also has `Weekly`, which no code uses).
   The definitions were remote (`getChallengesData`, sent without a login: the same quests for everyone) and are not
-  on disk, so the lists are **(inferred)**: 7 daily quests of which each day has 3 (the scene's three `QuestItem`s,
-  rotating through the list), 6 seasonal ones. Kinds: only those a match result shows the server (`WinGame`,
+  on disk, so the lists are **(inferred)**, in `data/inferred/rewards.ron` (`quests`, §13): 7 daily quests of which
+  each day has 3 (the scene's three `QuestItem`s, rotating through the list), 6 seasonal ones. Kinds: only those a match result shows the server (`WinGame`,
   `PlayMatch` (not a leaver's: `HasLeftMidGame`, so `PlayerResult` gained `left`), `DefeatEnemies` (kills),
   `FinishDailyChallenges`), with the original's mode condition (`Challenge.IsModeConditionMet`, by mode name or the
   mode's `ChallengeID`). Damage, builds, top-3/5, time, potions, emotes, logins, spins, ads, friends: **left out**
@@ -253,7 +253,7 @@ server does, in `quests::on_result`, and a client can only claim.
   counts the streak up (the original's client did, `ClaimDailyBonus`); the streak bonus at `StreakBonusDaysCount`
   days (remote; 5, `ChallengesStreakBonusDisplay.DEFAULT_TARGET_PROGRESS_VALUE`). **(inferred)** A day without the
   daily bonus ends a streak; a claimed streak bonus starts a new one the next day.
-* **Rewards:** battle-pass XP in the original (`RewardType.BPExp`; amounts remote, ours **(inferred)**); since Task 17
+* **Rewards:** battle-pass XP in the original (`RewardType.BPExp`; amounts remote, ours **(inferred)**, `rewards.ron`); since Task 17
   a claim pays the claimed quests' XP and the daily bonus's into the battle pass (`wallet::grant`, §11). The streak
   bonus shows no reward and pays none. Rerolls cost a currency (`RerollData`): **left out**.
   Premium (battle-pass) quests: none.
@@ -427,7 +427,7 @@ a player has gets locked.
 | `Inventory.Spins` | `Wallet::spins` (the daily spin's, §11) |
 | `JustPlay.Rewards.Reward {RewardType, Amount, ProductID}` (`DEC/RewardType.cs`: 12 kinds) | `api::wallet::Reward`; `wallet::grant(tx, account, rewards)` pays: coins, tokens, spins and shards (`Blueprints` of a champion) into the wallet, `BPExp` to `battle_pass::add_xp`, `EventXP` to `events::add_xp`; `Product`, the unlocks and `RemoveAds` change nothing (all unlocked, no ads) |
 | `UserChampions.UpgradeChampion` / `CanChampionBeUpgraded` (`DEC/UserChampions.cs:36-115`), costs `ChampionData.UpgradeCosts` (`Champions.asset`: 25, 50, 100, 250, 500, 1000, 2000, 4000, 5000, 8000 shards and 300 … 100000 coins; `LOLTokens` 0 everywhere) | **1:1**: `abilities.ron` `upgrade_costs` (datagen from `champions.csv`), `Wallet::upgrade`; `POST /me/champions/upgrade {champion}` → `Wallet`, `409` with the reason when short or at level 10, `400` unknown |
-| End of match: `GameManager.PostGameUpdates` → `HandleEndOfMatchRewards` → `lootBox/earnEndOfMatchRewards` (a loot box whose contents, remote config `LootBoxesDataV2`, are not on disk) | `wallet::on_result` → `api::wallet::match_rewards`, for modes that count (`api::counts`), never for a leaver: **(inferred)** win 50 coins + 15 shards of the champion played, tie 30 + 8, loss 20 + 5; paid at once (no box to queue or unlock). Level 3 (the passive) is then about 12 wins or 35 matches away |
+| End of match: `GameManager.PostGameUpdates` → `HandleEndOfMatchRewards` → `lootBox/earnEndOfMatchRewards` (a loot box whose contents, remote config `LootBoxesDataV2`, are not on disk) | `wallet::on_result` → `api::wallet::match_rewards`, for modes that count (`api::counts`), never for a leaver: **(inferred)** win 50 coins + 15 shards of the champion played, tie 30 + 8, loss 20 + 5 (`rewards.ron` `match_rewards`, §13); paid at once (no box to queue or unlock). Level 3 (the passive) is then about 12 wins or 35 matches away |
 
 **The original had no champion XP** (brainstorm 1.30): a level was an upgrade bought with the champion's shards and
 coins. "Levels from playing" is therefore that: matches (and the battle pass, spins, events) earn shards and coins,
@@ -458,14 +458,14 @@ Server: `crates/backend/src/battle_pass.rs`, `spins.rs` (tables `battle_pass(acc
 `spins(account, state JSON)`, migrations `0601_battle_pass`, `0701_spins`); types and rules
 `rusty1v1_protocol::api::{battle_pass, spins}`; client `crates/client/src/{battle_pass,spins,currency}.rs`.
 **Earned only:** nothing is sold, nothing a player has is locked. Every value below that was remote config (the
-stubs' are empty: `pass_list: []`, `DailySpinsConfig.is_enabled false`) is **(inferred)**, kept as constants in
-`api::battle_pass` / `api::spins`.
+stubs' are empty: `pass_list: []`, `DailySpinsConfig.is_enabled false`) is **(inferred)**, kept in
+`data/inferred/rewards.ron` (`battle_pass`, `spins`; §13) since Task 18.
 
 ### 11.1 Battle pass
 
 | Original | Here |
 |---|---|
-| Tiers (`BattlePassData.tiers[].xp`, remote) | **(inferred)** 31 tiers, 0 to 30 (the scene's 31 pre-built `TierItem`s), tier *n* at *n* x 1000 XP; tier 0 at 0 XP (`TierItem.InitBar`'s `index == 0 && tierXP == 0`). `GetCurrentTier`, `GetNextTier`, `GetTierLength` **1:1** on that table |
+| Tiers (`BattlePassData.tiers[].xp`, remote) | 31 tiers, 0 to 30 (**1:1** count since Task 18: the scene's 31 pre-built `TierItem`s and the about page's "30 tiers of brand new amazing rewards!"); **(inferred)** tier *n* at *n* x 1000 XP (`rewards.ron`); tier 0 at 0 XP (`TierItem.InitBar`'s `index == 0 && tierXP == 0`). `GetCurrentTier`, `GetNextTier`, `GetTierLength` **1:1** on that table |
 | `ClampUserXP`: a season's XP stops at the last tier's | **1:1** (30 000) |
 | Seasons: `current_season`, `start_date`, `end_date` (remote, `IsMidSeason` = between them) | **(inferred)** calendar months, UTC, by the server's clock (the same reset as the seasonal quests); id `YYYY-MM`; always mid-season |
 | Match XP: the server's `updateProgressAndStats` with `ShouldUpdateBattlePass` (the FTUE lock), `ModeInfo.GetModeBattlePassXP` (`DEC/ModeInfo.cs:637-648`), `GetBpXpEarned` (`DEC/BattlePassManager.cs:239-262`) | **1:1 rule**, `api::battle_pass::match_xp`, called by `Backend::record` (modes that count): a win `placement_xp[0]`; else index `max(min(RoundToInt(placement / players x maxPlayers), len), 2) - 1` (`RoundToInt` rounds halves to even); a leaver 0. `placement_xp` **(inferred)**: 150, 100, 90, 80, 70, 60, 50, 40, 35, 30 |
@@ -488,11 +488,11 @@ stubs' are empty: `pass_list: []`, `DailySpinsConfig.is_enabled false`) is **(in
 
 | Original | Here |
 |---|---|
-| `DailySpinsConfigModel.MaxDailySpins`, `HoursToRefresh` (remote) | **(inferred)** 1 free spin, back 24 h after it was used (`DailySpinsController.StartTimer` counts from `LastTimeUsed`) |
+| `DailySpinsConfigModel.MaxDailySpins`, `HoursToRefresh` (remote) | **(inferred)** 1 free spin, back 24 h after it was used (`DailySpinsController.StartTimer` counts from `LastTimeUsed`), `rewards.ron`; the spin popup's design text agrees ("1 FREE SPIN every day", "Resets in 23:05:30", `Canvas_DailySpinPreviewPopup.prefab:2268, 2552`) but the number there is filled from config |
 | `DailySpinUserData {SpinsLeft, MaxSpins, LastTimeUsed}`; a new account | the same, stored per account; **(inferred)** a new account starts with its free spin |
 | `dailySpins/consumeSpin` (`FreeSpinsHandler`), then `lootBox/claimSpins` for `Inventory.Spins` (`InventorySpinsClaimer`) | `POST /me/spins/spin` (no body; anything sent is ignored): the free spin if left, else one of `Wallet::spins` (earned from the battle pass and the wheel); `409` none |
 | RV spins (`MaxRV`, `consumeRv`, `RvSpinHandler`) | **left out** (ads) |
-| The wheel: a loot box's content (`Product` → `LootBoxesGachaV2`, remote), picked by the server | **(inferred)** `api::spins::wheel()`, 8 weighted slices out of 100: 100 coins (30), 250 coins (15), 1000 coins (2), 10 tokens (10), 50 tokens (3), 20 shards (25), 50 shards (10), another spin (5); shards go to a champion the server picks. The server alone picks: SplitMix64 of the account, its spin count and the clock; paid through `wallet::grant` |
+| The wheel: a loot box's content (`Product` → `LootBoxesGachaV2`, remote), picked by the server | **(inferred)** `api::spins::wheel()` (`rewards.ron`), 8 weighted slices out of 100: 100 coins (30), 250 coins (15), 1000 coins (2), 10 tokens (10), 50 tokens (3), 20 shards (25), 50 shards (10), another spin (5); shards go to a champion the server picks. The server alone picks: SplitMix64 of the account, its spin count and the clock; paid through `wallet::grant` |
 
 | Method, path | Body → answer |
 |---|---|
@@ -632,7 +632,7 @@ not left, `Eliminate` per kill, `Headshot`, `OpenSupplyCrate`, dog tags, `Champi
 | Eliminate a player | `Eliminate`, per kill | 5 |
 | Play a match as {champion} | `PlayMatch` + `Champion` = the week's (the 11 champions in turn) | 15 |
 
-Tiers: 50 / 125 / 225 / 350 / 500 / 675 / 875 / 1100 / 1300 / 1500 XP, rewards 100 coins, 150 coins, 10 tokens, 250
+The XP and the tiers are `rewards.ron`'s `event` (§13). Tiers: 50 / 125 / 225 / 350 / 500 / 675 / 875 / 1100 / 1300 / 1500 XP, rewards 100 coins, 150 coins, 10 tokens, 250
 coins, 300 coins, 20 tokens, 400 coins, 500 coins, 30 tokens, 1000 coins + 50 tokens (a match is worth ~30 XP, so the
 last tier is about 50 matches a week). The XP is counted **by the game server** (`events::on_result` in
 `Backend::record`, `api::events::match_xp`): `PlayMatch` and `Eliminate` with the conditions a result shows
@@ -650,3 +650,42 @@ hand, each action's XP, the cap, every condition, claimable tiers), `-p rusty1v1
 `Backend::record` only, claims only when reached and only once, coins paid once, a custom mode earns nothing, the cap
 of reward XP, the champion list is the data's).
 
+
+## 13. Real values (Task 18)
+
+Task 18 looked for the original's value of every **(inferred)** number above (brainstorm 1.31: keep Task 17's numbers,
+replace what the build has, keep the rest tunable in data). Searched: the remote-config models and every field
+initialiser (`RE/backend/remote_config_fields.csv`: none of these fields has one), the decompiled code's constants and
+fallbacks, the `Resources/` ScriptableObjects (`LocalProductsData`, `LocalRanksData`, `RatingSettings`,
+`UserXPSettings`, `ItemXPSettings`, `ChallengesUISettings`, `GameProperties`), the scenes' and prefabs' serialized
+values and design texts, the English string tables, `StreamingAssets/` and the build folder (no cached remote config).
+Task 01's verdict holds (`map §7`): the reward tables, tiers, schedules and weights were remote config and only their
+shapes are in the client. No JustPlay endpoint was contacted.
+
+**Where the inferred numbers live.** `data/inferred/rewards.ron` (`rusty1v1_data::rewards::RewardsFile`, checked by
+its `validate()`, embedded by `rusty1v1_protocol::api::rewards()`; hand-written, not generated): match rewards, the
+battle pass's tiers, placement XP and free track, the daily spin and its wheel, the weekly event's XP and tiers, the
+quest lists and the daily bonus. The rank road's thresholds and trophy steps were already data (`progression.ron`,
+datagen's `THRESHOLDS` / `xp_of`). An edit needs a rebuild of the server (and the client, which shows the numbers).
+
+| Value | Real (source) / still inferred (why) |
+|---|---|
+| Match rewards: win 50 coins + 15 shards, tie 30 + 8, loss 20 + 5 | **inferred**: the end-of-match loot box's contents were `LootBoxesDataV2` (`LootBoxes`, `Pools`: no defaults); the server picked them (`lootBox/earnEndOfMatchRewards`). The scene's `MockMenuLootboxesPopup` shows "5 - 10 Coins", "3 - 5 Blueprints": a mock's placeholder, not data. `rewards.ron` `match_rewards` |
+| Battle pass tier count 31 (0-30) | **real**: 31 pre-built `TierItem`s (`BattlePassScreen` `Grid` #6918) and "30 tiers of brand new amazing rewards!" (`BattlePassScreen/.../AboutPopup/Popup/Page 1/Details`, `MainMenu.unity:24641764`; string table `Popup - battle pass premium popup`: "30 tiers of amazing new prizes"). `battle_pass::TIERS`; `rewards.ron` must have 31 |
+| Battle pass tier XP n x 1000 | **inferred**: `BattlePassV4.pass_list[].battle_pass.tiers[].xp`, remote, no default (the scene's "100 / 150", "2000/4000" are placeholders). `rewards.ron` `battle_pass.tiers[].xp` |
+| `placement_xp` 150, 100, 90 ... 30 | **inferred**: `battle_pass.placement_xp` and `ModeInfoOverrides.OverridenBattlePassPlacementXP`, remote, no default (`_defaultModeInfoOverrides` is empty, `DEC/ModeInfo.cs:378`). `rewards.ron` `battle_pass.placement_xp` |
+| Free track (spins, coins, shards) | **inferred**: `free_rewards`, remote product ids. `rewards.ron` `battle_pass.tiers[].free` |
+| Seasons = calendar months | **inferred**: `start_date`/`end_date`, remote. A rule in code (`battle_pass.rs`), not a number |
+| Daily spin: 1 free, 24 h | **inferred**, supported: `max_daily_spins`, `hours_to_refresh` remote (stub 0); the popup's design text "1 FREE SPIN every day" (`Canvas_DailySpinPreviewPopup.prefab:2268`). `rewards.ron` `spins` |
+| The wheel's 8 slices and weights | **inferred**: the wheel was `DailySpinsConfig.product` → `LootBoxesGachaV2` (`PoolsWithWeights`), remote. The chances popup listed skins, LOL coins and gems (`Popup - daily spin preview popup` table); its "8.999994% chance" rows are placeholders. `rewards.ron` `spins.wheel` |
+| Weekly event: XP 10 / 20 / 5 / 15, 10 tiers | **inferred**: `ProgressionEventsConfigV2.events[].actions`, `tiers`, remote (stub empty). `rewards.ron` `event`; the weekly schedule and champion rotation stay rules in code (`events.rs`) |
+| Quests: 7 daily, 6 seasonal, targets and XP, daily bonus 300 XP | **inferred**: `challenges/getChallengesData` and `ChallengesV2.daily_bonus_rewards`, remote. `rewards.ron` `quests`. The 3 a day (the scene's `QuestItem`s) and the streak of 5 (`ChallengesStreakBonusDisplay.DEFAULT_TARGET_PROGRESS_VALUE`) were already the original's |
+| Quest rotation at 00:00 UTC | **inferred**: `daily_rotation_hour`, remote (the stub's 0 is ours). A rule in code (`quests.rs`) |
+| Rank thresholds 0, 25 ... 3500; trophy steps by division | **inferred**: `RankRoadV3` tiers and `RankXPGainPerGameMode.default_xp_per_rank`, remote, no defaults (`RankXPGainPerGameModeData.cs`). Data: `progression.ron` |
+| Trophies never below 0 | **inferred**: the client's local road does not clamp (`DEC/UserRankRoad.cs:8-16`); the server's rule is not on disk |
+| Legacy rating starts at 0 | **real**: `GeneralDataModel` ratings have no initialiser; `DEFAULT_COMPETITIVE_RATING = 0` (`DEC/GeneralDataModel.cs:10`) |
+| Leaderboards: three all-time boards, top 50 | 50 is **real** (the scene's 50 rows); the boards stay **inferred** (`Leaderboards` events, remote) |
+
+Tests keep their hand-computed numbers: the values did not change, they moved. `cargo test -p rusty1v1-data`
+(`rewards.ron` loads and validates, a broken edit is refused), `-p rusty1v1-protocol` and `-p rusty1v1-backend` as
+before.

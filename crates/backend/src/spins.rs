@@ -6,7 +6,7 @@
 //! SplitMix64 of the account, its spin count and the clock, never anything a client sends.
 use crate::{db, error, json, wallet, Account, Backend, Reply, Request};
 use rusqlite::{params, OptionalExtension, Transaction};
-use rusty1v1_protocol::api::spins::{pick, wheel, Daily, SpinResult, Spins, MAX_DAILY_SPINS};
+use rusty1v1_protocol::api::spins::{max_daily_spins, pick, wheel, Daily, SpinResult, Spins};
 
 /// This feature's tables (names `0701_...` upwards), applied after the core ones; never edit a released one.
 pub const MIGRATIONS: &[(&str, &str)] = &[(
@@ -51,7 +51,7 @@ fn mix(mut z: u64) -> u64 {
 fn view(tx: &Transaction, account: u64, d: &Daily, now: u64) -> rusqlite::Result<Spins> {
     Ok(Spins {
         free_left: d.left,
-        free_max: MAX_DAILY_SPINS,
+        free_max: max_daily_spins(),
         earned: wallet::load(tx, account)?.spins,
         now,
         next_free: d.next(),

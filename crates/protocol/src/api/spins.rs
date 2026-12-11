@@ -4,41 +4,30 @@
 //! alone picks a spin's result. The rewarded-video spins (`max_rv`, `dailySpins/consumeRv`) are ads: left out.
 //!
 //! The original's wheel was a loot box's content (`DailySpinsConfigModel.Product` → `LootBoxesGachaV2`) and its
-//! schedule remote config (the stub's is empty): the values here are **(inferred)**.
+//! schedule remote config (the stub's is empty): the numbers are **(inferred)**, in `data/inferred/rewards.ron`
+//! (`spins`).
 use super::battle_pass::SHARD_CHAMPIONS;
 use super::wallet::{Reward, RewardType};
 use serde::{Deserialize, Serialize};
 
-/// `DailySpinsConfigModel.MaxDailySpins` **(inferred)**: one free spin.
-pub const MAX_DAILY_SPINS: u32 = 1;
-/// `DailySpinsConfigModel.HoursToRefresh` **(inferred)**: a day after the last spin.
-pub const HOURS_TO_REFRESH: u64 = 24;
+/// One slice of the wheel (`LootBoxPoolContentData` + its chance), defined with the data.
+pub use rusty1v1_data::rewards::Slice;
 
-/// One slice of the wheel (`LootBoxPoolContentData` + its chance, `ChanceItemView`).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Slice {
-    /// Shards (`Blueprints`) without a champion go to one the server picks at random.
-    pub reward: Reward,
-    /// Out of [`total_weight`].
-    pub weight: u32,
+/// `DailySpinsConfigModel.MaxDailySpins` **(inferred)**, `rewards.ron`: one free spin (the spin popup's design text
+/// says "1 FREE SPIN every day", `Canvas_DailySpinPreviewPopup.prefab:2268`; the number there is filled from config).
+pub fn max_daily_spins() -> u32 {
+    super::rewards().spins.max_daily_spins
 }
 
-/// The wheel **(inferred)**: LOL coins, LOL tokens, champion shards and another spin, rarer as they get bigger.
+/// `DailySpinsConfigModel.HoursToRefresh` **(inferred)**, `rewards.ron`: a day after the last spin.
+pub fn hours_to_refresh() -> u64 {
+    super::rewards().spins.hours_to_refresh
+}
+
+/// The wheel **(inferred)**, `rewards.ron`: LOL coins, LOL tokens, champion shards and another spin, rarer as they
+/// get bigger. (The original's chances list named skins, LOL coins and gems: `Popup - daily spin preview popup`.)
 pub fn wheel() -> Vec<Slice> {
-    let s = |kind, amount, weight| Slice {
-        reward: Reward::new(kind, amount),
-        weight,
-    };
-    vec![
-        s(RewardType::LOLCoins, 100, 30),
-        s(RewardType::LOLCoins, 250, 15),
-        s(RewardType::LOLCoins, 1000, 2),
-        s(RewardType::LOLTokens, 10, 10),
-        s(RewardType::LOLTokens, 50, 3),
-        s(RewardType::Blueprints, 20, 25),
-        s(RewardType::Blueprints, 50, 10),
-        s(RewardType::Spin, 1, 5),
-    ]
+    super::rewards().spins.wheel.clone()
 }
 
 pub fn total_weight(w: &[Slice]) -> u32 {
@@ -69,7 +58,7 @@ pub fn pick(w: &[Slice], r: u64, r2: u64) -> (usize, Reward) {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Daily {
-    /// `SpinsLeft`: free spins left now. A new account has [`MAX_DAILY_SPINS`] (**inferred**: `LastTimeUsed` is
+    /// `SpinsLeft`: free spins left now. A new account has [`max_daily_spins`] (**inferred**: `LastTimeUsed` is
     /// null, the screen shows the free spins).
     pub left: u32,
     /// `LastTimeUsed` (Unix seconds).
@@ -85,18 +74,18 @@ impl Daily {
     /// counts down from `LastTimeUsed + HoursToRefresh`, then asks the server again).
     pub fn refresh(&mut self, now: u64) {
         if !self.started {
-            (self.left, self.started) = (MAX_DAILY_SPINS, true);
+            (self.left, self.started) = (max_daily_spins(), true);
         }
         if let Some(next) = self.next() {
             if now >= next {
-                self.left = MAX_DAILY_SPINS;
+                self.left = max_daily_spins();
             }
         }
     }
 
     /// When the free spins come back, while some are used.
     pub fn next(&self) -> Option<u64> {
-        (self.left < MAX_DAILY_SPINS).then_some(self.last_used? + HOURS_TO_REFRESH * 3600)
+        (self.left < max_daily_spins()).then_some(self.last_used? + hours_to_refresh() * 3600)
     }
 }
 
