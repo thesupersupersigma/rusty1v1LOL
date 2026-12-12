@@ -13,8 +13,11 @@ listed below.
 
 Not checked in CI:
 
-* `cargo run -p datagen -- --check`: it reads `ignored/re/`, which CI does not have. Run it on
-  tsss-server. `cargo test` still validates `data/original/`.
+* `cargo run -p datagen -- --check`: it reads `ignored/re/`, which CI does not have. Run it where the data is
+  (tsss-server).
+* Everything that needs `data/original/` (the original game's data, not in git since v0.19.0): CI has none, so those
+  tests are ignored there ("needs data/original"); `crates/data/tests/fixture_pack.rs` loads and validates a small
+  made-up pack instead (`datapack.md`). Run `cargo test --workspace` on tsss-server for the whole set.
 * The packages are built but never started.
 
 The compiler is pinned in `rust-toolchain.toml` (1.100.1). rustup downloads it on the first `cargo`
@@ -32,11 +35,14 @@ command in a clone that does not have it yet.
 | `wasm32-unknown-unknown` (browser) | `ubuntu-24.04` | `.zip` |
 
 Each package is a folder `rusty1v1-<version>-<target>/` with the game (`rusty1v1`, `rusty1v1.exe`,
-or `index.html` + `.js` + `.wasm`), `data/` (a copy of `data/original/`, where the client looks for
-it) and `README.txt`. Since Task 15 the Linux, Windows and macOS packages also hold the game server
-(`rusty1v1-server`, `rusty1v1-server.exe`; a universal binary on macOS), which finds the same `data/`
-next to itself: anyone can host a server from a release ([selfhost.md](selfhost.md)). The server needs
-no assets; the web build it can serve does. `<version>` comes from `[workspace.package]` in `Cargo.toml`.
+or `index.html` + `.js` + `.wasm`) and `README.txt`. Since v0.19.0 **no `data/`**: the game data is the
+original game's, so whoever runs a package makes it from their own copy of 1v1.LOL with `tools/gen-data.sh`
+([datapack.md](datapack.md)) and puts `data/original/` next to the program as `data/`, where the client looks
+for it; `README.txt` says so, and `tools/package.sh` refuses to pack any file not on its list. Since Task 15 the
+Linux, Windows and macOS packages also hold the game server (`rusty1v1-server`, `rusty1v1-server.exe`; a
+universal binary on macOS), which finds the same `data/` next to itself: anyone can host a server from a release
+([selfhost.md](selfhost.md)). The server needs no assets; the web build it can serve does. `<version>` comes
+from `[workspace.package]` in `Cargo.toml`.
 
 The same script runs locally: `tools/package.sh <target> [--out <dir>]`, output in `dist/release/`.
 tsss-server can build `x86_64-unknown-linux-gnu`, `wasm32-unknown-unknown` and
@@ -81,9 +87,13 @@ Check the first run's real numbers on its **Usage** page.
 Workflow artifacts count against a storage quota (500 MB on Free); they are kept 7 days. A release's
 own files do not.
 
-## Adding the assets to a download
+## Adding the data and the assets to a download
 
-You need a folder with `manifest.ron` at its top. On tsss-server that is `dist/linux/assets/` after
+**The data first** (the game does not start without it): copy `data/original/` from a checkout where
+`tools/gen-data.sh` ran next to the program as `data/` (web: next to `index.html`). On tsss-server,
+`dist/linux/data/` after `tools/build-linux.sh` is the same thing.
+
+**The assets:** you need a folder with `manifest.ron` at its top. On tsss-server that is `dist/linux/assets/` after
 `tools/build-linux.sh` (only what the client uses), or all of `ignored/assets/`. Copy it by hand;
 **never upload it to GitHub.**
 

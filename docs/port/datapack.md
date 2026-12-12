@@ -2,7 +2,8 @@
 
 All runtime game data is human-editable RON, typed by `crates/data` (`rusty1v1-data`) and generated
 by `tools/datagen` from the Task 01 tables in `ignored/re/` (plus a few original YAML files where no
-table had the value). Values and their meaning are documented in `docs/map/*`; each struct field's
+table had the value). **Since v0.19.0 it is not in git** (it is the original game's data): everyone makes it from
+their own copy of the game with `tools/gen-data.sh` (next section). Values and their meaning are documented in `docs/map/*`; each struct field's
 doc comment names the original C# class/field and the source column.
 
 Paths below: `RE` = `ignored/re`, `YAML` = `ignored/ripped/unity/AssetRipper_export_20261111_234728/ExportedProject/Assets`.
@@ -31,6 +32,47 @@ All files are written by `rusty1v1_data::io::to_ron` (2-space indent, `\n`, trai
 round-trip floats), so load → save is byte-identical. Unknown C# enum ints are kept as `Unknown(i32)`.
 A C# enum variant called `None` is written `r#None` (RON raw identifier).
 
+## Making it: `tools/gen-data.sh`
+
+One command makes `data/original/` on a fresh clone, from the game's install folder (the Steam build of 1v1.LOL is
+free) and the Unity bake's output (`character.md`, "the bake": how fast each animation walks; the same bake gives the
+character art):
+
+```sh
+cd rusty1v1LOL
+tools/gen-data.sh --game <install folder with 1v1_LOL.exe> --bake <bake output with character.json>
+cargo test --workspace
+```
+
+It needs bash, curl, tar with xz, Python 3.8+ with `venv`, a .NET SDK 8 or later and Rust, checks them first and
+stops with a message naming what is missing. It downloads, once: **AssetRipper 2.0.0** from
+`github.com/AssetRipper/AssetRipper/releases` (checksum checked) into `tools/AssetRipper_<os>_<arch>/`;
+**ICSharpCode.Decompiler 11.2.0.10050** (ILSpy's engine, the version of the first decompile) from nuget.org, through
+`dotnet`; **UnityPy 1.25.4** and its dependencies from pypi.org into `target/venv/`. Then (about 15 minutes, 6 GB):
+
+1. AssetRipper exports the game as a Unity project, headless, with its default settings (those of the first export)
+   → `ignored/ripped/unity/AssetRipper_export_20261111_234728/` (the name every script expects). Skipped when it
+   exists; `--fresh` redoes it and step 2.
+2. The game's assemblies are decompiled (`tools/scripts/decompile.cs`) → `ignored/decompiled/`, and their type list
+   is written (`tools/scripts/list_types.cs`) → `ignored/re/types_all.csv`.
+3. The scripts in `tools/scripts/` make the tables in `ignored/re/` in dependency order, and the curve test's samples
+   (`crates/data/tests/fixtures/curve_samples.ron`, also not in git).
+4. `datagen` writes `data/original/` and `datagen --check` confirms it.
+
+`--game` and `--bake` are linked as `ignored/1v1.LOL` and `ignored/unity-bake-output` (the scripts read those).
+
+**Reproducing Super's pack exactly.** From the export Super's pack was made from, every later step is deterministic:
+`tools/gen-data.sh` writes all 40 files byte for byte the same (checked in Task 19 in a scratch clone; the scripts'
+directory walks follow the Windows order of the first run). **A new AssetRipper export is not the same export**:
+AssetRipper 2.0.0 gives every exported asset a random GUID on each run (`AssetExportCollection.GUID =
+UnityGuid.NewGuid()`), and on a case-sensitive file system (Linux) it keeps `pickaxe.asset` and `Pickaxe.asset` apart
+where Windows named one `Pickaxe_3.asset`. Measured in Task 19 with a fresh Linux export of the same install: 39 of the
+68 tables `datagen` reads differ (GUIDs and such names; the numbers agree), and `datagen` stops twice: Super's bake
+names the clip `idle_0` where the new export says `idle`, and `datagen` itself names `Sprite/Pickaxe_3.asset`
+(`tools/datagen/src/ui.rs`), which a Linux export does not have. So today a usable pack comes only from Super's
+export; making the pipeline work from any export means replacing such names and GUIDs with something AssetRipper
+keeps stable (an open task: `datagen`, the art scripts, the bake and a few constants in the client use them).
+
 ## Regenerate
 
 ```sh
@@ -43,6 +85,15 @@ datagen needs `ignored/re/` **and** its sibling `ignored/ripped/unity/...` (mode
 read original YAML). It validates every table before writing and stops with file:line on any source
 disagreement. The curve test fixture is separate:
 `python -I tools/scripts/curve_samples.py ignored/re/player/curves.json crates/data/tests/fixtures/curve_samples.ron`.
+
+**Without the data** (CI, a fresh clone) everything builds and `cargo test --workspace` passes: each crate's
+`build.rs` sets `cfg(game_data)` only when `data/original/modes.ron` exists, and the tests that need the pack are
+ignored without it ("needs data/original (tools/gen-data.sh)"). `crates/data/tests/fixtures/pack/` is a
+small made-up pack (every list one entry long, made-up numbers and names, nothing from the game) that
+`tests/fixture_pack.rs` loads and validates everywhere. At runtime the sim's and the backend's tables that have no
+`DataPack` in hand (bots, training, props, zombies, progression) are those of the pack the program loaded
+(`DataPack::share`, called by the server and the client); tests and tools without one read the source tree's
+`data/original`.
 
 ## Modding
 

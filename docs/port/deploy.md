@@ -30,13 +30,16 @@ player's browser ─https/wss─▶ Cloudflare ─tunnel─▶ cloudflared ─ht
 * **No UDP here**: the tunnel carries HTTP/WebSocket only and tsss-server has no inbound ports, so this server is
   WebSocket-only; native clients play on it over `wss://` by default (section 7).
 
-**What goes where.** The image (`deploy/Dockerfile`) holds the server binary and `data/original` (numbers only, from
-git); never game art or audio. The rest comes from tsss-server's disk through `deploy/docker-compose.yml`:
+**What goes where.** The image (`deploy/Dockerfile`) holds the server binary only; nothing from the original game. Since
+v0.19.0 the game data (`data/original`, numbers only) is not in git either: it is made from your copy of the game by
+`tools/gen-data.sh` (`docs/port/datapack.md`) and mounted like the web build. Everything comes from tsss-server's disk
+through `deploy/docker-compose.yml`:
 
 | Host path | In the container | What | Mode |
 |---|---|---|---|
 | `/storage/rusty1v1` | `/srv/live` | what players get, put there only by `tools/publish-web.sh`: `web/` (the web build: page, wasm, assets), `web.prev/` (the version before, for a rollback) and `profanity.txt` (the original's name filter word list, `docs/port/backend.md` §4) | read-only |
 | `/storage/rusty1v1` | `/data` | the backend's database, `rusty1v1.sqlite` | read-write |
+| `/storage/rusty1v1/data` | `/app/data` | the game data: a copy of the checkout's `data/original`, put there by hand (section 15); the server stops at start without it | read-only |
 
 **Since Task 16 nothing in the checkout is mounted** (until v0.15.0 the container read `dist/web` and the word list from
 `~/rusty1v1LOL`, so any `tools/build-web.sh` there changed the public site at once; Task 15 did that by accident for
@@ -51,7 +54,7 @@ is needed at runtime. The settings, as environment variables (flags of `rusty1v1
 |---|---|---|
 | `RUSTY1V1_BIND` | `0.0.0.0:9800` | inside the container; no host port is published |
 | `RUSTY1V1_WEB_ROOT` | `/srv/live/web` | the web build |
-| `RUSTY1V1_DATA` | (unset: `/app/data`, the image's copy) | another data folder, e.g. a mounted `data/original` |
+| `RUSTY1V1_DATA` | (the image's: `/app/data`, the mount) | the game data folder |
 | `RUSTY1V1_DB` | `/data/rusty1v1.sqlite` | the backend's database (unset: no backend) |
 | `RUSTY1V1_PROFANITY` | `/srv/live/profanity.txt` | the name filter's word list (unset or missing file: no filter) |
 | `RUSTY1V1_ACCESS_TEAM` | (unset; only gated) | your Zero Trust team domain, e.g. `yourteam.cloudflareaccess.com` (section 3) |
@@ -92,7 +95,11 @@ Three steps: build (changes nothing live), publish (the page changes), and only 
    tools/publish-web.sh
    ```
 3. **Coolify** → the rusty1v1 app → **Redeploy**, only when the release changed the server (anything under `crates/`
-   except the client, or `data/original`; every release note says so). Matches in progress end.
+   except the client, or `data/original`; every release note says so). Matches in progress end. If `data/original`
+   changed, copy it to `/storage/rusty1v1/data` first (section 15, step 2).
+
+The web build bundles the `data/original` of the checkout it was built in (`tools/build-web.sh` copies it next to the
+page), so build it on tsss-server, where the data is; the page and the server must use the same data.
 
 Something wrong with the new page? Put the previous one back (and the same command again undoes the rollback):
 ```sh
@@ -104,12 +111,12 @@ the server back too (Coolify → the app → **Deployments** → the previous on
 
 ## 2. Coolify: the app
 
-Your other compose app (`<other-app>`) is built by Coolify from git, and all your apps use **`http://`** domains:
+Your other compose apps are built by Coolify from git, and all your apps use **`http://`** domains:
 their Traefik routers listen only on the `http` entrypoint, because Cloudflare does TLS (check: `docker inspect
 <container> | grep 'routers.*entryPoints'` shows `=http`, or the app's **Domains** field in Coolify starts with
 `http://`). Do the same here.
 
-**Way A, from the private GitHub repo (recommended, like `<other-app>`):**
+**Way A, from the private GitHub repo (recommended, like your other apps):**
 
 1. Coolify → **Projects** → your project (e.g. `thesupersupersigma`, or a new `rusty1v1LOL`) → **+ New** → **Private
    Repository (with GitHub App)** (or **Deploy Key**, whichever your other apps use) → `thesupersupersigma/rusty1v1LOL`,
@@ -167,7 +174,7 @@ cookie with the `wss://…/ws` upgrade too).
 
 Your tunnel is remote-managed and runs in Coolify's `cloudflared-main` container on the `coolify` network, so it
 reaches Traefik directly. **Check how an existing subdomain is set up**: Zero Trust → **Networks → Tunnels** → the
-tunnel → **Edit → Public Hostname**: look at `<other-app>.thesupersupersigma.com` (or `git.`): its **Service** (most
+tunnel → **Edit → Public Hostname**: look at one of your other subdomains: its **Service** (most
 likely type `HTTP`, URL `coolify-proxy:80`). Then **Add a public hostname**:
 
 * Subdomain `1v1`, domain `thesupersupersigma.com`, path empty.
@@ -493,6 +500,41 @@ unchanged. Everything live changes only in steps 5 and 7.
 Something wrong? The page: `tools/publish-web.sh --rollback` (section 1a). The server: Coolify → Deployments → the
 v0.17.0 one → Redeploy; its database still opens (the `boxes` table is ignored; coins and shards still in unopened
 boxes stay there until v0.18.0 runs again), or copy `rusty1v1-before-v0.18.0.sqlite` back with the app stopped.
+
+## 15. Redeploying for v0.19.0 (Task 19): the game data moves out of git
+
+What changes for players: nothing (the same game and numbers as v0.18.0). What changes for the server: the repository no
+longer holds `data/original`, so the image has no game data and reads it from a read-only mount of
+`/storage/rusty1v1/data` (the compose file's new line). **Copy the data there before the redeploy**, or the new
+container stops at start with "no game data in /app/data". `~/rusty1v1LOL/data/original` itself stays on disk (it is
+only untracked); the web build keeps bundling it. Everything live changes only in step 4.
+
+1. **tsss-server shell**, check the checkout's data is complete and current (seconds; prints `40 file(s) up to date`):
+   ```sh
+   cd ~/rusty1v1LOL
+   cargo run -q -p datagen -- --check
+   ```
+2. **tsss-server shell**, copy it beside the live files (seconds; the running v0.18.0 container does not read it):
+   ```sh
+   cd ~/rusty1v1LOL
+   mkdir -p /storage/rusty1v1/data && rsync -a --delete data/original/ /storage/rusty1v1/data/ && ls /storage/rusty1v1/data | wc -l
+   ```
+   (`18`: the files and the `maps/` folder.) Run the same line again whenever `data/original` changes.
+3. **tsss-server shell**, push the release (after the history rewrite; with Auto Deploy on, Coolify starts redeploying):
+   ```sh
+   cd ~/rusty1v1LOL
+   git push --follow-tags
+   ```
+4. **Coolify** → the rusty1v1 app → **Redeploy** (skip if Auto Deploy already did). Matches in progress end.
+5. Check it (section 5) and that the server found its data:
+   ```sh
+   cd ~/rusty1v1LOL
+   C=$(docker ps --filter name=rusty1v1 --format '{{.Names}}' | head -1); docker logs "$C" 2>&1 | grep -m1 -E 'listening|no game data'
+   ```
+   No new web build is needed: the v0.18.0 page plays the same game.
+
+Something wrong? Coolify → Deployments → the v0.18.0 one → Redeploy: that image still has its own copy of the data, and
+the mount only exists in the new compose file. `/storage/rusty1v1/data` can stay; nothing else reads it.
 
 ## Appendix: without Coolify (the Task 13 systemd route, an alternative)
 

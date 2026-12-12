@@ -1,8 +1,9 @@
 # Hosting your own server (Task 15)
 
-Anyone may run a rusty1v1LOL server (brainstorm 1.27, 1.28). It is one program, `rusty1v1-server`, and it needs no
-game art: only the game's numbers (`data/`, a copy of `data/original`), which every release package and the Docker
-image already contain. One port number does everything:
+Anyone may run a rusty1v1LOL server. It is one program, `rusty1v1-server`, and it needs no game art: only the game's
+numbers (`data/`, a copy of `data/original`). Those are the original game's, so neither the repository, the release
+packages nor the Docker image hold them: make them once from your own copy of 1v1.LOL with `tools/gen-data.sh`
+(`docs/port/datapack.md`). Without them the server stops at start and says so. One port number does everything:
 
 * **TCP 9800**: the game over WebSocket (`/ws`), our backend's API (`/api/v1`, accounts and stats), the health check
   (`/healthz`) and, if you give it one, the web build.
@@ -20,8 +21,9 @@ with no inbound ports, so it is WebSocket only, never UDP (`docs/port/deploy.md`
 
 ## 1. Get the server
 
-**From a release package** (Linux, Windows, macOS): unpack it. Next to the game (`rusty1v1`) are `rusty1v1-server`
-(`rusty1v1-server.exe` on Windows) and `data/`. Keep them together: the server finds `data/` next to itself.
+**From a release package** (Linux, Windows, macOS): unpack it. Next to the game (`rusty1v1`) is `rusty1v1-server`
+(`rusty1v1-server.exe` on Windows). Copy the `data/original/` you made next to them as `data/` (the server finds
+`data/` next to itself), or pass `--data <dir>`.
 
 **From the source** (any machine with Rust; the toolchain in `rust-toolchain.toml` installs itself):
 
@@ -29,8 +31,9 @@ with no inbound ports, so it is WebSocket only, never UDP (`docs/port/deploy.md`
 cd ~/rusty1v1LOL && cargo build --release -p rusty1v1-server
 ```
 
-It is then `target/release/rusty1v1-server`, and it finds `data/original` in the checkout by itself. Copied elsewhere,
-put a `data/` folder next to it (`cp -r data/original <dir>/data`), or pass `--data <dir>`.
+It is then `target/release/rusty1v1-server`, and it finds `data/original` in the checkout by itself (after
+`tools/gen-data.sh`). Copied elsewhere, put a `data/` folder next to it (`cp -r data/original <dir>/data`), or pass
+`--data <dir>`.
 
 ## 2. Run it
 
@@ -79,15 +82,15 @@ is enough.
 
 ## 4. Docker
 
-The repository's `deploy/Dockerfile` builds an image with only the server and `data/original` (no game art). It
-declares TCP and UDP 9800; publish both:
+The repository's `deploy/Dockerfile` builds an image with only the server (no game art, no data). Mount your
+`data/original` read-only on `/app/data`. It declares TCP and UDP 9800; publish both:
 
 ```sh
 cd ~/rusty1v1LOL && docker build -f deploy/Dockerfile -t rusty1v1-server .
 docker run -d --name rusty1v1 --restart unless-stopped \
   -p 9800:9800/tcp -p 9800:9800/udp \
   -e RUSTY1V1_UDP_BIND=0.0.0.0:9800 -e RUSTY1V1_DB=/data/rusty1v1.sqlite -e RUSTY1V1_WEB_ROOT= \
-  -v rusty1v1-data:/data \
+  -v rusty1v1-data:/data -v "$PWD/data/original:/app/data:ro" \
   rusty1v1-server
 ```
 
@@ -111,6 +114,7 @@ services:
       RUSTY1V1_WEB_ROOT: ""            # or mount a web build on /srv/web and remove this line
     volumes:
       - rusty1v1-data:/data
+      - ../rusty1v1LOL/data/original:/app/data:ro   # the game data, made by tools/gen-data.sh
     stop_grace_period: 15s
 volumes:
   rusty1v1-data: {}
