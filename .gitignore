@@ -23,6 +23,7 @@ __pycache__/
 
 # Data extracted from the original game: everyone makes it from their own copy (tools/gen-data.sh)
 data/original/
+crates/data/tests/fixtures/curve_samples.ron
 
 # Super's private planning notes: stay on disk for agents, never tracked
 brainstorm.md

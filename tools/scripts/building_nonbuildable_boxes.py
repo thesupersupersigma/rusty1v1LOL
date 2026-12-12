@@ -57,6 +57,7 @@ def main():
                 "world_scale_x", "world_scale_y", "world_scale_z", "world_euler_x", "world_euler_y", "world_euler_z", "is_trigger", "source"])
     only = sys.argv[1:]
     for dp, dn, fn in os.walk(scenes_dir):
+        dn.sort(key=str.upper)  # Windows (NTFS) order, where the table was first made
         for f in sorted(fn):
             if not f.endswith(".unity"): continue
             p = os.path.join(dp, f)

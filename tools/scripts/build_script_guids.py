@@ -18,15 +18,21 @@ def meta_guid(p):
 
 # assembly name -> guid
 asm_guid = {}
-for dp, _, fs in os.walk(os.path.join(EXP, "Plugins")):
+# Walks in Windows (NTFS) order, where the tables were first made: the first of two same-named files wins.
+def walk(top):
+    for dp, dn, fs in os.walk(top):
+        dn.sort(key=str.upper)
+        yield dp, dn, sorted(fs, key=str.upper)
+
+for dp, _, fs in walk(os.path.join(EXP, "Plugins")):
     for f in fs:
         if f.endswith(".dll.meta"):
             asm_guid[f[:-9]] = meta_guid(os.path.join(dp, f))
 
 # decompiled file index
 dec_index = {}  # (asm, filename-without-ext) -> relpath
-for asm in os.listdir(DEC):
-    for dp, _, fs in os.walk(os.path.join(DEC, asm)):
+for asm in sorted(os.listdir(DEC), key=str.upper):
+    for dp, _, fs in walk(os.path.join(DEC, asm)):
         for f in fs:
             if f.endswith(".cs"):
                 dec_index.setdefault((asm, f[:-3]), os.path.relpath(os.path.join(dp, f), ROOT).replace("\\", "/"))
@@ -47,7 +53,7 @@ with open(os.path.join(ROOT, "ignored/re/types_all.csv"), encoding="utf8") as fh
         rows.append((g, fid, full, asm, path, r["base"]))
 
 # Assembly-CSharp(-firstpass) classes: real .cs files with meta guids
-for dp, _, fs in os.walk(os.path.join(EXP, "Scripts")):
+for dp, _, fs in walk(os.path.join(EXP, "Scripts")):
     for f in fs:
         if f.endswith(".cs.meta"):
             g = meta_guid(os.path.join(dp, f))
