@@ -20,3 +20,9 @@ dist/
 # A worktree's symlink to the main checkout's ignored/ (the pattern above only matches a directory)
 /ignored
 __pycache__/
+
+# Data extracted from the original game: everyone makes it from their own copy (tools/gen-data.sh)
+data/original/
+
+# Super's private planning notes: stay on disk for agents, never tracked
+brainstorm.md
