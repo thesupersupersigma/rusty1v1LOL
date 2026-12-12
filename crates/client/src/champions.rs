@@ -1286,7 +1286,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn champions_are_found_by_id_short_id_or_name() {
         let d = data();
         let a = &d.abilities;
@@ -1297,7 +1297,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn every_skin_but_the_plain_ones_has_a_champion_and_every_champion_a_skin() {
         let d = data();
         let a = &d.abilities;
@@ -1336,7 +1336,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn selecting_a_champion_wears_its_skin_and_skins_equip_per_champion() {
         let d = data();
         let mut p = Profile::default();
@@ -1369,7 +1369,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn descriptions_take_the_level_10_numbers() {
         let d = data();
         let a = &d.abilities;
@@ -1421,7 +1421,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn the_screens_show_the_accounts_level_shards_and_price() {
         let d = data();
         let violet = find(&d.abilities, "violet").unwrap();
@@ -1470,7 +1470,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn an_old_local_profile_is_brought_under_the_rule() {
         let d = data();
         // v0.16.0: Quick played in the Ninja (Shadow's) from the locker.
@@ -1495,7 +1495,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn unlock_texts() {
         let d = data();
         let thirst = d.abilities.by_id("lol.1v1.abilities.the_thirst").unwrap().1;

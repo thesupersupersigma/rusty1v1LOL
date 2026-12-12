@@ -19,7 +19,7 @@ fn load<T: DeserializeOwned + Serialize>(name: &str) -> T {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn weapons() {
     let w: WeaponsFile = load("weapons.ron");
     w.validate().unwrap();
@@ -132,7 +132,7 @@ fn weapons() {
 
 /// The classic kit's `AnimationSettings` (`docs/port/character.md` §2 "The Practice weapons").
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn weapon_animation() {
     let f: WeaponsFile = load("weapons.ron");
     let a = |id: &str| {
@@ -170,7 +170,7 @@ fn weapon_animation() {
 /// and hand to the aim and put the left hand on their grip; the pickaxe does neither. None of them
 /// sets a state rotation, so the models keep the rotation of their prefab.
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn weapon_ik_flags() {
     let f: WeaponsFile = load("weapons.ron");
     for id in [
@@ -202,7 +202,7 @@ fn weapon_ik_flags() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn validate_rejects_mistakes() {
     let w: WeaponsFile = load("weapons.ron");
     let mut bad = w.clone();
@@ -220,7 +220,7 @@ fn validate_rejects_mistakes() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn armor() {
     let a: ArmorFile = load("armor.ron");
     a.validate().unwrap();
@@ -269,7 +269,7 @@ fn armor() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn abilities() {
     let a: AbilitiesFile = load("abilities.ron");
     a.validate().unwrap();

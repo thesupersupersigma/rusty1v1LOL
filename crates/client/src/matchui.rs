@@ -982,7 +982,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn results_count_like_the_original() {
         let data = crate::sim::tests::data();
         let m = data.modes.mode("1v1").unwrap();
@@ -1032,7 +1032,7 @@ mod tests {
     /// to the result screen. The winner's title is "Victory!", the loser's "Defeat", on the default board; the
     /// team and 1v1 boards take the same title (`title`).
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn a_zone_wars_winner_reads_victory_and_the_loser_defeat() {
         use rusty1v1_sim::game::Phase;
         use rusty1v1_sim::{PlayerInput, SimEvent, World};
@@ -1104,7 +1104,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn the_team_board_groups_players_by_team() {
         let data = crate::sim::tests::data();
         let m = data.modes.mode("2v2").unwrap();
@@ -1128,7 +1128,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn spectating_follows_the_killer_or_the_team() {
         let alive = [1, 3, 5, 6];
         // Solo: the killer while alive, else the next living player.
@@ -1162,7 +1162,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn solo_placements_follow_death_times() {
         let data = crate::sim::tests::data();
         let br = data.modes.mode("Showdown").unwrap();

@@ -269,7 +269,7 @@ mod tests {
 
     /// QUIC sends these as datagrams by their first byte (`quic::droppable`): the variant order is pinned here.
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn droppable_messages_are_recognised() {
         let input = encode(&ClientMsg::Input {
             ack: None,

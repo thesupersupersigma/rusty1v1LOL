@@ -8,7 +8,7 @@ use rusty1v1_data::io;
 use std::path::Path;
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn animator() {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -140,7 +140,7 @@ fn animator() {
 /// `PlayerIK` on `PolyPlayer.prefab` and the weapon grips of the five weapon models
 /// (docs/port/character.md "Aim IK" and "Weapon grips").
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn ik_and_grips() {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),

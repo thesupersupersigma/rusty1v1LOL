@@ -907,7 +907,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn parameters_from_the_sim() {
         let d = data();
         let g = graph(&d);
@@ -948,7 +948,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn locomotion_follows_the_sim() {
         let d = data();
         let g = graph(&d);
@@ -1001,7 +1001,7 @@ mod tests {
 
     /// The three mirrored children of `Strafing Crouch` (character.md "Mirrored clips") play copies.
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn mirrored_leaves_play_mirror_copies() {
         let d = data();
         let g = graph(&d);
@@ -1028,7 +1028,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn upper_body_reload_leaves_the_legs_running() {
         let d = data();
         let g = graph(&d);
@@ -1053,7 +1053,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn abilities_play_on_their_layer() {
         use rusty1v1_sim::abilities::Class;
         let d = data();
@@ -1108,7 +1108,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn pickaxe_swings_alternate_and_shots_kick() {
         let d = data();
         let g = graph(&d);

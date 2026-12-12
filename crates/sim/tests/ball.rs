@@ -105,7 +105,7 @@ fn shoot(w: &mut World, players: &[EntityId], p: EntityId, g: usize) -> Vec<SimE
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn the_modes_have_the_originals_values() {
     for mode in ["LOLBall", "LOLBall_Custom"] {
         let w = World::new(data(), mode, 1).unwrap();
@@ -130,7 +130,7 @@ fn the_modes_have_the_originals_values() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn scoring_starts_with_the_match() {
     let (w, _, ev) = started("LOLBall_Custom", 2, 3);
     assert!(has(&ev, |e| matches!(
@@ -141,7 +141,7 @@ fn scoring_starts_with_the_match() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn touching_the_ball_takes_it_and_locks_building_and_guns() {
     let (mut w, ps, _) = started("LOLBall_Custom", 2, 3);
     let p = ps[0];
@@ -170,7 +170,7 @@ fn touching_the_ball_takes_it_and_locks_building_and_guns() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn the_throw_is_an_impulse_of_40_towards_the_aim() {
     let (mut w, ps, _) = started("LOLBall_Custom", 2, 3);
     let p = ps[0];
@@ -194,7 +194,7 @@ fn the_throw_is_an_impulse_of_40_towards_the_aim() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn the_dropper_waits_0_7_s_others_do_not() {
     let (mut w, ps, _) = started("LOLBall_Custom", 2, 3);
     let (p, q) = (ps[0], ps[1]);
@@ -219,7 +219,7 @@ fn the_dropper_waits_0_7_s_others_do_not() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn death_drops_the_ball_at_the_bodys_centre() {
     let (mut w, ps, _) = started("LOLBall_Custom", 2, 3);
     let p = ps[0];
@@ -239,7 +239,7 @@ fn death_drops_the_ball_at_the_bodys_centre() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn a_throw_through_the_hoop_scores_for_the_other_team_and_resets_after_4_s() {
     let (mut w, ps, _) = started("LOLBall_Custom", 2, 5);
     let p = ps[0];
@@ -268,7 +268,7 @@ fn a_throw_through_the_hoop_scores_for_the_other_team_and_resets_after_4_s() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn an_own_goal_scores_for_the_rivals_and_costs_objective() {
     let (mut w, ps, _) = started("LOLBall_Custom", 2, 5);
     let p = ps[0];
@@ -280,7 +280,7 @@ fn an_own_goal_scores_for_the_rivals_and_costs_objective() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn the_goal_waits_0_325_s_and_a_pick_up_calls_it_off() {
     let (mut w, ps, _) = started("LOLBall_Custom", 2, 3);
     let (p, q) = (ps[0], ps[1]);
@@ -322,7 +322,7 @@ fn the_goal_waits_0_325_s_and_a_pick_up_calls_it_off() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn carrying_the_ball_into_the_hoop_scores() {
     let (mut w, ps, _) = started("LOLBall_Custom", 2, 3);
     let p = ps[0];
@@ -341,7 +341,7 @@ fn carrying_the_ball_into_the_hoop_scores() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn the_ball_comes_back_from_out_of_bounds_after_1_5_s() {
     let (mut w, ps, _) = started("LOLBall_Custom", 2, 3);
     let p = ps[0];
@@ -362,7 +362,7 @@ fn the_ball_comes_back_from_out_of_bounds_after_1_5_s() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn a_loose_ball_bounces_and_comes_to_rest_on_the_floor() {
     let (mut w, ps, _) = started("LOLBall_Custom", 2, 3);
     let p = ps[0];
@@ -413,7 +413,7 @@ fn three_goals(mode: &str, n: usize, seed: u64) -> u64 {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn first_to_three_goals_wins_and_replays_identically() {
     assert_eq!(three_goals("LOLBall", 6, 11), three_goals("LOLBall", 6, 11));
     let custom = || three_goals("LOLBall_Custom", 2, 12);
@@ -421,7 +421,7 @@ fn first_to_three_goals_wins_and_replays_identically() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn the_scripted_striker_scores_on_both_ends() {
     for k in 0..2 {
         let (mut w, ps, _) = started("LOLBall_Custom", 2, 3);
@@ -450,7 +450,7 @@ fn the_scripted_striker_scores_on_both_ends() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn the_pit_pads_throw_players_up_the_corner_pads_across() {
     let (mut w, ps, _) = started("LOLBall_Custom", 2, 3);
     let p = ps[0];
@@ -522,7 +522,7 @@ fn spawner_run(seed: u64) -> u64 {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn the_arenas_spawners_put_out_packs_and_bring_them_back_after_30_s() {
     assert_eq!(spawner_run(21), spawner_run(21));
 }

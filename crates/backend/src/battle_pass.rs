@@ -225,7 +225,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn a_new_season_pays_what_was_left_and_starts_over() {
         let b = dev("bp_seasons");
         let t = guest(&b);
@@ -252,7 +252,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn xp_from_the_game_server_and_quests_and_claims_pay_into_the_wallet() {
         let b = dev("battle_pass");
         let t = guest(&b);

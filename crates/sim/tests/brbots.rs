@@ -143,7 +143,7 @@ fn node(w: &World, i: u32) -> Vec3 {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn bots_ron_holds_every_scenes_botsmanager() {
     let f = &data().bots;
     let scenes: Vec<&str> = f.managers.iter().map(|m| m.scene.as_str()).collect();
@@ -211,7 +211,7 @@ fn bots_ron_holds_every_scenes_botsmanager() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn init_bot_spawns_on_the_platform_with_its_weapons() {
     let m = Match::new("BotsPracticeMatch", "BR_City", 3, 1);
     let spawns = &data().bots.managers[0].spawn_points;
@@ -245,7 +245,7 @@ fn init_bot_spawns_on_the_platform_with_its_weapons() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn bots_get_free_ammo_when_their_gun_is_empty() {
     let mut m = Match::new("BotsPracticeMatch", "BR_City", 1, 1);
     let id = m.id(0);
@@ -260,7 +260,7 @@ fn bots_get_free_ammo_when_their_gun_is_empty() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn waiting_platform_walks_to_a_player_stops_then_landing_and_wandering() {
     let mut m = Match::new("BotsPracticeMatch", "BR_City", 1, 3);
     let (h, b) = (m.human, m.id(0));
@@ -296,7 +296,7 @@ fn waiting_platform_walks_to_a_player_stops_then_landing_and_wandering() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn wandering_walks_its_node_loop_pausing_a_second_on_each() {
     let mut m = Match::new("BotsPracticeMatch", "BR_City", 1, 5);
     assert!(m.until(400, |m| m.in_progress()));
@@ -359,7 +359,7 @@ fn wandering_walks_its_node_loop_pausing_a_second_on_each() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn targeting_by_distance_view_and_line_of_sight() {
     let mut w = world_on("BotsPracticeMatch", "BR_City");
     let mut ev = Vec::new();
@@ -430,7 +430,7 @@ fn targeting_by_distance_view_and_line_of_sight() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn aim_rolls_follow_the_difficultys_hit_chances() {
     let f = &data().bots;
     let mut rng = Rng::new(42);
@@ -475,7 +475,7 @@ fn aim_rolls_follow_the_difficultys_hit_chances() {
 /// strafe inside `MinShootingDistance` (+ its offset), back to running beyond `ExitStrafeDistance`, and back to
 /// wandering once the target is beyond `TargetLossDistance`.
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn attacking_runs_shoots_strafes_and_gives_up() {
     let mut m = Match::new("BotsPracticeMatch", "BR_City", 1, 11);
     assert!(m.until(400, |m| m.in_progress()));
@@ -559,7 +559,7 @@ fn attacking_runs_shoots_strafes_and_gives_up() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn shoot_back_targets_the_attacker() {
     let mut m = Match::new("BotsPracticeMatch", "BR_City", 2, 13);
     assert!(m.until(400, |m| m.in_progress()));
@@ -595,7 +595,7 @@ fn shoot_back_targets_the_attacker() {
 /// Fifteen bots and an idle human on BR_City and BR_Western: they leave the platform, land, wander, find
 /// each other, shoot and kill; the same seed gives the same match.
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn a_seeded_match_is_played_out_the_same_twice() {
     for scene in ["BR_City", "BR_Western"] {
         let play = || {
@@ -667,7 +667,7 @@ fn a_seeded_match_is_played_out_the_same_twice() {
 /// skins from the scene's `BotSkins[index]`, the prefab's in a scene without a graph (`InitBot` throws first);
 /// a seed gives the same picks.
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn names_and_skins_from_the_original() {
     let f = brbots::file();
     assert_eq!(f.nicknames.len(), 252);
@@ -704,7 +704,7 @@ fn names_and_skins_from_the_original() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn a_bot_gets_past_a_player_standing_in_its_way() {
     // Players block each other (`DynamicsManager.asset` layer matrix: `BotPlayer` against `Player` and `BotPlayer`).
     // The original's bots have no avoidance: a body in the way slides the capsule round it, and `HandleBotMobility`

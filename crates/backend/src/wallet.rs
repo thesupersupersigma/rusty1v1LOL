@@ -115,7 +115,7 @@ mod tests {
     use rusty1v1_protocol::api::{MatchResult, PlayerResult};
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn matches_earn_and_upgrades_spend_only_through_the_server() {
         let b = dev("wallet");
         let t = guest(&b);

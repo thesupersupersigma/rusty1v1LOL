@@ -210,7 +210,7 @@ mod tests {
     use super::*;
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn tiles_toggle_into_the_sims_masks() {
         let data = crate::sim::tests::data();
         let wall = &data.building.pieces[0];
@@ -222,7 +222,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn the_ray_picks_the_nearest_tile() {
         let data = crate::sim::tests::data();
         let wall = &data.building.pieces[0];

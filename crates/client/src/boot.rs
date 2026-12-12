@@ -1036,7 +1036,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn classic_kit_has_models() {
         let data = crate::sim::tests::data();
         let kit = SimWorld::new(&data, "Practice", 0).unwrap().cfg.kit;
@@ -1056,7 +1056,7 @@ mod tests {
     // The web build has no folders to look at: `roots` returns fixed URLs there.
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn assets_flag_wins_and_is_absolute() {
         let (assets, data) = roots(Some(Path::new("some/dir")));
         assert!(Path::new(&assets).is_absolute() && Path::new(&assets).ends_with("some/dir"));

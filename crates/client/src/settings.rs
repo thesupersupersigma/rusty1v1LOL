@@ -1030,7 +1030,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn a_new_binding_takes_the_key_from_the_others() {
         let file = &crate::sim::tests::data().input_actions;
         let mut over = BTreeMap::new();

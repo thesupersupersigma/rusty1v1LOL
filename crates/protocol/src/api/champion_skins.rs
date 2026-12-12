@@ -150,7 +150,7 @@ mod tests {
     const SHADOW: &str = "lol.1v1.champions.shadow";
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn a_champion_wears_only_its_own_skins() {
         let d = data();
         let (a, s) = (&d.abilities, &d.skins);
@@ -214,7 +214,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn old_looks_are_brought_under_the_rule() {
         let d = data();
         let (a, s) = (&d.abilities, &d.skins);

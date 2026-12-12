@@ -456,7 +456,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn release_plays_the_remembered_option() {
         let data = crate::sim::tests::data();
         let slots = slots(&data.locker, &Profile::default());

@@ -168,7 +168,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn the_table_holds_and_ranks_count_within_their_division() {
         let t = table();
         t.validate().unwrap();
@@ -195,7 +195,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn a_match_adds_trophies_by_placement_and_kills() {
         let (t, m) = (table(), modes());
         let xp = &t.xp_per_rank[0].1;
@@ -235,7 +235,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn ranked_modes_keep_the_legacy_rating_per_rank_type() {
         let (t, m) = (table(), modes());
         let box1 = m.mode("BoxFight_1v1_Competitive").unwrap();

@@ -47,7 +47,7 @@ fn until_started(w: &mut World, input: PlayerInput) -> (usize, Vec<SimEvent>) {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn players_wait_on_the_platform_for_the_countdown_then_it_dissolves() {
     let (mut w, p) = room("BattleRoyaleFirstMatch", 1, 1);
     // `WaitingPlatformSpawnPoints` (the FFA points of BR_City, y 203.5).
@@ -76,7 +76,7 @@ fn players_wait_on_the_platform_for_the_countdown_then_it_dissolves() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn mini_br_players_cannot_move_while_waiting_and_start_instantly() {
     // `MiniBattleRoyale`: `CanPlayersMoveWhileWaiting` 0, `StartInstantly` (the scene's 3 s).
     let (mut w, p) = room("MiniBattleRoyale", 3, 2);
@@ -104,7 +104,7 @@ fn until_diving(w: &mut World, input: PlayerInput) -> Vec<SimEvent> {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn the_dive_trigger_starts_the_dive_and_the_pitch_sets_its_speed() {
     let (mut w, p) = room("BattleRoyaleFirstMatch", 1, 3);
     until_started(&mut w, idle(p));
@@ -156,7 +156,7 @@ fn the_dive_trigger_starts_the_dive_and_the_pitch_sets_its_speed() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn below_the_glide_height_the_player_glides_and_lands_without_fall_damage() {
     let (mut w, p) = room("BattleRoyaleFirstMatch", 1, 4);
     until_started(&mut w, idle(p));
@@ -197,7 +197,7 @@ fn below_the_glide_height_the_player_glides_and_lands_without_fall_damage() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn gliding_falls_at_five_metres_a_second() {
     let (mut w, p) = room("BattleRoyaleFirstMatch", 1, 5);
     until_started(&mut w, idle(p));
@@ -213,7 +213,7 @@ fn gliding_falls_at_five_metres_a_second() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn br_city_zone_shrinks_in_four_phases_with_rising_damage() {
     // `docs/map/modes.md` §5: 150 -> 105 -> 60 -> 15 -> ~0, waits 60/30/30/30 s, shrinks 30 s, 2/4/6/8 %.
     // Four players: no final showdown.
@@ -245,7 +245,7 @@ fn br_city_zone_shrinks_in_four_phases_with_rising_damage() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn the_final_showdown_closes_the_zone_with_two_left() {
     let (mut w, p) = room("BattleRoyaleFirstMatch", 1, 7);
     until_started(&mut w, idle(p));
@@ -255,7 +255,7 @@ fn the_final_showdown_closes_the_zone_with_two_left() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn a_health_potion_channels_two_and_a_half_seconds_then_heals_half() {
     let (mut w, p) = room("GrandBattleRoyale", 1, 8);
     until_started(&mut w, idle(p));
@@ -302,7 +302,7 @@ fn a_health_potion_channels_two_and_a_half_seconds_then_heals_half() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn switching_weapons_cancels_the_channel_and_a_full_player_cannot_drink() {
     let (mut w, p) = room("GrandBattleRoyale", 1, 9);
     until_started(&mut w, idle(p));
@@ -352,7 +352,7 @@ fn switching_weapons_cancels_the_channel_and_a_full_player_cannot_drink() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn the_last_potion_leaves_the_hotbar() {
     let (mut w, p) = room("GrandBattleRoyale", 1, 10);
     until_started(&mut w, idle(p));
@@ -374,7 +374,7 @@ fn the_last_potion_leaves_the_hotbar() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn showdown_uses_no_ammo_in_its_first_five_seconds() {
     let (mut w, p) = room("Showdown", 1, 11);
     until_started(&mut w, idle(p));
@@ -401,7 +401,7 @@ fn showdown_uses_no_ammo_in_its_first_five_seconds() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn power_cubes_count_and_drop_on_death_up_to_five() {
     let (mut w, p) = room("Showdown", 1, 12);
     until_started(&mut w, idle(p));
@@ -439,7 +439,7 @@ fn power_cubes_count_and_drop_on_death_up_to_five() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn a_weapon_level_raises_damage_and_extra_levels_add_two_and_a_half_percent() {
     let d = data().weapons.by_id("lol.1v1.weapons.scar").unwrap();
     let at = |l| {
@@ -456,7 +456,7 @@ fn a_weapon_level_raises_damage_and_extra_levels_add_two_and_a_half_percent() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn zero_builds_refuses_the_build_keys() {
     let (mut w, p) = room("GrandBattleRoyaleZeroBuilds", 1, 13);
     until_started(&mut w, idle(p));
@@ -472,7 +472,7 @@ fn zero_builds_refuses_the_build_keys() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn br_modes_start_with_the_br_pickaxe_and_no_armor() {
     for m in ["GrandBattleRoyale", "Showdown", "MiniBattleRoyale"] {
         let (w, p) = room(m, 3, 14);
@@ -492,7 +492,7 @@ fn br_modes_start_with_the_br_pickaxe_and_no_armor() {
 /// `lossyScale` (datagen `Scene::world`). A player dropped on the grass stands on it (feet ~0.05 above the
 /// box top at y -0.003, as the capsule's bottom is 0.052 below the feet), not on `CityMap/OceanFloor` at -0.98.
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn a_player_stands_on_br_city_grass() {
     let (mut w, p) = room("BattleRoyaleFirstMatch", 1, 4);
     until_started(&mut w, idle(p));
@@ -517,7 +517,7 @@ fn a_player_stands_on_br_city_grass() {
 /// idle diver falls at `_divingMaxVerticalVelocity` 27; pressing it again turns it off; landing clears it
 /// (`SetDiveState(false)`). Deterministic: the same run twice gives the same hash.
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn fast_dive_dives_at_full_speed_until_toggled_off_or_landed() {
     let run = || {
         let (mut w, p) = room("BattleRoyaleFirstMatch", 1, 3);

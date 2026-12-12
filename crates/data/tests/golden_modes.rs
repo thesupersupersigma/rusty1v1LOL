@@ -17,14 +17,14 @@ fn count(f: &ModesFile, p: impl Fn(&ModeInfo) -> bool) -> usize {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn round_trip_is_byte_identical() {
     let (text, file) = load();
     assert_eq!(io::to_ron(&file).unwrap(), text);
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn aggregate_counts() {
     let (_, f) = load();
     assert_eq!(f.modes.len(), 85); // docs/map/modes.md §0
@@ -60,7 +60,7 @@ fn aggregate_counts() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn practice() {
     let (_, f) = load();
     let p = f.mode("Practice").expect("Practice mode");
@@ -110,7 +110,7 @@ fn practice() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn loadout_on_gives_9mm_and_scar() {
     let (_, mut f) = load();
     // docs/map/README.md §4 / modes.md §8.1: `_usesLoadout`, default loadout 9mm + SCAR + loadout pickaxe
@@ -133,7 +133,7 @@ fn loadout_on_gives_9mm_and_scar() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn validate_rejects_mistakes() {
     let (_, f) = load();
     let mut bad = f.clone();

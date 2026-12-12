@@ -178,7 +178,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn boards_order_ties_and_my_own_place() {
         let b = dev("leaderboards");
         let data: DataPack = crate::tests::data();

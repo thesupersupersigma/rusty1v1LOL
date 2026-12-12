@@ -113,7 +113,7 @@ impl Run {
 
 /// `Maps/Offline/AimTrainer`: the 20 `PolyPlayer`s of the four "Moving Bots" clusters.
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn aim_trainer_places_its_twenty_targets() {
     let mut r = Run::new("AimTrainer", 1);
     r.run(1);
@@ -158,7 +158,7 @@ fn aim_trainer_places_its_twenty_targets() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn practice_has_no_training_state() {
     let (w, _) = world_with_player("Practice", 1);
     assert!(w.training.is_none());
@@ -166,7 +166,7 @@ fn practice_has_no_training_state() {
 
 /// `NavigateToNode`: walks to node 0 (x 42.23), then node 1 (x 57.35), and back, staying on z -37.
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn walker_walks_its_node_path() {
     let mut r = Run::new("AimTrainer", 2);
     r.run(1);
@@ -183,7 +183,7 @@ fn walker_walks_its_node_path() {
 
 /// `initalSleepTime` (1, 2, 3 s): the walkers start one after the other.
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn walkers_wait_their_initial_sleep() {
     let mut r = Run::new("AimTrainer", 3);
     r.run(1);
@@ -203,7 +203,7 @@ fn walkers_wait_their_initial_sleep() {
 
 /// `OnBotDied` → `Respawn` after `_respawnTime` (5 s) where it died, not the mode's 2 s at a spawn point.
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn walker_respawns_after_five_seconds_where_it_died() {
     let mut r = Run::new("AimTrainer", 4);
     r.run(1);
@@ -224,7 +224,7 @@ fn walker_respawns_after_five_seconds_where_it_died() {
 
 /// `_shouldDieInOneHit`: one hit kills; static targets respawn in place after 5 s.
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn one_hit_target_dies_at_once_and_respawns_in_place() {
     let mut r = Run::new("AimTrainer", 5);
     r.run(1);
@@ -262,7 +262,7 @@ fn one_hit_target_dies_at_once_and_respawns_in_place() {
 
 /// WeaponTest: AimTrainer's targets without `Moving Bots (3)` (18), no player respawn.
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn weapon_test_places_eighteen_targets() {
     let mut r = Run::new("WeaponTest", 6);
     r.run(1);
@@ -280,7 +280,7 @@ fn weapon_test_places_eighteen_targets() {
 
 /// `SequenceStart`: 0.5 s + the 0.7 s fade + 1 s before the first instruction.
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn tutorial_starts_after_the_fade() {
     let mut r = Run::new("ShortTutorial", 7);
     r.run(43);
@@ -298,7 +298,7 @@ fn add_to_kit(w: &mut World, id: &str) {
 
 /// ShortTutorial: look, move, pick up the spawned AK, eliminate the two passive bots, finish.
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn short_tutorial_plays_through() {
     let mut r = Run::new("ShortTutorial", 8);
     add_to_kit(&mut r.w, "lol.1v1.weapons.ak_br_4");
@@ -363,7 +363,7 @@ fn short_tutorial_plays_through() {
 /// The pickup step spawns its weapon (`SpawnWeaponPickup`, `lol.1v1.weapons.ak_br_4`): the core puts the
 /// tutorials' spawned weapons in the kit (`World::new`).
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn short_tutorial_spawns_its_weapon() {
     let mut r = Run::new("ShortTutorial", 9);
     r.run(45);
@@ -389,7 +389,7 @@ fn complete(r: &mut Run, i: u32) {
 
 /// LongTutorial's build, healing, weapon and boss steps (`TutorialManager` #46639's instructions 7-10).
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn long_tutorial_build_heal_and_boss_steps() {
     let mut r = Run::new("LongTutorial", 10);
     r.run(45);
@@ -636,7 +636,7 @@ fn long_tutorial_playthrough(seed: u64) -> u64 {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn long_tutorial_plays_through() {
     assert_eq!(long_tutorial_playthrough(11), long_tutorial_playthrough(11));
 }
@@ -663,7 +663,7 @@ fn scenario(mode: &str, seed: u64) -> u64 {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn every_mode_is_deterministic() {
     for (mode, seed) in [
         ("AimTrainer", 21),
@@ -677,7 +677,7 @@ fn every_mode_is_deterministic() {
 
 /// The sim's embedded `training.ron` is the data pack's.
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn embedded_copy_matches_the_pack() {
     for (mode, scene) in [
         ("AimTrainer", 0),

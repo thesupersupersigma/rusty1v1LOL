@@ -134,7 +134,7 @@ fn rest(mut s: TcpStream) -> String {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn rate_limits_believe_the_tunnel_only_from_a_trusted_proxy() {
     let s = Server::start(with_db("limits", "127.0.0.1"));
     let t = named_guest(s.addr, "203.0.113.1");
@@ -188,7 +188,7 @@ fn rate_limits_believe_the_tunnel_only_from_a_trusted_proxy() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn a_spoofed_header_from_outside_changes_nothing() {
     // No trusted proxy: the header is ignored and the peer (this machine, never limited per address) counts.
     let s = Server::start(with_db("spoof", ""));
@@ -205,7 +205,7 @@ fn a_spoofed_header_from_outside_changes_nothing() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn a_full_server_says_so_and_big_messages_close_the_connection() {
     let s = Server::start(Options {
         bind: ([127, 0, 0, 1], 0).into(),
@@ -250,7 +250,7 @@ fn a_full_server_says_so_and_big_messages_close_the_connection() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn a_websocket_and_a_quic_client_play_one_match() {
     let data = data();
     // A free UDP port (the TCP one is chosen when the server binds).
@@ -314,7 +314,7 @@ fn a_websocket_and_a_quic_client_play_one_match() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn quic_signs_in_like_the_websocket() {
     use rusty1v1_protocol::{decode, encode, ClientMsg, ServerMsg, PROTOCOL_VERSION};
     let udp = std::net::UdpSocket::bind("127.0.0.1:0")

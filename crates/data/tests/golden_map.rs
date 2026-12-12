@@ -20,14 +20,14 @@ fn close(a: Vec3, b: Vec3) -> bool {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn round_trip_is_byte_identical() {
     let (text, map) = load();
     assert_eq!(io::to_ron(&map).unwrap(), text);
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn practice_layout() {
     let (_, m) = load();
     // docs/map/modes.md §8.1: Practice = mode Practice on scene Maps/NormalMap.
@@ -119,7 +119,7 @@ fn practice_layout() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn validate_rejects_broken_edits() {
     let (_, m) = load();
     let bad = |f: fn(&mut MapLayout)| {

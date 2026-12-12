@@ -314,7 +314,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn leavers_lose_and_players_without_an_account_are_left_out() {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/original");
         let data = rusty1v1_data::DataPack::load_dir(std::path::Path::new(dir)).unwrap();

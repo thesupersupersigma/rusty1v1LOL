@@ -44,7 +44,7 @@ fn guest(addr: SocketAddr, name: &str) -> (String, u64) {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn a_party_queues_into_one_room_and_one_team() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/original");
     let data = DataPack::load_dir(&dir).unwrap();

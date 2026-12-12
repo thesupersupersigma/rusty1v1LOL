@@ -126,7 +126,7 @@ mod tests {
     use rusty1v1_protocol::api::{MatchResult, PlayerResult};
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn the_weekly_champions_are_the_datas() {
         let d = data();
         assert_eq!(CHAMPIONS.len(), d.abilities.champions.len());
@@ -137,7 +137,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn matches_earn_xp_and_only_reached_tiers_are_claimed_once() {
         let b = dev("events");
         let t = guest(&b);
@@ -209,7 +209,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn reward_xp_is_capped_at_the_last_tier() {
         let b = dev("events-cap");
         let t = guest(&b);

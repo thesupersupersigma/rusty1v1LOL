@@ -63,7 +63,7 @@ fn give(w: &mut World, p: EntityId, id: &str) {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn dash_moves_nine_and_three_quarter_metres_then_keeps_the_input() {
     // Dash level 10: Distance 9, Speed 65 → 9 / 65 = 0.138 s; `UpdateDuration` ends it once 3 ticks have passed
     // (0.15 >= 0.138): 3 x 65 x 0.05 = 9.75 m. Moving right (move_x 1) facing +X: the direction is the body's right,
@@ -98,7 +98,7 @@ fn dash_moves_nine_and_three_quarter_metres_then_keeps_the_input() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn on_the_run_after_six_seconds_out_of_combat_until_a_shot() {
     // On The Run level 10: TimeUntilTrigger 6 s, SpeedMultiplier 45 %. Both clocks start at 0 with the player and
     // count 0.05 a step: the f32 sum reaches 6.0 at step 120.
@@ -136,7 +136,7 @@ fn on_the_run_after_six_seconds_out_of_combat_until_a_shot() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn leap_launches_and_refills_the_magazines_without_fall_damage() {
     // Leap level 10: LeapHeight 22.5, LeapDistance 4, ReloadPercentage 100, `_airControlOverrideDuration` 0.8 s.
     let (mut w, p) = fall_damage_world(1);
@@ -184,7 +184,7 @@ fn leap_launches_and_refills_the_magazines_without_fall_damage() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn death_from_above_slows_a_fall_while_aiming() {
     // Level 10: GravityMultiplier 0.015, SpeedMultiplier 0.15, SlowDownDuration 3 s, PlayerKnockbackMultiplier 0.1.
     let (mut w, p) = champ("lol.1v1.champions.violet");
@@ -236,7 +236,7 @@ fn death_from_above_slows_a_fall_while_aiming() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn death_from_above_ends_when_the_aim_stops() {
     let (mut w, p) = champ("lol.1v1.champions.violet");
     run(
@@ -261,7 +261,7 @@ fn death_from_above_ends_when_the_aim_stops() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn bat_swarm_flies_immune_and_cancels_on_its_key() {
     // Level 10: Duration 4 s, FlySpeedBonusPercent 65, InitialSpeedBurstPercent 100 over 1 s; strafeSprintSpeed 6:
     // target 1.65 x 6 = 9.9 m/s, start 9.9 + 6 = 15.9 m/s, `Lerp(15.9, 9.9, time)`.
@@ -321,7 +321,7 @@ fn bat_swarm_flies_immune_and_cancels_on_its_key() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn bat_swarm_ends_after_its_duration() {
     // 4 s = 80 ticks: performed at tick 0, it ends in the step of tick 80 with the slot.
     let (mut w, p) = champ("lol.1v1.champions.fang");
@@ -339,7 +339,7 @@ fn bat_swarm_ends_after_its_duration() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn the_thirst_heals_fifteen_percent_of_the_hit() {
     // DamageSiphonPercent 15: Max(RoundToInt(damage x 0.15), 1), banker's rounding, health only.
     let (mut w, p) = champ("lol.1v1.champions.fang");
@@ -372,7 +372,7 @@ fn the_thirst_heals_fifteen_percent_of_the_hit() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn shadow_clone_teleports_hides_and_leaves_a_decoy() {
     // Level 10: TeleportDistance 7, InvisibilityDuration 1.5 s (30 ticks), SpeedMultiplier 30, DecoyDuration 3 s
     // (60 ticks), ReappearDuration 0.5 s (the channel: 2 s).
@@ -421,7 +421,7 @@ fn shadow_clone_teleports_hides_and_leaves_a_decoy() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn an_enemy_shot_dissipates_the_decoy() {
     let (mut w, p) = champ("lol.1v1.champions.shadow");
     let q = other(&mut w, 0.0, EAST);
@@ -462,7 +462,7 @@ fn an_enemy_shot_dissipates_the_decoy() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn ambush_adds_thirty_percent_from_behind() {
     // BonusDamageMultiplier 0.3 within BackAttackAngle 60 deg of the victim's back.
     let (mut w, p) = champ("lol.1v1.champions.shadow");
@@ -481,7 +481,7 @@ fn ambush_adds_thirty_percent_from_behind() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn sprint_is_faster_for_four_seconds() {
     // Sprint level 10: SpeedBonusPercentage 160 for SpeedDuration 4 s (80 ticks); `IDurationAbility`.
     let (mut w, p) = champ("lol.1v1.champions.quick");
@@ -506,7 +506,7 @@ fn sprint_is_faster_for_four_seconds() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn slice_cuts_the_players_its_casts_reach() {
     // Slice level 10: Distance 10, Speed 70 (3 ticks: 10.5 m), SliceHitboxSize 1, PostDashActionDelay 0.35. The casts start one step ahead (3.5 m) and reach 7 m: a player
     // 5 m ahead is cut, one 1.5 m ahead is not (the original's `_previousPosition` never moves).
@@ -537,7 +537,7 @@ fn slice_cuts_the_players_its_casts_reach() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn bots_skip_an_invisible_player() {
     let (mut w, p) = champ("lol.1v1.champions.shadow");
     assert!(mobility::targettable(&w, p));
@@ -546,7 +546,7 @@ fn bots_skip_an_invisible_player() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn mobility_is_deterministic_and_restored_from_the_state() {
     let script = |w: &mut World, ids: &[EntityId]| {
         for t in 0..140u32 {

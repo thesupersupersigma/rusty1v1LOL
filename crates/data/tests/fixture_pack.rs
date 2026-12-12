@@ -29,7 +29,11 @@ fn cross_rules_reject_a_weapon_that_does_not_exist() {
     let modes = read(files::MODES);
     let pack = DataPack::load_with(|name| {
         Ok(if name == files::MODES {
-            modes.replacen("starting_weapons: []", "starting_weapons: [\"no.such.weapon\"]", 1)
+            modes.replacen(
+                "starting_weapons: []",
+                "starting_weapons: [\"no.such.weapon\"]",
+                1,
+            )
         } else {
             read(name)
         })

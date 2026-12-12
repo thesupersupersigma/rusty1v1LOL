@@ -265,7 +265,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn admin_lists_renames_resets_and_deletes_while_the_server_has_the_file_open() {
         let (b, db, t) = setup("admin");
         let list = run(&db, None, &args(&["list-accounts"])).unwrap();
@@ -319,7 +319,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn admin_refuses_what_it_cannot_do_safely() {
         // No file: refused, and never made.
         let none = temp_db("admin-none");

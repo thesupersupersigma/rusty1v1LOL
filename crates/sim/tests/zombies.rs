@@ -67,7 +67,7 @@ impl Room {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn the_scene_and_prefab_numbers() {
     let t = zombies::table();
     let waves: Vec<(f32, f32)> = t
@@ -135,7 +135,7 @@ fn the_scene_and_prefab_numbers() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn first_wave_after_the_start_and_a_break() {
     let mut r = Room::new("Zombies", 3, 1);
     assert_eq!(r.state().stage, Stage::Idle);
@@ -187,7 +187,7 @@ fn first_wave_after_the_start_and_a_break() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn zombies_chase_and_hit_a_standing_player() {
     let mut r = Room::new("Zombies", 5, 1);
     let p = r.humans[0];
@@ -224,7 +224,7 @@ fn zombies_chase_and_hit_a_standing_player() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn walk_and_run_speeds() {
     // A BasicZombie walks at 2 m/s, a FastZombie runs at 4.5 m/s (times the pickaxe's speed bonus).
     for fast in [false, true] {
@@ -248,7 +248,7 @@ fn walk_and_run_speeds() {
 
 /// Clears every wave by killing its zombies as they come: the players win when wave 10 is cleared.
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn ten_waves_cleared_win() {
     let mut r = Room::new("Zombies", 11, 1);
     let mut per_wave = Vec::new();
@@ -280,7 +280,7 @@ fn ten_waves_cleared_win() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn the_last_player_dying_is_a_defeat() {
     let mut r = Room::new("Zombies", 2, 1);
     r.run(30);
@@ -297,7 +297,7 @@ fn the_last_player_dying_is_a_defeat() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn co_op_goes_on_while_one_player_lives() {
     for mode in ["Zombies_Co-op", "Zombies_Custom"] {
         let mut r = Room::new(mode, 4, 2);
@@ -319,7 +319,7 @@ fn co_op_goes_on_while_one_player_lives() {
 
 /// One seeded match per mode, played twice: the same state hash.
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn deterministic_matches() {
     for (mode, humans) in [("Zombies", 1), ("Zombies_Co-op", 2), ("Zombies_Custom", 3)] {
         let play = || {
@@ -336,7 +336,7 @@ fn deterministic_matches() {
 /// `PlayersManager.PlayerInfos` (what the kill feed, the "Eliminated by" notice and the player list read): the
 /// players and the BR bots, never a zombie (`SpawnBot` registers none).
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn zombies_have_no_player_info() {
     let mut w = rusty1v1_sim::World::new(data(), "Zombies_Co-op", 1).unwrap();
     let mut ev = Vec::new();

@@ -73,7 +73,7 @@ fn kill(w: &mut World, a: EntityId, b: EntityId) -> Vec<SimEvent> {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn a_kill_ends_the_match_and_the_room_stays_on_the_result_screen() {
     let (mut w, a, b, _) = started();
     let place = PlayerInput {
@@ -115,7 +115,7 @@ fn a_kill_ends_the_match_and_the_room_stays_on_the_result_screen() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn a_leaver_loses_and_a_time_out_ties() {
     let (mut w, a, b, _) = started();
     let mut ev = Vec::new();
@@ -139,7 +139,7 @@ fn a_leaver_loses_and_a_time_out_ties() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn a_decided_match_stays_decided_when_someone_joins() {
     let (mut w, a, b, _) = started();
     let mut ev = Vec::new();
@@ -161,7 +161,7 @@ fn a_decided_match_stays_decided_when_someone_joins() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn practice_has_no_match_flow() {
     let (w, _) = world_with_player("Practice", 0);
     assert!(w.game.is_none());

@@ -183,7 +183,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn get_news_answers_the_file_and_nothing_writes_it() {
         let b = crate::tests::dev("news/api");
         let t = crate::tests::guest(&b);

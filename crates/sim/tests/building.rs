@@ -8,7 +8,7 @@ use rusty1v1_sim::event::{BuildReject, PieceEnd, Target};
 use rusty1v1_sim::{PlayerInput, SimEvent, World};
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn worked_example_snaps() {
     // building.md §4 worked example, Unity P = (12.3, 7.2, -3.9) facing +X; Bevy mirrors z.
     let w = World::new(data(), "Practice", 0).unwrap();
@@ -66,7 +66,7 @@ use std::f32::consts::{FRAC_PI_2, PI};
 const EAST: f32 = -FRAC_PI_2; // +X
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn box_1x1_blocks_and_door_edit_opens_it() {
     let (mut w, p) = builder();
     // walls on the 4 edges of the player's cell: grid(P) + d * 2.5, y 1.75
@@ -141,7 +141,7 @@ fn box_1x1_blocks_and_door_edit_opens_it() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn pickaxe_breaks_a_wall_in_2_hits() {
     // building.md §3.2: Default Pickaxe 75 vs 150 HP -> 2 swings, 0.6 s apart
     let (mut w, p) = builder();
@@ -175,7 +175,7 @@ fn pickaxe_breaks_a_wall_in_2_hits() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn sniper_one_shots_and_shotgun_pellets_sum() {
     // building.md §3.2: Default Sniper 1000 vs buildings; Default Shotgun 5 per pellet x 10
     let (mut w, p) = builder();
@@ -240,7 +240,7 @@ fn sniper_one_shots_and_shotgun_pellets_sum() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn ramp_rush_climbs() {
     // Ramp ahead (cell (45, -50), y 1.75); walk up and place the next ramp from near the top of
     // the current one: the 35 deg virtual plane (building.md §4) puts it one cell on, one storey up.
@@ -276,7 +276,7 @@ fn ramp_rush_climbs() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn unsupported_floor_collapses_after_0_3_s() {
     // building.md §5.1: pieces cut off from the ground die after neighborsTimeToDie 0.3 s (6 ticks)
     let (mut w, p) = builder();

@@ -140,7 +140,7 @@ fn clash_stage(w: &World) -> Stage {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn every_box_mode_is_on_its_box_map() {
     for (mode, scene) in [
         ("BoxFight_1v1", "BoxFight"),
@@ -166,7 +166,7 @@ fn every_box_mode_is_on_its_box_map() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn the_box_clamp_holds_players_in_box_modes_only() {
     // BoxFight_1v1 (`IsBoxMode`): held at the map's X bound (57.6).
     let (mut w, ps) = room("BoxFight_1v1", 2, 3);
@@ -214,7 +214,7 @@ fn the_box_clamp_holds_players_in_box_modes_only() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn box_fights_have_no_sniper() {
     let sniper = |w: &World, p: EntityId| {
         w.avatar(p)
@@ -242,7 +242,7 @@ fn box_fights_have_no_sniper() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn the_box_zone_closes_on_the_corners_before_the_time_out() {
     // BoxFight's ZoneWall runs from `GameStarted` with the scene's values (not a zone mode): no wait,
     // one 120 s shrink from R 40 at 10 % a second; the 90 s match times out first, but the corner
@@ -277,7 +277,7 @@ fn the_box_zone_closes_on_the_corners_before_the_time_out() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn clash_rounds_reset_and_the_second_round_point_wins() {
     let (mut w, ps) = room("1v1_Clash_Box", 2, 7);
     let (a, b) = (ps[0], ps[1]);
@@ -343,7 +343,7 @@ fn clash_rounds_reset_and_the_second_round_point_wins() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn clash_zone_closes_after_the_game_length_and_a_double_death_scores_nobody() {
     // Both stand where the closing wall reaches them on the same tick: both die to the storm, nobody
     // survives, nobody scores, round 2 comes all the same.
@@ -379,7 +379,7 @@ fn clash_zone_closes_after_the_game_length_and_a_double_death_scores_nobody() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn clash_teams_swap_spawn_groups_each_reset_after_the_first() {
     let (mut w, ps) = room("2v2_Clash_Box", 4, 11);
     start(&mut w, &ps);
@@ -442,7 +442,7 @@ fn play(mode: &str, n: usize, seed: u64) -> (u64, (Vec<EntityId>, bool, bool)) {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn every_box_mode_plays_to_a_winner_deterministically() {
     for (mode, n) in [
         ("BoxFight_1v1", 2),
@@ -473,7 +473,7 @@ fn every_box_mode_plays_to_a_winner_deterministically() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn walls_against_the_box_walls() {
     // The `NonBuildable` boxes (`BoxOutside`, the same volumes as the `Plane` walls) refuse a piece whose
     // slot is within `non_buildable_overlap_radius` of them (`BuildingManager.IsOk`).

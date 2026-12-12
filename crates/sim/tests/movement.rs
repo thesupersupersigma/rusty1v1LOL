@@ -25,7 +25,7 @@ fn settled() -> (World, u32, PlayerInput) {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn spawn_drop_lands_on_the_walkable_plane() {
     let (w, p, _) = settled();
     let a = w.avatar(p).unwrap();
@@ -37,7 +37,7 @@ fn spawn_drop_lands_on_the_walkable_plane() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn run_speed_is_6_m_per_s() {
     // player.md §3.2: sprint always on, strafeSprintSpeed 6.0; ground lerp 20*dt = 1 at 0.05 s
     let (mut w, p, idle) = settled();
@@ -58,7 +58,7 @@ fn run_speed_is_6_m_per_s() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn pickaxe_runs_25_percent_faster() {
     // player.md §3.2: pickaxe BonusMoveSpeedMultiplier 0.25 -> channelSpeedMultiplier 1.25: 6 * 1.25
     let (mut w, p, idle) = settled();
@@ -79,7 +79,7 @@ fn pickaxe_runs_25_percent_faster() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn crouch_speed_is_4_5_m_per_s() {
     // player.md §3.2: crouched tier factor 0.75 -> strafeRunningSpeed 4.5
     let (mut w, p, idle) = settled();
@@ -111,7 +111,7 @@ fn crouch_speed_is_4_5_m_per_s() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn diagonal_input_is_normalised() {
     let (mut w, p, idle) = settled();
     let x0 = w.avatar(p).unwrap().pos;
@@ -132,7 +132,7 @@ fn diagonal_input_is_normalised() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn jump_apex_and_landing() {
     // player.md §3.2: 5.5 m/s held 0.2 s, then gravity -9.81 + extra -10 (about 1.9 m apex,
     // (inferred) continuous estimate); at 20 Hz: 4 ticks x 0.275 m + 5 ticks of semi-implicit fall.
@@ -159,7 +159,7 @@ fn jump_apex_and_landing() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn air_control_pulls_toward_jump_forward() {
     // player.md §3.2: in the air, Lerp(v, dir * jumpForward 4, airTime * 0.15)
     let (mut w, p, idle) = settled();
@@ -215,7 +215,7 @@ fn left_to(ev: &[SimEvent]) -> Option<Vec3> {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn falling_off_the_map_brings_the_player_back() {
     // `PlayerBoundaries.cs`: below `_mapMinY` (-1) the player is put back where it appeared;
     // velocity and the fall-damage start height stay, nothing is damaged
@@ -251,7 +251,7 @@ fn falling_off_the_map_brings_the_player_back() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn box_modes_keep_players_inside_the_map() {
     // The `IsBoxMode` clamp on the Practice map (the box maps have their own test).
     let (mut w, p, walk) = walking_off(true);
@@ -264,7 +264,7 @@ fn box_modes_keep_players_inside_the_map() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn team_modes_without_score_on_death_use_a_random_spawn() {
     // every such mode is a box mode, so only a drop below the map gets there
     let (mut w, p, idle) = walking_off(true);
@@ -303,7 +303,7 @@ fn walk_into(race: bool) -> (f32, f32) {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn players_block_each_other() {
     // `DynamicsManager.asset` m_LayerCollisionMatrix: `OurPlayer`/`BotPlayer` collide with `Player`, so A stops with
     // the two capsules touching: radius 0.3 x root scale 0.95 = 0.285 each, centres 0.57 apart. B (standing, no

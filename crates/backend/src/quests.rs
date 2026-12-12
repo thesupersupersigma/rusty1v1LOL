@@ -362,7 +362,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn mode_conditions_follow_the_challenge_ids() {
         let d = data();
         let m = |n| d.modes.mode(n).unwrap();
@@ -375,7 +375,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn progress_counts_wins_matches_and_kills_and_claims_only_what_is_done() {
         let d = data();
         let mode = d.modes.mode("BoxFight_1v1").unwrap();
@@ -453,7 +453,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn days_reset_the_dailies_and_the_streak_needs_days_in_a_row() {
         let d = data();
         let mode = d.modes.mode("BoxFight_1v1").unwrap();
@@ -498,7 +498,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn the_api_shows_progress_from_the_game_server_and_refuses_early_claims() {
         let b = dev("quests");
         let t = guest(&b);

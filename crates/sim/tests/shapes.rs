@@ -110,7 +110,7 @@ const TILES: [(f32, f32); 9] = [
 ];
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn wall_edits_open_where_the_shape_is_open() {
     // (mask, openings by tile, row by row) with doors still closed
     let cases: [(u32, &str); 8] = [
@@ -156,7 +156,7 @@ fn wall_edits_open_where_the_shape_is_open() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn doors_open_and_close_with_interact_swinging_away() {
     // `DoorOption.Interact`: 90 degrees about the hinge, away from the player
     let (mut w, p, id) = wall(493);
@@ -219,7 +219,7 @@ fn doors_open_and_close_with_interact_swinging_away() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn walking_into_a_door_opens_it() {
     // `Door.OnCollisionEnter` with `AutoOpenDoors` (on by default)
     let (mut w, p, id) = wall(493);
@@ -241,7 +241,7 @@ fn walking_into_a_door_opens_it() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn shots_pass_openings_and_hit_frames() {
     let (mut w, p, id) = wall(495); // centre window
     for (at, hits_wall) in [
@@ -263,7 +263,7 @@ fn shots_pass_openings_and_hit_frames() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn low_walls_can_be_jumped_full_walls_cannot() {
     for (mask, over) in [(7, true), (511, false)] {
         let (mut w, p, _) = wall(mask);
@@ -315,7 +315,7 @@ fn drop_at(w: &mut World, p: u32, x: f32, z: f32, from: f32) {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn the_roof_is_the_pyramid_and_can_be_stood_on() {
     // `Pyramid` mesh: base edge 0.12 above the pivot, apex 1.82
     let (mut w, p, id) = ahead(Roof);
@@ -345,7 +345,7 @@ fn the_roof_is_the_pyramid_and_can_be_stood_on() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn roof_edits_use_their_own_shapes() {
     // mask 10 (`LeftHalfPyramidRamp`): a 35 degree slab rising towards the builder's right (+Z)
     let (mut w, p, id) = ahead(Roof);
@@ -361,7 +361,7 @@ fn roof_edits_use_their_own_shapes() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn ramp_edits_use_their_own_meshes() {
     // full ramp: 35 degrees, rising east; half ramp (mask 24): only one side, with a rim
     let (mut w, p, id) = ahead(Ramp);
@@ -389,7 +389,7 @@ fn ramp_edits_use_their_own_meshes() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn edited_floors_keep_their_rims() {
     // mask 5 (`RightHalfFloor`): a 1 m rim along the cut, here along X at z = -50
     let (mut w, p, id) = ahead(Floor);
@@ -407,7 +407,7 @@ fn edited_floors_keep_their_rims() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn a_wall_pushes_the_player_back_a_ramp_lifts() {
     // `BuildingPart.RepositionPlayer`: walls push back in 0.3 m steps ...
     let (mut w, p) = builder();
@@ -433,7 +433,7 @@ fn a_wall_pushes_the_player_back_a_ramp_lifts() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn an_opening_does_not_stop_an_edit() {
     // the edit ray misses every solid in a window and hits the wall's `BuildingEdit` box
     let (mut w, p, id) = wall(495);
@@ -495,7 +495,7 @@ fn drag(path: &[usize]) -> u32 {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn ramp_drags_reach_exactly_the_edit_table() {
     // every drag over up to 4 tiles: the masks are the 28 of `RampBuilding`, no more, no less
     let w = World::new(data(), "Practice", 1).unwrap();
@@ -528,7 +528,7 @@ fn ramp_drags_reach_exactly_the_edit_table() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn every_ramp_edit_takes_the_shape_of_its_drag() {
     for (path, mask, option, yaw, mirrored) in RAMP_DRAGS {
         assert_eq!(drag(path), mask, "{path:?}");
@@ -566,7 +566,7 @@ fn every_ramp_edit_takes_the_shape_of_its_drag() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn every_edited_ramp_can_be_walked_up() {
     // from the ground at the low end, walk the path (a full ramp: across it) to the high end
     for (path, mask, option, ..) in RAMP_DRAGS {
@@ -613,7 +613,7 @@ fn every_edited_ramp_can_be_walked_up() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn an_edit_confirms_on_the_ramps_tiles() {
     // B4: an edited ramp seen from its low side shows no front face over most of its tiles; the
     // edit still confirms there (`Building.ConfirmEdit` changes the piece being edited), but a

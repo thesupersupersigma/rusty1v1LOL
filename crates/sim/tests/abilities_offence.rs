@@ -85,7 +85,7 @@ fn give(w: &mut World, p: EntityId, id: &str) {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn combust_burns_whoever_enters_then_blows_up() {
     // Pyro at 10: heat wave 7.5 m for 3 s; burn = ceil(200 * 10 * 0.01) = 20 dps, (int)(20 * 0.5) = 10 every
     // 0.5 s for 3 s, refreshed every 1 s inside; blast at 3 s: multiplier 40 * 0.01 = 0.4 -> ceil(200 * 0.4) = 80.
@@ -133,7 +133,7 @@ fn combust_burns_whoever_enters_then_blows_up() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn combust_spares_who_is_outside_and_its_blast_ends_the_slot() {
     // At 9 m (beyond 7.5 m + the capsule) nothing; the slot is activated for `HeatWaveDuration` 3 s, then
     // cools down 11 s.
@@ -156,7 +156,7 @@ fn combust_spares_who_is_outside_and_its_blast_ends_the_slot() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn inescapable_heat_speeds_every_holder_on_any_new_burn() {
     // Inescapable Heat 10: +35 % speed for 3 s whenever a burn is applied anywhere (static `OnBurnApplied`):
     // the burning Pyro and a second Pyro far away both get it; a refresh of the burn does not.
@@ -188,7 +188,7 @@ fn inescapable_heat_speeds_every_holder_on_any_new_burn() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn electro_orb_zone_hurts_and_slows_every_tick_interval() {
     // Electro Orb 10: the orb (15 m/s, +2 m/s^2) leaves 0.19 s (4 ticks) after the press; where it touches, a
     // 6.5 m zone for 4 s: ZoneDamageMultiplier * ZoneTickInterval = 0.1 * 0.25 = 0.025 -> ceil(200 * 0.025) = 5
@@ -232,7 +232,7 @@ fn electro_orb_zone_hurts_and_slows_every_tick_interval() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn conductivity_heals_the_owner_in_his_own_zone() {
     // Conductivity 10: per zone tick on its owner, ceil(MaxArmor * (6 / ZoneDuration 4) * 0.01) =
     // ceil(100 * 0.015) = 2 armour (`ConductivityBehaviour.OnPlayerHit`); his own zone does not hurt him.
@@ -264,7 +264,7 @@ fn conductivity_heals_the_owner_in_his_own_zone() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn dragons_grasp_catches_immobilises_and_pulls() {
     // Dragon's Grasp 10: the chain (65 m/s, 0.65 s, a 1.5 m sphere against players) hits b 20 m away: b is
     // immobilised 0.5 s (10 ticks), takes ceil(200 * 10 * 0.01) = 20, then is pulled to 2 m in front of and 0.5 m
@@ -319,7 +319,7 @@ fn dragons_grasp_catches_immobilises_and_pulls() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn dragons_grasp_refunds_its_cooldown_on_a_miss() {
     // A miss (lifetime over, nothing hit): `ReduceCooldown(RefundOnMiss 5.5)`. Between the two ticks the cooldown
     // drops by the step's 0.05 and the 5.5.
@@ -351,7 +351,7 @@ fn dragons_grasp_refunds_its_cooldown_on_a_miss() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn aqua_cannon_roots_then_beams_every_fire_rate() {
     // Aqua Cannon 10: rooted and channelling 0.5 + 5 s; from 0.5 s (tick 10) every FireRate 0.1 s (2 ticks)
     // each enemy on the beam takes DpsPercentage * FireRate = 0.8 * 0.1 -> 200 * 0.080000006 = 16.000002 ->
@@ -395,7 +395,7 @@ fn aqua_cannon_roots_then_beams_every_fire_rate() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn aqua_cannon_cancels_on_a_second_press() {
     // `Ability1` pressed while it runs: `CancelActiveAbility` → the cooldown starts and the slot deactivates at once
     // (`SuppressCancellationThrow`), the cannon, rooting and channel end.
@@ -434,7 +434,7 @@ fn aqua_cannon_cancels_on_a_second_press() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn a_grasp_interrupts_a_firing_aqua_cannon() {
     // `InterruptAbilities` stops the cannon; the grasp's `ImmobilizeStatus` (same id) only refreshes the cannon's,
     // which the cannon then removes: the pull starts the next tick.
@@ -477,7 +477,7 @@ fn a_grasp_interrupts_a_firing_aqua_cannon() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn oceans_fury_turns_on_below_half_health() {
     // Ocean's Fury 10: at health / max <= 0.5, damage taken x (1 - 0.4) = 0.6 and dealt x 1.4; off again above.
     let (mut w, p, b) = duel("lol.1v1.champions.poseidon", 5.0);
@@ -502,7 +502,7 @@ fn oceans_fury_turns_on_below_half_health() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn spiritual_presence_needs_the_grasp_to_hurt() {
     // `OnDealtDamage` with `DamageSourceID == TriggerAbility` (the grasp) only: another ability's hit gives nothing.
     let (mut w, p, b) = duel("lol.1v1.champions.jade", 5.0);
@@ -520,7 +520,7 @@ fn spiritual_presence_needs_the_grasp_to_hurt() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn electrostorm_follows_its_user_and_never_hurts() {
     // Electrostorm (no champion has it): channel 0.7 s with `PowerUp`, the storm 0.2 s (4 ticks) later, 7 m
     // around its user for 4 s. Its ability is no `IDamagingAbility`, so `DamagingAreaBehaviour.ApplyDamage` throws
@@ -570,7 +570,7 @@ fn electrostorm_follows_its_user_and_never_hurts() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn smoke_cloud_sits_at_the_feet_for_its_duration() {
     // Smoke Cloud at 10 (no champion has it): a cloud of `CloudRadius` 10 at the user's feet for `CloudDuration`
     // 9 s (180 ticks); the slot is activated as long (`IDurationAbility`), then cools down 11 s.
@@ -602,7 +602,7 @@ fn smoke_cloud_sits_at_the_feet_for_its_duration() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn offence_abilities_are_deterministic() {
     // Same inputs, same hashes (every family state is hashed and restored).
     let run = || {
@@ -619,7 +619,7 @@ fn offence_abilities_are_deterministic() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn dragons_grasp_pulls_a_practice_dummy() {
     // Dummies do not run the movement step: the pull moves their body directly (inferred). From 17.7 m (the
     // `ability_dragons_grasp` scenario) dummy #0 ends 2 m in front of and 0.5 m right of the player.

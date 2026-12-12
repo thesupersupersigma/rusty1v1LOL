@@ -128,7 +128,7 @@ fn twice(f: impl Fn() -> u64) {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn the_modes_have_the_originals_values() {
     let m = |n: &str| data().modes.mode(n).unwrap().clone();
     // `modes_decoded.csv`: (win, teams, number of teams, respawn, target score, length, scene).
@@ -181,7 +181,7 @@ fn the_modes_have_the_originals_values() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn one_v_one_competitive_last_player_standing() {
     let run = || {
         let (mut w, p, _) = started("1v1_Competitive", 2, 11);
@@ -258,7 +258,7 @@ fn last_team_standing(mode: &str, seed: u64) -> u64 {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn team_modes_last_team_standing() {
     for (mode, seed) in [("2v2", 1), ("3v3", 2), ("4v4", 3), ("Teams_2v2", 4)] {
         twice(|| last_team_standing(mode, seed));
@@ -289,7 +289,7 @@ fn score_based(mode: &str, n: usize, seed: u64) -> u64 {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn score_modes_respawn_and_time_out_on_the_top_score() {
     for (mode, n, seed) in [
         ("FFA_Normal", 3, 5),
@@ -306,7 +306,7 @@ fn score_modes_respawn_and_time_out_on_the_top_score() {
 /// `max(RespawnDelay, MinRespawnTime)`); until the master fixed it, a victim with a higher id than its
 /// killer respawned a step early (the avatar loop ticked its timer in the step it died).
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn respawn_takes_exactly_two_seconds_whoever_kills() {
     let (mut w, p, _) = started("FFA_Normal", 2, 22);
     let two = (2.0 / w.cfg.dt).round() as u64;
@@ -316,7 +316,7 @@ fn respawn_takes_exactly_two_seconds_whoever_kills() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn custom_team_modes_score_per_team_of_one() {
     // `NumberOfTeams` 8 and `MaxPlayers` 8: every player is a team of its own, so team scores are the
     // player's (`TeamScoreBasedWinCondition`).
@@ -332,7 +332,7 @@ fn custom_team_modes_score_per_team_of_one() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn a_tie_on_time_out_names_the_top_scorers() {
     let run = || {
         let (mut w, p, _) = started("Arena", 2, 21);
@@ -346,7 +346,7 @@ fn a_tie_on_time_out_names_the_top_scorers() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn free_for_all_ends_at_the_target_score() {
     let run = || {
         let (mut w, p, _) = started("FreeForAll", 4, 12);
@@ -360,7 +360,7 @@ fn free_for_all_ends_at_the_target_score() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn a_score_mode_ends_when_the_opponents_leave() {
     let (mut w, p, _) = started("FFA_Normal", 3, 13);
     let mut ev = Vec::new();
@@ -372,7 +372,7 @@ fn a_score_mode_ends_when_the_opponents_leave() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn party_never_ends() {
     let run = || {
         let (mut w, p, _) = started("Party", 3, 14);
@@ -394,7 +394,7 @@ fn party_never_ends() {
 
 /// Custom1v1Map's `Bouncepad` throws a landing player up at 2000 / 40 = 50 m/s.
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn the_bounce_pad_throws_players_up() {
     let run = || {
         let (mut w, p, _) = started("1v1_Custom", 2, 15);
@@ -431,7 +431,7 @@ fn the_bounce_pad_throws_players_up() {
 
 /// Custom1v1Map's `DeleteBuildingsButton` kills every build when a player touches it.
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn the_delete_buildings_button_clears_the_builds() {
     let (mut w, p, _) = started("1v1_Custom", 2, 16);
     let wall = PlayerInput {
@@ -476,7 +476,7 @@ fn the_delete_buildings_button_clears_the_builds() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn the_party_host_destroys_all_buildings() {
     let (mut w, p, _) = started("Party", 3, 17);
     let wall = PlayerInput {
@@ -514,7 +514,7 @@ fn the_party_host_destroys_all_buildings() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn custom_team_modes_keep_the_lobby_picks() {
     // `TeamUtils.UpdateTeams` with `CanSelectTeamInLobby`: picks stay; no pick → `PartyInfo.GetOpenTeam`
     // (the first team with the fewest players).

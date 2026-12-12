@@ -1182,7 +1182,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn the_table_parses() {
         let t = table();
         assert_eq!(t.projectiles.len(), 5);

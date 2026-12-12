@@ -634,7 +634,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn friends_by_display_name() {
         let b = dev("social_friends");
         let (a, a_id) = named(&b, "Alpha");
@@ -695,7 +695,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn a_party_invites_joins_plays_and_kicks() {
         let b = dev("social_party");
         let (a, a_id) = named(&b, "Alpha");
@@ -842,7 +842,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn declined_invites_are_told_once_and_absent_members_leave() {
         let b = dev("social_presence");
         let (a, a_id) = named(&b, "Alpha");

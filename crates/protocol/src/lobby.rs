@@ -716,7 +716,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn rooms_hold_the_modes_players_and_teams_start_full() {
         let d = data();
         let mut lobby = Lobby::new(&d, "1v1", 0, 0);
@@ -740,7 +740,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn a_signed_player_plays_its_champion_at_the_accounts_level() {
         let d = data();
         let mut lobby = Lobby::new(&d, "1v1", 0, 0);
@@ -796,7 +796,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn a_player_wears_only_its_champions_skins() {
         // `PlayerSkinManager.IsInvalidChampionSkin`: Violet asking for Quick's Cyber wears Violet's default; Shadow
         // asking for its Ninja wears it.
@@ -849,7 +849,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn a_queue_of_min_players_starts_after_the_autostart_wait() {
         // FFA_Normal: 2-8 players, `MaxWaitTimeUntilAutostart` seconds.
         let d = data();
@@ -867,7 +867,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn two_in_the_queue_get_a_room_and_a_third_waits() {
         let d = data();
         let mut lobby = Lobby::new(&d, "1v1", 0, 2);
@@ -889,7 +889,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn rooms_run_side_by_side_and_close_when_empty() {
         let d = data();
         let mut lobby = Lobby::new(&d, "1v1", 0, 2);
@@ -918,7 +918,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn a_leaver_loses_in_a_room_and_leaves_the_queue_before_one() {
         let d = data();
         let mut lobby = Lobby::new(&d, "1v1", 0, 2);
@@ -939,7 +939,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn play_again_is_a_new_connection_matched_again() {
         let d = data();
         let mut lobby = Lobby::new(&d, "1v1", 0, 2);
@@ -960,7 +960,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn a_party_plays_on_one_team() {
         // Join order 1, 2, 3, 4: by rank alone the teams would be 1+4 and 2+3.
         let d = data();
@@ -980,7 +980,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn a_party_waits_for_its_members_and_is_never_split() {
         let d = data();
         let mut lobby = Lobby::new(&d, "1v1", 0, 0);
@@ -1006,7 +1006,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn a_party_that_never_gathers_goes_after_the_wait() {
         let d = data();
         let mut lobby = Lobby::new(&d, "1v1", 0, 0);
@@ -1023,7 +1023,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn a_party_in_a_custom_game_gets_its_own_room() {
         // `1v1` is a custom game: the party plays it alone, the stranger keeps waiting.
         let d = data();
@@ -1040,7 +1040,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn the_rating_window_widens_like_the_original() {
         // `BoxFight_1v1_Competitive`: InitialRange 10, RangeIncreaseTime 2, factor 6000, hard ×6 from 8 s.
         let d = data();
@@ -1072,7 +1072,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn close_ratings_match_at_once_and_far_ones_after_the_window_widens() {
         // Ranked (competitive). Four connected: inc = 6000 / 4 = 1500 every 2 s.
         let d = data();
@@ -1099,7 +1099,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn below_low_population_a_ranked_mode_matches_first_come() {
         // `1v1` is PhotonRanked but not competitive: with fewer than 100 online, ratings do not matter.
         let d = data();
@@ -1115,7 +1115,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn a_party_searches_with_its_first_members_rating_and_stays_whole() {
         // `Teams_2v2_Competitive` (4 players, ranked): the party (0, 3000) searches with 0 and takes the two near 0.
         let d = data();
@@ -1142,7 +1142,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn bots_still_fill_a_rated_room() {
         // `MiniBattleRoyaleBots` (IsBRBotsMode, competitive): two humans far apart wait; once matched, bots fill the room.
         let d = data();
@@ -1161,7 +1161,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn bad_hellos_are_turned_away() {
         let d = data();
         let mut lobby = Lobby::new(&d, "1v1", 0, 2);

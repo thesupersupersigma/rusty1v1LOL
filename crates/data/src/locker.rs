@@ -150,7 +150,7 @@ mod tests {
     use super::*;
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn the_shipped_file_validates() {
         let path =
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/original/locker.ron");

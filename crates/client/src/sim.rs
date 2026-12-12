@@ -648,7 +648,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn interpolates_between_the_last_two_ticks() {
         let mut s = sim(None);
         let before = s.world().avatar(s.me).unwrap().pos;
@@ -665,7 +665,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn script_drives_the_player_and_teleports_do_not_smear() {
         let to = Vec3::new(63.0, 0.5, -50.0);
         let steps = vec![
@@ -712,7 +712,7 @@ pub(crate) mod tests {
     /// Offline Practice through the in-process loopback ends in the same state as the bare sim
     /// (what `simcli` runs) for every shipped scenario.
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn loopback_matches_the_bare_sim_on_every_scenario() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/simcli/scenarios");
         let mut files: Vec<_> = std::fs::read_dir(dir)
@@ -760,7 +760,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn offline_plays_the_accounts_level() {
         let d = data();
         let look = (d.skins.default.as_str(), "", "lol.1v1.champions.violet");

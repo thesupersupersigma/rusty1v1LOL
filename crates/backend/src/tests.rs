@@ -61,7 +61,7 @@ pub fn guest(b: &Backend) -> String {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn guests_get_an_account_and_choose_a_unique_name() {
     let b = dev("names");
     assert_eq!(call(&b, "", "GET", "/me", "").0, 401);
@@ -122,7 +122,7 @@ fn guests_get_an_account_and_choose_a_unique_name() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn a_new_recovery_code_replaces_the_old_one() {
     let b = dev("recovery");
     assert_eq!(
@@ -175,7 +175,7 @@ fn a_new_recovery_code_replaces_the_old_one() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn guests_are_off_without_dev_mode() {
     let cfg = Config {
         db: temp_db("nodev"),
@@ -187,7 +187,7 @@ fn guests_are_off_without_dev_mode() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn the_profile_is_imported_once_and_clients_cannot_write_stats() {
     let b = dev("profile");
     let t = guest(&b);
@@ -273,7 +273,7 @@ fn the_profile_is_imported_once_and_clients_cannot_write_stats() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn a_counted_match_moves_the_hidden_mmr() {
     let b = dev("mmr");
     let id = |t: &str| call(&b, t, "GET", "/me", "").1["id"].as_u64().unwrap();
@@ -311,7 +311,7 @@ fn a_counted_match_moves_the_hidden_mmr() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn migrations_run_once() {
     let cfg = Config {
         db: temp_db("migrate"),
@@ -412,7 +412,7 @@ fn access_tokens_are_checked() {
 }
 
 #[test]
-#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn an_access_identity_is_one_account() {
     let cfg = Config {
         db: temp_db("access"),
