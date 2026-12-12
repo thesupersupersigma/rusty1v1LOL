@@ -6,8 +6,8 @@ usage() {
 usage: tools/package.sh <target> [--out <dir>] [--help]
 
 Release build of the client (and, except for the web, the server rusty1v1-server) for one target,
-packed with the data pack and a README.txt into <dir>/rusty1v1-<version>-<target>.tar.gz or .zip
-(default dir: dist/release/). Never any assets.
+packed with a README.txt into <dir>/rusty1v1-<version>-<target>.tar.gz or .zip (default dir:
+dist/release/). Never anything from the original game: no assets, no data/.
 
 Targets: x86_64-unknown-linux-gnu, aarch64-unknown-linux-gnu, x86_64-pc-windows-msvc,
 aarch64-pc-windows-msvc, x86_64-pc-windows-gnu, universal-apple-darwin (macOS only),
@@ -82,20 +82,25 @@ case $kind in
     run="serve this folder with a web server that sends .wasm as application/wasm; open index.html through it"
     ;;
 esac
-copy_data "$stage"
-
 if [ $kind = web ]; then
+  data="copy it next to index.html and name it data/."
   assets="copy your asset folder (the one with manifest.ron) next to index.html and name it assets/.
 This folder then holds the original game's art: keep it private."
 else
+  data="copy it next to the program and name it data/ (the server also takes --data <dir>)."
   assets="start the game with --assets <dir> (the folder that holds manifest.ron),
 or put that folder next to the program and name it assets/."
 fi
 cat > "$stage/README.txt" <<README
 rusty1v1LOL $version ($target)
 
-In here: the game and its data tables (data/). The original game's art and sounds are NOT
-included; without them you get placeholder shapes and no sound.
+In here: the game. NOT included: anything from the original 1v1.LOL. The game cannot start
+without its data tables, and without the original art and sounds you get placeholder shapes
+and no sound.
+
+The data tables: make them from your own copy of 1v1.LOL (the Steam build is free) with the
+source code's tools/gen-data.sh, which writes data/original/ (docs/port/datapack.md); then
+$data
 
 To supply the original assets:
 $assets
@@ -114,8 +119,8 @@ $exe --help lists every option; docs/port/selfhost.md in the source has the whol
 README
 fi
 
-# Releases carry no game assets: refuse to pack anything that is not on this list.
-extra=$(cd "$stage" && find . ! -type d ! -path './data/*.ron' ! -path ./data/README.md ! -path ./README.txt \
+# Releases carry nothing from the original game: refuse to pack anything that is not on this list.
+extra=$(cd "$stage" && find . ! -type d ! -path ./README.txt \
   ! -path ./rusty1v1 ! -path ./rusty1v1.exe ! -path ./rusty1v1-server ! -path ./rusty1v1-server.exe ! -path ./index.html ! -path ./rusty1v1.js ! -path ./rusty1v1_bg.wasm)
 [ -z "$extra" ] || die "unexpected files in the package: $extra"
 

@@ -1,7 +1,7 @@
 # rusty1v1LOL's server as a container image, for Coolify's Docker Compose resource (docs/port/deploy.md).
-# Only the server is built (no Bevy). The image holds no game art or audio: the web build comes in as a
-# read-only bind mount on /srv/web, the backend's database lives in /data (a bind mount or volume), and the
-# game data (data/original, numbers only) is copied in from the repo. Build context: the repo's root.
+# Only the server is built (no Bevy). The image holds nothing from the original game: the web build comes in as a
+# read-only bind mount on /srv/web, the game data (data/original, made by tools/gen-data.sh) as a read-only mount on
+# /app/data, and the backend's database lives in /data (a bind mount or volume). Build context: the repo's root.
 FROM rust:1.100.1-bookworm AS build
 WORKDIR /src
 COPY . .
@@ -20,10 +20,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf 
 RUN useradd --uid 1000 --create-home rusty1v1 && mkdir /data && chown rusty1v1 /data
 WORKDIR /app
 COPY --from=build /usr/local/bin/rusty1v1-server /app/
-# The binary finds data/ next to itself (`--data`/RUSTY1V1_DATA to use a mounted copy instead).
-COPY data/original /app/data
 USER rusty1v1
+# The game data: mount it here read-only (deploy/docker-compose.yml); without it the server stops at start and says so.
 ENV RUSTY1V1_BIND=0.0.0.0:9800 \
+    RUSTY1V1_DATA=/app/data \
     RUSTY1V1_WEB_ROOT=/srv/web
 # TCP: the web build, the game's WebSocket and the API. UDP: QUIC, only with RUSTY1V1_UDP_BIND / --udp-bind (a
 # self-hosted server, docs/port/selfhost.md); declaring it publishes nothing, so Coolify's app is unchanged.

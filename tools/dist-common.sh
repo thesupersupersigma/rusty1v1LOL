@@ -57,8 +57,9 @@ check_mingw_exe() {
   fi
 }
 
-# Puts the committed data pack into $1/data, where the client looks for it.
+# Puts the data pack (data/original, made by tools/gen-data.sh) into $1/data, where the client looks for it.
 copy_data() {
+  [ -f "$ROOT/data/original/modes.ron" ] || die "no data/original: make it from your copy of the game with tools/gen-data.sh"
   rm -rf "$1/data"
   mkdir -p "$1/data"
   cp -r "$ROOT/data/original/." "$1/data/"

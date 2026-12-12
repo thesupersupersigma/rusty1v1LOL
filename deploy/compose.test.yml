@@ -1,7 +1,9 @@
 # A local test of the image, never Coolify's (Task 14): its own project, network and volume, reachable only from
 # this machine on 127.0.0.1:19800.
-# The live folder is a scratch copy made with tools/publish-web.sh --to ../target/live (never /storage/rusty1v1):
+# The live folder is a scratch copy made with tools/publish-web.sh --to ../target/live (never /storage/rusty1v1), and
+# the game data a copy in it:
 #   cd ~/rusty1v1LOL && mkdir -p target/live && tools/publish-web.sh --from <a web build> --to target/live
+#   cd ~/rusty1v1LOL && rsync -a --delete data/original/ target/live/data/
 #   cd ~/rusty1v1LOL/deploy
 #   docker compose -p rusty1v1-test -f docker-compose.yml -f compose.test.yml up -d --build
 #   curl -s http://127.0.0.1:19800/healthz
@@ -13,6 +15,7 @@ services:
       - "127.0.0.1:19800:9800"
     volumes: !override
       - ../target/live:/srv/live:ro
+      - ../target/live/data:/app/data:ro
       - test-data:/data
     networks:
       - test

@@ -26,6 +26,10 @@ services:
       # (docs/port/deploy.md §1), never by a build. The folder is mounted, not web/ itself: the script swaps web/
       # in with a rename, and a bind mount of web/ would keep serving the old folder until a restart.
       - /storage/rusty1v1:/srv/live:ro
+      # The game data (numbers from the original game, not in git): a copy of the checkout's data/original, made by
+      # tools/gen-data.sh and copied there by hand before a redeploy (docs/port/deploy.md §1b). The server stops at
+      # start if it is missing.
+      - /storage/rusty1v1/data:/app/data:ro
       # The backend's database (one SQLite file; a backup is a copy of it). Make the folder once, owned by
       # uid 1000: sudo mkdir -p /storage/rusty1v1 && sudo chown 1000:1000 /storage/rusty1v1
       - /storage/rusty1v1:/data

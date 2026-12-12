@@ -1,6 +1,6 @@
 name: CI
 
-# Checks only. No game assets here or anywhere in CI: ignored/ is not in git.
+# Checks only. Nothing from the original game here or anywhere in CI: ignored/ and data/original/ are not in git.
 on:
   push:
     branches: [master]
@@ -26,8 +26,8 @@ jobs:
       - name: Rust (version from rust-toolchain.toml)
         run: rustup toolchain install --no-self-update
       - uses: Swatinem/rust-cache@v2
-      # Left out: `datagen --check` (it reads ignored/re/, which CI does not have). `cargo test`
-      # validates data/original.
+      # Left out: `datagen --check` (it reads ignored/re/, which CI does not have). Without data/original the
+      # tests that need it are ignored ("needs data/original"); a small made-up pack checks loading and validation.
       - run: cargo fmt --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       # The browser build has its own code paths (cfg wasm32); only the client is built for it.

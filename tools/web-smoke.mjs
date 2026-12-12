@@ -16,7 +16,7 @@
 // `wss://`, as behind Cloudflare. Build first: tools/build-web.sh, cargo build --release -p rusty1v1-server.
 //
 // Since v0.14.0 (Coolify, docs/port/deploy.md): `--docker <image>` runs every server as a container of that image
-// (deploy/Dockerfile; the web build mounted read-only, the port on 127.0.0.1 only), and `--lobby <url>` sends the
+// (deploy/Dockerfile; the web build and data/original mounted read-only, the port on 127.0.0.1 only), and `--lobby <url>` sends the
 // boot and flow runs to a server that is already running, e.g. the compose test project on http://127.0.0.1:19800.
 // `party` (Task 14, docs/port/backend.md §9.3): two pages sign in as LAN guests, become friends, form a party and the
 // leader's Play queues both for FFA_Normal; both must play a match. It needs a server with guest accounts: the
@@ -372,7 +372,7 @@ const wanted = (label) => (only ? only === label : label !== 'flow-tls');
 const serve = (port, extra, label) => docker
   ? (containers.push(`rusty1v1-smoke-${port}`),
     run('docker', ['run', '--rm', '--name', `rusty1v1-smoke-${port}`, '-p', `127.0.0.1:${port}:9800`, '-v', `${web}:/srv/web:ro`,
-      docker, ...extra], label))
+      '-v', `${join(root, 'data/original')}:/app/data:ro`, docker, ...extra], label))
   : run(server, ['--bind', `127.0.0.1:${port}`, '--web-root', web, ...extra], label);
 // One player per room: the developer URL plays Practice online alone.
 serve(GAME_PORT, ['--mode', 'Practice', '--max-players', '1'], 'rusty1v1-server');
