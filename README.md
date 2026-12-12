@@ -8,9 +8,10 @@ from.
 It runs natively on Linux, Windows and macOS, and in the browser through WebAssembly at
 **[1v1.thesupersupersigma.com](https://1v1.thesupersupersigma.com)**.
 
-> Not affiliated with or endorsed by JustPlay.LOL. No art, models, sounds or code of the original game are in this
-> repository or its releases. `data/original/` holds the game's numbers and layouts (weapon stats, map placements, UI
-> layouts) that the port needs to play the same.
+> Not affiliated with or endorsed by JustPlay.LOL. No art, models, sounds, code or data of the original game are in
+> this repository or its releases. The game's numbers and layouts (weapon stats, map placements, UI layouts) that the
+> port needs to play the same are made from your own copy of the game by `tools/gen-data.sh`, into `data/original/`
+> ([docs/port/datapack.md](docs/port/datapack.md)).
 
 ---
 
@@ -24,8 +25,11 @@ straight away; save the **recovery code** from your profile to sign in on anothe
    unpack it somewhere you can write to.
 2. Run **`rusty1v1`** (`rusty1v1.exe` on Windows). It plays on the public server by default; the lobby's
    **Join server** button picks another one. Run `rusty1v1 --help` for the options.
-3. The packages carry no game art, so the game draws placeholder shapes and plays no sound until you add an `assets/`
-   folder next to it ([docs/port/ci.md](docs/port/ci.md), "Adding the assets to a download").
+3. The packages carry nothing from the original game. The game needs its data to start: make it from your own copy
+   of 1v1.LOL (the Steam build is free) with the source's `tools/gen-data.sh` and put `data/original/` next to the
+   program as `data/` ([docs/port/datapack.md](docs/port/datapack.md)). Without game art it draws placeholder shapes
+   and plays no sound until you add an `assets/` folder next to it ([docs/port/ci.md](docs/port/ci.md), "Adding the
+   data and the assets to a download").
 
 ---
 
@@ -55,8 +59,8 @@ rusty1v1LOL is ported from the original game, not remade from memory.
 - **Mapped first:** `docs/map/` describes how the original works, from its decompiled code and its scenes, with the
   source file and line for each rule. Each port note in `docs/port/` cites the same way, and marks a guess as
   **(inferred)**.
-- **Data from the game itself:** `tools/datagen` regenerates `data/original/` from the game's files, and
-  `datagen --check` fails if it's stale.
+- **Data from the game itself:** `tools/gen-data.sh` makes `data/original/` from the game's files (`tools/datagen` is
+  its last step), and `datagen --check` fails if it's stale.
 - **One simulation, everywhere:** all gameplay rules live in an engine-free crate (`rusty1v1-sim`) that the server,
   the client and offline play share. It's deterministic; scenario tests pin its results bit for bit.
 - **Netcode:** two real clients play full matches over WebSocket and QUIC against a local server in the tests, with
@@ -91,7 +95,14 @@ git clone https://github.com/thesupersupersigma/rusty1v1LOL
 cd rusty1v1LOL
 cargo build --release -p rusty1v1-client -p rusty1v1-server
 cargo test --workspace
+tools/gen-data.sh --game <your 1v1.LOL install folder> --bake <Unity bake output>
 ```
+
+Without the game data the build and the tests still work: the tests that need it are ignored and say so. Today the
+generator completes only from the AssetRipper export the data was first made from: a new export names and numbers some
+assets differently, which `datagen` does not handle yet ([docs/port/datapack.md](docs/port/datapack.md)).
+`tools/gen-data.sh --help` lists what it needs (Python, a .NET SDK) and downloads, and the Unity bake is in
+[docs/port/character.md](docs/port/character.md).
 
 The web build is `tools/build-web.sh`, the release packages `tools/package.sh <target>`. How to play, the command line
 and the controls: [docs/port/client.md](docs/port/client.md). Releases and CI: [docs/port/ci.md](docs/port/ci.md).
@@ -101,7 +112,7 @@ and the controls: [docs/port/client.md](docs/port/client.md). Releases and CI: [
 | `crates/sim` | The engine-free, authoritative game rules |
 | `crates/client` | The Bevy client: menus, modes, rendering, sound, input |
 | `crates/protocol`, `crates/server`, `crates/backend` | Network protocol, the game server, accounts and progression |
-| `crates/data`, `data/` | Typed game data and the RON data pack |
+| `crates/data`, `data/` | Typed game data and the RON data pack (`data/original/` is made locally, not in git) |
 | `tools/` | Data generation, asset checks, the character bake, scenario runner, build and deploy scripts |
 | `docs/map/`, `docs/port/` | How the original works, and how each part was ported |
 
