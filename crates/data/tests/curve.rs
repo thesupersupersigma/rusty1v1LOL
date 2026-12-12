@@ -13,6 +13,7 @@ struct Sample {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn matches_python_reference() {
     let p: PlayerFile = io::load(Path::new(concat!(
         env!("CARGO_MANIFEST_DIR"),

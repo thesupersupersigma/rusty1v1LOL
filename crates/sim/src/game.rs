@@ -623,6 +623,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn every_online_mode_has_a_match() {
         let d = data();
         let on = |n: &str| Match::applies(d.modes.mode(n).unwrap());
@@ -631,6 +632,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn a_kill_ends_and_a_time_out_ties() {
         let d = data();
         let m1 = d.modes.mode("1v1").unwrap();
@@ -670,6 +672,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn a_party_plays_on_one_team() {
         let d = data();
         let m2 = d.modes.mode("2v2").unwrap();
@@ -691,6 +694,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn teams_pair_the_first_and_the_last() {
         let d = data();
         let m4 = d.modes.mode("4v4").unwrap(); // 2 teams, 8 players
@@ -712,6 +716,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn last_team_standing_and_team_scores() {
         let d = data();
         let m2 = d.modes.mode("2v2").unwrap();
@@ -732,6 +737,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn score_based_needs_a_unique_top() {
         let d = data();
         let ffa = d.modes.mode("FFA_Normal").unwrap(); // no target score, 120 s

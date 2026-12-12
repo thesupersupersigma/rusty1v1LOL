@@ -333,6 +333,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn one_shrink_to_nothing_and_ten_percent_a_second() {
         // BoxFight: R 40, no wait, one 120 s shrink to the minimum, 10 % per 1 s tick.
         let (d, mode) = def();

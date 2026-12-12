@@ -1,0 +1,24 @@
+(
+  divisions: [
+    (
+      id: "x248",
+      sprite: "x249",
+      bg_color: (0.5, 0.5, 0.5, 0.5),
+      rank_color: (0.5, 0.5, 0.5, 0.5),
+    )],
+  tiers: [
+    (
+      xp: 1,
+      rank_id: "x250",
+      division: "x248",
+    )],
+  xp_per_rank: [
+    ("x250", [
+      1])],
+  rating: [
+    (
+      rating: 1,
+      reward: 1,
+      punish: 1,
+    )],
+)

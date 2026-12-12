@@ -9,6 +9,7 @@ use std::path::Path;
 use std::time::Duration;
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn a_correction_does_not_bring_the_platform_back() {
     let data =
         DataPack::load_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/original"))

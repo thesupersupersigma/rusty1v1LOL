@@ -13,11 +13,13 @@ fn pack() -> DataPack {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn loads_and_validates() {
     pack().validate().expect("validate");
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn every_file_round_trips() {
     let p = pack();
     let out = [
@@ -46,6 +48,7 @@ fn every_file_round_trips() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn cross_file_rules_reject_mistakes() {
     let base = pack();
     let bad = |needle: &str, edit: &dyn Fn(&mut DataPack)| {

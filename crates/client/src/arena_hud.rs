@@ -207,6 +207,7 @@ mod tests {
     use super::*;
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn which_arena_modes_show_the_counters() {
         let data = crate::sim::tests::data();
         let m = |n: &str| data.modes.mode(n).unwrap().clone();

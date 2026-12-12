@@ -1,0 +1,39 @@
+(
+  scene: "Maps/x247",
+  mode: "x245",
+  bounds: (
+    min: (-10.0, 0.0, -10.0),
+    max: (10.0, 5.0, 10.0),
+  ),
+  spawns: (
+    single: [
+      (
+        name: "x134",
+        position: (1.0, 0.5, 2.0),
+        rotation: (0.0, 0.0, 0.0, 1.0),
+      )],
+    ffa: [],
+    teams: [],
+  ),
+  non_buildable: [],
+  layers: [
+    (
+      index: 1,
+      name: "x38",
+      collides_with: [
+        "x38"],
+    )],
+  colliders: [
+    (
+      path: "x168",
+      layer: "x38",
+      tag: "x82",
+      is_trigger: false,
+      center: (0.0, 0.5, 0.0),
+      half_extents: (1.0, 0.5, 1.0),
+      rotation: (0.0, 0.0, 0.0, 1.0),
+    )],
+  dummies: [],
+  spawn_height: 0.0,
+  spawn_edge_offset: 0.0,
+)

@@ -18,12 +18,14 @@ fn load() -> (String, BuildingFile) {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn round_trip_is_byte_identical() {
     let (text, file) = load();
     assert_eq!(io::to_ron(&file).unwrap(), text);
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn golden_values() {
     let (_, b) = load();
     let c = &b.constants;
@@ -149,6 +151,7 @@ fn golden_values() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn shape_colliders_match_the_prefabs() {
     let (_, b) = load();
     let [wall, floor, ramp, roof] = &b.pieces[..] else {
@@ -225,6 +228,7 @@ fn shape_colliders_match_the_prefabs() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn validate_rejects_bad_data() {
     let (_, good) = load();
     let mut b = good.clone();

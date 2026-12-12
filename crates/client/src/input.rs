@@ -751,6 +751,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn default_bindings_come_from_the_original() {
         let m = keymap();
         let expect = [
@@ -854,6 +855,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn rebound_keys_replace_the_originals_and_name_back() {
         let file = &data().input_actions;
         let mut over = BTreeMap::new();

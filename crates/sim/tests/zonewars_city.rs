@@ -58,6 +58,7 @@ fn team(w: &World, p: EntityId) -> Option<u8> {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn both_city_modes_are_zone_wars_on_citymap() {
     for mode in MODES {
         let w = World::new(data(), mode, 1).unwrap();
@@ -103,6 +104,7 @@ fn both_city_modes_are_zone_wars_on_citymap() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn citymap_collision_is_what_the_player_meets() {
     // `CityMap.unity`: 534 box colliders, 66 mesh colliders (all convex, layer 16); two of them, on
     // `Building_House_08` and `_07`, have no mesh (`m_Mesh: {fileID: 0}`: they collide with nothing). The 47
@@ -121,6 +123,7 @@ fn citymap_collision_is_what_the_player_meets() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn citymap_holds_a_full_room_at_its_spawns() {
     for mode in MODES {
         let (mut w, ps) = started(mode, 8, 3);
@@ -160,6 +163,7 @@ fn citymap_holds_a_full_room_at_its_spawns() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn the_citymap_zone_slides_to_its_target_over_110_s() {
     let (mut w, ps) = started("City_ZoneWars_Custom", 2, 5);
     let z = w.zone.as_ref().unwrap();
@@ -192,6 +196,7 @@ fn the_citymap_zone_slides_to_its_target_over_110_s() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn players_walk_and_build_on_citymap() {
     let (mut w, ps) = started("Teams_City_ZoneWars", 4, 7);
     let from = w.avatar(ps[0]).unwrap().pos;
@@ -273,6 +278,7 @@ fn play(mode: &str, n: usize, seed: u64) -> (u64, Vec<EntityId>, bool) {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn both_city_modes_play_to_a_winner_deterministically() {
     for (mode, n, winners) in [
         ("City_ZoneWars_Custom", 5, vec![0]),
@@ -290,6 +296,7 @@ fn both_city_modes_play_to_a_winner_deterministically() {
 /// CityMap's `MeshCollider`s are all `m_Convex` 1: the data holds each one's convex hull (datagen), closed and
 /// convex, so a recess of the render mesh (`Building_House_08 #3`, 6.2 m deep) is solid as in Unity.
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn citymap_mesh_colliders_are_their_convex_hulls() {
     let (w, _) = world_with_player("City_ZoneWars_Custom", 1);
     let meshes = &w.cfg.map.meshes;

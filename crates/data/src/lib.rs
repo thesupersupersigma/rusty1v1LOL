@@ -94,7 +94,7 @@ pub mod files {
         "maps/LongTutorial.ron",
     ];
     /// Every file [`DataPack`](crate::DataPack) loads but the maps.
-    pub const TABLES: [&str; 13] = [
+    pub const TABLES: [&str; 16] = [
         MODES,
         WEAPONS,
         ARMOR,
@@ -108,6 +108,9 @@ pub mod files {
         BOTS,
         TRAINING,
         LOCKER,
+        ZOMBIES,
+        PROPS,
+        PROGRESSION,
     ];
     /// Every file [`DataPack`](crate::DataPack) loads.
     pub fn all() -> impl Iterator<Item = &'static str> {
@@ -136,6 +139,46 @@ pub struct DataPack {
     pub training: training::TrainingFile,
     /// Pickaxes, emotes and stickers: the server checks the ids, the sim times the emotes.
     pub locker: locker::LockerFile,
+    pub zombies: zombies::ZombiesFile,
+    pub props: props::PropsFile,
+    pub progression: progression::ProgressionFile,
+}
+
+/// The tables that code without a [`DataPack`] in hand reads (the sim's bots, training scenes, props and zombies,
+/// the backend's rank road): those of the pack the program loaded ([`DataPack::share`]).
+#[derive(Debug, Clone)]
+pub struct Shared {
+    pub bots: bots::BotsFile,
+    pub training: training::TrainingFile,
+    pub zombies: zombies::ZombiesFile,
+    pub props: props::PropsFile,
+    pub progression: progression::ProgressionFile,
+}
+
+static SHARED: std::sync::OnceLock<Shared> = std::sync::OnceLock::new();
+
+/// The shared tables. A program that never called [`DataPack::share`] (tests, tools) gets the source tree's
+/// `data/original`; without one it stops and says how to make it.
+pub fn shared() -> &'static Shared {
+    fn parse<T: serde::de::DeserializeOwned>(name: &str) -> T {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../data/original")
+            .join(name);
+        let text = std::fs::read_to_string(&path).unwrap_or_else(|e| {
+            panic!(
+                "{}: {e}. Make the game data with tools/gen-data.sh (docs/port/datapack.md)",
+                path.display()
+            )
+        });
+        io::from_ron(&text, Path::new(name)).unwrap_or_else(|e| panic!("{e}"))
+    }
+    SHARED.get_or_init(|| Shared {
+        bots: parse(files::BOTS),
+        training: parse(files::TRAINING),
+        zombies: parse(files::ZOMBIES),
+        props: parse(files::PROPS),
+        progression: parse(files::PROGRESSION),
+    })
 }
 
 impl DataPack {
@@ -177,7 +220,22 @@ impl DataPack {
             bots: parse(r, files::BOTS)?,
             training: parse(r, files::TRAINING)?,
             locker: parse(r, files::LOCKER)?,
+            zombies: parse(r, files::ZOMBIES)?,
+            props: parse(r, files::PROPS)?,
+            progression: parse(r, files::PROGRESSION)?,
         })
+    }
+
+    /// Makes this pack's tables the [`shared`] ones; the server and the client call it once, after loading. A
+    /// second call, or one after [`shared`] was first read, changes nothing.
+    pub fn share(&self) {
+        let _ = SHARED.set(Shared {
+            bots: self.bots.clone(),
+            training: self.training.clone(),
+            zombies: self.zombies.clone(),
+            props: self.props.clone(),
+            progression: self.progression.clone(),
+        });
     }
 
     /// Validates every table on its own, then the references between tables.

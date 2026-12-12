@@ -78,17 +78,10 @@ const ROOM_WEAPON_LEVEL: f32 = 1.0;
 /// `WeaponStatsDatabase.LoadoutMeleeWeapon` (`modes.ron` `loadout.loadout_melee_weapon`).
 pub const LOADOUT_MELEE: &str = "lol.1v1.weapons.melee.defaultpickaxe_loadout";
 
-/// `bots.ron`, compiled in: a brain gets no data pack (`bot::brain(kind, seed)`). Parsed once: a room's
+/// `bots.ron`, the shared copy: a brain gets no data pack (`bot::brain(kind, seed)`). Parsed once: a room's
 /// fifteen brains parsing it each took ~70 ms of one tick.
 pub fn file() -> &'static BotsFile {
-    static FILE: std::sync::OnceLock<BotsFile> = std::sync::OnceLock::new();
-    FILE.get_or_init(|| {
-        rusty1v1_data::io::from_ron(
-            include_str!("../../../data/original/bots.ron"),
-            std::path::Path::new("bots.ron"),
-        )
-        .expect("data/original/bots.ron parses")
-    })
+    &rusty1v1_data::shared().bots
 }
 
 /// The `BotsManager` of `w`'s scene.

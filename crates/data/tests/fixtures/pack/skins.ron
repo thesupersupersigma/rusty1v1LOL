@@ -1,0 +1,16 @@
+(
+  default: "x44",
+  skins: [
+    (
+      id: "x44",
+      name: "x44",
+      pack: "x254",
+      label: "x255",
+      body: "x256",
+      thumbnail: "x257",
+      rarity: None,
+      rig: Proportions,
+      ground_offset: 0.5,
+      extras: [],
+    )],
+)

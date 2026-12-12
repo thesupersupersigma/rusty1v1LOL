@@ -8,8 +8,6 @@
 //! The state rides in [`World::zombies`] (`Some` in `WinConditionType::Zombies` modes only, so other modes hash
 //! as before). Its timers are absolute ticks, so it changes only when a wave moves on (the snapshots send it
 //! whole when it changes).
-use std::path::Path;
-use std::sync::OnceLock;
 
 use glam::Vec3;
 use rusty1v1_data::modes::WinConditionType;
@@ -23,16 +21,9 @@ use crate::input::PlayerInput;
 use crate::rng::Rng;
 use crate::world::{ticks, EntityId, Hasher, World};
 
-/// `data/original/zombies.ron`.
+/// `zombies.ron`, the shared copy.
 pub fn table() -> &'static ZombiesFile {
-    static T: OnceLock<ZombiesFile> = OnceLock::new();
-    T.get_or_init(|| {
-        rusty1v1_data::io::from_ron(
-            include_str!("../../../data/original/zombies.ron"),
-            Path::new(rusty1v1_data::files::ZOMBIES),
-        )
-        .expect("data/original/zombies.ron parses")
-    })
+    &rusty1v1_data::shared().zombies
 }
 
 /// The prefab numbers of a zombie (`FastZombie` is the type that does not always walk).

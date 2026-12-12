@@ -1186,6 +1186,7 @@ mod tests {
     use super::*;
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn the_list_is_the_champions_default_skin_then_by_rarity_in_file_order() {
         let d = crate::sim::tests::data();
         let (a, s) = (&d.abilities, &d.skins);
@@ -1235,6 +1236,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn select_then_equip_sets_the_profile() {
         let d = crate::sim::tests::data();
         let s = &d.skins;
@@ -1279,6 +1281,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn pickaxes_equip_like_skins() {
         let d = crate::sim::tests::data();
         let mut p = Profile::default();
@@ -1304,6 +1307,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn emotes_go_into_the_clicked_wheel_slot() {
         let d = crate::sim::tests::data();
         let mut p = Profile::default();
@@ -1353,6 +1357,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn filters_and_rarity_colours() {
         let mut l = Locker::default();
         l.filter(Some(Rarity::Mythic));

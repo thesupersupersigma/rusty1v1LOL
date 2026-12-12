@@ -438,6 +438,7 @@ mod tests {
     use super::*;
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn masks_pick_their_shape() {
         let data = crate::sim::tests::data();
         let wall = &data.building.pieces[0];

@@ -140,6 +140,7 @@ pub(crate) mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn a_match_gives_a_box_the_player_unlocks_then_opens() {
         let b = dev("boxes");
         let t = guest(&b);
@@ -224,6 +225,7 @@ pub(crate) mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn a_leaver_gets_no_box() {
         let b = dev("boxes_leaver");
         let t = guest(&b);

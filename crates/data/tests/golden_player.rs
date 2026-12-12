@@ -19,6 +19,7 @@ fn load<T: DeserializeOwned + Serialize>(path: &str) -> T {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn player() {
     let p: PlayerFile = load(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -115,6 +116,7 @@ fn player() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn input_actions() {
     let f: InputActionsFile = load(concat!(
         env!("CARGO_MANIFEST_DIR"),

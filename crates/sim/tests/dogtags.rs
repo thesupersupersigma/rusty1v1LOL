@@ -109,6 +109,7 @@ fn collect(w: &mut World, players: &[EntityId], p: EntityId, b: EntityId) -> Vec
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn the_modes_have_the_originals_values() {
     let mut scenes = std::collections::BTreeSet::new();
     for (i, mode) in ["TeamDogTags", "TeamDogTags_Custom"]
@@ -144,6 +145,7 @@ fn the_modes_have_the_originals_values() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn a_death_drops_a_tag_at_the_body_tossed_up() {
     let (mut w, ps) = started("TeamDogTags_Custom", 2, 7);
     let (a, b) = (ps[0], ps[1]);
@@ -169,6 +171,7 @@ fn a_death_drops_a_tag_at_the_body_tossed_up() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn an_enemy_tag_scores_an_allied_one_is_only_saved() {
     let (mut w, ps) = started("TeamDogTags_Custom", 2, 7);
     let (a, b) = (ps[0], ps[1]);
@@ -232,6 +235,7 @@ fn tags(mode: &str, n: usize, tags: usize, seed: u64) -> u64 {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn twenty_enemy_tags_win_and_replay_identically() {
     assert_eq!(
         tags("TeamDogTags", 8, 20, 21),
@@ -240,6 +244,7 @@ fn twenty_enemy_tags_win_and_replay_identically() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn custom_tags_replay_identically() {
     // The custom room balances the lobby's picks: 1 v 1 (a 1 v 1 to 20 is slow to play out here).
     let custom = || tags("TeamDogTags_Custom", 2, 4, 22);
@@ -247,6 +252,7 @@ fn custom_tags_replay_identically() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn city_parasols_bounce_along_their_surface() {
     // A City match (the pool's pick by seed).
     let seed = (0..20)
@@ -285,6 +291,7 @@ fn city_parasols_bounce_along_their_surface() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn the_scripted_tag_hunter_collects() {
     let (mut w, ps) = started("TeamDogTags_Custom", 2, 7);
     let (a, b) = (ps[0], ps[1]);

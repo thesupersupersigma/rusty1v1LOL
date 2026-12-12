@@ -65,6 +65,7 @@ mod tests {
     use rusty1v1_protocol::api::{MatchResult, PlayerResult};
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn only_the_game_server_moves_trophies() {
         let b = dev("progression");
         let t = guest(&b);

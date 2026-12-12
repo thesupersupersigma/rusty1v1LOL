@@ -52,6 +52,7 @@ fn off_centre(w: &World, p: u32, point: Vec3) -> f32 {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn camera_sits_on_the_original_rig() {
     // defaultDistance 2.57, rightOffset 0.2 as a weight: 2.52 behind, 0.504 right of the pivot
     let (w, p) = standing(40.0, AR);
@@ -71,6 +72,7 @@ fn camera_sits_on_the_original_rig() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn shots_land_under_the_crosshair_at_1_5_and_50_m() {
     // A wall east of the cell at x 52.5; the player stands 1, 5 and 50 m from its face and puts a
     // point of it in the screen centre. The sniper has no spread while aiming.
@@ -124,6 +126,7 @@ fn shots_land_under_the_crosshair_at_1_5_and_50_m() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn something_close_to_the_muzzle_stops_the_shot() {
     // `GetSpreadShotRay`: the camera looks over a low obstacle the gun cannot shoot over, if it is
     // within `_minDistanceForCrosshairRay` (3 m) of the muzzle; farther away the camera ray wins.
@@ -156,6 +159,7 @@ fn something_close_to_the_muzzle_stops_the_shot() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn aiming_zooms_to_the_weapon_and_back() {
     // combat.md §3.2: Default Sniper scope FOV 15, distance 1, rightOffset 0.5, 0.4 s; letting go
     // zooms back over CameraManager's default 0.5 s.
@@ -193,6 +197,7 @@ fn aiming_zooms_to_the_weapon_and_back() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn a_tap_aims_for_the_short_press_time_and_reloads_interrupt() {
     // Rewired short press 0.25 s = 5 ticks (`UpdateZoomState`)
     let (mut w, p) = standing(40.0, AR);
@@ -239,6 +244,7 @@ fn a_tap_aims_for_the_short_press_time_and_reloads_interrupt() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn pickaxe_box_cast_reaches_past_its_range() {
     // `CastHit`: pyramid lines to 1.2 m, then a box cast over `range` 3 from `MeleeHitOrigin`
     // (0.32 m behind the player), so a swing connects well beyond 3 m but not at 4.6 m.
@@ -304,6 +310,7 @@ fn boxed() -> (World, u32, Vec<u32>) {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn camera_stays_inside_a_1x1() {
     // player.md §4: the camera is pulled in before whatever is behind the pivot
     let (mut w, p, walls) = boxed();
@@ -353,6 +360,7 @@ fn camera_stays_inside_a_1x1() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn ground_pulls_the_camera_in_when_looking_up() {
     let (mut w, p) = standing(40.0, AR);
     let look = |w: &mut World, pitch: f32| {
@@ -402,6 +410,7 @@ fn shot_dirs(ev: &[SimEvent]) -> Vec<Vec3> {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn recoil_moves_the_aim_and_returns() {
     // combat.md §3.4: 9mm recoil force 0.7, duration 0.1 s, return 2.6; the shot rays come from
     // the kicked camera (`vThirdPersonCamera.CameraMovement`, `UpdateAimPoint`)
@@ -438,6 +447,7 @@ fn recoil_moves_the_aim_and_returns() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn the_silver_bullet_hits_harder_while_aiming() {
     // combat.md §3.1: `HybridHitscanWeaponModel`: aiming: 80 RPM, damage 15 x 2, 2 ammo per shot
     let (mut w, p) = armed(&["lol.1v1.weapons.silver_bullet"]);

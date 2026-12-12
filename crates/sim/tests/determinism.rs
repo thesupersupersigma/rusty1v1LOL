@@ -77,6 +77,7 @@ fn play(mode: &str, world_seed: u64, input_seed: u64, ticks: usize) -> (Vec<Vec<
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn restoring_the_state_changes_nothing() {
     // A world rebuilt from `state()` (pieces' colliders included) plays on exactly the same.
     let a = play("Practice", 42, 7, 1500);
@@ -85,6 +86,7 @@ fn restoring_the_state_changes_nothing() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn long_random_match_is_deterministic() {
     let (a, ha) = play("Practice", 42, 7, 3000);
     let (b, hb) = play("Practice", 42, 7, 3000);
@@ -100,6 +102,7 @@ fn long_random_match_is_deterministic() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn match_modes_are_deterministic_too() {
     // Fall damage, the match flow, scores; and a box map with its own colliders and clamp.
     for mode in ["1v1_Competitive", "BoxFight_1v1"] {
@@ -110,6 +113,7 @@ fn match_modes_are_deterministic_too() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn world_seed_changes_the_outcome() {
     // only the spread RNG and respawn points depend on the world seed
     let (_, ha) = play("Practice", 1, 7, 1500);

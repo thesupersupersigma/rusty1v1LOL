@@ -176,6 +176,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn match_xp_like_get_mode_battle_pass_xp() {
         let m = mode(10);
         assert_eq!(match_xp(&m, &result(MatchResult::Win, 1, 10, false)), 150);
@@ -204,6 +205,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn the_free_track() {
         let kinds: Vec<_> = (0..TIERS).map(|t| free_rewards(t)[0].kind).collect();
         assert_eq!(kinds[0], RewardType::Spin);

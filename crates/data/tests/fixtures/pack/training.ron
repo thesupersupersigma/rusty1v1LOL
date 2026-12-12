@@ -1,0 +1,18 @@
+(
+  scenes: [
+    (
+      scene: "x55",
+      targets: [
+        (
+          source: "x258",
+          position: (0.5, 0.5, 0.5),
+          rotation: (0.5, 0.5, 0.5, 0.5),
+          path: [],
+          die_in_one_hit: false,
+          respawn_delay: Some(0.5),
+          initial_sleep: 0.5,
+          rotation_speed: 0.5,
+        )],
+      tutorial: None,
+    )],
+)

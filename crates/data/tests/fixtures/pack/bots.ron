@@ -1,0 +1,54 @@
+(
+  difficulties: [
+    (
+      name: "x30",
+      level: 1,
+      max_view_distance: 0.5,
+      horizontal_field_of_view: 0.5,
+      vertical_field_of_view: 0.5,
+      shooting_hit_chance: 0.5,
+      melee_hit_chance: 0.5,
+      target_detection_distance: 0.5,
+      target_loss_distance: 0.5,
+      shooting_start_distance: 0.5,
+      rushing_target_speed: 0.5,
+      shooting_player_speed: 0.5,
+      min_shooting_distance: 0.5,
+      exit_strafe_distance: 0.5,
+      min_strafe_speed: 0.5,
+      max_strafe_speed: 0.5,
+      chance_to_shoot_back_at_opponent: 0.5,
+    )],
+  managers: [
+    (
+      scene: "x31",
+      default_difficulty: 1,
+      spawn_points: [
+        (0.5, 0.5, 0.5)],
+      bots: [
+        (
+          paths: [
+            [
+              (0.5, 0.5, 0.5)]],
+          emotes: [
+            "x32"],
+          weapons: [
+            "x33"],
+          skins: [
+            "x34"],
+        )],
+      loadouts: [
+        (
+          min_power_score: 1,
+          weapons: [
+            "x35"],
+          armors: [
+            "x28"],
+        )],
+      loadout_level_mult: 0.5,
+      loadout_min_level: 1,
+      loadout_max_level: 1,
+    )],
+  nicknames: [
+    "x36"],
+)

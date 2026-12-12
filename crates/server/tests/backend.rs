@@ -55,6 +55,7 @@ fn guest(addr: SocketAddr, name: Option<&str>) -> String {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn the_game_server_writes_the_results_of_a_match() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/original");
     let data = DataPack::load_dir(&dir).unwrap();

@@ -131,6 +131,7 @@ fn assert_converged(o: &Outcome, tolerance: f32) {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn loopback_1v1_converges() {
     let o = play("Practice", None, Duration::ZERO, 600, 60);
     assert!(
@@ -144,6 +145,7 @@ fn loopback_1v1_converges() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn netsim_1v1_converges() {
     // 20 ms ticks, so 80 ms of latency is 4 ticks: harsher than the real 20 Hz (1.6 ticks).
     let n = NetSim::parse("latency=80ms,jitter=20ms,loss=2%").unwrap();
@@ -161,6 +163,7 @@ fn netsim_1v1_converges() {
 /// match and both get the result screen; the room plays one match (since v0.10.0 "Play again" goes
 /// back to the lobby, `lobby.rs`, instead of a rematch in place).
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn the_1v1_match_flow_reaches_both_clients() {
     let o = play("1v1", None, Duration::ZERO, 900, 10);
     let count = |f: fn(&SimEvent) -> bool| o.rounds.iter().filter(|e| f(e)).count();
@@ -183,6 +186,7 @@ fn the_1v1_match_flow_reaches_both_clients() {
 
 /// A player leaving mid-match loses it; the other client hears so.
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn a_leaver_hands_the_match_to_the_other() {
     let mut o = play("1v1", None, Duration::ZERO, 70, 0);
     let stayer = o.clients[0].me().unwrap();
@@ -207,6 +211,7 @@ fn a_leaver_hands_the_match_to_the_other() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn remote_players_are_drawn_between_snapshots_never_past_them() {
     let o = play("Practice", None, Duration::ZERO, 200, 0);
     let s = &o.clients[0];
@@ -229,6 +234,7 @@ fn remote_players_are_drawn_between_snapshots_never_past_them() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn a_silent_client_stops_after_a_moment() {
     use rusty1v1_protocol::room::HOLD_MISSING;
     use rusty1v1_sim::PlayerInput;
@@ -274,6 +280,7 @@ fn a_silent_client_stops_after_a_moment() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn players_see_each_others_skins() {
     let data = data();
     let cyber = "lol.1v1.playerskins.pack.quick.cyber";
@@ -310,6 +317,7 @@ fn players_see_each_others_skins() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn an_offline_bots_practice_room_fills_with_bots_that_play() {
     // `BotsManager.UpdateNumberOfBots` offline: 15, counted among the players the match waits for; the
     // room runs their brains and every client sees them (`World::bots`, the roster).

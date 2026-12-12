@@ -439,6 +439,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn the_original_maps_by_mode() {
         use GamepadButton as B;
         let mut p = pad();
@@ -503,6 +504,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn b_taps_switch_mode_and_holds_edit() {
         let b = with(&[GamepadButton::East]);
         let none = with(&[]);
@@ -535,6 +537,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn rebound_buttons_replace_the_originals() {
         let file = &data().input_actions;
         let mut over = BTreeMap::new();
@@ -555,6 +558,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn the_stick_turns_as_far_as_the_original() {
         let accel = data().player.look_acceleration.clone();
         let off = PadSettings {

@@ -1,0 +1,57 @@
+(
+  explosions: (
+    knockback_falloff: (
+      keys: [
+        (
+          time: 0.5,
+          value: 0.5,
+          in_tangent: 0.5,
+          out_tangent: 0.5,
+          in_weight: 0.5,
+          out_weight: 0.5,
+          weighted_mode: 1,
+          tangent_mode: 1,
+        )],
+      pre_wrap: Clamp,
+      post_wrap: Clamp,
+    ),
+    grounded_mult: 0.5,
+    up_force_mult: 0.5,
+  ),
+  projectiles: [
+    (
+      weapon: "x251",
+      prefab: "x252",
+      class: Exploding,
+      size: 0.5,
+      layers: [
+        "x44"],
+      bezier: None,
+      lock_on: None,
+    )],
+  scenes: [
+    (
+      scene: "x31",
+      explosive: [
+        (
+          path: "x253",
+          origin: (0.5, 0.5, 0.5),
+          center: (0.5, 0.5, 0.5),
+          max_health: 1,
+          explosion_delay: 0.5,
+          zone_appearance_time: 0.5,
+          explosion: (
+            radius: 0.5,
+            force: 0.5,
+            up_force: 0.5,
+            damage_to_players: 0.5,
+            damage_to_buildings: 0.5,
+            damage_fall_off: 0.5,
+            vfx_type: Standard,
+            is_percentage_damage: true,
+            is_source_immune_to_force: false,
+          ),
+        )],
+      platforms: [],
+    )],
+)

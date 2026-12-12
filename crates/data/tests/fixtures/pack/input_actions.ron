@@ -1,0 +1,25 @@
+(
+  actions: [
+    (
+      id: 1,
+      name: "x43",
+      descriptive_name: "x43",
+      kind: Button,
+      category: "x44",
+      behavior_id: 1,
+      bindings: (
+        keyboard: [
+          "x45"],
+        mouse: [],
+        gamepad_default: [
+          "x46"],
+        gamepad_shooting: [
+          "x46"],
+        gamepad_navigation: [],
+        touch_default: [
+          "x43"],
+        touch_shooting: [
+          "x43"],
+      ),
+    )],
+)

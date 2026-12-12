@@ -804,6 +804,7 @@ mod tests {
     use super::*;
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn frame_camera_is_the_sims() {
         let mut sim = crate::sim::tests::offline(1, None);
         for _ in 0..40 {

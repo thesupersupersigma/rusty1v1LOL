@@ -1,0 +1,35 @@
+(
+  default_pickaxe: "x47",
+  pickaxes: [
+    (
+      id: "x47",
+      name: "x44",
+      node: "x48",
+      thumbnail: "x49",
+      thumbnail_path: "x50",
+    )],
+  emotes: [
+    (
+      id: "x32",
+      name: "x51",
+      kind: Dance,
+      state: "x51",
+      thumbnail: "x52",
+      thumbnail_path: "x53",
+      scale: 0.5,
+      duration: 0.5,
+    )],
+  wheel_slots: 1,
+  default_wheel: [
+    "x32"],
+  settings: (
+    normal_color: (0.5, 0.5, 0.5, 0.5),
+    selected_color: (0.5, 0.5, 0.5, 0.5),
+    animation_layer: 1,
+    sticker_display_time: 0.5,
+    option_scale_on_click: 0.5,
+    option_time_before_pressed: 0.5,
+    stop_trigger: "x54",
+    sticker_offset: (0.5, 0.5, 0.5),
+  ),
+)

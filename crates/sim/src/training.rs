@@ -19,7 +19,6 @@ use glam::{Quat, Vec3};
 use rusty1v1_data::combat::WeaponType;
 use rusty1v1_data::training::{Done, Effect, TrainingFile, TrainingScene};
 use serde::{Deserialize, Serialize};
-use std::sync::OnceLock;
 
 use crate::bot::{BotKind, Brain};
 use crate::collide::Solid;
@@ -29,17 +28,10 @@ use crate::items::{CrateState, PickupId};
 use crate::player::{Avatar, AvatarKind};
 use crate::world::{ticks, yaw_of, EntityId, Hasher, World};
 
-/// shortcut: an embedded copy of `data/original/training.ron`, because `World::new` does not hand the `DataPack`
-/// to the families' hooks; upgrade when `Config` carries the scene's `TrainingScene` (requested of the core).
+/// shortcut: the shared copy of `training.ron`, because `World::new` does not hand the `DataPack` to the
+/// families' hooks; upgrade when `Config` carries the scene's `TrainingScene` (requested of the core).
 fn file() -> &'static TrainingFile {
-    static FILE: OnceLock<TrainingFile> = OnceLock::new();
-    FILE.get_or_init(|| {
-        rusty1v1_data::io::from_ron(
-            include_str!("../../../data/original/training.ron"),
-            std::path::Path::new(rusty1v1_data::files::TRAINING),
-        )
-        .expect("data/original/training.ron parses")
-    })
+    &rusty1v1_data::shared().training
 }
 
 /// This world's scene in `training.ron`, if it is a training scene.

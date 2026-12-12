@@ -299,6 +299,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn a_match_earns_the_original_actions_xp() {
         let mode = mode();
         let mut e = current(0);
@@ -326,6 +327,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn conditions_like_is_action_condition_met() {
         let mut mode = mode();
         let mut r = result(MatchResult::Tie, 4, "c");

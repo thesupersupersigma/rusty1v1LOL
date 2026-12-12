@@ -12,6 +12,7 @@ fn skins() -> (SkinsFile, String) {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn the_skins_of_the_build() {
     let (s, text) = skins();
     assert_eq!(

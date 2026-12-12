@@ -1537,6 +1537,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn hotbar_slots_show_icon_ammo_and_selection() {
         let kit = kit();
         let (pick, ar) = (&kit[0], &kit[2]);
@@ -1568,6 +1569,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn the_ammo_box_follows_set_weapon_ammo() {
         let kit = kit();
         let (pick, ar) = (&kit[0], &kit[2]);
@@ -1612,6 +1614,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn crosshairs_per_weapon() {
         let kit = kit();
         let mut a = Avatar::new(0, AvatarKind::Human, Vec3::ZERO, 0.0);
@@ -1692,6 +1695,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn kill_feed_lines() {
         let l = feed_line(
             "Friend",

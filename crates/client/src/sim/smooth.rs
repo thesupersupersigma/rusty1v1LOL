@@ -374,21 +374,25 @@ fn assert_smooth(net: Net, mispredictions: usize) {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn offline_is_smooth() {
     assert_smooth(Net::Offline, 0);
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn loopback_is_smooth_and_predicted_exactly() {
     assert_smooth(Net::Loopback(None), 0);
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn loopback_with_latency_jitter_and_loss_is_smooth() {
     assert_smooth(Net::Loopback(Some(lossy())), 2);
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn a_correction_fades_instead_of_jumping() {
     let lan = Net::Loopback(Some(NetSim {
         latency: Duration::from_millis(3),

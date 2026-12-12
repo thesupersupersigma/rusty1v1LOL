@@ -353,6 +353,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn overlay_shows_every_measure() {
         let mut sim = crate::sim::tests::offline(1, None);
         sim.set_now(1.0);

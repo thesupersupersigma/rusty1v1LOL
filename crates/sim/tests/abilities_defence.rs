@@ -100,6 +100,7 @@ fn hit_on(ev: &[SimEvent]) -> Option<(Target, i32)> {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn barrier_soaks_enemy_shots_and_the_shockwave_returns_them() {
     // Sentinel level 10: ChannelDuration 0.5 s, Duration 4 s, BarrierDistance 1.5, DamageSoakedMultiplier 0.3,
     // BaseDamagePercent 10, the box 6.5 x 3 x 6, knockback 400 forward + 150 up, Cooldown 13 s.
@@ -158,6 +159,7 @@ fn barrier_soaks_enemy_shots_and_the_shockwave_returns_them() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn protective_armor_comes_out_of_combat_and_lingers_after_a_hit() {
     // Level 10: TimeOutOfCombatUntilTrigger 6 s, DamageReductionPercentage 90, LingerDuration 0.5 s.
     let (mut w, s, e) = duel("lol.1v1.champions.sentinel", 5.0);
@@ -198,6 +200,7 @@ fn protective_armor_comes_out_of_combat_and_lingers_after_a_hit() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn royal_decree_builds_a_soldier_that_throws_javelins_and_can_be_shot_down() {
     // Caesar level 10: ChannelTime 0.8, SpawnDistance 3, TimeToConstruct 3 s, ConstructionCompleteDelay 0.9 s,
     // HPMult 1 (x MaxHealth 100), DetectionRadius 42, FirePerSecond 2, DamageMultiplier 0.05, javelin speed 55.
@@ -277,6 +280,7 @@ fn royal_decree_builds_a_soldier_that_throws_javelins_and_can_be_shot_down() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn royal_decree_soldiers_block_players() {
     // `RoyalDecree.prefab`: a solid capsule (r 0.5) on a rigidbody on layer `Player`, which the physics matrix makes
     // collide with `OurPlayer` and `BotPlayer`. Caesar walks east into his own soldier (3 m ahead): he stops with
@@ -318,6 +322,7 @@ fn royal_decree_soldiers_block_players() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn royal_decree_keeps_two_soldiers_and_two_stocks() {
     // MaxStock 2 with ReuseDelay 0.8 s (16 ticks); MaxCapacity 2: a third soldier removes the oldest. The mode's
     // cooldown multiplier at 0 refills the stocks at once so the third summon need not wait 12 s.
@@ -355,6 +360,7 @@ fn royal_decree_keeps_two_soldiers_and_two_stocks() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn city_of_gold_builds_with_more_health() {
     // Caesar level 10: BonusHPPercentage 60 -> `HPMultiplier` 1.6 on his builds (`Building.SetBuildingMaterial`:
     // RoundToInt(material health x 1.6)). A Quick player's builds keep theirs.
@@ -388,6 +394,7 @@ fn city_of_gold_builds_with_more_health() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn snowball_rolls_grows_and_bursts() {
     // Frosty level 10: SnowballHPMult 1 (100), InitializeSize 2, MaxSize 5, MovementForce 20,
     // SizeIncreasePerDistance 0.2, SpeedToGrowThreshold 0.5, ExplosionRadiusMult 1.2, damage x 0.1 .. 0.5 by size,
@@ -427,6 +434,7 @@ fn snowball_rolls_grows_and_bursts() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn snowball_velocity_lerps_and_it_grows_with_the_squared_step() {
     // `MoveRigidbody`: v = lerp(v, 20, 0.05): 1.0, then 1.95. `GrowInSize` on the second step: the first physics step
     // moved 1.0 x 0.05 = 0.05 m, so scale += 0.05^2 x 0.2^2 = 0.0001.
@@ -453,6 +461,7 @@ fn snowball_velocity_lerps_and_it_grows_with_the_squared_step() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn frosty_recovery_drops_goo_that_heals_its_dropper() {
     // Level 10: Cooldown 25 s, Duration 10 s, HealPercentage 50; the chunk leaves the centre with 4 m/s level and
     // 8 m/s up under GravityScale 10, and lies after `_pickupDelay` 0.5 s.
@@ -490,6 +499,7 @@ fn frosty_recovery_drops_goo_that_heals_its_dropper() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn an_enemy_takes_the_goo_away_and_it_times_out() {
     let (mut w, f, e) = duel("lol.1v1.champions.frosty", 6.0);
     shoot(&mut w, e, f, idle(f, EAST));
@@ -528,6 +538,7 @@ fn an_enemy_takes_the_goo_away_and_it_times_out() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn defence_abilities_are_deterministic_and_restore() {
     // Two worlds with the same inputs agree tick by tick; a state restored mid-ability carries on alike.
     let script = |w: &mut World, f: EntityId, e: EntityId, t: u64| {

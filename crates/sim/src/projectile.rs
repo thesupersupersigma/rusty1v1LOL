@@ -27,8 +27,6 @@ use glam::{Vec2, Vec3};
 use rusty1v1_data::combat::{AttackType, ExplosionData, ExplosionVfxType, WeaponDef};
 use rusty1v1_data::props::{MovingPlatform, ProjectileClass, PropsFile};
 use serde::{Deserialize, Serialize};
-use std::path::Path;
-use std::sync::OnceLock;
 
 use crate::collide::{Obb, Solid};
 use crate::combat;
@@ -36,16 +34,9 @@ use crate::event::{DamageCause, SimEvent, Target};
 use crate::player::{Avatar, AvatarKind};
 use crate::world::{ticks, EntityId, Hasher, ShotHit, World};
 
-/// `data/original/props.ron` (embedded like `zombies.ron`).
+/// `props.ron`, the shared copy (like `zombies.ron`).
 pub fn table() -> &'static PropsFile {
-    static T: OnceLock<PropsFile> = OnceLock::new();
-    T.get_or_init(|| {
-        rusty1v1_data::io::from_ron(
-            include_str!("../../../data/original/props.ron"),
-            Path::new(rusty1v1_data::files::PROPS),
-        )
-        .expect("data/original/props.ron parses")
-    })
+    &rusty1v1_data::shared().props
 }
 
 /// What changes: flying projectiles, the props' health, who rides a platform, the Seekers' lock-ons.
@@ -1191,6 +1182,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn the_table_parses() {
         let t = table();
         assert_eq!(t.projectiles.len(), 5);

@@ -48,6 +48,7 @@ fn slot0(w: &World, p: EntityId) -> abilities::Slot {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn a_champion_fills_its_slots_like_setup_abilities() {
     let d = data();
     // Quick at level 10: Dash in slot 0 with 3 stocks (`DashLevelData.MaxStock`), On The Run as the passive, no ultimate.
@@ -71,6 +72,7 @@ fn a_champion_fills_its_slots_like_setup_abilities() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn stocks_reuse_delay_and_cooldown_count_like_the_slot() {
     // Dash at level 10: 3 stocks, reuse delay 0.25 s (5 ticks), cooldown 5 s (100 ticks), one stock back per cooldown.
     let (mut w, p) = quick(10);
@@ -114,6 +116,7 @@ fn stocks_reuse_delay_and_cooldown_count_like_the_slot() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn a_duration_ability_stays_activated_then_cools_down() {
     // Bat Swarm at level 10: duration 4 s (80 ticks, `IDurationAbility`), cooldown 12 s afterwards.
     let (mut w, p) = world_with_player("Practice", 1);
@@ -159,6 +162,7 @@ fn a_duration_ability_stays_activated_then_cools_down() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn a_respawn_and_a_dive_give_the_stocks_back() {
     let (mut w, p) = quick(10);
     w.step(&[press(p, 0)]);
@@ -198,6 +202,7 @@ fn a_respawn_and_a_dive_give_the_stocks_back() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn ability_damage_and_the_multipliers() {
     // `CalculateAbilityDamage`: ceil((0 * 0.4 + 200) * m); every champion's power score is 0.
     let (mut w, a) = quick(10);
@@ -287,6 +292,7 @@ fn ability_damage_and_the_multipliers() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn speed_statuses_scale_the_walk_and_a_channel_holds_the_weapons() {
     // `MovementSpeedStatus` +50 % → the body walks 1.5 x as far in the same time.
     let walk = |pct: Option<f32>| {
@@ -341,6 +347,7 @@ fn speed_statuses_scale_the_walk_and_a_channel_holds_the_weapons() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn abilities_are_deterministic_and_restored_from_the_state() {
     let script = |w: &mut World, p: EntityId| {
         for t in 0..120 {

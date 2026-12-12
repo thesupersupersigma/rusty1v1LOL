@@ -63,6 +63,7 @@ fn fall(w: &mut World, p: EntityId) -> Vec<SimEvent> {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn a_player_with_a_teammate_up_is_downed_crawls_and_bleeds_out() {
     let (mut w, a, _, _) = duos(1);
     let ev = fall(&mut w, a);
@@ -114,6 +115,7 @@ fn a_player_with_a_teammate_up_is_downed_crawls_and_bleeds_out() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn a_teammate_standing_still_by_it_revives_in_five_seconds() {
     let run = || {
         let (mut w, a, b, _) = duos(2);
@@ -165,6 +167,7 @@ fn a_teammate_standing_still_by_it_revives_in_five_seconds() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn the_last_one_up_dies_and_takes_the_downed_teammate_along() {
     let (mut w, a, b, _) = duos(3);
     fall(&mut w, a);
@@ -185,6 +188,7 @@ fn the_last_one_up_dies_and_takes_the_downed_teammate_along() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn modes_without_the_downed_state_kill_at_once() {
     let mut w = World::new(data(), "Showdown", 4).unwrap();
     w.game.as_mut().unwrap().expected = 2;

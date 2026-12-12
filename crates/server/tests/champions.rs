@@ -50,6 +50,7 @@ fn guest(addr: SocketAddr, name: &str) -> (String, u64) {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn an_upgraded_champion_plays_at_the_accounts_level() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/original");
     let data = DataPack::load_dir(&dir).unwrap();

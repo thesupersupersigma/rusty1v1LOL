@@ -1,0 +1,32 @@
+(
+  waves: [
+    (
+      time_between_spawnings: 0.5,
+      length: 0.5,
+    )],
+  waves_break_time: 0.5,
+  web_spawn_time_factor: 0.5,
+  spawning_centers: [
+    (
+      position: (0.5, 0.5, 0.5),
+      radius: 0.5,
+    )],
+  zombie_types: [
+    (
+      prefab: "x266",
+      appearance_factor: 0.5,
+      always_walk: true,
+      skins: [
+        "x267"],
+      weapons: [
+        "x268"],
+      initial_sleep_time: 0.5,
+      rotation_speed: 0.5,
+      search_distance: 0.5,
+      max_navigation_distance: 0.5,
+      should_wander: false,
+      is_sprinting: false,
+      shooting_distance: 0.5,
+      shooting_offset: 0.5,
+    )],
+)

@@ -6,19 +6,10 @@ use rusty1v1_data::modes::ModeInfo;
 use rusty1v1_data::progression::ProgressionFile;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::path::Path;
-use std::sync::OnceLock;
 
-/// `data/original/progression.ron`, embedded (like `zombies.ron`).
+/// `progression.ron`, the shared copy (like `zombies.ron`).
 pub fn table() -> &'static ProgressionFile {
-    static T: OnceLock<ProgressionFile> = OnceLock::new();
-    T.get_or_init(|| {
-        rusty1v1_data::io::from_ron(
-            include_str!("../../../../data/original/progression.ron"),
-            Path::new(rusty1v1_data::files::PROGRESSION),
-        )
-        .expect("data/original/progression.ron parses")
-    })
+    &rusty1v1_data::shared().progression
 }
 
 /// `GET /api/v1/me/progression`: written by the game server only.
@@ -156,7 +147,7 @@ mod tests {
 
     fn modes() -> rusty1v1_data::modes::ModesFile {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/original");
-        rusty1v1_data::DataPack::load_dir(Path::new(dir))
+        rusty1v1_data::DataPack::load_dir(std::path::Path::new(dir))
             .unwrap()
             .modes
     }
@@ -177,6 +168,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn the_table_holds_and_ranks_count_within_their_division() {
         let t = table();
         t.validate().unwrap();
@@ -203,6 +195,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn a_match_adds_trophies_by_placement_and_kills() {
         let (t, m) = (table(), modes());
         let xp = &t.xp_per_rank[0].1;
@@ -242,6 +235,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn ranked_modes_keep_the_legacy_rating_per_rank_type() {
         let (t, m) = (table(), modes());
         let box1 = m.mode("BoxFight_1v1_Competitive").unwrap();

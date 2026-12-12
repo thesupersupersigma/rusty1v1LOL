@@ -250,6 +250,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn full_and_delta_rebuild_every_state() {
         let s = states();
         assert!(s.last().unwrap().pieces.len() > 2, "the run built nothing");
@@ -280,6 +281,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn a_delta_needs_its_baseline() {
         let s = states();
         let d = Snapshot::of(&s[10], Some(&s[9]));

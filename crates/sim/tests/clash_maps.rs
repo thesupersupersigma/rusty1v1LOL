@@ -156,6 +156,7 @@ fn enemies(w: &World, ps: &[EntityId], p: EntityId) -> Vec<EntityId> {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn clash_modes_play_rounds_on_their_three_maps() {
     for (mode, _) in MODES {
         let m = data().modes.mode(mode).unwrap();
@@ -195,6 +196,7 @@ fn clash_modes_play_rounds_on_their_three_maps() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn every_clash_map_holds_its_players_at_their_spawns() {
     for (mode, n) in MODES {
         for (scene, _) in SCENES {
@@ -228,6 +230,7 @@ fn every_clash_map_holds_its_players_at_their_spawns() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn players_walk_build_and_fight_on_every_clash_map() {
     for (scene, _) in SCENES {
         let (mut w, ps) = room("1v1_Clash", 2, seed_for("1v1_Clash", scene));
@@ -274,6 +277,7 @@ fn players_walk_build_and_fight_on_every_clash_map() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn each_clash_maps_zone_waits_the_round_then_closes_in_20_s() {
     for (scene, r) in SCENES {
         let (mut w, ps) = room("1v1_Clash", 2, seed_for("1v1_Clash", scene));
@@ -313,6 +317,7 @@ fn each_clash_maps_zone_waits_the_round_then_closes_in_20_s() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn the_box_clamp_holds_clash_players_inside_the_zombies_fence() {
     // `IsBoxMode` 1 (`1v1_Clash`): `PlayerBoundaries` holds a player at the Zombies `Map`'s `_mapMinX` -22;
     // the fences are on layer Plane (remote players only), so `1v1_Clash_Custom` (`IsBoxMode` 0) walks
@@ -340,6 +345,7 @@ fn the_box_clamp_holds_clash_players_inside_the_zombies_fence() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn the_custom_clash_modes_also_score_kills() {
     // `1v1_Clash`: only the round point (1); the match goes on to round 2.
     let (mut w, ps) = room("1v1_Clash", 2, 4);
@@ -360,6 +366,7 @@ fn the_custom_clash_modes_also_score_kills() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn a_custom_clash_death_without_a_killer_scores_the_first_player_left() {
     // `Clash_Custom` 2v2: a fall death has no killer, so the point goes to the first controller
     // (`GameScoreManager.cs:129-147`), the lowest id alive (inferred): player 0's team.
@@ -421,6 +428,7 @@ fn play(mode: &str, n: usize, seed: u64) -> (u64, (Vec<EntityId>, bool, bool), u
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn every_clash_mode_plays_to_a_winner_deterministically() {
     // Each mode on one of the three maps, so every map plays a whole match.
     for ((mode, n), scene, rounds) in [
@@ -444,6 +452,7 @@ fn every_clash_mode_plays_to_a_winner_deterministically() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn a_clash_round_on_zombies_is_ended_by_its_zone() {
     // Both idle at their spawns, 17.4 m (player 0 at `point1`) and 17.8 m (player 1 at `point2`) from the
     // Zombies wall's centre (2.3, 1.7): the wall passes player 1 first (~101 s into the round) and the storm
@@ -473,6 +482,7 @@ fn a_clash_round_on_zombies_is_ended_by_its_zone() {
 /// (`KillAllBuildings(shouldKillSceneBuildings: false)`, `ClashModeManager.cs:146`) leaves them as they are,
 /// the broken one broken.
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn a_clash_city_scene_wall_is_shot_down_and_stays_down_across_rounds() {
     let scene = "Maps/1v1_Clash/Clash_City";
     let (mut w, ps) = room("1v1_Clash", 2, seed_for("1v1_Clash", scene));

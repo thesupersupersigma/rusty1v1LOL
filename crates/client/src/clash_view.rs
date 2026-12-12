@@ -368,6 +368,7 @@ mod tests {
     use super::*;
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn countdown_go_and_the_scoreboard() {
         let data = crate::sim::tests::data();
         let m = data.modes.mode("1v1_Clash_Box").unwrap();
@@ -402,6 +403,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn the_vs_screen_shows_for_the_intro_and_the_outro() {
         let data = crate::sim::tests::data();
         let m = data.modes.mode("1v1_Clash_Box").unwrap();

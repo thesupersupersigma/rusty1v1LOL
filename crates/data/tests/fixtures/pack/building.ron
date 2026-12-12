@@ -1,0 +1,100 @@
+(
+  constants: (
+    size_x: 0.5,
+    size_y: 0.5,
+    size_xy: 0.5,
+    non_buildable_overlap_radius: 0.5,
+    neighbor_probe_radius_edges: 0.5,
+    neighbor_probe_radius: 0.5,
+    time_between_builds_serialized: 0.5,
+    time_between_builds_code_default: 0.5,
+    time_between_builds_used: Serialized,
+    collapse_delay: 0.5,
+    preview_slide_time: 0.5,
+    controller_edit_delay: 0.5,
+    ray_cast_max_distance: 0.5,
+    place_failed_toast_interval: 0.5,
+    initial_health_fraction: 0.5,
+    initial_health_regen_duration: 0.5,
+    initial_health_regen_interval: 0.5,
+    default_material: "x37",
+    hp_multiplier: 0.5,
+    prefab_building_ammo: 1,
+    material_pickup_amount: 1,
+    material_pickup_on_touch: true,
+    material_pickup_delay: 0.5,
+    material_pickup_animation_time: 0.5,
+    destroy_fade_time: 0.5,
+    health_alpha_min: 0.5,
+    health_alpha_max: 0.5,
+    collider_activate_delay: 0.5,
+    collider_no_touch_time: 0.5,
+  ),
+  layers: [
+    (
+      name: "x38",
+      index: 1,
+    ),
+    (
+      name: "NonBuildable",
+      index: 29,
+    )],
+  pieces: [
+    (
+      name: "x38",
+      building_type: Wall,
+      mesh: "x39",
+      size: (0.5, 0.5, 0.5),
+      grid_y_offset: 0.5,
+      layer: 1,
+      health_default: 1,
+      health_golden: 1,
+      cost: 1,
+      place_max_dist_factor: 0.5,
+      edit_max_dist_factor: 0.5,
+      edit_tiles: 1,
+      mask_slots: [
+        "x40"],
+      bits_per_slot: 1,
+      reposition_up: false,
+      edit_box: Some((
+        center: (0.5, 0.5, 0.5),
+        half_extents: (0.5, 0.5, 0.5),
+        rotation: (0.5, 0.5, 0.5, 0.5),
+      )),
+      options: [
+        (
+          name: "x41",
+          kind: Building,
+          mesh: "x39",
+          mesh_size: (0.5, 0.5, 0.5),
+          mesh_colliders: 1,
+          box_colliders: 1,
+          local_pos: (0.5, 0.5, 0.5),
+          local_rot: (0.5, 0.5, 0.5, 0.5),
+          intersection_points: [
+            (
+              pos: (0.5, 0.5, 0.5),
+              is_edge: false,
+            )],
+          colliders: [
+            (
+              path: "x42",
+              blocks_shots: true,
+              shape: Cuboid((
+                center: (0.5, 0.5, 0.5),
+                half_extents: (0.5, 0.5, 0.5),
+                rotation: (0.5, 0.5, 0.5, 0.5),
+              )),
+            )],
+          door: None,
+        )],
+      edit_patterns: [
+        (
+          mask: 1,
+          option: 0,
+          rotation_y_deg: 0.5,
+          scale: (0.5, 0.5, 0.5),
+        )],
+    )],
+)

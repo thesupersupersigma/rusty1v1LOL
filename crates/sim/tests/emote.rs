@@ -52,6 +52,7 @@ fn practice() -> (World, EntityId) {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn a_dance_lasts_its_animation() {
     let (mut w, p) = practice();
     let t0 = w.tick;
@@ -68,6 +69,7 @@ fn a_dance_lasts_its_animation() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn moving_swinging_and_aiming_stop_it() {
     // Moving (`vThirdPersonInput.cs:116`).
     let (mut w, p) = practice();
@@ -136,6 +138,7 @@ fn moving_swinging_and_aiming_stop_it() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn stickers_show_for_their_time_and_while_diving() {
     let (mut w, p) = practice();
     let t0 = w.tick;
@@ -157,6 +160,7 @@ fn stickers_show_for_their_time_and_while_diving() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn unknown_emotes_and_the_dead_do_nothing() {
     let (mut w, p) = practice();
     w.step(&[press(p, 9999)]);
@@ -170,6 +174,7 @@ fn unknown_emotes_and_the_dead_do_nothing() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn emotes_work_while_waiting_for_players() {
     // `1v1` waits for its second player: only the look and the wheel go through.
     let (mut w, p) = world_with_player("1v1", 3);
@@ -181,6 +186,7 @@ fn emotes_work_while_waiting_for_players() {
 /// A seeded script (emote, stand, sticker, move, emote, swing) hashes the same every time; the hash is the
 /// scenario's (`docs/port/skins.md` §8).
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn the_emote_scenario_hashes_the_same() {
     let hash = || {
         let (mut w, p) = practice();
@@ -217,6 +223,7 @@ fn the_emote_scenario_hashes_the_same() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn br_bots_emote_at_the_player_they_walked_to() {
     let mode = "BotsPracticeMatch";
     let seed = (0..200)

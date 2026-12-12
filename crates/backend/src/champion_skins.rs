@@ -51,6 +51,7 @@ mod tests {
 
     /// A v0.16.0 database: the accounts table and its migrations as they were, three hand-made accounts.
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn old_accounts_keep_a_look_the_rule_allows() {
         let db = temp_db("champion_skins");
         std::fs::create_dir_all(db.parent().unwrap()).unwrap();
@@ -126,6 +127,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn a_profile_update_keeps_the_rule() {
         let b = crate::tests::dev("champion_skins_put");
         let t = guest(&b);

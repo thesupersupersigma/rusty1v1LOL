@@ -208,7 +208,11 @@ fn check(mode: &str) {
 
 macro_rules! modes {
     ($($name:ident: $mode:literal,)*) => {
-        $(#[test] fn $name() { check($mode); })*
+        $(
+            #[test]
+            #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
+            fn $name() { check($mode); }
+        )*
         #[test]
         fn the_list_is_the_family() {
             let names = [$($mode),*];
@@ -243,6 +247,7 @@ modes! {
 
 /// The three maps of the big pools (`BR_Western`, `BR_City`, `BR_Dragons_Island`, 33 each): a match on each.
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn a_match_on_every_br_map() {
     let m = data().modes.mode("GrandBattleRoyale").unwrap();
     for scene in ["BR_Western", "BR_City", "BR_Dragons_Island"] {

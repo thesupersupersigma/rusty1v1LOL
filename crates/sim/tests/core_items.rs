@@ -32,6 +32,7 @@ fn put(w: &mut World, p: EntityId, at: Vec3) {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn br_city_rolls_a_weapon_for_every_placed_pickup() {
     let (w, _) = br_city();
     let loot = w.cfg.map.loot.as_ref().unwrap();
@@ -62,6 +63,7 @@ fn br_city_rolls_a_weapon_for_every_placed_pickup() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn a_crate_opens_after_its_time_and_drops_on_a_ring() {
     let (mut w, p) = br_city();
     let c = w.cfg.map.loot.as_ref().unwrap().crates[0].clone();
@@ -91,6 +93,7 @@ fn a_crate_opens_after_its_time_and_drops_on_a_ring() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn the_interact_key_takes_a_weapon_into_an_empty_slot() {
     let (mut w, p) = br_city();
     let (id, pos) = {
@@ -121,6 +124,7 @@ fn the_interact_key_takes_a_weapon_into_an_empty_slot() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn a_dead_player_drops_its_weapons_ammo_and_materials() {
     let (mut w, p) = br_city();
     let def = rusty1v1_sim::items::kit_index(&w, "shotgun_br_3").unwrap();
@@ -160,6 +164,7 @@ fn a_dead_player_drops_its_weapons_ammo_and_materials() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn bots_are_players_with_the_bot_health_and_armor() {
     let mut w = World::new(data(), "BotsPracticeMatch", 3).unwrap();
     assert_eq!(bot::fill_count(&w.cfg.mode, 1), bot::OFFLINE_BR_BOTS);
@@ -176,6 +181,7 @@ fn bots_are_players_with_the_bot_health_and_armor() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn the_waypoint_graph_finds_a_path_and_bots_see_and_steer() {
     let (w, p) = br_city();
     let nav = Nav::of(&w).expect("BR_City has a bot graph");
@@ -205,6 +211,7 @@ fn the_waypoint_graph_finds_a_path_and_bots_see_and_steer() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn capsules_push_spheres_out() {
     let c = Solid::Capsule {
         a: Vec3::ZERO,

@@ -54,6 +54,7 @@ fn exploded(ev: &[SimEvent]) -> Vec<Vec3> {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn rpg_flies_at_20_and_blasts_the_dummy() {
     let (mut w, p) = practice_with("lol.1v1.weapons.rpg", 10.0);
     let body = w.avatar(DUMMY).unwrap().pos + Vec3::Y;
@@ -79,6 +80,7 @@ fn rpg_flies_at_20_and_blasts_the_dummy() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn rpg_at_the_feet_hurts_the_shooter_by_three_quarters_and_pushes() {
     let (mut w, p) = practice_with("lol.1v1.weapons.rpg", 10.0);
     let a = w.avatar(p).unwrap();
@@ -116,6 +118,7 @@ fn rpg_at_the_feet_hurts_the_shooter_by_three_quarters_and_pushes() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn grenade_follows_its_closed_form_and_lands() {
     let (mut w, p) = practice_with("lol.1v1.weapons.grenade_launcher", 20.0);
     let far = w.avatar(p).unwrap().pos + Vec3::new(30.0, 3.0, 0.0);
@@ -135,6 +138,7 @@ fn grenade_follows_its_closed_form_and_lands() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn kunai_headshot_deals_two_and_a_half() {
     let (mut w, p) = practice_with("lol.1v1.weapons.kunai", 8.0);
     let (head, _) = w.avatar(DUMMY).unwrap().hitboxes(&w.cfg);
@@ -154,6 +158,7 @@ fn kunai_headshot_deals_two_and_a_half() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn rpg_breaks_a_wall() {
     let (mut w, p) = world_with_player("Practice", 2);
     place(&mut w, p, 40.0, -50.0);
@@ -215,6 +220,7 @@ fn weapontest() -> (World, EntityId) {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn barrels_prime_explode_and_chain() {
     let (mut w, p) = weapontest();
     let look = aim_input(&w, p, Vec3::new(32.0, 0.6, -50.0));
@@ -265,6 +271,7 @@ fn barrels_prime_explode_and_chain() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn barrel_blast_damage_falls_off() {
     let (mut w, p) = weapontest();
     // Stand 2 m from barrel 6 (`(4)`, on the 0.09 m `Map/GroundFloor`), damage it to 0 by hand. The barrels
@@ -306,6 +313,7 @@ fn barrel_blast_damage_falls_off() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn the_platform_carries_its_rider() {
     let (mut w, p) = weapontest();
     // On the platform's first waypoint (20, 0.5, -75), top at 0.55.
@@ -336,6 +344,7 @@ fn the_platform_carries_its_rider() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn a_held_seeker_locks_on_and_curves_in() {
     let (mut w, p) = practice_with("lol.1v1.weapons.seeker", 15.0);
     let body = w.avatar(DUMMY).unwrap().pos + Vec3::Y;
@@ -356,6 +365,7 @@ fn a_held_seeker_locks_on_and_curves_in() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn restoring_mid_flight_changes_nothing() {
     let (mut w, p) = weapontest();
     let slot = give(&mut w, p, "lol.1v1.weapons.rpg");
@@ -400,6 +410,7 @@ fn scenario(seed: u64) -> u64 {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn the_scenario_is_deterministic() {
     let h = scenario(41);
     assert_eq!(h, scenario(41));
@@ -436,6 +447,7 @@ fn scripted(every: Option<u64>) -> u64 {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn restoring_through_the_scenario_changes_nothing() {
     let straight = scripted(None);
     assert_eq!(straight, SCRIPT_HASH, "{straight:#018x}");

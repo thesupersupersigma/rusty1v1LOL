@@ -13,6 +13,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn two_clients_over_websocket_converge() {
     let data =
         DataPack::load_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/original"))
@@ -77,6 +78,7 @@ fn two_clients_over_websocket_converge() {
 /// One port for everything (`docs/port/deploy.md`): the web build's files over HTTP with their types,
 /// revalidation and precompressed copies, and the game's WebSocket on `/ws` beside them.
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn one_port_serves_the_page_and_the_game() {
     use std::io::{Read, Write};
     let data =

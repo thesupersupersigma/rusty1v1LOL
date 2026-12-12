@@ -31,6 +31,7 @@ fn idle(w: &mut World, ps: &[EntityId], n: usize) -> Vec<SimEvent> {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn the_map_and_its_zone() {
     let (mut w, ps) = match_of("Farm", 1, 2);
     assert_eq!(w.cfg.map.scene, "Maps/Farm");
@@ -79,6 +80,7 @@ fn the_map_and_its_zone() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn trees_are_solid() {
     // `SM_Env_Tree_Plum_01 (1)`: trunk capsule at (25.04, -32.52), r 0.28.
     let (mut w, ps) = match_of("Farm", 1, 2);
@@ -110,6 +112,7 @@ fn trees_are_solid() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn last_player_and_team_standing() {
     let (mut w, ps) = match_of("Farm", 3, 2);
     idle(&mut w, &ps, 30);
@@ -141,6 +144,7 @@ fn last_player_and_team_standing() {
 /// One seeded match per mode, played twice: players stand still until the zone has closed (Farm: 30 s
 /// wait, 30 s shrink; the match times out at 90 s).
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn deterministic_matches() {
     for (mode, n) in [("Farm", 2), ("Farm_2v2", 4), ("Farm_Custom", 3)] {
         let play = || {

@@ -1,0 +1,25 @@
+(
+  armors: [
+    (
+      asset: "x27",
+      id: "x28",
+      source: "x29",
+      armor_type: BodyArmor,
+      base_rarity: Common,
+      base_level: 1,
+      levels: [
+        (
+          health_bonus: 1,
+          shield_bonus: 1,
+          power_score: 1,
+          blueprints_to_upgrade: 1,
+          lol_coins_to_upgrade: 1,
+          lol_tokens_to_upgrade: 1,
+          weapon_stat_modifiers: [],
+          player_stat_modifier: (
+            bonus_shield_regen: 0.5,
+            bonus_material_harvest_multiplier: 0.5,
+          ),
+        )],
+    )],
+)

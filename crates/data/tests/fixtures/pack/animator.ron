@@ -1,0 +1,65 @@
+(
+  controller: "x12",
+  parameters: [
+    (
+      name: "x13",
+      value: Float(0.5),
+    )],
+  layers: [
+    (
+      name: "x14",
+      blending: Override,
+      default_weight: 1.0,
+      ik_pass: false,
+      body_mask: [
+        Root],
+      skeleton_mask: [],
+      states: [
+        "x20"],
+      machine: (
+        default_state: "x14.x20",
+        any_state: [],
+        states: [
+          (
+            path: "x14.x20",
+            name: "x20",
+            tag: "x21",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("x25")),
+            transitions: [],
+          )],
+      ),
+    )],
+  clips: [
+    (
+      name: "x25",
+      length: 0.5,
+      looping: true,
+      ground_speed: 0.5,
+    )],
+  ik: (
+    aim_position_lerp_speed: 0.5,
+    max_aim_angle: 0.5,
+    smooth_arm_ik_rotation: 0.5,
+    smooth_arm_align_weight: 0.5,
+    rotate_weapon_by_animation_speed: 0.5,
+  ),
+  grips: [
+    (
+      prefab: "x26",
+      aim_reference: (
+        position: (0.5, 0.5, 0.5),
+        rotation: (0.0, 0.0, 0.0, 1.0),
+      ),
+      hand_ik_target: (
+        position: (0.5, 0.5, 0.5),
+        rotation: (0.0, 0.0, 0.0, 1.0),
+      ),
+      in_hand: (
+        position: (0.5, 0.5, 0.5),
+        rotation: (0.0, 0.0, 0.0, 1.0),
+      ),
+    )],
+)

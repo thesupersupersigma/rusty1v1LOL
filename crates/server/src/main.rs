@@ -173,8 +173,15 @@ fn run() -> Result<(), String> {
         return Err("--access-team / --guests need --db".into());
     }
     let dir = data_dir.unwrap_or_else(default_data);
-    let data = DataPack::load_dir(&dir).map_err(|e| e.to_string())?;
+    let data = DataPack::load_dir(&dir).map_err(|e| {
+        format!(
+            "no game data in {}: {e}\nMake it from your copy of the game with tools/gen-data.sh (docs/port/datapack.md), \
+             then give its folder with --data <dir> or RUSTY1V1_DATA",
+            dir.display()
+        )
+    })?;
     data.validate().map_err(|e| e.to_string())?;
+    data.share();
     let stop = Arc::new(AtomicBool::new(false));
     let flag = stop.clone();
     ctrlc::set_handler(move || flag.store(true, Ordering::Relaxed)).map_err(|e| e.to_string())?;

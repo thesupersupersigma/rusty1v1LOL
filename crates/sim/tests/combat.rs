@@ -83,6 +83,7 @@ const CHEST: f32 = 0.66; // body capsule centre (0.6963 * 0.95)
 const HEAD: f32 = 1.40; // head sphere (inferred) centre 1.375, radius 0.152
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn classic_kit_in_practice() {
     // brainstorm.md §1.16 / combat.md §3.2: pickaxe, Default Shotgun, Default AR, Default Sniper; 4 slots
     let (w, p) = world_with_player("Practice", 1);
@@ -117,6 +118,7 @@ fn classic_kit_in_practice() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn ar_body_ttk() {
     // combat.md §8: Default AR 30 dmg, 333.33 RPM (0.18 s); 200 HP+armor -> 7 body shots, 6 intervals
     // = 1.08 s, quantised to the 0.05 s step with the cooldown remainder carried: 22 ticks.
@@ -127,6 +129,7 @@ fn ar_body_ttk() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn ar_headshot_ttk() {
     // headshot x2 = 60 -> 4 shots, 3 intervals = 0.54 s -> 11 ticks
     let (mut w, p) = duel(2, 5.0);
@@ -136,6 +139,7 @@ fn ar_headshot_ttk() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn ar_falloff_at_range() {
     // combat.md §3.4: AR range 180, full damage to 45 m; at 60 m mult = 1 - 15/135 = 0.889 -> 26.67 -> 27
     let (mut w, p) = duel(2, 60.0);
@@ -161,6 +165,7 @@ fn ar_falloff_at_range() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn shotgun_ttk() {
     // combat.md §8: Default Shotgun 10 pellets x 10, full damage to 5.7 m; 2 shots, 60/46.15 = 1.3 s = 26 ticks
     let (mut w, p) = duel(1, 3.0);
@@ -170,6 +175,7 @@ fn shotgun_ttk() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn sniper_ttk() {
     // combat.md §8: Default Sniper 125, x2 head, 1-round magazine, reload 3 s.
     // Body: 2 shots with a 3 s reload in between (60 ticks); head: 250 one-shots.
@@ -183,6 +189,7 @@ fn sniper_ttk() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn pickaxe_ttk() {
     // combat.md §3.1: DamageScalesWithPlayerHP: (100 + 100) * 10 / 100 = 20 per swing, 100 RPM (0.6 s)
     // -> 10 swings, 9 intervals = 5.4 s = 108 ticks
@@ -193,6 +200,7 @@ fn pickaxe_ttk() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn armor_absorbs_first() {
     // player.md §6.1: armor first, overflow into health
     let (mut w, p) = duel(2, 5.0);
@@ -228,6 +236,7 @@ fn armor_absorbs_first() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn dummy_respawns_after_5_s() {
     // modes.md §8.2: AimTrainer dummies `_shouldRespawn` after 5 s = 100 ticks, back at full health
     let (mut w, p) = duel(3, 20.0);
@@ -257,6 +266,7 @@ fn dummy_respawns_after_5_s() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn shots_stop_at_the_ground_and_tap_fire_needs_a_new_press() {
     let (mut w, p) = duel(3, 20.0);
     let down = PlayerInput {
@@ -306,6 +316,7 @@ fn drop_from(w: &mut World, p: u32, y: f32) -> Vec<SimEvent> {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn fall_damage_follows_the_curve_and_pierces_armor() {
     // player.md §3.4: free to 12.6 m; damage = (int)(curve((drop - 12.6) / 9.9) * 100), pierces armor.
     // Fall damage on (65 modes have it; Practice not).
@@ -363,6 +374,7 @@ fn fall_damage_follows_the_curve_and_pierces_armor() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn lethal_fall_respawn_after_2_s_with_immunity() {
     // player.md §6.2: respawn after max(RespawnDelay, 2 s); immunity `ImmunityTime` after (re)spawn
     let (mut w, p) = fall_damage_world(5);
@@ -395,6 +407,7 @@ fn lethal_fall_respawn_after_2_s_with_immunity() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn reload_refills_and_unlimited_ammo_keeps_reserve() {
     // combat.md §3.2: unlimited ammo in Practice; AR reload 2.24 s (45 ticks at 0.05 s)
     let (mut w, p) = duel(2, 5.0);

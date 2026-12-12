@@ -1,0 +1,39 @@
+(
+  base_ability_damage_modifier: 0.5,
+  base_ability_power_score_multiplier: 0.5,
+  abilities: [
+    (
+      asset: "x0",
+      id: "x1",
+      class: "x2",
+      level_data_class: "x3",
+      passive: true,
+      registered: true,
+      source: "x4",
+      constants: {
+        "x5": 0.5,
+      },
+      layer_masks: {},
+      trigger_ability: None,
+      levels: [
+        {
+          "x6": 0.5,
+        }],
+    )],
+  default_champion: "x9",
+  champions: [
+    (
+      asset: "x8",
+      id: "x9",
+      active: None,
+      passive: Some("x1"),
+      ultimate: None,
+      base_power_score: 1,
+      power_score_increase_per_level: 1,
+      upgrade_costs: [
+        (
+          shards: 1,
+          coins: 1,
+        )],
+    )],
+)

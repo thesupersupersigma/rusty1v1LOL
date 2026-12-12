@@ -150,9 +150,12 @@ mod tests {
     use super::*;
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn the_shipped_file_validates() {
+        let path =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/original/locker.ron");
         let f: LockerFile =
-            ron::from_str(include_str!("../../../data/original/locker.ron")).expect("locker.ron");
+            ron::from_str(&std::fs::read_to_string(path).unwrap()).expect("locker.ron");
         f.validate().unwrap();
         assert_eq!(f.emotes.len(), 100);
         assert_eq!(

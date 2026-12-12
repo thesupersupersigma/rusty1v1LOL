@@ -4,6 +4,7 @@ use common::*;
 use rusty1v1_sim::{PlayerInput, SimError, World};
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn practice_world_spawns_player_and_dummies() {
     let (w, p) = world_with_player("Practice", 1);
     // player.md §14: fixed timestep 0.05 s (20 Hz)
@@ -18,6 +19,7 @@ fn practice_world_spawns_player_and_dummies() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn unknown_mode_is_an_error() {
     assert_eq!(
         World::new(data(), "NoSuchMode", 0).unwrap_err(),
@@ -26,6 +28,7 @@ fn unknown_mode_is_an_error() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn step_advances_one_tick_and_applies_look() {
     let (mut w, p) = world_with_player("Practice", 1);
     w.step(&[PlayerInput {

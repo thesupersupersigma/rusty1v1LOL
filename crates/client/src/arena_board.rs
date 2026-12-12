@@ -174,6 +174,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn every_arena_mode_has_its_board() {
         let b = |n: &str| board(&mode(n));
         assert_eq!(b("1v1"), Board::OneVsOne);
@@ -194,6 +195,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn colours_follow_player_colors() {
         // 2v2: my team Blue, the other Red, named after the colour.
         let m = mode("2v2");
@@ -221,6 +223,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
     fn rows_sort_by_winners_team_score_and_score() {
         let m = mode("2v2");
         let mut g = Match::new();

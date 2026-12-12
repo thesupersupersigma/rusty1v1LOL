@@ -105,6 +105,7 @@ fn timeline(mode: &str, points: &[(f32, f32, f32)]) {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn normal_map_zone_closes_once_over_120_s() {
     // NormalMapZone's `ZoneWall`: R 75 at (50, 2.1, 50) (Bevy z -50), `_timeUntilClosingStarts` 0,
     // `_timeToShrink` 120, `_shrinkPercentage` 0 → one shrink to `_minimumRadius` (0.0001) at the
@@ -130,6 +131,7 @@ fn normal_map_zone_closes_once_over_120_s() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn teams_2v2_competitive_waits_155_s_then_shrinks_for_155_s() {
     // `ModeInfo.ZoneStartCloseTime` = `ZoneTimeToShrink` = 155 override the scene
     // (`ZoneCircle.AddZoneSettingsToRoomProperties`, `ZoneCircle.cs:230-239`); the match times out at
@@ -165,6 +167,7 @@ fn teams_2v2_competitive_waits_155_s_then_shrinks_for_155_s() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn cubes_zone_moves_to_its_target_point_over_110_s() {
     // Cubes' `Zone`: R 50 at (13.6, 2.1, 49.5), `_primaryTargetPoint` (150, 0, 50), shrink 110 s from
     // the start: the centre slides 136.4 m east while the wall closes (Zone Wars).
@@ -189,6 +192,7 @@ fn cubes_zone_moves_to_its_target_point_over_110_s() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn the_storm_takes_a_tenth_of_max_health_a_second_through_armor() {
     // `UpdateDamageTick`: `ceil(MaxHealth × 10 / 100)` every `_tickRate` (1 s) once outside;
     // `TakeHit(..., DamagerType.Storm)` pierces armor (`PlayerHealth.cs:806`).
@@ -249,6 +253,7 @@ fn kill(w: &mut World, ps: &[EntityId], a: EntityId, b: EntityId) {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn elimination_respawns_inside_the_zone_after_20_s_and_a_wiped_team_loses() {
     // `Teams_2v2_Competitive`: `RespawnOnDeath`, `RespawnType` Elimination, `RespawnDelay` 20,
     // `RespawnStartingArmor` 0. Dead: out of play (`UpdatePlayerInfoOnDeath`, PlayersManager.cs:519);
@@ -338,6 +343,7 @@ fn deterministic(mode: &str, campers: &[usize]) -> (Outcome, f32) {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn battle_royale_alone_ends_when_the_storm_kills_or_the_time_runs_out() {
     // MinPlayers = MaxPlayers = 1: the room starts with one player and nobody to beat;
     // `CheckForGameOver` only runs on a death, a leave or the time-out (`WinConditionHandler.cs`,
@@ -356,12 +362,14 @@ fn battle_royale_alone_ends_when_the_storm_kills_or_the_time_runs_out() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn battle_royale_custom_last_one_inside_wins() {
     let (o, _) = deterministic("BattleRoyale_Custom", &[1]);
     assert_eq!((o.winners, o.tie), (vec![1], false));
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn battle_royale_teams_2v2_last_team_inside_wins() {
     let (w, ps) = started("BattleRoyale_Teams_2v2", 11);
     let g = w.game.as_ref().unwrap();
@@ -375,6 +383,7 @@ fn battle_royale_teams_2v2_last_team_inside_wins() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn teams_2v2_competitive_last_team_inside_wins() {
     let (w, ps) = started("Teams_2v2_Competitive", 11);
     let g = w.game.as_ref().unwrap();
@@ -390,6 +399,7 @@ fn teams_2v2_competitive_last_team_inside_wins() {
 }
 
 #[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original: make it with tools/gen-data.sh")]
 fn zone_wars_last_one_inside_the_moving_zone_wins() {
     for (mode, n) in [("BattleRoyale_ZoneWars", 4), ("Zone_Custom", 2)] {
         let (o, at) = deterministic(mode, &[n - 1]);
