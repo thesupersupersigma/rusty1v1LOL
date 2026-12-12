@@ -1090,8 +1090,8 @@ mod tests {
         );
         assert_eq!(page_server("https:", "h.test:8443"), "wss://h.test:8443/ws");
         assert_eq!(
-            page_server("http:", "<lan-ip>:9800"),
-            "ws://<lan-ip>:9800/ws"
+            page_server("http:", "10.0.0.5:9800"),
+            "ws://10.0.0.5:9800/ws"
         );
         assert_eq!(page_server("http:", "localhost"), "ws://localhost/ws");
         assert_eq!(page_server("file:", ""), "ws://127.0.0.1:9800");
@@ -1104,8 +1104,8 @@ mod tests {
         assert_eq!(server_url(&setup, &p), OUR_SERVER);
         p.server = "udp://203.0.113.5:9800".into();
         assert_eq!(server_url(&setup, &p), "udp://203.0.113.5:9800");
-        p.server = "<lan-ip>:9800".into();
-        assert_eq!(server_url(&setup, &p), "ws://<lan-ip>:9800");
+        p.server = "10.0.0.5:9800".into();
+        assert_eq!(server_url(&setup, &p), "ws://10.0.0.5:9800");
         p.server = "wss://example.test/game".into();
         assert_eq!(server_url(&setup, &p), "wss://example.test/game");
         let flag = MatchSetup {

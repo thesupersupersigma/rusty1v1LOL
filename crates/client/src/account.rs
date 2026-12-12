@@ -555,8 +555,8 @@ mod tests {
             "https://1v1.example.test/api/v1"
         );
         assert_eq!(
-            api_base("ws://<lan-ip>:9800").unwrap(),
-            "http://<lan-ip>:9800/api/v1"
+            api_base("ws://10.0.0.5:9800").unwrap(),
+            "http://10.0.0.5:9800/api/v1"
         );
         assert_eq!(api_base("http://x"), None);
         let mut p = Profile::default();

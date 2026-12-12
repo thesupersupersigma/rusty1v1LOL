@@ -284,12 +284,11 @@ mod tests {
             vec![("a.png".into(), 5), ("b.png".into(), 9)]
         );
         assert!(c.lockstep());
-        let c = p(
-            "--connect ws://<tailnet-ip>:9800 --name Super --skin quick.cyber --champion violet",
-        )
-        .unwrap();
+        let c =
+            p("--connect ws://100.64.0.1:9800 --name Super --skin quick.cyber --champion violet")
+                .unwrap();
         assert_eq!(c.champion.as_deref(), Some("violet"));
-        assert_eq!(c.connect.as_deref(), Some("ws://<tailnet-ip>:9800"));
+        assert_eq!(c.connect.as_deref(), Some("ws://100.64.0.1:9800"));
         assert_eq!(c.name.as_deref(), Some("Super"));
         assert_eq!(c.skin.as_deref(), Some("quick.cyber"));
         assert_eq!(
