@@ -1,51 +1,125 @@
-# rusty1v1LOL
+# rusty1v1LOL — 1v1.LOL rewritten in Rust
 
-# Important Notice
-## I will not be spending much time on this since im currently working on [rustyAC](https://github.com/thesupersupersigma/rustyAC) and that already uses all my tokens
+**rusty1v1LOL** is an open-source rewrite of **1v1.LOL** (JustPlay.LOL), the third-person shoot-and-build game, in
+**Rust**. It aims to be a 1:1 copy of the original's PC build (Unity 2022.3): the same movement, weapons, building and
+editing, modes, champions, menus and progression. Every rule is ported from the original game and cites where it came
+from.
 
-A private hobby revival of 1v1.LOL rewritten in Rust: a Bevy client and our own authoritative Rust
-server instead of Photon, with all gameplay rules in an engine-free sim crate that both share (offline
-modes run the same sim over an in-process loopback). Game data is moddable RON derived from the original
-game; the first playable target is the offline Practice mode. Task 01's map of the original game is in
-`docs/map/` (start at `docs/map/README.md`).
+It runs natively on Linux, Windows and macOS, and in the browser through WebAssembly at
+**[1v1.thesupersupersigma.com](https://1v1.thesupersupersigma.com)**.
 
-## Layout
+> Not affiliated with or endorsed by JustPlay.LOL. No art, models, sounds or code of the original game are in this
+> repository or its releases. `data/original/` holds the game's numbers and layouts (weapon stats, map placements, UI
+> layouts) that the port needs to play the same.
+
+---
+
+## Download and play
+
+**Browser:** play at **[1v1.thesupersupersigma.com](https://1v1.thesupersupersigma.com)**. You get a guest account
+straight away; save the **recovery code** from your profile to sign in on another device.
+
+**Linux, Windows, macOS**
+1. Get the newest package from the **[Releases page](https://github.com/thesupersupersigma/rusty1v1LOL/releases)** and
+   unpack it somewhere you can write to.
+2. Run **`rusty1v1`** (`rusty1v1.exe` on Windows). It plays on the public server by default; the lobby's
+   **Join server** button picks another one. Run `rusty1v1 --help` for the options.
+3. The packages carry no game art, so the game draws placeholder shapes and plays no sound until you add an `assets/`
+   folder next to it ([docs/port/ci.md](docs/port/ci.md), "Adding the assets to a download").
+
+---
+
+## What works
+
+| Area | Status |
+|---|---|
+| **Modes** | **73 of the original's 85 modes**: 1v1, Box Fights, Build Fights, Zone Wars, Battle Royale with bots, Clash, LOL Ball, Dog Tags, Zombies, Farm, the aim trainer, weapon test and the tutorials, on 24 maps. The other 12 have no scene in the build or were dead code. |
+| **Combat** | The original's weapons, armor, healing, projectiles, scopes, recoil and aim, from the game's own data. Downed and revive in Battle Royale. |
+| **Building** | Walls, floors, ramps and roofs on the original's grid, editing, doors, destructible scene builds. |
+| **Characters** | The original's character, 104 animations and its animator with masks, aim IK, 27 skins in 11 packs, pickaxes, emotes and stickers. |
+| **Champions** | 11 champions and all 26 abilities with their sounds and particle effects, passives from level 3, upgrades with earned shards and coins. |
+| **Online** | Our own authoritative server instead of Photon: WebSocket and QUIC, client prediction and reconciliation, rooms, parties, friends, matchmaking by trophies, guest accounts with recovery codes. |
+| **Progression** | Trophies and the rank road, quests, the LOL Pass free track, daily spins, loot boxes, leaderboards, events and news. Everything is earned by playing; nothing is for sale. |
+| **UI** | The original's menus, HUD and result screens, converted 1:1 from its scene trees. |
+| **Sound and input** | The original's sounds, music and UI sounds; keyboard and mouse, and gamepads with the Controller tab. |
+
+Not planned: anything bought with money or ads (gems, the premium pass, ad rewards), and touch controls (dead code in
+the PC build). The full list of every system and its status is [docs/port/parity.md](docs/port/parity.md).
+
+---
+
+## How it's verified
+
+rusty1v1LOL is ported from the original game, not remade from memory.
+
+- **Mapped first:** `docs/map/` describes how the original works, from its decompiled code and its scenes, with the
+  source file and line for each rule. Each port note in `docs/port/` cites the same way, and marks a guess as
+  **(inferred)**.
+- **Data from the game itself:** `tools/datagen` regenerates `data/original/` from the game's files, and
+  `datagen --check` fails if it's stale.
+- **One simulation, everywhere:** all gameplay rules live in an engine-free crate (`rusty1v1-sim`) that the server,
+  the client and offline play share. It's deterministic; scenario tests pin its results bit for bit.
+- **Netcode:** two real clients play full matches over WebSocket and QUIC against a local server in the tests, with
+  zero mispredicted snapshots.
+- **Browser:** a headless-Chromium smoke test boots the web build and plays offline, online, in a party and through
+  the menus.
+
+---
+
+## Roadmap
+
+- **Now:** v1.0.0, the full game 1:1. Left: a play test on real hardware (Windows, Mac, Chromebook, real GPUs) and
+  the last missing pieces in [parity.md](docs/port/parity.md): shadows, skybox and post effects, foot IK, weapon and
+  building effects, the Mythic skins' effects, crosshair spread, the win/defeat animation and friendly battles.
+- **Later:** crossovers with the other Rust rewrites.
+
+---
+
+## Host your own server
+
+Anyone can run a server: one program, `rusty1v1-server`, one port (TCP and optionally UDP 9800), no game art needed.
+It's in every release package and has a Docker setup. See [docs/port/selfhost.md](docs/port/selfhost.md).
+
+---
+
+## Build from source
+
+Rust stable (the toolchain in `rust-toolchain.toml` installs itself):
+
+```
+git clone https://github.com/thesupersupersigma/rusty1v1LOL
+cd rusty1v1LOL
+cargo build --release -p rusty1v1-client -p rusty1v1-server
+cargo test --workspace
+```
+
+The web build is `tools/build-web.sh`, the release packages `tools/package.sh <target>`. How to play, the command line
+and the controls: [docs/port/client.md](docs/port/client.md). Releases and CI: [docs/port/ci.md](docs/port/ci.md).
 
 | Path | What |
 |---|---|
-| `crates/data` (`rusty1v1-data`) | Typed data structs, RON load/save, per-table and cross-file validation |
-| `crates/sim` (`rusty1v1-sim`) | Engine-free, authoritative game rules |
-| `crates/client` (`rusty1v1-client`) | Bevy client: the original's menus and modes on Linux, Web and Windows |
-| `crates/protocol`, `crates/server` (`rusty1v1-server`) | Network protocol and the authoritative server; `--web-root` also serves the web build on the same port |
-| `tools/build-*.sh`, `tools/serve-web.sh` | Client builds into `dist/` and a development web server |
-| `tools/systemd/` | The server as a systemd user service ([deploy](docs/port/deploy.md): the Cloudflare Tunnel behind Access) |
-| `tools/package.sh`, `.github/workflows/` | Release packages (never any assets) and GitHub Actions |
-| `tools/simcli` | Headless scenario runner |
-| `tools/datagen` | Regenerates `data/original/*.ron` from `ignored/re/` |
-| `tools/assetcheck` | Validates `ignored/assets/` against its manifest |
-| `tools/unity-bake/` | The Unity editor script that bakes the player character, and the builder of its kit |
-| `tools/charbake` | Turns that bake into `ignored/assets/player/character.glb` |
-| `tools/scripts/` | Python helpers (Task 01 extraction, curve test samples) |
-| `data/original/` | Generated game data (RON, numbers only) |
-| `docs/map/` | How the original game works (Task 01) |
-| `docs/port/` | Port notes: [client](docs/port/client.md) (how to play), [deploy](docs/port/deploy.md) (online for friends), [netcode](docs/port/netcode.md) (online, the server), [sim](docs/port/sim.md), [CI](docs/port/ci.md), [datapack](docs/port/datapack.md), [coordinates](docs/port/coordinates.md), [assets](docs/port/assets.md), [character](docs/port/character.md) (the bake) |
-| `ignored/` | Gitignored: RE tables, rips, selected assets (`ignored/assets/`) |
+| `crates/sim` | The engine-free, authoritative game rules |
+| `crates/client` | The Bevy client: menus, modes, rendering, sound, input |
+| `crates/protocol`, `crates/server`, `crates/backend` | Network protocol, the game server, accounts and progression |
+| `crates/data`, `data/` | Typed game data and the RON data pack |
+| `tools/` | Data generation, asset checks, the character bake, scenario runner, build and deploy scripts |
+| `docs/map/`, `docs/port/` | How the original works, and how each part was ported |
 
-## Commands
+---
 
-```sh
-cargo run -p datagen               # regenerate data/original (needs ignored/re and ignored/ripped)
-cargo run -p datagen -- --check    # fail if data/original is stale
-cargo test --workspace             # golden values, round trips, curves, whole-pack validation
-cargo clippy --workspace --all-targets -- -D warnings
-cargo run -p assetcheck            # check ignored/assets; add --allow-missing on a clean clone
-cargo run -p charbake --release -- <BakeOutput> --out ignored/assets/player/character.glb  # after the bake
-cargo run -p rusty1v1-client --release   # play (needs ignored/assets and a display)
-```
+## Contributing and community
 
-## Builds
+Pull requests are welcome. Questions, bugs and ideas: the **[Discord](https://discord.gg/trvtVNWzaf)**, or GitHub
+issues.
 
-Pushing a `vX.Y.Z` tag makes GitHub Actions build Linux (x86_64, arm64), Windows (x86_64, arm64),
-macOS (universal) and browser packages and publish them as a release on this private repository. They
-contain no assets from the original game. One target locally: `tools/package.sh <target>`. Details,
-costs and how to add assets to a download: [docs/port/ci.md](docs/port/ci.md).
+rusty1v1LOL is a hobby project, so updates come in bursts. Much of the code is written with AI help (Claude), and every
+port is checked against the original game rather than trusted.
+
+---
+
+## License
+
+GPL-3.0-or-later for the game, MIT OR Apache-2.0 for the small standalone parts. Details in
+[LICENSING.md](LICENSING.md).
+
+*1v1.LOL is a trademark of its owners. rusty1v1LOL is an independent fan project.*
