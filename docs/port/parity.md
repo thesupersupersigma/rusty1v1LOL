@@ -228,3 +228,57 @@ and Smoke Cloud's look.)
 - **B5** (performance): BR rooms about 3.6x cheaper, room opening 20x faster, the first web load 23 % smaller (§12).
 - **B6** (audio): the original's sound groups per weapon and event, footsteps, UI sounds, music playlists, the spin's
   sound (§10).
+
+## 15. Task 20 plan (v0.20.0: finish the port)
+
+Every **missing** and **(inferred)** row above, with the Task 20 area that owns it or the reason it stays. Areas: **B1**
+gameplay (sim), **B2** rendering, **B3** building, skin and ability visuals, **B4** HUD and input, **B5** audio
+leftovers and weapon effects, **B6** friendly battles and menu screens. "Task 22" = the visual pass on real hardware.
+
+Three (inferred) rows turned out to be answerable from the build (checked 2026-12-13):
+- **Hitboxes:** the skin packs carry the real colliders (`PolyPlayer.prefab`, `Prefabs/SkinPacks/*.prefab`:
+  `HeadCollider` capsule on layer 21, `Spine_01`/`Spine_02`, shoulders, hands, upper and lower legs as trigger capsules on
+  layer 24, `Collider` on layer 25; `SkinPack.PlayerColliders`, `PlayerController._colliderResizeModifiers`).
+- **Pickaxe / melee cast:** `MeleeWeaponModel.CastHit` is `PhysicsUtils.PyramidRaycasts` (an overlap box and five line
+  casts) then `Physics.BoxCast` over `Stats.Range`, with `_hitBoxCastExtends` from each melee prefab; bots use
+  `_botsMeleeOverlapBoxExtents` (0.6, 0.3, 1.4).
+- **Gamepad dead zone:** Rewired's hardware definitions are in the export (`MonoBehaviour/MicrosoftXbox360.asset`,
+  `SonyDualShock4.asset`, …: `axisDeadZone` per axis).
+
+| Row (section) | Now | Owner / why it stays |
+|---|---|---|
+| God mode while waiting to dive (§3) | missing | **B1** |
+| Shadow Clone decoy's knockback (§6) | missing | **B1** |
+| Hitboxes (§3) | (inferred) | **B1**: the real colliders, see above |
+| Pickaxe and melee (§4) | (inferred) | **B1**: the real cast, see above |
+| Auto-reload on empty (§4) | (inferred) | **B1** re-checks `WeaponsController` |
+| Shadows, skybox, post-processing; map lighting (§2) | missing | **B2**: from the URP assets, switchable; what needs a GPU to judge → Task 22 |
+| Foot IK (§3) | missing | **B2** |
+| Zone / storm and BR platform shading (§10) | simplified | **B2** |
+| Placement preview, piece health fade, dissolve, placement slide; edit tiles' arrows (§5) | missing | **B3** |
+| Mythic skins' effects, hit rim outlines, dissolve (§7) | missing | **B3** |
+| Combust's white tint and HUD effect (§6) | missing | **B3** (vibration stays not planned: no device) |
+| Ability effects: collision, lights, force over lifetime, curl noise (§6) | missing | **B3** |
+| Crosshair spread, gradual-reload ring (§4); the sniper scope's art (§3) | missing / (inferred) | **B4** |
+| Kill-feed animations, HUD effects (vignette, speed lines) (§8) | missing | **B4** |
+| Win / defeat transition animation, slow motion (§8, §10) | missing | **B4** |
+| Gamepad: menu navigation, stick dead zone (§11); button glyphs on the Controller tab (§8); magnetic aim assist (§4) | missing / (inferred) | **B4**: the dead zone from the Rewired definitions, see above |
+| Weapon sounds: empty-clip click, railgun charge, Seeker lock-on, flamethrower loop, voice limits, random pitch (§10) | missing | **B5** |
+| Weapon effects (muzzle flash, tracers, impacts), hit effects (§10) | (inferred) placeholders | **B5**: the weapons' particle prefabs through Task 18's particle port |
+| Footstep contact (§10) | (inferred) | **B5** re-checks `FootStepManager` |
+| Friendly battles (§1) | missing | **B6** |
+| Zombies best-wave record (§1, §9) | missing | **B6** |
+| Daily spin: slice art and names, spin sounds, `GachaSkinsResults` (§8) | (inferred) / missing | **B6** |
+| Item preview popups and animations (§8) | missing | **B6** |
+| BR online bot count and difficulty by rating (§1) | (inferred) | stays: remote config, not on disk (brainstorm §4) |
+| BR bots stepping round a body (§1) | (inferred) | stays: the original's bots are pushed apart by PhysX rigid bodies; ours is a kinematic stand-in |
+| Mode rotation (§1, §8) | (inferred) | stays: remote config `GameModesV5`, not on disk |
+| Kill cam (§3) | (inferred) | stays: not in the PC build's flow |
+| Aim IK head-forward limit (§3) | (inferred) | stays: a Unity `Animator` look-at weight the bake cannot export |
+| Support check (§5) | (inferred equivalence) | stays: probe spheres replaced by an equivalent bounds test (`sim.md` differences 7) |
+| Smoke Cloud's look (§6) | (inferred) | stays: its prefab is in no bundle of the build |
+| Skin names and rarity; the default emote wheel (§7) | (inferred) | stays: Firebase / backend data |
+| Violet's three own clips (§7) | missing (optional) | stays: needs a Unity bake on Super's PC |
+| Loot boxes: 3 slots, the box's name (§8) | (inferred) | stays: remote config |
+| Trophies, quests, rewards, pass tiers, spin slices' amounts, schedules (§9) | (inferred) | stays: remote config without defaults (Task 18 B2 looked) |
+| Windows, macOS, ARM, Chromebook, real GPUs (§12) | missing (real hardware) | Task 22 |
