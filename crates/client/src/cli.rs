@@ -9,7 +9,7 @@ pub const USAGE: &str =
                 [--netsim latency=80ms,jitter=20ms,loss=2%] [--record <file.jsonl>]
                 [--skin <id>] [--champion <id>] [--champion-level <0..10>]
                 [--camera <x,y,z,yaw,pitch>] [--capsules]
-                [--server <host:port>] [--menu] [--auto <steps>]
+                [--server <host:port>] [--menu] [--auto <steps>] [--without <visual,...>]
 
   --mode            mode from modes.ron (default: Practice, or the script's)
   --seed            sim seed (default: 0, or the script's)
@@ -42,6 +42,9 @@ pub const USAGE: &str =
   --menu            show the menus even with --screenshot or --exit-at
   --auto            drive the menus and the match unattended, for tests and screenshots
                     (steps separated by ';', docs/port/ui.md \u{a7}9; web: &auto=...)
+  --without         switch visuals off, to compare with and without them (web: &without=...):
+                    shadows, skybox, post, foot-ik, storm, building-fx, skin-fx, ability-fx,
+                    weapon-fx, hud-fx, transitions (docs/port/client.md \"Visual switches\")
 Without --connect, --mode, --script, --screenshot or --exit-at the game starts in the original's
 menus (docs/port/ui.md); those flags are developer overrides that start a match straight away.
 With --screenshot or --exit-at the sim runs in lockstep, one tick per frame (offline only: online
@@ -75,6 +78,47 @@ pub struct Cli {
     pub server: Option<String>,
     pub menu: bool,
     pub auto: Option<String>,
+    pub without: Without,
+}
+
+/// The visuals `--without` can switch off (Task 20): each is on unless named, so the real-GPU pass can
+/// compare a scene with and without it. One name per system; the system's plugin asks `Without::on`.
+pub const VISUALS: [&str; 11] = [
+    "shadows",
+    "skybox",
+    "post",
+    "foot-ik",
+    "storm",
+    "building-fx",
+    "skin-fx",
+    "ability-fx",
+    "weapon-fx",
+    "hud-fx",
+    "transitions",
+];
+
+/// `--without a,b`: the visuals switched off. A resource, so any system can ask.
+#[derive(bevy::prelude::Resource, Debug, Default, Clone, PartialEq)]
+pub struct Without(Vec<String>);
+
+impl Without {
+    pub fn parse(list: &str) -> Result<Self, String> {
+        let names: Vec<String> = list.split(',').map(|n| n.trim().to_owned()).collect();
+        match names.iter().find(|n| !VISUALS.contains(&n.as_str())) {
+            Some(bad) => Err(format!(
+                "--without {bad:?}: expected some of {}",
+                VISUALS.join(",")
+            )),
+            None => Ok(Self(names)),
+        }
+    }
+
+    /// Is this visual on? `what` is one of `VISUALS`.
+    #[allow(dead_code)] // until the first Task 20 area asks
+    pub fn on(&self, what: &str) -> bool {
+        debug_assert!(VISUALS.contains(&what), "{what} is not in cli::VISUALS");
+        !self.0.iter().any(|n| n == what)
+    }
 }
 
 impl Cli {
@@ -136,6 +180,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, String> {
                 | "--camera"
                 | "--server"
                 | "--auto"
+                | "--without"
         ) {
             return Err(format!("unknown argument {flag:?}"));
         }
@@ -182,6 +227,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, String> {
             "--record" => cli.record = Some(value.into()),
             "--server" => cli.server = Some(value),
             "--auto" => cli.auto = Some(value),
+            "--without" => cli.without = Without::parse(&value)?,
             "--camera" => {
                 cli.camera = Some(camera(&value).ok_or_else(|| {
                     format!("--camera {value:?}: expected x,y,z,yaw,pitch, e.g. 42,1.2,-50,90,-5")
@@ -255,6 +301,8 @@ pub fn from_page(mut cli: Cli) -> Cli {
             "champion" => cli.champion = Some(v),
             "server" => cli.server = Some(v),
             "auto" => cli.auto = Some(v),
+            // A typo in the page's URL switches nothing off.
+            "without" => cli.without = Without::parse(&v).unwrap_or_default(),
             _ => {}
         }
     }
@@ -303,6 +351,9 @@ mod tests {
             .unwrap()
             .netsim
             .is_some());
+        let w = p("--without shadows,post").unwrap().without;
+        assert!(!w.on("shadows") && !w.on("post") && w.on("skybox"));
+        assert!(VISUALS.iter().all(|v| Without::default().on(v)));
     }
 
     #[test]
@@ -324,6 +375,8 @@ mod tests {
             "--connect localhost:9800",
             "--netsim latency=80",
             "--connect ws://h:1 --netsim latency=80ms",
+            "--without",
+            "--without shadow",
         ] {
             assert!(p(bad).is_err(), "{bad} was accepted");
         }

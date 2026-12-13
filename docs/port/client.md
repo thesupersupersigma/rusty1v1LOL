@@ -217,6 +217,26 @@ build takes no arguments; it reads `?connect=ws://...&name=...&skin=...` (develo
 moves players). `--record <file.jsonl>` writes a session recording (below). `--capsules` draws
 capsules instead of the character (debugging).
 
+### Visual switches (Task 20)
+
+`--without <name,...>` (web: `&without=...`) switches visuals off, so the same scene can be compared with and without
+each (the real-GPU pass, `playtest-checklist.md`). Everything is on by default. An unknown name is refused (the page
+ignores a list with one). Code asks `Res<cli::Without>::on("<name>")`.
+
+| Name | What it switches |
+|---|---|
+| `shadows` | shadow maps |
+| `skybox` | the scenes' sky |
+| `post` | post-processing (the scenes' volume profiles) |
+| `foot-ik` | foot placement |
+| `storm` | the zone wall's and BR platform's shading |
+| `building-fx` | placement preview look, piece health fade, dissolve, placement slide |
+| `skin-fx` | the skins' particle and line effects, hit rim outlines, dissolve |
+| `ability-fx` | the particle modules added in Task 20 (collision, lights, forces, noise), Combust's tint |
+| `weapon-fx` | muzzle flashes, tracers, impacts and hit effects from the weapons' prefabs |
+| `hud-fx` | HUD effects (vignette, speed lines), crosshair spread, kill-feed animations |
+| `transitions` | the win / defeat transition and its slow motion |
+
 ### Choosing a skin (Task 09)
 
 `--skin <skin>` (web: `&skin=<skin>`) names one of the 27 skins of `data/original/skins.ron`

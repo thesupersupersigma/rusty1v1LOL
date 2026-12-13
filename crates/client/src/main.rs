@@ -199,6 +199,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
         })))
         .insert_resource(capture::Capture::new(cli.screenshots, cli.exit_at))
         .insert_resource(debug::Recorder::new(cli.record))
+        .insert_resource(cli.without)
         .add_plugins((
             boot::BootPlugin,
             input::InputPlugin,
