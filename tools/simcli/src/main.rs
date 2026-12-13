@@ -453,6 +453,7 @@ fn fmt_event(e: &SimEvent, names: &[String]) -> String {
         SimEvent::Reviving { player, reviver } => format!("#{player} revive by {reviver:?}"),
         SimEvent::Revived { player, reviver } => format!("#{player} revived by #{reviver}"),
         SimEvent::Ability { player, what } => format!("#{player} ability {what:?}"),
+        SimEvent::DryFire { slot, .. } => format!("click: {} is empty", wn(*slot)),
     }
 }
 

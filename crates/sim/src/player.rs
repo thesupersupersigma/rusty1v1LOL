@@ -407,6 +407,9 @@ pub struct Mods {
     pub use_gravity: bool,
     /// The body's colliders: off, it passes through everything and is never grounded (Bat Swarm's flight).
     pub collide: bool,
+    /// `vThirdPersonMotor.isGodMode` (waiting to dive, Task 20): `CheckGround` returns at once, so the
+    /// grounded state stays as it was: no landing, no fall, the dive does not end.
+    pub god: bool,
 }
 
 impl Default for Mods {
@@ -419,6 +422,7 @@ impl Default for Mods {
             air_control: None,
             use_gravity: true,
             collide: true,
+            god: false,
         }
     }
 }
@@ -596,6 +600,19 @@ pub fn move_avatar(
     }
     if !mods.collide {
         a.grounded = false;
+        return None;
+    }
+    if mods.god {
+        // `HandleFalling` still runs (`PlayerController.cs:839-851`): a diver below the glide height glides.
+        if matches!(a.dive, Dive::Diving { .. })
+            && cfg.map.glide_height.is_some_and(|h| a.pos.y <= h)
+        {
+            a.dive = Dive::Gliding;
+            events.push(SimEvent::DiveChanged {
+                player: a.id,
+                dive: Dive::Gliding,
+            });
+        }
         return None;
     }
 

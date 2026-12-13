@@ -333,4 +333,10 @@ pub enum SimEvent {
         player: EntityId,
         what: crate::abilities::AbilityEvent,
     },
+    /// The trigger was pulled on an empty magazine with no ammo left to reload
+    /// (`WeaponsController.TryFireWeapon` → `PlayEmptyClipEffects`; Task 20).
+    DryFire {
+        player: EntityId,
+        slot: u8,
+    },
 }

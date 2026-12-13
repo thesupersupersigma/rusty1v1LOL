@@ -715,7 +715,7 @@ pub fn explode(
         })
         .map(|v| v.id)
         .collect();
-    crate::abilities::mobility::blast(w, source, pos, r, events);
+    crate::abilities::mobility::blast(w, source, matches!(blast, Blast::Prop), pos, data, events);
     for v in victims {
         // `ShouldProcessDamage`: a weapon's or ability's blast spares the source's teammates.
         let spared = !matches!(blast, Blast::Prop) && source.is_some_and(|s| mates(w, s, v));
@@ -916,16 +916,26 @@ fn prop_blast_damage(data: &ExplosionData, at: Vec3, pos: Vec3) -> i32 {
 /// `GetExplosionKnockbackVector`: from the blast to the root, `Force * curve(dist / Radius)`, not downwards on
 /// the ground, plus `UpForce`; x0.75 on the ground.
 fn knockback_force(w: &World, v: EntityId, pos: Vec3, data: &ExplosionData) -> Vec3 {
-    let cfg = &table().explosions;
     let a = &w.avatars[v as usize];
-    let to = a.pos - pos;
+    knockback_vector(a.pos, a.grounded, pos, data)
+}
+
+/// `GetExplosionKnockbackVector` for a body whose root is at `root` (an `IKnockbackable`: a player, a decoy).
+pub(crate) fn knockback_vector(
+    root: Vec3,
+    grounded: bool,
+    pos: Vec3,
+    data: &ExplosionData,
+) -> Vec3 {
+    let cfg = &table().explosions;
+    let to = root - pos;
     let f = data.force * cfg.knockback_falloff.evaluate(to.length() / data.radius);
     let mut n = to.normalize_or_zero();
-    if a.grounded && n.y < 0.0 {
+    if grounded && n.y < 0.0 {
         n.y = 0.0;
     }
     let mut force = n * f + Vec3::Y * (data.up_force * cfg.up_force_mult);
-    if a.grounded {
+    if grounded {
         force *= cfg.grounded_mult;
     }
     force

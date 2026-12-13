@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 use rusty1v1_data::building::BuildingType;
-use rusty1v1_data::combat::AbilityDef;
+use rusty1v1_data::combat::{AbilityDef, ExplosionData};
 
 use super::{Class, Reapply, Status, StatusKind};
 use crate::collide::Solid;
@@ -110,6 +110,8 @@ pub struct Decoy {
     pub air_time: f32,
     /// `_decoyDuration` runs out at this tick.
     pub ends: u64,
+    /// `currentKnockbackDuration` (s): a blast's knockback (`IKnockbackable`, Task 20).
+    pub knockback: f32,
 }
 
 impl State {
@@ -128,6 +130,10 @@ impl State {
             h.bool(d.crouched);
             h.f32(d.air_time);
             h.u64(d.ends);
+            // Hashed only while it runs (the hashes of matches without a knocked decoy stay).
+            if d.knockback > 0.0 {
+                h.f32(d.knockback);
+            }
         }
         h.u64(self.next_decoy as u64);
     }
@@ -367,30 +373,66 @@ pub fn dissipate(w: &mut World, decoy: u32, events: &mut Vec<SimEvent>) {
     push(events, d.owner, Event::Dissipate { decoy, at });
 }
 
-/// A blast of radius `r` at `pos` by `source`: the decoys in it take damage (`IDamageable.TakeDamage`) and go.
+/// `ShadowClone.prefab`: the decoy's `Rigidbody.m_Mass` (the player's is 40) and its motor's `KnockbackMultiplier`.
+const DECOY_MASS: f32 = 1.0;
+const DECOY_KNOCKBACK_MULTIPLIER: f32 = 1.0;
+
+/// A blast at `pos` (`ExplosionProcessor.ProcessColliderHit` on a decoy, an `IDamageable` and `IKnockbackable`).
+/// Damage is any `TakeDamage`, which dissipates it: a prop's blast (`ShouldProcessDamage` is true for what is
+/// no weapon or ability) and an enemy's weapon or ability blast. The owner's and teammates' blasts do not
+/// damage it (on their clients it is on `PlayerNoCollision`, outside `ExplosionHitLayers`) but knock it back:
+/// `ApplyForce` runs on the master client for what is not a player, whoever shot. **(inferred)**: the sim plays
+/// a master client that is not on the owner's team, where the decoy is on the `Player` layer
+/// (`InitializeShadowClone`); on the owner's own client nothing of this would happen.
 pub fn blast(
     w: &mut World,
     source: Option<EntityId>,
+    prop: bool,
     pos: Vec3,
-    r: f32,
+    data: &ExplosionData,
     events: &mut Vec<SimEvent>,
 ) {
-    let Some(src) = source else { return };
-    let gone: Vec<u32> = st(w).map_or(Vec::new(), |s| {
+    let hit: Vec<(u32, bool)> = st(w).map_or(Vec::new(), |s| {
         s.decoys
             .iter()
-            .filter(|d| hittable_by(w, d, src))
             .filter(|d| {
                 let (a, b, br) = decoy_capsule(w, d);
                 let ab = b - a;
                 let t = ((pos - a).dot(ab) / ab.length_squared().max(1e-12)).clamp(0.0, 1.0);
-                pos.distance(a + ab * t) <= r + br
+                pos.distance(a + ab * t) <= data.radius + br
             })
-            .map(|d| d.id)
+            .map(|d| (d.id, prop || source.is_some_and(|s| hittable_by(w, d, s))))
             .collect()
     });
-    for d in gone {
-        dissipate(w, d, events);
+    let k = w.cfg.player.knockback.clone();
+    for (id, damaged) in hit {
+        if damaged {
+            dissipate(w, id, events);
+            continue;
+        }
+        let Some(d) = w
+            .abilities
+            .as_mut()
+            .and_then(|s| s.mobility.decoys.iter_mut().find(|d| d.id == id))
+        else {
+            continue;
+        };
+        // `GetExplosionKnockbackVector` from the decoy's root, then `vThirdPersonMotor.ApplyKnockback`
+        // (`vThirdPersonDummy` is the player's motor): velocity x0.2 on the ground (x0.8 in the air), the
+        // impulse on its mass, `|force| * 0.0005` s without control.
+        let force = crate::projectile::knockback_vector(d.pos, d.grounded, pos, data)
+            * DECOY_KNOCKBACK_MULTIPLIER;
+        d.vel *= if d.grounded {
+            k.ground_velocity_keep
+        } else {
+            k.air_velocity_keep
+        };
+        d.vel += force / DECOY_MASS;
+        d.knockback = force.length() * k.loss_of_control_mult;
+        // The rigidbody leaves the ground with an upward push (as `projectile::knockback`).
+        if d.vel.y > 0.0 {
+            d.grounded = false;
+        }
     }
 }
 
@@ -1108,6 +1150,7 @@ fn shadow_clone(
         crouched: a.crouched,
         air_time: a.air_time,
         ends: w.tick + ticks(def.value(level, "DecoyDuration"), dt) as u64,
+        knockback: 0.0,
     };
     if let Some(s) = w.abilities.as_mut() {
         s.mobility.decoys.push(decoy);
@@ -1224,6 +1267,7 @@ fn move_decoys(w: &mut World, events: &mut Vec<SimEvent>) {
         let mut body = Avatar::new(d.owner, AvatarKind::Human, d.pos, d.yaw);
         (body.vel, body.grounded, body.crouched, body.air_time) =
             (d.vel, d.grounded, d.crouched, d.air_time);
+        body.knockback = d.knockback;
         let reach = 3.0 + d.vel.length() * w.cfg.dt;
         let (lo, hi) = (d.pos - reach, d.pos + reach);
         let near = |(blo, bhi): (Vec3, Vec3)| lo.cmple(bhi).all() && hi.cmpge(blo).all();
@@ -1259,6 +1303,7 @@ fn move_decoys(w: &mut World, events: &mut Vec<SimEvent>) {
             body.crouched,
             body.air_time,
         );
+        d.knockback = body.knockback;
     }
     if let Some(s) = w.abilities.as_mut() {
         s.mobility.decoys = live;

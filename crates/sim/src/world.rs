@@ -554,11 +554,26 @@ impl World {
         }
     }
 
+    /// `GameManager.HasGameStarted`: past `Starting`. Offline modes have no match flow and count as started.
+    pub fn game_started(&self) -> bool {
+        self.game
+            .as_ref()
+            .is_none_or(|g| !matches!(g.phase, Phase::Waiting | Phase::Starting { .. }))
+    }
+
+    /// God mode (`vThirdPersonMotor.isGodMode`: flying, no gravity, no ground check) from the spawn until
+    /// `GameStarted` in the modes whose players start in the dive state (`PlayerController.cs:396-402`;
+    /// `DoPlayersStartInDiveState` is off in all 85 modes of the build).
+    pub fn god_mode(&self) -> bool {
+        self.cfg.mode.do_players_start_in_dive_state && !self.game_started()
+    }
+
     /// Puts an avatar in its spawn state. Humans: `StartingHealth`/`StartingArmor` (respawn:
     /// full health, `RespawnStartingArmor`) in percent of max, fresh weapons (a respawn is a new
     /// `PolyPlayer`, `player.md` §6.2), `ImmunityTime`. Dummies: `StartingBotHealth`/`StartingBotArmor`,
     /// no immunity (inferred).
     pub(crate) fn reset_avatar(&mut self, id: EntityId, pos: Vec3, yaw: f32, respawn: bool) {
+        let started = self.game_started();
         let (cfg, a) = (&self.cfg, &mut self.avatars[id as usize]);
         let (m, h) = (&cfg.mode, &cfg.player.health);
         *a = Avatar::new(id, a.kind, pos, yaw);
@@ -578,6 +593,15 @@ impl World {
         if a.kind == AvatarKind::Human {
             a.materials = m.starting_building_material_amount;
             a.immune_ticks = ticks(m.immunity_time, cfg.dt);
+            if m.do_players_start_in_dive_state {
+                // `vThirdPersonController.Start`: `SetDiveState(true)` (`vThirdPersonController.cs:85-89`);
+                // `ShouldStartWithInvincibility` is false: immune only when spawned after the start
+                // (`PlayerHealth.cs:149`, `ModeInfo.cs:517`).
+                a.dive = player::Dive::Diving { strength: 0.0 };
+                if !started {
+                    a.immune_ticks = 0;
+                }
+            }
             a.weapons = cfg.kit[..cfg.starting]
                 .iter()
                 .enumerate()
@@ -967,7 +991,8 @@ impl World {
     }
 
     fn act(&mut self, id: EntityId, input: &PlayerInput, events: &mut Vec<SimEvent>) {
-        let mods = crate::abilities::mods(self, id);
+        let mut mods = crate::abilities::mods(self, id);
+        let god = self.god_mode();
         // Only solids within reach of this tick's motion matter to the controller: 3 m covers the
         // capsule (1.43 m) and the ground probe (0.5 m) with margin.
         let a = &self.avatars[id as usize];
@@ -1052,6 +1077,17 @@ impl World {
                     player: id,
                     slot: s,
                 });
+                // `WeaponModel.Equip`: an empty magazine reloads at once (`WeaponModel.cs:251-260`).
+                let w = &mut a.weapons[s as usize];
+                let def = &cfg.kit[w.def];
+                if w.magazine <= 0 && can_reload(def, w, cfg.mode.is_weapon_ammo_unlimited) {
+                    // + 1: this tick's weapon step, which comes after, already counts one down.
+                    w.reload_ticks = Some(combat::reload_ticks(def, cfg.dt) + 1);
+                    events.push(SimEvent::ReloadStarted {
+                        player: id,
+                        slot: s,
+                    });
+                }
             }
         }
         // `IsHoldingWeapon` is false while building: no weapon speed bonus.
@@ -1067,6 +1103,21 @@ impl World {
             }
         }
         a.speed_mult *= mods.speed;
+        if god {
+            // `ControlFlyBehaviour` (`vThirdPersonMotor.cs:568-583`): `flySpeed * (camera forward * input.y +
+            // camera right * input.x)`, straight down while crouching, up while jumping (`FlyInput`: the held
+            // buttons; here the press of the tick, as Bat Swarm's flight); gravity off (`SetGodMode`).
+            // `flySpeed` carries the speed multipliers (`UpdateSpeedMultipliers`).
+            let speed = cfg.player.movement.fly_speed * a.speed_mult;
+            let (fwd, right, _) = camera::axes(input.yaw, input.pitch);
+            let mut v = (fwd * input.move_y + right * input.move_x) * speed;
+            if input.crouch {
+                v.y = -speed;
+            } else if input.jump {
+                v.y = speed;
+            }
+            (mods.velocity, mods.god) = (Some(v), true);
+        }
         let velocity = a.vel;
         let landed = player::move_avatar(a, input, cfg, &solids, &bodies, &mods, events);
         self.auto_open_doors(id, velocity, events);
@@ -1790,21 +1841,16 @@ impl World {
         let ammo = &combat::level(def).ammo;
 
         let pressed = input.fire && (def.can_hold_to_fire || pressed_edge);
-        let loaded = !def.uses_ammo || w.magazine >= ammo.ammo_per_shot;
+        // `CanWeaponFire`: any round left fires (`CurrentMagazine != 0`, `WeaponModel.cs:233-249`).
+        let loaded = !def.uses_ammo || w.magazine > 0;
         let reload_blocks = w.reload_ticks.is_some() && !(ammo.is_reload_gradual && w.magazine > 0);
-        let can_reload = |w: &WeaponState| {
-            !melee
-                && def.uses_ammo
-                && w.reload_ticks.is_none()
-                && w.magazine < ammo.magazine_size
-                && (unlimited || w.reserve > 0)
-        };
         // 1e-4 s: f32 accumulation slack (60 / 46.153847 RPM is 1.3000001 s, not 1.3).
         let fire = pressed && w.cooldown <= 1e-4 && loaded && !reload_blocks;
         if fire {
             w.reload_ticks = None; // firing cancels a gradual reload
             if def.uses_ammo && consumes {
-                w.magazine -= ammo.ammo_per_shot;
+                // `ExecuteAttack`: `Clamp(CurrentMagazine - AmmoPerShot, 0, MagazineSize)`.
+                w.magazine = (w.magazine - ammo.ammo_per_shot).max(0);
             }
             w.cooldown += combat::fire_interval(def);
         } else if w.cooldown < 0.0 {
@@ -1815,11 +1861,17 @@ impl World {
         if w.cooldown > 0.0 {
             w.cooldown -= dt;
         }
-        // Empty magazine (after a shot or on a trigger pull) or the reload key starts a reload
-        // ((inferred) auto-reload when empty).
-        let start = (input.reload
-            || (def.uses_ammo && w.magazine < ammo.ammo_per_shot && (fire || pressed)))
-            && can_reload(w);
+        // An empty magazine reloads by itself: after the shot that emptied it (`WeaponModel.Fire`,
+        // `WeaponModel.cs:287-291`) and on a trigger pull that cannot fire (`TryFireWeapon`,
+        // `WeaponsController.cs:1059-1075`); the reload key any time (`Reload`: not full, ammo left).
+        let empty = def.uses_ammo && w.magazine <= 0;
+        let start = (input.reload || (empty && (fire || pressed))) && can_reload(def, w, unlimited);
+        // `PlayEmptyClipEffects`: a first click on an empty magazine with no ammo left to reload
+        // (`WeaponsController.cs:1066-1071`). The equip delay, which also swallows the click there, is
+        // this port's cooldown and cannot be told from the fire interval **(inferred)**: no check.
+        if pressed_edge && empty && !fire && !melee && !unlimited && w.reserve <= 0 {
+            events.push(SimEvent::DryFire { player: id, slot });
+        }
         if start {
             w.reload_ticks = Some(combat::reload_ticks(def, dt));
             events.push(SimEvent::ReloadStarted { player: id, slot });
@@ -2490,6 +2542,16 @@ impl World {
         }
         h.0
     }
+}
+
+/// `WeaponModel.Reload`'s conditions: not reloading, not full, ammo left (`WeaponModel.cs:294-307`); melee
+/// weapons use no ammo.
+fn can_reload(def: &WeaponDef, w: &WeaponState, unlimited: bool) -> bool {
+    !combat::is_melee(def)
+        && def.uses_ammo
+        && w.reload_ticks.is_none()
+        && w.magazine < combat::level(def).ammo.magazine_size
+        && (unlimited || w.reserve > 0)
 }
 
 fn hit_event(shooter: EntityId, slot: u8, h: &ShotHit, damage: i32) -> SimEvent {
