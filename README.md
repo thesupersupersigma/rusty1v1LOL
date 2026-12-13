@@ -6,14 +6,9 @@ editing, modes, champions, menus and progression. Every rule is ported from the 
 from.
 
 It runs natively on Linux, Windows and macOS, and in the browser through WebAssembly at
-**[1v1.thesupersupersigma.com](https://1v1.thesupersupersigma.com)**.
+**[1v1.thesupersupersigma.com](https://1v1.thesupersupersigma.com)**. <sub>im not buying a domain for this</sub>
 
 Community, questions and bug reports: the **[Discord](https://discord.gg/trvtVNWzaf)**.
-
-> Not affiliated with or endorsed by JustPlay.LOL. No art, models, sounds, code or data of the original game are in
-> this repository or its releases. The game's numbers and layouts (weapon stats, map placements, UI layouts) that the
-> port needs to play the same are made from your own copy of the game by `tools/gen-data.sh`, into `data/original/`
-> ([docs/port/datapack.md](docs/port/datapack.md)).
 
 ---
 
