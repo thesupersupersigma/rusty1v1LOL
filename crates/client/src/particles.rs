@@ -703,7 +703,7 @@ pub fn births(e: &Emitter, prev: f32, now: f32, acc: &mut f32, dt: f32, rng: &mu
 
 // -------------------------------------------------------------------------------------------- simulation
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Particle {
     /// In the effect's frame (local simulation) or the world.
     pub pos: Vec3,
@@ -889,6 +889,19 @@ impl Sim {
             next_id: 0,
             frames: 0,
         }
+    }
+
+    /// From the start, with nothing alive (a GameObject switched on again: `playOnAwake`).
+    pub fn restart(&mut self) {
+        for r in &mut self.runs {
+            *r = Run {
+                prev: -1e-4,
+                delay: r.delay,
+                view: r.view.take(),
+                ..default()
+            };
+        }
+        (self.age, self.stopped, self.last) = (0.0, false, None);
     }
 
     /// Advances `dt` seconds with the effect placed at `place` (`laser`: the beam, in the effect's frame). False
@@ -1801,7 +1814,14 @@ pub fn particle_mesh(
             .enumerate()
         {
             pos.push((centre + right * a + up * b).to_array());
-            let corner = [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]][k];
+            let corner = if e.render == 1 {
+                // A stretched particle's texture runs along it, U 0 at the particle and 1 at the end of its tail
+                // (every such texture of the build that is not square is drawn that way: `spike`, `lightray2`,
+                // `lightning2`); which side V 0 is on: not mirrored (inferred).
+                [[1.0, 1.0], [1.0, 0.0], [0.0, 0.0], [0.0, 1.0]][k]
+            } else {
+                [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]][k]
+            };
             uv.push([uv0[0] + corner[0] * duv[0], uv0[1] + corner[1] * duv[1]]);
             col.push(colour);
         }
@@ -2096,6 +2116,55 @@ impl Plugin for ParticlePlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_stretched_particles_texture_runs_along_it() {
+        use bevy::mesh::VertexAttributeValues;
+        // Flying up at the origin, 1 wide and 4 long, seen from +z: the quad hangs 4 below the particle; the
+        // texture's left edge (U 0) is at the particle, its right edge at the tail.
+        let e = Emitter {
+            rot: [0.0, 0.0, 0.0, 1.0],
+            scale: [1.0; 3],
+            render: 1,
+            length_scale: 4.0,
+            size: vec![Curve::default()],
+            ..default()
+        };
+        let p = Particle {
+            life: 1.0,
+            vel: Vec3::Y,
+            size: Vec3::ONE,
+            size_mul: 1.0,
+            color: Vec4::ONE,
+            ..default()
+        };
+        let at = Transform::IDENTITY;
+        let inv = at.compute_affine().inverse();
+        let m = particle_mesh(
+            &e,
+            &frame(&e, 0.0, None),
+            &[p],
+            &at,
+            &inv,
+            Vec3::Z * 1e6,
+            None,
+        );
+        let (
+            Some(VertexAttributeValues::Float32x3(pos)),
+            Some(VertexAttributeValues::Float32x2(uv)),
+        ) = (
+            m.attribute(Mesh::ATTRIBUTE_POSITION),
+            m.attribute(Mesh::ATTRIBUTE_UV_0),
+        )
+        else {
+            panic!("no attributes")
+        };
+        assert_eq!(pos.len(), 4);
+        for (p, uv) in pos.iter().zip(uv) {
+            let (y, u) = if p[1] > -2.0 { (0.0, 0.0) } else { (-4.0, 1.0) };
+            assert!((p[1] - y).abs() < 1e-4 && uv[0] == u, "{p:?} {uv:?}");
+        }
+    }
 
     #[test]
     fn curves_are_hermite_between_keys() {

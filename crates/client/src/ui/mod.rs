@@ -5,6 +5,7 @@ pub mod clip;
 pub mod layout;
 pub mod nav;
 pub mod padnav;
+pub mod particles;
 pub mod radial;
 pub mod text;
 
@@ -1019,6 +1020,7 @@ impl Plugin for UiPlugin {
                 (fit_contained, auto_size).after(bevy::ui::UiSystems::Layout),
             );
         radial::build(app);
+        particles::build(app);
         app.add_plugins(clip::ClipPlugin);
         padnav::build(app);
     }

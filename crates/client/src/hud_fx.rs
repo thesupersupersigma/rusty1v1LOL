@@ -14,7 +14,8 @@ use crate::matchui::MatchUi;
 use crate::scene::SceneSet;
 use crate::sim::Sim;
 use crate::ui::clip::ClipPlayer;
-use crate::ui::{Tree, Ui};
+use crate::ui::particles::UiParticles;
+use crate::ui::{Tree, Ui, UiPart};
 
 /// The original changes the crosshair once per rendered frame (`CrosshairController.Update`,
 /// `WeaponsController.Update`), whatever the frame rate. Here: 60 times a second (inferred: its default frame
@@ -346,6 +347,7 @@ struct Players {
 
 /// Plays the effects' clips on the HUD (`HUDEffect.OnEnable`: the default clip; `SetEffectState`: the play or the
 /// stop clip, `PlayMode.StopAll`).
+#[allow(clippy::too_many_arguments)]
 fn run(
     mut commands: Commands,
     mut fx: ResMut<HudEffects>,
@@ -353,8 +355,11 @@ fn run(
     without: Res<Without>,
     trees: Query<(Entity, &Tree)>,
     mut players: Local<Players>,
+    mut particles: Query<(&UiPart, &mut UiParticles)>,
+    mut images: Query<&mut ImageNode>,
+    mut masked: Query<(&mut Node, &BackgroundColor)>,
 ) {
-    let Some((tree, _)) = trees.iter().find(|(_, t)| t.screen == "hud") else {
+    let Some((tree, parts)) = trees.iter().find(|(_, t)| t.screen == "hud") else {
         return;
     };
     let on = without.on("hud-fx");
@@ -374,6 +379,15 @@ fn run(
             by_effect: HashMap::new(),
         };
         *fx = HudEffects::default();
+        // Its `Background` is a `SoftMask`: the full-screen `Image` in it shows through the vignette's alpha only.
+        // Here the vignette itself takes the image's colour. (`LockOnVisor` is built so too; nothing plays it.)
+        const MASK: &str = "HUDEffects/DamageReduction/Background";
+        if let Some((mask, image)) = parts.get(MASK).zip(parts.get(&format!("{MASK}/Image"))) {
+            if let (Ok(mut m), Ok((mut n, c))) = (images.get_mut(mask), masked.get_mut(image)) {
+                m.color = c.0;
+                n.display = Display::None;
+            }
+        }
         if on {
             for effect in HudEffectType::ALL {
                 spawn(&mut players, effect, 0);
@@ -383,6 +397,11 @@ fn run(
     for (effect, state) in fx.advance(time.delta_secs()) {
         if on {
             spawn(&mut players, effect, if state { 1 } else { 2 });
+        }
+        // `_particleSystem.Play` / `Stop` (the clip shows and hides the `UIParticle`).
+        let node = format!("HUDEffects/{}/", effect.clips().0);
+        for (_, mut p) in particles.iter_mut().filter(|p| p.0.path.starts_with(&node)) {
+            p.stopped = !state;
         }
     }
 }
@@ -407,7 +426,7 @@ struct Seen {
 /// | DamageReduction | Spiritual Presence's status on / off | `SpiritualPresenceStatus.OnApply / OnRemove` |
 /// | Chains | grasped by Dragon's Grasp, 0.78 s (`Dragons Grasp UX.asset` `ChainsEffectDuration`) | `DragonsGraspBehaviour.cs:128` |
 ///
-/// Burning (Combust's `BurnHUDEffect` 7) is played by the burn's own code (Task 20 B3). Not in the port's sim, so
+/// Burning (Combust's `BurnHUDEffect` 7) is played by the burn's own code (`ability_fx_combust.rs`). Not in the port's sim, so
 /// nothing plays them: Hyper Mode (`HyperModeStatus`: Vignette for its duration) and the Lock-On Visor
 /// (`LockOnVisorStatus`: LockOnVisor). My death stops them all (`HudManager.OnPlayerDied`).
 /// Bat Swarm ending early does not stop its vignette: the original's cancelled wait never calls `StopEffect`
@@ -498,12 +517,7 @@ fn triggers(sim: Res<Sim>, mut fx: ResMut<HudEffects>, mut seen: Local<Seen>) {
         }
     }
     seen.zones = now;
-    let presence = abilities::kit(w, me).is_some_and(|k| {
-        k.statuses.iter().any(|s| {
-            let def = w.cfg.abilities.abilities.get(usize::from(s.ability));
-            def.is_some_and(|d| Class::of(&d.class) == Some(Class::SpiritualPresence))
-        })
-    });
+    let presence = spiritual_presence(w, me);
     if presence != seen.presence {
         seen.presence = presence;
         if presence {
@@ -512,6 +526,16 @@ fn triggers(sim: Res<Sim>, mut fx: ResMut<HudEffects>, mut seen: Local<Seen>) {
             fx.stop(HudEffectType::DamageReduction);
         }
     }
+}
+
+/// Is `SpiritualPresenceStatus` on `player`?
+pub fn spiritual_presence(w: &rusty1v1_sim::World, player: rusty1v1_sim::world::EntityId) -> bool {
+    abilities::kit(w, player).is_some_and(|k| {
+        k.statuses.iter().any(|s| {
+            let def = w.cfg.abilities.abilities.get(usize::from(s.ability));
+            def.is_some_and(|d| Class::of(&d.class) == Some(Class::SpiritualPresence))
+        })
+    })
 }
 
 /// `Dragons Grasp UX.asset` `ChainsEffectDuration`.

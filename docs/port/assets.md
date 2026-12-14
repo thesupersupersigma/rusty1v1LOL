@@ -169,9 +169,9 @@ Two more optional folders, each written by its script (the repo venv; `--test` r
 
 Which ability plays which: [abilities.md](abilities.md) "Sounds and effects (Task 17)".
 
-## Building and skin effects (Task 20)
+## Building and skin effects (Task 20), UI particles (Task 23)
 
-Two more folders in the same way, each optional (without it the pieces or the skins look as before), each copied
+Three more folders in the same way, each optional (without it the pieces, the skins or the HUD look as before), each copied
 by `tools/dist-common.sh` `copy_payload` when it exists. Their `fx.ron` has `abilities.ron`'s layout (`version: 2`;
 only `effects`, `lines`, `textures` and `repeat` are read) and `ability_art.rs` loads it next to `abilities.ron`.
 
@@ -179,6 +179,7 @@ only `effects`, `lines`, `textures` and `repeat` are read) and `ability_art.rs` 
 |---|---|---|---|
 | `fx_building/` | `tools/scripts/building_fx_assets.py` (`BUILDING_FX_ASSETS_OUT`); prints `4 pieces, 4 effects, 2 textures` | `building.ron` (opacity, fade, shake clip, health bar, creation effect, edit tiles and arrows per piece; the preview's colours and slide), `fx.ron` (the creation effects), `textures/` (their texture, `arrow.png`) | `Resources/Wall|Floor|Ramp|Roof.prefab`, `GameObject/PolyPlayer.prefab` (`PlayerBuildingManager`) |
 | `fx_skins/` | `tools/scripts/skin_fx_assets.py` (`SKIN_FX_ASSETS_OUT`); prints `10 skin parts, 23 effects (56 emitters), 2 lines, 16 textures` | `skins.ron` (each skin part's effects on its bones, the Jade dragon's path, the body dissolve, the tints, Combust's ticks and `Burning` HUD effect), `fx.ron`, `textures/`, `meshes/` | `Prefabs/SkinPacks/*.prefab`, `PolyPlayer.prefab` (`PlayerEffects`, `PlayerDissolve_0.mat`), `Combust UX.asset`, `Dash UX.asset`, `Scenes/Maps/NormalMap.unity` (`HUDEffects/Burning`) |
+| `fx_hud/` | `tools/scripts/ui_particle_assets.py` (`UI_PARTICLE_ASSETS_OUT`); prints `8 UI nodes, 10 emitters, 9 textures` | `fx.ron` (the systems, and `ui`: which converted node of which `ui.ron` screen draws which, its scale and prewarm), `textures/` | `Scenes/Maps/NormalMap.unity` (`HUDEffects`), `Prefabs/GachaSkins/Canvas_Roullete.prefab` |
 
 Task 20 also extends `ability_assets.py` (force over lifetime, rotation by speed, collision, lights, the noise's
 quality and remap): rerun it into `abilities/` at release.

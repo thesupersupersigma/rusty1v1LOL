@@ -384,7 +384,7 @@ turned by `KillFeedIconAngle`; fall and default icons without a killer; off in o
 the player counters (only without `CanSeePlayerList`) and the tips (emotes until the game starts; free cursor only
 with `IsWeaponHotbarAdjustable`); an ability's kill shows the ability's icon (`SetIconByDamageSource`). It hides while the pause menu or the result screen is up
 (`MainCanvasManager.SetVisibility`). Since Task 20 (§21): crosshair spread, the gradual-reload cooldown ring,
-the kill-feed animations and the HUD effects (without their UI particles). Not ported: the kill indicator. The F1 help (hidden at start), the build/edit
+the kill-feed animations and the HUD effects. Not ported: the kill indicator. The F1 help (hidden at start), the build/edit
 messages and banners are the port's own overlays at the end of `hud.rs`.
 
 ## 10. Screenshots (`ignored/screenshots/task10/`)
@@ -576,7 +576,7 @@ infinite slope steps, clamped outside the keys; `UiClip::sample`), puts a moved 
 places it again with `layout::place` (so anchors and pivots hold), turns the quaternion into the rect's rotation
 (2 atan2(z, w)), shows and hides with `m_IsActive`, fades images and texts. A `ClipPlayer` is an entity naming a tree,
 the animated object's path and a queue of clips (an `Animator`'s states chained by exit time 1); it goes with its
-tree. Not played: particles (`UIParticle`), `m_Alpha` on children of a `CanvasGroup` (only the node itself), blend
+tree. Not played: particles (`UIParticle`) but the HUD effects' and the roulette's (§21.3), `m_Alpha` on children of a `CanvasGroup` (only the node itself), blend
 between states (every transition here has duration 0).
 
 | Screen / part | Original | Port |
@@ -589,7 +589,7 @@ a 428.67-wide rect ((557 + 2 × 43) / 3 / 0.5). The slots are asked for again wh
 | Solo / bots practice results: box | `LOLBoxPanel` (`ResultScreenLootBoxDisplay`) | a copy in each screen's `LeftSidePanel`: the loader until the slots come back (a second after the end), then the new box (name, rank, icon: the lobby's closed box art, the product's sprite being remote **(inferred)**), "All Box Slots Full!" (every slot full before the match) or "No box reward!" **1:1** |
 | Solo / bots practice results: battle pass | `BPHolder/BattlePassPanel` (`BPResultScreenManager`, `EndMatchRVBoostHandler`) | the "+XP" badge with the XP the server granted (the season's XP after minus before, `PreviousBattlePassXP`); no ads, so `HandleBoostInCooldown`'s look (no boost icon, no "Double?" button). The panel's bar and title are off in the scene and stay off **1:1** |
 | Unranked progress screen | `UnrankedProgressResultScreen` #7672, opened by the 1v1, teams and default boards' Continue (`ResultScreenManager.MoveToBattlePassScreen`, signed in, a mode that counts) | `bp_results.rs`: over the board, the LOL Pass bar: "LOL Pass Tier n" / "Complete!", `"{0} XP"` / "MAX XP", the tiers either side and the fill (`BPResultScreenProgressionDisplay.UpdateProgressBarUI` **1:1**), animated from the XP before to the XP after with the build's `AcceleratingValueTweener` (2 s to 128 XP/s, slowing from 80 %); Continue leaves, Play Again queues (hidden in a party). **Inferred:** in this build the screen's `BPResultScreenManager._boostHandler` is null (so `DisplayBattlePassResults` would stop before showing the panel) and `StartBattlePassProgressBarAnimation` has no caller; the panel is shown and animated as the code intends. The challenges list and the ad "x2 XP" button are left out. Escape still leaves at once (`ResultScreenManager.Update` → `ExitGameSession`) |
-| Roulette | `Canvas_Roullete` (addressable `Popups/Canvas_Roullete`: `RouletteScreen`, `GachaSkinsRoulette`) | `roulette.rs`: after the lobby's free prizes button spins (`POST /me/spins/spin`), the 30 segments get the wheel's 8 slices in turn, shifted so the server's slice lands under the picker (`OrderAccordingWinner`, `SetInitialSegmentData` **1:1**), one of the three spins plays (`MegaSpin1..3`, `_totalSpins`, `_angleOffset`, `_startingSegment`; picked at random as `GetRandomAnimationData`), a click speeds it up (15× easing back to 1× by the end, `SpeedUp`), the winning segment's `RouletteSegmentWin` plays, then the screen closes onto the results screen. Task 20 (§20): the slices' names, art, colours and order, the results screen (`GachaSkinsResults`); the spin sounds since B6 ([client.md](client.md) "Audio (Task 18)"); not played: the particles |
+| Roulette | `Canvas_Roullete` (addressable `Popups/Canvas_Roullete`: `RouletteScreen`, `GachaSkinsRoulette`) | `roulette.rs`: after the lobby's free prizes button spins (`POST /me/spins/spin`), the 30 segments get the wheel's 8 slices in turn, shifted so the server's slice lands under the picker (`OrderAccordingWinner`, `SetInitialSegmentData` **1:1**), one of the three spins plays (`MegaSpin1..3`, `_totalSpins`, `_angleOffset`, `_startingSegment`; picked at random as `GetRandomAnimationData`), a click speeds it up (15× easing back to 1× by the end, `SpeedUp`), the winning segment's `RouletteSegmentWin` plays, then the screen closes onto the results screen. Task 20 (§20): the slices' names, art, colours and order, the results screen (`GachaSkinsResults`); the spin sounds since B6 ([client.md](client.md) "Audio (Task 18)"); the particles since Task 23 (§21.3) |
 | Daily spin popup | `Canvas_DailySpinPreviewPopup` (`DailySpinDisplayPopup`) | **not ported:** never shown in this build (`DailySpinsUIController` loads it disabled; nothing enables it or listens to its button) |
 
 Screenshots: `ignored/screenshots/task18/missing/`.
@@ -638,7 +638,7 @@ Converted by `datagen`: `spin_results` (#40719), `spin_results_background` (#420
 | Colour | `Image_BG.color` = `GachaSkinsUIConfig._productUIConfig[type][rarity]._rouletteScreenConfig._segmentBackgroundColor` | Coins (0.976, 0.784, 0), LoLTokens (0.792, 0.404, 0.820) **1:1** at rarity Common **(inferred**: the rarity was the remote product's; the two differ in the last digit only); shards as Champion Common (0.424, 0.741, 0.631), spins as None (0.451, 0.373, 1) **(inferred)** |
 | Order | `LootBoxContentToSegmentData`: fill to 30, `DuplicateToMaxType` by rarity and by type, `ToCircularPattern` by rarity and by type | fill to 30 and both `ToCircularPattern` passes **1:1** (`roulette::circular`), so the kinds alternate round the wheel; `DuplicateToMaxType` is left out **(inferred)**: with this wheel it would make 48 items and switch on the original's conveyor of more items than segments (`RouletteController.FixedUpdate`, `_angleToSwitchData`), not ported |
 | Jackpot badge, header (`SubTitle` = the loot box's name, `TitleRarity` its rarity colour) | remote (`FirebaseLootBoxesData`, the loot box product) | off / the scene's **(inferred)** |
-| Sounds | one sound a spin: `AnimationData._soundClip` (`SpinSound1`..`3`, MasterAudio, volume 0.4365, bus UI) through `RouletteController.PlaySound`; silent until 0.95 of a sped-up spin (`_speedUpUnmuteTime`), pitch = time scale. No tick or win sound exists: the ticks are in the clip; `FireEvent` and `RouletteSegmentWin` only play particles | **1:1** since Task 18 (`SPIN_SOUNDS`, `sped_up_volume`; `client.md` "Audio (Task 18)"). The results screen has no sound of its own; its Ok button clicks like every `ButtonBehaviourOnAction` |
+| Sounds | one sound a spin: `AnimationData._soundClip` (`SpinSound1`..`3`, MasterAudio, volume 0.4365, bus UI) through `RouletteController.PlaySound`; silent until 0.95 of a sped-up spin (`_speedUpUnmuteTime`), pitch = time scale. No tick or win sound exists: the ticks are in the clip; `FireEvent` only plays particles (§21.3) | **1:1** since Task 18 (`SPIN_SOUNDS`, `sped_up_volume`; `client.md` "Audio (Task 18)"). The results screen has no sound of its own; its Ok button clicks like every `ButtonBehaviourOnAction` |
 
 **The results screen** (`spin_results.rs`; `GachaSkinsResults`, `OverlayCanvas/GachaSkinsResultsScreen` #40719 over
 `BackgroundCanvas/"GachaSkinsSuccessBackground "` #4206). `RouletteSpinHandler.SpinRoulette` switches to it after every
@@ -740,16 +740,32 @@ channels and sprite swaps were added to the converter and `ui/clip.rs`).
 | Visor | `VisorHUD*` | `vignette` and `visor` | Death From Above's slow fall (`DeathFromAboveBehaviour.cs:113, 125`) |
 | ElectricityDamage | `Electricity*` | `white_vignette` and a `UIParticle` | standing in another team's electro zone (`ElectroOrbZone.OnPlayerEnter / Exit`) |
 | ShieldHeal | `Electricity*` | the same on its own node | any electro zone with Conductivity (`ConductivityBehaviour`) |
-| Burning | `Electricity*` | the same on its own node | Combust (area B3 calls `play`) |
-| DamageReduction | `DamageReductionHUD*` | a group fade | Spiritual Presence's status (`SpiritualPresenceStatus.OnApply / OnRemove`) |
+| Burning | `Electricity*` | the same on its own node | Combust's burn on me (`BurnStatus.OnApply / OnRemove`, `ability_fx_combust.rs`) |
+| DamageReduction | `DamageReductionHUD*` | a group fade of a cyan vignette: a full-screen `Image` in a `SoftMask` of `white_vignette`; until Task 23 the mask was ignored and the whole screen went cyan for the passive's 5 s (now the vignette takes the image's colour) | Spiritual Presence's status (`SpiritualPresenceStatus.OnApply / OnRemove`) |
 | Chains | `ChainsHUD*` | four chains sliding in, flashing white (sprite swap `chains_white`) | grasped by Dragon's Grasp, 0.78 s (`Dragons Grasp UX.asset` `ChainsEffectDuration`) |
 | LockOnVisor | `DamageReductionHUD*` | a group fade | the Lock-On Visor (not in the sim) |
 
 My death stops them all (`HudManager.OnPlayerDied`). Bat Swarm cancelled early keeps its vignette until its time is
-up, as the original's (its wait is not cancelled). **Missing: the `UIParticle` particles** (Coffee's UI particle
-renderer for the speed lines and the electricity sparks; their particle systems live in the `NormalMap` scene, not
-in a prefab the ability effect extraction reads, and drawing particles inside the UI canvas needs a renderer the
-port does not have). The clips still run, so their backgrounds show; SpeedLines draws nothing.
+up, as the original's (its wait is not cancelled).
+
+**UI particles (Task 23, `ui/particles.rs`; switch `hud-fx`).** In the original a `UIParticle` (Coffee.UIParticle,
+its source in `ignored/ripped/primary/Scripts/Coffee.UIParticle/`) bakes its particle systems' meshes each frame and
+draws them as a canvas graphic. `tools/scripts/ui_particle_assets.py` reads the systems, their nodes and
+`m_Scale3D` into `ignored/assets/fx_hud/` ([assets.md](assets.md)); without it nothing is drawn.
+
+| What | Original | Here |
+|---|---|---|
+| Systems | SpeedLines (`spike` streaks, 125 a second on a circle of radius 35), Electricity (`hit1-atlas` sparks, 125, radius 30), ElectricityHeal (`armor-bar-shield`, 8, radius 10 x 2 wide), Burning (`fire2_6x3` flames, 50, radius 21, inwards); the roulette's `RouletteBg/UIParticle` (lobby lights), `Rays` (the glow behind the wheel), `RouletteAnchor/UIParticle` (the picker's hit and sparks) and `WinFx` (with its sub-emitter) | the same modules through the abilities' particle port (`particles.rs`) **1:1** |
+| Size and place | `autoScaling` always answers true (`UIParticle.cs:164-168`): the node's saved scale is undone each frame, so `m_Scale3D` (50; the roulette's 9 and 10) is canvas pixels per particle unit, about the node's pivot | **1:1** |
+| View | an orthographic bake camera along the canvas's normal on an overlay canvas (`GetBakeCamera`) | the particles' quads seen from straight ahead **1:1** |
+| Order | a child graphic of its node: over the effect's `Background`, the hotbars and the bars (`WebProV1` comes before `HUDEffects`), under the kill feed and the crosshair | each particle is a UI node under the `UIParticle`'s (a pool, about 60 at most on the HUD) **1:1** |
+| Blending | UI/Default (alpha), UI/Additive | premultiplied, additive by leaving the alpha 0; in linear light, like the port's whole UI, where the original blends in gamma space **(inferred** to look close**)** |
+| Play and stop | `HUDEffect.SetEffectState`: `ParticleSystem.Play` / `Stop`, the clips switch the node on and off (`playOnAwake` starts over); `prewarm` systems have run their `duration` when they appear | **1:1**. `UIParticle` drives a stopped system with `Simulate`; that no new particle is born in the 1/6 s end clip is **(inferred)** |
+| The wheel's ticks | each `FireEvent` of the spin's clip calls `UIParticle.Play`, which restarts the hit and its sparks | **1:1** (`UiParticles::restart`) |
+
+Not drawn: the jackpot segments' `JackpotFx` (the port's wheel has no jackpot) and the `UIParticle`s of other
+screens (result screens' winner sparks and rays, the Clash screen, claimable quests, the pass's and the rank road's
+special items, loot box cards). Tests: `ui::particles::tests::a_particles_quad_lands_on_the_canvas`, the script's `--test`.
 
 **Damage vignette** (`VignetteManager`, `DirectionalIndicatorManager/DamageVignette` #2685, converted as the screen
 `damage_vignette`): damage to me from a player lights the eight images around the screen towards the attacker,
