@@ -23,6 +23,9 @@ pub struct Scenario {
     /// Turn fall damage on in the scenario's mode (Practice has it off; 65 modes have it on).
     #[serde(default)]
     pub fall_damage: bool,
+    /// Turn the mode's unlimited ammo off (Practice has it on; Task 20's dry-fire scenario).
+    #[serde(default)]
+    pub finite_ammo: bool,
     /// Replace the mode's starting weapons with these weapon ids (e.g. the gacha `lol.1v1.weapons.rpg`,
     /// only reachable through loadouts otherwise; Task 13).
     #[serde(default)]
@@ -55,6 +58,9 @@ impl Scenario {
             }
             if let Some(n) = self.min_players {
                 m.min_players = n;
+            }
+            if self.finite_ammo {
+                m.is_weapon_ammo_unlimited = false;
             }
         }
         if self.fall_damage {

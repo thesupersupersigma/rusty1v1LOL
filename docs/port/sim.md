@@ -258,7 +258,7 @@ controller in the original, and ours by its own input.
 ## Task 20: the gameplay rows
 
 Five rows of `parity.md` ("missing" or "(inferred)" until v0.19). `DEC` = `ignored/decompiled/1v1/`, `EXP` = the Unity
-export. Tests: `crates/sim/tests/task20.rs`; scenarios `hitboxes`, `pickaxe_swing`, `decoy_knockback`, `dry_fire`.
+export. Tests: `crates/sim/tests/task20.rs`; scenarios `hitboxes`, `pickaxe_swing`, `decoy_knockback`, `dry_fire` (Practice with the scenario option `finite_ammo`, new).
 God mode is in [modes-br.md](modes-br.md) §2, the decoy's knockback in [abilities.md](abilities.md) "Shadow".
 
 ### Hitboxes: the colliders a shot can hit
@@ -360,7 +360,7 @@ wire format changed** (the protocol version must go up with them).
 two rifle shots now land on the body (30 instead of 60, so dummy #3 survives) and the pickaxe's hits come 3 ticks
 after each swing. `recoil`: one SCAR shot that went past the dummy into the ground now hits one of its limb or foot
 colliders (10 armor more). The `emote` test's hash (`crates/sim/tests/emote.rs`) changed because its pickaxe swing is
-still pending at the end. New scenarios: `hitboxes`, `pickaxe_swing`, `decoy_knockback`, `dry_fire`.
+still pending at the end. New scenarios: `hitboxes`, `pickaxe_swing`, `decoy_knockback`, `dry_fire` (Practice with the scenario option `finite_ammo`, new).
 
 ## (inferred) list
 
