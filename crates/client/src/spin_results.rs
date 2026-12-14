@@ -217,8 +217,11 @@ pub struct SpinResultsPlugin;
 
 impl Plugin for SpinResultsPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<SpinResults>()
-            .add_systems(Update, run.after(crate::menu::MenuSet));
+        app.init_resource::<SpinResults>().add_systems(
+            Update,
+            run.after(crate::menu::MenuSet)
+                .run_if(resource_exists::<Skins>),
+        );
     }
 }
 
