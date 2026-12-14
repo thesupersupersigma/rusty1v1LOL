@@ -1133,6 +1133,18 @@ impl World {
         if let Some(mask) = input.edit {
             self.edit(id, mask, events);
         }
+        // `MeleeSwingHit` (`MeleeWeaponModel.OnWeaponAnimationEvent`): the swing started `melee_hit_time` ago
+        // casts now, if a melee weapon is still in hand (`WeaponsController.OnWeaponAnimationEvent`:
+        // `IsHoldingWeapon`, and the event goes to the current weapon; a gun ignores it).
+        let a = &mut self.avatars[id as usize];
+        match a.swing {
+            Some(t) if t > 1 => a.swing = Some(t - 1),
+            Some(_) => {
+                a.swing = None;
+                self.swing_hit(id, events);
+            }
+            None => {}
+        }
         let a = &mut self.avatars[id as usize];
         a.build_cooldown = (a.build_cooldown - self.cfg.dt).max(0.0);
         match a.building {
@@ -2123,7 +2135,9 @@ impl World {
         if def.attack_type == rusty1v1_data::combat::AttackType::Projectile {
             crate::projectile::fire(self, id, slot, def_i, level, aim, events);
         } else if combat::is_melee(&def) {
-            hits.extend(self.swing(id, &def, aim, forward));
+            // The cast waits for the swing's `MeleeSwingHit` event (`World::swing_hit`).
+            let n = ticks(self.cfg.player.aim.melee_hit_time, self.cfg.dt).max(1);
+            self.avatars[id as usize].swing = Some(n as u8);
         } else {
             for _ in 0..def.rounds_per_shot.max(1) {
                 let off = combat::spread_offset(&def, aiming, &mut self.rng);
@@ -2167,10 +2181,81 @@ impl World {
         }
     }
 
-    /// The pickaxe swing (`MeleeWeaponModel.CastHit`), from the melee origin towards the aim
-    /// point: five line casts to the front of the box `_hitBoxCastExtends` (centre first), else a
-    /// box cast over the weapon's range, (inferred) here as 3 x 3 rays from the box's front face.
-    /// The original waits for the swing's animation event; the sim resolves it at once.
+    /// `MeleeWeaponModel.OnDamageTimeStart`: the swing's hit, with the weapon in hand and the aim point as they
+    /// are now. A bot overlaps a box instead of casting (`HandleBotMeleeAttack`).
+    fn swing_hit(&mut self, id: EntityId, events: &mut Vec<SimEvent>) {
+        let a = &self.avatars[id as usize];
+        let slot = a.slot;
+        let Some(w) = a
+            .weapons
+            .get(slot as usize)
+            .filter(|_| a.building.is_none())
+        else {
+            return;
+        };
+        let def = combat::at_level(&self.cfg.kit[w.def], w.level).into_owned();
+        if !combat::is_melee(&def) {
+            return;
+        }
+        let (Some((_, forward)), Some(aim)) = (self.shot_ray(id), self.aim_point(id, def.range))
+        else {
+            return;
+        };
+        let hit = if self.bots.iter().any(|b| b.id == id) {
+            self.bot_swing(id, aim, forward)
+        } else {
+            self.swing(id, &def, aim, forward)
+        };
+        if let Some(h) = hit {
+            self.apply_hit(id, slot, &def, h, events);
+        }
+    }
+
+    /// What a melee cast can touch (`WeaponsController.HitLayerMask`) near `bounds`: capsules (the other
+    /// avatars' hit colliders with their head flag, the decoys) and solids (the map and props, pieces, ability
+    /// constructs).
+    #[allow(clippy::type_complexity)]
+    fn melee_targets(
+        &self,
+        shooter: EntityId,
+        bounds: (Vec3, Vec3),
+    ) -> (Vec<(Target, bool, Solid)>, Vec<(Target, &Solid)>) {
+        let near = |(lo, hi): (Vec3, Vec3)| lo.cmple(bounds.1).all() && hi.cmpge(bounds.0).all();
+        let mut capsules = Vec::new();
+        for v in &self.avatars {
+            if v.id == shooter || !v.alive || crate::abilities::mobility::intangible(self, v.id) {
+                continue;
+            }
+            for c in v.hit_colliders(&self.cfg) {
+                let (a, b, r) = (c.a, c.b, c.r);
+                capsules.push((Target::Avatar(v.id), c.head, Solid::Capsule { a, b, r }));
+            }
+        }
+        for (d, (a, b, r)) in crate::abilities::mobility::decoy_capsules(self, shooter) {
+            capsules.push((Target::Decoy(d), false, Solid::Capsule { a, b, r }));
+        }
+        for (c, s) in crate::abilities::construct_solids(self, Some(shooter)) {
+            capsules.push((Target::Construct(c), false, s));
+        }
+        capsules.retain(|(_, _, s)| near(s.aabb()));
+        let statics = self.cfg.static_solids.iter();
+        let mut solids: Vec<(Target, &Solid)> = statics
+            .filter(|s| near(s.aabb()))
+            .map(|s| (self.solid_target(s), s))
+            .collect();
+        for (&pid, shape) in self.shapes.iter().filter(|(_, s)| near(s.aabb)) {
+            let shot = shape.solids.iter().filter(|s| s.blocks_shots);
+            solids.extend(shot.map(|s| (Target::Piece(pid), &s.solid)));
+        }
+        (capsules, solids)
+    }
+
+    /// The pickaxe swing (`MeleeWeaponModel.CastHit`), from the melee origin towards the aim point.
+    /// `PhysicsUtils.PyramidRaycasts`: five line casts to the front of the box `_hitBoxCastExtends` (its centre,
+    /// then the corners top-left, top-right, bottom-left, bottom-right as seen along the swing: `DebugExtension.Box`
+    /// has its "front" at local -z and is turned to look backwards); the `OverlapBox` before them only skips
+    /// them when nothing is in the box, where no line could hit either. Else `Physics.BoxCast` of the same half
+    /// extents over the weapon's range.
     fn swing(&self, id: EntityId, def: &WeaponDef, aim: Vec3, forward: Vec3) -> Option<ShotHit> {
         let a = &self.avatars[id as usize];
         let from = a.melee_origin(&self.cfg);
@@ -2179,16 +2264,6 @@ impl World {
         let up = side.cross(dir);
         let half = self.cfg.player.aim.melee_box_half;
         let face = |x: f32, y: f32| from + dir * half.z + side * (x * half.x) + up * (y * half.y);
-        let hit = |o: Vec3, d: Vec3, max: f32| {
-            let (target, t, head) = self.cast(id, o, d, max)?;
-            Some(ShotHit {
-                target,
-                point: o + d * t,
-                distance: from.distance(o + d * t),
-                shots: 1,
-                headshots: head as u32,
-            })
-        };
         let lines = [
             (0.0, 0.0),
             (-1.0, 1.0),
@@ -2198,14 +2273,109 @@ impl World {
         ];
         let line = lines.iter().find_map(|&(x, y)| {
             let to = face(x, y) - from;
-            hit(from, to.normalize(), to.length())
+            let (o, d) = (from, to.normalize());
+            let (target, t, head) = self.cast(id, o, d, to.length())?;
+            Some(ShotHit {
+                target,
+                point: o + d * t,
+                distance: from.distance(o + d * t),
+                shots: 1,
+                headshots: head as u32,
+            })
         });
-        line.or_else(|| {
-            [-1.0, 0.0, 1.0]
-                .iter()
-                .flat_map(|&x| [-1.0, 0.0, 1.0].map(|y| (x, y)))
-                .filter_map(|(x, y)| hit(face(x, y), dir, def.range))
-                .min_by(|p, q| p.distance.total_cmp(&q.distance))
+        line.or_else(|| self.box_cast(id, from, half, dir, def.range))
+    }
+
+    /// `Physics.BoxCast(from, half, dir, LookRotation(dir), range, HitLayerMask)`: the box moves along `dir`
+    /// and the first collider it comes to touch is the hit; one it overlaps at the start is not reported (as
+    /// Unity's sphere cast, `projectile::sweep`). The box is tested every `STEP` (it is 2.4 m long, so nothing
+    /// slips between two tests) and the first touch refined by bisection. (inferred): the hit point is the
+    /// target's point nearest the box's centre at the touch (PhysX gives its contact point).
+    fn box_cast(
+        &self,
+        shooter: EntityId,
+        from: Vec3,
+        half: Vec3,
+        dir: Vec3,
+        range: f32,
+    ) -> Option<ShotHit> {
+        const STEP: f32 = 0.25;
+        let at = |t: f32| melee_box(from + dir * t, half, dir);
+        let ((lo0, hi0), (lo1, hi1)) = (at(0.0).aabb(), at(range).aabb());
+        let (capsules, solids) = self.melee_targets(shooter, (lo0.min(lo1), hi0.max(hi1)));
+        let touch = |s: &Solid| -> Option<f32> {
+            if s.overlaps_obb(&at(0.0)) {
+                return None;
+            }
+            let mut prev = 0.0;
+            for k in 1..=(range / STEP).ceil() as usize {
+                let t = (k as f32 * STEP).min(range);
+                if s.overlaps_obb(&at(t)) {
+                    let (mut lo, mut hi) = (prev, t);
+                    for _ in 0..12 {
+                        let mid = (lo + hi) / 2.0;
+                        if s.overlaps_obb(&at(mid)) {
+                            hi = mid;
+                        } else {
+                            lo = mid;
+                        }
+                    }
+                    return Some(hi);
+                }
+                prev = t;
+            }
+            None
+        };
+        let all = capsules
+            .iter()
+            .map(|(target, head, s)| (*target, *head, s))
+            .chain(solids.iter().map(|(target, s)| (*target, false, *s)));
+        let (t, target, head, s) = all
+            .filter_map(|(target, head, s)| Some((touch(s)?, target, head, s)))
+            .min_by(|x, y| x.0.total_cmp(&y.0))?;
+        let point = s.closest_point(from + dir * t);
+        Some(ShotHit {
+            target,
+            point,
+            distance: from.distance(point),
+            shots: 1,
+            headshots: head as u32,
+        })
+    }
+
+    /// `MeleeWeaponModel.HandleBotMeleeAttack`: `Physics.OverlapBox` of `_botsMeleeOverlapBoxExtents` at the
+    /// melee origin, along the line to the aim point; the first collider that is not the bot's own is hit, at
+    /// the aim point (`HandleBotValidColliderHit`). (inferred): which collider PhysX lists first cannot be
+    /// known (and its buffer holds only 6, the bot's own included); here a player or bot in the box comes
+    /// before a decoy or construct, those before a build or the map, the nearest to the origin first. Never a
+    /// headshot from the list's order: melee weapons cannot headshot.
+    fn bot_swing(&self, id: EntityId, aim: Vec3, forward: Vec3) -> Option<ShotHit> {
+        let from = self.avatars[id as usize].melee_origin(&self.cfg);
+        let dir = (aim - from).normalize_or(forward);
+        let area = melee_box(from, self.cfg.player.aim.melee_bot_box_half, dir);
+        let (capsules, solids) = self.melee_targets(id, area.aabb());
+        let nearest = |s: &Solid| from.distance(s.closest_point(from));
+        let rank = |t: &Target| !matches!(t, Target::Avatar(_));
+        let target = capsules
+            .iter()
+            .filter(|(_, _, s)| s.overlaps_obb(&area))
+            .map(|(t, _, s)| (rank(t), nearest(s), *t))
+            .min_by(|x, y| x.0.cmp(&y.0).then(x.1.total_cmp(&y.1)))
+            .map(|x| x.2)
+            .or_else(|| {
+                solids
+                    .iter()
+                    .filter(|(_, s)| s.overlaps_obb(&area))
+                    .map(|(t, s)| (nearest(s), *t))
+                    .min_by(|x, y| x.0.total_cmp(&y.0))
+                    .map(|x| x.1)
+            })?;
+        Some(ShotHit {
+            target,
+            point: aim,
+            distance: from.distance(aim),
+            shots: 1,
+            headshots: 0,
         })
     }
 
@@ -2313,12 +2483,13 @@ impl World {
             if v.id == shooter || !v.alive || crate::abilities::mobility::intangible(self, v.id) {
                 continue;
             }
-            let ((hc, hr), (ba, bb, br)) = v.hitboxes(&self.cfg);
-            if let Some(t) = collide::ray_sphere(o, d, hc, hr, range) {
-                take(t, Target::Avatar(v.id), true);
-            }
-            if let Some(t) = collide::ray_capsule(o, d, ba, bb, br, range) {
-                take(t, Target::Avatar(v.id), false);
+            // `RaycastNonAlloc` with `HitLayerMask`, triggers included, sorted: the nearest of the player's
+            // colliders decides, and it is a headshot when that one is tagged `Head`
+            // (`HitscanWeaponModel.cs:68-121`, `PlayerController.cs:660-675`).
+            for c in v.hit_colliders(&self.cfg) {
+                if let Some(t) = collide::ray_capsule(o, d, c.a, c.b, c.r, range) {
+                    take(t, Target::Avatar(v.id), c.head);
+                }
             }
         }
         let statics = self.cfg.static_solids.iter();
@@ -2542,6 +2713,18 @@ impl World {
         }
         h.0
     }
+}
+
+/// The box of a melee cast: half extents `half` (x across, y up, z along `dir`) around `center`
+/// (`Quaternion.LookRotation(dir, Vector3.up)`; straight up or down the side is (inferred) world X).
+fn melee_box(center: Vec3, half: Vec3, dir: Vec3) -> Obb {
+    let side = dir.cross(Vec3::Y).normalize_or(Vec3::X);
+    let up = side.cross(dir);
+    Obb::new(
+        center,
+        half,
+        Quat::from_mat3(&glam::Mat3::from_cols(side, up, -dir)),
+    )
 }
 
 /// `WeaponModel.Reload`'s conditions: not reloading, not full, ammo left (`WeaponModel.cs:294-307`); melee

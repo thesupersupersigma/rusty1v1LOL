@@ -1,0 +1,20 @@
+// The pickaxe's cast (Task 20, docs/port/sim.md "Task 20"; `MeleeWeaponModel.CastHit`). The hit comes 3 ticks
+// after the swing starts (the `MeleeSwingHit` animation event at 0.13 s). From 1.5 m the five lines reach the
+// dummy; from 3.5 m only the box cast does (the lines end 0.88 m ahead of the player, the box sweeps 3 m more);
+// from 4.8 m nothing does. 20 damage per hit: (100 + 100) x 10 %.
+(
+  name: "pickaxe swing",
+  mode: "Practice",
+  seed: 4,
+  steps: [
+    (ticks: 30, note: Some("1.5 m west of the middle dummy"), teleport: Some((66.18, 0.2, -50.0)), yaw: Some(-90.0), input: (slot: Some(0))),
+    (ticks: 1, note: Some("swing: the lines"), look_at: Some((67.68, 0.66, -50.0)), input: (fire: true)),
+    (ticks: 11, note: Some("the hit lands on the 3rd tick after it")),
+    (ticks: 20, note: Some("3.5 m away"), teleport: Some((64.18, 0.2, -50.0))),
+    (ticks: 1, note: Some("swing: the box cast"), look_at: Some((67.68, 0.66, -50.0)), input: (fire: true)),
+    (ticks: 11),
+    (ticks: 20, note: Some("4.8 m away"), teleport: Some((62.88, 0.2, -50.0))),
+    (ticks: 1, note: Some("swing: out of reach"), look_at: Some((67.68, 0.66, -50.0)), input: (fire: true)),
+    (ticks: 11),
+  ],
+)

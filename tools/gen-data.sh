@@ -149,6 +149,7 @@ py player_params.py
 py player_layers.py
 py player_rewired.py
 py player_prefab_dump.py
+py player_hit_colliders.py
 py combat_weapons.py
 py combat_armor.py
 py combat_abilities.py

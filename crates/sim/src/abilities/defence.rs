@@ -906,8 +906,8 @@ fn shockwave(w: &mut World, bid: u32, events: &mut Vec<SimEvent>) {
         .iter()
         .filter(|v| {
             v.alive && v.kind == AvatarKind::Human && enemy(w, v.id, owner) && {
-                let ((hc, hr), (ba, bb, br)) = v.hitboxes(&w.cfg);
-                area.closest_point(hc).distance(hc) <= hr || box_touches_capsule(&area, ba, bb, br)
+                let ((ha, hb, hr), (ba, bb, br)) = v.hitboxes(&w.cfg);
+                box_touches_capsule(&area, ha, hb, hr) || box_touches_capsule(&area, ba, bb, br)
             }
         })
         .map(|v| v.id)
@@ -920,22 +920,9 @@ fn shockwave(w: &mut World, bid: u32, events: &mut Vec<SimEvent>) {
     }
 }
 
-/// Does the capsule `a`-`b` of radius `r` reach into the box? (The distance along the segment is convex.)
+/// Does the capsule `a`-`b` of radius `r` reach into the box?
 fn box_touches_capsule(o: &Obb, a: Vec3, b: Vec3, r: f32) -> bool {
-    let dist = |t: f32| {
-        let p = a.lerp(b, t);
-        p.distance(o.closest_point(p))
-    };
-    let (mut lo, mut hi) = (0.0f32, 1.0f32);
-    for _ in 0..40 {
-        let (m1, m2) = (lo + (hi - lo) / 3.0, hi - (hi - lo) / 3.0);
-        if dist(m1) < dist(m2) {
-            hi = m2;
-        } else {
-            lo = m1;
-        }
-    }
-    dist((lo + hi) / 2.0).min(dist(0.0)).min(dist(1.0)) <= r
+    o.touches_capsule(a, b, r)
 }
 
 /// The passives' clocks (`Update`): Protective Armor comes on after `TimeOutOfCombatUntilTrigger` s out of combat

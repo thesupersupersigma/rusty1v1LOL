@@ -389,9 +389,9 @@ fn setup(
         let (s, r) = body_spheres(cfg, crouched);
         (meshes.add(Capsule3d::new(r, s[2].y - s[0].y)), s[1].y)
     });
-    let head = meshes.add(Sphere::new(
-        cfg.player.aim.head_radius * cfg.player.body.root_scale,
-    ));
+    // The placeholder's head: the head collider's radius (`player.hit`, already in world units).
+    let head_radius = cfg.player.hit.standing.colliders.iter().find(|c| c.head);
+    let head = meshes.add(Sphere::new(head_radius.map_or(0.12, |c| c.radius)));
     let visor = (
         meshes.add(Cuboid::new(0.22, 0.07, 0.08)),
         materials.add(matte(Color::srgb(0.05, 0.05, 0.08))),
@@ -602,7 +602,9 @@ pub(crate) fn avatars(
             }
         }
         if let Some(Ok(mut t)) = view.head.map(|h| transforms.get_mut(h)) {
-            t.translation = a.hitboxes(cfg).0 .0 - a.pos;
+            let (ha, hb, _) = a.hitboxes(cfg).0;
+            // The view's root turns with the body: the head's place in the body's own frame.
+            t.translation = Quat::from_rotation_y(-a.view().0) * ((ha + hb) / 2.0 - a.pos);
         }
         let rig = rigs.0.get(&a.id);
         // The weapon goes into the character's hand once the model is there
@@ -746,7 +748,8 @@ pub fn camera(
     let feet = sim.feet(sim.me, alpha.0);
     let pivot = feet + Vec3::Y * *h;
     let view = sim.camera(pivot, look.yaw, look.pitch, alpha.0);
-    let head = feet + (a.hitboxes(&sim.world().cfg).0 .0 - a.pos);
+    let (ha, hb, _) = a.hitboxes(&sim.world().cfg).0;
+    let head = feet + ((ha + hb) / 2.0 - a.pos);
     // The sniper scope fades the player too (`UpdateScopeState`).
     hidden.0 = head.distance(view.position) < BODY_HIDE_DISTANCE || sim.scoped();
     let (mut transform, mut projection) = camera.into_inner();

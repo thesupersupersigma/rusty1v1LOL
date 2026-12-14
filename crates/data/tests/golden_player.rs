@@ -64,12 +64,35 @@ fn player() {
 
     // docs/map/player.md §4: camera pivot 1.5 above the feet, crouch 1.0 (`_crouchHeight = Height - 0.5`)
     assert_eq!((p.aim.camera_height, p.aim.crouch_camera_drop), (1.5, 0.5));
-    // HeadCollider radius 16 in centimetre bone units (inferred); head centre at the root capsule's top (inferred)
-    assert_eq!(p.aim.head_radius, 0.16);
-    assert!(
-        (p.aim.head_center_y - (p.body.capsule.center.y + p.body.capsule.height / 2.0)).abs()
-            < 1e-6
+    // The hit colliders (Task 20, `tools/scripts/player_hit_colliders.py`): 16 standing (the root capsule, legs,
+    // crawl, 10 bone capsules, 2 feet, the head), 15 crouched and downed (no root capsule).
+    let h = &p.hit;
+    assert_eq!(
+        h.stances().map(|(_, s)| s.colliders.len()),
+        [16, 15, 15, 16, 16]
     );
+    // `HeadCollider`: radius 16 x its scale 0.008105263 x the root's 0.95 = 0.1232 m; height 45 → the segment's
+    // half length (22.5 - 16) x 0.0077 = 0.05 m. The only collider tagged `Head` that a shot can reach.
+    let head = h.standing.colliders.iter().find(|c| c.head).unwrap();
+    assert_eq!((head.name.as_str(), head.layer), ("HeadCollider", 21));
+    assert!((head.radius - 16.0 * 0.008105263 * 0.95).abs() < 1e-5);
+    assert!((head.a.distance(head.b) - 2.0 * 6.5 * 0.008105263 * 0.95).abs() < 1e-4);
+    // The root capsule as the body's (radius 0.3 x 0.95, centre 0.6963 x 0.95), on layer Player.
+    let root = &h.standing.colliders[0];
+    assert_eq!((root.name.as_str(), root.layer), ("PolyPlayer", 8));
+    assert!((root.radius - 0.285).abs() < 1e-5);
+    assert!(((root.a.y + root.b.y) / 2.0 - 0.6963224 * 0.95).abs() < 1e-4);
+    assert!(h.crouched.colliders.iter().all(|c| c.name != "PolyPlayer"));
+    // `LegsCollider`: its object sits 0.164 lower and is 1.02875 times larger, so its bottom
+    // (0.4121 - 0.4629) is level with the root capsule's (0.6963 - 0.7513) to 4 mm: crouching does not sink.
+    let legs = &p.body.legs_capsule;
+    assert!((legs.radius - 0.3 * 1.0287498).abs() < 1e-6);
+    assert!((legs.center.y - (0.56 * 1.0287498 - 0.164)).abs() < 1e-6);
+    let bottom = |c: &rusty1v1_data::player::Capsule| c.center.y - c.height / 2.0;
+    assert!((bottom(legs) - bottom(&p.body.capsule)).abs() < 0.005);
+    // The melee prefabs' bot box and the `MeleeSwingHit` event of `swing left.anim`.
+    assert_eq!(p.aim.melee_bot_box_half, glam::Vec3::new(0.6, 0.3, 1.4));
+    assert!((p.aim.melee_hit_time - 0.12990196).abs() < 1e-7);
     // docs/map/player.md §4: the camera rig of NormalMap.unity; `CameraManager`'s aim-ray children
     // (RayPose 0.5, ShootRay 1.65, ShootRayZoom 1.15 along the camera's forward axis).
     let c = &p.camera;

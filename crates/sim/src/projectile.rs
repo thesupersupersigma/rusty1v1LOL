@@ -535,7 +535,13 @@ pub fn sweep(w: &World, owner: EntityId, a: Vec3, b: Vec3, r: f32, heads: bool) 
         .avatars
         .iter()
         .filter(|v| v.alive && v.id != owner && !crate::abilities::mobility::intangible(w, v.id))
-        .map(|v| (v.id, v.hitboxes(&w.cfg)))
+        // `_collisionLayers`: Player (the root capsule, the legs and crawl capsules, the feet) and, for the
+        // projectiles that can headshot, PlayerHead; never PlayerHitCollider (the bone capsules).
+        .map(|v| {
+            let hit = v.hit_colliders(&w.cfg);
+            let hit: Vec<_> = hit.filter(|c| c.layer == 8 || (heads && c.head)).collect();
+            (v.id, hit)
+        })
         .collect();
     // Ability constructs (Task 16): none without champions.
     let constructs: Vec<(u32, Solid)> = crate::abilities::construct_solids(w, Some(owner))
@@ -544,23 +550,21 @@ pub fn sweep(w: &World, owner: EntityId, a: Vec3, b: Vec3, r: f32, heads: bool) 
         .collect();
     let decoys = crate::abilities::mobility::decoy_capsules(w, owner);
     let contact = |c: Vec3| -> Option<Contact> {
-        for &(id, ((hc, hr), (ba, bb, br))) in &bodies {
-            if heads && c.distance(hc) < hr + r {
-                let point = hc + (c - hc).normalize_or_zero() * hr;
-                return Some(Contact {
-                    target: Target::Avatar(id),
-                    head: true,
-                    point,
-                });
-            }
-            let q = closest_on_segment(c, ba, bb);
-            if c.distance(q) < br + r {
-                let point = q + (c - q).normalize_or_zero() * br;
-                return Some(Contact {
-                    target: Target::Avatar(id),
-                    head: false,
-                    point,
-                });
+        for (id, hit) in &bodies {
+            // The head first (a touch of both is a headshot, as before).
+            for h in hit
+                .iter()
+                .filter(|h| h.head)
+                .chain(hit.iter().filter(|h| !h.head))
+            {
+                let q = closest_on_segment(c, h.a, h.b);
+                if c.distance(q) < h.r + r {
+                    return Some(Contact {
+                        target: Target::Avatar(*id),
+                        head: h.head,
+                        point: q + (c - q).normalize_or_zero() * h.r,
+                    });
+                }
             }
         }
         for &(id, (ba, bb, br)) in &decoys {

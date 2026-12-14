@@ -375,3 +375,223 @@ fn an_enemys_or_a_props_blast_dissipates_the_decoy() {
     let k = &w.abilities.as_ref().unwrap().mobility.decoys[0];
     assert!(!dissipated(&ev) && k.vel == Vec3::ZERO);
 }
+
+// ---------------------------------------------------------------- hitboxes from the real colliders
+
+/// Practice: the shooter at (20, -20) (well inside the map) facing +X, a second player `dist` metres east of it,
+/// facing the shooter (yaw +90 degrees: its forward is -X), without spawn immunity.
+fn facing(dist: f32) -> (World, EntityId, EntityId) {
+    let (mut w, p) = world_with_player("Practice", 2);
+    place(&mut w, p, 20.0, -20.0);
+    let q = w.add_player(&mut Vec::new());
+    place(&mut w, q, 20.0 + dist, -20.0);
+    let a = &mut w.avatars[q as usize];
+    (a.immune_ticks, a.yaw) = (0, FRAC_PI_2);
+    (w, p, q)
+}
+
+/// The sniper (slot 3), scoped on `at` until it fires once; the hit on `q`, if any: (headshots, damage). `q` is
+/// given health to survive it first.
+fn snipe(w: &mut World, p: EntityId, q: EntityId, at: Vec3) -> Option<(u32, i32)> {
+    let a = &mut w.avatars[q as usize];
+    (a.health, a.armor) = (1000, 1000);
+    w.step(&[PlayerInput {
+        slot: Some(3),
+        ..idle(p)
+    }]);
+    for t in 0..200 {
+        let look = PlayerInput {
+            aim: true,
+            fire: t > 20 && t % 2 == 0,
+            ..aim_input(w, p, at)
+        };
+        let ev = w.step(&[look]);
+        if ev.iter().any(|e| matches!(e, SimEvent::ShotFired { .. })) {
+            return ev.iter().find_map(|e| match e {
+                SimEvent::Hit {
+                    target: rusty1v1_sim::event::Target::Avatar(v),
+                    headshots,
+                    damage,
+                    ..
+                } if *v == q => Some((*headshots, *damage)),
+                _ => None,
+            });
+        }
+    }
+    panic!("the sniper never fired");
+}
+
+#[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
+fn the_hit_colliders_stand_in_the_stance_and_turn_with_the_body() {
+    let (mut w, _, q) = facing(10.0);
+    let a = w.avatars[q as usize].clone();
+    // Standing: the root capsule, legs and crawl capsules, ten bone capsules, two feet, the head.
+    assert_eq!(a.hit_colliders(&w.cfg).count(), 16);
+    let head: Vec<_> = a.hit_colliders(&w.cfg).filter(|c| c.head).collect();
+    assert_eq!(head.len(), 1);
+    // `HeadCollider` in `IdleUnarmed`: its centre is 1.479 m above the transform, 4.8 cm in front of the body's
+    // axis and 2.9 cm to its left (Unity (-0.0285, 1.4789, 0.0483) x the root's 0.95 already in). Facing -X, the
+    // front is -X and the left is +Z.
+    let mid = (head[0].a + head[0].b) / 2.0 - a.pos;
+    assert!(
+        (mid - Vec3::new(-0.0483, 1.4789, 0.0285)).length() < 1e-3,
+        "{mid}"
+    );
+    assert!((head[0].r - 0.1232).abs() < 1e-4 && head[0].layer == 21);
+    assert!((a.hitboxes(&w.cfg).0 .2 - 0.1232).abs() < 1e-4);
+    // Turned to face +X (yaw -90 degrees): the same head, now in front towards +X and left towards -Z.
+    w.avatars[q as usize].yaw = -FRAC_PI_2;
+    let a = w.avatars[q as usize].clone();
+    let h = a.hit_colliders(&w.cfg).find(|c| c.head).unwrap();
+    let mid = (h.a + h.b) / 2.0 - a.pos;
+    assert!(
+        (mid - Vec3::new(0.0483, 1.4789, -0.0285)).length() < 1e-3,
+        "{mid}"
+    );
+    // Crouched (`Crouch_Idle`) and crawling: no root capsule (15), the head at 0.90 m; diving and gliding have it.
+    w.avatars[q as usize].crouched = true;
+    let a = w.avatars[q as usize].clone();
+    assert_eq!(a.hit_colliders(&w.cfg).count(), 15);
+    let h = a.hit_colliders(&w.cfg).find(|c| c.head).unwrap();
+    assert!(((h.a.y + h.b.y) / 2.0 - a.pos.y - 0.8986).abs() < 1e-3);
+    let mut a = a;
+    (a.crouched, a.dive) = (false, Dive::Gliding);
+    assert_eq!(a.hit_colliders(&w.cfg).count(), 16);
+    // The transform no longer sinks when crouching: the legs capsule's bottom is the root capsule's to 4 mm
+    // ((0.4121 - 0.4629) x 0.95 = -0.0483 against (0.6963 - 0.7513) x 0.95 = -0.0522).
+    let (s, r) = rusty1v1_sim::player::body_spheres(&w.cfg, true);
+    assert!((s[0].y - r + 0.0483).abs() < 1e-3, "{}", s[0].y - r);
+}
+
+#[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
+fn a_shot_is_a_headshot_only_on_the_head_collider() {
+    let (mut w, p, q) = facing(10.0);
+    let at = |w: &World, x: f32, y: f32, z: f32| w.avatars[q as usize].pos + Vec3::new(x, y, z);
+    // The head collider's centre: Default Sniper 125 x 2 = 250.
+    let head = at(&w, -0.0483, 1.4789, 0.0285);
+    assert_eq!(snipe(&mut w, p, q, head), Some((1, 250)));
+    // The chest (the root capsule and the spine's capsule): 125, no headshot.
+    let chest = at(&w, 0.0, 0.66, 0.0);
+    assert_eq!(snipe(&mut w, p, q, chest), Some((0, 125)));
+    // The left foot (`Ball_L`, a 6.3 cm sphere on layer Player at Unity (-0.2404, -0.0219, 0.1478)): outside the
+    // root capsule, whose bottom cap is 13 cm wide at that height, and a hit all the same.
+    let foot = at(&w, -0.1478, -0.0219, 0.2404);
+    assert_eq!(snipe(&mut w, p, q, foot), Some((0, 125)));
+    // 20 cm above the head's top (1.479 + 0.05 + 0.123 = 1.652) and half a metre beside the body: nothing.
+    let above = at(&w, -0.0483, 1.85, 0.0285);
+    assert_eq!(snipe(&mut w, p, q, above), None);
+    let beside = at(&w, 0.0, 0.8, 0.6);
+    assert_eq!(snipe(&mut w, p, q, beside), None);
+    // Crouched, the head is 0.58 m lower: where it was is empty, where it is now is a headshot
+    // (`Crouch_Idle`: Unity (0.0592, 0.8986, 0.1593)).
+    w.avatars[q as usize].crouched = true;
+    assert_eq!(snipe(&mut w, p, q, head), None);
+    let low = at(&w, -0.1593, 0.8986, -0.0592);
+    assert_eq!(snipe(&mut w, p, q, low), Some((1, 250)));
+}
+
+// ---------------------------------------------------------------- the pickaxe: lines, box cast, the swing's event
+
+/// The pickaxe swung once with `at` in the screen centre; the ticks (0 = the swing's start) at which `q` was hit.
+fn swing(
+    w: &mut World,
+    p: EntityId,
+    q: EntityId,
+    at: Vec3,
+    then: impl Fn(u32, PlayerInput) -> PlayerInput,
+) -> Vec<u32> {
+    run(w, idle(p), 10);
+    let mut hits = Vec::new();
+    for t in 0..10 {
+        let look = PlayerInput {
+            fire: t == 0,
+            ..aim_input(w, p, at)
+        };
+        let ev = w.step(&[then(t, look)]);
+        if t == 0 {
+            assert!(ev.iter().any(|e| matches!(e, SimEvent::ShotFired { .. })));
+        }
+        for e in ev {
+            if let SimEvent::Hit {
+                target: rusty1v1_sim::event::Target::Avatar(v),
+                damage,
+                ..
+            } = e
+            {
+                // `DamageScalesWithPlayerHP`: (100 + 100) x 10 % = 20.
+                assert_eq!((v, damage), (q, 20));
+                hits.push(t);
+            }
+        }
+    }
+    hits
+}
+
+#[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
+fn a_swing_hits_three_ticks_after_it_starts() {
+    // `MeleeSwingHit` is 0.1299 s into `swing left` (0.1348 s into `swing right`): round(0.1299 / 0.05) = 3 ticks.
+    let (mut w, p, q) = facing(1.5);
+    let chest = w.avatars[q as usize].pos + Vec3::Y * 0.7;
+    assert_eq!(swing(&mut w, p, q, chest, |_, i| i), [3]);
+    // The event goes to the weapon in hand: with the rifle out by then, nothing happens.
+    let (mut w, p, q) = facing(1.5);
+    let hits = swing(&mut w, p, q, chest, |t, i| PlayerInput {
+        slot: (t == 1).then_some(2),
+        ..i
+    });
+    assert_eq!(hits, []);
+}
+
+#[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
+fn the_box_cast_sweeps_a_box_and_skips_what_it_starts_in() {
+    // The casts start at `MeleeHitOrigin`, 0.32 m behind the player at 1.14 m; the five lines end 1.2 m further
+    // (0.88 m ahead of the player), the box (0.4 x 0.3 x 1.2 half extents) then moves 3 m: its front reaches
+    // 3.88 m ahead, its sides 0.4 m left and right of the swing.
+    let ahead = |w: &World, p: EntityId| w.avatars[p as usize].pos + Vec3::new(3.0, 1.14, 0.0);
+    // 3.5 m ahead (its front at 3.2 m): beyond the lines, inside the sweep.
+    let (mut w, p, q) = facing(3.5);
+    let at = ahead(&w, p);
+    assert_eq!(swing(&mut w, p, q, at, |_, i| i), [3]);
+    // 4.8 m ahead (its front at 4.5 m): out of reach.
+    let (mut w, p, q) = facing(4.8);
+    assert_eq!(swing(&mut w, p, q, at, |_, i| i), []);
+    // 2.5 m ahead and 0.6 m to the side: its body (0.285 wide, nearer than 0.32 m to the swing's axis) is inside
+    // the box's 0.4 m; at 0.8 m to the other side (its arm 0.47 m from the axis) the box passes it.
+    let (mut w, p, q) = facing(2.5);
+    w.avatars[q as usize].pos.z += 0.6;
+    assert_eq!(swing(&mut w, p, q, at, |_, i| i), [3]);
+    let (mut w, p, q) = facing(2.5);
+    w.avatars[q as usize].pos.z -= 0.8;
+    assert_eq!(swing(&mut w, p, q, at, |_, i| i), []);
+    // 1 m behind the player: inside the box where it starts (it reaches 1.52 m back), so the sweep does not
+    // report it, and the lines go forward.
+    let (mut w, p, q) = facing(-1.0);
+    assert_eq!(swing(&mut w, p, q, at, |_, i| i), []);
+}
+
+#[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
+fn a_bots_swing_overlaps_a_box_around_its_melee_origin() {
+    // `HandleBotMeleeAttack`: `OverlapBox` of (0.6, 0.3, 1.4) half extents centred on `MeleeHitOrigin`, so it
+    // reaches 1.08 m ahead of the bot and 1.72 m behind it: a player standing right behind a swinging bot is hit
+    // (a player's own swing does not do that, see above).
+    for (x, hit) in [(0.9, true), (-1.0, true), (1.6, false)] {
+        let (mut w, _) = world_with_player("Practice", 2);
+        let b = w.add_bot(
+            rusty1v1_sim::bot::BotKind::Tutorial { index: 0 },
+            "Bot",
+            &mut Vec::new(),
+        );
+        place(&mut w, b, 20.0, -20.0);
+        let q = w.add_player(&mut Vec::new());
+        place(&mut w, q, 20.0 + x, -20.0);
+        w.avatars[q as usize].immune_ticks = 0;
+        let at = w.avatars[b as usize].pos + Vec3::new(3.0, 1.14, 0.0);
+        let hits = swing(&mut w, b, q, at, |_, i| i);
+        assert_eq!(hits, if hit { vec![3] } else { vec![] }, "{x} m ahead");
+    }
+}

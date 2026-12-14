@@ -219,7 +219,9 @@ fn the_emote_scenario_hashes_the_same() {
     let (playing, h) = hash();
     assert_eq!(playing, Some(emote("lol.1v1.playeremotes.pack.7")));
     assert_eq!(hash().1, h);
-    assert_eq!(h, 0xe60a_06ab_58ae_d949, "scenario hash {h:016x}");
+    // Task 20: the 3 ticks of fire start a pickaxe swing whose hit is still to come (`Avatar::swing`); before, the
+    // swing resolved at once and the hash was 0xe60a_06ab_58ae_d949.
+    assert_eq!(h, 0x6149_c0af_20a7_e488, "scenario hash {h:016x}");
 }
 
 #[test]

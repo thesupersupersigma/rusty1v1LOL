@@ -27,6 +27,63 @@ pub struct PlayerFile {
     pub aim: AimParams,
     /// The third-person camera rig and the aim rays taken from it (Task 05).
     pub camera: CameraParams,
+    /// The colliders a shot can hit, per stance (Task 20).
+    pub hit: HitColliders,
+}
+
+/// The player's colliders on the layers of `WeaponsController._playersLayerMask` (Player, OurPlayer, PlayerHead,
+/// PlayerHitCollider, BotPlayer), triggers included (`DynamicsManager.m_QueriesHitTriggers`): what a hitscan or
+/// melee cast hits. Shapes, sizes and layers are the prefab's (`PolyPlayer.prefab`, the same in the skin packs
+/// but for a few centimetres on three of them, `docs/port/sim.md`). (inferred): the bone colliders follow the
+/// animation in the original; here they stand where the first frame of the stance's base-layer clip puts them
+/// (`tools/scripts/player_hit_colliders.py`). Bevy space, metres from the player's transform, root scale applied,
+/// facing -Z: the sim turns them with the body's yaw.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HitColliders {
+    /// `IdleUnarmed`.
+    pub standing: HitStance,
+    /// `Crouch_Idle`; no root capsule (`vThirdPersonController.Crouch`).
+    pub crouched: HitStance,
+    /// `crawling_idle`; no root capsule (`SetCrawling`).
+    pub downed: HitStance,
+    /// `DiveFast`.
+    pub diving: HitStance,
+    /// `Gliding`.
+    pub gliding: HitStance,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HitStance {
+    /// `PlayerController.HeadPosition`: the `HeadCollider` object's position.
+    pub head_position: Vec3,
+    pub colliders: Vec<HitCollider>,
+}
+
+/// A capsule (a sphere when `a == b`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HitCollider {
+    /// The collider's object: `PolyPlayer` (the root capsule), `LegsCollider`, `CrawlCollider`, `HeadCollider`,
+    /// `Spine_01`, `Ball_L`...
+    pub name: String,
+    /// Unity layer: 8 Player, 21 PlayerHead, 24 PlayerHitCollider.
+    pub layer: u8,
+    /// Tagged `Head`: a hit on it is a headshot (`PlayerController.GetHitInfo`).
+    pub head: bool,
+    pub a: Vec3,
+    pub b: Vec3,
+    pub radius: f32,
+}
+
+impl HitColliders {
+    pub fn stances(&self) -> [(&'static str, &HitStance); 5] {
+        [
+            ("standing", &self.standing),
+            ("crouched", &self.crouched),
+            ("downed", &self.downed),
+            ("diving", &self.diving),
+            ("gliding", &self.gliding),
+        ]
+    }
 }
 
 /// `vThirdPersonCamera` + `CameraManager` on `MainCamera` (`Maps/NormalMap.unity`, `player.md` §4).
@@ -71,20 +128,19 @@ pub struct AimParams {
     /// Pivot drop while crouched: `vThirdPersonController.Crouch` `camera.Height - 0.5`
     /// (csv `vThirdPersonController.Crouch [code]`).
     pub crouch_camera_drop: f32,
-    /// Head hit sphere radius (local). `HeadCollider` `CapsuleCollider.m_Radius` (16) read in the
-    /// Head bone's centimetre units, x0.01. (inferred): the bone scale was not composed.
-    pub head_radius: f32,
-    /// Head hit sphere centre height (local): the top of the root `capsule` (centre.y + height/2),
-    /// so half the head sticks out above the body capsule. (inferred): the animated Head bone
-    /// position was not extracted; the root capsule (layer Player) is itself in the shot mask
-    /// (`WeaponsController._playersLayerMask`), so it serves as the body hitbox.
-    pub head_center_y: f32,
     /// `PolyPlayer/MeleeHitOrigin` local position, Bevy space (+z is behind): melee casts start
     /// here (`MeleeWeaponModel.CastHit`).
     pub melee_origin: Vec3,
     /// `MeleeWeaponModel._hitBoxCastExtends`: half extents (m) of the swing's box cast; the same
     /// on all melee prefabs.
     pub melee_box_half: Vec3,
+    /// `MeleeWeaponModel._botsMeleeOverlapBoxExtents`: half extents (m) of the box a bot's swing overlaps
+    /// (`HandleBotMeleeAttack`); the same on all melee prefabs.
+    pub melee_bot_box_half: Vec3,
+    /// When the swing's cast happens: the `MeleeSwingHit` event's time (s) in the clip `swing left`
+    /// (`AnimationClip.m_Events`, 0.1299 s). `swing right`'s (0.1348 s) is the same number of 20 Hz steps;
+    /// datagen checks that.
+    pub melee_hit_time: f32,
     /// Stand-in for a held gun's `_weaponFireOrigin`, local units, Bevy space, turned by the look
     /// yaw. (inferred): the real muzzle follows the animated hand bone. Height of
     /// `MeleeHitOrigin`; kept inside the body capsule, so it never starts beyond a wall.
@@ -112,9 +168,12 @@ pub struct BodyParams {
     pub mass: f32,
     /// Root `CapsuleCollider`, solid while standing. csv `CapsuleCollider(PolyPlayer)`.
     pub capsule: Capsule,
-    /// `LegsCollider` capsule, solid while crouched. csv `CapsuleCollider(PolyPlayer/LegsCollider)`.
+    /// `LegsCollider` capsule, solid while crouched. csv `CapsuleCollider(PolyPlayer/LegsCollider)`, with its
+    /// object's local position (0, -0.164, 0) and scale 1.02875 applied (Task 20): its bottom is level with the
+    /// root capsule's.
     pub legs_capsule: Capsule,
-    /// `CrawlCollider` capsule, solid while downed. csv `CapsuleCollider(PolyPlayer/CrawlCollider)`.
+    /// `CrawlCollider` capsule, solid while downed. csv `CapsuleCollider(PolyPlayer/CrawlCollider)`, placed as
+    /// the legs capsule.
     pub crawl_capsule: Capsule,
 }
 
@@ -560,15 +619,7 @@ impl PlayerFile {
         )?;
 
         let am = &self.aim;
-        non_neg(
-            "aim",
-            true,
-            &[
-                ("camera_height", am.camera_height),
-                ("head_radius", am.head_radius),
-                ("head_center_y", am.head_center_y),
-            ],
-        )?;
+        non_neg("aim", true, &[("camera_height", am.camera_height)])?;
         non_neg(
             "aim",
             false,
@@ -579,12 +630,38 @@ impl PlayerFile {
         })?;
 
         ensure(
-            [am.melee_origin, am.melee_box_half, am.muzzle]
-                .iter()
-                .all(|v| v.is_finite())
-                && am.melee_box_half.min_element() > 0.0,
-            || "player.aim: melee_origin / melee_box_half / muzzle".into(),
+            [
+                am.melee_origin,
+                am.melee_box_half,
+                am.melee_bot_box_half,
+                am.muzzle,
+            ]
+            .iter()
+            .all(|v| v.is_finite())
+                && am.melee_box_half.min_element() > 0.0
+                && am.melee_bot_box_half.min_element() > 0.0
+                && am.melee_hit_time.is_finite()
+                && am.melee_hit_time >= 0.0,
+            || "player.aim: melee_origin / melee boxes / melee_hit_time / muzzle".into(),
         )?;
+        for (name, st) in self.hit.stances() {
+            ensure(st.head_position.is_finite(), || {
+                format!("player.hit.{name}.head_position")
+            })?;
+            // One head, and a body: a stance nobody can hit, or without headshots, is a broken table.
+            ensure(st.colliders.iter().filter(|c| c.head).count() == 1, || {
+                format!("player.hit.{name}: not exactly one head collider")
+            })?;
+            ensure(st.colliders.iter().any(|c| !c.head), || {
+                format!("player.hit.{name}: no body collider")
+            })?;
+            for c in &st.colliders {
+                ensure(
+                    c.a.is_finite() && c.b.is_finite() && c.radius.is_finite() && c.radius > 0.0,
+                    || format!("player.hit.{name}.{}: not a capsule", c.name),
+                )?;
+            }
+        }
         let c = &self.camera;
         non_neg(
             "camera",

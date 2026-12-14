@@ -1,0 +1,20 @@
+// The empty magazine (Task 20, docs/port/sim.md "Task 20"; `WeaponModel.Fire`, `WeaponsController.TryFireWeapon`).
+// `BattleRoyaleFirstMatch` alone: finite ammo, 20 % of the RPG's 30 rockets = 6, three in the magazine. Ammo is
+// used only once the match has started (10 s countdown on the platform). With the trigger held: three rockets
+// (25 RPM), the third empties the magazine and starts the 2.5 s reload by itself, three more, and then nothing is
+// left to reload. From then on every new pull of the trigger is a dry-fire click: once per press, not while held.
+(
+  name: "dry fire",
+  mode: "BattleRoyaleFirstMatch",
+  seed: 2,
+  weapons: ["lol.1v1.weapons.melee.defaultpickaxe", "lol.1v1.weapons.rpg"],
+  steps: [
+    (ticks: 205, note: Some("the countdown on the platform, RPG out, aiming at the sky"), pitch: Some(40.0), input: (slot: Some(1))),
+    (ticks: 320, note: Some("trigger held: 3 rockets, the reload, 3 rockets, empty"), input: (fire: true)),
+    (ticks: 2, note: Some("released")),
+    (ticks: 5, note: Some("pulled and held: one click"), input: (fire: true)),
+    (ticks: 2),
+    (ticks: 1, note: Some("pulled again: another click"), input: (fire: true)),
+    (ticks: 2),
+  ],
+)

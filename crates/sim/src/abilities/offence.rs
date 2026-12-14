@@ -1309,8 +1309,8 @@ fn body_sweep(w: &World, owner: EntityId, a: Vec3, b: Vec3, r: f32) -> Option<(T
     for k in 1..=n {
         let c = a.lerp(b, k as f32 / n as f32);
         for v in w.avatars.iter().filter(|v| v.alive && v.id != owner) {
-            let ((hc, hr), (ba, bb, br)) = v.hitboxes(&w.cfg);
-            if c.distance(hc) < hr + r || c.distance(closest(c, ba, bb)) < br + r {
+            let ((ha, hb, hr), (ba, bb, br)) = v.hitboxes(&w.cfg);
+            if c.distance(closest(c, ha, hb)) < hr + r || c.distance(closest(c, ba, bb)) < br + r {
                 return Some((Target::Avatar(v.id), c));
             }
         }

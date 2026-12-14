@@ -71,6 +71,8 @@ pub struct Avatar {
     pub slot: u8,
     /// Fire was held last tick (tap-to-fire weapons need a fresh press).
     pub fire_held: bool,
+    /// Ticks until a started melee swing casts its hit (the `MeleeSwingHit` animation event, Task 20).
+    pub swing: Option<u8>,
     /// Aiming down sights and the camera zoom.
     pub aim: Aim,
     /// Recoil and camera shake.
@@ -160,6 +162,7 @@ impl Avatar {
             weapons: Vec::new(),
             slot: 0,
             fire_held: false,
+            swing: None,
             aim: Aim::default(),
             kick: Kick::default(),
             door_touch: None,
@@ -227,20 +230,50 @@ impl Avatar {
                     })
     }
 
-    /// Hit volumes in world space: head sphere (centre, radius) and body capsule (a, b, radius).
-    /// Body = the solid capsule (layer Player is in the shot mask); head = (inferred) sphere at the
-    /// top of the active capsule (`player.aim`, `docs/port/datapack.md`).
-    pub fn hitboxes(&self, cfg: &Config) -> ((Vec3, f32), (Vec3, Vec3, f32)) {
+    /// The stance whose reference pose the hit colliders stand in: crawling, crouched, diving, gliding, else
+    /// standing (also in a jump or a fall: (inferred), the original's follow the animation frame by frame).
+    pub fn hit_stance<'a>(&self, cfg: &'a Config) -> &'a rusty1v1_data::player::HitStance {
+        let h = &cfg.player.hit;
+        match self.dive {
+            _ if self.downed.is_some() => &h.downed,
+            _ if self.crouched => &h.crouched,
+            Dive::Diving { .. } => &h.diving,
+            Dive::Gliding => &h.gliding,
+            Dive::None => &h.standing,
+        }
+    }
+
+    /// Every collider of this avatar a shot can hit (`player.hit`, `docs/port/sim.md` "Hitboxes"), in world
+    /// space: the stance's reference pose turned with the body's yaw (the body follows the camera). The head's
+    /// pitch and the lean of the aim are not followed (inferred).
+    pub fn hit_colliders<'a>(&self, cfg: &'a Config) -> impl Iterator<Item = HitCapsule> + 'a {
+        let (pos, rot) = (self.pos, Quat::from_rotation_y(self.view().0));
+        self.hit_stance(cfg)
+            .colliders
+            .iter()
+            .map(move |c| HitCapsule {
+                a: pos + rot * c.a,
+                b: pos + rot * c.b,
+                r: c.radius,
+                head: c.head,
+                layer: c.layer,
+            })
+    }
+
+    /// `PlayerController.HeadPosition` (the `HeadCollider` object) in the stance's reference pose.
+    pub fn head_position(&self, cfg: &Config) -> Vec3 {
+        self.pos + Quat::from_rotation_y(self.view().0) * self.hit_stance(cfg).head_position
+    }
+
+    /// The two volumes the casts that are not shots use (projectiles, abilities), as capsules (a, b, radius):
+    /// the head (`HeadCollider`, layer PlayerHead) and the body, the solid capsule (the root's standing, the
+    /// legs' crouched; layer Player).
+    pub fn hitboxes(&self, cfg: &Config) -> ((Vec3, Vec3, f32), (Vec3, Vec3, f32)) {
         let (s, r) = body_spheres(cfg, self.crouched);
-        let scale = cfg.player.body.root_scale;
-        let aim = &cfg.player.aim;
-        let top = s[2].y + r;
-        let stand_top = body_spheres(cfg, false).0[2].y + r;
-        let head_y = aim.head_center_y * scale - (stand_top - top);
-        (
-            (self.pos + Vec3::Y * head_y, aim.head_radius * scale),
-            (self.pos + s[0], self.pos + s[2], r),
-        )
+        let body = (self.pos + s[0], self.pos + s[2], r);
+        // A validated pack has one head per stance.
+        let head = self.hit_colliders(cfg).find(|c| c.head);
+        (head.map_or(body, |h| (h.a, h.b, h.r)), body)
     }
 
     /// Where the avatar views: its look plus the recoil offset (the body follows the camera).
@@ -328,6 +361,9 @@ impl Avatar {
         h.f32(self.build_cooldown);
         h.u64(self.materials as u64);
         // Only while it happens: earlier modes hash as before.
+        if let Some(t) = self.swing {
+            h.u64(0x5A1E0000 | t as u64);
+        }
         match self.dive {
             Dive::None => {}
             Dive::Diving { strength } => h.f32(strength),
@@ -357,6 +393,18 @@ impl Avatar {
             h.u64(t as u64);
         }
     }
+}
+
+/// A collider a shot can hit, in world space: a capsule (a sphere when `a == b`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HitCapsule {
+    pub a: Vec3,
+    pub b: Vec3,
+    pub r: f32,
+    /// Tagged `Head`: a headshot.
+    pub head: bool,
+    /// Unity layer: 8 Player, 21 PlayerHead, 24 PlayerHitCollider.
+    pub layer: u8,
 }
 
 /// The solid capsule as three spheres (centres relative to the feet) and their radius, in world

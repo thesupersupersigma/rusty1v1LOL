@@ -840,13 +840,12 @@ fn slice_casts(w: &mut World, id: EntityId, events: &mut Vec<SimEvent>) {
         })
         .filter(|v| !intangible(w, v.id))
         .filter(|v| {
-            let ((hc, hr), (ba, bb, br)) = v.hitboxes(&w.cfg);
+            let ((ha, hb, hr), (ba, bb, br)) = v.hitboxes(&w.cfg);
             let n = ((len / (size * 0.5)).ceil() as usize).max(1);
+            let near = |c: Vec3, a, b| c.distance(crate::collide::closest_on_segment(c, a, b));
             (0..=n).any(|k| {
                 let c = r.keep.lerp(end, k as f32 / n as f32);
-                let ab = bb - ba;
-                let t = ((c - ba).dot(ab) / ab.length_squared().max(1e-12)).clamp(0.0, 1.0);
-                c.distance(ba + ab * t) < br + size || c.distance(hc) < hr + size
+                near(c, ba, bb) < br + size || near(c, ha, hb) < hr + size
             })
         })
         .map(|v| v.id)

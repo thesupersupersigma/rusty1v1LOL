@@ -80,7 +80,7 @@ fn shoot_until_dead(
 }
 
 const CHEST: f32 = 0.66; // body capsule centre (0.6963 * 0.95)
-const HEAD: f32 = 1.40; // head sphere (inferred) centre 1.375, radius 0.152
+const HEAD: f32 = 1.48; // `HeadCollider` standing: its centre 1.479 above the feet, radius 0.123 (`player.hit`)
 
 #[test]
 #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
@@ -192,10 +192,11 @@ fn sniper_ttk() {
 #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn pickaxe_ttk() {
     // combat.md §3.1: DamageScalesWithPlayerHP: (100 + 100) * 10 / 100 = 20 per swing, 100 RPM (0.6 s)
-    // -> 10 swings, 9 intervals = 5.4 s = 108 ticks
+    // -> 10 swings, 9 intervals = 5.4 s = 108 ticks, and the last swing's hit lands 3 ticks after its start
+    // (`MeleeSwingHit` at 0.13 s, Task 20): 111
     let (mut w, p) = duel(0, 1.5);
     let (shots, ticks, _, dmg) = shoot_until_dead(&mut w, p, CHEST, false, 400);
-    assert_eq!((shots, ticks), (10, 108));
+    assert_eq!((shots, ticks), (10, 111));
     assert!(dmg.iter().all(|&d| d == 20));
 }
 

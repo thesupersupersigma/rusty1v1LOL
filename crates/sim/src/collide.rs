@@ -24,6 +24,24 @@ impl Obb {
         self.center + self.rot * self.local(p).clamp(-self.half, self.half)
     }
 
+    /// Does the capsule `a`-`b` of radius `r` reach into the box? (The distance along the segment is convex.)
+    pub fn touches_capsule(&self, a: Vec3, b: Vec3, r: f32) -> bool {
+        let dist = |t: f32| {
+            let p = a.lerp(b, t);
+            p.distance(self.closest_point(p))
+        };
+        let (mut lo, mut hi) = (0.0f32, 1.0f32);
+        for _ in 0..40 {
+            let (m1, m2) = (lo + (hi - lo) / 3.0, hi - (hi - lo) / 3.0);
+            if dist(m1) < dist(m2) {
+                hi = m2;
+            } else {
+                lo = m1;
+            }
+        }
+        dist((lo + hi) / 2.0).min(dist(0.0)).min(dist(1.0)) <= r
+    }
+
     /// Push-out normal and depth for a sphere overlapping the box, `None` when apart.
     /// A centre inside the box leaves along the face of least penetration.
     pub fn sphere_contact(&self, c: Vec3, r: f32) -> Option<(Vec3, f32)> {
@@ -279,7 +297,7 @@ pub enum Solid {
 }
 
 /// The point of segment `a`-`b` nearest to `p`.
-fn closest_on_segment(p: Vec3, a: Vec3, b: Vec3) -> Vec3 {
+pub fn closest_on_segment(p: Vec3, a: Vec3, b: Vec3) -> Vec3 {
     let ab = b - a;
     let len2 = ab.length_squared();
     if len2 < 1e-12 {
@@ -347,6 +365,48 @@ impl Solid {
                 if below(closest_on_segment(c, *a, *b)) {
                     out.push(self.clone());
                 }
+            }
+        }
+    }
+
+    /// Does the solid touch the oriented box? (`Physics.OverlapBox`, a step of `Physics.BoxCast`: the melee
+    /// casts, Task 20.) Separating axes for boxes and triangles, the exact distance for a capsule.
+    pub fn overlaps_obb(&self, o: &Obb) -> bool {
+        let ((lo, hi), (blo, bhi)) = (self.aabb(), o.aabb());
+        if !(lo.cmple(bhi).all() && hi.cmpge(blo).all()) {
+            return false;
+        }
+        let a = corners(o.center, o.half, o.rot);
+        let axes = [Vec3::X, Vec3::Y, Vec3::Z].map(|n| o.rot * n);
+        match self {
+            Self::Box(b) => {
+                let own = [Vec3::X, Vec3::Y, Vec3::Z].map(|n| b.rot * n);
+                let crosses = axes.into_iter().flat_map(move |u| own.map(|v| u.cross(v)));
+                !separated(
+                    &a,
+                    &corners(b.center, b.half, b.rot),
+                    axes.into_iter().chain(own).chain(crosses),
+                )
+            }
+            Self::Mesh(m) => m.tris.iter().any(|&t| {
+                let edges = [t[1] - t[0], t[2] - t[1], t[0] - t[2]];
+                let crosses = axes
+                    .into_iter()
+                    .flat_map(move |u| edges.map(|e| u.cross(e)));
+                !separated(&a, &t, axes.into_iter().chain([normal(t)]).chain(crosses))
+            }),
+            Self::Capsule { a: p, b: q, r } => o.touches_capsule(*p, *q, *r),
+        }
+    }
+
+    /// The solid's point nearest to `p` (a capsule's: on its surface).
+    pub fn closest_point(&self, p: Vec3) -> Vec3 {
+        match self {
+            Self::Box(b) => b.closest_point(p),
+            Self::Mesh(m) => m.nearest(p).map_or(p, |n| n.1),
+            Self::Capsule { a, b, r } => {
+                let q = closest_on_segment(p, *a, *b);
+                q + (p - q).normalize_or_zero() * *r
             }
         }
     }
@@ -450,6 +510,9 @@ pub fn ray_sphere(o: Vec3, d: Vec3, c: Vec3, r: f32, max: f32) -> Option<f32> {
 pub fn ray_capsule(o: Vec3, d: Vec3, a: Vec3, b: Vec3, r: f32, max: f32) -> Option<f32> {
     let axis = b - a;
     let len = axis.length();
+    if len < 1e-6 {
+        return ray_sphere(o, d, a, r, max);
+    }
     let u = axis / len;
     // Infinite cylinder, then clip to the segment; the caps are spheres.
     let (m, dd) = (o - a, d - u * d.dot(u));

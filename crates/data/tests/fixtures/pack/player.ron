@@ -151,10 +151,10 @@
   aim: (
     camera_height: 1.0,
     crouch_camera_drop: 0.5,
-    head_radius: 0.5,
-    head_center_y: 0.5,
     melee_origin: (0.5, 0.5, 0.5),
     melee_box_half: (0.5, 0.5, 0.5),
+    melee_bot_box_half: (0.5, 0.5, 0.5),
+    melee_hit_time: 0.5,
     muzzle: (0.5, 0.5, 0.5),
   ),
   camera: (
@@ -169,5 +169,42 @@
     aimed_shot_ray_offset: 0.5,
     zoom_out_duration: 0.5,
     aim_short_press: 0.5,
+  ),
+  hit: (
+    standing: (
+      head_position: (0.5, 0.5, 0.5),
+      colliders: [
+        (name: "PolyPlayer", layer: 8, head: false, a: (0.0, 0.5, 0.0), b: (0.0, 1.0, 0.0), radius: 0.5),
+        (name: "HeadCollider", layer: 21, head: true, a: (0.0, 1.5, 0.0), b: (0.0, 1.5, 0.0), radius: 0.5),
+      ],
+    ),
+    crouched: (
+      head_position: (0.5, 0.5, 0.5),
+      colliders: [
+        (name: "PolyPlayer", layer: 8, head: false, a: (0.0, 0.5, 0.0), b: (0.0, 1.0, 0.0), radius: 0.5),
+        (name: "HeadCollider", layer: 21, head: true, a: (0.0, 1.5, 0.0), b: (0.0, 1.5, 0.0), radius: 0.5),
+      ],
+    ),
+    downed: (
+      head_position: (0.5, 0.5, 0.5),
+      colliders: [
+        (name: "PolyPlayer", layer: 8, head: false, a: (0.0, 0.5, 0.0), b: (0.0, 1.0, 0.0), radius: 0.5),
+        (name: "HeadCollider", layer: 21, head: true, a: (0.0, 1.5, 0.0), b: (0.0, 1.5, 0.0), radius: 0.5),
+      ],
+    ),
+    diving: (
+      head_position: (0.5, 0.5, 0.5),
+      colliders: [
+        (name: "PolyPlayer", layer: 8, head: false, a: (0.0, 0.5, 0.0), b: (0.0, 1.0, 0.0), radius: 0.5),
+        (name: "HeadCollider", layer: 21, head: true, a: (0.0, 1.5, 0.0), b: (0.0, 1.5, 0.0), radius: 0.5),
+      ],
+    ),
+    gliding: (
+      head_position: (0.5, 0.5, 0.5),
+      colliders: [
+        (name: "PolyPlayer", layer: 8, head: false, a: (0.0, 0.5, 0.0), b: (0.0, 1.0, 0.0), radius: 0.5),
+        (name: "HeadCollider", layer: 21, head: true, a: (0.0, 1.5, 0.0), b: (0.0, 1.5, 0.0), radius: 0.5),
+      ],
+    ),
   ),
 )

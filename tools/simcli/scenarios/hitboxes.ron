@@ -1,0 +1,20 @@
+// The real hit colliders (Task 20, docs/port/sim.md "Task 20"): the middle dummy (67.68, 0, -50) shot with the
+// scoped sniper from 5 m. Its head collider (a 12 cm capsule) is centred 1.48 m above its feet: a headshot (250,
+// it dies). After its 5 s respawn: the chest (125); then 1.85 m up, over the head (its top is at 1.65 m): a miss.
+(
+  name: "hitboxes",
+  mode: "Practice",
+  seed: 5,
+  steps: [
+    (ticks: 30, note: Some("5 m west of the middle dummy, sniper out"), teleport: Some((62.68, 0.2, -50.0)), yaw: Some(-90.0), input: (slot: Some(3))),
+    (ticks: 20, note: Some("scope in on the head collider"), look_at: Some((67.68, 1.48, -50.0)), input: (aim: true)),
+    (ticks: 1, note: Some("headshot: 125 x 2"), look_at: Some((67.68, 1.48, -50.0)), input: (aim: true, fire: true)),
+    (ticks: 110, note: Some("reload 3 s; the dummy is back after 5 s")),
+    (ticks: 20, note: Some("scope in on the chest"), look_at: Some((67.68, 0.7, -50.0)), input: (aim: true)),
+    (ticks: 1, note: Some("body shot: 125"), look_at: Some((67.68, 0.7, -50.0)), input: (aim: true, fire: true)),
+    (ticks: 70, note: Some("reload")),
+    (ticks: 20, note: Some("scope in 20 cm above the head"), look_at: Some((67.68, 1.85, -50.0)), input: (aim: true)),
+    (ticks: 1, note: Some("over the head: a miss"), look_at: Some((67.68, 1.85, -50.0)), input: (aim: true, fire: true)),
+    (ticks: 5),
+  ],
+)

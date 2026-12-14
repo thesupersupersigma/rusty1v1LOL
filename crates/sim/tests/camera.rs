@@ -266,7 +266,8 @@ fn pickaxe_box_cast_reaches_past_its_range() {
             slot: Some(PICKAXE),
             ..aim_input(&w, p, d + Vec3::Y * 0.66)
         };
-        let ev = w.step(&[i]);
+        // The cast happens 3 ticks after the swing starts (`MeleeSwingHit`, Task 20).
+        let ev = run(&mut w, i, 4);
         let hit = ev.iter().any(|e| {
             matches!(
                 e,

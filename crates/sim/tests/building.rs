@@ -163,8 +163,9 @@ fn pickaxe_breaks_a_wall_in_2_hits() {
                 } if piece == wid => hits.push((t, damage, health)),
                 SimEvent::PieceRemoved { piece, why } if piece == wid => {
                     assert_eq!(why, PieceEnd::Destroyed);
-                    // first swing after the 0.35 s equip delay
-                    assert_eq!(hits, [(7, 75, 75), (19, 75, 0)]);
+                    // first swing after the 0.35 s equip delay (tick 7), its hit 3 ticks later (the swing's
+                    // `MeleeSwingHit` event at 0.13 s, Task 20); the next 0.6 s after the first
+                    assert_eq!(hits, [(10, 75, 75), (22, 75, 0)]);
                     return;
                 }
                 _ => {}

@@ -1,6 +1,7 @@
 //! player.ron (PlayerFile) and input_actions.ron (InputActionsFile).
 //!
-//! Reads `<re>/player/{player_params.csv, curves.json, PolyPlayer_components.txt, rewired_actions.csv}`.
+//! Reads `<re>/player/{player_params.csv, curves.json, PolyPlayer_components.txt, rewired_actions.csv}` and
+//! `<re>/hitboxes/colliders.json` (the hit colliders, Task 20).
 //! curves.json has no wrap modes, so `m_PreInfinity`/`m_PostInfinity` are read from the original
 //! YAML at `<re>/../ripped/unity/AssetRipper_export_20261111_234728/ExportedProject/<source>`.
 use crate::scene::{flow, Scene};
@@ -124,6 +125,7 @@ fn player_file(re: &Path) -> Res<PlayerFile> {
         .get("LookAccelerationSettings._animationCurve")
         .ok_or("curves.json: no look acceleration curve")?;
 
+    let hit = hit_dump(re)?;
     let anim = "vThirdPersonAnimator.OnAnimatorMove [code]";
     let tiers = "speed tier thresholds";
     Ok(PlayerFile {
@@ -140,8 +142,16 @@ fn player_file(re: &Path) -> Res<PlayerFile> {
             root_scale: root_scale(re)?,
             mass: f(t, "Rigidbody(PolyPlayer)", "m_Mass")?,
             capsule: capsule(t, "CapsuleCollider(PolyPlayer)")?,
-            legs_capsule: capsule(t, "CapsuleCollider(PolyPlayer/LegsCollider)")?,
-            crawl_capsule: capsule(t, "CapsuleCollider(PolyPlayer/CrawlCollider)")?,
+            legs_capsule: placed(
+                capsule(t, "CapsuleCollider(PolyPlayer/LegsCollider)")?,
+                &hit,
+                "PolyPlayer/LegsCollider",
+            )?,
+            crawl_capsule: placed(
+                capsule(t, "CapsuleCollider(PolyPlayer/CrawlCollider)")?,
+                &hit,
+                "PolyPlayer/CrawlCollider",
+            )?,
         },
         movement: MovementParams {
             strafe_sprint_speed: f(t, vtc, "strafeSprintSpeed")?,
@@ -273,9 +283,7 @@ fn player_file(re: &Path) -> Res<PlayerFile> {
         },
         camera: camera_params(re, t)?,
         aim: {
-            let body = capsule(t, "CapsuleCollider(PolyPlayer)")?;
-            let (melee_origin, melee_box_half) = melee(re)?;
-            let head = "CapsuleCollider(Spine_01/Spine_02/Spine_03/Neck/Head/HeadCollider)";
+            let (melee_origin, melee_box_half, melee_bot_box_half) = melee(re)?;
             AimParams {
                 camera_height: f(t, "vThirdPersonCamera", "_initHeight")?,
                 crouch_camera_drop: code(
@@ -285,16 +293,133 @@ fn player_file(re: &Path) -> Res<PlayerFile> {
                     "Height - 0.5",
                     0.5,
                 )?,
-                head_radius: f(t, head, "m_Radius")? * 0.01, // (inferred) centimetre bone units
-                head_center_y: body.center.y + body.height / 2.0, // (inferred) top of the root capsule
                 melee_origin,
                 melee_box_half,
+                melee_bot_box_half,
+                melee_hit_time: melee_hit_time(re)?,
                 // (inferred) stand-in for the animated gun muzzle: right and in front of the
                 // chest at `MeleeHitOrigin`'s height, 0.25 m from the axis (capsule radius 0.285).
                 muzzle: Vec3::new(0.158, melee_origin.y, -0.21),
             }
         },
+        hit: hit_colliders(&hit)?,
     })
+}
+
+/// `<re>/hitboxes/colliders.json` (`tools/scripts/player_hit_colliders.py`).
+#[derive(Deserialize)]
+struct HitDump {
+    prefab_colliders: Vec<PrefabCollider>,
+    stances: HashMap<String, StanceDump>,
+}
+
+#[derive(Deserialize)]
+struct PrefabCollider {
+    path: String,
+    position: [f32; 3],
+    scale: [f32; 3],
+}
+
+#[derive(Deserialize)]
+struct StanceDump {
+    head_position: [f32; 3],
+    colliders: Vec<ColliderDump>,
+}
+
+#[derive(Deserialize)]
+struct ColliderDump {
+    name: String,
+    layer: u8,
+    head: bool,
+    a: [f32; 3],
+    b: [f32; 3],
+    radius: f32,
+}
+
+fn hit_dump(re: &Path) -> Res<HitDump> {
+    let path = re.join("hitboxes/colliders.json");
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?)
+}
+
+/// A root-level capsule with its object's local position and (uniform) scale applied: still in the root's
+/// local units.
+fn placed(c: Capsule, hit: &HitDump, path: &str) -> Res<Capsule> {
+    let o = hit
+        .prefab_colliders
+        .iter()
+        .find(|o| o.path == path)
+        .ok_or_else(|| format!("colliders.json: no {path}"))?;
+    let [s, sy, sz] = o.scale;
+    if s != sy || s != sz {
+        return Err(format!("{path}: scale {:?} is not uniform", o.scale).into());
+    }
+    Ok(Capsule {
+        radius: c.radius * s,
+        height: c.height * s,
+        center: c.center * s + Vec3::from(o.position),
+        ..c
+    })
+}
+
+/// The stances' colliders, Unity axes to Bevy's.
+fn hit_colliders(hit: &HitDump) -> Res<HitColliders> {
+    let pos = |p: [f32; 3]| coords::pos(Vec3::from(p)) + Vec3::ZERO; // + 0 drops -0.0
+    let stance = |name: &str| -> Res<HitStance> {
+        let s = hit
+            .stances
+            .get(name)
+            .ok_or_else(|| format!("colliders.json: no stance {name}"))?;
+        Ok(HitStance {
+            head_position: pos(s.head_position),
+            colliders: s
+                .colliders
+                .iter()
+                .map(|c| HitCollider {
+                    name: c.name.clone(),
+                    layer: c.layer,
+                    head: c.head,
+                    a: pos(c.a),
+                    b: pos(c.b),
+                    radius: c.radius,
+                })
+                .collect(),
+        })
+    };
+    Ok(HitColliders {
+        standing: stance("standing")?,
+        crouched: stance("crouched")?,
+        downed: stance("downed")?,
+        diving: stance("diving")?,
+        gliding: stance("gliding")?,
+    })
+}
+
+/// The time of the `MeleeSwingHit` event in `swing left.anim`; `swing right.anim`'s must be the same number of
+/// fixed steps (the sim keeps one delay).
+fn melee_hit_time(re: &Path) -> Res<f32> {
+    let dt: f32 = 0.05;
+    let time = |clip: &str| -> Res<f32> {
+        let path = export(re).join("Assets/AnimationClip").join(clip);
+        let text =
+            std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let mut lines = text.lines().skip_while(|l| l.trim() != "m_Events:").skip(1);
+        let t = lines
+            .next()
+            .and_then(|l| l.trim().strip_prefix("- time: "))
+            .ok_or_else(|| format!("{clip}: no event"))?;
+        if !lines.take(2).any(|l| l.trim() == "data: MeleeSwingHit") {
+            return Err(format!("{clip}: the first event is not MeleeSwingHit").into());
+        }
+        Ok(t.parse()?)
+    };
+    let (left, right) = (time("swing left.anim")?, time("swing right.anim")?);
+    if (left / dt).round() != (right / dt).round() {
+        return Err(
+            format!("swing left {left} s and swing right {right} s differ in steps").into(),
+        );
+    }
+    Ok(left)
 }
 
 /// The camera rig: scalar fields from the Task 01 table, the aim-ray transforms from the
@@ -330,25 +455,31 @@ fn camera_params(re: &Path, t: &Table) -> Res<CameraParams> {
 }
 
 /// `MeleeHitOrigin` of the player prefab and the box-cast half extents of the melee prefabs.
-fn melee(re: &Path) -> Res<(Vec3, Vec3)> {
+fn melee(re: &Path) -> Res<(Vec3, Vec3, Vec3)> {
     let assets = export(re).join("Assets");
     let player = Scene::read(&assets.join("Resources/PolyPlayer.prefab"))?;
     let p = player.local_pos(player.find("PolyPlayer/MeleeHitOrigin")?)?;
-    let mut half = None;
+    let (mut half, mut bot) = (None, None);
     // Every `MeleeWeaponModel` prefab of weapons.csv (`model_prefab`).
     for prefab in ["Pickaxe_0.prefab", "Axe FireAxe.prefab"] {
-        let v = yaml_value(
-            &assets.join("GameObject").join(prefab),
-            "_hitBoxCastExtends",
-        )?;
-        let m = flow(&v)?;
-        let h = Vec3::new(m["x"] as f32, m["y"] as f32, m["z"] as f32);
-        if half.replace(h).is_some_and(|old| old != h) {
-            return Err(format!("{prefab}: _hitBoxCastExtends differs").into());
+        for (key, slot) in [
+            ("_hitBoxCastExtends", &mut half),
+            ("_botsMeleeOverlapBoxExtents", &mut bot),
+        ] {
+            let v = yaml_value(&assets.join("GameObject").join(prefab), key)?;
+            let m = flow(&v)?;
+            let h = Vec3::new(m["x"] as f32, m["y"] as f32, m["z"] as f32);
+            if slot.replace(h).is_some_and(|old| old != h) {
+                return Err(format!("{prefab}: {key} differs").into());
+            }
         }
     }
     let origin = coords::pos(p.as_vec3()) + Vec3::ZERO; // + 0 drops -0.0
-    Ok((origin, half.ok_or("no melee prefab")?))
+    Ok((
+        origin,
+        half.ok_or("no melee prefab")?,
+        bot.ok_or("no melee prefab")?,
+    ))
 }
 
 /// First `m_LocalScale` under `== PolyPlayer ` in the Task 01 component dump; must be uniform.
