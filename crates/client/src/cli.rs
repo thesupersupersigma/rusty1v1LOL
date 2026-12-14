@@ -114,7 +114,6 @@ impl Without {
     }
 
     /// Is this visual on? `what` is one of `VISUALS`.
-    #[allow(dead_code)] // until the first Task 20 area asks
     pub fn on(&self, what: &str) -> bool {
         debug_assert!(VISUALS.contains(&what), "{what} is not in cli::VISUALS");
         !self.0.iter().any(|n| n == what)
