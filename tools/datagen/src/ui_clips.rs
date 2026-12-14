@@ -118,6 +118,15 @@ fn vector(s: &str) -> Res<Components> {
         .collect()
 }
 
+/// A YAML scalar: single-quoted when it needs it (a node name ending in a space: `'.../Text2 (TMP) '`).
+fn unquote(p: &str) -> String {
+    let p = p.trim();
+    match p.strip_prefix('\'').and_then(|q| q.strip_suffix('\'')) {
+        Some(q) => q.replace("''", "'"),
+        None => p.to_owned(),
+    }
+}
+
 pub fn parse(name: &str, text: &str, sprites: &HashMap<String, String>) -> Res<UiClip> {
     // The curve section being read: its property prefix ("rot", "pos", "scale", "euler"; "" = float curves).
     let mut section: Option<&str> = None;
@@ -176,8 +185,7 @@ pub fn parse(name: &str, text: &str, sprites: &HashMap<String, String>) -> Res<U
                 }
             } else if let Some(p) = line.strip_prefix("    path:") {
                 if !swaps.is_empty() {
-                    clip.sprites
-                        .push((p.trim().to_owned(), std::mem::take(&mut swaps)));
+                    clip.sprites.push((unquote(p), std::mem::take(&mut swaps)));
                 }
             }
             continue;
@@ -200,7 +208,7 @@ pub fn parse(name: &str, text: &str, sprites: &HashMap<String, String>) -> Res<U
             attribute = a.trim().to_owned();
         } else if let Some(p) = line.strip_prefix("    path:") {
             // The curve ends with its path: one curve per component (a float curve has one).
-            let path = p.trim().to_owned();
+            let path = unquote(p);
             let comps: Vec<char> = keys
                 .first()
                 .map(|k| k.1.iter().map(|c| c.0).collect())
@@ -362,5 +370,9 @@ AnimationClip:
         );
         assert_eq!(c.curves[4].keys[0][1], 1.0);
         assert!(c.curves[4].keys[0][3].is_infinite());
+        // Quoted paths keep their spaces (`WinFx`'s `'Container/.../Text2 (TMP) '`).
+        assert_eq!(unquote(" 'A/Text2 (TMP) ' "), "A/Text2 (TMP) ");
+        assert_eq!(unquote("'it''s'"), "it's");
+        assert_eq!(unquote(" A/B "), "A/B");
     }
 }
