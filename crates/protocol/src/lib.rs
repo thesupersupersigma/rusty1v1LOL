@@ -44,7 +44,7 @@ pub fn connect(url: &str) -> Result<Box<dyn transport::Transport>, String> {
 }
 
 /// Bumped on every change to a message or to anything a message carries (sim state included).
-pub const PROTOCOL_VERSION: u16 = 9;
+pub const PROTOCOL_VERSION: u16 = 10;
 /// Default server port (`rusty1v1-server --bind`).
 pub const DEFAULT_PORT: u16 = 9800;
 /// Most inputs one [`ClientMsg::Input`] carries (the oldest unconfirmed first).
