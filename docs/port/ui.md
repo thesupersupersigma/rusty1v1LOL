@@ -312,7 +312,7 @@ what shows when a match starts in a browser), and the page resumes the audio on 
 `bot:shooter|builder` (a scripted player from `rusty1v1_protocol::bot` plays the match), `release` (lets go of the
 mouse: the pause menu), `dump:<screen>/<path>` (logs a node and its parents), `mode:<name>` (the mode the lobby
 plays, as a mode card sets it), `pad:` (connects a virtual gamepad) / `pad:<button>` / `pad:-<button>` (presses /
-lets go a gamepad button by its Rewired name, `RightTrigger`, `B/Circle`; Task 18), `quit`. It keeps the player's
+lets go a gamepad button by its Rewired name, `RightTrigger`, `B/Circle`; Task 18), `pad:LeftStickY=-1` (a stick axis, Task 20), `quit`. It keeps the player's
 profile out of it (memory only). Natively `shot:` writes the file; in a browser it logs `--auto: mark <file>` and
 `tools/web-smoke.mjs` takes the picture. Example: two clients against a server play a 1v1, get the result screen
 and Play again:
@@ -688,3 +688,97 @@ icons (`FlyingBPXPIcon`), the rank road trophies: **missing** (with the album's,
 #111758): played by `boxes.rs`. The others with it are the preview popups above, the shop's and the news carousel.
 
 Screenshots: `ignored/screenshots/task20/b6-screens/`.
+
+
+## 21. Task 20 (B4): the HUD's moving parts, HUD effects, the match end's transition, menus with a gamepad
+
+Everything here is drawing only (the sim and its hashes are unchanged) and the visuals obey the switches `hud-fx`
+and `transitions` (`client.md` "Visual switches"): switched off, the HUD and result screens look as in Task 18.
+Code: `crates/client/src/hud_fx.rs` (new), `hud.rs` (`animate`), `matchui.rs` (`transition`, `slow_motion`),
+`ui/clip.rs` (clip playback), `ui/padnav.rs` (new), `pad.rs`, `settings.rs`. Data: `ui.ron` gains `crosshairs`,
+`glyphs` and the clips below, `input_actions.ron` gains `pads` (`tools/datagen/src/{ui,ui_clips,player}.rs`); the
+new sprites (the glyphs, `vignette`, `visor`, `damage_vignette`, `chains_white`, the transition's `electricity-*`
+frames) come from `ui_assets.py`.
+
+### 20.1 Crosshair spread and the fire-cooldown ring
+
+| What | Original | Here |
+|---|---|---|
+| The crosshair's size | `CrosshairController` per crosshair under `CrosshairContainer` #3758 (`DEC/CrosshairController.cs`): each frame the size is clamped to `_minSpread..._maxSpread` (the lower limit is the scene's size after `SpreadToDefault`), then a running `SpreadOutOverTime` adds `_fastSpreadPower`; `WeaponsController.UpdateCrosshairState` (`DEC/WeaponsController.cs:1726-1748`) then adds `_fastSpreadDecreasePower` while the camera zooms in, `_slowSpreadDecreasePower` once zoomed and aiming, and moves it back to its scene size at the hip (`SpreadToDefault`: in by the slow decrease, out by the slow power); `_isStatic` crosshairs never move | `hud_fx::Spread`, the numbers per crosshair from the scene (`ui.ron` `crosshairs`: AR, Pistol, Pinpoint, Flamethrower 2 / 4 / -0.25 / -1, 13..30; SMG 3 / 5, 18..32; Default, Misc, RPG, Grenade Launcher, Seeker static). 1:1, run at 60 frames a second **(inferred: the original runs once per rendered frame; 60 is its PC frame cap's default)**, the controller's `Update` before the weapon controller's **(inferred: Unity's script order is not in the build)** |
+| A shot | `SpreadOutOverTime(SpreadSettings.SpreadOutTime, isFast: true)` on my shot (`:1289`) | my `ShotFired` / `ProjectileFired` with the weapon's `spread_out_time` |
+| Zoom states | `CameraManager.IsZoomIn` / `IsZoomed` (the camera has arrived: `Mathf.Approximately` on distance, offset, FOV) | the sim's aim state and the camera zoom against the weapon's zoom target |
+| Dimming | `SetCrossHairActive`: alpha 0.3 while reloading, unless the reload is gradual and ammo is left (`:1439-1476`) | `hud_fx::crosshair_alpha` on the crosshair's group |
+| The ring | `HudManager.cooldownContainer` `Cooldown` #984 (a grey quarter of `thick_circle`) and `cooldownImage` #11991: on for a gradual-reload weapon's wait between shots (`SyncCooldown`, `:1292`; again on equip, `:1364-1367`), fill `(1 - left / total) x 0.25` (`HudManager.UpdateCooldown`, `DEC/HudManager.cs:560-567`), counter-clockwise from the bottom | `hud.rs` with the `Radial` fill (turned half round: `Radial` starts at the top). The equip delay counts as the wait **(inferred: the sim keeps both in one timer)** |
+| Sniper / red-dot scope | `SniperScope` / `RedDotScope` images of the HUD, scaled by `GetZoomPercentage` | already the original's art since Task 10 (§8.4); `client.md` differences 2 was out of date |
+
+Tests: `hud_fx::tests::a_shot_spreads_the_crosshair_and_it_comes_back`, `aiming_narrows_it_and_letting_go_snaps_back`,
+`the_crosshair_dims_while_reloading_and_the_ring_fills`.
+
+### 20.2 Kill feed
+
+`KillFeedItem.controller`: the `Appear` trigger plays `KillItemAppear` (0.117 s: the item's `Container` slides in
+and its `CanvasGroup` fades in), the item rests (`KillItemDefault`, one pose), after `KillFeed.FeedItemDisplayTime`
+5 s the `Disappear` trigger plays `KillItemDisappear` (0.117 s, `_disappearDuration`). Max rows stay 3 (`KillFeed`
+#5105). `hud_fx::feed_pose` samples the converted clips at the line's age; `hud.rs` places the container and fades
+its subtree (`ui::clip::Fade`, a `CanvasGroup` alpha). 1:1. Test: `a_feed_item_slides_in_and_fades_out`.
+
+### 20.3 HUD effects
+
+`HUDEffectsManager` (`DEC/HUDEffectsManager.cs`) keeps one `HUDEffect` per `HUDEffectType` under `HUDEffects` #9957;
+`PlayEffect(type, duration)` / `StopEffect` / `StopAllEffects` call `SetEffectState`, which plays the effect's
+`_playAnimationClip` or `_stopAnimationClip` (legacy `Animation`, `PlayMode.StopAll`) and starts / stops its
+`_particleSystem`; `OnEnable` plays `_defaultAnimationClip`. Here **`hud_fx::HudEffects`** is that manager: any
+system takes `ResMut<HudEffects>` and calls `play(HudEffectType::X, seconds)` (0: until stopped), `stop(X)` or
+`stop_all()`; `hud_fx::run` plays the clips on the HUD. The clips are converted (`ui_clips.rs`; `m_Enabled`, colour
+channels and sprite swaps were added to the converter and `ui/clip.rs`).
+
+| Effect | Clips | What it shows | Played by (here as in the original) |
+|---|---|---|---|
+| SpeedLines | `SpeedLinesStart` / `End` | only a `UIParticle` (radial speed lines) | On The Run's boost (`OnTheRunBehaviour.SetBoostState`) |
+| ShadowStealth | `StealthHUD*` | `Background` vignette fading in | Shadow Clone, `InvisibilityDuration` (`ShadowCloneBehaviour.cs:60`) |
+| Vignette | `StealthHUD*` | the `vignette` image | Bat Swarm for its `Duration` (`Bat Swarm UX.asset`, `BatSwarmBehaviour.cs:72`); Hyper Mode (not in the sim) |
+| Visor | `VisorHUD*` | `vignette` and `visor` | Death From Above's slow fall (`DeathFromAboveBehaviour.cs:113, 125`) |
+| ElectricityDamage | `Electricity*` | `white_vignette` and a `UIParticle` | standing in another team's electro zone (`ElectroOrbZone.OnPlayerEnter / Exit`) |
+| ShieldHeal | `Electricity*` | the same on its own node | any electro zone with Conductivity (`ConductivityBehaviour`) |
+| Burning | `Electricity*` | the same on its own node | Combust (area B3 calls `play`) |
+| DamageReduction | `DamageReductionHUD*` | a group fade | Spiritual Presence's status (`SpiritualPresenceStatus.OnApply / OnRemove`) |
+| Chains | `ChainsHUD*` | four chains sliding in, flashing white (sprite swap `chains_white`) | grasped by Dragon's Grasp, 0.78 s (`Dragons Grasp UX.asset` `ChainsEffectDuration`) |
+| LockOnVisor | `DamageReductionHUD*` | a group fade | the Lock-On Visor (not in the sim) |
+
+My death stops them all (`HudManager.OnPlayerDied`). Bat Swarm cancelled early keeps its vignette until its time is
+up, as the original's (its wait is not cancelled). **Missing: the `UIParticle` particles** (Coffee's UI particle
+renderer for the speed lines and the electricity sparks; their particle systems live in the `NormalMap` scene, not
+in a prefab the ability effect extraction reads, and drawing particles inside the UI canvas needs a renderer the
+port does not have). The clips still run, so their backgrounds show; SpeedLines draws nothing.
+
+**Damage vignette** (`VignetteManager`, `DirectionalIndicatorManager/DamageVignette` #2685, converted as the screen
+`damage_vignette`): damage to me from a player lights the eight images around the screen towards the attacker,
+`InverseLerp(45, 0, |angle - i x 45|)` per image (`ActivateDamageVignette`, `DEC/VignetteManager.cs:33-51`; the
+angle from `DirectionalIndicator.LookAtTarget`), then each fades by `Lerp(a, 0, dt x 3)` a frame. 1:1; hidden with the
+HUD **(inferred: its canvas is under `MainCanvas`)**. Tests: `effects_play_stop_and_time_out`,
+`the_damage_vignette_points_at_the_damage`.
+
+### 20.4 The match end: transition and slow motion (switch `transitions`)
+
+`GameManager.EndGame` (`Assets/Scripts/GameManager.cs:464-470`): on a win, or a loss in a mode with
+`ShowDefeatAnimationUponLoss`, `ShowEndGameScreen` → `ResultScreenManager.DisplayResultsCoroutine`
+(`DEC/ResultScreenManager.cs:476-500`): `PlaySlowMotionEffect`, and (not in Clash) the `MatchWinTransition` /
+`MatchDefeatTransition` trigger of `ResultsScreen.controller` (`WinFx` 2.88 s, `DefeatFx` 2.17 s), the animator at
+speed `length / (2 x 1.5)` for the first 1.5 s (`_transitionDurationInSeconds`), then 1; otherwise the slow motion
+alone. The animator runs on unscaled time (`m_UpdateMode` 2). The "eliminated by" popup is `EliminatedPopup` (2.17 s)
+on the same animator, once per death. A Clash round's end plays the slow motion alone (`ClashModeManager.cs:137-140`).
+
+**Slow motion** (`SlowMotionCoroutine`, `:465-474`): `Time.timeScale = _slowMotionCurve(t / 1.5)` for 1.5 real
+seconds (keys (0, 0.099), (0.803, 0.373), (1, 1)), then 1. Here `Time.timeScale` maps to the speed of Bevy's game
+clock (`Time<Virtual>::set_relative_speed`, `matchui::slow_motion`, set before the clocks advance): everything drawn
+from the game clock slows exactly as `Time.deltaTime` does there (the characters' animation, particles, the HUD's
+animations, the camera's smoothing, the stick's turn: `InputCalculations.cs:93-94` multiplies it by `timeScale` once
+more). **The sim does not slow**: `main::tick` divides the speed back out, so the match, the server and the 20 Hz
+ticks keep real time (the server is authoritative); players drawn between ticks still move at their real speed.
+Sounds keep their pitch (the original ties no `AudioSource.pitch` to the time scale outside the roulette). The
+match's end is over by then in both, so nothing playable is affected. Tests: `matchui::tests` (the curve and the
+transition speed).
+
+### 20.5 Gamepad: menus, dead zone, glyphs, magnetic aim assist
+
+See `client.md` "Input devices (Task 20)".

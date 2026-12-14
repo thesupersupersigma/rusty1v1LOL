@@ -37,6 +37,7 @@ mod events;
 mod flying_icons;
 mod fx;
 mod hud;
+mod hud_fx;
 mod ik;
 mod input;
 mod items_view;
@@ -215,6 +216,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             edit::EditPlugin,
             fx::FxPlugin,
             hud::HudPlugin,
+            hud_fx::HudFxPlugin,
             capture::CapturePlugin,
             character::CharacterPlugin,
             skins::SkinsPlugin,
@@ -365,7 +367,10 @@ fn tick(
         sim.advance(std::time::Duration::ZERO, Some(0), default);
         return;
     }
-    sim.advance(time.delta(), capture.exit_at(), || {
+    // The match end's slow motion slows the game clock (`matchui::slow_motion`), not the sim: its ticks keep
+    // real time, as the server does.
+    let dt = time.delta().div_f64(time.relative_speed_f64().max(1e-3));
+    sim.advance(dt, capture.exit_at(), || {
         controls.take(look.yaw, look.pitch)
     });
 }

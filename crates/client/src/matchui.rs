@@ -13,10 +13,12 @@ use rusty1v1_sim::game::{Match, Phase};
 use rusty1v1_sim::{EntityId, SimEvent};
 
 use crate::arena_board::{self, Board};
+use crate::cli::Without;
 use crate::input::Grab;
 use crate::menu::{set_display, set_text, Flow, Leave};
 use crate::profile::{MatchResult, Profile};
 use crate::sim::Sim;
+use crate::ui::clip::ClipPlayer;
 use crate::ui::{Clicked, Label, Tree, Ui};
 
 /// What the match screens show; the HUD hides while either is up (`MainCanvasManager.SetVisibility`).
@@ -45,6 +47,178 @@ pub struct MatchUi {
     /// The result screen shows before the match's end: at my death (`ResultScreenManager.ExitSpectate` →
     /// `GameManager.ShowEndGameScreen(skipTransitionAnimation: true)`).
     at_death: bool,
+    /// The result screens' animator (Task 20): the transition or the "eliminated" popup playing, and what it
+    /// already played this match.
+    anim: Anim,
+}
+
+/// `ResultsScreen.controller` on `ResultsScreens` #11318 (`m_UpdateMode` 2: real time): what plays.
+#[derive(Default, Debug)]
+struct Anim {
+    /// The clip player and the real seconds since it started.
+    playing: Option<(Entity, f32)>,
+    /// The match's end was seen (its transition and slow motion started), the popup for this death shown.
+    ended: bool,
+    eliminated: bool,
+}
+
+/// `ResultScreenManager._transitionDurationInSeconds` and `_slowMotionDuration` (`ResultsScreens` #11318).
+const TRANSITION: f32 = 1.5;
+const SLOW_MOTION: f32 = 1.5;
+/// `_slowMotionCurve` there: keys (time, value, in slope, out slope), not weighted.
+const SLOW_CURVE: [[f32; 4]; 3] = [
+    [0.0, 0.099_060_06, 0.0, 0.0],
+    [0.802_934_1, 0.372_910_35, 0.981_952_6, 0.981_952_6],
+    [1.0, 1.0, 1.849_056_2, 1.849_056_2],
+];
+
+/// `Time.timeScale` `t` real seconds into `ResultScreenManager.SlowMotionCoroutine` (`DEC/ResultScreenManager.cs:
+/// 465-474`): the curve at `t / 1.5`, then 1.
+pub fn time_scale(t: f32) -> f32 {
+    if t >= SLOW_MOTION {
+        return 1.0;
+    }
+    let curve = rusty1v1_data::ui::UiCurve {
+        path: String::new(),
+        prop: String::new(),
+        keys: SLOW_CURVE.to_vec(),
+    };
+    rusty1v1_data::ui::UiClip::sample(&curve, t / SLOW_MOTION)
+}
+
+/// The transition clip's speed `t` real seconds in (`DisplayResultsCoroutine`, `:493-498`): `length / (2 x 1.5)`
+/// for the first 1.5 s (half the clip), then 1.
+pub fn transition_speed(length: f32, t: f32) -> f32 {
+    if t < TRANSITION {
+        length / (TRANSITION * 2.0)
+    } else {
+        1.0
+    }
+}
+
+/// The slow motion running: real seconds since it started (`PlaySlowMotionEffect`).
+#[derive(Resource, Default)]
+pub struct SlowMotion(Option<f32>);
+
+/// `Time.timeScale` is the game clock's speed here (`Time<Virtual>`): everything drawn from it slows (the
+/// characters' animation, effects, the HUD's own animations), as everything on `Time.deltaTime` does there. The
+/// sim's ticks do not: `main::tick` divides the speed out again, so the match and the server keep real time and
+/// players move between ticks at their real speed. Sounds keep their pitch (the original's too: nothing ties
+/// `AudioSource.pitch` to the time scale outside the roulette).
+fn slow_motion(
+    mut slow: ResMut<SlowMotion>,
+    real: Res<Time<Real>>,
+    mut clock: ResMut<Time<Virtual>>,
+    sim: Option<Res<Sim>>,
+) {
+    // `ResultScreenManager.OnDestroy`: leaving the match ends it.
+    if sim.is_none() {
+        slow.0 = None;
+    }
+    let speed = match &mut slow.0 {
+        Some(t) => {
+            *t += real.delta_secs();
+            time_scale(*t)
+        }
+        None => 1.0,
+    };
+    if slow.0.is_some_and(|t| t >= SLOW_MOTION) {
+        slow.0 = None;
+    }
+    if clock.relative_speed() != speed {
+        clock.set_relative_speed(speed);
+    }
+}
+
+/// The result screens' animator (switch `transitions`): the win / defeat transition with the slow motion at the
+/// match's end, the slow motion alone at a Clash round's end, and the "eliminated by" popup.
+#[allow(clippy::too_many_arguments)]
+fn transition(
+    mut commands: Commands,
+    sim: Res<Sim>,
+    screens: Option<Res<Screens>>,
+    ui: Res<Ui>,
+    without: Res<Without>,
+    real: Res<Time<Real>>,
+    mut state: ResMut<MatchUi>,
+    mut slow: ResMut<SlowMotion>,
+    mut players: Query<&mut ClipPlayer>,
+) {
+    let Some(screens) = screens else { return };
+    if !without.on("transitions") {
+        return;
+    }
+    let w = sim.world();
+    let mode = &w.cfg.mode;
+    let game = w.game.as_ref();
+    let phase = game.map(|g| g.phase);
+    let over = matches!(phase, Some(Phase::Ending { .. } | Phase::Ended));
+    let clash = mode.game_mode_type == rusty1v1_sim::data::modes::GameModeType::Clash;
+    let length = |clip: &str| {
+        let c = ui.file.clips.iter().find(|c| c.name == clip);
+        c.map(|c| c.length)
+    };
+    let mut play = |state: &mut MatchUi, clip: &str, speed: f32| {
+        if let Some((old, _)) = state.anim.playing.take() {
+            commands.entity(old).try_despawn();
+        }
+        let mut p = ClipPlayer::new(screens.results, "results", "", &[clip]);
+        (p.unscaled, p.group, p.speed) = (true, true, speed);
+        state.anim.playing = Some((commands.spawn(p).id(), 0.0));
+    };
+    if !over {
+        state.anim.ended = false;
+    } else if !state.anim.ended {
+        state.anim.ended = true;
+        // `GameManager.EndGame` → `ShowEndGameScreen` → `DisplayResultsCoroutine` (a win, or a loss in a mode with
+        // `ShowDefeatAnimationUponLoss`), else the slow motion alone (`GameManager.cs:464-470`). Not once my own
+        // result screen is up (inferred: `_wasEndgameScreenDisplayed`).
+        if !state.at_death {
+            slow.0 = Some(0.0);
+            let won = result_of(mode, game.and_then(|g| g.outcome.as_ref()), sim.me, false)
+                == MatchResult::Win;
+            let clip = if won { "WinFx" } else { "DefeatFx" };
+            // No transition in Clash (`:491`): its VS screen ends the match.
+            if let (true, false, Some(len)) = (
+                won || mode.show_defeat_animation_upon_loss,
+                clash,
+                length(clip),
+            ) {
+                play(&mut state, clip, transition_speed(len, 0.0));
+            }
+        }
+    }
+    // A Clash round's end while the match goes on (`ClashModeManager.cs:137-140`).
+    let round_over = |e: &SimEvent| matches!(e, SimEvent::RoundEnded { .. });
+    if clash && !over && sim.events.iter().any(round_over) {
+        slow.0 = Some(0.0);
+    }
+    // `ShowEliminatedNotification`: the `EliminatedTransition` trigger, once per death.
+    let eliminated = state.eliminated_by.is_some() && !state.result;
+    if eliminated && !state.anim.eliminated && state.anim.playing.is_none() {
+        play(&mut state, "EliminatedPopup", 1.0);
+    }
+    state.anim.eliminated = eliminated;
+    // The transition's second half at its own speed; a finished clip leaves the screen as it was (the state
+    // machine goes back to its empty default state, which writes the scene's values).
+    if let Some((e, t)) = &mut state.anim.playing {
+        *t += real.delta_secs();
+        match players.get_mut(*e) {
+            Ok(p) if p.done => {
+                commands.entity(*e).try_despawn();
+                state.anim.playing = None;
+            }
+            Ok(mut p)
+                if *t >= TRANSITION && p.queue.front().is_some_and(|c| c != "EliminatedPopup") =>
+            {
+                p.speed = 1.0;
+            }
+            Ok(_) => {}
+            // Not spawned yet (this frame's command), or gone with its tree.
+            Err(_) if *t > 0.5 => state.anim.playing = None,
+            Err(_) => {}
+        }
+    }
 }
 
 /// `CameraManager._killCamDuration`: 2 s in every map scene (BR_City.unity, `BoxFight.unity`, ...).
@@ -83,6 +257,53 @@ pub fn spectate_target(
         return next(mates);
     }
     killer.filter(|k| alive.contains(k)).or_else(|| next(alive))
+}
+
+/// `SpectateManager.GetNextSpectateTarget(reverse)` (`DEC/SpectateManager.cs:398-425`): the living players (my
+/// living teammates in a team mode, if any) by id, the one after (or before) the current target, round the ends.
+pub fn spectate_step(list: &[EntityId], current: EntityId, reverse: bool) -> Option<EntityId> {
+    let mut list = list.to_vec();
+    list.sort_unstable();
+    let n = list.len() as i32;
+    let at = list
+        .iter()
+        .position(|p| *p == current)
+        .map_or(-1, |i| i as i32);
+    let next = if reverse { at - 1 } else { at + 1 };
+    let next = if next < 0 {
+        n - 1
+    } else if next >= n {
+        0
+    } else {
+        next
+    };
+    list.get(next as usize).copied()
+}
+
+impl MatchUi {
+    /// `SpectateManager.SpectateNextTarget` (the gamepad's bumpers while spectating, `ui/padnav.rs`).
+    pub fn spectate_next(&mut self, sim: &Sim, reverse: bool) {
+        let w = sim.world();
+        let (Some(current), Some(g)) = (self.spectating, w.game.as_ref()) else {
+            return;
+        };
+        let living = |p: &EntityId| w.avatar(*p).is_some_and(|a| a.alive);
+        let mut list: Vec<EntityId> = g.players.iter().copied().filter(living).collect();
+        let mine = g.team_of(sim.me);
+        if w.cfg.mode.is_teams && mine.is_some() {
+            let mates: Vec<EntityId> = list
+                .iter()
+                .copied()
+                .filter(|&p| g.team_of(p) == mine)
+                .collect();
+            if !mates.is_empty() {
+                list = mates;
+            }
+        }
+        if let Some(next) = spectate_step(&list, current, reverse) {
+            self.spectating = Some(next);
+        }
+    }
 }
 
 /// The solo result screen's player (`SoloMatchResultScreen.DisplayUserPlayerModel`): my skin on the
@@ -440,9 +661,15 @@ fn update(
     mut profile: ResMut<Profile>,
     flow: Res<Flow>,
     account: Option<Res<crate::account::Account>>,
-    (progress, server): (Option<Res<crate::progression::Progress>>, Res<AssetServer>),
+    (progress, server, without): (
+        Option<Res<crate::progression::Progress>>,
+        Res<AssetServer>,
+        Res<Without>,
+    ),
 ) {
     let signed_in = account.is_some_and(|a| a.signed_in());
+    // The result screens' animator plays the transition and the popup (`transition`); without it, still frames.
+    let animated = without.on("transitions");
     // The signed-in player's progression before this match (`RankRoadManager.PreviousXP`), for the trophies shown.
     let progress = progress.and_then(|p| p.me.clone());
     let Some(screens) = screens else { return };
@@ -570,8 +797,10 @@ fn update(
         .eliminated_by
         .clone()
         .filter(|_| !shown && state.spectating.is_none());
-    paint.show(at("Eliminated"), elim.is_some());
-    paint.show(at("Eliminated/Container"), elim.is_some());
+    // Animated, `EliminatedPopup` shows the two (and the dark `BlackBG`) for its 2.17 s and hides them again.
+    paint.show(at("Eliminated"), elim.is_some() && !animated);
+    paint.show(at("Eliminated/Container"), elim.is_some() && !animated);
+    paint.show(at("BlackBG"), elim.is_some() && animated);
     if let Some((by, color)) = &elim {
         let s = crate::ui::text::format(&entry(&ui, ELIMINATED), &[color, by]);
         paint.text(at("Eliminated/Container/EliminationText (TMP)"), &s);
@@ -579,14 +808,10 @@ fn update(
     // The transition between the end and the result screen (`MatchWinTransition` / `...Defeat...`).
     // None in Clash (`ResultScreenManager.cs:491`): its VS screen ends the match.
     let clash = mode.game_mode_type == rusty1v1_sim::data::modes::GameModeType::Clash;
-    paint.show(
-        at("WinFxHolder"),
-        ending && won && !clash && !state.at_death,
-    );
-    paint.show(
-        at("DefeatFxHolder"),
-        ending && !won && !clash && !state.at_death,
-    );
+    // Animated, the clips show their holder (`m_IsActive`) while they play.
+    let still = ending && !clash && !state.at_death && !animated;
+    paint.show(at("WinFxHolder"), still && won);
+    paint.show(at("DefeatFxHolder"), still && !won);
     // The result screen (`ResultScreenManager.ShowEndgameScreen`). A `ui.ron` without the team and
     // default boards falls back to the 1v1 board.
     paint.show(at("ResultScreensContainer"), shown);
@@ -941,6 +1166,17 @@ pub struct MatchUiPlugin;
 impl Plugin for MatchUiPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<MatchUi>()
+            .init_resource::<SlowMotion>()
+            // Before the clocks advance: this frame's game time already runs at the new speed.
+            .add_systems(First, slow_motion.before(bevy::time::TimeSystems))
+            .add_systems(
+                Update,
+                transition
+                    .after(update)
+                    .before(crate::scene::SceneSet::Frame)
+                    .run_if(resource_exists::<Sim>)
+                    .run_if(resource_exists::<Ui>),
+            )
             .add_systems(Update, spawn.run_if(resource_added::<Sim>))
             .add_systems(
                 Update,
@@ -967,6 +1203,38 @@ impl Plugin for MatchUiPlugin {
 mod tests {
     use super::*;
     use rusty1v1_sim::game::Outcome;
+
+    #[test]
+    fn the_slow_motion_and_the_transition_follow_the_original() {
+        // `_slowMotionCurve` at its keys: 0.099 at the start, 0.373 at 0.803 x 1.5 s, then 1 from 1.5 s on.
+        assert!((time_scale(0.0) - 0.099_060_06).abs() < 1e-6);
+        assert!((time_scale(0.802_934_1 * 1.5) - 0.372_910_35).abs() < 1e-5);
+        assert_eq!(time_scale(1.5), 1.0);
+        // Half way (curve time 0.5): Hermite between the first two keys, s = 0.5 / 0.80293 = 0.62272,
+        // h00 = 0.31962, h01 = 0.68038, h11 = s^3 - s^2 = -0.14630 (x the span 0.80293 x the in slope 0.98195):
+        // 0.31962 x 0.09906 + 0.68038 x 0.37291 - 0.14630 x 0.80293 x 0.98195 = 0.17003.
+        assert!(
+            (time_scale(0.75) - 0.170_031).abs() < 1e-4,
+            "{}",
+            time_scale(0.75)
+        );
+        // `WinFx` (2.8833 s) plays its first half in 1.5 s: speed 2.8833 / 3 = 0.9611, then 1.
+        assert!((transition_speed(2.883_333, 0.5) - 0.961_111).abs() < 1e-5);
+        assert_eq!(transition_speed(2.883_333, 1.5), 1.0);
+    }
+
+    #[test]
+    fn the_bumpers_step_through_the_living_by_id() {
+        // [5, 2, 9] sorted is [2, 5, 9]: after 5 comes 9, after 9 wraps to 2, before 2 wraps to 9.
+        let list = [5, 2, 9];
+        assert_eq!(spectate_step(&list, 5, false), Some(9));
+        assert_eq!(spectate_step(&list, 9, false), Some(2));
+        assert_eq!(spectate_step(&list, 2, true), Some(9));
+        // A target no longer in the list (index -1): forward the first, back the last.
+        assert_eq!(spectate_step(&list, 7, false), Some(2));
+        assert_eq!(spectate_step(&list, 7, true), Some(9));
+        assert_eq!(spectate_step(&[], 7, false), None);
+    }
 
     fn entry(player: EntityId, name: &str, kills: u32, deaths: u32) -> RosterEntry {
         RosterEntry {

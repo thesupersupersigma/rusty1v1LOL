@@ -21,14 +21,18 @@ use rusty1v1_sim::event::{DamageCause, Target};
 use rusty1v1_sim::game::Phase;
 use rusty1v1_sim::player::{Avatar, AvatarKind};
 use rusty1v1_sim::SimEvent;
+use std::collections::HashMap;
 
 use crate::boot::Game;
+use crate::cli::Without;
 use crate::edit::Editor;
 use crate::fx::Toast;
+use crate::hud_fx::{self, Aim, Spread};
 use crate::input::{Action, Grab, Keymap, BUILD_ORDER};
 use crate::matchui::MatchUi;
 use crate::scene::SceneSet;
 use crate::sim::Sim;
+use crate::ui::clip::{replace, Fade};
 use crate::ui::radial::Radial;
 use crate::ui::{Clickable, Label, Tree, Ui, ART};
 
@@ -148,7 +152,7 @@ const FALL_ICON: &str = "fallen-to-your-death";
 const ZONE_ICON: &str = "zone-effect-death";
 const DEFAULT_ICON: &str = "death-notif";
 /// `KillFeed` #5105 `FeedItemDisplayTime` and `KillFeedItem._disappearDuration`.
-const FEED_TIME: f32 = 5.0 + 0.117;
+const FEED_TIME: f32 = hud_fx::FEED_SHOWN + hud_fx::FEED_GONE;
 /// `HitMarkers` #3958 (`HitMarkerController`): `_normalFadeDuration`, `_critFadeDuration`,
 /// `_normalHitColor`, `_critHitColor`; `_baseAlphaValue` 1, min = max scale 1 (no growth).
 const HIT_FADE: f32 = 0.5;
@@ -448,9 +452,12 @@ const USED_TIME: f32 = 1.0 / 3.0;
 const ABILITY: &str = "WebProV1/Abilities/AbilitiesParent/Slot1/Container";
 /// The HUD's radially filled images that are drawn (`Image.Type` Filled, `Radial360`; `NormalMap.unity`: fill origin
 /// 2 = top, `m_FillClockwise`): the ability slot's cooldown #8587 and duration #6017 (counter-clockwise), its stock
-/// refill #4916 (clockwise), the revive ring #2650 (counter-clockwise). Not drawn: the crosshair's gradual-reload
-/// ring #984 and the other channels' rings (not ported).
-const RADIALS: [(&str, bool); 4] = [
+/// refill #4916 (clockwise), the revive ring #2650 (counter-clockwise); the crosshair's fire-cooldown ring #984 and
+/// its fill #11991 (Task 20; counter-clockwise from the bottom, origin 0: `prepare` turns the ring half round).
+/// Not drawn: the other channels' rings (not ported).
+const RADIALS: [(&str, bool); 6] = [
+    (COOLDOWN, false),
+    ("CrosshairContainer/Cooldown/Image", false),
     (
         "WebProV1/Abilities/AbilitiesParent/Slot1/Container/CooldownFrame/CooldownImage",
         false,
@@ -465,6 +472,9 @@ const RADIALS: [(&str, bool); 4] = [
     ),
     ("ChannelActionUIController/Revive/FIllImage", false),
 ];
+
+/// `HudManager.cooldownContainer` (`Cooldown` #984: a grey quarter of `thick_circle`; its child is `cooldownImage`).
+const COOLDOWN: &str = "CrosshairContainer/Cooldown";
 
 /// `ActionDisplay.UpdateDisplay`: the Rewired element of the action's first keyboard binding.
 fn key_name(game: &Game, action: i32) -> String {
@@ -516,6 +526,12 @@ struct Hud {
     ability_icon: Option<Entity>,
     ability_max: Option<f32>,
     ability_used: f32,
+    /// Each crosshair's spread (`CrosshairController`: it keeps its size while another is up) with its converted
+    /// node, and my shot not yet given to the crosshair in hand (its `SpreadOutTime`).
+    spreads: HashMap<&'static str, (Spread, UiNode)>,
+    fired: Option<f32>,
+    /// The kill feed items' `Container`s as converted (the clips move them).
+    feed_boxes: Vec<UiNode>,
 }
 
 #[derive(SystemParam)]
@@ -635,6 +651,9 @@ fn spawn(
         ability_icon: None,
         ability_max: None,
         ability_used: 0.0,
+        spreads: HashMap::new(),
+        fired: None,
+        feed_boxes: Vec::new(),
     });
 }
 
@@ -669,6 +688,7 @@ fn prepare(
     server: Res<AssetServer>,
     trees: Query<&Tree>,
     clickable: Query<(Entity, &crate::ui::UiPart), With<Clickable>>,
+    without: Res<Without>,
     mut parts: Parts,
 ) {
     if hud.prepared {
@@ -695,19 +715,25 @@ fn prepare(
     for (path, clockwise) in RADIALS {
         if let Some(e) = at(path) {
             commands.entity(e).insert(Radial {
-                amount: 1.0,
+                // The cooldown ring's back is a quarter (`m_FillAmount` 0.25).
+                amount: if path == COOLDOWN { 0.25 } else { 1.0 },
                 clockwise,
             });
         }
+    }
+    // `m_FillOrigin` 0 (bottom) where `Radial` starts at the top: the ring (a circle) turned half round.
+    if let Some(mut t) = at(COOLDOWN).and_then(|e| parts.transforms.get_mut(e).ok()) {
+        t.rotation = Rot2::degrees(180.0);
     }
     // `ActionDisplay`: a key text, so no controller glyph.
     for (_, e) in tree.named("ControllerKeyImage") {
         parts.show(Some(e), false);
     }
     for (path, on) in [
-        // `HUDEffect`s (vignette, speed lines...) and the kill indicator play only on events not
-        // ported; the minimap is off unless `IsMinimapVisible` and the map has one (`Minimap.Start`).
-        ("HUDEffects", false),
+        // `HUDEffect`s (vignette, speed lines...): `hud_fx.rs` plays their clips (Task 20), off without them.
+        // The kill indicator plays only on events not ported; the minimap is off unless `IsMinimapVisible`
+        // and the map has one (`Minimap.Start`).
+        ("HUDEffects", without.on("hud-fx")),
         ("CrosshairContainer/KillIndicator", false),
         ("WebProV1/Minimap", false),
         // `AbilitySlotUI._hideIfEmpty`: the ability slot shows with a champion (`update`); no champion has an
@@ -914,6 +940,17 @@ fn events(sim: Res<Sim>, hud: Option<ResMut<Hud>>, ui: Option<Res<Ui>>) {
                 let extra = hud.feed.len().saturating_sub(FEED_ITEMS.len());
                 hud.feed.drain(..extra);
             }
+            // `WeaponsController.ExecuteFireWeapon`: my shot spreads the crosshair in hand.
+            SimEvent::ShotFired { player, slot, .. }
+            | SimEvent::ProjectileFired { player, slot, .. }
+                if player == sim.me =>
+            {
+                let def = w
+                    .avatar(player)
+                    .and_then(|a| a.weapons.get(usize::from(slot)))
+                    .map(|s| &w.cfg.kit[s.def]);
+                hud.fired = def.map(|d| combat::level(d).spread.spread_out_time);
+            }
             // `OnAbilityUsed`: the slot's `AbilityUsed` trigger.
             SimEvent::Ability {
                 player,
@@ -933,6 +970,7 @@ fn update(
     time: Res<Time>,
     state: Res<MatchUi>,
     keymap: Option<Res<Keymap>>,
+    without: Res<Without>,
     trees: Query<&Tree>,
     mut visibility: Query<&mut Visibility>,
     mut fits: Query<&mut Fit>,
@@ -1134,6 +1172,18 @@ fn update(
         }
     }
 
+    // The fire-cooldown ring of a gradual-reload weapon (`SyncCooldown`, `UpdateCooldown`; shown again when the
+    // weapon is taken out mid-wait, `WeaponsController.cs:1364-1367`; inferred: the equip delay counts as the wait,
+    // the sim keeps both in one timer).
+    let ring = held
+        .and_then(|(d, s)| {
+            let gradual = combat::level(d).ammo.is_reload_gradual;
+            hud_fx::cooldown_fill(gradual, s.cooldown, combat::fire_interval(d))
+        })
+        .filter(|_| without.on("hud-fx"));
+    parts.show(at(COOLDOWN), ring.is_some());
+    parts.fill(at("CrosshairContainer/Cooldown/Image"), ring.unwrap_or(0.0));
+
     // Hit marker.
     let (left, fade, crit) = hud.marker;
     let alpha = if fade > 0.0 {
@@ -1315,6 +1365,109 @@ fn update(
         at("WebProV1/FreeMouseText (TMP)"),
         started && mode.is_weapon_hotbar_adjustable,
     );
+}
+
+/// A converted node without its children (the base a moved node is placed from).
+fn bare(ui: &Ui, path: &str) -> Option<UiNode> {
+    let n = ui.node("hud", path)?;
+    Some(UiNode {
+        children: Vec::new(),
+        ..n.clone()
+    })
+}
+
+/// What moves on the HUD (Task 20, switch `hud-fx`): the crosshair in hand spreading and dimming
+/// (`CrosshairController`), the kill feed items sliding in and fading out (`KillFeedItem.controller`).
+fn animate(
+    sim: Res<Sim>,
+    mut hud: ResMut<Hud>,
+    ui: Res<Ui>,
+    time: Res<Time>,
+    without: Res<Without>,
+    trees: Query<&Tree>,
+    mut nodes: Query<(&mut Node, &mut UiTransform)>,
+    mut fade: Fade,
+) {
+    if !without.on("hud-fx") {
+        return;
+    }
+    let Ok(tree) = trees.get(hud.tree) else {
+        return;
+    };
+    let w = sim.world();
+    let Some(a) = w.avatar(sim.me) else { return };
+    let cfg = &w.cfg;
+    let hud = &mut *hud;
+    let held = (a.building.is_none())
+        .then(|| a.weapons.get(usize::from(a.slot)))
+        .flatten()
+        .map(|s| (&cfg.kit[s.def], s));
+    let fired = hud.fired.take();
+    if let Some(name) = crosshair(a, &cfg.kit) {
+        let path = format!("CrosshairContainer/{name}");
+        let def = ui.file.crosshairs.iter().find(|c| c.node == name);
+        if let (Some(e), Some(def)) = (tree.get(&path), def) {
+            if !hud.spreads.contains_key(name) {
+                if let Some(n) = bare(&ui, &path) {
+                    hud.spreads
+                        .insert(name, (Spread::new(Vec2::from(n.rect.size)), n));
+                }
+            }
+            if let Some((spread, node)) = hud.spreads.get_mut(name) {
+                if let Some(t) = fired {
+                    spread.fired(t);
+                }
+                // `UpdateCrosshairState`: only with a weapon in hand; a scoped weapon moves its scope instead.
+                let aim = held.filter(|(d, _)| !d.zoom.has_scope).map(|(d, _)| {
+                    let (now, to) = (a.aim.zoom, rusty1v1_sim::camera::Zoom::of(&d.zoom));
+                    // `CameraManager.IsZoomed`: the camera has arrived (`Mathf.Approximately` on the three).
+                    let there = (now.distance - to.distance).abs() < 1e-4
+                        && (now.right_offset - to.right_offset).abs() < 1e-4
+                        && (now.fov_deg - to.fov_deg).abs() < 1e-3;
+                    match (a.aim.aiming, there) {
+                        (false, _) => Aim::Hip,
+                        (true, false) => Aim::ZoomingIn,
+                        (true, true) => Aim::Zoomed,
+                    }
+                });
+                spread.step(def, aim, time.delta_secs());
+                if node.rect.size != spread.size.to_array() {
+                    node.rect.size = spread.size.to_array();
+                    if let Ok((mut n, mut t)) = nodes.get_mut(e) {
+                        replace(&mut n, &mut t, node, None);
+                    }
+                }
+            }
+            let alpha = held.map_or(1.0, |(d, s)| {
+                let gradual = combat::level(d).ammo.is_reload_gradual;
+                hud_fx::crosshair_alpha(s.reload_ticks.is_some(), gradual, s.reserve)
+            });
+            fade.group(e, alpha);
+        }
+    }
+    // The kill feed: each line's item at its age.
+    if hud.feed_boxes.is_empty() {
+        hud.feed_boxes = FEED_ITEMS
+            .iter()
+            .filter_map(|item| bare(&ui, &format!("{FEED}/{item}/Container")))
+            .collect();
+    }
+    for (k, item) in FEED_ITEMS.iter().enumerate() {
+        let (Some(line), Some(node)) = (hud.feed.get(k), hud.feed_boxes.get_mut(k)) else {
+            continue;
+        };
+        let Some(e) = tree.get(&format!("{FEED}/{item}/Container")) else {
+            continue;
+        };
+        let (pos, alpha) = hud_fx::feed_pose(&ui.file.clips, line.age);
+        if node.rect.pos != pos.to_array() {
+            node.rect.pos = pos.to_array();
+            if let Ok((mut n, mut t)) = nodes.get_mut(e) {
+                replace(&mut n, &mut t, node, None);
+            }
+        }
+        fade.group(e, alpha);
+    }
 }
 
 // ---------------------------------------------------------------- the port's own overlays
@@ -1506,7 +1659,7 @@ impl Plugin for HudPlugin {
             .add_systems(Update, events.in_set(SceneSet::Sync))
             .add_systems(
                 Update,
-                (prepare, update, fit)
+                (prepare, update, animate, fit)
                     .chain()
                     .in_set(SceneSet::Draw)
                     .run_if(resource_exists::<Hud>)
