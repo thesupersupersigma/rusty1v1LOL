@@ -121,11 +121,11 @@ Overlays and match screens:
 |---|---|---|---|
 | Boot loading | `InitialScene` / `LoadingScreen` #39 | `Preloader-Sentinel` art, the step ("Downloading Assets", "Starting Game", …) and a bar with a percentage | done: "Downloading Assets" with the bar following the art that has loaded, then "Starting Game"; the percentage (a legacy `Text`) is not drawn; the gates' other steps (signing in, server list) have no counterpart |
 | Matchmaking / loading | `LoaderCanvas` #11445 | Three spinning circles, "Loading..." / "Matchmaking..." / "Get ready! Starting game...", `n/max` or a timer, Cancel, "Autostarts in N" | done ("Autostarts" never: no auto-start without a backend) |
-| HUD | `Hud` #5114, PC layout `WebProV1` #2152 | Weapon and building hotbars (grid layouts), ammo, building materials, health/shield bars (`WebStatBars`), crosshair per weapon (`CrosshairDefinition`s) and hit marker, sniper / red-dot scope images, kill feed, player counters (alive / killed / spectating), minimap (off in `1v1`: `is_minimap_visible: false`), "Hold ALT to free mouse cursor", "Hold B to use emotes & stickers", pause icon (off on PC), HUD effects (vignette, speed lines...) | done (§8.4); not ported: crosshair spread, the cooldown ring, kill-feed animations, HUD effects |
+| HUD | `Hud` #5114, PC layout `WebProV1` #2152 | Weapon and building hotbars (grid layouts), ammo, building materials, health/shield bars (`WebStatBars`), crosshair per weapon (`CrosshairDefinition`s) and hit marker, sniper / red-dot scope images, kill feed, player counters (alive / killed / spectating), minimap (off in `1v1`: `is_minimap_visible: false`), "Hold ALT to free mouse cursor", "Hold B to use emotes & stickers", pause icon (off on PC), HUD effects (vignette, speed lines...) | done (§8.4, §20); not ported: the HUD effects' UI particles (speed lines, sparks), the kill indicator |
 | Pause | `Pause Menu` #4843 | Darkened background, "click to resume" area, Settings, Exit; party settings (party only) | done |
 | Waiting | `ResultsScreens/Container/Waiting` #11314 | "Waiting for players (1/2)" | done |
 | Eliminated | `.../Eliminated` #2136 | "Eliminated by <name>" in the killer's colour | done |
-| Win / defeat transition | `WinFxHolder` / `DefeatFxHolder` | `panel-victory` / `panel-defeat` with electricity | done as a static frame (the animation curves and the slow motion are not converted) |
+| Win / defeat transition | `WinFxHolder` / `DefeatFxHolder` | `panel-victory` / `panel-defeat` with electricity | done: the `WinFx` / `DefeatFx` clips and the slow motion (Task 20, §20.4); `--without transitions` shows the old static frame |
 | 1v1 result | `1v1LeaderboardResults` #1552 | Background, "Victory!" / "Defeat" / "Time's Up!", the mode's name, trophies (rank gain, only with `ShouldUpdateRank`: off for `1v1`), two rows (rank icon, name, `(kills/deaths)`, Winner! / Tie), Continue, Play Again | done; trophies = the legacy rating change when signed in, `+0` otherwise (Task 14, `backend.md` §9.1); rank icons off |
 | Report player | `ReportHolder` | Report button (online, logged in) | hidden: no backend to report to |
 
@@ -383,8 +383,8 @@ hits on players, white 0.5 s / red 0.8 s on headshots), the kill feed (`KillFeed
 turned by `KillFeedIconAngle`; fall and default icons without a killer; off in offline modes, as in the original),
 the player counters (only without `CanSeePlayerList`) and the tips (emotes until the game starts; free cursor only
 with `IsWeaponHotbarAdjustable`); an ability's kill shows the ability's icon (`SetIconByDamageSource`). It hides while the pause menu or the result screen is up
-(`MainCanvasManager.SetVisibility`). Not ported: crosshair spread, the gradual-reload cooldown ring,
-the kill-feed animations, the kill indicator and HUD effects. The F1 help (hidden at start), the build/edit
+(`MainCanvasManager.SetVisibility`). Since Task 20 (§20): crosshair spread, the gradual-reload cooldown ring,
+the kill-feed animations and the HUD effects (without their UI particles). Not ported: the kill indicator. The F1 help (hidden at start), the build/edit
 messages and banners are the port's own overlays at the end of `hud.rs`.
 
 ## 10. Screenshots (`ignored/screenshots/task10/`)
