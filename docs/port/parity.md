@@ -27,14 +27,14 @@ Status:
 | BR bots | `BotController` FSM, waypoint graph, Dijkstra, aim rolls | 1:1 (state machine, aim rolls); **(inferred)** stepping round a body in the way (Task 18, `sim.md`) | [modes-bots.md](modes-bots.md); `BotsPracticeMatchFTUE`/`MiniBattleRoyaleBots*` bots idle as in the original (BR_Practice_City has no bot graph) |
 | LOL Ball, DogTags (4) | server ball, goals, tags | 1:1 | [modes-ball.md](modes-ball.md) |
 | Farm (3) | Farm zone, trees | 1:1 | [modes-zombies.md](modes-zombies.md) |
-| Zombies (3) | 10 waves, zombie brains | 1:1 except the revive ad and the best-wave record | revive ad: **not planned** (ads); best-wave record: **missing** (`ZombiesBestWave`, backend stat) |
+| Zombies (3) | 10 waves, zombie brains | 1:1 except the revive ad | revive ad: **not planned** (ads); no best-wave record exists in the original (`ZombiesLeaderboardManager` only shows the result; Task 20 B6, `modes-zombies.md` §5) |
 | Offline training (AimTrainer, WeaponTest, Practice, ShortTutorial, LongTutorial) | `TutorialManager`, `BotController` static bots | 1:1 | [modes-training.md](modes-training.md); Practice's dummies are AimTrainer targets borrowed for practice (brainstorm §1.9) |
 | `FFA_Winter`, `Gulag` ×3, `PipeRun` ×3, `Snow_Zone`, `Test`, `Vikings_Custom`, `Vikings_Teams_3v3` (11) | scenes not in the build | not planned | `inventory.md` (the scenes do not exist in this install) |
 | `Pumpkin_Ball` (1) | its managers disable themselves | not planned | dead code (`modes.md` §7.4) |
 | Mode rotation (Comp / Casual tabs) | remote config `GameModesV5` | (inferred) | `ui.md` §3 ChooseMode: the cards the original's `ModesMenuSettings` lists; the rotation is not on disk |
 | Matchmaking | Photon / Unity Matchmaker by trophies, widening window, `LowPopulation` | 1:1 rules | `backend.md` §9.5; the hidden Elo/OpenSkill rebuilt but unused, as the original (`rating-research.md`) |
 | Custom games / party modes, team picking, host button | `PartyIngameSettings`, `CustomGameSettings` | 1:1 | `modes-arena.md`, `netcode.md` §11 |
-| Friendly battles (`PartyFriendlyBattleUI`, `CustomChampionLevel`) | party leader picks a level | missing | `abilities.md` "Not ported" |
+| Friendly battles (`PartyFriendlyBattleUI`, `CustomChampionLevel`) | party leader picks a level | 1:1 (Task 20 B6): the lobby's toggle and level fields in a party playing a custom game, the leader's alone, clamped by the backend (0..10, 1..50), every champion of the party's room at the chosen level (server side); custom games count for nothing; weapon and armour levels kept without effect (loadouts off) | `backend.md` §9.3, `ui.md` §20 |
 
 ## 2. Maps and world
 
@@ -128,7 +128,7 @@ Status:
 | Profile, name entry, recovery code | `ProfileScreen`, `EnterNameScreen` | 1:1 (recovery code is ours) | `backend.md` §3-§4 |
 | Trophy road, quests, friends, party up | `AccountRoadScreen`, `ChallengesScreen`, `FriendsScreen`, `PartyUpScreen` | 1:1; rank-road rewards not planned (gacha/locks) | `backend.md` §9 |
 | LOL Pass, leaderboards, events | `BattlePassScreen`, `LeaderboardsScreen`, `SpecialEventScreen` | 1:1 free track; premium not planned (bought) | `backend.md` §11-§12 |
-| Daily spin roulette | `Canvas_Roullete` (`RouletteScreen`, `GachaSkinsRoulette`) | 1:1 layout and animations (Task 18 B1); slice art and names (inferred), spin sounds and the `GachaSkinsResults` screen missing | `ui.md` §18 |
+| Daily spin roulette | `Canvas_Roullete` (`RouletteScreen`, `GachaSkinsRoulette`), `GachaSkinsResults` | 1:1 layout and animations (Task 18 B1); slice names, colours, order (`ToCircularPattern`), the spin sounds and the `GachaSkinsResults` screen with `MaskedOpening` 1:1 (Task 20 B6); coin and token art by amount, shards' and spins' names, colours and backgrounds (inferred: remote products); particles not played | `ui.md` §18, §20 |
 | Daily spin preview popup | `DailySpinDisplayPopup` | not planned | never shown in this build: `DailySpinsUIController` loads it disabled and nothing enables it (`ui.md` §18) |
 | Loot boxes (slots, unlock, open animation) | `MenuLootBoxes`, `InventoryLootboxPopup`, `OpenLootBoxScreen`, `lootBox/*` | 1:1 rules and animations (Task 18 B1); 3 slots and the box's name (inferred); gems, the LOL+ queue and ad time cuts not planned (paid/ads) | `backend.md` §10.1, `ui.md` §18 |
 | Battle pass XP on the result screens | `BPResultScreenManager`, `UnrankedProgressResultScreen` | 1:1 (Task 18 B1); the "x2 XP" ad button not planned | `ui.md` §18 |
@@ -138,7 +138,7 @@ Status:
 | Shop, purchases, gacha, subscriptions | store screens | not planned | real money (brainstorm §1.26) |
 | Album / sets, age gate, news carousel (PSF), report player | backend screens | not planned | third-party gateway or backend with no use here (`ui.md` §3) |
 | Masks that hide their graphic | `Mask.m_ShowMaskGraphic` 0 | 1:1 in the converter for every screen (Task 18 B3) | `ui.md` §19 |
-| Item preview popups and animations | popups | missing | `backend.md` §11 |
+| Item preview popups and animations | popups | 1:1 (Task 20 B6): no preview popup opens with the port's rewards, as in the original; the large popups' `PopUpLarge` clip on the box popup; claimed pass coins and tokens fly to the meter (`CurrencyBPRewardClaimDisplay`); the shop's previews not planned (buying only) | `ui.md` §20 |
 
 ## 9. Backend features ([backend.md](backend.md))
 
@@ -156,7 +156,7 @@ Status:
 | Premium pass, tier-up, store, RV ads, XP bank, subscriptions | paid / ads | not planned | brainstorm §1.26 |
 | Albums, age gate, analytics, Playtika gateway | backend | not planned | no use without JustPlay's services |
 | Moderation | JustPlay's | not planned (replaced): an admin command on the host | brainstorm §1.30 |
-| Zombies best wave | stat | missing | §1 |
+| Zombies best wave | none | 1:1: the original keeps and shows no best wave (Task 20 B6) | `modes-zombies.md` §5 |
 
 ## 10. Audio and VFX
 
