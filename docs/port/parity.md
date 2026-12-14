@@ -55,7 +55,7 @@ Status:
 | Health, armour, regen, immunity, respawn | `PlayerHealth` | 1:1 | `sim.md` |
 | Downed / revive / bleed-out (BR teams) | `PlayerDownedState` | 1:1 | `modes-br.md` |
 | Knockback, dive, glide, fast dive | `vThirdPersonMotor` | 1:1 | `sim.md`, `modes-br.md` |
-| Camera (shoulder, collision, aim zoom, sniper scope) | `vThirdPersonCamera` | 1:1; scope art (inferred) | `client.md` differences 2 |
+| Camera (shoulder, collision, aim zoom, sniper scope) | `vThirdPersonCamera` | 1:1; the scopes are the HUD's own `SniperScope` / `RedDotScope` images (since Task 10; checked in Task 20) | `ui.md` §8.4, §20.1 |
 | Hitboxes | bone colliders per skin (`InitializePlayerHitBoxSize`) | 1:1 colliders (shapes, sizes, layers, the `Head` tag, nearest hit decides; Task 20); where the bone colliders stand (inferred): a reference pose per stance, not the running animation; three skin packs' small differences not ported | `sim.md` "Task 20", differences 6 |
 | Character model and animator (47 parameters, 6 layers, masks) | `PolyPlayer`, its controller | 1:1 | `character.md` §9 |
 | Aim IK (`PlayerIK`), weapon grips | `PlayerIK` | 1:1; head-forward limit (inferred) | `character.md` §9 |
@@ -74,8 +74,8 @@ Status:
 | Ammo, reload, equip delay, slots (4/6) | `WeaponsController` | 1:1 (auto-reload on empty and on equip, the dry-fire click event: Task 20) | `sim.md` "Task 20", differences 9-10 |
 | Consumables (potions, power cubes, channels) | `ConsumableWeaponModel` | 1:1 | `modes-br.md` |
 | Loadouts (`EquipmentV2`, Armory) | remote `AreLoadoutsEnabled` | not planned | off: the classic kit (brainstorm §1.16) |
-| Aim assist (`AutoAim` layer, `_autoAimSphere`) | `AimAssistEnemyFollower`, gamepad only on PC | 1:1 follower assist with the code's defaults (remote override not on disk) | `client.md` "Input devices (Task 18)"; the "magnetic" variant (not the default) missing |
-| Crosshair per weapon, hit marker, damage numbers | `CrosshairDefinition` | 1:1; crosshair spread and the gradual-reload ring missing | `ui.md` §8.4 |
+| Aim assist (`AutoAim` layer, `_autoAimSphere`) | `AimAssistEnemyFollower`, gamepad only on PC | 1:1 follower assist with the code's defaults (remote override not on disk); the "magnetic" variant 1:1 behind `UseLegacyAimAssist`, off as in the code (Task 20 B4) | `client.md` "Input devices (Task 18)", "(Task 20)" |
+| Crosshair per weapon, hit marker, damage numbers | `CrosshairDefinition` | 1:1; spread per `CrosshairController` and the gradual-reload ring since Task 20 (60 steps a second **(inferred)**) | `ui.md` §8.4, §20.1 |
 | Cheat thresholds (`GameProtectionManager`) | remote config | not planned | the server is authoritative (`sim.md` differences 1) |
 
 ## 5. Building and editing
@@ -123,7 +123,7 @@ Status:
 | Lobby (profile panel, mode button, Play, party members on the platform) | `PlayScreen` | 1:1 | `ui.md` §12-§13 |
 | Mode select | `ChangeModesScreen` | 1:1 layout; rotation (inferred) | §1 |
 | Settings (General, Keyboard) | `SettingsPanel` | 1:1 | `ui.md` §6 |
-| Settings: Controller tab, rebinding | `ControllerSettings`, Rewired control mapper | 1:1 defaults and the 28 rebindable bindings (Task 18 B4); button names as text, not the glyph images | `client.md` "Input devices (Task 18)", `ui.md` |
+| Settings: Controller tab, rebinding | `ControllerSettings`, Rewired control mapper | 1:1 defaults and the 28 rebindable bindings (Task 18 B4); the `GlyphsSettings` glyph images with a gamepad connected (Task 20 B4; template-to-button pairing **(inferred)**) | `client.md` "Input devices (Task 18)", `ui.md` |
 | Locker, champions screens, abilities details | `LockerScreen`, `Champion*Screen` | 1:1 | `ui.md`, `abilities.md` |
 | Profile, name entry, recovery code | `ProfileScreen`, `EnterNameScreen` | 1:1 (recovery code is ours) | `backend.md` §3-§4 |
 | Trophy road, quests, friends, party up | `AccountRoadScreen`, `ChallengesScreen`, `FriendsScreen`, `PartyUpScreen` | 1:1; rank-road rewards not planned (gacha/locks) | `backend.md` §9 |
@@ -132,8 +132,8 @@ Status:
 | Daily spin preview popup | `DailySpinDisplayPopup` | not planned | never shown in this build: `DailySpinsUIController` loads it disabled and nothing enables it (`ui.md` §18) |
 | Loot boxes (slots, unlock, open animation) | `MenuLootBoxes`, `InventoryLootboxPopup`, `OpenLootBoxScreen`, `lootBox/*` | 1:1 rules and animations (Task 18 B1); 3 slots and the box's name (inferred); gems, the LOL+ queue and ad time cuts not planned (paid/ads) | `backend.md` §10.1, `ui.md` §18 |
 | Battle pass XP on the result screens | `BPResultScreenManager`, `UnrankedProgressResultScreen` | 1:1 (Task 18 B1); the "x2 XP" ad button not planned | `ui.md` §18 |
-| Result screens (1v1, solo, team, BR, Zombies, Clash VS) | `ResultsScreens` | 1:1; win/defeat transition as a static frame | `ui.md` §3 overlays |
-| HUD (hotbars, ammo, materials, bars, kill feed, counters, minimap) | `Hud`, `WebProV1` | 1:1; kill-feed animations, HUD effects (vignette, speed lines) missing | `ui.md` §8.4 |
+| Result screens (1v1, solo, team, BR, Zombies, Clash VS) | `ResultsScreens` | 1:1; the win/defeat transition and the "eliminated" popup animated (Task 20 B4) | `ui.md` §3 overlays, §20.4 |
+| HUD (hotbars, ammo, materials, bars, kill feed, counters, minimap) | `Hud`, `WebProV1` | 1:1; kill-feed animations, HUD effects and the damage vignette since Task 20; the effects' UI particles (speed lines, electricity sparks) missing | `ui.md` §8.4, §20 |
 | Pause, waiting, eliminated | overlays | 1:1 | `ui.md` §3 |
 | Shop, purchases, gacha, subscriptions | store screens | not planned | real money (brainstorm §1.26) |
 | Album / sets, age gate, news carousel (PSF), report player | backend screens | not planned | third-party gateway or backend with no use here (`ui.md` §3) |
@@ -170,14 +170,14 @@ Status:
 | Weapon effects (muzzle flash, tracers, impacts), hit effects | particle prefabs | (inferred) placeholders | `client.md` differences 6; Task 18 B3 |
 | Ability particle effects | particle prefabs | 1:1 (Task 18 B3, see §6) | `abilities.md` §6 |
 | Zone / storm visuals, BR platform | materials | 1:1 (Task 20): `Zone_Shader` and `DissolvePlatform` from the build's compiled code; without the reflection probe's 2 % and the dissolve's particles | `modes-zone.md` §5, `modes-br.md` §7; switch `storm` |
-| Win / defeat transition animation, slow motion | animation curves | missing | `ui.md` §3 overlays |
+| Win / defeat transition animation, slow motion | animation curves | 1:1 (Task 20 B4); the slow motion is drawn only (the game clock; the sim and server keep real time) | `ui.md` §20.4 |
 
 ## 11. Input devices
 
 | System | Original | Status | Where / why |
 |---|---|---|---|
 | Mouse and keyboard, the 49 Rewired actions, key rebinding | Rewired | 1:1 actions and defaults; rebinding as the Settings' Keyboard tab | `client.md` "Input map", `ui.md` §6 |
-| Gamepad | Rewired controller maps (combat and building categories) | 1:1 maps, look formula, acceleration, B tap/hold, emote stick (Task 18 B4); stick dead zone (inferred); menu navigation with a pad missing | `client.md` "Input devices (Task 18)" |
+| Gamepad | Rewired controller maps (combat and building categories) | 1:1 maps, look formula, acceleration, B tap/hold, emote stick (Task 18 B4); the stick dead zone from Rewired's hardware definitions (radial; matching by name and the rescale **(inferred)**) and menu navigation (Task 20 B4; a first selection and a visible outline added, the original has neither) | `client.md` "Input devices (Task 18)" |
 | Touch / mobile controls | `IsMobile` branches | not planned | the Steam PC build compiles `IsMobile` false (`PlatformManager.cs:63-125`): every touch branch is dead code in it (Task 18 B4) |
 
 ## 12. Platforms and infrastructure
@@ -259,10 +259,10 @@ Three (inferred) rows turned out to be answerable from the build (checked 2026-1
 | Mythic skins' effects, hit rim outlines, dissolve (§7) | missing | **B3** |
 | Combust's white tint and HUD effect (§6) | missing | **B3** (vibration stays not planned: no device) |
 | Ability effects: collision, lights, force over lifetime, curl noise (§6) | missing | **B3** |
-| Crosshair spread, gradual-reload ring (§4); the sniper scope's art (§3) | missing / (inferred) | **B4** |
-| Kill-feed animations, HUD effects (vignette, speed lines) (§8) | missing | **B4** |
-| Win / defeat transition animation, slow motion (§8, §10) | missing | **B4** |
-| Gamepad: menu navigation, stick dead zone (§11); button glyphs on the Controller tab (§8); magnetic aim assist (§4) | missing / (inferred) | **B4**: the dead zone from the Rewired definitions, see above |
+| Crosshair spread, gradual-reload ring (§4); the sniper scope's art (§3) | 1:1 (B4, Task 20) | done |
+| Kill-feed animations, HUD effects (vignette, speed lines) (§8) | 1:1 (B4, Task 20); the effects' UI particles missing | stays: needs a particle renderer inside the UI canvas |
+| Win / defeat transition animation, slow motion (§8, §10) | 1:1 (B4, Task 20) | done |
+| Gamepad: menu navigation, stick dead zone (§11); button glyphs on the Controller tab (§8); magnetic aim assist (§4) | 1:1 / (inferred) (B4, Task 20) | a real pad: Task 22 |
 | Weapon sounds: empty-clip click, railgun charge, Seeker lock-on, flamethrower loop, voice limits, random pitch (§10) | missing | **B5** |
 | Weapon effects (muzzle flash, tracers, impacts), hit effects (§10) | (inferred) placeholders | **B5**: the weapons' particle prefabs through Task 18's particle port |
 | Footstep contact (§10) | (inferred) | **B5** re-checks `FootStepManager` |
