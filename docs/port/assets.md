@@ -110,6 +110,16 @@ match, ball and menu scenes, the two playlists, each weapon's sound settings, th
 clips, 7.0 MB) and `music/` (3 songs, 2.0 MB). With it the client plays every weapon's own sounds, footsteps, UI
 sounds and music; without it the classic kit above. What plays when: [client.md](client.md) "Audio (Task 18)".
 
+## Skies and the dissolve noise (Task 20)
+
+`ignored/assets/render20/` (`tools/scripts/render_assets.py`, `RENDER_ASSETS_OUT` for another folder; run after
+`tools/gen-data.sh`, about 7 minutes: the procedural skies are baked pixel by pixel in Python): `sky/<name>.png`, one per sky the maps of `data/original/maps/` name (7 today,
+1.5 MB), six cube faces stacked +X −X +Y −Y +Z −Z in Unity's axes; and `death_texture.png`, the BR platform
+dissolve's noise. The procedural skies are computed with Unity's `Skybox/Procedural` sums for the scene's sun;
+`--test` checks them against Unity's own renders of them (the scenes' reflection probes in `EXP/Assets/Cubemap/`).
+The client loads a sky when its match starts (`client.md` "Rendering (Task 20)"); without the folder the maps show
+the old clear colour and the log says so. `tools/dist-common.sh` copies the folder into the web and native packages.
+
 ## Ability sounds, effects and models (Task 17)
 
 `ignored/assets/abilities/` is its own folder with its own index, so the main manifest stays as it is:

@@ -1124,8 +1124,8 @@ plain `Default` mannequin is the exception that is not an error: its store icon 
 is a deeper blue than its material's `_Color` (0.40, 0.61, 1.0), which is what the game draws.)
 
 Not reproduced: the silhouette pass (`_SilhouetteEnabled`), `_SpecularColor2` (the specular map), the
-`…Pattern` variant's pattern texture, received shadows, and anything TCP2 does that these properties do
-not name.
+`…Pattern` variant's pattern texture, and anything TCP2 does that these properties do not name. Since Task 20
+the code itself is known and used ("Toon shading, exactly", below), received shadows included.
 
 **Building pieces and the ground (Task 10, Super's answer 2026-12-07, `brainstorm.md` §1.24).** Pieces use
 `FadeToonShader`, the same family without rim, emission or specular map; the ground uses `BasicToonShader`
@@ -1140,17 +1140,44 @@ carry no extras, so the numbers are written there with the file they come from):
 
 Pieces are drawn on both sides (`double_sided`: edit shapes are mirrored with a negative scale), the ground
 keeps its 10 × 10 tiling (`uv` = Unity's `_BaseMap_ST`). The same 0.6 brightness applies **(inferred)**. Not
-reproduced: `FadeToonShader`'s fade (`_RenderingMode`, the placement dissolve), received shadows. Before and
+reproduced: `FadeToonShader`'s fade (`_RenderingMode`, the placement dissolve); received shadows since Task 20. Before and
 after: `ignored/screenshots/task10/00_toon_before.png`, `00_toon_after.png`.
+
+### Toon shading, exactly (Task 20)
+
+The shader code is in the **build** even though the export has only dummies: each `Shader` object of the level
+files carries its compiled DX11 programs, which were read with UnityPy and a DXBC disassembler (Task 20 scratch, not
+committed) for `BasicToonShader`, `FadeToonShader`, `PlayerToonShader` and its variants, the main light's forward pass
+without lightmaps. They are TCP2's "Hybrid" shaders; per fragment, in gamma space (the project's colour space):
+
+* `ndl = saturate((N·L + _LightWrapFactor) / (1 + _LightWrapFactor))`;
+* `ramp = smoothstep(_RampThreshold - _RampSmoothing/2, _RampThreshold + _RampSmoothing/2, ndl)` in `BasicToonShader`,
+  `FadeToonShader` and the Mythic/Emission variants; **`ramp = ndl`** in plain `PlayerToonShader` (no ramp step in its
+  code: the `_RampThreshold`/`_RampSmoothing` its materials carry are unused);
+* `ramp *= atten`, the main light's shadow: `lerp(1, shadow map, m_Shadows.m_Strength)`, faded to 1 over the last
+  `m_CascadeBorder` of the shadow distance by squared distance (URP's `MainLightRealtimeShadow`,
+  `GetMainLightShadowFade`);
+* `colour = albedo × (ramp × light × _HColor + (1 - saturate(ramp × max(light.rgb))) × _SColor)`, `light` =
+  `m_Color × m_Intensity`; with `_UseRim` the lit albedo turns into `_RimColor` by `smoothstep(_RimMin, _RimMax,
+  1 - |V·N|)` (TCP2's rim outline);
+* plus `albedo × SampleSH9(N)` (the scene's ambient probe, made gamma), a GGX highlight
+  `sqrt(max(D × π/20, 1e-4)) × ndl × (1 - 0.28 × r³) × saturate(atten × ndl + _SpecularShadowAttenuation) × light ×
+  _SpecularColor` (r = `_SpecularRoughnessPBR`), and the emission;
+* clamped to 1 (LDR), not tonemapped.
+
+**Here** `toon.wesl` `original()` computes exactly this whenever the match's scene is lit the original's way
+(`render20.rs`; switch `post`), with Bevy's shadow map for the `atten` term (`fetch_directional_shadow`). The 0.6
+brightness and the ACES curve of "Toon shading" above remain only for `--without post` and the menus' characters (no
+match: no scene light). The additional lights' loop of the compiled code is not ported (no point lights).
 
 ### Gaps (what Bevy's graph or this port does not do)
 
 | Gap | Closest equivalent here |
 |---|---|
-| Foot IK (`Strafing Crouch`) | none, and none in the original's code: the feet follow the clips |
+| Foot IK | none, and none in the build (Task 20 checked): no script implements `OnAnimatorIK` or builds a foot `vIKSolver` (`DEC/PlayerIK.cs` makes only the two hand solvers, `:260-264`; `DEC/Invector/IK/vIKSolver.cs` is the only other IK code); `PlayerAnimator.controller` ticks Unity's own `m_IKOnFeet` on `LandLow`, `Free Movement`, `Strafing Movement`, `Strafing Crouch`, `Crawling`, `Standing`, `Revive`, which only pins the retargeted feet to where the clip had them (no ground raycast); the bake samples the clips on this rig already, so the feet follow the clips. Switch `foot-ik` has nothing to switch |
 | Humanoid retargeting at runtime | not needed: the bake already sampled the clips on this rig; the other skins use the same clips, Violet's three own clips only after its own bake ([skins.md](skins.md) §3, §7) |
 | Unity's damper for `SetFloat(…, dampTime)` | exponential with time constant `dampTime` **(inferred)** |
 | Interruptible transitions | none needed: every `PlayerAnimator` transition has interruption source 0 |
-| Toon shader details (silhouette pass, specular map, received shadows) | see "Toon shading" |
+| Toon shader details (silhouette pass, specular map) | see "Toon shading"; received shadows since Task 20 ("Toon shading, exactly") |
 | Effects of the skins (particles, lines, rim outlines, dissolve) | not drawn ([skins.md](skins.md) §6) |
 | Emotes, abilities, crawl, glide, dive, revive | layers and parameters left at their defaults |

@@ -227,11 +227,11 @@ ignores a list with one). Code asks `Res<cli::Without>::on("<name>")`.
 
 | Name | What it switches |
 |---|---|
-| `shadows` | shadow maps |
-| `skybox` | the scenes' sky |
-| `post` | post-processing (the scenes' volume profiles) |
-| `foot-ik` | foot placement |
-| `storm` | the zone wall's and BR platform's shading |
+| `shadows` | the sun's shadow maps ("Rendering (Task 20)") |
+| `skybox` | the scenes' sky (else the old clear colour) |
+| `post` | the original's colour pipeline: the scene's sun, ambient probe and gamma-space toon sums, no tonemapping (the original has **no** post-processing; off: the fixed sun, bluish ambient and ACES curve of before Task 20) |
+| `foot-ik` | nothing: the build has no foot IK to port ([character.md](character.md) §9 "Gaps") |
+| `storm` | the zone wall's and BR platform dissolve's own shaders (else the old unlit wall, the platform just vanishes) |
 | `building-fx` | the pieces' opacity by health, break fade, pickaxe shake, creation effect and health bar; the preview's look and slide; the edit tiles and ramp arrows (Task 20, "Building visuals (Task 20)") |
 | `skin-fx` | the skins' particle and line effects, the bodies' spawn/death dissolve ([skins.md](skins.md) §6.1) |
 | `ability-fx` | the particle modules added in Task 20 (collision, lights, force over lifetime, rotation by speed, curl noise), Combust's and Dash's tints and the `Burning` HUD effect |
@@ -447,6 +447,59 @@ only its sub-meshes of the scene's combined mesh, in world space (`Prop::submesh
 `items_view.rs` (weapon models, crate art from the BR family, plain shapes for the rest). `python -I tools/scripts/map_assets.py` copies them from the rip into
 `ignored/assets/maps/` (never committed). GLBs load as `Gltf` (the client's `GlbBytesLoader` also claims
 `.glb`, so an untyped labelled load would go to it). Maps without props draw their solid boxes grey.
+
+## Rendering (Task 20)
+
+`crates/client/src/render20.rs` gives each match the light of its scene, from the map's `render` block
+([datapack.md](datapack.md): `tools/scripts/render_tables.py` reads the build's level files, `datagen` adds the
+pipeline asset's shadow numbers) and the sky files of `ignored/assets/render20/sky/` (`tools/scripts/render_assets.py`,
+[assets.md](assets.md)). Drawing only; switches `shadows`, `skybox`, `post` ("Visual switches").
+
+**What the original renders with.** URP in **gamma space** (`ProjectSettings.asset` `m_ActiveColorSpace: 0`), forward
+renderer `ForwardRenderer.asset` with no renderer features and **no post-processing** (`postProcessData: {fileID: 0}`;
+every camera has `m_RenderPostProcessing: 0` and `m_Antialiasing: 0`; the export has no `VolumeProfile`), HDR off
+in all three pipeline assets, no lightmaps (`m_EnableBakedLightmaps: 0`, `m_EnableRealtimeLightmaps: 0`), no fog in
+any playable scene. The settings screen's quality (`DEC/QualitySettings.cs`; `MainMenu.unity` `_qualities`) picks a
+pipeline asset: Low → `UniversalRP-LowQuality`, Medium → `-MediumQuality`, High → `-HighQuality`. Its default is
+High on Steam and **Low in the browser build** (`SettingsPanel.cs:373`: `Init(PlatformManager.IsSteam ? 2 : 0)`); the
+port's default is Steam's 2 everywhere (ui.md §6), so the web shows shadows by default where the original's browser
+build did not until the player chose High (open question 3).
+
+| Effect | Original (source) | Here | Native | Web (WebGL2) |
+|---|---|---|---|---|
+| Sun | the scene's one active directional light: colour, intensity, rotation (`Map/Light/Directional Light`; NormalMap (1, 0.957, 0.839) × 1.1) | the same numbers: Bevy's illuminance is set so the toon shader gets back `m_Color × m_Intensity` exactly (`sun_light`, test) | yes | yes |
+| Ambient | `RenderSettings` ambient probe (skybox ambient: the build's `m_AmbientProbe` × `m_AmbientIntensity`; flat: `m_AmbientSkyColor`), sampled per normal by `SampleSH9` | the same nine coefficients per channel as Unity's seven `unity_SH*` constants (`sh_constants`, tests), sampled per normal in the toon and storm shaders; standard materials get the probe's average | yes | yes |
+| Shadows | High only (`m_MainLightShadowsSupported` 1; Low, Medium 0): distance 50, 2 cascades split at 0.25, border 0.1, a 2048 atlas, depth and normal bias 1 texel, soft (`m_SoftShadowsSupported` 1) when the light says soft (`m_Shadows.m_Type` 2: NormalMap, Clash, LOL Ball, CityMap; 1 hard elsewhere); strength 0.4 | Bevy's cascaded shadow map with the same distance, cascades (no overlap, as URP) and a 1024 map per cascade (URP's tile in the 2048 atlas); biases converted from texels **(inferred**, `biases`); soft = `Gaussian` filtering, hard = `Hardware2x2`; strength, the fade over the last 10 % and `ramp *= atten` in the toon shader as the build's compiled `BasicToonShader` does ([character.md](character.md) "Toon shading, exactly") | yes | one cascade over 50 m with the whole 2048 map (Bevy's WebGL2 limit) |
+| Shadow casters | every renderer with a shadow pass | everything but see-through, unlit and particle materials (`no_shadow`) | yes | yes |
+| Skybox | `m_SkyboxMaterial`: `Skybox/Procedural` (most maps; the sun disc where the light is), `Skybox/Cubemap` (`Town_BR_Skybox_01`, `Skybox_WesternUFO_BR_mat`), `Bakery/Skybox` (`NightSkyChristmas`) | baked to six faces by `render_assets.py`: the procedural shader's own sums per pixel (it agrees with Unity's own reflection probes of the same skies to 0.5/255 on average, `--test`), cubemaps × `_Tint` × 2 × `_Exposure`; Bevy's `Skybox` at the brightness that shows the file's colours | yes | yes |
+| Colour pipeline | gamma space, no tonemapping, LDR | the toon and storm shaders compute in gamma like the original and hand the GPU linear values; the camera's tonemapping is `None` | yes | yes |
+| Bloom, colour adjustments, vignette, depth of field | none (no post-processing) | none | — | — |
+| MSAA | High: 8×; Low, Medium: off | High: 4× (Bevy's portable maximum); Low, Medium: off | yes | off (as before: WebGL2 build without multisampling) |
+| Fog | off in every playable scene | none; `datagen` refuses a scene with fog | — | — |
+
+Not ported: the reflection probe (the scene's sky as `unity_SpecCube0`) on URP Lit materials. It matters for the
+few glossy URP Lit props, the Box maps' cage (`1v1BoxWall*`, `_Smoothness` 1, see-through): in the original its
+faces reflect the sky more and more towards grazing angles; here, lit by the sun and ambient alone, the sideways
+faces come out slate grey where the old look (`--without post`, strong ambient) had them white (Bevy's environment
+map needs a prefiltered cube, which WebGL2 cannot make at run time) **(inferred: how bright they were is for the
+Mac pass)**. Also the reflection's share in the storm graphs' URP Lit (2 % of the blurred sky), the additional
+(point) lights of props and effects, `PumpkinBallFarm` (no sky; not a ported map), `BR_Western New` (trilight
+ambient and fog; not a ported map).
+
+**Frame time (lavapipe, software Vulkan; meaningless for a real GPU, only relative).** Median frame time over the 293 frames the client counts in a 300-tick offline lockstep run
+(`--exit-at 300`, the client's own `capture` log line), 1280x720, on a machine shared with other builds (±20 %):
+
+| Run | Practice | BR_City (BattleRoyaleFirstMatch, 16 players on the platform) |
+|---|---|---|
+| all on | 265 ms | 259 ms |
+| `--without shadows` | 240 ms | 248 ms |
+| `--without skybox` | 263 ms | 302 ms |
+| `--without post` | 286 ms | 365 ms |
+| `--without shadows,post,skybox` | 125 ms | 207 ms |
+
+Each switch alone is within the noise; all three off together saves a third to a half on lavapipe. Software-rendered
+screenshot runs stay practical with everything on (a 300-tick run is about 1.5 minutes); runs that only need the
+picture can pass `--without shadows,post,skybox`.
 
 ## Builds
 
@@ -842,8 +895,8 @@ the group's volume for everyone (ported as such).
 ## Differences from the original
 
 1. The character is any of the original's 27 skins with the original animator, `PlayerIK` for the arms,
-   mirrored crouch clips and a reproduction of its toon shader, without foot IK, the skins' effects and
-   Violet's three own clips ([character.md](character.md) §9 "Gaps", [skins.md](skins.md) §6). Dummies
+   mirrored crouch clips and its toon shader's own sums (Task 20), without the skins' effects and
+   Violet's three own clips (there is no foot IK to port: the build has none, [character.md](character.md) §9 "Gaps") ([character.md](character.md) §9 "Gaps", [skins.md](skins.md) §6). Dummies
    wear the default skin. Since v0.10.0 the building pieces and the ground are toon-shaded too
    (`FadeToonShader` / `BasicToonShader` numbers, [character.md](character.md) §9 "Toon shading").
 2. No kill cam. The sniper scope is a plain circle with two lines, not the original's art.
@@ -857,7 +910,9 @@ the group's volume for everyone (ported as such).
 6. Weapon effects are placeholders (flash sphere, line tracer, plain numbers). The pieces' opacity by health,
    break fade, shake, creation effect, health bar and the preview's slide are the original's since Task 20
    ("Building visuals (Task 20)"); the abilities' particle systems since Task 18 (`abilities.md` §6).
-7. Lighting is one directional light (all WebGL2 allows) and ambient: no shadows, skybox or URP post effects. The small
+7. Lighting is the scene's own since Task 20: its sun, ambient probe, sky and (at High quality) shadow maps, in
+   gamma space as the original ("Rendering (Task 20)"); the original has no post effects. Not drawn: the props'
+   point lights (the particles' lights are, since Task 20 B3: "Building visuals (Task 20)", `abilities.md` §6). The small
    see-through gaps in walls are in the original `Wall_New` mesh; walls collide as the original's
    solid boxes.
 8. The ground collider floats 9 cm above the ground mesh, as in the original, so feet do too.
@@ -869,7 +924,8 @@ the group's volume for everyone (ported as such).
 ## (inferred) list
 
 Wheel cycling; the scope overlay's look; the default pickaxe skin (`Pickaxe_Default`); weapon model
-chosen by `WeaponType`; light setup and colours; the toon brightness on pieces and ground; skin names and rarity, the toon model and its
+chosen by `WeaponType`; the old light (`--without post`) and the shadow biases in metres ("Rendering (Task 20)");
+the toon brightness on pieces and ground (`--without post` only); skin names and rarity, the toon model and its
 0.6 brightness, the weapon's world scale in the hand, the remote players' aim point and the head-forward
 limit of the IK ([character.md](character.md) §9); damage number style; the audio's ("Audio (Task 18)").
 
@@ -877,8 +933,9 @@ limit of the IK ([character.md](character.md) §9); damage number style; the aud
 
 1. Is the original's 0.28 default sensitivity right on a real mouse (it is 2.8 × Task 04's)?
 2. Touch controls for the phone.
-3. Shadows, once there is a GPU to judge them on. The toon shaders of the characters, the building
-   pieces and the ground are reproduced ([character.md](character.md) §9).
+3. Shadows, sky and the gamma-space light, once there is a GPU to judge them on (Task 22). And: should the web
+   build default to Low quality (no shadows) as the original's browser build did (`SettingsPanel.cs:373`)? The port
+   uses Steam's High everywhere.
 
 ## Notes for Task 04.1 (CI)
 

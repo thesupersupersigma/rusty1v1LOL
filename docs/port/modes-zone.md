@@ -115,9 +115,26 @@ Checked against the scene; the extraction is right:
 
 * **Wall**: the `ZoneWall`'s mesh child (`Cylinder1_Cylinder_001_Fixed_2`: radius 1, 2 m tall, upside down at
   local y 1.974) under a transform of scale (r, 100, r): an open tube from 2.4 m below the zone's centre to 197 m
-  above it, radius = the zone's scale (the trigger is 0.995 of it). Built as Bevy's capless cylinder (64 sides).
-  Material `Zone_Material.mat`: `zone_texture.png` (a blue grid; copied by `tools/scripts/zone_assets.py`), tiling
-  (3, 1), scrolling -0.05/s. Its Shader Graph is not in the rip: unlit, alpha 0.5, both faces **(inferred)**.
+  above it, radius = the zone's scale (the trigger is 0.995 of it). Built in code with the mesh's mapping (64 sides,
+  u once round, v 1.0009 at the ground to 0.0009 at the top: the mesh hangs upside down). Material
+  `Zone_Material.mat`: `zone_texture.png` (a blue grid; copied by `tools/scripts/zone_assets.py`).
+* **The wall's shader** (Task 20, `crates/client/src/storm.rs` + `storm.wesl`, switch `storm`): `Shader
+  Graphs/Zone_Shader`, read from the build's compiled DX11 forward pass (the export has only its property list).
+  With the material's `Vector2_Tiling` (3, 1), `Vector2_Offset` (0, 0), `scroll_speed` -0.05, zone_fade
+  (`Vector1_35e2…`) 1.1 and the script's `zone_total_alpha` (the fade below):
+  * texture at `(u × 3 × |scale.x| + offset.x, -0.05 × t + |scale.y| × (v + 24.5))`: it keeps its size as the
+    wall shrinks (the renderer's scale is the zone's times the mesh child's 0.0254) and scrolls up;
+  * colour: the texture at saturation 3, plus (0.32, 0.83, 1.96) in a band over the lowest 2.3 % of the wall
+    (`1 - saturate((1 - v) × 43.49)`);
+  * opacity: `saturate((low × cells + gradient × 1.1) × zone_total_alpha)`, `gradient` = 0.434 at the ground fading
+    to 0 at 37 % up (`saturate((0.997 - v) × 2.677)`), `low` the lowest 1.8 % (`× 56.64`), `cells` Shader Graph's
+    Voronoi (angle offset -2.23, density 11.4) of the UV drifting by (0.02, -0.08)/s, to the power 2.35, contrast
+    2.21 about 0.2176;
+  * lit as URP Lit with that colour as both base and emission, metallic 0, smoothness 0: `base + ambient × 0.96 base
+    + N·L × light × (0.96 base + specular)`, both faces, blended (`SrcAlpha OneMinusSrcAlpha`), no depth write;
+    without the reflection probe's 2 %.
+  There is **no** intersection glow or fresnel in the compiled code (it samples only the texture and the
+  reflection cube; no depth texture). `--without storm`: the old unlit, half see-through wall.
 * **Fade** (`_isZoneVisibleOnStart`, `_zoneFadeInDuration` 5, `_fadeInOffsetTime` 2): NormalMapZone's wall is
   invisible until 2 s before the first shrink (at `GameStarted`: T0 = 0; 153 s in Competitive) and fades in over
   5 s; Cubes' is visible from the start (`ZoneCircle.cs:219-222`, `:496-541`).
@@ -125,8 +142,8 @@ Checked against the scene; the extraction is right:
   outside once the first shrink began, for everyone once fully shrunk, never while dead (`ToggleStormEffect`,
   `ZoneCircle.cs:404-460`, `:589-607`); under the HUD **(inferred)**.
 * **Not drawn**: the zone warnings and showdown toasts (`GameplayNotificationsHUD`, only with
-  `ShouldShowZoneWarnings`: the 21 Battle Royale modes), the minimap (`IsMinimapVisible`: same 21), the wall's
-  intersection glow and fresnel (Shader Graph), the final showdown sound. The storm death line of the kill feed is
+  `ShouldShowZoneWarnings`: the 21 Battle Royale modes), the minimap (`IsMinimapVisible`: same 21), the final
+  showdown sound. The storm death line of the kill feed is
   `hud.rs` (Arena family): see §6.
 
 ## 6. What is 1:1, inferred, missing

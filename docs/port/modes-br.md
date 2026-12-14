@@ -180,8 +180,16 @@ every BR scene), then `SpectateManager.OnKillCamFinished` (`DEC/SpectateManager.
 
 ## 7. Drawing (client)
 
-* `br_view.rs`: the platform's props (`BR_Waiting_Platform/*`) hide when the sim's platform is gone and come back for
-  a new match **(inferred: the `DissolveEffect` shader and particles are not ported)**; the props vanish at 1 s (**1:1**, Task 18: `_dissolveDuration` 1, `DEC/WaitingPlatform.cs:24`, kept by all 8 scene copies).
+* `br_view.rs`: the platform's props (`BR_Waiting_Platform/*`) dissolve, hide when the sim's platform is gone and
+  come back for a new match; the props vanish at 1 s (**1:1**, Task 18: `_dissolveDuration` 1, `DEC/WaitingPlatform.cs:24`,
+  kept by all 8 scene copies). **The dissolve** (Task 20, `storm.rs` + `storm.wesl`, switch `storm`):
+  `DissolveEffect.SwitchToDissolveMaterial` gives every renderer `BR_Waiting_Platform_Dissolve.mat` with the
+  surface's own `_BaseMap` and `_Color`, and `_DissolvePhase` runs 0 → 1 over the second (`CalcPhase`; unit test).
+  `Shader Graphs/DissolvePlatform`, from the build's compiled DX11 code: the noise `death_texture` (copied to
+  `render20/` by `render_assets.py`) laid over the view (view-space x, y × 0.5) cuts away where it is below the
+  phase; the rest is `base × _Color × 0.6 + _EdgeColor (0.0037, 0.668, 0.783) × sqrt(phase) × 0.667`, lit as URP Lit
+  with it as base and emission (as the zone wall). Not drawn: the dissolve's particles. `--without storm`: the props
+  just vanish at 1 s, as before.
   Task 13: once hidden they stay hidden for that match (`Match::round`): a prediction correction that restores a
   state from before the dissolve for a frame no longer shows them again (unit test in `br_view.rs`; the session side
   is checked by `crates/protocol/tests/br_platform.rs`, a lossy, late loopback where the predicted platform never
