@@ -25,9 +25,9 @@ use crate::scene::MainCamera;
 
 const FILE: &str = "abilities/abilities.ron";
 /// More effect tables in the same layout (Task 20; only `effects`, `textures`, `repeat` and `lines` are read):
-/// the building pieces' (`tools/scripts/building_fx_assets.py`) and the skins' (`skin_fx_assets.py`). Each is
-/// optional; its files are next to it.
-const PACKS: [&str; 2] = ["fx_building/fx.ron", "fx_skins/fx.ron"];
+/// the building pieces' (`tools/scripts/building_fx_assets.py`), the skins' (`skin_fx_assets.py`) and the
+/// weapons' (`weapon_fx_assets.py`). Each is optional; its files are next to it.
+const PACKS: [&str; 3] = ["fx_building/fx.ron", "fx_skins/fx.ron", "fx_weapons/fx.ron"];
 /// A Unity point light of intensity 1 lights a surface 1 m away as a directional light of intensity 1 does
 /// (URP's inverse-square falloff); the scene's sun is 7500 lux for Unity's 1 (`scene.rs`), and a point light's
 /// lumens are 4 pi x its candela.

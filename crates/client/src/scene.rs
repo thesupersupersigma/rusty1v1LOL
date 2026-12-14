@@ -91,6 +91,14 @@ pub struct Avatars {
     placeholder_weapon: (Handle<Mesh>, Handle<StandardMaterial>),
 }
 
+impl Avatars {
+    /// The entity the held weapon's model hangs from, and whether it is in the character's hand (`weapon_fx.rs`
+    /// places the weapons' effects on it).
+    pub(crate) fn holder(&self, id: EntityId) -> Option<(Entity, bool)> {
+        self.views.get(id as usize).map(|v| (v.holder, v.in_hand))
+    }
+}
+
 const PLAYER_COLOR: Color = Color::srgb(0.16, 0.38, 0.85);
 /// The other players online.
 const OTHER_PLAYER_COLOR: Color = Color::srgb(0.95, 0.78, 0.12);

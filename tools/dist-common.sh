@@ -141,6 +141,15 @@ copy_payload() {
   else
     echo "no $assets/render20: no sky behind the maps (run tools/scripts/render_assets.py)"
   fi
+  # The weapons' effects and Task 20's sound rules (tools/scripts/weapon_fx_assets.py, audio20_assets.py).
+  for extra in fx_weapons audio20; do
+    if [ -d "$assets/$extra" ]; then
+      cp -r "$assets/$extra" "$dest/assets/$extra"
+      echo "copied $extra ($(find "$dest/assets/$extra" -type f | wc -l) files)"
+    else
+      echo "no $assets/$extra: placeholder weapon effects / no voice limits (run tools/scripts/weapon_fx_assets.py, audio20_assets.py)"
+    fi
+  done
   copy_data "$dest"
   echo "copied $count asset files and the data pack into ${dest#"$ROOT"/}"
 }

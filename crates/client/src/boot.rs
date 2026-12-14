@@ -242,6 +242,11 @@ pub fn weapon_model(def: &WeaponDef) -> Option<&'static str> {
     weapon_index(def).map(|i| WEAPON_MODELS[i])
 }
 
+/// The prefab the held weapon's model comes from (its parts are in that prefab's frame).
+pub fn weapon_prefab(def: &WeaponDef) -> Option<&'static str> {
+    weapon_index(def).map(|i| WEAPON_PREFABS[i])
+}
+
 /// One mesh of a model, placed relative to the model's (glTF space) origin.
 #[derive(Clone)]
 pub struct Part {

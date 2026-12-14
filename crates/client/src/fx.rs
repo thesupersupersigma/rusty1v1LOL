@@ -1,5 +1,7 @@
 //! What the sim's events look like: muzzle flashes, tracers, damage numbers, dummy flashes and messages (the hit
-//! marker is the HUD's, `hud.rs`; the sounds `audio.rs`'s). All placeholders; none of it feeds back.
+//! marker is the HUD's, `hud.rs`; the sounds `audio.rs`'s). None of it feeds back. The flashes, tracers, blasts
+//! and projectile balls are placeholders, drawn when `weapon_fx.rs` has no table or `--without weapon-fx`; the
+//! damage numbers then take their old plain look too.
 use bevy::prelude::*;
 use rusty1v1_data::combat::AttackType;
 use rusty1v1_sim::event::{BuildReject, Target};
@@ -8,6 +10,7 @@ use rusty1v1_sim::{combat, projectile, SimEvent};
 use crate::input::Look;
 use crate::scene::{muzzle, Alpha, Avatars, MainCamera, MapProp, SceneSet};
 use crate::sim::Sim;
+use crate::weapon_fx::{popup, DamageStyle, WeaponFxArt};
 
 const DUMMY_FLASH: f32 = 0.12;
 const NUMBER_TIME: f32 = 0.9;
@@ -47,6 +50,8 @@ struct DamageNumber {
     /// Sideways offset so numbers of rapid fire do not sit on each other, pixels.
     nudge: f32,
     age: f32,
+    /// The original's popup (`FloatingDamage`): its style and its sideways travel (signed).
+    original: Option<(DamageStyle, f32)>,
 }
 
 fn setup(
@@ -95,6 +100,7 @@ fn number(commands: &mut Commands, at: Vec3, damage: i32, color: Color, size: f3
             at,
             nudge,
             age: 0.0,
+            original: None,
         },
         Text::new(damage.to_string()),
         TextFont {
@@ -112,6 +118,40 @@ fn number(commands: &mut Commands, at: Vec3, damage: i32, color: Color, size: f3
             ..default()
         },
     ));
+}
+
+/// `WeaponEffects.PlayHitHUDEffects`: a number for a hit on a player, prop or barrier (constructs **(inferred)**
+/// the same), none on builds or the map; coloured by `PlayerColors.GetFloatingDamageTextColor`: not a player the
+/// default colour, a head shot red, a player with armor (before this hit: the popup comes before the damage reaches
+/// the victim) blue.
+fn damage_color(
+    s: &DamageStyle,
+    target: &Target,
+    events: &[SimEvent],
+    headshot: bool,
+) -> Option<Color> {
+    let c = |c: [f32; 4]| Color::srgba(c[0], c[1], c[2], c[3]);
+    match target {
+        Target::Piece(_) | Target::World => None,
+        Target::Prop(_) | Target::Decoy(_) | Target::Construct(_) => Some(c(s.default_color)),
+        Target::Avatar(_) if headshot => Some(c(s.headshot_color)),
+        Target::Avatar(v) => {
+            let armor = events.iter().find_map(|e| match e {
+                SimEvent::Damaged {
+                    victim,
+                    armor,
+                    armor_lost,
+                    ..
+                } if victim == v => Some(armor + armor_lost),
+                _ => None,
+            });
+            Some(c(if armor.unwrap_or(0) > 0 {
+                s.armor_color
+            } else {
+                s.default_color
+            }))
+        }
+    }
 }
 
 fn rejection(r: BuildReject) -> &'static str {
@@ -136,7 +176,11 @@ pub(crate) fn events(
     mut toast: ResMut<Toast>,
     flash: Res<FlashAssets>,
     blast: Res<BlastAssets>,
+    wfx: Res<WeaponFxArt>,
+    without: Option<Res<crate::cli::Without>>,
 ) {
+    // The weapons' own effects (`weapon_fx.rs`) replace the placeholders.
+    let real = wfx.active(without.as_deref());
     let events = std::mem::take(&mut sim.events);
     let (me, tick) = (sim.me, sim.world().tick);
     let weapon = |player: u32, slot: u8| {
@@ -154,7 +198,7 @@ pub(crate) fn events(
                 let Some(def) = weapon(player, slot) else {
                     continue;
                 };
-                if combat::is_melee(def) {
+                if combat::is_melee(def) || real {
                     continue;
                 }
                 let (yaw, pitch) = if player == me {
@@ -198,6 +242,60 @@ pub(crate) fn events(
                 ..
             } if shooter == me => {
                 let nudge = ((tick % 5) as f32 - 2.0) * 14.0;
+                if let (true, Some(t)) = (real, &wfx.table) {
+                    if let Target::Avatar(v) = target {
+                        if let Some(view) = avatars.views.get_mut(v as usize) {
+                            view.flash = DUMMY_FLASH;
+                        }
+                    }
+                    if let Some(color) = damage_color(&t.damage, &target, &events, headshots > 0) {
+                        // `FloatingDamage`: `UnityEngine.Random.Range(min, max)`, left or right at even odds
+                        // (client-only randomness: the tick and the event's place in it).
+                        let r = ((tick as u32).wrapping_mul(2_654_435_761)
+                            ^ (i as u32).wrapping_mul(40_503))
+                            as f32
+                            / u32::MAX as f32;
+                        let s = &t.damage;
+                        let travel = (s.min_travel + (s.max_travel - s.min_travel) * r)
+                            * if (tick + i as u64).is_multiple_of(2) {
+                                1.0
+                            } else {
+                                -1.0
+                            };
+                        // `CalculateHitResult >= 1`.
+                        if damage >= 1 {
+                            commands.spawn((
+                                DamageNumber {
+                                    at: point + Vec3::Y * s.extra_height,
+                                    nudge: 0.0,
+                                    age: 0.0,
+                                    original: Some((s.clone(), travel)),
+                                },
+                                Text::new(damage.to_string()),
+                                TextFont {
+                                    font: wfx.font.clone().unwrap_or_default().into(),
+                                    font_size: bevy::text::FontSize::Px(1.0),
+                                    ..default()
+                                },
+                                TextColor(color),
+                                TextShadow {
+                                    offset: Vec2::splat(1.5),
+                                    color: Color::srgba(0.0, 0.0, 0.0, 1.0),
+                                },
+                                Node {
+                                    position_type: PositionType::Absolute,
+                                    left: px(-1000),
+                                    ..default()
+                                },
+                                bevy::ui::UiTransform {
+                                    translation: bevy::ui::Val2::percent(-50.0, -50.0),
+                                    ..default()
+                                },
+                            ));
+                        }
+                    }
+                    continue;
+                }
                 match target {
                     Target::Avatar(v) => {
                         let color = if headshots > 0 { HEADSHOT } else { BODY };
@@ -231,7 +329,7 @@ pub(crate) fn events(
                 radius,
                 visible: true,
                 ..
-            } => {
+            } if !real => {
                 commands.spawn((
                     Mesh3d(blast.0.clone()),
                     MeshMaterial3d(blast.1.clone()),
@@ -283,8 +381,17 @@ fn blasts(
 
 /// Flying projectiles between the last two ticks: a glowing ball of the prefab's `_projectileSize` and a
 /// short trail.
-fn projectiles(sim: Option<Res<Sim>>, alpha: Res<Alpha>, mut gizmos: Gizmos) {
+fn projectiles(
+    sim: Option<Res<Sim>>,
+    alpha: Res<Alpha>,
+    mut gizmos: Gizmos,
+    wfx: Res<WeaponFxArt>,
+    without: Option<Res<crate::cli::Without>>,
+) {
     let Some(sim) = sim else { return };
+    if wfx.active(without.as_deref()) {
+        return;
+    }
     let w = sim.world();
     let Some(st) = &w.projectiles else { return };
     for s in &st.shots {
@@ -413,16 +520,55 @@ fn expire(mut commands: Commands, time: Res<Time>, mut q: Query<(Entity, &mut Ex
     }
 }
 
+#[allow(clippy::type_complexity)]
 fn numbers(
     mut commands: Commands,
     time: Res<Time>,
-    camera: Single<(&Camera, &Transform), With<MainCamera>>,
-    mut q: Query<(Entity, &mut DamageNumber, &mut Node, &mut Visibility)>,
+    camera: Single<(&Camera, &Transform, &Projection), With<MainCamera>>,
+    mut q: Query<(
+        Entity,
+        &mut DamageNumber,
+        &mut Node,
+        &mut Visibility,
+        &mut TextFont,
+        &mut TextColor,
+    )>,
 ) {
     // The camera has no parent, so its transform is already the global one for this frame.
+    let fov = match camera.2 {
+        Projection::Perspective(p) => p.fov,
+        _ => std::f32::consts::FRAC_PI_3,
+    };
     let (camera, at) = (camera.0, GlobalTransform::from(*camera.1));
-    for (e, mut n, mut node, mut visible) in &mut q {
+    for (e, mut n, mut node, mut visible, mut font, mut color) in &mut q {
         n.age += time.delta_secs();
+        if let Some((s, travel)) = &n.original {
+            let t = n.age / s.time.max(1e-3);
+            if t >= 1.0 {
+                commands.entity(e).despawn();
+                continue;
+            }
+            // `FloatingDamage`: a world-space popup facing the camera **(inferred: the prefab's own scripts turn it
+            // to the camera)**; TMP's 3D text is 0.1 world units per point **(inferred)**.
+            let d = at.translation().distance(n.at);
+            let (scale, off, alpha) = popup(s, t, d, fov.to_degrees(), *travel);
+            let p = n.at + at.right() * off.x + at.up() * off.y;
+            let h = camera.logical_viewport_size().map_or(720.0, |v| v.y);
+            let em = 0.1 * s.font_size * scale / (2.0 * d.max(0.01) * (fov / 2.0).tan()) * h;
+            match camera.world_to_viewport(&at, p) {
+                Ok(v) => {
+                    node.left = px(v.x);
+                    node.top = px(v.y);
+                    font.font_size = bevy::text::FontSize::Px(em.max(1.0));
+                    color.0 = bevy::color::Alpha::with_alpha(&color.0, alpha);
+                    visible.set_if_neq(Visibility::Inherited);
+                }
+                Err(_) => {
+                    visible.set_if_neq(Visibility::Hidden);
+                }
+            }
+            continue;
+        }
         if n.age > NUMBER_TIME {
             commands.entity(e).despawn();
             continue;

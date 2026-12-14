@@ -1642,7 +1642,7 @@ pub fn empty() -> Mesh {
     finish(Vec::new(), Vec::new(), Vec::new(), Vec::new())
 }
 
-fn finish(
+pub(crate) fn finish(
     mut pos: Vec<[f32; 3]>,
     mut uv: Vec<[f32; 2]>,
     mut col: Vec<[f32; 4]>,
@@ -1812,7 +1812,7 @@ pub fn particle_mesh(
 
 /// One camera-facing ribbon through `points` (effect frame, oldest first) with a width and colour per point and
 /// `u` along it.
-fn ribbon(
+pub(crate) fn ribbon(
     points: &[(Vec3, f32, Vec4, f32)],
     eye: Vec3,
     pos: &mut Vec<[f32; 3]>,

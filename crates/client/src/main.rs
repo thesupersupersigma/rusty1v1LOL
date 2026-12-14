@@ -73,6 +73,7 @@ mod training_view;
 mod ui;
 mod wallet;
 mod warmup;
+mod weapon_fx;
 mod zombies_view;
 mod zone_view;
 
@@ -285,6 +286,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             ability_fx_defence::AbilityFxDefencePlugin,
             ability_art::AbilityArtPlugin,
             audio::AudioPlugin,
+            weapon_fx::WeaponFxPlugin,
             news::NewsPlugin,
             leaderboards::LeaderboardsPlugin,
             events::EventsPlugin,
