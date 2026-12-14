@@ -64,6 +64,26 @@ then they start with pickaxe + 9mm + SCAR and the ground pickups go (`items::on_
   back if a client's prediction rolls back before them). `SimEvent::PlatformDissolved` at 1 s.
 * **Immunity**: `ImmunityTime` 5 s (bots practice / Showdown_Offline 2 s) from the spawn, as in every mode
   (`ShouldStartWithInvincibility`, `docs/map/modes.md` §1.2): it runs out on the platform.
+* **God mode while waiting to dive** (Task 20; `DoPlayersStartInDiveState`, **off in all 85 modes of the build**, so
+  nobody sees this without editing `modes.ron`). With the flag a player does not wait on the platform but hangs in
+  the air where it spawned, in the dive state, until `GameStarted`:
+
+  | Rule | Original | Port |
+  |---|---|---|
+  | The dive state from the spawn | `vThirdPersonController.Start` → `SetDiveState(true)` (`DEC/Invector/CharacterController/vThirdPersonController.cs:85-89`) | `World::reset_avatar`: `Dive::Diving` |
+  | God mode until the start | `PlayerController.cs:396-402`: `SetGodMode(true)`, off again on `GameManager.GameStarted` | `World::god_mode()` = the flag and not `game_started()` |
+  | What god mode is: a flight, **not** invulnerability. `SetGodMode` switches the rigidbody's gravity off (`vThirdPersonMotor.cs:438-445`); `ControlFlyBehaviour` (`:568-583`) sets the velocity to `flySpeed` (10 m/s × the speed multipliers) × (camera forward × move y + camera right × move x), straight down at `flySpeed` while crouch is held, up while jump is held (`vThirdPersonInput.FlyInput`, `:156-168`) | | `World::act`: `Mods::velocity`; the press of the tick stands for the held button, as Bat Swarm's flight (the input has no held jump or crouch) |
+  | No crouch, no jump (`Crouch`, `Jump` return at once, `vThirdPersonController.cs:105-107, 139-141`), no jump hold, no air control (`vThirdPersonMotor.cs:585-611`) | | the flight's velocity replaces them; a fresh avatar is not grounded, so neither toggles |
+  | `CheckGround` returns at once (`:715-720`): the grounded flag stays as it was, so no landing, no fall damage, and the dive does not end by touching something; the colliders stay on (it cannot fly through the map) | | `Mods::god`: `move_avatar` skips the ground check after the sweep |
+  | `HandleFalling` still runs (`PlayerController.cs:839-851`): a diver below the map's glide height glides | | same |
+  | Damage: nothing changes. God mode blocks no damage, storm or knockback; but `ShouldStartWithInvincibility` is `!DoPlayersStartInDiveState` (`ModeInfo.cs:517`), so these modes give **no spawn immunity** before the start (`PlayerHealth.cs:149`, `:649`); a spawn after the start is immune as usual | | `reset_avatar`: `immune_ticks` 0 before the start |
+  | Moving needs `CanPlayersAct` (`vThirdPersonInput.cs:86`: `CanPlayersMoveWhileWaiting` before the start), else the body hovers | | the core's input gate (`World::step`) |
+  | `FastLandingCheatDetector` (enabled only with the flag) | cheat report | not ported (no client authority to police) |
+
+  At `GameStarted` gravity is back and the player, still in the dive state, dives from where it hovers. Tests
+  `god_mode_hovers_and_flies_until_the_game_starts`, `no_god_mode_without_the_flag_or_after_the_start`
+  (`crates/sim/tests/task20.rs`). **(inferred)**: a respawn also starts in the dive state (the original makes a new
+  player object whose `Start` runs again; not checked, no mode has the flag).
 
 ## 3. Dive and glide (`player.rs`)
 

@@ -19,7 +19,7 @@ Art/audio is not in the pack; see [assets.md](assets.md).
 | `armor.ron` | `combat::ArmorFile` (10 `ArmorDef` × 50 levels) | `RE/combat/armor.csv`, `RE/combat/armor_levels.csv` (cross-checked against `RE/player/armor_levels.csv`) | CSV order; `levels[i]` = level i+1 |
 | `abilities.ron` | `combat::AbilitiesFile` (26 `AbilityDef`) | `RE/combat/abilities.csv`, `RE/combat/ability_levels.csv`; `YAML/Resources/Abilities.asset` + ability `.meta` guids | CSV order; maps are `BTreeMap` (key order); `levels[i]` = champion level i |
 | `building.ron` | `building::BuildingFile { constants, layers, pieces: Vec<BuildPieceDef> }` | `RE/building/{constants,pieces,piece_options,edit_patterns,intersection_points}.csv` (+ prefab json named by them); every option's colliders, door panel and hinge, and edit box from `RE/building/prefab_<piece>.json` and the collision `Mesh` assets they name; `YAML/Resources/<Piece>.prefab` (`CheckDistanceUp`, `rotateAngle`) | pieces by `BuildingType`, options by child index, points by point index, edit patterns by mask, layers by index |
-| `player.ron` | `player::PlayerFile` (time, body, movement, dive, knockback, health, fall_damage, look_acceleration, aim_assist, aim, camera; curves are `curve::Curve`) | `RE/player/player_params.csv`, `RE/player/PolyPlayer_components.txt`, `RE/player/curves.json`; curve wrap modes from the curve's source YAML; aim-ray offsets, melee origin and box, short press from `NormalMap.unity`, `PolyPlayer.prefab`, melee and input prefabs; two constants only in decompiled code, checked against its text | fixed struct order |
+| `player.ron` | `player::PlayerFile` (time, body, movement, dive, knockback, health, fall_damage, look_acceleration, aim_assist, aim, camera, hit; curves are `curve::Curve`) | `RE/player/player_params.csv`, `RE/player/PolyPlayer_components.txt`, `RE/player/curves.json`; curve wrap modes from the curve's source YAML; aim-ray offsets, melee origin and boxes, short press from `NormalMap.unity`, `PolyPlayer.prefab`, melee and input prefabs; `aim.melee_hit_time` from `AnimationClip/swing left.anim`'s `MeleeSwingHit` event; `hit` (the hit colliders per stance) and the placement of `body.legs_capsule` / `crawl_capsule` from `RE/hitboxes/colliders.json` (`tools/scripts/player_hit_colliders.py`: `PolyPlayer.prefab`, the skin packs, `DynamicsManager.asset`, the Unity bake); two constants only in decompiled code, checked against its text | fixed struct order |
 | `input_actions.ron` | `input::InputActionsFile { actions: Vec<InputAction> }` (49 Rewired actions) | `RE/player/rewired_actions.csv` | CSV order (ascending id) |
 | `maps/practice.ron` | `map::MapLayout` (ground, bounds, spawns single/FFA/team, non_buildable, layers, colliders, dummies) | `RE/modes/scene_components/Maps__NormalMap.jsonl` (`Map` refs and `_mapMin*`/`_mapMax*`) → the `NormalMap.unity` scene it names; `RE/player/layers.csv`; `RE/building/nonbuildable_boxes.csv`; `RE/modes/offline_scene_objects.csv` (AimTrainer dummies); `RE/modes/modes_decoded.csv` | spawn lists in Unity sibling order (`Map.cs` iteration order), layers by index |
 | `maps/<Scene>.ron` (Task 11: NormalMapZone, Custom1v1Map, BoxFight, BoxFight_Teams, BoxFight_Big, Cubes; `files::MAPS`) | the same `MapLayout` without a ground or dummies, plus `meshes` (mesh colliders, world space), `zone` (`ZoneCircle` values), `props` (drawn meshes: `Cube`/`Plane` or a mesh name, colour, texture, tiling), `spawn_height`, `game_start_delay` | `RE/modes/scene_components/<dump>.jsonl` (`Map`, `ZoneCircle`, `GameManager`) → the scene YAML; mesh assets and materials by guid (`.meta` files of `Mesh/`, `Material/`, `Texture2D/`) | by GameObject path; repeated paths get ` #2`... |
@@ -133,8 +133,13 @@ Python reference), `pack.rs` (whole pack loads, validates, every file round-trip
 - `curve::Curve::evaluate` with an infinite tangent steps to the left key (no such key in the data).
 - `maps/practice.ron` dummies: 5 static bots borrowed from the AimTrainer scene; their feet at y 0 sit slightly below the 0.09 walkable plane.
 - `maps/practice.ron` layer set ("relevant" layers) and leaving out colliders inactive at scene load.
-- `player.aim.head_radius` (0.16 = `HeadCollider` radius 16 read as centimetres) and `player.aim.head_center_y` (top of
-  the root capsule): the Head bone transform was not composed (Task 03).
+- `player.hit` (Task 20, in place of the invented head sphere `player.aim.head_radius` / `head_center_y`): the
+  colliders a shot can hit, per stance. Shapes, sizes, layers and the `Head` tag are the prefab's; **where the bone
+  colliders stand is (inferred)**: the first frame of the stance's base-layer clip from the Unity bake (`IdleUnarmed`,
+  `Crouch_Idle`, `crawling_idle`, `DiveFast`, `Gliding`), not the running animation (`docs/port/sim.md` "Hitboxes").
+  The table is `PolyPlayer.prefab`'s own (the QUICK pack): APOCALYPSE's three arm capsules sit 3 to 5 cm further
+  along the arm and FANG's and POSEIDON's left hand carries a 5 cm sphere (`Bats Emmiter`, layer 24); the script
+  lists them (`differences` in `RE/hitboxes/colliders.json`), the pack does not carry them.
 - `player.camera.aspect` 16:9 (near-plane corners of the camera collision) and `player.aim.muzzle` (a fixed
   stand-in for the animated gun's muzzle) (Task 05).
 - `maps/practice.ron` dummies' `respawn_delay`/`die_in_one_hit` are read from the AimTrainer flags (`respawn=1/5s`,
@@ -142,9 +147,8 @@ Python reference), `pack.rs` (whole pack loads, validates, every file round-trip
 
 ## Deferred (decoded by Task 01, not in the pack yet)
 
-- Exact bone hit colliders (Spine_01/Spine_02/limb capsules on layer 24 PlayerHitCollider, in animated bone space); Task 03
-  uses the root capsule as the body and an (inferred) head sphere (`player.aim`). `WeaponsController._autoShootDelay` 0.2 /
-  `_autoShootGracePeriod` 0.1 (`player_params.csv`).
+- `WeaponsController._autoShootDelay` 0.2 / `_autoShootGracePeriod` 0.1 (`player_params.csv`). (The bone hit
+  colliders came with Task 20: `player.hit`.)
 - `DashPhysicMaterial` (Dash, Slice abilities) friction/bounce: an asset reference, not decoded.
 - Dummy facing in `maps/practice.ron` (AimTrainer bots face Unity yaw -90): only positions (+ respawn flags) are stored.
 - `MapLayout.colliders` holds boxes only; NormalMap's 320 sphere/capsule colliders all sit on inactive PolyPlayer preview rigs, so the list is empty.

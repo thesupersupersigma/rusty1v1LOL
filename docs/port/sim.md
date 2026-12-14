@@ -44,7 +44,7 @@ Numbers come from the data pack (`data/original/*.ron`, [datapack.md](datapack.m
 | `player.rs` | Speed tiers 6 / 4.5 / 2.0 m/s (sprint forced on, crouch = running tier, walk only below a 0.5 tier factor), weapon `BonusMoveSpeedMultiplier` (pickaxe x1.25 = 7.5 m/s), ground lerp `20*dt`, jump 5.5 m/s held 0.2 s (4 ticks), gravity -9.81 + extra -10 (x2 in the near-ground band), air control `Lerp(v, dir*4, airTime*0.15)` with input clamp 1.5, grounded hysteresis 0.08 / 0.2 / 0.5 m, slope limit 45°, crouch/legs collider, fall start Y, `ApplyHit` (armor first, pierce, clamp), heal overshoot to armor, eye height 1.5 (crouched 1.0), hitboxes, the box modes' clamp into the map | `player.md` §3.1–3.4, §4, §6.1; `vThirdPersonMotor.ControlSpeed/AirControl/ControlJumpBehaviour`, `vThirdPersonAnimator.cs:130-160` |
 | `collide.rs` | Oriented boxes and triangle meshes (`Solid`): sphere push-out (meshes: one-sided, from the nearest triangle), ray vs box/mesh/sphere/capsule, box-overlap test | (engine replacement) |
 | `combat.rs` | Level-1 stats, `60/RPM` fire interval, falloff `max(0, 1 - |clamp(d,0,Min) - Max| / (Range - Max))`, `CalculateHitResult` (headshot multiplier per pellet, `< 1 → ceil`, else round half to even), pickaxe `(maxHP + maxArmor) * 10 %`, building damage flat per pellet, spread offset `uniform(±n)` per axis with `n = (aiming ? AimingSpread : DefaultSpread) * (1 + ratio * IncreasePerShot)`, the hybrid pistol's aimed stats, start ammo `ceil(MaxAmmoCapacity * pct)` | `combat.md` §3.1–3.4, §8; `CombatHelper.cs:249-306`, `HitscanWeaponModel.GetShotHitInfos`, `RangedWeaponModel.GetShotOffset`, `HybridHitscanWeaponModel.cs` |
-| `world.rs` | Starting weapons (classic kit, `brainstorm.md` §1.16), hotbar + equip delay, magazine/reload (gradual shotgun shells, firing cancels them), tap-to-fire vs hold, shots from the camera (origin 1.65 m along its axis, 1.15 m aiming; the muzzle instead when something is within 3 m of it on the way), pickaxe swing from `MeleeHitOrigin` (5 rays, then the box cast), pellet combining (first pellet's distance), nearest-hit ray, death, respawn `max(RespawnDelay, 2 s)` at a random single spawn, `RespawnStartingArmor`, spawn immunity, siphon, fall damage `(int)(curve(x/9.9) * 100)` piercing armor, dummies (`StartingBot*`, 5 s respawn, one-hit flag); building placement/validation/damage/edit/collapse, doors, moving a player out of a new shape; map boundaries | `player.md` §3.4, §6; `combat.md` §3.2; `modes.md` §8.1–8.2; `building.md` §3–6; `RangedWeaponModel.cs:20-60`, `MeleeWeaponModel.cs:138-146`, `DoorOption.cs:67-135`, `Door.cs:8`, `EditingManager.cs:290-`, `BuildingPart.cs:154-`, `PlayerBoundaries.cs`, `Map.cs:95-96` |
+| `world.rs` | Starting weapons (classic kit, `brainstorm.md` §1.16), hotbar + equip delay, magazine/reload (gradual shotgun shells, firing cancels them), tap-to-fire vs hold, shots from the camera (origin 1.65 m along its axis, 1.15 m aiming; the muzzle instead when something is within 3 m of it on the way), pickaxe swing from `MeleeHitOrigin` (5 lines, then the box cast, on the swing's `MeleeSwingHit` event; bots overlap a box), pellet combining (first pellet's distance), nearest-hit ray, death, respawn `max(RespawnDelay, 2 s)` at a random single spawn, `RespawnStartingArmor`, spawn immunity, siphon, fall damage `(int)(curve(x/9.9) * 100)` piercing armor, dummies (`StartingBot*`, 5 s respawn, one-hit flag); building placement/validation/damage/edit/collapse, doors, moving a player out of a new shape; map boundaries | `player.md` §3.4, §6; `combat.md` §3.2; `modes.md` §8.1–8.2; `building.md` §3–6; `RangedWeaponModel.cs:20-60`, `MeleeWeaponModel.cs:138-146`, `DoorOption.cs:67-135`, `Door.cs:8`, `EditingManager.cs:290-`, `BuildingPart.cs:154-`, `PlayerBoundaries.cs`, `Map.cs:95-96` |
 | `building.rs` | Facing quantisation (`GetAngles`, applied to the Unity yaw so 45° ties match), snap formulas (`Round` = half to even), virtual planes (wall / floor bottom-top, lowered a storey when above the player's middle / 35° ramp), slot identity incl. the roof/ramp pair rule, every shape's prefab colliders (boxes and the original low-poly meshes), door panels and hinges, edit boxes, support adjacency; edit tiles (the ramp's flat `EditLayout` grid) and `RampEdit`, the ramp's drag-a-path tile picking for clients and tests (`GetStateByToggled` masks, reset to the full ramp along the current rotation) | `building.md` §3.1, §4, §5, §6; the four `Resources/*.prefab`; `DirectionalEditableBuilding.cs`, `RampBuilding.cs:18-132` |
 | `rng.rs` | Seeded SplitMix64 | replaces `Random.InitState` (`combat.md` §7) |
 
@@ -71,20 +71,23 @@ changes the piece under the crosshair, or else your own in-range piece whose edi
    downward probe. Within the grounded hysteresis the feet snap down instead of extra gravity pulling
    them; a body pushed up a ramp stays grounded. No friction-material swapping, no step-up
    (the prefab has `CheckForStepOffset = 0`); the round capsule bottom climbs small lips.
-   Crouching swaps to the legs capsule as in the prefab, so the transform sits 0.157 m lower.
-   No god mode. Knockback (Task 13, explosions: `projectile::knockback`, `Avatar::knockback`) keeps the
+   Crouching swaps to the legs capsule as in the prefab; its bottom is level with the root capsule's (to 4 mm), so
+   the transform stays where it was (since Task 20; before, the legs capsule's own offset and scale were left out
+   and a crouched body sat 0.157 m too low). God mode (the flight while waiting to dive) since Task 20
+   ([modes-br.md](modes-br.md) §2). Knockback (Task 13, explosions: `projectile::knockback`, `Avatar::knockback`) keeps the
    original's velocity factors and loss of control; dive/glide and bounce pads came with Task 12.
 4. **Camera and shots.** The original moves its camera once per rendered frame; the sim runs the
    frame-rate dependent zoom and recoil lerps in 60 Hz sub-steps **(inferred)**, with a 16:9 near
    plane for the collision rays **(inferred)**. The muzzle is a fixed point of the body
-   **(inferred)** (`player.aim.muzzle`) instead of the animated gun. The pickaxe's box cast is 3 × 3
-   rays **(inferred)**, and the swing resolves on the trigger tick, not on the animation event. The
-   invisible building "Plane" layer does not stop the camera.
+   **(inferred)** (`player.aim.muzzle`) instead of the animated gun. The pickaxe's cast is the original's
+   since Task 20 ("Task 20" below): five lines, then a real box cast, 3 ticks after the trigger (the swing's
+   animation event). The invisible building "Plane" layer does not stop the camera.
 5. **Spread ratio.** The shooter's client used the crosshair's UI size (frame-rate and layout
    dependent); the sim uses `_defaultSpreadRatio` 0.5, which is what every other client computed for
    the same shot. Bloom is therefore constant (`1 + 0.5 * IncreasePerShot`).
-6. **Hitboxes.** Body = the root capsule (layer Player is in the shot mask); head = a sphere
-   **(inferred)** (`player.aim`, datapack.md). The real bone colliders follow the animation.
+6. **Hitboxes.** Since Task 20 a shot hits the original's colliders: the root, legs and crawl capsules, the feet,
+   the ten bone capsules and the head capsule, with their real sizes and layers ("Task 20" below). They stand in
+   a reference pose per stance **(inferred)**; the original's bone colliders follow the animation frame by frame.
 7. **Building.** The virtual planes and snap formulas are the original's, now fed with the camera
    ray; the raycast against existing pieces and the 3-step fallback cascade are replaced by one
    fallback slot (the cell in front). Support/adjacency uses piece bounds that share an edge or face
@@ -98,8 +101,8 @@ changes the piece under the crosshair, or else your own in-range piece whose edi
    checkpoints.
 9. **Timers on ticks.** Reload 2.24 s = 45 ticks (2.25 s); everything else in the classic kit lands
    on whole ticks. The fire cooldown allows 1e-4 s of f32 slack (60/46.153847 RPM is 1.3000001 s).
-10. **Auto-reload** when the magazine empties **(inferred)**; projectile and burst weapons are not
-    implemented (the classic kit has none).
+10. **Auto-reload** when the magazine empties is the original's (checked in Task 20, "Task 20" below). The equip
+    delay is this port's fire cooldown, so a dry-fire click during it is not swallowed **(inferred)**.
 
 ## Match flow (Task 08)
 
@@ -252,20 +255,127 @@ controller in the original, and ours by its own input.
   (`crates/sim/tests/projectile.rs` `SCENARIO_HASH`, `0x5853_4e76_1315_9cab` → `0x9d90_78e4_02b4_023a`) did: its walk
   to the platform meets a training target. The client's smoothness test now walks clear of the Practice dummies.
 
+## Task 20: the gameplay rows
+
+Five rows of `parity.md` ("missing" or "(inferred)" until v0.19). `DEC` = `ignored/decompiled/1v1/`, `EXP` = the Unity
+export. Tests: `crates/sim/tests/task20.rs`; scenarios `hitboxes`, `pickaxe_swing`, `decoy_knockback`, `dry_fire`.
+God mode is in [modes-br.md](modes-br.md) §2, the decoy's knockback in [abilities.md](abilities.md) "Shadow".
+
+### Hitboxes: the colliders a shot can hit
+
+What the original tests (all 1:1):
+
+| Rule | Original |
+|---|---|
+| A hitscan shot is `Physics.RaycastNonAlloc(ray, Range, HitLayerMask)` with the default trigger interaction; the hits are sorted and the **nearest** one is the hit (`MaxTargetsHit` 1) | `DEC/HitscanWeaponModel.cs:68-121, 165-180`, `DEC/UnityUtils/PhysicsUtils.cs:24-28` |
+| `HitLayerMask` = buildings + players + other; the players' part is layers 8 Player, 19 OurPlayer, 21 PlayerHead, 24 PlayerHitCollider, 31 BotPlayer | `DEC/WeaponsController.cs:312-316`; `EXP/Assets/Resources/PolyPlayer.prefab` `_playersLayerMask` 2166882560; `EXP/ProjectSettings/TagManager.asset` |
+| Queries hit triggers, so the bone capsules (triggers) count | `EXP/ProjectSettings/DynamicsManager.asset` `m_QueriesHitTriggers: 1` |
+| The shooter's own colliders are skipped | `HitscanWeaponModel.ShouldIgnoreHit` (`:109-116`) |
+| A headshot is a hit on a collider **tagged `Head`** (and a weapon that can headshot); every other collider of the player is a body hit | `DEC/PlayerController.cs:660-675` |
+| The hit-box size multiplier (`HitBoxSizeMultiplier`, head × 2 of it) is remote config, 1 without it: the prefab's sizes | `DEC/PlayerController.cs:39-45, 782-`, `DEC/PlayerGameplaySettings.cs:6` |
+| Crouching and crawling switch the root capsule off, for the owner and for everyone else's copy | `DEC/Invector/CharacterController/vThirdPersonController.cs:105-131`, `DEC/PlayerController.cs:896-899` |
+
+The colliders of `PolyPlayer.prefab` on those layers (16; sizes in metres with the bone's scale and the root's 0.95):
+
+| Collider | Layer, tag | Shape | Meaning |
+|---|---|---|---|
+| `PolyPlayer` (the root) | 8, Player | capsule r 0.285, 1.43 tall, upright | body; off while crouched or crawling |
+| `LegsCollider` | 8, LegsCollider | capsule r 0.293, 0.88 tall, upright, bottom level with the root's | body (a trigger while standing, still hit) |
+| `CrawlCollider` | 8, LegsCollider | capsule r 0.293, 0.88 long, **lying front to back** at 0.39 m | body: it reaches 0.44 m in front of and behind the axis, 0.15 m past the root capsule |
+| `Ball_L`, `Ball_R` (the feet) | 8, Untagged | spheres r 0.063 / 0.067 | body |
+| `Spine_01` (chest), `Spine_02` (pelvis) | 24 | capsules r 0.162 / 0.168 | body |
+| `Shoulder_L/R`, `Hand_L/R` (upper and lower arm) | 24 | capsules r 0.066 / 0.049 | body |
+| `UpperLeg_L/R`, `LowerLeg_L/R` | 24 | capsules r 0.076 / 0.067 | body |
+| `HeadCollider` | 21, **Head** | capsule r 0.123, 0.35 tall (16 × 45 units × the object's scale 0.0081 × 0.95) | **headshot** |
+
+Not hit by shots: `Root/Collider` (a 8 cm sphere tagged `Head`, but on layer 25 PlayerNoCollision), `AutoAim` (22),
+`AutoShootCanceller` (25, inactive), `ReviveCollider` (20). `tools/scripts/player_hit_colliders.py` reads all of this
+and compares the eleven skin packs, the two zombies and `BattleRoyaleBot` with it: nine packs, the zombies and the bot
+are identical; **APOCALYPSE**'s `Shoulder_L`, `Hand_L` and `Hand_R` capsules sit 3 to 5 cm further along the arm, and
+**FANG** and **POSEIDON** carry a 5 cm sphere (`Bats Emmiter`, layer 24) on the left hand. The port uses one table,
+the prefab's own (those three differences are **not ported**: the sim does not know a player's skin pack).
+
+The port (`player.hit` in `player.ron`, `Avatar::hit_colliders`, `World::cast`): every collider above as a capsule,
+the nearest along the ray decides, a headshot when it is the head. **(inferred): where they stand.** The original's
+bone colliders follow the animation frame by frame; the sim has no animation, so they stand where the **first frame
+of the stance's base-layer clip** puts the bones (from the Unity bake, `docs/port/character.md` §5), turned with the
+body's yaw:
+
+| Stance (`Avatar::hit_stance`) | Clip | Head centre above the transform | Colliders |
+|---|---|---|---|
+| standing (also jumping and falling) | `IdleUnarmed` | 1.48 m | 16 |
+| crouched | `Crouch_Idle` | 0.90 m | 15 (no root capsule) |
+| downed (crawling) | `crawling_idle` | 0.59 m | 15 (no root capsule) |
+| diving | `DiveFast` | 0.74 m **below** it (the clip turns the body head down around the transform) | 16 |
+| gliding | `Gliding` | 1.47 m | 16 |
+
+Not followed: the walk and run cycles, the weapon layer's arm poses (the arms hang as in the unarmed idle), the aim's
+lean and the head's pitch (`PlayerIK`), foot IK, the blend between `Falling` and `DiveFast` by dive strength. What
+this changes for a player: the head is a smaller target (r 0.123 instead of the invented 0.152 sphere) and 10 cm
+higher; shoulders, feet and the crawl capsule now count as body hits; a crouched player's head is where the crouch
+animation has it.
+
+Other casts keep their own layers: projectiles test the layer-8 colliders and, when they can headshot, the head
+capsule, never the bone capsules (`_collisionLayers` of the projectile prefabs: Player and PlayerHead at most);
+explosions and the abilities' casts keep the solid capsule (`Avatar::hitboxes`: the root's, the legs' while crouched)
+with the head now the real capsule. Bots aim at `CenterPosition` heights (`brbots::CENTER`, `HIP`, `bot::CHEST`), which
+lie inside these colliders in every stance they are used for: unchanged.
+
+**The legs capsule** (found on the way): `LegsCollider` and `CrawlCollider` are child objects at (0, -0.164, 0) with
+scale 1.02875, which the Task 01 table left out. With them the legs capsule's bottom is level with the root
+capsule's (to 4 mm), so **crouching no longer drops the body's transform by 0.157 m**: a crouched player's camera,
+model and hitboxes are 0.157 m higher than in v0.19 (`player.body.legs_capsule`, `crawl_capsule`).
+
+### The pickaxe and every melee weapon
+
+| Rule | Original | Port |
+|---|---|---|
+| The hit happens on the swing's `MeleeSwingHit` animation event: 0.1299 s into `swing left`, 0.1348 s into `swing right` (the two swings alternate), both 3 ticks | `DEC/MeleeWeaponModel.cs:25-31, 60-76`; `EXP/Assets/AnimationClip/swing left.anim`, `swing right.anim` `m_Events` | 1:1 in ticks: `Avatar::swing`, `player.aim.melee_hit_time`; `ShotFired` (the swing) at the trigger, `Hit` 3 ticks later |
+| The event goes to the weapon held then; a dead player or one not holding a weapon gets none | `DEC/WeaponsController.cs:2068-2074` | 1:1: no hit after a switch to a gun or to building, or when dead |
+| It uses the aim point of that moment (`AimPointHit`), from `MeleeHitOrigin` (0.32 m behind the player, 1.14 m up) | `MeleeWeaponModel.cs:138-146` | 1:1 (`World::swing_hit`) |
+| `PyramidRaycasts`: an `OverlapBox` of `_hitBoxCastExtends` (0.4, 0.3, 1.2 as half extents) around the origin; if anything is in it, five line casts from the origin to the box's front: its centre, then top-left, top-right, bottom-left, bottom-right as seen along the swing (`DebugExtension.Box`'s "front" is local -z and the box looks backwards); the first that hits is the hit | `DEC/UnityUtils/PhysicsUtils.cs:7-22`; `DebugExtension.Box` (decompiled from `DebugDrawingExtension.dll`) | 1:1; the overlap test only skips the lines when the box is empty, where no line could hit, so it is not computed |
+| Else `Physics.BoxCast(origin, _hitBoxCastExtends, dir, LookRotation(dir), Stats.Range)`: the box sweeps `Range` (3 m), the first collider it comes to touch is the hit | `MeleeWeaponModel.cs:146` | the box itself (`World::box_cast`, `Solid::overlaps_obb`): tested every 0.25 m (it is 2.4 m long) and bisected. **(inferred)**: a collider the box overlaps where it starts is not reported (as Unity's sphere cast); the hit point is the target's point nearest the box's centre |
+| Bots do not cast: `OverlapBox` of `_botsMeleeOverlapBoxExtents` (0.6, 0.3, 1.4) around the origin along the aim line; the first collider that is not their own is hit, at the aim point | `MeleeWeaponModel.cs:78-106` | 1:1 box (`World::bot_swing`): it reaches 1.72 m **behind** the bot too. **(inferred)**: which collider PhysX lists first (and its 6-collider buffer, which the bot's own colliders can fill) cannot be known: a player or bot in the box before a decoy or construct, before a build or the map, the nearest first |
+| The same extents on every melee prefab (`Pickaxe`, `Pickaxe_0`, `Axe FireAxe`) | `EXP/Assets/GameObject/*.prefab` | one value in `player.aim` (`melee_box_half`, `melee_bot_box_half`); datagen fails if they differ |
+
+### The empty magazine (difference 10)
+
+Checked against the code: the sim already did the first two; the third and the click are new.
+
+| Rule | Original | Port |
+|---|---|---|
+| The shot that empties the magazine starts the reload at once, if ammo is left | `DEC/WeaponModel.cs:287-291` (`Fire`), `:294-307` (`Reload`) | 1:1 |
+| A trigger pull that cannot fire on an empty magazine reloads if ammo is left (held for hold-to-fire weapons, the press for the others) | `DEC/WeaponsController.cs:1047-1075` (`TryFireWeapon`) | 1:1 |
+| Equipping a weapon with an empty magazine reloads it; putting it away cancels the reload | `DEC/WeaponModel.cs:251-271` | 1:1 (new) |
+| A first click on an empty magazine with no ammo left plays the empty-clip effects | `WeaponsController.cs:1066-1071` | `SimEvent::DryFire { player, slot }` (new), once per press. **(inferred)**: the original swallows the click during the equip delay, which here is the fire cooldown and cannot be told from the fire interval: not swallowed |
+| Any round left fires (`CurrentMagazine != 0`), the magazine clamps at 0 (`AmmoPerShot` 2 on one weapon) | `DEC/WeaponModel.cs:233-249, 355` | 1:1 (was `magazine >= AmmoPerShot`) |
+
+### State and events added
+
+`Avatar::swing` (ticks to the swing's hit) and `mobility::Decoy::knockback` are new fields of the world's state
+(both hashed only while they run), and `SimEvent::DryFire` is a new last variant: **the snapshot's and the events'
+wire format changed** (the protocol version must go up with them).
+
+**Hashes** (deliberate): of the 26 `simcli` scenarios of v0.19, two changed. `dummies`: aimed at the old head sphere,
+two rifle shots now land on the body (30 instead of 60, so dummy #3 survives) and the pickaxe's hits come 3 ticks
+after each swing. `recoil`: one SCAR shot that went past the dummy into the ground now hits one of its limb or foot
+colliders (10 armor more). The `emote` test's hash (`crates/sim/tests/emote.rs`) changed because its pickaxe swing is
+still pending at the end. New scenarios: `hitboxes`, `pickaxe_swing`, `decoy_knockback`, `dry_fire`.
+
 ## (inferred) list
 
-Head hitbox (radius 0.16 × 0.95, centre at the capsule top); dummy immunity none; dummies do not
+Where the hit colliders stand (a reference pose per stance, Task 20); dummy immunity none; dummies do not
 move or fall (static targets, feet at y 0 under the 0.09 plane); random single spawn on respawn;
-auto-reload; adjacency rule; `timeBetweenBuilds` 0.01 s; the ramp rises along the facing direction;
+adjacency rule; `timeBetweenBuilds` 0.01 s; the ramp rises along the facing direction;
 left/right of edit tiles (datapack.md); the 60 Hz camera sub-steps, 16:9 near plane, muzzle point
-and melee box rays (difference 4).
+(difference 4); the melee box cast's hit point and a bot's choice among the colliders in its box (Task 20).
 
 ## Open questions
 
 1. Real crosshair bloom needs `CrosshairController`'s scene sizes (`_defaultSpread`, `_minSpread` 10,
    `_maxSpread` 50) and a frame-rate model; worth it only if aim feel differs in play.
-2. Bone hit colliders for the animated `PolyPlayer` (Task 07 animation data) would replace the head
-   sphere and give the real muzzle.
+2. The hit colliders are the real ones since Task 20, in a reference pose; following the animation (and the real
+   muzzle) would need the animator's state in the sim.
 3. The original's ramp rush relies on raycasts hitting the ramp being stood on; with the plane-only
    aim, a new ramp lands one storey up only once the feet are in the upper part of the current ramp
    (see `tests/building.rs::ramp_rush_climbs`). Check against real play.
