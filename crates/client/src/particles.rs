@@ -508,6 +508,22 @@ pub struct LineDef {
     pub material: Mat,
     pub clip: std::collections::HashMap<String, Vec<[f32; 4]>>,
     pub clip_length: f32,
+    /// The Tesla Cannon's bolt shader (`special_weapon_assets.py`): its texture is this many rows, one shown at a
+    /// time, this many a second, and runs along the line this many times a second. 0 rows: a plain texture.
+    pub flipbook: [f32; 3],
+}
+
+impl LineDef {
+    /// Where `uv` of the line is in the sheet at `time` seconds (Unity's V goes up, Bevy's down).
+    pub fn in_sheet(&self, [u, v]: [f32; 2], time: f32) -> [f32; 2] {
+        let [rows, flips, scroll] = self.flipbook;
+        if rows <= 0.0 {
+            return [u, v];
+        }
+        // Whole turns of the texture (it repeats) are left out: the numbers stay small.
+        let row = (time * flips).ceil().rem_euclid(rows);
+        [u + (time * scroll).fract(), 1.0 - (1.0 - v + row) / rows]
+    }
 }
 
 // ------------------------------------------------------------------------------------------------ random
@@ -1996,8 +2012,9 @@ pub fn line_mesh(def: &LineDef, from: Vec3, to: Vec3, age: f32, eye: Vec3) -> (M
 }
 
 /// A `LineRenderer` through `points` (world): its width (`widthMultiplier` x `widthCurve`) and colour
-/// (`colorGradient`) run along its length, its texture is stretched over it or tiled per metre (`textureMode`).
-pub fn path_mesh(def: &LineDef, points: &[Vec3], eye: Vec3) -> Mesh {
+/// (`colorGradient`) run along its length, its texture is stretched over it or tiled per metre (`textureMode`);
+/// `time` (s) picks the row of a sheet.
+pub fn path_mesh(def: &LineDef, points: &[Vec3], eye: Vec3, time: f32) -> Mesh {
     let (mut pos, mut uv, mut col, mut idx) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let total: f32 = points.windows(2).map(|w| w[0].distance(w[1])).sum();
     if def.width > 0.0 && total > 1e-4 {
@@ -2024,6 +2041,7 @@ pub fn path_mesh(def: &LineDef, points: &[Vec3], eye: Vec3) -> Mesh {
             })
             .collect();
         ribbon(&strip, eye, &mut pos, &mut uv, &mut col, &mut idx);
+        uv.iter_mut().for_each(|x| *x = def.in_sheet(*x, time));
     }
     finish(pos, uv, col, idx)
 }
@@ -2728,7 +2746,7 @@ mod tests {
         };
         // Three points: a strip of six vertices, 0.5 wide.
         let pts = [Vec3::ZERO, Vec3::X, Vec3::new(1.0, 1.0, 0.0)];
-        let m = path_mesh(&def, &pts, Vec3::Z * 5.0);
+        let m = path_mesh(&def, &pts, Vec3::Z * 5.0, 0.0);
         let Some(bevy::mesh::VertexAttributeValues::Float32x3(pos)) =
             m.attribute(Mesh::ATTRIBUTE_POSITION)
         else {
@@ -2738,7 +2756,20 @@ mod tests {
         let width = Vec3::from(pos[0]).distance(Vec3::from(pos[1]));
         assert!((width - 0.5).abs() < 1e-5);
         // One point is no line: only `finish`'s invisible placeholder triangle (3 vertices at the origin).
-        assert_eq!(path_mesh(&def, &pts[..1], Vec3::Z).count_vertices(), 3);
+        assert_eq!(path_mesh(&def, &pts[..1], Vec3::Z, 0.0).count_vertices(), 3);
+    }
+
+    #[test]
+    fn a_sheet_shows_one_row_after_the_other() {
+        let mut def = LineDef::default();
+        assert_eq!(def.in_sheet([0.3, 0.8], 7.0), [0.3, 0.8]);
+        def.flipbook = [11.0, 20.0, 1.0];
+        // Unity's uv (0.25, 0) at 0.12 s: row ceil(2.4) = 3 of 11 from the bottom, run along by 0.12.
+        let [u, v] = def.in_sheet([0.25, 1.0], 0.12);
+        assert!((u - 0.37).abs() < 1e-5 && (v - (1.0 - 3.0 / 11.0)).abs() < 1e-5);
+        // Its other edge is the next row's start, and after 11 rows (0.55 s) it begins again.
+        assert!((def.in_sheet([0.25, 0.0], 0.12)[1] - (1.0 - 4.0 / 11.0)).abs() < 1e-5);
+        assert!((def.in_sheet([0.25, 1.0], 0.67)[1] - v).abs() < 1e-5);
     }
 
     #[test]

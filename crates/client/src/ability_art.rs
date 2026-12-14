@@ -26,12 +26,14 @@ use crate::scene::MainCamera;
 const FILE: &str = "abilities/abilities.ron";
 /// More effect tables in the same layout (Task 20; only `effects`, `textures`, `repeat` and `lines` are read):
 /// the building pieces' (`tools/scripts/building_fx_assets.py`), the skins' (`skin_fx_assets.py`), the
-/// weapons' (`weapon_fx_assets.py`) and the UI's (`ui_particle_assets.py`). Each is optional; its files are next to it.
-const PACKS: [&str; 4] = [
+/// weapons' (`weapon_fx_assets.py`), the UI's (`ui_particle_assets.py`) and the railgun's and the Tesla Cannon's
+/// (`special_weapon_assets.py`). Each is optional; its files are next to it.
+const PACKS: [&str; 5] = [
     "fx_building/fx.ron",
     "fx_skins/fx.ron",
     "fx_weapons/fx.ron",
     "fx_hud/fx.ron",
+    "fx_special/fx.ron",
 ];
 /// A Unity point light of intensity 1 lights a surface 1 m away as a directional light of intensity 1 does
 /// (URP's inverse-square falloff); the scene's sun is 7500 lux for Unity's 1 (`scene.rs`), and a point light's
@@ -575,7 +577,7 @@ fn lines(
             particles::line_mesh(def, line.from, line.to, line.age, eye)
         } else {
             (
-                particles::path_mesh(def, &line.path, eye),
+                particles::path_mesh(def, &line.path, eye, time.elapsed_secs()),
                 Vec4::from(def.material.tint),
             )
         };

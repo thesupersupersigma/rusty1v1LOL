@@ -734,6 +734,8 @@ pub struct Body<'a> {
     pub aqua_cannon: bool,
     /// `IsDiving` (on while gliding too) with `DivingStrength`, and `IsGliding` (`vThirdPersonMotor.cs:153, 221-224`).
     pub dive: crate::player::Dive,
+    /// The railgun charges: in the aim pose until it is over (`WeaponsController.cs:424, 2263-2275`).
+    pub charging: bool,
     /// `PlayerRevive.ToggleRevivingAnimation`: the `IsReviving` bool while picking a teammate up.
     pub reviving: bool,
 }
@@ -744,6 +746,10 @@ pub enum Cue {
     Shot,
     Reload,
     Jump,
+    /// `TriggerChannelAnimation(ChannelAnimationTrigger)`: a potion's `Drinking` (`Healing Potion.asset`, `Shield
+    /// Potion.asset`; the railgun's is its aiming trigger: [`Body::charging`]), and the idle one when a channel ends.
+    Drink,
+    ChannelEnd,
     /// `AbilityEvent::Used`: the slot's ability (its class) was performed.
     Ability(crate::abilities::Class),
 }
@@ -853,7 +859,7 @@ pub fn drive(
         let shot = cues.contains(&Cue::Shot);
         // The aim pose: on while aiming, and for 1 s after the last shot or aim; firing from the
         // hip raises it (`:1247-1253`), aiming raises it (`:2104`), its end sets idle (`:425-436`).
-        if b.aiming || shot {
+        if b.aiming || shot || b.charging {
             if !d.posed && !w.aiming_trigger.is_empty() {
                 p.trigger(g, &w.aiming_trigger);
             }
@@ -874,6 +880,12 @@ pub fn drive(
         }
         if cues.contains(&Cue::Reload) {
             p.trigger(g, &w.reload_trigger); // `:2287-2288`
+        }
+        if cues.contains(&Cue::Drink) {
+            p.trigger(g, "Drinking"); // `:1083`
+        }
+        if cues.contains(&Cue::ChannelEnd) {
+            p.trigger(g, &w.idle_trigger); // `:1199-1205`
         }
     } else {
         let m = damp(p.get(g, "MovesetId"), 0.0, 0.1, dt);

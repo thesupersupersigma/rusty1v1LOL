@@ -89,16 +89,15 @@ def tables(paths, textures):
     return effects, sorted(nodes, key=lambda n: n["effect"])
 
 
-def main():
+def write(out, script, effects, textures, **more):
+    """`fx.ron` in `abilities.ron`'s layout and its textures, in folder `out`."""
     from PIL import Image
 
-    textures = {}
-    effects, nodes = tables(A.guid_paths(), textures)
-    os.makedirs(os.path.join(OUT, "textures"), exist_ok=True)
+    os.makedirs(os.path.join(out, "textures"), exist_ok=True)
     files = {"__map": True}
     for name, src in textures.items():
         files[name] = f"textures/{name}.png"
-        dst = os.path.join(OUT, files[name])
+        dst = os.path.join(out, files[name])
         if src == A.DEFAULT_PARTICLE:
             A.default_particle(dst)
             continue
@@ -108,9 +107,15 @@ def main():
             img.resize((img.size[0] // k, img.size[1] // k), Image.LANCZOS).save(dst)
         else:
             shutil.copyfile(src, dst)
-    with open(os.path.join(OUT, "fx.ron"), "w", encoding="utf-8") as f:
-        f.write("// Written by tools/scripts/ui_particle_assets.py from the AssetRipper export; docs/port/ui.md §21.3.\n"
-                + A.ron({"version": 2, "effects": effects, "textures": files, "ui": nodes}) + "\n")
+    with open(os.path.join(out, "fx.ron"), "w", encoding="utf-8") as f:
+        f.write(f"// Written by tools/scripts/{script} from the AssetRipper export; docs/port/assets.md.\n"
+                + A.ron({"version": 2, "effects": effects, "textures": files, **more}) + "\n")
+
+
+def main():
+    textures = {}
+    effects, nodes = tables(A.guid_paths(), textures)
+    write(OUT, "ui_particle_assets.py", effects, textures, ui=nodes)
     print(f"{len(nodes)} UI nodes, {sum(len(v) for k, v in effects.items() if k != '__map')} emitters, "
           f"{len(textures)} textures -> {OUT}")
 

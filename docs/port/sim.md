@@ -313,9 +313,9 @@ The original's bone colliders are children of the bones, so they go where its `A
 | Step | Where | What |
 |---|---|---|
 | The Animator | `animator.rs` (was the client's; both use it) | `PlayerAnimator`'s six layers, driven by the sim's state and events of the tick: locomotion blends, crouch, crawl, jumps, reload, shots, pickaxe swings, emotes, ability poses; new in Task 23 (drawn too): `IsDiving`, `IsGliding`, `DivingStrength` (`vThirdPersonAnimator.cs:75-81`) and `IsReviving` (`PlayerRevive.cs:137-141`) |
-| The bones | `rig.rs` `Def::pose` | `hit_poses.ron` ([datapack.md](datapack.md)): the 23 bones from the hips to the colliders and the weapon's socket in all 104 clips (and the 3 mirrored ones), from the Unity bake, as key frames within 0.5 degrees and 1 mm of it; blended by weight within a layer, layers over each other by their masks, the additive Shot layer as the change from its first frame |
+| The bones | `rig.rs` `Def::pose` | `hit_poses.ron` ([datapack.md](datapack.md)): the 24 bones from the hips to the colliders and the weapon's socket in all 104 clips (and the 3 mirrored ones), from the Unity bake, as key frames within 0.5 degrees and 1 mm of it; blended by weight within a layer, layers over each other by their masks, the additive Shot layer as the change from its first frame |
 | The arms | `ik.rs` (was the client's; both use it) | `PlayerIK` while the aim pose is on: the right arm and hand turn the weapon to the aim point, the left hand holds it |
-| The colliders | `rig.rs`, `World::hit_colliders` | the 14 bone colliders on those bones; the root, legs and crawl capsules by the stance, as the original switches them; all turned with the body's yaw |
+| The colliders | `rig.rs`, `World::hit_colliders` | the 13 bone colliders on those bones; the root, legs and crawl capsules by the stance, as the original switches them; all turned with the body's yaw |
 
 `World::step` animates every living body at its end, so a shot of tick n meets the pose of tick n - 1, as a shot in
 `Update` meets the last frame's. A (re)spawn starts a fresh Animator. A pose is only worked out when a cast comes within
@@ -373,6 +373,26 @@ Checked against the code: the sim already did the first two; the third and the c
 | Equipping a weapon with an empty magazine reloads it; putting it away cancels the reload | `DEC/WeaponModel.cs:251-271` | 1:1 (new) |
 | A first click on an empty magazine with no ammo left plays the empty-clip effects | `WeaponsController.cs:1066-1071` | `SimEvent::DryFire { player, slot }` (new), once per press. **(inferred)**: the original swallows the click during the equip delay, which here is the fire cooldown and cannot be told from the fire interval: not swallowed |
 | Any round left fires (`CurrentMagazine != 0`), the magazine clamps at 0 (`AmmoPerShot` 2 on one weapon) | `DEC/WeaponModel.cs:233-249, 355` | 1:1 (was `magazine >= AmmoPerShot`) |
+
+### Weapons that charge or hit several targets (Task 23)
+
+The railgun, the flamethrower and the Tesla Cannon (`MaxTargetsHit` 2, 8, 8; every other weapon 1). Until Task 23 the sim
+shot all three as one thin ray at one target, at once. Tests: `crates/sim/tests/special_weapons.rs`.
+
+| Rule | Original | Port |
+|---|---|---|
+| A weapon with `HasChannelTime` starts its channel instead of firing; when `ChannelTime` (railgun 1.5 s) is over it fires by itself; moving at `ChannelMoveSpeedMultiplier` (0.7) meanwhile | `DEC/WeaponsController.cs:1077-1085`, `DEC/PlayerChannellingController.cs:81-98, 146-158` | 1:1: `Avatar::channel` (as the potions), 30 ticks; `ChannelStarted`, `ChannelEnded { used }` |
+| A weapon switch, the building state, an ability or dying stops it; a jump does not, but stops a potion | `PlayerChannellingController.cs:56-79, 132-139, 170-173` | 1:1 (`World::stop_channel`); new for the potions too: until Task 23 a jump or an ability left them channelling |
+| Every collider on the way is met, the nearest first; a player counts once, at most `MaxTargetsHit` players; a wall or build counts against `MaxTerrainPierceCount` (railgun 1, the others 0): past it a ray stops, a sphere or box goes on to what has a clear line to the fire origin | `DEC/HitscanWeaponModel.cs:123-163` | 1:1 (`World::pierce`) |
+| `RaycastType`: the railgun a ray; the flamethrower a sphere of `SphereCastSize` 0.8 m radius; the Tesla Cannon a box `BoxCastSize` 5 x 3 m | `HitscanWeaponModel.cs:165-183` | 1:1; the sphere and the box are stepped every 0.25 m and the touch bisected. A collider they start on is hit at distance 0 and the world's origin, as Unity documents for these casts |
+
+Where they are: the original's WeaponTest plays with the player's loadout (`_usesLoadout` 1), so any weapon can be brought;
+loadouts are off here (brainstorm 1.16), so WeaponTest's floor has the railgun and the Tesla Cannon in the flamethrower's row,
+8 and 16 m along it **(inferred place;** `items::stock`**)**.
+
+**Hashes:** `crates/sim/tests/projectile.rs`' two WeaponTest scenarios changed, because pickups are hashed and there are two
+more: `SCENARIO_HASH` `0x9d90_78e4_02b4_023a` → `0x9686_8ee4_a056_5721`, `SCRIPT_HASH` `0xac5f_f53d_c587_9ac6` →
+`0xf9df_90dd_9eba_ab91`. No `simcli` scenario has these weapons: all 30 hash as before.
 
 ### State and events added
 

@@ -8,6 +8,7 @@
 //! client's world animates its own, for its prediction.
 use glam::{Quat, Vec2, Vec3};
 use rusty1v1_data::animator::{AnimatorFile, WeaponGrip};
+use rusty1v1_data::combat::ChannelType;
 use rusty1v1_data::hit_poses::{nlerp, HitPosesFile};
 use rusty1v1_data::locker::{Emote, EmoteKind};
 use rusty1v1_data::DataPack;
@@ -51,6 +52,13 @@ pub fn cues(w: &World, events: &[SimEvent]) -> (Vec<(EntityId, Cue)>, Vec<Entity
             SimEvent::ShotFired { player, .. } => cues.push((player, Cue::Shot)),
             SimEvent::ReloadStarted { player, .. } => cues.push((player, Cue::Reload)),
             SimEvent::Jumped { player } => cues.push((player, Cue::Jump)),
+            SimEvent::ChannelStarted { player, .. } if !charging(w, player) => {
+                cues.push((player, Cue::Drink))
+            }
+            // The railgun's shot keeps its pose.
+            SimEvent::ChannelEnded { player, used, .. } if !(used && charges(w, player)) => {
+                cues.push((player, Cue::ChannelEnd))
+            }
             SimEvent::Respawned { player, .. } | SimEvent::Spawned { player, .. } => {
                 fresh.push(player)
             }
@@ -66,6 +74,17 @@ pub fn held(a: &Avatar) -> Option<usize> {
         .get(usize::from(a.slot))
         .filter(|_| a.building.is_none() && a.downed.is_none())
         .map(|s| s.def)
+}
+
+/// Does `id` hold a weapon that charges (the railgun)?
+fn charges(w: &World, id: EntityId) -> bool {
+    let def = w.avatar(id).and_then(held).map(|d| &w.cfg.kit[d]);
+    def.is_some_and(|d| d.has_channel_time && d.channel_type == ChannelType::Railgun)
+}
+
+/// Is `id`'s railgun charging?
+pub fn charging(w: &World, id: EntityId) -> bool {
+    w.avatar(id).is_some_and(|a| a.channel.is_some()) && charges(w, id)
 }
 
 impl Anim {
@@ -102,6 +121,7 @@ impl Anim {
                 })
             }),
             dive: a.dive,
+            charging: charging(w, a.id),
             reviving: w.avatars.iter().any(|v| {
                 v.downed
                     .and_then(|d| d.revive)

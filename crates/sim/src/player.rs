@@ -94,8 +94,8 @@ pub struct Avatar {
     /// The drop from the waiting platform (`vThirdPersonMotor.IsDiving` / `IsGliding`).
     #[serde(default)]
     pub dive: Dive,
-    /// A consumable being used: (slot, ticks left) of its channel (`PlayerChannellingController`,
-    /// `PlayerChannelType.Potion`).
+    /// A consumable being used or the railgun charging: (slot, ticks left) of its channel
+    /// (`PlayerChannellingController`, `PlayerChannelType.Potion`, `.Railgun`).
     #[serde(default)]
     pub channel: Option<(u8, u32)>,
     /// `currentKnockbackDuration`: seconds of lost control after a knockback (Task 13, `projectile.rs`).

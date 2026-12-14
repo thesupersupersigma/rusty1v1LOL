@@ -917,8 +917,8 @@ other players' snapshots) and the sim's events (`animator::drive`, tested by
 
 Driven since: `IsCrawling`, `StopEmote` and the ability parameters (Tasks 12-16); `IsDiving` (on while gliding too),
 `IsGliding`, `DivingStrength` and `IsReviving` (Task 23: until then a diver was drawn falling and a reviver standing).
-Not driven: `RunSpeedMultiplier` (On The Run; stays 1, the playback rate below covers it), `Drinking` (no script of the
-build sets it), `ThrowBall`.
+Not driven: `RunSpeedMultiplier` (On The Run; stays 1, the playback rate below covers it), `ThrowBall`. `Drinking`
+(a potion's `ChannelAnimationTrigger`) plays while a potion is drunk, and the railgun charges in the aim pose (Task 23).
 
 ### Layers and masks in Bevy
 
@@ -1183,4 +1183,4 @@ match: no scene light). The additional lights' loop of the compiled code is not 
 | Interruptible transitions | none needed: every `PlayerAnimator` transition has interruption source 0 |
 | Toon shader details (silhouette pass, specular map) | see "Toon shading"; received shadows since Task 20 ("Toon shading, exactly") |
 | Effects of the skins (particles, lines, rim outlines, dissolve) | not drawn ([skins.md](skins.md) §6) |
-| `ThrowBall`, `Drinking` | left at their defaults (see "Parameters") |
+| `ThrowBall` | left at its default (see "Parameters") |

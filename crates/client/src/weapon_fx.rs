@@ -13,12 +13,13 @@ use rusty1v1_sim::{projectile, SimEvent};
 use serde::Deserialize;
 use std::collections::HashMap;
 
-use crate::ability_art::{AbilityArt, Stop};
+use crate::ability_art::{AbilityArt, LineFx, Stop, LINE_LIFE};
 use crate::boot::TextFile;
 use crate::input::Look;
 use crate::particles::{self, Gradient, Mat, ParticleMaterial};
 use crate::scene::{muzzle, Alpha, Avatars, MainCamera, SceneSet};
 use crate::sim::Sim;
+use rusty1v1_sim::rng::Rng;
 
 const FILE: &str = "fx_weapons/weapons.ron";
 const VERSION: u32 = 1;
@@ -208,6 +209,49 @@ pub fn beam_end(from: Vec3, dir: Vec3, range: f32, hits: &[Vec3], max_targets: i
     }
 }
 
+/// `TeslaCannonWeaponEffects` on `Tesla Cannon.prefab` (`tools/scripts/special_weapon_assets.py --test` checks them):
+/// how many `_lockOnRenderers` there are, `_segments` of a bolt, `_displacementOnBolt`, `_displacementOnContactPoint`,
+/// `_effectDuration` and `_boltMaxRange`. `_probabilityForContactPointTether` is 0: no bolt to a wall.
+const BOLTS: usize = 4;
+const SEGMENTS: usize = 10;
+const WOBBLE: f32 = 0.15;
+const CONTACT: f32 = 0.5;
+const BOLT_LIFE: f32 = 0.1;
+const BOLT_RANGE: f32 = 10.0;
+
+/// `TeslaCannonWeaponEffects.HandleLockOnBolts` and `GenerateLightningBolt`: from `origin` (its forward -Z), a jagged
+/// line to each of the first [`BOLTS`] hits (`None`: one that takes no damage) that is in reach and not behind.
+fn lightning(origin: &Transform, hits: &[Option<Vec3>], rng: &mut Rng) -> Vec<Vec<Vec3>> {
+    // `Random.insideUnitSphere`, `Random.onUnitSphere`.
+    fn inside(rng: &mut Rng) -> Vec3 {
+        loop {
+            let v = Vec3::from(std::array::from_fn(|_| rng.range(1.0)));
+            if v.length_squared() <= 1.0 {
+                return v;
+            }
+        }
+    }
+    let from = origin.translation;
+    let mut out = Vec::new();
+    for &hit in hits.iter().take(BOLTS).flatten() {
+        let way = hit - from;
+        if way.length() > BOLT_RANGE || way.dot(*origin.forward()) <= 0.0 {
+            continue;
+        }
+        let to = hit + inside(rng) * CONTACT;
+        let mut bolt = |i: usize| match i {
+            0 => from,
+            SEGMENTS => to,
+            _ => {
+                let t = i as f32 / SEGMENTS as f32;
+                from.lerp(to, t) + inside(rng).normalize_or(Vec3::Y) * WOBBLE
+            }
+        };
+        out.push((0..=SEGMENTS).map(&mut bolt).collect());
+    }
+    out
+}
+
 /// Where a bullet's trail runs `s` metres into its flight: from the head back `speed x time`, not behind its start.
 pub fn trail_span(s: f32, speed: f32, time: f32) -> (f32, f32) {
     (s, (s - speed * time).max(0.0))
@@ -274,6 +318,8 @@ struct Seen {
     streams: HashMap<u32, (Entity, f32, f32)>,
     projectiles: HashMap<u32, ProjView>,
     materials: HashMap<String, Handle<ParticleMaterial>>,
+    /// Each railgun charging: its particles and its beam.
+    charges: HashMap<u32, (Option<Entity>, Entity)>,
 }
 
 // ------------------------------------------------------------------------------------------------ systems
@@ -394,6 +440,7 @@ fn events(
     if seen.tick.is_some_and(|t| w.tick < t) {
         seen.muzzle.clear();
         seen.streams.clear();
+        seen.charges.clear();
     }
     seen.tick = Some(w.tick);
     let now = time.elapsed_secs();
@@ -529,6 +576,38 @@ fn events(
                                 play(&mut commands, &mut art, &p, &globals);
                             }
                         }
+                        if own.kind == "Tesla" {
+                            // `PlayForkedLightningEffects`: the standing bolt at a random turn, and the forks.
+                            let mut rng = Rng::new(w.tick ^ (u64::from(player) << 32));
+                            let turn = Quat::from_rotation_z(rng.range(std::f32::consts::PI));
+                            let still = art.file.lines.get("tesla/static").map(|l| {
+                                let at =
+                                    |p: &[f32; 3]| place * (turn * Vec3::new(p[0], p[1], -p[2]));
+                                ("tesla/static", l.points.iter().map(at).collect())
+                            });
+                            let struck: Vec<Option<Vec3>> = hits
+                                .iter()
+                                .map(|(t, at, _)| (*t != Target::World).then_some(*at))
+                                .collect();
+                            let forks = lightning(&place, &struck, &mut rng);
+                            let forks = forks.into_iter().map(|b| ("tesla/bolt", b));
+                            for (name, path) in still.into_iter().chain(forks) {
+                                commands.spawn((
+                                    crate::render20::Casts,
+                                    Transform::IDENTITY,
+                                    Visibility::default(),
+                                    LineFx {
+                                        name: name.into(),
+                                        // It goes after `_effectDuration`.
+                                        age: LINE_LIFE - BOLT_LIFE,
+                                        from,
+                                        to: from,
+                                        path,
+                                        keep: false,
+                                    },
+                                ));
+                            }
+                        }
                     }
                     _ => {
                         let mut ends = hits.clone();
@@ -638,6 +717,46 @@ fn events(
                     );
                 }
             }
+            // `RailgunWeaponEffects.ToggleBeamState`: the charge's particles and the beam to the aim point.
+            SimEvent::ChannelStarted { player, slot } => {
+                let Some(def) = weapon(player, slot)
+                    .filter(|d| d.channel_type == rusty1v1_sim::data::combat::ChannelType::Railgun)
+                else {
+                    continue;
+                };
+                let facing = w.avatar(player).map_or(Vec3::NEG_Z, |a| a.look_dir());
+                let (anchor, place) = fire_origin(
+                    table,
+                    &sim,
+                    &avatars,
+                    &globals,
+                    def,
+                    player,
+                    (look.yaw, look.pitch),
+                    alpha.0,
+                    facing,
+                );
+                let effect = art.effect(&mut commands, "railgun/charge", place, 1.0);
+                if let (Some(e), Some((target, local))) = (effect, anchor) {
+                    commands.entity(e).insert(Follow {
+                        target,
+                        local,
+                        rotation: None,
+                    });
+                }
+                let at = place.translation;
+                if let Some(beam) = art.line(&mut commands, "railgun/beam", at, at) {
+                    seen.charges.insert(player, (effect, beam));
+                }
+            }
+            SimEvent::ChannelEnded { player, .. } => {
+                if let Some((effect, beam)) = seen.charges.remove(&player) {
+                    commands.entity(beam).try_despawn();
+                    if let Some(e) = effect {
+                        commands.entity(e).try_insert(Stop);
+                    }
+                }
+            }
             // `PlayUnequipEffects`: a continuous weapon's effects stop.
             SimEvent::WeaponSwitched { player, .. } | SimEvent::Killed { victim: player, .. } => {
                 if let Some((e, ..)) = seen.streams.remove(&player) {
@@ -658,6 +777,49 @@ fn events(
         if let Some((e, ..)) = seen.streams.remove(&p) {
             commands.entity(e).try_insert(Stop);
         }
+    }
+}
+
+/// `RailgunWeaponEffects.Update`: the beams of the railguns that charge run from the muzzle to the aim point.
+#[allow(clippy::too_many_arguments)]
+fn beams(
+    sim: Res<Sim>,
+    fx: Res<WeaponFxArt>,
+    seen: Res<Seen>,
+    avatars: Option<Res<Avatars>>,
+    globals: Query<&GlobalTransform>,
+    look: Res<Look>,
+    alpha: Res<Alpha>,
+    mut lines: Query<&mut LineFx>,
+) {
+    let (Some(table), Some(avatars)) = (&fx.table, avatars) else {
+        return;
+    };
+    let w = sim.world();
+    for (&player, (_, beam)) in &seen.charges {
+        let Ok(mut line) = lines.get_mut(*beam) else {
+            continue;
+        };
+        let held = w.avatar(player).and_then(rusty1v1_sim::rig::held);
+        let Some(def) = held.map(|d| &w.cfg.kit[d]) else {
+            continue;
+        };
+        let Some(aim) = w.aim_point(player, def.range) else {
+            continue;
+        };
+        let (_, place) = fire_origin(
+            table,
+            &sim,
+            &avatars,
+            &globals,
+            def,
+            player,
+            (look.yaw, look.pitch),
+            alpha.0,
+            w.avatar(player).map_or(Vec3::NEG_Z, |a| a.look_dir()),
+        );
+        line.keep = true;
+        line.path = vec![place.translation, aim];
     }
 }
 
@@ -982,7 +1144,7 @@ impl Plugin for WeaponFxPlugin {
             )
             .add_systems(
                 Update,
-                (bullets, projectiles)
+                (bullets, projectiles, beams.run_if(resource_exists::<Sim>))
                     .in_set(SceneSet::Draw)
                     .run_if(resource_exists::<AbilityArt>),
             )
@@ -1044,6 +1206,27 @@ mod tests {
         assert!(too_close(&shown, Vec3::new(0.5, 0.0, 0.0), 0.5));
         assert!(!too_close(&shown, Vec3::new(0.51, 0.0, 0.0), 0.5));
         assert!(!too_close(&[], Vec3::ZERO, 0.5));
+    }
+
+    #[test]
+    fn lightning_forks_to_what_it_hit_in_front_and_in_reach() {
+        let hits = [
+            Some(Vec3::new(0.0, 0.0, -5.0)),
+            None,                             // a wall: no tether
+            Some(Vec3::new(0.0, 0.0, 5.0)),   // behind
+            Some(Vec3::new(2.0, 0.0, -20.0)), // out of reach
+            Some(Vec3::new(1.0, 0.0, -4.0)),  // past the four renderers
+        ];
+        let bolts = lightning(&Transform::IDENTITY, &hits, &mut Rng::new(3));
+        assert_eq!(bolts.len(), 1);
+        let b = &bolts[0];
+        assert_eq!((b.len(), b[0]), (SEGMENTS + 1, Vec3::ZERO));
+        let end = b[SEGMENTS];
+        assert!(end.distance(Vec3::new(0.0, 0.0, -5.0)) <= CONTACT);
+        for (i, p) in b.iter().enumerate().take(SEGMENTS).skip(1) {
+            let on = end * (i as f32 / SEGMENTS as f32);
+            assert!((p.distance(on) - WOBBLE).abs() < 1e-4, "{i}: {p}");
+        }
     }
 
     #[test]

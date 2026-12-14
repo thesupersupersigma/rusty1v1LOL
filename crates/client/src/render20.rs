@@ -283,6 +283,11 @@ fn tell_toons(
     }
 }
 
+/// A particle material that does throw one: the Tesla Cannon's bolts (`TeslaCannonBoltShader` has a `ShadowCaster` pass
+/// and the prefab's `LineRenderer`s `m_CastShadows` 1).
+#[derive(Component)]
+pub struct Casts;
+
 /// See-through and unlit things throw no shadow: the original's particle and unlit shaders have no shadow
 /// pass. shortcut: a material still loading when its mesh appears is taken for solid; if a see-through model
 /// of a GLB ever throws a shadow, ask again once it has loaded.
@@ -294,7 +299,13 @@ fn no_shadow(
         Added<MeshMaterial3d<StandardMaterial>>,
     >,
     toon: Query<(Entity, &MeshMaterial3d<ToonMaterial>), Added<MeshMaterial3d<ToonMaterial>>>,
-    particles: Query<Entity, Added<MeshMaterial3d<ParticleMaterial>>>,
+    particles: Query<
+        Entity,
+        (
+            Added<MeshMaterial3d<ParticleMaterial>>,
+            bevy::prelude::Without<Casts>,
+        ),
+    >,
     standards: Res<Assets<StandardMaterial>>,
     toons: Res<Assets<ToonMaterial>>,
 ) {

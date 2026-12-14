@@ -198,6 +198,30 @@ pub fn loot_weapons(map: &rusty1v1_data::map::MapLayout) -> Vec<String> {
     ids
 }
 
+/// WeaponTest's floor (`WeaponTestOffline`) with the weapons its own rows lack. The original's mode plays with the
+/// player's loadout (`ModeInfo._usesLoadout`), where the railgun and the Tesla Cannon come from; loadouts are off here
+/// (brainstorm 1.16), so they lie in the next two columns of the flamethrower's row **(inferred place)**.
+pub fn stock(map: &mut rusty1v1_data::map::MapLayout) {
+    if !map.scene.ends_with("/WeaponTestOffline") {
+        return;
+    }
+    let Some(loot) = &mut map.loot else { return };
+    let flame =
+        |p: &&rusty1v1_data::map::WeaponPickupDef| p.weapon.as_deref() == Some("flamethrower");
+    let Some(row) = loot.weapon_pickups.iter().find(flame).cloned() else {
+        return;
+    };
+    for (k, id) in ["railgun", "teslacannon"].into_iter().enumerate() {
+        loot.weapon_pickups
+            .push(rusty1v1_data::map::WeaponPickupDef {
+                path: format!("Weapons/{id}"),
+                position: row.position + Vec3::X * (8.0 * (k + 1) as f32),
+                weapon: Some(id.to_owned()),
+                ..row.clone()
+            });
+    }
+}
+
 /// The kit index of weapon `id` (with or without the `lol.1v1.weapons.` prefix).
 pub fn kit_index(w: &World, id: &str) -> Option<usize> {
     let short = |s: &str| s.trim_start_matches("lol.1v1.weapons.").to_owned();

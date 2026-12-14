@@ -249,12 +249,12 @@ pub enum SimEvent {
     },
     /// `WaitingPlatform` dissolved (its colliders went off, `GameStarted` + 0.5 s).
     PlatformDissolved,
-    /// A consumable's channel started (`StartChannelling(Potion)`) on `slot`.
+    /// A consumable's channel or the railgun's charge started (`StartChannelling`) on `slot`.
     ChannelStarted {
         player: EntityId,
         slot: u8,
     },
-    /// A consumable's channel ended: `used` (it healed) or cancelled (`StopChannelling`).
+    /// It ended: `used` (it healed, the railgun fired) or cancelled (`StopChannelling`).
     ChannelEnded {
         player: EntityId,
         slot: u8,
