@@ -10,9 +10,11 @@ use rusty1v1_sim::event::BuildReject;
 use rusty1v1_sim::world::Config;
 use rusty1v1_sim::world::PieceId;
 use std::collections::hash_map::{Entry, HashMap};
+use std::collections::HashSet;
 use std::f32::consts::PI;
 
 use crate::boot::{Library, Part};
+use crate::building_fx::{self, Fx, PieceColor, Slide};
 use crate::edit::Editor;
 use crate::scene::SceneSet;
 use crate::sim::Sim;
@@ -232,6 +234,12 @@ pub(crate) struct PieceViews {
     placed: HashMap<PieceId, (Entity, PlacedKey)>,
     ghost: Option<(Entity, GhostKey)>,
     overlay: Option<(Vec<Entity>, OverlayKey)>,
+    /// Task 20 (`building_fx.rs`): pieces the own hit broke this frame, and the drawn roots of such pieces once
+    /// they are gone from the world, kept for their fade.
+    pub(crate) fade: HashSet<PieceId>,
+    pub(crate) fading: Vec<(Entity, BuildingType)>,
+    /// The kind each drawn piece is.
+    kinds: HashMap<PieceId, BuildingType>,
 }
 
 /// Edit mask and door swing.
@@ -244,7 +252,13 @@ impl PieceViews {
     }
 }
 type GhostKey = (BuildingType, bool, [u32; 4]);
-type OverlayKey = (PieceId, u32, Option<usize>, Option<[bool; 8]>);
+type OverlayKey = (
+    PieceId,
+    u32,
+    Option<usize>,
+    Option<[bool; 8]>,
+    Option<[bld::Arrow; 8]>,
+);
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn placed(
@@ -254,29 +268,46 @@ pub(crate) fn placed(
     lib: Res<Library>,
     mats: Res<PieceMats>,
     editor: Res<Editor>,
+    fx: Option<Res<Fx>>,
     mut views: ResMut<PieceViews>,
     mut visibility: Query<&mut Visibility>,
 ) {
     let pieces = &sim.world().pieces;
     let drawn = |p: &Piece| (p.mask, p.door_deg.to_bits());
+    let views = &mut *views;
     views.placed.retain(|id, (entity, key)| {
         let keep = pieces.get(id).is_some_and(|p| drawn(p) == *key);
         if !keep {
-            commands.entity(*entity).despawn();
+            // `Building.Die`: a piece the own hit broke stays to fade out (`building_fx.rs`).
+            match views.kinds.get(id) {
+                Some(&kind) if !pieces.contains_key(id) && views.fade.remove(id) => {
+                    views.fading.push((*entity, kind));
+                }
+                _ => commands.entity(*entity).despawn(),
+            }
         }
         keep
     });
+    views.fade.clear();
+    views.kinds.retain(|id, _| pieces.contains_key(id));
+    let fx_on = fx.as_ref().is_some_and(|f| f.on().is_some());
     // Scene builds draw as the map's own props (`scene.rs`).
     for p in pieces.values().filter(|p| !p.is_scene()) {
         if let Entry::Vacant(view) = views.placed.entry(p.id) {
             let cfg = &sim.world().cfg;
             if let Some(e) = spawn_shape(&mut commands, &mut meshes, &lib, &mats, cfg, p, None) {
                 view.insert((e, drawn(p)));
+                views.kinds.insert(p.id, p.kind);
             }
         }
     }
-    // The piece being edited is replaced by its tiles.
-    let hidden = editor.0.as_ref().map(|e| e.piece);
+    // The piece being edited is replaced by its tiles; with the building visuals only a wall is
+    // (`Building.SetEditing`: the others stay, see-through).
+    let hidden = editor
+        .0
+        .as_ref()
+        .map(|e| e.piece)
+        .filter(|id| !fx_on || views.kinds.get(id) == Some(&BuildingType::Wall));
     for (id, (entity, _)) in &views.placed {
         if let Ok(mut v) = visibility.get_mut(*entity) {
             v.set_if_neq(if hidden == Some(*id) {
@@ -296,6 +327,8 @@ fn ghost(
     lib: Res<Library>,
     mats: Res<PieceMats>,
     editor: Res<Editor>,
+    fx: Option<Res<Fx>>,
+    transforms: Query<&Transform>,
     mut views: ResMut<PieceViews>,
     mut sounds: crate::audio::Sounds,
 ) {
@@ -325,6 +358,12 @@ fn ghost(
             sounds.play(&mut commands, "BuildingSilhouetteMove", None, 1.0);
         }
     }
+    // Where the preview is drawn now, for its slide (`BuildingManager`: `lastBuildingPosition` is the renderer's
+    // place while it is still moving).
+    let last = views
+        .ghost
+        .as_ref()
+        .and_then(|(e, (k, ..))| Some((*k, *transforms.get(*e).ok()?)));
     if let Some((e, _)) = views.ghost.take() {
         commands.entity(e).despawn();
     }
@@ -339,38 +378,158 @@ fn ghost(
     } else {
         &mats.ghost_ok
     };
-    views.ghost = spawn_shape(
+    // Task 20: the preview is the piece's own model in `buildingRightColor` / `buildingWrongColor`
+    // (`Building.SetBuildingPossibleColor`), sliding from where it was (`Building.MoveRenderer`).
+    let look = fx
+        .as_ref()
+        .and_then(|f| f.on())
+        .filter(|_| !lib.piece(kind, usize::from(piece.option)).is_empty());
+    let Some(root) = spawn_shape(
         &mut commands,
         &mut meshes,
         &lib,
         &mats,
         cfg,
         &piece,
-        Some(paint),
-    )
-    .map(|e| (e, key));
+        look.is_none().then_some(paint),
+    ) else {
+        return;
+    };
+    if let Some(fx) = look {
+        let color = if p.reject.is_some() {
+            fx.wrong
+        } else {
+            fx.right
+        };
+        commands.entity(root).insert(PieceColor(color));
+        let to = Transform::from_translation(piece.pos)
+            .with_rotation(Quat::from_rotation_y(piece.yaw_deg.to_radians()));
+        if let Some((_, from)) = last.filter(|(k, _)| *k == kind && fx.slide > 0.0) {
+            commands
+                .entity(root)
+                .insert((from, Slide { from, to, t: 0.0 }));
+        }
+    }
+    views.ghost = Some((root, key));
 }
 
+/// The colour of edit tile `i` (`ToggleableBuildingPart`): a solid tile is `toggledColor`, or `errorColor` while
+/// the pattern is no shape (`OnToggled`, `OnErrorChange`); a removed one `untoggledColor`. A roof's tiles
+/// (`PyramidToggleableBuildingPart.OnErrorChange`, whose `lift` is not zero) are all `toggledColor`, or all
+/// `untoggledColor` while the pattern is no shape.
+fn tile_color(t: &building_fx::Tile, solid: bool, valid: bool) -> [f32; 4] {
+    let pyramid = t.lift != [0.0; 3];
+    match (pyramid, solid, valid) {
+        (true, _, true) | (false, true, true) => t.toggled,
+        (true, _, false) | (false, false, _) => t.untoggled,
+        (false, true, false) => t.error,
+    }
+}
+
+/// The edit layout as the prefab has it (Task 20): each tile a cube at its place in its colour, a roof's removed
+/// tiles moved by their `diff`, a ramp's arrow tiles with their arrow turned to its direction
+/// (`ToggleableBuildingPart.Direction`: shown for LEFT, RIGHT, UP, DOWN).
+#[allow(clippy::too_many_arguments)]
+fn fx_tiles(
+    commands: &mut Commands,
+    materials: &mut Assets<StandardMaterial>,
+    fx: &mut Fx,
+    cube: &Handle<Mesh>,
+    piece: &Piece,
+    solid: &dyn Fn(usize) -> bool,
+    arrows: Option<&[bld::Arrow; 8]>,
+    valid: bool,
+) -> Option<Entity> {
+    let turns = fx.on()?.arrow_turn;
+    let tiles: Vec<_> = fx
+        .piece(piece.kind)?
+        .1
+        .tiles
+        .iter()
+        .enumerate()
+        .map(|(i, t)| {
+            let mut at = building_fx::trs(t.pos, t.rot, t.scale);
+            if !solid(i) {
+                at.translation += Vec3::from(t.lift);
+            }
+            let arrow = t.arrow.as_ref().and_then(|a| {
+                let turn = match arrows?[i] {
+                    bld::Arrow::Left => turns[2],
+                    bld::Arrow::Right => turns[3],
+                    bld::Arrow::Up => turns[4],
+                    bld::Arrow::Down => turns[5],
+                    bld::Arrow::None | bld::Arrow::Empty => return None,
+                };
+                let node = Transform {
+                    translation: Vec3::from(a.pos),
+                    rotation: Quat::from_rotation_z(turn.to_radians()),
+                    scale: Vec3::from(a.scale),
+                };
+                Some((node, a.quad.transform()))
+            });
+            (at, tile_color(t, solid(i), valid), arrow)
+        })
+        .collect();
+    let root = commands
+        .spawn((
+            Transform::from_translation(piece.pos)
+                .with_rotation(Quat::from_rotation_y(piece.yaw_deg.to_radians())),
+            Visibility::default(),
+        ))
+        .id();
+    for (at, color, arrow) in tiles {
+        let material = fx.tile_material(materials, color);
+        let tile = commands
+            .spawn((
+                Mesh3d(cube.clone()),
+                MeshMaterial3d(material),
+                at,
+                ChildOf(root),
+            ))
+            .id();
+        if let Some((node, quad)) = arrow {
+            let node = commands
+                .spawn((node, Visibility::default(), ChildOf(tile)))
+                .id();
+            commands.spawn((
+                Mesh3d(fx.arrow_mesh.clone()),
+                MeshMaterial3d(fx.arrow_mat.clone()),
+                quad,
+                ChildOf(node),
+            ));
+        }
+    }
+    Some(root)
+}
+
+#[allow(clippy::too_many_arguments)]
 fn overlay(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
     sim: Res<Sim>,
     lib: Res<Library>,
     mats: Res<PieceMats>,
     editor: Res<Editor>,
+    mut fx: Option<ResMut<Fx>>,
     mut views: ResMut<PieceViews>,
 ) {
-    let key = editor
-        .0
-        .as_ref()
-        .map(|e| (e.piece, e.mask, e.hovered, e.ramp.as_ref().map(|r| r.on)));
+    let key = editor.0.as_ref().map(|e| {
+        (
+            e.piece,
+            e.mask,
+            e.hovered,
+            e.ramp.as_ref().map(|r| r.on),
+            e.ramp.as_ref().map(|r| r.dir),
+        )
+    });
     if views.overlay.as_ref().map(|o| o.1) == key {
         return;
     }
     for e in views.overlay.take().map(|o| o.0).unwrap_or_default() {
         commands.entity(e).despawn();
     }
-    let Some(key @ (id, mask, hovered, ramp)) = key else {
+    let Some(key @ (id, mask, hovered, ramp, arrows)) = key else {
         return;
     };
     let cfg = &sim.world().cfg;
@@ -381,6 +540,23 @@ fn overlay(
         return;
     };
     let valid = def.edit_patterns.iter().any(|e| e.mask == mask);
+    let slots = def.mask_slots.len() as u32;
+    let solid = |i: usize| ramp.map_or(mask >> (slots - 1 - i as u32) & 1 == 1, |on| on[i]);
+    if let Some(root) = fx.as_deref_mut().and_then(|fx| {
+        fx_tiles(
+            &mut commands,
+            &mut materials,
+            fx,
+            &mats.cube,
+            piece,
+            &solid,
+            arrows.as_ref(),
+            valid,
+        )
+    }) {
+        views.overlay = Some((vec![root], key));
+        return;
+    }
     let tiles = bld::tiles(&cfg.building.constants, def, piece);
     let mut spawned = Vec::new();
     if ramp.is_some() {
@@ -436,6 +612,28 @@ impl Plugin for PiecesPlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn edit_tiles_take_the_prefabs_colours() {
+        let t = building_fx::Tile {
+            toggled: [0.1, 0.4, 0.75, 1.0],
+            untoggled: [0.64, 0.64, 0.64, 1.0],
+            error: [0.98, 0.04, 0.14, 1.0],
+            ..default()
+        };
+        // A wall, floor or ramp tile: solid blue, removed grey, solid in a pattern that is no shape red.
+        assert_eq!(tile_color(&t, true, true), t.toggled);
+        assert_eq!(tile_color(&t, false, true), t.untoggled);
+        assert_eq!(tile_color(&t, true, false), t.error);
+        assert_eq!(tile_color(&t, false, false), t.untoggled);
+        // A roof tile: blue while the pattern is a shape, grey while it is not, solid or not.
+        let roof = building_fx::Tile {
+            lift: [0.0, 0.2, 0.0],
+            ..t
+        };
+        assert_eq!(tile_color(&roof, false, true), roof.toggled);
+        assert_eq!(tile_color(&roof, true, false), roof.untoggled);
+    }
 
     #[test]
     #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]

@@ -21,6 +21,7 @@ mod boot;
 mod boxes;
 mod bp_results;
 mod br_view;
+mod building_fx;
 mod capture;
 mod champions;
 mod character;
@@ -215,6 +216,8 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             net::NetPlugin,
             debug::DebugPlugin,
         ))
+        // Task 20: building, skin and ability visuals.
+        .add_plugins(building_fx::BuildingFxPlugin)
         .add_plugins(wallet::WalletPlugin)
         // Task 17 B2: the battle pass, daily spins, the top panel's currencies.
         .add_plugins((

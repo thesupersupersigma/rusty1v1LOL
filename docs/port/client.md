@@ -19,6 +19,8 @@ are marked **(inferred)**.
 | `character.rs`, `animator.rs` | The real character (`player/character.glb`) and the original `PlayerAnimator` run from `animator.ron` ([character.md](character.md) §9) |
 | `ui/`, `menu.rs`, `choose_mode.rs`, `settings.rs`, `locker.rs`, `matchui.rs`, `profile.rs`, `autopilot.rs` | The original's UI (Task 10, [ui.md](ui.md)): its converted layouts drawn as Bevy UI, the menus and their flow, mode select, settings (applied live), locker, the match's waiting / eliminated / result / pause screens, the local profile, the `--auto` test driver |
 | `pieces.rs` | Placed pieces (with swinging door panels), placement ghost, edit tile overlay |
+| `building_fx.rs` | The pieces' visuals (Task 20, "Building visuals (Task 20)"): opacity by health, the break fade, the pickaxe shake, the creation effect, the floating health bar, the preview's look and slide, the edit layout's tiles and arrows |
+| `skin_fx.rs`, `ability_fx_combust.rs` | The skins' effects, the bodies' tints and dissolves ([skins.md](skins.md) §6); Combust's and Dash's tints and the `Burning` HUD effect ([abilities.md](abilities.md) "Combust") |
 | `edit.rs` | Edit mode UI |
 | `fx.rs` | Events to muzzle flashes, tracers, damage numbers, hit markers, dummy flash, messages, sounds |
 | `hud.rs` | The original's in-match HUD (since Task 10, [ui.md](ui.md)): hotbar, ammo, building bar, health and armor bars, crosshairs, hit marker, scopes, kill feed; help (F1) |
@@ -230,12 +232,45 @@ ignores a list with one). Code asks `Res<cli::Without>::on("<name>")`.
 | `post` | post-processing (the scenes' volume profiles) |
 | `foot-ik` | foot placement |
 | `storm` | the zone wall's and BR platform's shading |
-| `building-fx` | placement preview look, piece health fade, dissolve, placement slide |
-| `skin-fx` | the skins' particle and line effects, hit rim outlines, dissolve |
-| `ability-fx` | the particle modules added in Task 20 (collision, lights, forces, noise), Combust's tint |
+| `building-fx` | the pieces' opacity by health, break fade, pickaxe shake, creation effect and health bar; the preview's look and slide; the edit tiles and ramp arrows (Task 20, "Building visuals (Task 20)") |
+| `skin-fx` | the skins' particle and line effects, the bodies' spawn/death dissolve ([skins.md](skins.md) §6.1) |
+| `ability-fx` | the particle modules added in Task 20 (collision, lights, force over lifetime, rotation by speed, curl noise), Combust's and Dash's tints and the `Burning` HUD effect |
 | `weapon-fx` | muzzle flashes, tracers, impacts and hit effects from the weapons' prefabs |
 | `hud-fx` | HUD effects (vignette, speed lines), crosshair spread, kill-feed animations |
 | `transitions` | the win / defeat transition and its slow motion |
+
+### Building visuals (Task 20)
+
+What the original draws around a build piece, ported from `DEC/Building.cs`, `BuildingEffects.cs`,
+`BuildingManager.cs`, `FloatingHealthBar.cs`, `ToggleableBuildingPart.cs` and the four piece prefabs
+(`EXP/Assets/Resources/Wall|Floor|Ramp|Roof.prefab`), with the player prefab's `PlayerBuildingManager`
+(`EXP/Assets/GameObject/PolyPlayer.prefab`). The numbers are read by `tools/scripts/building_fx_assets.py` into
+`ignored/assets/fx_building/` (`building.ron`, and the creation effects' particle systems in `fx.ron`,
+[assets.md](assets.md)); `building_fx.rs` draws them. Switch: `--without building-fx` (or no folder) gives the
+older look: opaque pieces that vanish at once, an unlit tinted preview that jumps, see-through edit boxes.
+
+| What | The original | Here |
+|---|---|---|
+| Opacity by health | `Building.GetBuildingAlpha`: `Mathf.Lerp(_minAlpha, _maxAlpha, Health / MaxHealth)` with the prefabs' `_minAlpha` 0.5 and `_maxAlpha` 1 (the code's defaults 0.4 and 0.8 are overridden); `SetPlacedColor` / `UpdateBuildingAlpha` give the material the creator's colour with that alpha, and `PlayerColors.GetBuildingColor()` is white, so only the alpha shows. `BuildingEffects.SetColor` switches the material to `SGUtils.RenderingMode.Transparent` (blended, `_ZWrite` 1) when the alpha is not 1 and back to opaque when it is | 1:1: full health opaque, half 0.75, none 0.5; the piece's own copy of its toon material, blended and writing depth (`ToonMaterial::set_piece_color`); a piece at full health keeps the shared material. Pieces start at full health (`BuildingsSettings.InitialHealthPercentage` 1), so a new piece is opaque |
+| Break fade | `Building.Die` (`TakeHit` with `isLocal`: only on the client whose hit took the health to 0): `DieAnimationCoroutine` fades the material's alpha from what the last hit left (`_minAlpha`, the health being 0) to 0 over `_destructionAnimationDelay` 0.25 s, then the piece goes; on the other clients and for a collapse `OnDestroyReceived` removes it at once. `_destructionEffectParticles` is unset in all four prefabs | 1:1: a piece the own hit broke fades 0.5 to 0 in 0.25 s (`dying_alpha`); every other removal is immediate |
+| "Dissolve" | the prefabs carry a `DissolveEffect` with `Building_Dissolve.mat` and `_dissolveLength` 3, but nothing drives it: `BuildingEffects.UpdateDissolvingBricksPhase` has no caller and `ApplyCreationEffect` only reads the length | not drawn, as in the original (dead code) |
+| Shake | `BuildingEffects.PlayShake` when the hit's weapon has `EffectsSettings.PlayHitAnimationForBuildings` (only the five pickaxe assets): the legacy `Shake` clip scales the piece 1, 0.95 at 1/30 s, 1, 1.05 at 0.1 s, 1 at 0.133 s | 1:1 on every melee hit on a piece (`shake_scale`, the clip's Hermite curve) |
+| Creation effect | `BuildingEffects.ApplyCreationEffect` from `PlaceBuilding`: `_creationEffectParticles` plays when `Building.IsTouchingGround()` (`WallBuild_VFX` on walls and ramps, `FloorBuild_VFX` on floors and roofs, each at its place in the prefab, scale 0.5) | 1:1 through Task 18's particle port (`building/Wall`, .. of `fx_building/fx.ron`); ground contact is the sim's test (a map collider within `sizeXY / 2` of the slot) |
+| Health bar | `FloatingHealthBar` on the prefab's `HealthBar` quad (1 m x 0.03 m, 1.93 m above a wall's centre, 0.66 a floor's, 0.87 a ramp's, 2.27 a roof's), `AlignToCamera`, `UI/HealthBar` with `greenred.png` and `_Fill` = health / max. `OnValueChanged` shows it while under the maximum and starts a coroutine that hides it `_timeToShow` 2 s later; it is called for the own hits (`isLocal`) and for every heal (`RestoreHealth`) | 1:1 timing, including that an older change's coroutine hides the bar a newer change showed (`BarState`); the shader's body is not in the export: drawn as the texture's two pixels, green for the filled part from the left and red for the rest, unlit **(inferred)** |
+| Preview | `BuildingManager` instantiates the piece itself and `SetBuildingPossibleColor` / `SetBuildingImpossibleColor` give it `buildingRightColor` (0.481, 0.518, 0.972, alpha 0.431) or `buildingWrongColor` (0.8, 0, 0, alpha 0.431): the piece's own lit material, tinted and see-through | 1:1: the piece's model with its toon material in that colour (before: an unlit flat tint) |
+| Preview slide | `Building.MoveRenderer`: when the preview's slot changes, its renderer moves from where it is drawn to the new slot over `PlayerBuildingManager.animationDuration` 0.04 s along `animationCurve` (keys 0, 0.50 at 0.24, 0.76 at 0.50, 0.89 at 0.75, 1), and turns the same way (`RotateRendererCoroutine`: a floor or roof turned in place keeps its old rotation, which looks the same) | 1:1 (`slide_at`); a capture runs one 0.05 s tick per frame, so there the slide is over within the frame |
+| Editing: the piece | `Building.SetEditing`: a wall gets the colour (0, 0, 0, 0), every other piece `buildingEditingColor` (1, 1, 1, alpha 0.235), in its last confirmed shape; `StopEditing` gives the placed colour back | 1:1 (the older look hid every edited piece and previewed a ramp's new shape, which the original does not) |
+| Editing: tiles | `EditLayout`'s cubes with `ToggleableBuildingPart`: `toggledColor` (0.099, 0.404, 0.75), `untoggledColor` (0.643 grey), `errorColor` (0.978, 0.043, 0.140) while the pattern is no shape; material `EditLayout Floor.mat` (`Shader Graphs/BuildingOpaqueShader`, lit, metallic 0.82, smoothness 1). A roof's tiles (`PyramidToggleableBuildingPart`) move by `diff` (0, 0.2, 0 in the prefab; the code's default is 1) while off and are all blue, or all grey while the pattern is no shape. No hover highlight | 1:1 places, sizes, colours and the roof's lift; a `StandardMaterial` with the same metallic and smoothness stands in for the shader graph **(inferred)** |
+| Editing: arrows | a ramp's four arrow tiles carry an `Arrow` object (a Unity plane with `arrow.png`, Sprites/Default) shown while the tile's `ToggleDirection` is LEFT, RIGHT, UP or DOWN, turned about its z by `rotArr` (90, 270, 0, 180) | 1:1 from `RampEdit`'s directions; the plane's texture layout is Unity's built-in mesh's **(inferred)**, checked against the directions' names |
+
+Not ported: `BuildingPart`'s collider activation and `RepositionPlayer` are gameplay (the sim's); the occlusion portal
+(`_occlusionPortal` is unset in the prefabs); `SettingsPanel.BuildingColors` (always on, and the colour is white).
+
+Tests: `building_fx.rs` (`opacity_follows_health`, `a_piece_takes_its_colour_from_health_or_the_edit`,
+`a_broken_piece_fades_from_half_to_nothing`, `the_shake_clip_squeezes_then_swells`,
+`the_preview_slides_along_its_curve`, `the_health_bar_shows_for_two_seconds_after_a_change`,
+`the_arrow_plane_keeps_unitys_layout`), `pieces.rs` (`edit_tiles_take_the_prefabs_colours`), `toon.rs`
+(`task_20_effects_set_their_uniforms`), and the script's `--test`.
 
 ### Choosing a skin (Task 09)
 
@@ -816,10 +851,12 @@ the group's volume for everyone (ported as such).
    and 7). Camera zoom and recoil are drawn between two 20 Hz ticks.
 4. Doors swing at once to open or shut (as the original's `DoorOption` sets the angle); their sounds since Task 18
    ("Audio (Task 18)").
-5. Edit mode: tiles are boxes; ramp tiles show on/off but not their arrows (the preview shows the
-   shape); roofs show their 2x2 grid flat; no confirm-on-release setting.
-6. Weapon effects are placeholders (flash sphere, line tracer, plain numbers); no piece health fade, dissolve or
-   placement slide. The abilities' particle systems are the original's since Task 18 (`abilities.md` §6).
+5. Edit mode: since Task 20 the tiles, the ramp's arrows and the roof's raised tiles are the prefabs' ("Building
+   visuals (Task 20)"); `--without building-fx` (or no `fx_building/`) draws the older see-through boxes without
+   arrows and with a flat roof grid. A piece of the scene's own builds is not editable.
+6. Weapon effects are placeholders (flash sphere, line tracer, plain numbers). The pieces' opacity by health,
+   break fade, shake, creation effect, health bar and the preview's slide are the original's since Task 20
+   ("Building visuals (Task 20)"); the abilities' particle systems since Task 18 (`abilities.md` §6).
 7. Lighting is one directional light (all WebGL2 allows) and ambient: no shadows, skybox or URP post effects. The small
    see-through gaps in walls are in the original `Wall_New` mesh; walls collide as the original's
    solid boxes.

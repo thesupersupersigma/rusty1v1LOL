@@ -22,10 +22,16 @@ struct Toon {
     ramp: vec4<f32>,
     // roughness, shadow attenuation, rim min, rim max
     spec: vec4<f32>,
-    // 1 draws the rim, 1 when the texture alpha is the opacity
+    // 1 draws the rim, 1 when the texture alpha is the opacity, 1 when the colour's alpha is (Task 20)
     flags: vec4<f32>,
     // texture tiling: scale, offset
     uv: vec4<f32>,
+    // Task 20: _TintColor and _TintAlpha (PlayerEffects)
+    tint: vec4<f32>,
+    // Task 20: _DissolvePhase, _EdgeWidth, noise scale, 1 = the mask texture
+    dissolve: vec4<f32>,
+    // Task 20: _EdgeColor (HDR)
+    edge: vec4<f32>,
 }
 
 const BRIGHTNESS: f32 = 0.6;
@@ -34,6 +40,32 @@ const BRIGHTNESS: f32 = 0.6;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var base_texture: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(2) var base_sampler: sampler;
 @group(constants::MATERIAL_BIND_GROUP) @binding(3) var emission_texture: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(4) var dissolve_texture: texture_2d<f32>;
+
+// Shader Graph's Simple Noise node (Unity's documented node code): three octaves of a value noise whose lattice
+// values are frac(sin(dot(uv, (12.9898, 78.233))) * 43758.5453), smoothly interpolated.
+fn noise_random(uv: vec2<f32>) -> f32 {
+    return fract(sin(dot(uv, vec2<f32>(12.9898, 78.233))) * 43758.5453);
+}
+
+fn noise_value(uv: vec2<f32>) -> f32 {
+    let i = floor(uv);
+    var f = fract(uv);
+    f = f * f * (3.0 - 2.0 * f);
+    let r0 = noise_random(i);
+    let r1 = noise_random(i + vec2<f32>(1.0, 0.0));
+    let r2 = noise_random(i + vec2<f32>(0.0, 1.0));
+    let r3 = noise_random(i + vec2<f32>(1.0, 1.0));
+    return mix(mix(r0, r1, f.x), mix(r2, r3, f.x), f.y);
+}
+
+fn simple_noise(uv: vec2<f32>, scale: f32) -> f32 {
+    var t = 0.0;
+    t += noise_value(uv * scale) * 0.125;
+    t += noise_value(uv * scale * 0.5) * 0.25;
+    t += noise_value(uv * scale * 0.25) * 0.5;
+    return t;
+}
 
 // Stephen Hill's fit of the ACES curve, which is what the rest of the scene is tonemapped with.
 fn aces(v: vec3<f32>) -> vec3<f32> {
@@ -97,9 +129,33 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let glow = textureSample(emission_texture, base_sampler, uv).rgb;
     color += glow * toon.emission.rgb + vec3<f32>(toon.ramp.w);
 
+    // Task 20, PlayerEffects' tint: the colour goes to _TintColor by _TintAlpha (inferred: the shader's code is
+    // not in the export, only the two properties).
+    color = mix(color, toon.tint.rgb, toon.tint.a);
+
+    // Task 20, the dissolve (Shader Graphs/Dissolve; inferred wiring, the usual one): what the mask has under the
+    // phase is cut away, and a band _EdgeWidth above it glows in _EdgeColor.
+    let mask_texel = textureSample(dissolve_texture, base_sampler, in.uv).r;
+    if toon.dissolve.x > 0.0 {
+        var mask = simple_noise(in.uv, toon.dissolve.z);
+        if toon.dissolve.w > 0.5 {
+            mask = mask_texel;
+        }
+        if mask < toon.dissolve.x {
+            discard;
+        }
+        if mask < toon.dissolve.x + toon.dissolve.y {
+            color += toon.edge.rgb;
+        }
+    }
+
     var alpha = 1.0;
     if toon.flags.y > 0.5 {
         alpha = texel.a * toon.color.a;
+    }
+    // Task 20: a building piece's opacity is its colour's alpha (BuildingEffects.SetColor).
+    if toon.flags.z > 0.5 {
+        alpha = toon.color.a;
     }
     var out: FragmentOutput;
     out.color = vec4<f32>(aces(color), alpha);

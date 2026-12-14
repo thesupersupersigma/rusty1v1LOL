@@ -34,6 +34,13 @@ pub struct Toon {
     pub flags: Vec4,
     /// Texture tiling: scale x, y, offset x, y (Unity's `_BaseMap_ST`).
     pub uv: Vec4,
+    /// `_TintColor` (linear rgb) and `_TintAlpha` (w): `PlayerEffects`' tint (Task 20).
+    pub tint: Vec4,
+    /// The dissolve (`Shader Graphs/Dissolve`, Task 20): `_DissolvePhase` (0 whole .. 1 gone), `_EdgeWidth`,
+    /// the noise scale, 1 when `dissolve` (the material's mask texture) is drawn instead of the noise.
+    pub dissolve: Vec4,
+    /// `_EdgeColor` (HDR).
+    pub edge: Vec4,
 }
 
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone)]
@@ -48,21 +55,29 @@ pub struct ToonMaterial {
     /// `_Emission`.
     #[texture(3)]
     pub emission: Option<Handle<Image>>,
+    /// The dissolve's mask (`PlayerDissolve_0.mat`'s texture), sampled like the albedo (Task 20).
+    #[texture(4)]
+    pub dissolve: Option<Handle<Image>>,
     /// The material blends with what is behind it (the face's eyes and mouth).
     pub blend: bool,
     /// Both sides drawn: building pieces, whose edit shapes are mirrored with a negative scale.
     pub double_sided: bool,
+    /// Blended and still writing depth: `SGUtils.RenderingMode.Transparent` of a see-through building piece
+    /// (`_ZWrite` 1, Task 20).
+    pub depth_write: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ToonKey {
     double_sided: bool,
+    depth_write: bool,
 }
 
 impl From<&ToonMaterial> for ToonKey {
     fn from(m: &ToonMaterial) -> Self {
         Self {
             double_sided: m.double_sided,
+            depth_write: m.depth_write,
         }
     }
 }
@@ -82,6 +97,11 @@ impl Material for ToonMaterial {
     ) -> Result<(), SpecializedMeshPipelineError> {
         if key.bind_group_data.double_sided {
             descriptor.primitive.cull_mode = None;
+        }
+        if key.bind_group_data.depth_write {
+            if let Some(d) = descriptor.depth_stencil.as_mut() {
+                d.depth_write_enabled = Some(true);
+            }
         }
         Ok(())
     }
@@ -168,11 +188,16 @@ impl ToonMaterial {
                     0.0,
                 ),
                 uv: Vec4::new(1.0, 1.0, 0.0, 0.0),
+                tint: Vec4::ZERO,
+                dissolve: Vec4::ZERO,
+                edge: Vec4::ZERO,
             },
             base,
             emission,
+            dissolve: None,
             blend,
             double_sided: false,
+            depth_write: false,
         })
     }
 
@@ -211,6 +236,42 @@ impl ToonMaterial {
     /// The hit flash (`PlayerEffects`' tint, drawn as a white wash like the capsules').
     pub fn set_flash(&mut self, amount: f32) {
         self.toon.ramp.w = amount;
+    }
+
+    /// `PlayerEffects.SetRenderersTintState`: `_TintColor` (sRGB as authored) and `_TintAlpha`.
+    pub fn set_tint(&mut self, color: [f32; 3], alpha: f32) {
+        let l = Color::srgb(color[0], color[1], color[2]).to_linear();
+        self.toon.tint = Vec4::new(l.red, l.green, l.blue, alpha);
+    }
+
+    /// `DissolveEffect.SetPhase` with the dissolve material's numbers: `phase` 0 draws the material whole.
+    /// `edge` is `_EdgeColor` (HDR, linear), `width` `_EdgeWidth`, `scale` the noise scale; `mask`: the
+    /// material's own texture instead of the noise.
+    pub fn set_dissolve(
+        &mut self,
+        phase: f32,
+        width: f32,
+        scale: f32,
+        edge: Vec3,
+        mask: Option<Handle<Image>>,
+    ) {
+        self.toon.dissolve = Vec4::new(phase, width, scale, f32::from(u8::from(mask.is_some())));
+        self.toon.edge = edge.extend(1.0);
+        if mask.is_some() {
+            self.dissolve = mask;
+        }
+    }
+
+    /// `material.color = color` on a building piece (`BuildingEffects.SetColor`): the colour (sRGB) multiplies the
+    /// albedo and its alpha is the piece's opacity; under 1 the piece is drawn in `RenderingMode.Transparent`
+    /// (blended, writing depth).
+    pub fn set_piece_color(&mut self, color: [f32; 4]) {
+        let l = Color::srgb(color[0], color[1], color[2]).to_linear();
+        self.toon.color = Vec4::new(l.red, l.green, l.blue, color[3]);
+        let see_through = color[3] < 1.0;
+        self.toon.flags.z = f32::from(u8::from(see_through));
+        self.blend = see_through;
+        self.depth_write = see_through;
     }
 }
 
@@ -271,6 +332,26 @@ mod tests {
         );
         assert_eq!(g.toon.ramp.truncate(), Vec3::new(0.4, 1.0, 1.0));
         assert_eq!(g.toon.uv, Vec4::new(10.0, 10.0, 0.25, 0.25));
+    }
+
+    #[test]
+    fn task_20_effects_set_their_uniforms() {
+        let mut m = ToonMaterial::brick(None);
+        // A piece at half health: alpha 0.75 (lerp 0.5..1), blended and writing depth; white keeps the albedo.
+        m.set_piece_color([1.0, 1.0, 1.0, 0.75]);
+        assert_eq!(m.toon.color, Vec4::new(1.0, 1.0, 1.0, 0.75));
+        assert!(m.blend && m.depth_write && m.toon.flags.z == 1.0);
+        assert!(matches!(m.alpha_mode(), AlphaMode::Blend));
+        // Back to full health: opaque again.
+        m.set_piece_color([1.0, 1.0, 1.0, 1.0]);
+        assert!(!m.blend && !m.depth_write && m.toon.flags.z == 0.0);
+        // The tint keeps its alpha apart from the colour; sRGB 0.5 is linear 0.214.
+        m.set_tint([1.0, 0.5, 0.0], 0.4);
+        assert!((m.toon.tint.y - 0.214).abs() < 1e-3 && m.toon.tint.w == 0.4);
+        // The dissolve: phase, width, scale; no mask texture: the noise.
+        m.set_dissolve(0.3, 0.05, 30.0, Vec3::new(0.3, 1.65, 1.65), None);
+        assert_eq!(m.toon.dissolve, Vec4::new(0.3, 0.05, 30.0, 0.0));
+        assert_eq!(m.toon.edge.truncate(), Vec3::new(0.3, 1.65, 1.65));
     }
 
     #[test]

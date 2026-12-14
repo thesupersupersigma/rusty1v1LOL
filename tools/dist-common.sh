@@ -116,6 +116,15 @@ copy_payload() {
   else
     echo "no $assets/abilities: abilities will be silent with stand-in effects (run tools/scripts/ability_assets.py)"
   fi
+  # The building pieces' and the skins' effects (tools/scripts/building_fx_assets.py, skin_fx_assets.py; Task 20).
+  for fx in fx_building fx_skins; do
+    if [ -d "$assets/$fx" ]; then
+      cp -r "$assets/$fx" "$dest/assets/$fx"
+      echo "copied $fx ($(find "$dest/assets/$fx" -type f | wc -l) files)"
+    else
+      echo "no $assets/$fx: its effects will not be drawn (run tools/scripts/building_fx_assets.py and skin_fx_assets.py)"
+    fi
+  done
   # The game's sounds and music (tools/scripts/audio_assets.py, docs/port/client.md "Audio (Task 18)"); loaded after
   # the boot, never part of it.
   if [ -d "$assets/audio18" ]; then
