@@ -33,6 +33,8 @@ use crate::ui::nav::Screen;
 use crate::ui::{Clickable, Clicked};
 
 const FILE: &str = "audio18/audio.ron";
+/// Task 20's rules and clips (`tools/scripts/audio20_assets.py`), optional.
+const FILE20: &str = "audio20/audio.ron";
 /// `MainMenuBackgroundMusicController._playlistName` and `ResultScreenManager._playlistName` (`MainMenu.unity`, every
 /// map scene).
 const LOBBY: &str = "Lobby background";
@@ -61,11 +63,55 @@ const FEET: [&str; 2] = ["Ball_L", "Ball_R"];
 pub struct AudioFile {
     pub sounds: HashMap<String, SoundDef>,
     pub playlists: HashMap<String, Vec<Song>>,
-    /// Each weapon's `WeaponSoundSettings`, by `WeaponDef::asset`.
+    /// Each weapon's `WeaponSoundSettings`, by `WeaponDef::id`.
     pub weapons: HashMap<String, WeaponSounds>,
     pub footsteps: Footsteps,
     /// MasterAudio `crossFadeTime` (playlists use the master setting, `crossfadeMode` 0).
     pub crossfade: f32,
+    /// From `audio20/audio.ron` (Task 20): each group's play rules, the buses' voice limits, per weapon what its
+    /// `WeaponSoundSettings` do not say, the Seeker lock-on HUD's groups.
+    #[serde(skip)]
+    pub rules: HashMap<String, Rules>,
+    #[serde(skip)]
+    pub buses: HashMap<String, Bus>,
+    #[serde(skip)]
+    pub extras: HashMap<String, WeaponExtras>,
+    #[serde(skip)]
+    pub lock_on: LockOn,
+}
+
+/// `audio20/audio.ron` (field meanings: `audio20_assets.py`).
+#[derive(Deserialize, Default)]
+#[serde(default)]
+pub struct Audio20 {
+    pub version: u32,
+    pub sounds: HashMap<String, SoundDef>,
+    pub rules: HashMap<String, Rules>,
+    pub buses: HashMap<String, Bus>,
+    pub weapons: HashMap<String, WeaponExtras>,
+    pub lock_on: LockOn,
+    pub footsteps: Footsteps,
+}
+
+/// What a weapon plays beyond `WeaponSoundSettings`: one shot sound while it fires (`ContinuousWeaponEffects`), the
+/// trail shot (`HitscanWeaponEffects._trailShotSound` with `UseTrailEffect`), the railgun's `_chargeUpSound` and
+/// `_fireSound`.
+#[derive(Deserialize, Default, Clone, Debug)]
+#[serde(default)]
+pub struct WeaponExtras {
+    pub continuous: bool,
+    pub trail_shot: String,
+    pub charge: String,
+    pub fire: String,
+}
+
+/// `SeekerLockOnHUD`: `_lockingOnSound` (played `_lockingOnSoundCount` times over the lock-on), `_lockedOnSound`.
+#[derive(Deserialize, Default, Clone, Debug)]
+#[serde(default)]
+pub struct LockOn {
+    pub locking: String,
+    pub locked: String,
+    pub count: u32,
 }
 
 #[derive(Deserialize, Default, Clone, Debug, PartialEq)]
@@ -98,6 +144,8 @@ pub struct Footsteps {
     pub volume: f32,
     pub volume_me: f32,
     pub feet: Vec<Foot>,
+    /// `_stepLayers` by name (`audio20/`; empty in `audio18/`).
+    pub layers: Vec<String>,
 }
 
 #[derive(Deserialize, Default, Clone, Debug)]
@@ -105,6 +153,8 @@ pub struct Footsteps {
 pub struct Foot {
     pub bone: String,
     pub radius: f32,
+    /// The sphere's `m_Center` in the bone's frame (Unity space; `audio20/`).
+    pub center: [f32; 3],
 }
 
 /// The classic kit's clips (`boot::SOUNDS`) standing in for the groups they were taken from (`docs/port/assets.md`
@@ -143,6 +193,11 @@ pub struct GameAudio {
     listener: Vec3,
     seed: u32,
     loading: Option<Handle<TextFile>>,
+    loading20: Option<Handle<TextFile>>,
+    /// MasterAudio's voices (Task 20), the time and frame they are counted in.
+    voices: Voices,
+    now: f32,
+    frame: u64,
 }
 
 /// Plays sound groups: what systems ask for a sound with.
@@ -170,36 +225,71 @@ impl Sounds<'_> {
         let a = &mut *self.audio;
         a.seed = a.seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         let pick = (a.seed >> 16) as usize;
+        let mut seed = a.seed;
+        let mut random = move || {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 8) as f32 / (1u32 << 24) as f32
+        };
         // The proof a sound was asked for in headless runs (no audio device): `RUST_LOG=rusty1v1::audio=debug`.
         debug!("sound {name}");
-        let (source, volume, looped) = if let Some(def) = a.file.sounds.get(name) {
-            let i = pick % def.clips.len().max(1);
+        let mut chosen = None;
+        let (source, volume, looped, pitch) = if let Some(def) = a.file.sounds.get(name) {
+            // MasterAudio's rules (looping groups are their owners': they start and stop them).
+            let rules = a.file.rules.get(name).filter(|_| !def.looped);
+            let (i, pitch, random_volume) = match rules {
+                Some(r) => {
+                    let p = a.voices.pick(
+                        name,
+                        r,
+                        &a.file.buses,
+                        a.now,
+                        a.frame,
+                        a.listener,
+                        &mut random,
+                    )?;
+                    for e in &p.stop {
+                        commands.entity(*e).try_despawn();
+                    }
+                    chosen = Some((
+                        p.source,
+                        r.variations.get(p.variation).map_or(0.0, |v| v.length),
+                    ));
+                    (p.variation, p.pitch, p.volume)
+                }
+                None => (pick % def.clips.len().max(1), 1.0, None),
+            };
             let clip = def.clips.get(i)?;
             let source = a
                 .clips
                 .entry(clip.clone())
-                .or_insert_with(|| self.server.load(format!("audio18/{clip}")))
+                .or_insert_with(|| self.server.load(clip.clone()))
                 .clone();
             let d = at.map(|p| p.distance(a.listener));
-            (source, volume(def, i, scale, d), def.looped)
+            let base = def.volumes.get(i).copied().unwrap_or(1.0);
+            let v = random_volume.map_or(base, |(mode, r)| if mode == 0 { base + r } else { r });
+            let v = volume(def, i, scale, d) * if base > 0.0 { v / base } else { 1.0 };
+            (source, v, def.looped, pitch)
         } else {
             let (_, names) = CLASSIC.iter().find(|c| c.0 == name)?;
             let (source, v) = self.lib.as_ref()?.sound(names[pick % names.len()])?;
-            (source, v * scale, false)
+            (source, v * scale, false, 1.0)
         };
         let mode = if looped {
             PlaybackSettings::LOOP
         } else {
             PlaybackSettings::DESPAWN
         };
-        Some(
-            commands
-                .spawn((
-                    AudioPlayer::new(source),
-                    mode.with_volume(Volume::Linear(volume)),
-                ))
-                .id(),
-        )
+        let e = commands
+            .spawn((
+                AudioPlayer::new(source),
+                mode.with_volume(Volume::Linear(volume)).with_speed(pitch),
+            ))
+            .id();
+        if let Some((s, length)) = chosen {
+            a.voices
+                .started(name, s, e, a.now, length / pitch.max(0.01), at);
+        }
+        Some(e)
     }
 
     pub fn file(&self) -> Arc<AudioFile> {
@@ -212,6 +302,291 @@ impl Sounds<'_> {
 pub fn volume(def: &SoundDef, i: usize, scale: f32, d: Option<f32>) -> f32 {
     let variation = def.volumes.get(i).copied().unwrap_or(1.0);
     def.volume * variation * scale * d.map_or(1.0, |d| heard(def, d))
+}
+
+// ------------------------------------------------------------------------------------------------------------ voices
+
+/// A MasterAudio group's play rules (`MasterAudioGroup`; `audio20_assets.py`): `limitMode` 0 none, 1 frame-based
+/// (`limitPerXFrames`), 2 time-based (`minimumTimeBetween`); `voiceLimitCount` when `limitPolyphony` (0: off);
+/// `retriggerPercentage`; `curVariationSequence` 0 randomized, 1 top to bottom; `useNoRepeatRefill`; the bus;
+/// the variations in `clips` order.
+#[derive(Deserialize, Default, Clone, Debug)]
+#[serde(default)]
+pub struct Rules {
+    pub limit_mode: u8,
+    pub per_frames: u32,
+    pub min_time: f32,
+    pub polyphony: u32,
+    pub retrigger: u32,
+    pub sequence: u8,
+    pub no_repeat: bool,
+    pub bus: String,
+    pub variations: Vec<Variation>,
+}
+
+/// A `SoundGroupVariation`: `weight` (its clones: voices), random pitch (`randomPitchMode` 0 added to the clip's
+/// pitch 1, 1 instead of it) and volume (0 added to the variation's volume, 1 instead), `probabilityToPlay`, the
+/// clip's length in seconds.
+#[derive(Deserialize, Default, Clone, Debug)]
+#[serde(default)]
+pub struct Variation {
+    pub weight: u32,
+    pub random_pitch: bool,
+    pub pitch_mode: u8,
+    pub pitch_min: f32,
+    pub pitch_max: f32,
+    pub random_volume: bool,
+    pub volume_mode: u8,
+    pub volume_min: f32,
+    pub volume_max: f32,
+    pub probability: u32,
+    pub length: f32,
+}
+
+/// A bus's `voiceLimit` (0 or less: none) and `busVoiceLimitExceededMode` (0 do not play, 1 stop the oldest, 2 the
+/// farthest, 3 the least important).
+#[derive(Deserialize, Default, Clone, Debug)]
+#[serde(default)]
+pub struct Bus {
+    pub voices: i32,
+    pub mode: u8,
+}
+
+impl Rules {
+    /// The group's sources: each variation `weight` times (`MasterAudio.Awake` clones them).
+    fn sources(&self) -> Vec<usize> {
+        let w = |v: &Variation| v.weight.max(1) as usize;
+        (self.variations.iter().enumerate())
+            .flat_map(|(i, v)| std::iter::repeat_n(i, w(v)))
+            .collect()
+    }
+}
+
+/// A voice playing: its source, entity, when it started and ends, where.
+#[derive(Clone, Debug)]
+struct Playing {
+    source: usize,
+    entity: Entity,
+    start: f32,
+    end: f32,
+    at: Option<Vec3>,
+}
+
+#[derive(Default, Debug)]
+struct GroupState {
+    bus: String,
+    /// `_randomizer`: the sources still to play before the pool refills.
+    pool: Vec<usize>,
+    last: Option<usize>,
+    playing: Vec<Playing>,
+    last_time: Option<f32>,
+    last_frame: Option<u64>,
+}
+
+/// The voices MasterAudio plays, per group (`MasterAudio.PlaySoundAtVolume`).
+#[derive(Default, Debug)]
+pub struct Voices {
+    groups: HashMap<String, GroupState>,
+}
+
+/// What [`Voices::pick`] chose: the variation and its source, the pitch, the random volume (mode, value) and the
+/// voices to stop for it.
+#[derive(Debug, PartialEq)]
+pub struct Pick {
+    pub variation: usize,
+    pub source: usize,
+    pub pitch: f32,
+    pub volume: Option<(u8, f32)>,
+    pub stop: Vec<Entity>,
+}
+
+impl Voices {
+    /// Which source of group `name` plays now, or none: `IsReplayLimited`, `IsGroupPolyphonyLimited` (a voice past
+    /// `retriggerPercentage` of its clip is restarted, else nothing plays), the bus's voice limit (nothing, or
+    /// its oldest or farthest voice stops; the least important **(inferred)** as the oldest), then the pool: the
+    /// next source of the shuffled sources (refilled when empty, not starting with the last one played under
+    /// `useNoRepeatRefill`; in order top to bottom), skipping a source still playing below the retrigger
+    /// percentage (`TryPlayVariationOrOtherMatches`), its `probabilityToPlay`, its random pitch and volume.
+    #[allow(clippy::too_many_arguments)]
+    pub fn pick(
+        &mut self,
+        name: &str,
+        r: &Rules,
+        buses: &HashMap<String, Bus>,
+        now: f32,
+        frame: u64,
+        listener: Vec3,
+        random: &mut impl FnMut() -> f32,
+    ) -> Option<Pick> {
+        for g in self.groups.values_mut() {
+            g.playing.retain(|p| p.end > now);
+        }
+        let sources = r.sources();
+        if sources.is_empty() {
+            return None;
+        }
+        // The bus's voices, and the one to stop when it is full.
+        let mut bus_stop: Option<(String, Entity)> = None;
+        if let Some(b) = buses
+            .get(&r.bus)
+            .filter(|b| b.voices > 0 && !r.bus.is_empty())
+        {
+            let on_bus = || {
+                (self.groups.iter())
+                    .filter(|(_, g)| g.bus == r.bus)
+                    .flat_map(|(n, g)| g.playing.iter().map(move |p| (n, p)))
+            };
+            if on_bus().count() as i32 >= b.voices {
+                let far = |p: &Playing| p.at.map_or(0.0, |a| a.distance(listener));
+                let victim = match b.mode {
+                    0 => return None,
+                    2 => on_bus().max_by(|x, y| far(x.1).total_cmp(&far(y.1))),
+                    _ => on_bus().min_by(|x, y| x.1.start.total_cmp(&y.1.start)),
+                };
+                bus_stop = victim.map(|(n, p)| (n.clone(), p.entity));
+            }
+        }
+        let g = self.groups.entry(name.to_owned()).or_default();
+        g.bus.clone_from(&r.bus);
+        match r.limit_mode {
+            1 if g
+                .last_frame
+                .is_some_and(|f| frame.saturating_sub(f) < u64::from(r.per_frames)) =>
+            {
+                return None
+            }
+            2 if r.min_time > 0.0 && g.last_time.is_some_and(|t| now < t + r.min_time) => {
+                return None
+            }
+            _ => {}
+        }
+        let played = |p: &Playing| {
+            let len = p.end - p.start;
+            if len > 0.0 {
+                (now - p.start) / len * 100.0
+            } else {
+                100.0
+            }
+        };
+        let retrigger = r.retrigger as f32;
+        let mut first: Option<usize> = None;
+        if r.polyphony > 0 && g.playing.len() >= r.polyphony as usize {
+            first = Some(g.playing.iter().find(|p| played(p) >= retrigger)?.source);
+        }
+        if sources.len() == 1 {
+            first = Some(0);
+        }
+        if g.pool.is_empty() {
+            refill(g, &sources, r, random);
+        }
+        let from_pool = first.is_none();
+        let mut order: Vec<usize> = first.into_iter().collect();
+        if from_pool {
+            order.extend(g.pool.iter().copied());
+        }
+        let mut chosen = None;
+        for (k, &s) in order.iter().enumerate() {
+            if k == 0 {
+                let v = &r.variations[sources[s]];
+                if v.probability < 100 && random() * 100.0 >= v.probability as f32 {
+                    return None;
+                }
+            }
+            let busy = g.playing.iter().any(|p| {
+                p.source == s
+                    && bus_stop.as_ref().is_none_or(|b| b.1 != p.entity)
+                    && played(p) < retrigger
+            });
+            if !busy {
+                chosen = Some(s);
+                break;
+            }
+        }
+        let s = chosen?;
+        let mut stop: Vec<Entity> = g
+            .playing
+            .iter()
+            .filter(|p| p.source == s)
+            .map(|p| p.entity)
+            .collect();
+        g.playing.retain(|p| p.source != s);
+        if from_pool {
+            g.pool.retain(|&x| x != s);
+        }
+        g.last = Some(s);
+        if g.pool.is_empty() {
+            refill(g, &sources, r, random);
+        }
+        g.last_time = Some(now);
+        g.last_frame = Some(frame);
+        if let Some((n, e)) = bus_stop {
+            stop.push(e);
+            if let Some(b) = self.groups.get_mut(&n) {
+                b.playing.retain(|p| p.entity != e);
+            }
+        }
+        let v = &r.variations[sources[s]];
+        let between = |lo: f32, hi: f32, k: f32| lo + (hi - lo) * k;
+        let pitch = if v.random_pitch {
+            let p = between(v.pitch_min, v.pitch_max, random());
+            if v.pitch_mode == 0 {
+                1.0 + p
+            } else {
+                p
+            }
+        } else {
+            1.0
+        };
+        let volume = v
+            .random_volume
+            .then(|| (v.volume_mode, between(v.volume_min, v.volume_max, random())));
+        Some(Pick {
+            variation: sources[s],
+            source: s,
+            pitch,
+            volume,
+            stop,
+        })
+    }
+
+    /// A voice of `name` began on source `source` as `entity` and lasts `length` seconds.
+    pub fn started(
+        &mut self,
+        name: &str,
+        source: usize,
+        entity: Entity,
+        now: f32,
+        length: f32,
+        at: Option<Vec3>,
+    ) {
+        if length > 0.0 {
+            let g = self.groups.entry(name.to_owned()).or_default();
+            g.playing.push(Playing {
+                source,
+                entity,
+                start: now,
+                end: now + length,
+                at,
+            });
+        }
+    }
+}
+
+/// `RefillSoundGroupPool`: every source again, shuffled (top to bottom: in order); with `useNoRepeatRefill` the
+/// source played last does not come first.
+fn refill(g: &mut GroupState, sources: &[usize], r: &Rules, random: &mut impl FnMut() -> f32) {
+    g.pool = (0..sources.len()).collect();
+    if r.sequence == 1 {
+        return;
+    }
+    for i in (1..g.pool.len()).rev() {
+        let j = ((random() * (i + 1) as f32) as usize).min(i);
+        g.pool.swap(i, j);
+    }
+    if r.no_repeat && g.pool.len() > 1 && g.pool.first() == g.last.as_ref() {
+        let n = g.pool.len() - 1;
+        g.pool.swap(0, n);
+    }
 }
 
 /// `WeaponEffectsUtils.GetAttackHitClipType` for a hit of mine: buildings, props and barriers sound as a building;
@@ -246,6 +621,17 @@ fn classic_shot(def: &rusty1v1_sim::data::combat::WeaponDef) -> &'static str {
         WeaponType::Pistol => "SingleShotNineMillimeterPistol",
         _ => "SingleShotAssaultRifle",
     }
+}
+
+/// `SeekerLockOnHUD.PlayLockingOnSound`: how many locking-on sounds have played `held` seconds into a lock-on of
+/// `time` seconds: one at once, then one every `time / count` while not locked.
+pub fn lock_beeps(held: f32, time: f32, count: u32) -> u32 {
+    if count == 0 || time <= 0.0 {
+        return 0;
+    }
+    let interval = time / count as f32;
+    // The k-th sound (from 0) plays at k x interval, which is before the lock for k < count.
+    ((held / interval).floor() as u32 + 1).min(count)
 }
 
 /// A countdown's tick (`GameStartingHUD.Update`, `ClashUIController`, `TimerCounter`): the shown number changed to
@@ -433,17 +819,19 @@ fn start(
     }
     *started = true;
     audio.loading = Some(server.load(FILE));
+    audio.loading20 = Some(server.load(FILE20));
 }
 
 fn finish(server: Res<AssetServer>, files: Res<Assets<TextFile>>, mut audio: ResMut<GameAudio>) {
-    let Some(h) = audio.loading.clone() else {
+    let (Some(h), Some(h20)) = (audio.loading.clone(), audio.loading20.clone()) else {
         return;
     };
-    if server.load_state(h.id()).is_loading() {
+    if server.load_state(h.id()).is_loading() || server.load_state(h20.id()).is_loading() {
         return;
     }
     audio.loading = None;
-    let Some(file) = files.get(&h).and_then(|f| {
+    audio.loading20 = None;
+    let Some(mut file) = files.get(&h).and_then(|f| {
         ron::from_str::<AudioFile>(&f.0)
             .map_err(|e| warn!("{FILE}: {e}"))
             .ok()
@@ -451,13 +839,40 @@ fn finish(server: Res<AssetServer>, files: Res<Assets<TextFile>>, mut audio: Res
         info!("no {FILE} (tools/scripts/audio_assets.py): the classic kit's sounds only, no music");
         return;
     };
+    // Clips are named from the asset root on (each file's are relative to its folder).
+    let rooted = |sounds: &mut HashMap<String, SoundDef>, folder: &str| {
+        for def in sounds.values_mut() {
+            for c in &mut def.clips {
+                *c = format!("{folder}/{c}");
+            }
+        }
+    };
+    rooted(&mut file.sounds, "audio18");
+    match files.get(&h20).and_then(|f| {
+        ron::from_str::<Audio20>(&f.0)
+            .map_err(|e| warn!("{FILE20}: {e}"))
+            .ok()
+    }) {
+        Some(mut more) => {
+            rooted(&mut more.sounds, "audio20");
+            file.sounds.extend(more.sounds);
+            (file.rules, file.buses, file.extras, file.lock_on) =
+                (more.rules, more.buses, more.weapons, more.lock_on);
+            if !more.footsteps.feet.is_empty() {
+                file.footsteps = more.footsteps;
+            }
+        }
+        None => {
+            info!("no {FILE20} (tools/scripts/audio20_assets.py): no voice limits or random pitch")
+        }
+    }
     // The sound effects now (small, wanted at once); songs when they first play.
     for def in file.sounds.values() {
         for c in &def.clips {
             audio
                 .clips
                 .entry(c.clone())
-                .or_insert_with(|| server.load(format!("audio18/{c}")));
+                .or_insert_with(|| server.load(c.clone()));
         }
     }
     info!(
@@ -471,8 +886,11 @@ fn finish(server: Res<AssetServer>, files: Res<Assets<TextFile>>, mut audio: Res
 
 fn listen(
     camera: Option<Single<&GlobalTransform, With<MainCamera>>>,
+    time: Res<Time>,
     mut audio: ResMut<GameAudio>,
 ) {
+    audio.now = time.elapsed_secs();
+    audio.frame += 1;
     if let Some(c) = camera {
         audio.listener = c.translation();
     }
@@ -494,6 +912,14 @@ struct Seen {
     dive_loops: Vec<Entity>,
     reloads: HashMap<u32, Entity>,
     fuses: Vec<bool>,
+    /// A continuous weapon's shot sound per player: its entity, the last shot, the delay to stop.
+    streams: HashMap<u32, (Entity, f32, f32)>,
+    /// The railgun's charge per player.
+    charges: HashMap<u32, Entity>,
+    /// My Seeker's lock (target, start tick), its locking-on sounds played and the locked sound.
+    lock: Option<(u32, u64)>,
+    beeps: u32,
+    locked: bool,
 }
 
 /// The sim's events and the match's state as sounds (`DEC` call sites in `docs/port/client.md` "Audio (Task 18)").
@@ -511,10 +937,12 @@ fn events(
     // A new match (or a reconnect that went back in time): start over.
     if seen.tick.is_some_and(|t| w.tick < t) {
         stop_loops(&mut commands, &mut seen);
+        stop_weapons(&mut commands, &mut seen);
         *seen = Seen::default();
     }
     let first = seen.tick.is_none();
     seen.tick = Some(w.tick);
+    let now = time.elapsed_secs();
     let pos = |id: u32| w.avatar(id).map(|a| a.pos);
     let mine = w.avatar(me);
     let my_pos = mine.map(|a| a.pos);
@@ -524,7 +952,9 @@ fn events(
     };
     let file = sounds.file();
     let file = &*file;
-    let sfx = |def: &rusty1v1_sim::data::combat::WeaponDef| file.weapons.get(&def.asset).cloned();
+    // By id: `audio_assets.py` keys the table by `WeaponStats.Id` (B-19: it was looked up by the asset's name).
+    let sfx = |def: &rusty1v1_sim::data::combat::WeaponDef| file.weapons.get(&def.id).cloned();
+    let extras = |def: &rusty1v1_sim::data::combat::WeaponDef| file.extras.get(&def.id);
     let mode = &w.cfg.mode;
     let team = |id: u32| w.game.as_ref().and_then(|g| g.team_of(id));
     let mut piece_hit: Option<Vec3> = None;
@@ -535,11 +965,59 @@ fn events(
                 let Some(def) = weapon(*player, *slot) else {
                     continue;
                 };
-                let name = match sfx(def) {
-                    Some(s) => s.shoot,
-                    None => classic_shot(def).to_owned(),
+                let x = extras(def);
+                let name = match (sfx(def), x) {
+                    // `HitscanWeaponEffects.PlayFireSoundEffects` with `UseTrailEffect`.
+                    (_, Some(x)) if !x.trail_shot.is_empty() => x.trail_shot.clone(),
+                    (Some(s), _) => s.shoot,
+                    (None, _) => classic_shot(def).to_owned(),
                 };
-                sounds.play(&mut commands, &name, pos(*player), 1.0);
+                if x.is_some_and(|x| x.continuous) {
+                    // `ContinuousWeaponEffects`: one shot sound while it fires, stopped two shot intervals after
+                    // the last shot (`StopEffectsAfterDelay(DelayBetweenShots * 2)`).
+                    let delay = rusty1v1_sim::combat::fire_interval(def) * 2.0;
+                    match seen.streams.get_mut(player) {
+                        Some(s) => s.1 = now,
+                        None => {
+                            if let Some(e) = sounds.play(&mut commands, &name, pos(*player), 1.0) {
+                                seen.streams.insert(*player, (e, now, delay));
+                            }
+                        }
+                    }
+                } else {
+                    sounds.play(&mut commands, &name, pos(*player), 1.0);
+                }
+                // `RailgunWeaponEffects.PlayRailgunShotEffects`: `_fireSound` at the fire origin as well.
+                if let Some(x) = x.filter(|x| !x.fire.is_empty()) {
+                    sounds.play(&mut commands, &x.fire, pos(*player), 1.0);
+                }
+            }
+            // `WeaponsController.TryFireWeapon` on an empty magazine with no ammo left: `PlayEmptyClipEffects`, the
+            // weapon's `EmptyClipSound` at its attack source.
+            SimEvent::DryFire { player, slot } => {
+                if let Some(s) = weapon(*player, *slot).and_then(sfx) {
+                    sounds.play(&mut commands, &s.empty, pos(*player), 1.0);
+                }
+            }
+            // `RailgunWeaponEffects.ToggleBeamState`: the charge plays while the railgun channels.
+            SimEvent::ChannelStarted { player, slot } => {
+                let def = weapon(*player, *slot);
+                let charge = def
+                    .filter(|d| d.channel_type == rusty1v1_sim::data::combat::ChannelType::Railgun)
+                    .and_then(extras)
+                    .map(|x| x.charge.clone());
+                if let Some(e) =
+                    charge.and_then(|c| sounds.play(&mut commands, &c, pos(*player), 1.0))
+                {
+                    if let Some(old) = seen.charges.insert(*player, e) {
+                        commands.entity(old).try_despawn();
+                    }
+                }
+            }
+            SimEvent::ChannelEnded { player, .. } => {
+                if let Some(e) = seen.charges.remove(player) {
+                    commands.entity(e).try_despawn();
+                }
             }
             SimEvent::Hit {
                 shooter,
@@ -612,10 +1090,29 @@ fn events(
                 if let Some(e) = seen.reloads.remove(victim) {
                     commands.entity(e).try_despawn();
                 }
+                for e in [
+                    seen.streams.remove(victim).map(|s| s.0),
+                    seen.charges.remove(victim),
+                ]
+                .into_iter()
+                .flatten()
+                {
+                    commands.entity(e).try_despawn();
+                }
             }
             // `WeaponEffects.PlayEquipEffects` (and `StopReloadEffects`: a switch cancels the reload).
             SimEvent::WeaponSwitched { player, slot } => {
                 if let Some(e) = seen.reloads.remove(player) {
+                    commands.entity(e).try_despawn();
+                }
+                // `ContinuousWeaponEffects.PlayUnequipEffects`, `RailgunWeaponEffects.PlayUnequipEffects`.
+                for e in [
+                    seen.streams.remove(player).map(|s| s.0),
+                    seen.charges.remove(player),
+                ]
+                .into_iter()
+                .flatten()
+                {
                     commands.entity(e).try_despawn();
                 }
                 if let Some(s) = weapon(*player, *slot).and_then(sfx) {
@@ -737,6 +1234,17 @@ fn events(
         }
     }
 
+    // `StopEffectsAfterDelay`: a continuous weapon's sound stops two shot intervals after its last shot.
+    let quiet: Vec<u32> = (seen.streams.iter())
+        .filter(|(_, s)| now - s.1 >= s.2)
+        .map(|(p, _)| *p)
+        .collect();
+    for p in quiet {
+        if let Some((e, ..)) = seen.streams.remove(&p) {
+            commands.entity(e).try_despawn();
+        }
+    }
+
     // --- the match's state
     let phase = w.game.as_ref().map(|g| g.phase);
     let dt = w.cfg.dt;
@@ -793,6 +1301,36 @@ fn events(
         }
     }
     seen.aiming = aiming;
+    // `SeekerLockOnHUD` (mine): `OnAttemptingToLockOn` plays `_lockingOnSound` every `TimeToLockOn / count` until
+    // locked, `OnLockedOn` `_lockedOnSound` (2D).
+    let lock = w.projectiles.as_ref().and_then(|p| {
+        p.locks
+            .iter()
+            .find(|l| l.player == me)
+            .and_then(|l| Some((l.target?, l.since, l.slot)))
+    });
+    match lock {
+        Some((target, since, slot)) => {
+            if seen.lock != Some((target, since)) {
+                (seen.lock, seen.beeps, seen.locked) = (Some((target, since)), 0, false);
+            }
+            let time = weapon(me, slot)
+                .and_then(|d| rusty1v1_sim::projectile::table().projectile(&d.id))
+                .and_then(|p| p.lock_on)
+                .map_or(0.0, |l| l[3]);
+            let held = w.tick.saturating_sub(since) as f32 * dt;
+            let lo = &file.lock_on;
+            while seen.beeps < lock_beeps(held, time, lo.count) {
+                seen.beeps += 1;
+                sounds.play(&mut commands, &lo.locking, None, 1.0);
+            }
+            if held >= time && !seen.locked {
+                seen.locked = true;
+                sounds.play(&mut commands, &lo.locked, None, 1.0);
+            }
+        }
+        None => seen.lock = None,
+    }
     // `ExplosiveProp`: `_explosionPrimedSound` (`Siphon`) when its fuse starts.
     if let (Some(st), Some(sp)) = (&w.projectiles, rusty1v1_sim::projectile::scene(w)) {
         seen.fuses.resize(st.props.len(), false);
@@ -863,6 +1401,14 @@ fn stop_loops(commands: &mut Commands, seen: &mut Seen) {
     }
 }
 
+/// A new match: the weapons' running sounds stop.
+fn stop_weapons(commands: &mut Commands, seen: &mut Seen) {
+    let streams = seen.streams.drain().map(|(_, s)| s.0);
+    for e in streams.chain(seen.charges.drain().map(|(_, e)| e)) {
+        commands.entity(e).try_despawn();
+    }
+}
+
 /// A `FootStepTrigger` bone of avatar `.0`'s model, whose root entity is `.1`.
 #[derive(Component)]
 struct FootBone(u32, Entity, usize);
@@ -884,9 +1430,69 @@ fn tag_feet(
     }
 }
 
-/// `FootStepManager.SteppedOnSomething`: a foot's trigger sphere entering the ground plays `FootstepSound` there,
-/// then none for `_cooldown`, never while crouched. The ground is the avatar's feet height **(inferred: the original
-/// tests the step layers' colliders)**.
+/// The map's colliders on the step layers (not triggers, not scene builds: those are pieces), for one map.
+#[derive(Default)]
+struct StepSolids {
+    map: String,
+    solids: Vec<rusty1v1_sim::collide::Solid>,
+}
+
+fn step_solids(
+    map: &rusty1v1_sim::data::map::MapLayout,
+    layers: &[String],
+) -> Vec<rusty1v1_sim::collide::Solid> {
+    use rusty1v1_sim::collide::{Obb, Solid, TriMesh};
+    let on = |layer: &str, trigger: bool, build: Option<u32>| {
+        !trigger && build.is_none() && layers.iter().any(|l| l == layer)
+    };
+    let boxes = (map.ground.iter().map(|g| &g.collider).chain(&map.colliders))
+        .filter(|b| on(&b.layer, b.is_trigger, b.build))
+        .map(|b| Solid::Box(Obb::new(b.center, b.half_extents, b.rotation)));
+    let meshes = (map.meshes.iter())
+        .filter(|m| on(&m.layer, m.is_trigger, m.build))
+        .map(|m| {
+            let v = |i: u32| m.vertices[i as usize];
+            Solid::Mesh(TriMesh::new(m.triangles.iter().map(|t| t.map(v)).collect()))
+        });
+    let capsules = (map.capsules.iter())
+        .filter(|c| on(&c.layer, c.is_trigger, c.build))
+        .map(|c| Solid::Capsule {
+            a: c.a,
+            b: c.b,
+            r: c.radius,
+        });
+    boxes.chain(meshes).chain(capsules).collect()
+}
+
+/// What a foot sphere at `c` (radius `r`) touches: the step-layer map colliders by index, the build pieces' solid
+/// parts (walls, floors, ramps, roofs: step layers; not the `BuildingEdit` part) by piece id offset past them.
+fn touching(
+    statics: &[rusty1v1_sim::collide::Solid],
+    w: &rusty1v1_sim::World,
+    c: Vec3,
+    r: f32,
+) -> Vec<u64> {
+    let near = |(lo, hi): (Vec3, Vec3)| (c + r).cmpge(lo).all() && (c - r).cmple(hi).all();
+    let n = statics.len() as u64;
+    let map = (statics.iter().enumerate())
+        .filter(|(_, s)| near(s.aabb()) && s.sphere_contact(c, r).is_some())
+        .map(|(i, _)| i as u64);
+    let pieces = w.pieces.keys().filter_map(|pid| {
+        let sh = w.piece_shape(*pid)?;
+        let hit = near(sh.aabb)
+            && sh
+                .solids
+                .iter()
+                .any(|s| s.blocks_shots && s.solid.sphere_contact(c, r).is_some());
+        hit.then_some(n + u64::from(*pid))
+    });
+    map.chain(pieces).collect()
+}
+
+/// `FootStepManager.SteppedOnSomething`: a foot's trigger sphere (`FootStepTrigger.OnTriggerEnter`) entering a
+/// collider on `_stepLayers` (`Ground` and the building layers: the map's ground and builds, not its props) plays
+/// `FootstepSound` there, then none for `_cooldown`, never while crouched. Without `audio20/` (no centres or
+/// layers) the ground is the avatar's feet height **(inferred, Task 18's stand-in)**.
 #[allow(clippy::too_many_arguments)]
 fn footsteps(
     mut commands: Commands,
@@ -895,24 +1501,48 @@ fn footsteps(
     mut sounds: Sounds,
     feet: Query<(&FootBone, &GlobalTransform)>,
     roots: Query<&GlobalTransform>,
-    mut state: Local<HashMap<(u32, usize), bool>>,
+    mut state: Local<HashMap<(u32, usize), Vec<u64>>>,
     mut cooldown: Local<HashMap<u32, f32>>,
+    mut statics: Local<StepSolids>,
 ) {
     let fs = sounds.file().footsteps.clone();
     if fs.feet.is_empty() {
         return;
     }
+    let w = sim.world();
+    if statics.map != w.cfg.map.scene {
+        *statics = StepSolids {
+            map: w.cfg.map.scene.clone(),
+            solids: step_solids(&w.cfg.map, &fs.layers),
+        };
+    }
     let now = time.elapsed_secs();
     for (FootBone(id, root, i), at) in &feet {
-        let (Some(a), Ok(r)) = (sim.world().avatar(*id), roots.get(*root)) else {
+        let (Some(a), Ok(r)) = (w.avatar(*id), roots.get(*root)) else {
             continue;
         };
-        let radius = fs.feet.get(*i).map_or(0.07, |f| f.radius);
+        let foot = fs.feet.get(*i);
+        let radius = foot.map_or(0.07, |f| f.radius);
         let p = at.translation();
-        let down = foot_down(p.y, radius, r.translation().y);
-        let was = state.insert((*id, *i), down).unwrap_or(true);
+        // The trigger's colliders now, and whether one is new (`OnTriggerEnter` is per collider).
+        let now_in = if fs.layers.is_empty() {
+            if foot_down(p.y, radius, r.translation().y) {
+                vec![0]
+            } else {
+                Vec::new()
+            }
+        } else {
+            let c = foot.map_or(Vec3::ZERO, |f| Vec3::from(f.center));
+            // The skeleton is the GLB's: Unity's local X is mirrored (`docs/port/coordinates.md`).
+            let centre = at.transform_point(Vec3::new(-c.x, c.y, c.z));
+            let scale = at.compute_transform().scale.max_element();
+            touching(&statics.solids, w, centre, radius * scale)
+        };
+        let before = state.insert((*id, *i), now_in.clone());
+        let entered = before.is_some_and(|b| now_in.iter().any(|k| !b.contains(k)));
+        let down = entered;
         let ready = cooldown.get(id).is_none_or(|t| now >= *t);
-        if down && !was && ready && a.alive && a.grounded && !a.crouched {
+        if down && ready && a.alive && !a.crouched && (a.grounded || !fs.layers.is_empty()) {
             cooldown.insert(*id, now + fs.cooldown);
             // `PlayClip(audioSource, FootstepSound)` passes no volume: `_volume` / `_volumeMe` set the trigger's own
             // `AudioSource`, which MasterAudio does not play through, so every step is at the group's volume.
@@ -1134,6 +1764,290 @@ mod tests {
             ball_pick(Some(0), Some(0), Some(0), true),
             "LOLBallYouHaveBall"
         );
+    }
+
+    fn rules(variations: Vec<Variation>, retrigger: u32) -> Rules {
+        Rules {
+            retrigger,
+            no_repeat: true,
+            bus: "Weapons".into(),
+            variations,
+            ..default()
+        }
+    }
+
+    fn var(weight: u32, length: f32) -> Variation {
+        Variation {
+            weight,
+            probability: 100,
+            length,
+            ..default()
+        }
+    }
+
+    /// A fixed sequence of "random" numbers.
+    fn seq(values: &[f32]) -> impl FnMut() -> f32 + '_ {
+        let mut i = 0;
+        move || {
+            i += 1;
+            values[(i - 1) % values.len()]
+        }
+    }
+
+    #[test]
+    fn a_retrigger_of_zero_restarts_a_playing_voice() {
+        // One variation of weight 1: one voice; a second play cuts the first (`retriggerPercentage` 0: any
+        // playing voice is past 0 % of its clip).
+        let r = rules(vec![var(1, 2.0)], 0);
+        let mut v = Voices::default();
+        let mut rnd = seq(&[0.5]);
+        let e1 = Entity::from_raw_u32(1).unwrap();
+        let p = v
+            .pick("g", &r, &HashMap::new(), 0.0, 0, Vec3::ZERO, &mut rnd)
+            .unwrap();
+        assert_eq!((p.variation, p.pitch, p.stop.len()), (0, 1.0, 0));
+        v.started("g", p.source, e1, 0.0, 2.0, None);
+        let p = v
+            .pick("g", &r, &HashMap::new(), 0.5, 1, Vec3::ZERO, &mut rnd)
+            .unwrap();
+        assert_eq!(p.stop, vec![e1]);
+    }
+
+    #[test]
+    fn a_retrigger_of_100_plays_only_on_free_voices() {
+        // Weight 2: two clones. Both play (2 s clips): a third play at 1 s finds none free (50 % < 100 %).
+        let r = rules(vec![var(2, 2.0)], 100);
+        let mut v = Voices::default();
+        let mut rnd = seq(&[0.25, 0.75]);
+        let b = HashMap::new();
+        for (k, t) in [(1u32, 0.0f32), (2, 0.1)] {
+            let p = v.pick("g", &r, &b, t, 0, Vec3::ZERO, &mut rnd).unwrap();
+            assert!(p.stop.is_empty());
+            v.started(
+                "g",
+                p.source,
+                Entity::from_raw_u32(k).unwrap(),
+                t,
+                2.0,
+                None,
+            );
+        }
+        assert!(v.pick("g", &r, &b, 1.0, 0, Vec3::ZERO, &mut rnd).is_none());
+        // At 2.0 s the first clip has ended: free again.
+        assert!(v.pick("g", &r, &b, 2.0, 0, Vec3::ZERO, &mut rnd).is_some());
+    }
+
+    #[test]
+    fn a_full_bus_stops_its_farthest_or_oldest_voice() {
+        let r = rules(vec![var(4, 5.0)], 0);
+        let mut rnd = seq(&[0.1, 0.6, 0.3, 0.9]);
+        let e = |k| Entity::from_raw_u32(k).unwrap();
+        // `Weapons` holds 2 voices and stops the farthest (mode 2); 4 clones, so the group itself has room.
+        let mut buses = HashMap::from([("Weapons".to_owned(), Bus { voices: 2, mode: 2 })]);
+        let mut v = Voices::default();
+        let near = Some(Vec3::new(1.0, 0.0, 0.0));
+        let far = Some(Vec3::new(30.0, 0.0, 0.0));
+        for (k, at) in [(1, far), (2, near)] {
+            let p = v
+                .pick("g", &r, &buses, 0.0, 0, Vec3::ZERO, &mut rnd)
+                .unwrap();
+            v.started("g", p.source, e(k), 0.0, 5.0, at);
+        }
+        let p = v
+            .pick("g", &r, &buses, 1.0, 1, Vec3::ZERO, &mut rnd)
+            .unwrap();
+        assert!(p.stop.contains(&e(1)), "{:?}", p.stop);
+        // Mode 0: the new sound does not play.
+        buses.get_mut("Weapons").unwrap().mode = 0;
+        v.started("g", p.source, e(3), 1.0, 5.0, near);
+        assert!(v
+            .pick("g", &r, &buses, 1.5, 2, Vec3::ZERO, &mut rnd)
+            .is_none());
+    }
+
+    #[test]
+    fn the_pool_plays_every_source_before_repeating() {
+        // Three variations, weight 1, randomized: three plays use all three, whatever the order.
+        let r = rules(vec![var(1, 0.0), var(1, 0.0), var(1, 0.0)], 0);
+        let mut v = Voices::default();
+        let mut rnd = seq(&[0.9, 0.2, 0.6, 0.4]);
+        let mut got: Vec<usize> = (0..3)
+            .map(|i| {
+                v.pick("g", &r, &HashMap::new(), i as f32, i, Vec3::ZERO, &mut rnd)
+                    .unwrap()
+                    .variation
+            })
+            .collect();
+        got.sort();
+        assert_eq!(got, vec![0, 1, 2]);
+        // Top to bottom: in order.
+        let mut top = rules(vec![var(1, 0.0), var(1, 0.0)], 0);
+        top.sequence = 1;
+        let mut v = Voices::default();
+        let order: Vec<usize> = (0..4)
+            .map(|i| {
+                v.pick(
+                    "t",
+                    &top,
+                    &HashMap::new(),
+                    i as f32,
+                    i,
+                    Vec3::ZERO,
+                    &mut rnd,
+                )
+                .unwrap()
+                .variation
+            })
+            .collect();
+        assert_eq!(order, vec![0, 1, 0, 1]);
+    }
+
+    #[test]
+    fn limits_random_pitch_and_probability() {
+        let mut r = rules(vec![var(1, 0.0)], 0);
+        // `SoundGroupVariation.useRandomPitch`, mode 0 (added to the clip's pitch 1): -0.1..0.1 at 0.75 = 1.05.
+        r.variations[0].random_pitch = true;
+        (r.variations[0].pitch_min, r.variations[0].pitch_max) = (-0.1, 0.1);
+        let mut v = Voices::default();
+        let p = v
+            .pick(
+                "g",
+                &r,
+                &HashMap::new(),
+                0.0,
+                0,
+                Vec3::ZERO,
+                &mut seq(&[0.75]),
+            )
+            .unwrap();
+        assert!((p.pitch - 1.05).abs() < 1e-6);
+        // Mode 1 (instead of it): 0.95.
+        r.variations[0].pitch_mode = 1;
+        (r.variations[0].pitch_min, r.variations[0].pitch_max) = (0.9, 1.1);
+        let p = v
+            .pick(
+                "g",
+                &r,
+                &HashMap::new(),
+                1.0,
+                1,
+                Vec3::ZERO,
+                &mut seq(&[0.25]),
+            )
+            .unwrap();
+        assert!((p.pitch - 0.95).abs() < 1e-6);
+        // Time-based limit (`minimumTimeBetween` 0.1): 0.05 s after a play nothing, 0.1 s after it plays.
+        r.limit_mode = 2;
+        r.min_time = 0.1;
+        let mut v = Voices::default();
+        let mut rnd = seq(&[0.5]);
+        assert!(v
+            .pick("g", &r, &HashMap::new(), 0.0, 0, Vec3::ZERO, &mut rnd)
+            .is_some());
+        assert!(v
+            .pick("g", &r, &HashMap::new(), 0.05, 1, Vec3::ZERO, &mut rnd)
+            .is_none());
+        assert!(v
+            .pick("g", &r, &HashMap::new(), 0.1, 2, Vec3::ZERO, &mut rnd)
+            .is_some());
+        // Frame-based (`limitPerXFrames` 2): the next frame no, two frames on yes.
+        r.limit_mode = 1;
+        r.per_frames = 2;
+        let mut v = Voices::default();
+        assert!(v
+            .pick("g", &r, &HashMap::new(), 0.0, 10, Vec3::ZERO, &mut rnd)
+            .is_some());
+        assert!(v
+            .pick("g", &r, &HashMap::new(), 0.0, 11, Vec3::ZERO, &mut rnd)
+            .is_none());
+        assert!(v
+            .pick("g", &r, &HashMap::new(), 0.0, 12, Vec3::ZERO, &mut rnd)
+            .is_some());
+        // `probabilityToPlay` 30: a roll of 0.5 (50 >= 30) plays nothing, 0.2 plays.
+        r.limit_mode = 0;
+        r.variations[0].probability = 30;
+        let mut v = Voices::default();
+        assert!(v
+            .pick(
+                "g",
+                &r,
+                &HashMap::new(),
+                0.0,
+                0,
+                Vec3::ZERO,
+                &mut seq(&[0.5])
+            )
+            .is_none());
+        assert!(v
+            .pick(
+                "g",
+                &r,
+                &HashMap::new(),
+                0.0,
+                0,
+                Vec3::ZERO,
+                &mut seq(&[0.2])
+            )
+            .is_some());
+        // Polyphony 1 with retrigger 100: a second voice waits for the first to end.
+        let mut r = rules(vec![var(3, 1.0)], 100);
+        r.polyphony = 1;
+        let mut v = Voices::default();
+        let p = v
+            .pick("g", &r, &HashMap::new(), 0.0, 0, Vec3::ZERO, &mut rnd)
+            .unwrap();
+        v.started(
+            "g",
+            p.source,
+            Entity::from_raw_u32(9).unwrap(),
+            0.0,
+            1.0,
+            None,
+        );
+        assert!(v
+            .pick("g", &r, &HashMap::new(), 0.5, 1, Vec3::ZERO, &mut rnd)
+            .is_none());
+    }
+
+    #[test]
+    fn the_seeker_beeps_three_times_before_it_locks() {
+        // `_timeToLockOn` 0.6, `_lockingOnSoundCount` 3: sounds at 0, 0.2, 0.4; the lock at 0.6.
+        assert_eq!(lock_beeps(0.0, 0.6, 3), 1);
+        assert_eq!(lock_beeps(0.19, 0.6, 3), 1);
+        assert_eq!(lock_beeps(0.2, 0.6, 3), 2);
+        assert_eq!(lock_beeps(0.45, 0.6, 3), 3);
+        assert_eq!(lock_beeps(5.0, 0.6, 3), 3);
+        assert_eq!(lock_beeps(1.0, 0.6, 0), 0);
+    }
+
+    #[test]
+    fn the_extracted_files_name_weapons_by_id() {
+        // B-19: `audio18/audio.ron` keys the weapons by `WeaponStats.Id`, which is `WeaponDef::id`.
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../ignored/assets");
+        let Ok(text) = std::fs::read_to_string(format!("{dir}/audio18/audio.ron")) else {
+            return; // the folders are optional
+        };
+        let f: AudioFile = ron::from_str(&text).unwrap();
+        assert!(f.weapons.contains_key("lol.1v1.weapons.9mmpistol_br_1"));
+        assert_eq!(
+            f.weapons["lol.1v1.weapons.flamethrower"].shoot,
+            "SingleShotFlamethrower"
+        );
+        let Ok(text) = std::fs::read_to_string(format!("{dir}/audio20/audio.ron")) else {
+            return;
+        };
+        let more: Audio20 = ron::from_str(&text).unwrap();
+        assert!(more.weapons["lol.1v1.weapons.flamethrower"].continuous);
+        assert_eq!(more.lock_on.count, 3);
+        // Every group with rules is a group of audio18 or a new one, with as many variations as clips.
+        for (name, r) in &more.rules {
+            let def = f
+                .sounds
+                .get(name)
+                .or_else(|| more.sounds.get(name))
+                .unwrap();
+            assert_eq!(def.clips.len(), r.variations.len(), "{name}");
+        }
     }
 
     #[test]
