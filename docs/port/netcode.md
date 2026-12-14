@@ -430,6 +430,10 @@ the same job itself (`crates/protocol/src/lobby.rs`, run by `rusty1v1-server`):
   the other's rating. Room sizes, the autostart wait, parties and bots are as above. Every other mode (and every
   mode with fewer than 100 connected, unless competitive) fills first come as before. The original's Elo/OpenSkill
   is not ported (never shown, its rule is not on disk; §9.5 there).
+* **Friendly battles** (Task 20; `docs/port/backend.md` §9.3). A signed-in connection also carries its queued
+  party's friendly battle level (`Signed::friendly`, read from the backend, the leader's choice). A room opened for a
+  party in a custom game plays every champion at that level (`PhotonUtils.IsFriendlyBattle`, `PlayerChampion.Awake`);
+  in any other mode it is ignored. No message changed: the setting travels over the HTTP API, never in a `Hello`.
 * **Rooms side by side.** Every room steps at 20 Hz in the server's loop; a room whose players have all
   left closes (the last 8 closed rooms are kept for the log and the tests). Logs: `event=connect`,
   `queued` (`mode`, `waiting`), `room_opened` (`room`, `mode`, `players`), `join`, `match_*`, `kill`,

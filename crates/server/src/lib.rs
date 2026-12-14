@@ -326,6 +326,10 @@ pub fn serve(
                             .as_deref()
                             .map(|b| rusty1v1_backend::wallet::levels(b, a.id))
                             .unwrap_or_default(),
+                        // The party's friendly battle level, the leader's choice (`backend.md` §9.3).
+                        friendly: backend
+                            .as_deref()
+                            .and_then(|b| rusty1v1_backend::social::friendly(b, a.id)),
                         name: a.name,
                     });
                     let party = signed.as_ref().and_then(|s| s.party);

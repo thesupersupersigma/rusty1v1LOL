@@ -38,9 +38,12 @@ over HTTP, the next match plays Quick at level 3 with its passive, the other acc
 sim::tests::offline_plays_the_accounts_level`. (Task 16 had everyone at level 0, Super's decision of 2026-12-10, until levels could
 be earned.)
 
-Not ported: friendly battles' own level (`PartyInfo.CustomChampionLevel`, 10 by default, chosen by the party leader
-in `PartyFriendlyBattleUI`), as friendly battles are not ported. The family tests use level 10 (and some level 0) to
-check the per-level tables, which every level reads the same way.
+**Friendly battles** (Task 20): in a party's custom game with "Friendly Match" on, every player plays their champion
+at the party's level instead (`PartyInfo.CustomChampionLevel`, 0..10, 10 by default, the leader's choice in
+`PartyFriendlyBattleUI`; `PlayerChampion.Awake`, `DEC/PlayerChampion.cs:26`). The server reads it from the party
+(`lobby::Signed::friendly`) and the lobby sets every champion's level for that room; details and tests in
+`docs/port/backend.md` §9.3. The family tests use level 10 (and some level 0) to check the per-level tables, which
+every level reads the same way.
 
 ## 3. The core (`crates/sim/src/abilities/mod.rs`)
 

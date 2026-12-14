@@ -136,3 +136,72 @@ fn a_party_queues_into_one_room_and_one_team() {
     assert_eq!(team(a_id), team(b_id), "one team: {:?}", g.teams);
     assert_eq!(lobby.rooms().len() + lobby.closed_rooms().count(), 1);
 }
+
+/// Task 20 (`docs/port/backend.md` §9.3): a party of two in the custom game `1v1` with Friendly Match on at champion
+/// level 6. Both accounts own nothing (level 0); in the party's room both champions play at 6, the leader's choice
+/// (`PlayerChampion.Awake`: `IsFriendlyBattle() ? GetCustomChampionLevel() : Owner.ChampionLevel`).
+#[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
+fn a_friendly_battle_over_http_and_websocket() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/original");
+    let data = DataPack::load_dir(&dir).unwrap();
+    let db =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/test-backend/friendly.sqlite");
+    let _ = std::fs::remove_file(&db);
+    let opts = Options {
+        bind: ([127, 0, 0, 1], 0).into(),
+        mode: "1v1".into(),
+        backend: Some(rusty1v1_backend::Config {
+            db,
+            guests: true,
+            ..Default::default()
+        }),
+        ..Options::default()
+    };
+    let stop = Arc::new(AtomicBool::new(false));
+    let (ready, addr) = channel();
+    let server = {
+        let (data, stop) = (data.clone(), stop.clone());
+        std::thread::spawn(move || serve(&data, &opts, stop, Some(ready)))
+    };
+    let addr = addr.recv().unwrap();
+    let (a, a_id) = guest(addr, "Alpha");
+    let (b, b_id) = guest(addr, "Bravo");
+    api(addr, &a, "POST", "/friends/invite", r#"{"name":"Bravo"}"#);
+    let accept = format!(r#"{{"id":{a_id}}}"#);
+    api(addr, &b, "POST", "/friends/accept", &accept);
+    let invite = format!(r#"{{"id":{b_id}}}"#);
+    let party = api(addr, &a, "POST", "/party/invite", &invite);
+    let code = party["party"]["code"].as_str().unwrap();
+    let join = format!(r#"{{"code":"{code}"}}"#);
+    api(addr, &b, "POST", "/party/join", &join);
+    let set = r#"{"on":true,"weapon":10,"armor":10,"champion":6}"#;
+    let v = api(addr, &a, "POST", "/party/friendly", set);
+    assert_eq!(v["party"]["friendly"]["champion"], 6);
+    api(addr, &a, "POST", "/party/play", r#"{"mode":"1v1"}"#);
+    let v = api(addr, &b, "GET", "/social", "");
+    assert_eq!(v["party"]["friendly"]["on"], true, "the member sees it");
+
+    let ws = |t: &str| format!("ws://{addr}/ws?token={t}");
+    let bots = [
+        spawn_bot(ws(&a), data.clone(), Role::Builder, "a".into()),
+        spawn_bot(ws(&b), data.clone(), Role::Builder, "b".into()),
+    ];
+    std::thread::sleep(Duration::from_secs(2));
+    stop.store(true, Ordering::Relaxed);
+    let lobby = server.join().unwrap().unwrap();
+    for bot in bots {
+        let _ = bot.stop();
+    }
+    let slot = lobby
+        .rooms()
+        .first()
+        .or(lobby.closed_rooms().last())
+        .expect("a room");
+    let w = slot.host.room.world();
+    for account in [a_id, b_id] {
+        let p = slot.accounts.iter().find(|x| x.1 == account).unwrap().0;
+        let level = rusty1v1_sim::abilities::kit(w, p).unwrap().level;
+        assert_eq!(level, 6, "account {account}");
+    }
+}

@@ -7,15 +7,16 @@ use crate::{error, json, parse, Account, Backend, Reply, Request};
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use rusty1v1_data::modes::ModeInfo;
 use rusty1v1_protocol::api::social::{
-    ByCode, ById, ByMode, ByName, Friend, Invite, Party, Player, Queue, Social, Status,
+    ByCode, ById, ByMode, ByName, Friend, Friendly, Invite, Party, Player, Queue, Social, Status,
     ONLINE_SECONDS, PARTY_MAX_PLAYERS,
 };
 use rusty1v1_protocol::api::PlayerResult;
 
 /// This feature's tables, applied after the core ones (`db::migrate`); never edit a released one.
-pub const MIGRATIONS: &[(&str, &str)] = &[(
-    "0301_social",
-    "CREATE TABLE friends (
+pub const MIGRATIONS: &[(&str, &str)] = &[
+    (
+        "0301_social",
+        "CREATE TABLE friends (
         account INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
         friend  INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
         PRIMARY KEY (account, friend)
@@ -53,7 +54,16 @@ pub const MIGRATIONS: &[(&str, &str)] = &[(
         declined INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY (party, account)
     );",
-)];
+    ),
+    (
+        // Task 20: the party room's `friendly`, `weaponLevel`, `armorLevel`, `champLevel` (`PartyInfo`: off, 10s).
+        "0302_friendly",
+        "ALTER TABLE parties ADD COLUMN friendly INTEGER NOT NULL DEFAULT 0;
+     ALTER TABLE parties ADD COLUMN weapon_level INTEGER NOT NULL DEFAULT 10;
+     ALTER TABLE parties ADD COLUMN armor_level INTEGER NOT NULL DEFAULT 10;
+     ALTER TABLE parties ADD COLUMN champ_level INTEGER NOT NULL DEFAULT 10;",
+    ),
+];
 
 /// `FriendsSettings.MaxFriends` is remote config (`GeneralConfigV6.friends_settings`), not on disk **(inferred)**.
 pub const MAX_FRIENDS: usize = 100;
@@ -142,6 +152,19 @@ pub fn route(b: &Backend, me: &Account, req: &Request) -> Option<Reply> {
                 .map(drop)
                 .map_err(db_err)
             }
+            // `PartyFriendlyBattleUI`: only the room's master may change them (`interactable = isMaster`); the
+            // values are clamped here whatever the client sent.
+            ("POST", "/party/friendly") => {
+                let f = parse::<Friendly>(body)?.clamped();
+                let p = led(&tx, me)?;
+                tx.execute(
+                    "UPDATE parties SET friendly = ?1, weapon_level = ?2, armor_level = ?3, champ_level = ?4
+                     WHERE id = ?5",
+                    params![f.on, f.weapon, f.armor, f.champion, p],
+                )
+                .map(drop)
+                .map_err(db_err)
+            }
             ("POST", "/party/play") => play(&tx, b, me, &parse::<ByMode>(body)?.mode),
             ("POST", "/party/cancel") => {
                 let p = led(&tx, me)?;
@@ -181,6 +204,21 @@ pub fn queued(b: &Backend, account: u64) -> Option<(u64, usize)> {
              WHERE m.account = ?1 AND p.queue IS NOT NULL",
             [account],
             |r| Ok((r.get(0)?, r.get::<_, i64>(1)? as usize)),
+        )
+        .ok()
+}
+
+/// The champion level of `account`'s queued party's friendly battle, if it is one (`PhotonUtils.
+/// GetCustomChampionLevel`: the game room's `friendly` and `champLevel`, copied from the party's when the leader
+/// starts the game, `PartyGameConnector.cs:139-171`). The lobby applies it in custom games only
+/// (`PhotonUtils.IsFriendlyBattle`).
+pub fn friendly(b: &Backend, account: u64) -> Option<u8> {
+    b.db()
+        .query_row(
+            "SELECT p.champ_level FROM party_members m JOIN parties p ON p.id = m.party
+             WHERE m.account = ?1 AND p.queue IS NOT NULL AND p.friendly = 1",
+            [account],
+            |r| r.get(0),
         )
         .ok()
 }
@@ -557,7 +595,8 @@ fn view(db: &Connection, me: u64, now: u64, drain: bool) -> rusqlite::Result<Soc
         .collect::<rusqlite::Result<_>>()?;
     let party = db
         .query_row(
-            "SELECT x.id, x.code, x.leader, x.mode, x.queue, x.queue_seq
+            "SELECT x.id, x.code, x.leader, x.mode, x.queue, x.queue_seq,
+                    x.friendly, x.weapon_level, x.armor_level, x.champ_level
              FROM party_members m JOIN parties x ON x.id = m.party WHERE m.account = ?1",
             [me],
             |r| {
@@ -577,6 +616,12 @@ fn view(db: &Connection, me: u64, now: u64, drain: bool) -> rusqlite::Result<Soc
                                 })
                             })
                             .transpose()?,
+                        friendly: Friendly {
+                            on: r.get(6)?,
+                            weapon: r.get(7)?,
+                            armor: r.get(8)?,
+                            champion: r.get(9)?,
+                        },
                     },
                 ))
             },
@@ -791,8 +836,38 @@ mod tests {
         let (party, size) = super::queued(&b, z_id).unwrap();
         assert_eq!((super::queued(&b, a_id), size), (Some((party, 2)), 2));
         assert_eq!(super::queued(&b, x_id), None);
+        // The friendly battle (`PartyFriendlyBattleUI`): off and 10s at first (`PartyInfo`), the leader's alone
+        // to change, clamped (weapon and armour 1..50, champion 0..10), and the game server's only while queued.
+        let off = serde_json::json!({"on": false, "weapon": 10, "armor": 10, "champion": 10});
+        assert_eq!(v["party"]["friendly"], off);
+        assert_eq!(super::friendly(&b, a_id), None, "queued, not friendly");
+        let set = r#"{"on":true,"weapon":0,"armor":77,"champion":12}"#;
+        assert_eq!(call(&b, &z, "POST", "/party/friendly", set).0, 403);
+        let (s, v) = call(&b, &a, "POST", "/party/friendly", set);
+        assert_eq!(s, 200, "{v}");
+        let on = serde_json::json!({"on": true, "weapon": 1, "armor": 50, "champion": 10});
+        assert_eq!(v["party"]["friendly"], on);
+        call(
+            &b,
+            &a,
+            "POST",
+            "/party/friendly",
+            r#"{"on":true,"weapon":10,"armor":10,"champion":3}"#,
+        );
+        let (_, v) = call(&b, &z, "GET", "/social", "");
+        assert_eq!(v["party"]["friendly"]["champion"], 3, "the member sees it");
+        assert_eq!(
+            (super::friendly(&b, a_id), super::friendly(&b, z_id)),
+            (Some(3), Some(3))
+        );
+        assert_eq!(super::friendly(&b, x_id), None);
+        assert_eq!(
+            call(&b, &a, "POST", "/party/friendly", r#"{"on":"yes"}"#).0,
+            400
+        );
         call(&b, &a, "POST", "/party/cancel", "");
         assert_eq!(super::queued(&b, z_id), None);
+        assert_eq!(super::friendly(&b, z_id), None, "not queued");
         // A third joins with the code; the leader kicks them; Zulu can't kick.
         call(
             &b,

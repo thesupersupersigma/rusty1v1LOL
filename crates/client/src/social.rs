@@ -36,6 +36,16 @@ const ROW: &str = "friend_row";
 const CONTENTS: &str = "Content/ScrollRect/Contents";
 /// The lobby's party panel (`UiManager._joinedPartyObject`) and Party Up button (`_joinPartyButton`).
 const IN_PARTY: &str = "RightSidePanel/LayoutHolder/InPartyPanel";
+/// The lobby's friendly battle parts (`PartyFriendlyBattleUI` on `InPartyPanel` #111: `_friendlyBattleToggleContainer`
+/// #118184, `_friendlyBattleOptionsContainer` #127482 and its three `TMP_InputField`s).
+const FRIENDLY: &str = "RightSidePanel/FriendlyBattleLayout";
+const FRIENDLY_INPUTS: [&str; 3] = ["Weapon Level", "Armor Level", "Champ Level"];
+/// The toggle's and the inputs' target graphics (`Background` #107122, the fields' own images): their colour in
+/// the scene, and `Selectable.m_Colors.m_DisabledColor` multiplied in while not `interactable` (not the leader).
+const FRIENDLY_PANEL: [f32; 4] = [0.117_647_07, 0.145_098_05, 0.250_980_4, 1.0];
+const NOT_INTERACTABLE: [f32; 4] = [0.784_313_74, 0.784_313_74, 0.784_313_74, 0.501_960_8];
+/// `Toggle.toggleTransition` Fade: the checkmark's alpha cross-fades in 0.1 s (`Toggle.PlayEffect`).
+const TOGGLE_FADE: f32 = 0.1;
 const PARTY_UP: &str = "PartyUpButton";
 const TOOLTIP: &str = "PartyUpButton/Content/Connected/Notifications/OnlineFriendsTooltip";
 const PLAY: &str = "BottomPanel/PlayButtonParent/PlayButton";
@@ -108,6 +118,10 @@ pub struct Social {
     rows_key: Option<(Tab, Vec<(u64, String)>)>,
     cycle: f32,
     clickable_names: bool,
+    /// The friendly battle inputs that were being typed in last frame (leaving one is `m_OnEndEdit`).
+    friendly_edit: [bool; 3],
+    /// The friendly battle checkmark's alpha.
+    friendly_check: f32,
 }
 
 impl Social {
@@ -368,6 +382,156 @@ fn follow(
         }
         (_, Phase::Match) => social.queued_by_party = false,
         _ => {}
+    }
+}
+
+/// `OnWeaponLevelInputChanged` and its two siblings (`m_OnValueChanged`): what a level field shows after a key.
+/// The fields take integers only (`m_CharacterValidation` 2: digits, a minus sign in front); a text that parses is
+/// replaced by the number clamped to `min..=max`, anything else (empty, "-") stays as typed.
+pub fn level_typed(typed: &str, min: i32, max: i32) -> String {
+    let kept: String = typed
+        .chars()
+        .enumerate()
+        .filter(|&(i, c)| c.is_ascii_digit() || (i == 0 && c == '-'))
+        .map(|(_, c)| c)
+        .collect();
+    match kept.parse::<i32>() {
+        Ok(n) => n.clamp(min, max).to_string(),
+        Err(_) => kept,
+    }
+}
+
+/// The lobby's friendly battle parts (`PartyFriendlyBattleUI.UpdatePartyState`, `DEC/PartyFriendlyBattleUI.cs:
+/// 38-59`): shown in a party whose mode is a custom game; the toggle, and under it the three levels while it is on;
+/// only the leader may change them (`interactable = isMaster`). A change goes to the backend (`POST
+/// /party/friendly`, the original's room properties) and comes back to every member with the poll.
+#[allow(clippy::too_many_arguments)]
+fn friendly(
+    mut clicked: MessageReader<Clicked>,
+    mut social: ResMut<Social>,
+    (account, profile, game, time): (Res<Account>, Res<Profile>, Res<Game>, Res<Time>),
+    screens: Res<Screens>,
+    trees: Query<&Tree>,
+    mut nodes: Query<&mut Node>,
+    mut fields: Query<&mut TextField>,
+    mut images: Query<&mut ImageNode>,
+) {
+    let toggle = format!("{FRIENDLY}/FriendlyBattle");
+    let pressed = clicked
+        .read()
+        .any(|c| c.screen == "lobby" && c.path == toggle);
+    let Some(lobby) = screens.get("lobby").and_then(|e| trees.get(e).ok()) else {
+        return;
+    };
+    let me = account.me.as_ref().map(|m| m.id);
+    let party = social.party().cloned().filter(|_| account.signed_in());
+    let custom = (game.data.modes.mode(&profile.mode)).is_some_and(|m| m.is_custom_game);
+    let shown = party.is_some() && custom;
+    let now = party.as_ref().map(|p| p.friendly).unwrap_or_default();
+    let leader = party.as_ref().is_some_and(|p| Some(p.leader) == me);
+    let options = format!("{FRIENDLY}/FriendlyBattleOptions");
+    set_display(&mut nodes, lobby.get(&toggle), shown);
+    set_display(&mut nodes, lobby.get(&options), shown && now.on);
+    // The checkmark (`Toggle.graphic`) fades with `isOn`.
+    let step = time.delta_secs() / TOGGLE_FADE;
+    let target = if now.on { 1.0 } else { 0.0 };
+    social.friendly_check = if shown {
+        social.friendly_check + (target - social.friendly_check).clamp(-step, step)
+    } else {
+        target
+    };
+    let mut tint = |path: &str, color: [f32; 4]| {
+        if let Some(mut i) = lobby.get(path).and_then(|e| images.get_mut(e).ok()) {
+            let c = srgba(color);
+            if i.color != c {
+                i.color = c;
+            }
+        }
+    };
+    let alpha = social.friendly_check;
+    tint(
+        &format!("{toggle}/Background/Checkmark"),
+        [1.0, 1.0, 1.0, alpha],
+    );
+    let panel = if leader {
+        FRIENDLY_PANEL
+    } else {
+        std::array::from_fn(|i| FRIENDLY_PANEL[i] * NOT_INTERACTABLE[i])
+    };
+    tint(&format!("{toggle}/Background"), panel);
+    let mut next = now;
+    // `OnFriendyBattleToggleClicked` (the toggle is `interactable` for the leader only).
+    if pressed && shown && leader {
+        next.on = !now.on;
+    }
+    let values = [now.weapon, now.armor, now.champion];
+    // `MIN_WEAPON_LEVEL`..`MAX_WEAPON_LEVEL`, the armour's, `MIN_CHAMPION_LEVEL`..`MAX_CHAMPION_LEVEL`.
+    let ranges = [(1, 50), (1, 50), (0, 10)];
+    for (i, name) in FRIENDLY_INPUTS.iter().enumerate() {
+        let path = format!("{options}/{name}");
+        tint(&path, panel);
+        let Some(mut f) = lobby.get(&path).and_then(|e| fields.get_mut(e).ok()) else {
+            continue;
+        };
+        let editing = f.focused && !f.submitted && shown && now.on && leader;
+        if editing {
+            let want = level_typed(&f.value, ranges[i].0, ranges[i].1);
+            if f.value != want {
+                f.value = want;
+            }
+        } else {
+            // `On*LevelEntered` (`m_OnEndEdit`): a number is the party's new level; anything else is dropped.
+            if social.friendly_edit[i] {
+                if let Ok(n) = f.value.parse::<i32>() {
+                    let n = n.clamp(ranges[i].0, ranges[i].1) as u8;
+                    match i {
+                        0 => next.weapon = n,
+                        1 => next.armor = n,
+                        _ => next.champion = n,
+                    }
+                }
+            }
+            let v = [next.weapon, next.armor, next.champion][i];
+            let want = if social.friendly_edit[i] {
+                v
+            } else {
+                values[i]
+            }
+            .to_string();
+            if f.value != want {
+                f.value = want;
+            }
+            if f.focused {
+                f.focused = false;
+            }
+        }
+        social.friendly_edit[i] = editing;
+    }
+    if next != now {
+        let body = serde_json::to_value(next).unwrap_or_default();
+        social.send(&account, &profile, "/party/friendly", body, Then::Nothing);
+        // `PartyInfo.IsFriendlyBattle = toState` at once; the answer (and the next poll) confirm it.
+        if let Some(p) = social.state.as_mut().and_then(|s| s.party.as_mut()) {
+            p.friendly = next;
+        }
+    }
+}
+
+/// Logs the champion and the level the local player's match plays it at, once a match (what the `--auto` runs
+/// and `tools/web-smoke.mjs`'s `friendly` run check).
+fn log_level(sim: Option<Res<crate::sim::Sim>>, mut logged: Local<bool>) {
+    let Some(sim) = sim else {
+        *logged = false;
+        return;
+    };
+    if *logged {
+        return;
+    }
+    let w = sim.world();
+    if let Some(k) = rusty1v1_sim::abilities::kit(w, sim.me) {
+        let id = rusty1v1_sim::abilities::champion(w, sim.me).map_or("", |c| c.id.as_str());
+        info!("champion: {id} at level {}", k.level);
+        *logged = true;
     }
 }
 
@@ -1116,9 +1280,10 @@ pub struct SocialPlugin;
 
 impl Plugin for SocialPlugin {
     fn build(&self, app: &mut App) {
+        app.add_systems(Update, log_level);
         app.init_resource::<Social>().add_systems(
             Update,
-            (spawn, poll, follow, clicks, paint)
+            (spawn, poll, follow, clicks, friendly, paint)
                 .chain()
                 .after(MenuSet)
                 .run_if(resource_exists::<Screens>)
@@ -1141,6 +1306,22 @@ mod tests {
     }
 
     #[test]
+    fn a_level_field_keeps_integers_in_range() {
+        // `OnChampionLevelInputChanged`: `Mathf.Clamp(result, 0, 10)` of what parses.
+        assert_eq!(level_typed("7", 0, 10), "7");
+        assert_eq!(level_typed("15", 0, 10), "10", "1 then 5: clamped");
+        assert_eq!(level_typed("-3", 0, 10), "0");
+        // Weapon and armour levels: 1..50.
+        assert_eq!(level_typed("0", 1, 50), "1");
+        assert_eq!(level_typed("100", 1, 50), "50");
+        // Integer validation: letters never get in; an empty field or a lone minus does not parse and stays.
+        assert_eq!(level_typed("1a2", 0, 10), "10", "12 clamped");
+        assert_eq!(level_typed("", 0, 10), "");
+        assert_eq!(level_typed("-", 0, 10), "-");
+        assert_eq!(level_typed("4-", 0, 10), "4", "a minus only in front");
+    }
+
+    #[test]
     fn the_party_lists_me_first() {
         let p = api::Party {
             code: "01234".into(),
@@ -1154,6 +1335,7 @@ mod tests {
                 .to_vec(),
             mode: String::new(),
             queue: None,
+            friendly: api::Friendly::default(),
         };
         let ids: Vec<u64> = order(&p, Some(2)).iter().map(|m| m.id).collect();
         assert_eq!(ids, [2, 1, 3]);

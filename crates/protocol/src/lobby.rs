@@ -45,6 +45,10 @@ pub struct Signed {
     pub rating: i32,
     /// Each champion's level (`api::wallet::Wallet::levels`, Task 17): what the room plays it at.
     pub levels: BTreeMap<String, u8>,
+    /// The champion level of its party's friendly battle (the party room's `friendly` and `champLevel`, set by
+    /// the party's leader and read from the backend, never from the client): in a custom game the party's room
+    /// plays every champion at it (`PhotonUtils.IsFriendlyBattle`, `PlayerChampion.Awake`). `None`: not one.
+    pub friendly: Option<u8>,
 }
 
 /// The decided match of a room, for the backend.
@@ -502,16 +506,29 @@ impl Lobby {
         let mut joining: Vec<Waiting> =
             take.iter().rev().map(|&i| self.waiting.remove(i)).collect();
         joining.reverse();
+        // A friendly battle (`PhotonUtils.IsFriendlyBattle`: a custom game whose room has `friendly`; the room is
+        // the party's own, `pick`): every player's champion at the leader's level (0..10,
+        // `PartyFriendlyBattleUI.MAX_CHAMPION_LEVEL`) instead of the account's (`DEC/PlayerChampion.cs:26`).
+        let custom = self.data.modes.mode(mode).is_some_and(|m| m.is_custom_game);
+        let friendly = joining
+            .first()
+            .and_then(|w| w.signed.as_ref()?.friendly)
+            .filter(|_| custom)
+            .map(|l| l.min(10));
         for w in joining {
             let (hello, _, name) = w.hello.expect("queued");
             host.room
                 .set_next_party(w.signed.as_ref().and_then(|s| s.party).map(|p| p.0));
-            host.room.set_next_levels(
-                w.signed
+            host.room.set_next_levels(match friendly {
+                Some(l) => (self.data.abilities.champions.iter())
+                    .map(|c| (c.id.clone(), l))
+                    .collect(),
+                None => w
+                    .signed
                     .as_ref()
                     .map(|s| s.levels.clone())
                     .unwrap_or_default(),
-            );
+            });
             let client = host.join(w.transport, &hello);
             if let (Some(s), Some(p)) = (w.signed, host.room.player_of(client)) {
                 accounts.push((p, s.account));
@@ -632,6 +649,7 @@ mod tests {
                 party,
                 rating: 0,
                 levels: BTreeMap::new(),
+                friendly: None,
             }),
         );
         Session::queue(
@@ -674,6 +692,7 @@ mod tests {
                 party,
                 rating,
                 levels: BTreeMap::new(),
+                friendly: None,
             }),
         );
         Session::queue(
@@ -770,6 +789,7 @@ mod tests {
                     party: None,
                     rating: 0,
                     levels,
+                    friendly: None,
                 }),
             );
             Session::queue(
@@ -793,6 +813,63 @@ mod tests {
         };
         assert_eq!(level(1), 4, "Violet at the account's 4, not Quick's 7");
         assert_eq!(level(2), rusty1v1_sim::abilities::DEFAULT_LEVEL);
+    }
+
+    /// Two accounts (1: Violet at 4; 2: Fang, nothing) in party 9 whose friendly battle is `friendly`, queued for
+    /// `mode`; the levels their champions play at once the room is open.
+    fn friendly_levels(mode: &str, friendly: Option<u8>, extra: usize) -> Vec<u8> {
+        let d = data();
+        let mut lobby = Lobby::new(&d, mode, 0, 0);
+        let champions = ["lol.1v1.champions.violet", "lol.1v1.champions.fang"];
+        let mut c: Vec<Session> = (0..2 + extra)
+            .map(|i| {
+                let (client, server) = pair(None, 0);
+                let name = format!("p{i}");
+                let levels = match i {
+                    0 => BTreeMap::from([("lol.1v1.champions.violet".to_owned(), 4)]),
+                    _ => BTreeMap::new(),
+                };
+                lobby.add_signed(
+                    Box::new(server),
+                    Some(Signed {
+                        account: i as u64 + 1,
+                        name: Some(name.clone()),
+                        party: (i < 2).then_some((9, 2)),
+                        rating: 0,
+                        levels,
+                        friendly: friendly.filter(|_| i < 2),
+                    }),
+                );
+                let look = (d.skins.default.as_str(), "", champions[i % 2]);
+                Session::queue(Box::new(client), d.clone(), &name, look, mode, None, 0)
+            })
+            .collect();
+        let mut refs: Vec<&mut Session> = c.iter_mut().collect();
+        run(&mut lobby, &mut refs, 5);
+        let slot = &lobby.rooms()[0];
+        let w = slot.host.room.world();
+        (1..=2)
+            .map(|account| {
+                let p = slot.accounts.iter().find(|a| a.1 == account).unwrap().0;
+                rusty1v1_sim::abilities::kit(w, p).unwrap().level
+            })
+            .collect()
+    }
+
+    #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
+    fn a_friendly_battle_plays_everyone_at_the_leaders_level() {
+        // `PlayerChampion.Awake`: `IsFriendlyBattle() ? GetCustomChampionLevel() : Owner.ChampionLevel`.
+        // `1v1` is a custom game: both play at the party's 7 (Violet's own 4 and Fang's 0 are not used); level 0
+        // is a level too (`MIN_CHAMPION_LEVEL`); a level over `MAX_CHAMPION_LEVEL` plays as 10.
+        assert_eq!(friendly_levels("1v1", Some(7), 0), [7, 7]);
+        assert_eq!(friendly_levels("1v1", Some(0), 0), [0, 0]);
+        assert_eq!(friendly_levels("1v1", Some(200), 0), [10, 10]);
+        // Not a friendly battle: the accounts' own levels.
+        assert_eq!(friendly_levels("1v1", None, 0), [4, 0]);
+        // `PhotonUtils.IsFriendlyBattle` needs `ModeInfo.IsCustomGame`: in `2v2` (matchmade, two strangers fill
+        // the room) the party's setting does nothing.
+        assert_eq!(friendly_levels("2v2", Some(7), 2), [4, 0]);
     }
 
     #[test]

@@ -3,7 +3,8 @@
 // that never starts playing (the online run wears a non-default skin, `&skin=`). Needs Node 22+ (built-in WebSocket) and a Chromium; no npm packages.
 //
 //   cd ~/rusty1v1LOL && node tools/web-smoke.mjs [--chrome <path>] [--shots <dir>] [--web <dir>]
-//        [--only boot|offline|online|offline-wave2|online-wave2|flow|flow-tls|party|lowend] [--docker <image>] [--lobby <url>]
+//        [--only boot|offline|online|offline-wave2|online-wave2|flow|flow-tls|party|friendly|lowend] [--docker <image>] [--lobby <url>]
+//        [--server <exe>] [--port-base <n>]
 //
 // Since v0.10.0 a third run, `flow`, opens two pages on the original's menus and plays the online 1v1 through
 // the server's lobby twice (Play again), driven by the client's `&auto=` test steps.
@@ -21,6 +22,12 @@
 // `party` (Task 14, docs/port/backend.md §9.3): two pages sign in as LAN guests, become friends, form a party and the
 // leader's Play queues both for FFA_Normal; both must play a match. It needs a server with guest accounts: the
 // `--lobby` one, else its own (`--db --dev-accounts`).
+//
+// `friendly` (Task 20, docs/port/backend.md §9.3): two more guests on the party server form a party, the leader
+// picks the custom game `1v1`, switches Friendly Match on and types champion level 7; his Play takes both into one
+// 1v1 room where both champions play at level 7 (each page logs `champion: <id> at level 7`).
+// `--server <exe>` is the server to run (default target/release/rusty1v1-server), `--port-base <n>` the first of
+// the six ports the runs use (default 9891).
 //
 // `lowend` (Task 18, only when named; docs/port/client.md "Platforms"): a low-end machine's run on one server of its own
 // (`--port`, default 9897; `--server <exe>`, `--db <file>`): software WebGL (SwiftShader), an 800x450 window and
@@ -41,10 +48,11 @@ const args = process.argv.slice(2);
 const arg = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
 const shots = arg('--shots');
 const chrome = arg('--chrome') ?? findChrome();
-const GAME_PORT = 9891, FLOW_PORT = 9892, BOOT_PORT = 9894, TLS_PORT = 9895;
+const PORT_BASE = Number(arg('--port-base') ?? 9891);
+const GAME_PORT = PORT_BASE, FLOW_PORT = PORT_BASE + 1, BOOT_PORT = PORT_BASE + 3, TLS_PORT = PORT_BASE + 4;
 // Wave 2 (Task 12): a Battle Royale room of one player, filled with bots.
-const WAVE2_PORT = 9893;
-const PARTY_PORT = 9896;
+const WAVE2_PORT = PORT_BASE + 2;
+const PARTY_PORT = PORT_BASE + 5;
 const children = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -363,8 +371,8 @@ const web = resolve(arg('--web') ?? join(root, 'dist/web'));
 if (!existsSync(join(web, 'index.html'))) throw new Error(`no ${web}/index.html; run tools/build-web.sh`);
 const docker = arg('--docker');
 const external = arg('--lobby')?.replace(/\/$/, '');
-const server = join(root, 'target/release/rusty1v1-server');
-if (!docker && !existsSync(server)) throw new Error('no target/release/rusty1v1-server; cargo build --release -p rusty1v1-server');
+const server = resolve(arg('--server') ?? join(root, 'target/release/rusty1v1-server'));
+if (!docker && !existsSync(server)) throw new Error(`no ${server}; cargo build --release -p rusty1v1-server`);
 const only = arg('--only');
 const wanted = (label) => (only ? only === label : label !== 'flow-tls');
 
@@ -381,7 +389,7 @@ serve(BOOT_PORT, [], 'rusty1v1-server (boot)');
 // The menus' online flow plays the default `1v1` through the lobby.
 const lobby = serve(FLOW_PORT, [], 'rusty1v1-server (lobby)');
 const partyDb = docker ? '/tmp/party.sqlite' : join(root, 'target', `web-smoke-party-${Date.now()}.sqlite`);
-if (!external && wanted('party')) serve(PARTY_PORT, ['--db', partyDb, '--dev-accounts'], 'rusty1v1-server (party)');
+if (!external && (wanted('party') || wanted('friendly'))) serve(PARTY_PORT, ['--db', partyDb, '--dev-accounts'], 'rusty1v1-server (party)');
 const lobbyLog = [];
 lobby.stderr.on('data', (d) => lobbyLog.push(...String(d).split('\n').filter(Boolean)));
 for (const p of [GAME_PORT, WAVE2_PORT, BOOT_PORT, FLOW_PORT]) await waitHttp(`http://127.0.0.1:${p}/index.html`);
@@ -486,6 +494,38 @@ if (wanted('party')) {
   } catch (e) {
     failed++;
     console.error(`FAIL party: ${e.message}`);
+  }
+}
+if (wanted('friendly')) {
+  const base = external ?? `http://127.0.0.1:${PARTY_PORT}`;
+  await waitHttp(`${base}/healthz`);
+  const F = 'lobby/RightSidePanel/FriendlyBattleLayout';
+  const member = ['type:WebFB', 'click:enter_name/Ok (Button)', 'until:top_panel/FriendsButton/Notification',
+    'click:top_panel/FriendsButton', 'click:friends/Content/Tabs/InvitesButton/InActive',
+    'click:friend_row:WebFA/LayoutGroup/AcceptButton', 'wait:1', 'click:top_panel/HomeButton',
+    'until:confirmation/Popup/ButtonsHolder/ConfirmButton', 'click:confirmation/Popup/ButtonsHolder/ConfirmButton',
+    `until:${F}/FriendlyBattleOptions/Champ Level`, 'wait:3', 'shot:web_friendly_member_B.png', 'until:match', 'wait:5',
+    'shot:web_friendly_match_B.png', 'quit'];
+  const leader = ['type:WebFA', 'click:enter_name/Ok (Button)', 'wait:2', 'click:top_panel/FriendsButton', 'wait:1',
+    'type:WebFB', 'click:friends/Sidebar/AddButton', 'until:friend_row:WebFB/LayoutGroup/InviteButton',
+    'click:friend_row:WebFB/LayoutGroup/InviteButton', 'click:top_panel/HomeButton', 'until:party_names/NameContainer2',
+    'mode:1v1', `click:${F}/FriendlyBattle`, `field:${F}/FriendlyBattleOptions/Champ Level=7`, 'wait:8',
+    'shot:web_friendly_leader_A.png', 'click:lobby/BottomPanel/PlayButtonParent/PlayButton', 'until:match', 'wait:5',
+    'shot:web_friendly_match_A.png', 'quit'];
+  const page = (steps) => `${base}/?auto=${encodeURIComponent(steps.join(';'))}`;
+  try {
+    const b = flow(page(member), 'friendlyB', []);
+    await sleep(30000);
+    const a = flow(page(leader), 'friendlyA', []);
+    const [la, lb] = await Promise.all([a, b]);
+    for (const [n, l] of [['WebFA', la], ['WebFB', lb]]) {
+      if (!l.some((x) => /match: 1v1/.test(x))) throw new Error(`${n} never played 1v1 with the party`);
+      if (!l.some((x) => /champion: \S+ at level 7/.test(x))) throw new Error(`${n} did not play at champion level 7`);
+    }
+    console.log('ok   friendly: a party of two, Friendly Match on at champion level 7, both played 1v1 at level 7');
+  } catch (e) {
+    failed++;
+    console.error(`FAIL friendly: ${e.message}`);
   }
 }
 cleanup();

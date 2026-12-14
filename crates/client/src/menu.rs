@@ -148,7 +148,7 @@ const LOBBY_HIDDEN: &[&str] = &[
     "RightSidePanel/LayoutHolder/LobbyBanner",
     "RightSidePanel/LayoutHolder/AlbumEventButton Variant",
     "RightSidePanel/LayoutHolder/BottomRightLayout",
-    "RightSidePanel/FriendlyBattleLayout",
+    // `FriendlyBattleLayout` is `social.rs`'s (shown in a party playing a custom game).
     "RightSidePanel/MenuLootBoxes",
     "BottomPanel/BattlePassButton",
     "BottomPanel/RvBoosterLobbyButton",

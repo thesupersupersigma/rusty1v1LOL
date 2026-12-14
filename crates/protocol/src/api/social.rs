@@ -61,6 +61,49 @@ pub struct Party {
     /// The leader's mode (the party room's `C0`, `PartyRoomConnector.OnGameModeChanged`).
     pub mode: String,
     pub queue: Option<Queue>,
+    /// The leader's friendly battle settings (the party room's `friendly`, `weaponLevel`, `armorLevel` and
+    /// `champLevel` properties); absent from an older server: off.
+    #[serde(default)]
+    pub friendly: Friendly,
+}
+
+/// A party's friendly battle (`PartyFriendlyBattleUI`, `PartyInfo.IsFriendlyBattle` and `Custom*Level`; also the
+/// body of `POST /party/friendly`, leader only): in a custom game everyone plays their champion at `champion`
+/// instead of their own level (`PlayerChampion.Awake`, `DEC/PlayerChampion.cs:26`). The weapon and armour levels
+/// are kept and shown as the original's, but only matter with loadouts (`WeaponsController.GetStartingWeapons`,
+/// `PlayerHealth.UpdateHealthAndArmorByEquipment`), which are off here (brainstorm §1.16).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Friendly {
+    pub on: bool,
+    pub weapon: u8,
+    pub armor: u8,
+    pub champion: u8,
+}
+
+impl Default for Friendly {
+    /// `PartyInfo.ClearPartyInfo`: off, every level 10 (`DEC/PartyInfo.cs:57-63, 133-136`).
+    fn default() -> Self {
+        Self {
+            on: false,
+            weapon: 10,
+            armor: 10,
+            champion: 10,
+        }
+    }
+}
+
+impl Friendly {
+    /// `PartyFriendlyBattleUI.On*LevelEntered` (`DEC/PartyFriendlyBattleUI.cs:98-119`): weapon and armour levels
+    /// clamped to `MIN_WEAPON_LEVEL`..`MAX_WEAPON_LEVEL` (1..50, the armour's the same), the champion's to
+    /// `MIN_CHAMPION_LEVEL`..`MAX_CHAMPION_LEVEL` (0..10).
+    pub fn clamped(self) -> Self {
+        Self {
+            on: self.on,
+            weapon: self.weapon.clamp(1, 50),
+            armor: self.armor.clamp(1, 50),
+            champion: self.champion.min(10),
+        }
+    }
 }
 
 /// A party invite to me (`PhotonChatMessageType.PartyInvite`).

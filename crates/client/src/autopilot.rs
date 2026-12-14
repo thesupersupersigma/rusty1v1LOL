@@ -4,6 +4,7 @@
 //! * `click:<screen>/<path>` waits until that node of a converted screen is shown and enabled, then clicks
 //!   it (`<path>` relative to the screen's root; `click:<screen>/` + a bare name finds it anywhere below)
 //! * `type:<text>` types into the text field that is shown
+//! * `field:<screen>/<path>=<text>` types into that text field and leaves it (its end of edit)
 //! * `until:<screen>/<path>` waits until the node is shown; `until:match` until a match runs
 //! * `wait:<seconds>`, `shot:<file.png>` (waits for the frame to be written), `quit`
 //! * `bot:shooter` / `bot:builder` lets a scripted player (`rusty1v1_protocol::bot`) play the match
@@ -28,6 +29,8 @@ const PATIENCE: Duration = Duration::from_secs(180);
 pub enum Step {
     Click(String, String),
     Type(String),
+    /// `field:<screen>/<path>=<text>`: that field focused with `text` for a frame, then left (`m_OnEndEdit`).
+    Field(String, String, String),
     Until(String, String),
     UntilMatch,
     Wait(f32),
@@ -66,6 +69,15 @@ pub fn parse(s: &str) -> Result<Vec<Step>, String> {
                     Step::Until(a, b)
                 }
                 "type" => Step::Type(v.to_owned()),
+                "field" => {
+                    let (at, text) = v
+                        .split_once('=')
+                        .ok_or_else(|| format!("--auto {x:?}: expected <screen>/<path>=<text>"))?;
+                    let (a, b) = at
+                        .split_once('/')
+                        .ok_or_else(|| format!("--auto {x:?}: expected <screen>/<path>=<text>"))?;
+                    Step::Field(a.to_owned(), b.to_owned(), text.to_owned())
+                }
                 "wait" => Step::Wait(v.parse().map_err(|e| format!("--auto {x:?}: {e}"))?),
                 "shot" => Step::Shot(v.to_owned(), true),
                 "snap" => Step::Shot(v.to_owned(), false),
@@ -98,6 +110,8 @@ pub struct Autopilot {
     shot_done: std::sync::Arc<std::sync::atomic::AtomicBool>,
     bot: Option<Role>,
     pad: Option<Entity>,
+    /// A `field:` step has typed and focused its field (the next frame leaves it).
+    typing: bool,
 }
 
 impl Autopilot {
@@ -110,6 +124,7 @@ impl Autopilot {
             shot_done: Default::default(),
             bot: None,
             pad: None,
+            typing: false,
         }
     }
 }
@@ -228,6 +243,24 @@ fn drive(
                 true
             } else {
                 false
+            }
+        }
+        Step::Field(screen, path, text) => {
+            let target = find(&trees, &nodes, screen, path);
+            match target.and_then(|e| fields.get_mut(e).ok()) {
+                Some((_, mut f)) if pilot.typing => {
+                    f.focused = false;
+                    pilot.typing = false;
+                    true
+                }
+                Some((_, mut f)) => {
+                    info!("--auto: field {screen}/{path} = {text}");
+                    f.value = text.clone();
+                    f.focused = true;
+                    pilot.typing = true;
+                    false
+                }
+                None => false,
             }
         }
         Step::Wait(s) => pilot.waited.as_secs_f32() >= *s,
@@ -352,5 +385,14 @@ mod tests {
         assert_eq!(s[3], Step::UntilMatch);
         assert_eq!(s[4], Step::Bot(Role::Shooter));
         assert!(parse("click:nopath").is_err() && parse("fly:1").is_err());
+        assert_eq!(
+            parse("field:lobby/A/Champ Level=7").unwrap(),
+            [Step::Field(
+                "lobby".into(),
+                "A/Champ Level".into(),
+                "7".into()
+            )]
+        );
+        assert!(parse("field:lobby/A").is_err());
     }
 }
