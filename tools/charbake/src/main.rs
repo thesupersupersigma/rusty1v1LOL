@@ -3,11 +3,8 @@
 //! player skin read from the build (`docs/port/skins.md`).
 #![forbid(unsafe_code)]
 
-mod bake;
-mod glb;
-mod skin;
-
-use bake::Character;
+use charbake::bake::{self, Character};
+use charbake::{glb, skin};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -69,8 +66,7 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
     Ok(o)
 }
 
-/// Adds a mirror image `<name>@mirror` of every clip that matches one of `patterns`. The reflection is its
-/// own inverse, so mirroring the copy must give the clip back; a rig that breaks this is refused.
+/// Adds a mirror image `<name>@mirror` of every clip that matches one of `patterns`.
 fn mirror_clips(c: &mut Character, patterns: &[String]) -> Result<(), String> {
     let partner = bake::partners(&c.nodes)?;
     let mut added = Vec::new();
@@ -79,13 +75,7 @@ fn mirror_clips(c: &mut Character, patterns: &[String]) -> Result<(), String> {
         .iter()
         .filter(|k| patterns.iter().any(|p| matches(p, &k.name)))
     {
-        let mirrored = clip.mirrored(&c.nodes, &partner, format!("{}@mirror", clip.name));
-        let back = mirrored.mirrored(&c.nodes, &partner, clip.name.clone());
-        let error = clip.difference(&back);
-        if error > 1e-3 {
-            return Err(format!("mirroring {:?} twice is off by {error}", clip.name));
-        }
-        added.push(mirrored);
+        added.push(clip.mirror_image(&c.nodes, &partner)?);
     }
     if added.is_empty() {
         return Err(format!("--mirror {patterns:?} matches no clip"));

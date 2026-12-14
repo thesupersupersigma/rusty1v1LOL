@@ -231,7 +231,7 @@ impl Avatar {
     }
 
     /// The stance whose reference pose the hit colliders stand in: crawling, crouched, diving, gliding, else
-    /// standing (also in a jump or a fall: (inferred), the original's follow the animation frame by frame).
+    /// standing. The body's own capsules go by it too.
     pub fn hit_stance<'a>(&self, cfg: &'a Config) -> &'a rusty1v1_data::player::HitStance {
         let h = &cfg.player.hit;
         match self.dive {
@@ -244,36 +244,17 @@ impl Avatar {
     }
 
     /// Every collider of this avatar a shot can hit (`player.hit`, `docs/port/sim.md` "Hitboxes"), in world
-    /// space: the stance's reference pose turned with the body's yaw (the body follows the camera). The head's
-    /// pitch and the lean of the aim are not followed (inferred).
+    /// space, in the stance's reference pose: only for a body that has not been animated yet
+    /// ([`crate::World::hit_colliders`]).
     pub fn hit_colliders<'a>(&self, cfg: &'a Config) -> impl Iterator<Item = HitCapsule> + 'a {
         let (pos, rot) = (self.pos, Quat::from_rotation_y(self.view().0));
-        self.hit_stance(cfg)
-            .colliders
-            .iter()
-            .map(move |c| HitCapsule {
-                a: pos + rot * c.a,
-                b: pos + rot * c.b,
-                r: c.radius,
-                head: c.head,
-                layer: c.layer,
-            })
+        let hit = self.hit_stance(cfg).colliders.iter();
+        hit.map(move |c| HitCapsule::from(c).placed(pos, rot))
     }
 
     /// `PlayerController.HeadPosition` (the `HeadCollider` object) in the stance's reference pose.
     pub fn head_position(&self, cfg: &Config) -> Vec3 {
         self.pos + Quat::from_rotation_y(self.view().0) * self.hit_stance(cfg).head_position
-    }
-
-    /// The two volumes the casts that are not shots use (projectiles, abilities), as capsules (a, b, radius):
-    /// the head (`HeadCollider`, layer PlayerHead) and the body, the solid capsule (the root's standing, the
-    /// legs' crouched; layer Player).
-    pub fn hitboxes(&self, cfg: &Config) -> ((Vec3, Vec3, f32), (Vec3, Vec3, f32)) {
-        let (s, r) = body_spheres(cfg, self.crouched);
-        let body = (self.pos + s[0], self.pos + s[2], r);
-        // A validated pack has one head per stance.
-        let head = self.hit_colliders(cfg).find(|c| c.head);
-        (head.map_or(body, |h| (h.a, h.b, h.r)), body)
     }
 
     /// Where the avatar views: its look plus the recoil offset (the body follows the camera).
@@ -405,6 +386,29 @@ pub struct HitCapsule {
     pub head: bool,
     /// Unity layer: 8 Player, 21 PlayerHead, 24 PlayerHitCollider.
     pub layer: u8,
+}
+
+impl From<&rusty1v1_data::player::HitCollider> for HitCapsule {
+    fn from(c: &rusty1v1_data::player::HitCollider) -> Self {
+        Self {
+            a: c.a,
+            b: c.b,
+            r: c.radius,
+            head: c.head,
+            layer: c.layer,
+        }
+    }
+}
+
+impl HitCapsule {
+    /// The capsule of a body at `pos` turned by `rot`.
+    pub fn placed(self, pos: Vec3, rot: Quat) -> Self {
+        Self {
+            a: pos + rot * self.a,
+            b: pos + rot * self.b,
+            ..self
+        }
+    }
 }
 
 /// The solid capsule as three spheres (centres relative to the feet) and their radius, in world

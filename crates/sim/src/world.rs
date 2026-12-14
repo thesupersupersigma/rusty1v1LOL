@@ -17,6 +17,7 @@ use crate::event::{BuildReject, DamageCause, EditReject, PieceEnd, SimEvent, Tar
 use crate::game::{Change, Match, Phase};
 use crate::input::PlayerInput;
 use crate::player::{self, Avatar, AvatarKind};
+use crate::rig;
 use crate::rng::Rng;
 use crate::zone::Zone;
 
@@ -35,6 +36,8 @@ pub enum SimError {
     UnknownWeapon(String),
     /// The mode's scene is not in the data pack (not ported yet).
     NoMap(String),
+    /// `animator.ron` and `hit_poses.ron` do not fit together.
+    Animator(String),
 }
 
 impl std::fmt::Display for SimError {
@@ -44,6 +47,7 @@ impl std::fmt::Display for SimError {
             Self::NoSpawn => write!(f, "map has no single spawn points"),
             Self::UnknownWeapon(id) => write!(f, "weapon {id:?} is not in weapons.ron"),
             Self::NoMap(s) => write!(f, "scene {s:?} is not in the data pack"),
+            Self::Animator(why) => write!(f, "{why}"),
         }
     }
 }
@@ -82,6 +86,8 @@ pub struct Config {
     pub emotes: Vec<rusty1v1_data::locker::Emote>,
     /// `abilities.ron`: champions and their abilities (Task 16, `abilities.rs`); shared, it is read-only.
     pub abilities: std::sync::Arc<rusty1v1_data::combat::AbilitiesFile>,
+    /// The Animator and the bones the hit colliders stand on (`rig.rs`); shared, it is read-only.
+    pub rig: std::sync::Arc<rig::Def>,
 }
 
 impl Config {
@@ -126,6 +132,8 @@ pub struct World {
     pub projectiles: Option<crate::projectile::State>,
     /// Champions and their abilities (Task 16, `abilities`): `None` until a player has a champion.
     pub abilities: Option<crate::abilities::State>,
+    /// Every avatar's animated pose (`rig.rs`; not sent and not hashed).
+    pub(crate) rigs: rig::Rigs,
     /// Colliders of every piece, rebuilt when it is placed, edited or its door moves (derived
     /// from `pieces`, so not hashed).
     shapes: BTreeMap<PieceId, Shape>,
@@ -263,6 +271,7 @@ impl World {
             scene: bld::scene_pieces(map).1,
             emotes: data.locker.emotes.clone(),
             abilities: std::sync::Arc::new(data.abilities.clone()),
+            rig: std::sync::Arc::new(rig::Def::new(data).map_err(SimError::Animator)?),
         };
         let mut w = Self {
             cfg,
@@ -288,6 +297,7 @@ impl World {
             training: None,
             projectiles: None,
             abilities: None,
+            rigs: Default::default(),
             shapes: BTreeMap::new(),
             prop_cache: Default::default(),
         };
@@ -768,6 +778,28 @@ impl World {
         self.avatars.get(id as usize)
     }
 
+    /// Every collider of `a` a shot can hit, in world space, where the animation had its bones at the end of the
+    /// last tick (`rig.rs`), turned with the body's yaw (the body follows the camera).
+    pub fn hit_colliders(&self, a: &Avatar) -> Vec<player::HitCapsule> {
+        let (pos, rot) = (a.pos, Quat::from_rotation_y(a.view().0));
+        match self.rigs.get(a.id) {
+            Some(r) => (r.colliders(&self.cfg.rig, self, a).iter())
+                .map(|c| c.placed(pos, rot))
+                .collect(),
+            None => a.hit_colliders(&self.cfg).collect(),
+        }
+    }
+
+    /// The two volumes the casts that are not shots use (projectiles, abilities), as capsules (a, b, radius):
+    /// the head (`HeadCollider`, layer PlayerHead) and the body, the solid capsule (the root's standing, the
+    /// legs' crouched; layer Player).
+    pub fn hitboxes(&self, a: &Avatar) -> ((Vec3, Vec3, f32), (Vec3, Vec3, f32)) {
+        let (s, r) = player::body_spheres(&self.cfg, a.crouched);
+        let body = (a.pos + s[0], a.pos + s[2], r);
+        let head = self.hit_colliders(a).into_iter().find(|c| c.head);
+        (head.map_or(body, |h| (h.a, h.b, h.r)), body)
+    }
+
     /// Advances one fixed step (`cfg.dt`). `inputs` holds at most one command per player; a later
     /// duplicate replaces an earlier one, and inputs for dummies or unknown ids are ignored.
     /// Avatars act in id order: look, hotbar, movement (+ fall damage), weapons.
@@ -878,6 +910,7 @@ impl World {
         crate::training::after_step(self, &mut events);
         crate::abilities::after_step(self, &cmd, first_event, &mut events);
         crate::emote::after_step(self, &cmd, &aiming, &events[first_event..]);
+        rig::step(self, &events);
         self.tick += 1;
         events
     }
@@ -2011,7 +2044,7 @@ impl World {
             .iter()
             .filter(|v| v.id != own && v.alive && v.kind == AvatarKind::Human)
             .filter_map(|v| {
-                let (_, (a, b, r)) = v.hitboxes(&self.cfg);
+                let (_, (a, b, r)) = self.hitboxes(v);
                 collide::ray_capsule(o, d, a, b, r, max)
             });
         let map = statics.iter().filter_map(|b| b.ray(o, d, max));
@@ -2226,7 +2259,11 @@ impl World {
             if v.id == shooter || !v.alive || crate::abilities::mobility::intangible(self, v.id) {
                 continue;
             }
-            for c in v.hit_colliders(&self.cfg) {
+            let middle = v.pos + Vec3::Y * rig::MIDDLE;
+            if !near((middle - rig::REACH, middle + rig::REACH)) {
+                continue;
+            }
+            for c in self.hit_colliders(v) {
                 let (a, b, r) = (c.a, c.b, c.r);
                 capsules.push((Target::Avatar(v.id), c.head, Solid::Capsule { a, b, r }));
             }
@@ -2483,10 +2520,16 @@ impl World {
             if v.id == shooter || !v.alive || crate::abilities::mobility::intangible(self, v.id) {
                 continue;
             }
+            // A shot that passes the body by needs no pose.
+            let middle = v.pos + Vec3::Y * rig::MIDDLE;
+            let nearest = o + d * (middle - o).dot(d).clamp(0.0, range);
+            if nearest.distance(middle) > rig::REACH {
+                continue;
+            }
             // `RaycastNonAlloc` with `HitLayerMask`, triggers included, sorted: the nearest of the player's
             // colliders decides, and it is a headshot when that one is tagged `Head`
             // (`HitscanWeaponModel.cs:68-121`, `PlayerController.cs:660-675`).
-            for c in v.hit_colliders(&self.cfg) {
+            for c in self.hit_colliders(v) {
                 if let Some(t) = collide::ray_capsule(o, d, c.a, c.b, c.r, range) {
                     take(t, Target::Avatar(v.id), c.head);
                 }

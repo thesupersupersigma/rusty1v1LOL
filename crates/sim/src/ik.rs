@@ -1,12 +1,67 @@
 //! The original's `PlayerIK` (`DEC/PlayerIK.cs`) and the `vIKSolver` it uses (`DEC/Invector/IK/vIKSolver.cs`):
 //! after the animation has posed the body, the right upper arm and hand are turned until the weapon points at
 //! the aim, and the left hand is put on the weapon's grip. This is what makes aiming up and down show on the
-//! body (the clips hold one aim pose). Drawing only.
+//! body (the clips hold one aim pose). The client draws with it and [`crate::rig`] stands the arms' hit
+//! colliders with it (Task 23; until then this file was the client's).
 //!
 //! Everything is done on the bones' transforms in the character's own (mirrored GLB) space, with the same
 //! recipe as the original in Unity's space: a mirror turns Euler angles into their negatives per axis, which
 //! scaling and wrapping commute with, so the results are the mirror images of the original's.
-use bevy::prelude::*;
+use glam::{EulerRot, Quat, Vec3};
+use rusty1v1_data::animator::{PlayerIk, Pose, WeaponGrip};
+use std::f32::consts::PI;
+
+/// A transform with a scale per axis, combined as Bevy's `Transform` (and Unity's, for uniform scales).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Trs {
+    pub translation: Vec3,
+    pub rotation: Quat,
+    pub scale: Vec3,
+}
+
+impl Trs {
+    pub const IDENTITY: Self = Self {
+        translation: Vec3::ZERO,
+        rotation: Quat::IDENTITY,
+        scale: Vec3::ONE,
+    };
+
+    pub fn transform_point(&self, p: Vec3) -> Vec3 {
+        self.translation + self.rotation * (self.scale * p)
+    }
+
+    /// `child`, given under this one, in this one's parent.
+    pub fn mul_transform(&self, child: Self) -> Self {
+        Self {
+            translation: self.transform_point(child.translation),
+            rotation: self.rotation * child.rotation,
+            scale: self.scale * child.scale,
+        }
+    }
+}
+
+/// The prefab root's scale, 0.95 (on the model's top node). A weapon keeps world scale 1 in the hand:
+/// it is created unparented and `SetParent` keeps the world scale (`WeaponModel.cs:204`) **(inferred)**.
+const PLAYER_SCALE: f32 = 0.95;
+
+/// A transform inside a weapon's prefab, in the character's mirrored GLB space.
+pub fn mirrored(p: &Pose) -> Trs {
+    let turn = Quat::from_rotation_y(PI);
+    Trs {
+        translation: turn * Vec3::from_array(p.position),
+        rotation: turn * Quat::from_array(p.rotation) * turn.inverse(),
+        scale: Vec3::ONE,
+    }
+}
+
+/// Where a weapon's root sits under the hand socket for `grip`: its transform converted into the
+/// character's mirrored GLB space, and the scale that undoes the model's 0.95.
+pub fn hold(grip: &WeaponGrip) -> Trs {
+    Trs {
+        scale: Vec3::splat(1.0 / PLAYER_SCALE),
+        ..mirrored(&grip.in_hand)
+    }
+}
 
 /// The aim point is this far along the camera's forward (`PlayerIK.Update`).
 pub const AIM_DISTANCE: f32 = 100.0;
@@ -53,10 +108,10 @@ pub struct Aim {
     /// `IsAiming || IsAimingPoseActive`.
     pub posed: bool,
     /// The weapon root's transform under the hand socket (its grip).
-    pub hold: Transform,
+    pub hold: Trs,
     /// `_aimReference` and `_handIKTarget`, inside the weapon root.
-    pub aim_reference: Transform,
-    pub hand_ik_target: Transform,
+    pub aim_reference: Trs,
+    pub hand_ik_target: Trs,
     pub align_hand: bool,
     pub align_arm: bool,
     /// `UseIKOnAiming && !DisableIKOnShot`: the left hand goes to `hand_ik_target`.
@@ -104,15 +159,25 @@ pub struct Settings {
     pub smooth_arm_align_weight: f32,
 }
 
+impl Settings {
+    pub fn new(ik: &PlayerIk) -> Self {
+        Self {
+            max_aim_angle: ik.max_aim_angle,
+            smooth_arm_ik_rotation: ik.smooth_arm_ik_rotation,
+            smooth_arm_align_weight: ik.smooth_arm_align_weight,
+        }
+    }
+}
+
 /// A chain of nodes from an avatar's root down to a bone, with the world transform of each.
 #[derive(Debug, Clone)]
 pub struct Chain {
-    pub local: Vec<Transform>,
-    world: Vec<Transform>,
+    pub local: Vec<Trs>,
+    world: Vec<Trs>,
 }
 
 impl Chain {
-    pub fn new(local: Vec<Transform>) -> Self {
+    pub fn new(local: Vec<Trs>) -> Self {
         let mut c = Self {
             world: Vec::with_capacity(local.len()),
             local,
@@ -133,7 +198,7 @@ impl Chain {
         }
     }
 
-    pub fn world(&self, i: usize) -> Transform {
+    pub fn world(&self, i: usize) -> Trs {
         self.world[i]
     }
 
@@ -205,7 +270,7 @@ fn hint(root: Vec3, end: Vec3, l1: f32, l2: f32, bend: Vec3) -> Vec3 {
 
 /// `vIKSolver.SetIKPosition` + `SetIKRotation`: the upper arm `root`, forearm `mid` and hand `end` of
 /// `chain` reach for `target` (position and rotation) with `weight`.
-fn reach(chain: &mut Chain, [root, mid, end]: [usize; 3], target: Transform, weight: f32) {
+fn reach(chain: &mut Chain, [root, mid, end]: [usize; 3], target: Trs, weight: f32) {
     if weight <= 0.0 {
         return;
     }
@@ -334,15 +399,22 @@ mod tests {
             .abs_diff_eq(Vec3::Y, 1e-5));
     }
 
+    fn at(x: f32, y: f32, z: f32) -> Trs {
+        Trs {
+            translation: Vec3::new(x, y, z),
+            ..Trs::IDENTITY
+        }
+    }
+
     /// A made-up arm: root at the origin, a shoulder, a slightly bent elbow and a hand a metre apart, the
     /// weapon socket at the hand; the weapon's aim reference points along +Z.
     fn arm() -> Chain {
         Chain::new(vec![
-            Transform::IDENTITY,
-            Transform::IDENTITY,
-            Transform::from_xyz(1.0, 0.0, 0.0),
-            Transform::from_xyz(1.0, 0.0, 0.3),
-            Transform::from_xyz(1.0, 0.0, 0.0),
+            Trs::IDENTITY,
+            Trs::IDENTITY,
+            at(1.0, 0.0, 0.0),
+            at(1.0, 0.0, 0.3),
+            at(1.0, 0.0, 0.0),
         ])
     }
 
@@ -350,9 +422,9 @@ mod tests {
         Aim {
             point,
             posed: true,
-            hold: Transform::IDENTITY,
-            aim_reference: Transform::IDENTITY,
-            hand_ik_target: Transform::from_xyz(0.0, 0.0, 0.0),
+            hold: Trs::IDENTITY,
+            aim_reference: Trs::IDENTITY,
+            hand_ik_target: at(0.0, 0.0, 0.0),
             align_hand: false,
             align_arm: true,
             support: false,
@@ -443,7 +515,7 @@ mod tests {
         let mut aim = aim_at(Vec3::Z);
         aim.align_arm = false;
         aim.support = true;
-        aim.hand_ik_target = Transform::from_xyz(-1.0, 0.5, 0.5);
+        aim.hand_ik_target = at(-1.0, 0.5, 0.5);
         let (mut right, mut left) = (arm(), arm());
         let mut state = State {
             arm_weight: 1.0,

@@ -1,17 +1,17 @@
 //! The player's Animator, run from data: `animator.ron`'s `PlayerAnimator` graph (states, blend
 //! trees, transitions, layer masks; `docs/port/character.md` §2) with the parameters the original
-//! sets from gameplay, driven here from the sim state and its events. Pure: no Bevy; the
-//! character module turns its output (clip weights and times per layer) into a Bevy animation
-//! graph. Animation is drawn only, it never changes the sim.
+//! sets from gameplay, driven here from the sim state and its events. Two users: the client draws its
+//! output (clip weights and times per layer) with a Bevy animation graph, and [`crate::rig`] stands the hit
+//! colliders where it puts the bones (Task 23; until then this file was the client's).
 //!
 //! Unity rules followed (Mecanim): Any State transitions are checked before the current state's,
 //! the first whose conditions hold wins; a transition with neither conditions nor an exit time
 //! never fires (Unity ignores it); triggers stay set until a transition uses them; while a
 //! transition runs nothing interrupts it (every transition here has `interruption_source` 0);
 //! a blend tree's length is its children's lengths averaged by weight.
-use bevy::math::Vec2;
+use glam::Vec2;
 use rusty1v1_data::animator::{
-    AnimatorFile, BlendType, Condition, ConditionMode, Motion, ParameterValue, Transition,
+    AnimatorFile, BlendType, BodyPart, Condition, ConditionMode, Motion, ParameterValue, Transition,
 };
 use rusty1v1_data::combat::WeaponAnimation;
 use std::collections::HashMap;
@@ -665,6 +665,50 @@ pub fn locomotion_rate(sim_speed: f32, motion_speed: f32) -> f32 {
     }
 }
 
+/// Mask groups: Unity's humanoid body parts (bit = `BodyPart` order), and one for the rig's other
+/// nodes, which no mask removes.
+pub const OTHER: u32 = 13;
+
+/// The body part a rig node belongs to, from its name and its parent's part.
+pub fn part(name: &str, parent: Option<u32>) -> u32 {
+    let side = |l: BodyPart, r: BodyPart| if name.ends_with("_L") { l } else { r };
+    let p = match name {
+        "Hips" | "Spine_01" | "Spine_02" | "Spine_03" => Some(BodyPart::Body),
+        "Neck" | "Head" => Some(BodyPart::Head),
+        _ if name.starts_with("UpperLeg_")
+            || name.starts_with("LowerLeg_")
+            || name.starts_with("Ankle_")
+            || name.starts_with("Ball_")
+            || name.starts_with("Toes_") =>
+        {
+            Some(side(BodyPart::LeftLeg, BodyPart::RightLeg))
+        }
+        _ if ["Clavicle_", "Shoulder_", "Elbow_", "Hand_"]
+            .iter()
+            .any(|p| name.starts_with(p)) =>
+        {
+            Some(side(BodyPart::LeftArm, BodyPart::RightArm))
+        }
+        _ => None,
+    };
+    if let Some(p) = p {
+        return p as u32;
+    }
+    // Fingers hang under a hand; their names say nothing about the side on the right hand.
+    let arm = |g| g == BodyPart::LeftArm as u32 || g == BodyPart::RightArm as u32;
+    match parent {
+        Some(g) if (name.contains("Finger") || name.contains("Thumb")) && arm(g) => {
+            if g == BodyPart::LeftArm as u32 {
+                BodyPart::LeftFingers as u32
+            } else {
+                BodyPart::RightFingers as u32
+            }
+        }
+        Some(g) => g,
+        None => OTHER,
+    }
+}
+
 /// What the client knows about one avatar this frame (the local player's predicted state, or
 /// another player's interpolated one plus its events).
 #[derive(Debug, Clone, Copy, Default)]
@@ -688,6 +732,10 @@ pub struct Body<'a> {
     /// `AquaCannonBehaviour`: the `AquaCannon` bool (`FireAnimation`) from `Perform` to its end (`:136, :190`), i.e.
     /// while an Aqua Cannon slot is activated.
     pub aqua_cannon: bool,
+    /// `IsDiving` (on while gliding too) with `DivingStrength`, and `IsGliding` (`vThirdPersonMotor.cs:153, 221-224`).
+    pub dive: crate::player::Dive,
+    /// `PlayerRevive.ToggleRevivingAnimation`: the `IsReviving` bool while picking a teammate up.
+    pub reviving: bool,
 }
 
 /// One-off things that happened to the avatar (sim events).
@@ -697,7 +745,7 @@ pub enum Cue {
     Reload,
     Jump,
     /// `AbilityEvent::Used`: the slot's ability (its class) was performed.
-    Ability(rusty1v1_sim::abilities::Class),
+    Ability(crate::abilities::Class),
 }
 
 /// The trigger an ability's `Perform` sets on the Abilities layer, at once (`SetTrigger` with the name in its UX
@@ -707,8 +755,8 @@ pub enum Cue {
 /// The others set none: Dash's and Slice's bools are named by UX assets whose name is empty or missing
 /// (`DashBehaviour.cs:73`, `SliceBehaviour.cs:107`), `Visor` is the unshipped Lock-On Visor ultimate's, `ThrowBall` is
 /// LOL Ball's (`LOLBallHandBall`), Aqua Cannon holds a bool ([`Body::aqua_cannon`]) and Bat Swarm the `PowerUp` channel.
-pub fn ability_trigger(c: rusty1v1_sim::abilities::Class) -> Option<&'static str> {
-    use rusty1v1_sim::abilities::Class::*;
+pub fn ability_trigger(c: crate::abilities::Class) -> Option<&'static str> {
+    use crate::abilities::Class::*;
     Some(match c {
         DragonsGrasp => "DragonsGrasp",
         ElectroOrb => "FireOrb",
@@ -740,7 +788,7 @@ impl Driver {
 /// `SetFloat(name, value, dampTime, dt)`: moves towards the value with time constant `damp`
 /// (Unity's damper; exponential here **(inferred)**).
 fn damp(current: f32, target: f32, damp: f32, dt: f32) -> f32 {
-    current + (target - current) * (1.0 - (-dt / damp).exp())
+    current + (target - current) * (1.0 - libm::expf(-dt / damp))
 }
 
 /// Sets every parameter the original sets from gameplay, from the sim (`docs/port/character.md`
@@ -775,6 +823,15 @@ pub fn drive(
     // Only read by `GroundDistance > -0.2` (Any State → Falling): any distance >= 0 passes.
     p.set(g, "GroundDistance", if b.grounded { 0.0 } else { 1.0 });
     p.set(g, "VerticalVelocity", b.vertical_vel);
+    // The drop of the Battle Royale modes (`vThirdPersonAnimator.cs:75-81`).
+    use crate::player::Dive;
+    let flag = |on: bool| f32::from(u8::from(on));
+    p.set(g, "IsDiving", flag(b.dive != Dive::None));
+    p.set(g, "IsGliding", flag(b.dive == Dive::Gliding));
+    if let Dive::Diving { strength } = b.dive {
+        p.set(g, "DivingStrength", strength);
+    }
+    p.set(g, "IsReviving", flag(b.reviving)); // `PlayerRevive.cs:137-141`
 
     // Weapons (`WeaponsController`): on equip the idle trigger and `WeaponId` (`:1340-1341`);
     // nothing held (building) is `Unarmed` (`:1329, 1414`).
@@ -850,7 +907,8 @@ mod tests {
     use rusty1v1_data::DataPack;
 
     fn data() -> DataPack {
-        crate::sim::tests::data()
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/original");
+        DataPack::load_dir(std::path::Path::new(dir)).unwrap()
     }
 
     fn graph(d: &DataPack) -> Graph {
@@ -999,6 +1057,41 @@ mod tests {
         assert!((0.95..1.1).contains(&rate), "{rate}");
     }
 
+    #[test]
+    fn rig_nodes_get_their_body_parts() {
+        let p = |name: &str, parent: Option<BodyPart>| part(name, parent.map(|p| p as u32));
+        assert_eq!(p("Hips", None), BodyPart::Body as u32);
+        assert_eq!(p("Spine_03", Some(BodyPart::Body)), BodyPart::Body as u32);
+        assert_eq!(p("Neck", Some(BodyPart::Body)), BodyPart::Head as u32);
+        assert_eq!(p("Jaw", Some(BodyPart::Head)), BodyPart::Head as u32);
+        assert_eq!(
+            p("Clavicle_L", Some(BodyPart::Body)),
+            BodyPart::LeftArm as u32
+        );
+        assert_eq!(
+            p("Hand_R", Some(BodyPart::RightArm)),
+            BodyPart::RightArm as u32
+        );
+        // Right-hand fingers carry no side in their names.
+        assert_eq!(
+            p("IndexFinger_01 1", Some(BodyPart::RightArm)),
+            BodyPart::RightFingers as u32
+        );
+        assert_eq!(
+            p("Thumb_L_02", Some(BodyPart::LeftFingers)),
+            BodyPart::LeftFingers as u32
+        );
+        assert_eq!(
+            p("defaultHandler", Some(BodyPart::RightArm)),
+            BodyPart::RightArm as u32
+        );
+        assert_eq!(
+            p("Toes_R", Some(BodyPart::RightLeg)),
+            BodyPart::RightLeg as u32
+        );
+        assert_eq!(p("QUICK", None), OTHER);
+    }
+
     /// The three mirrored children of `Strafing Crouch` (character.md "Mirrored clips") play copies.
     #[test]
     #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
@@ -1055,7 +1148,7 @@ mod tests {
     #[test]
     #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn abilities_play_on_their_layer() {
-        use rusty1v1_sim::abilities::Class;
+        use crate::abilities::Class;
         let d = data();
         let g = graph(&d);
         let l = g.layer("Abilities").unwrap();

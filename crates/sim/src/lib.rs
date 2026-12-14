@@ -7,6 +7,7 @@
 pub use rusty1v1_data as data;
 
 pub mod abilities;
+pub mod animator;
 pub mod arena;
 pub mod ball;
 pub mod bot;
@@ -20,11 +21,13 @@ pub mod combat;
 pub mod emote;
 pub mod event;
 pub mod game;
+pub mod ik;
 pub mod input;
 pub mod items;
 pub mod math;
 pub mod player;
 pub mod projectile;
+pub mod rig;
 pub mod rng;
 pub mod script;
 pub mod training;

@@ -12,11 +12,11 @@ const U32: u32 = 5125;
 const ARRAY_BUFFER: u32 = 34962;
 const ELEMENT_ARRAY_BUFFER: u32 = 34963;
 
-fn position([x, y, z]: [f32; 3]) -> [f32; 3] {
+pub fn position([x, y, z]: [f32; 3]) -> [f32; 3] {
     [-x, y, z]
 }
 
-fn rotation([x, y, z, w]: [f32; 4]) -> [f32; 4] {
+pub fn rotation([x, y, z, w]: [f32; 4]) -> [f32; 4] {
     Quat::from_xyzw(x, -y, -z, w).normalize().to_array()
 }
 

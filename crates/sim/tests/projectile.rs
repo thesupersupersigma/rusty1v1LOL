@@ -141,7 +141,7 @@ fn grenade_follows_its_closed_form_and_lands() {
 #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn kunai_headshot_deals_two_and_a_half() {
     let (mut w, p) = practice_with("lol.1v1.weapons.kunai", 8.0);
-    let ((ha, hb, hr), _) = w.avatar(DUMMY).unwrap().hitboxes(&w.cfg);
+    let ((ha, hb, hr), _) = w.hitboxes(w.avatar(DUMMY).unwrap());
     // The top of the head capsule: lower, the 0.2 m sphere touches the body capsule first.
     let top = if ha.y > hb.y { ha } else { hb };
     let ev = fire_at(&mut w, p, top + Vec3::Y * hr * 0.8, 6);

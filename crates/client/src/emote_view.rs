@@ -1,5 +1,5 @@
 //! The emote wheel and the stickers over players' heads (Task 13, `docs/port/skins.md` §8). Who emotes is the
-//! sim's (`rusty1v1_sim::emote`); the dances are the animator's (`character::emote`). `DEC/` =
+//! sim's (`rusty1v1_sim::emote`); the dances are the animator's (`rusty1v1_sim::rig`). `DEC/` =
 //! `ignored/decompiled/1v1/`.
 //!
 //! * **The wheel** (`ChoiceWheelManager`, the converted `choice_wheel` screen = `NormalMap` MainCanvas/ChoiceWheel

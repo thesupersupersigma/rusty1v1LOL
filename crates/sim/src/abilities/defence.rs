@@ -906,7 +906,7 @@ fn shockwave(w: &mut World, bid: u32, events: &mut Vec<SimEvent>) {
         .iter()
         .filter(|v| {
             v.alive && v.kind == AvatarKind::Human && enemy(w, v.id, owner) && {
-                let ((ha, hb, hr), (ba, bb, br)) = v.hitboxes(&w.cfg);
+                let ((ha, hb, hr), (ba, bb, br)) = w.hitboxes(v);
                 box_touches_capsule(&area, ha, hb, hr) || box_touches_capsule(&area, ba, bb, br)
             }
         })
@@ -1323,7 +1323,7 @@ fn roll_step(w: &mut World, bid: u32, cmd: &[Option<PlayerInput>], events: &mut 
     }
     // `IsCollisionWithOtherPlayer`: another player's body (tagged `Player`: enemies, their soldiers and balls).
     let touches = w.avatars.iter().any(|v| {
-        let (_, (ba, bb, br)) = v.hitboxes(&w.cfg);
+        let (_, (ba, bb, br)) = w.hitboxes(v);
         v.alive
             && v.kind == AvatarKind::Human
             && enemy(w, v.id, b.owner)
@@ -1603,7 +1603,7 @@ fn goo_step(w: &mut World, events: &mut Vec<SimEvent>) {
         }
         let at = g.pos + Vec3::Y * GOO_CENTRE;
         let by = w.avatars.iter().find(|v| {
-            let (_, (ba, bb, br)) = v.hitboxes(&w.cfg);
+            let (_, (ba, bb, br)) = w.hitboxes(v);
             v.alive
                 && v.kind == AvatarKind::Human
                 && v.downed.is_none()

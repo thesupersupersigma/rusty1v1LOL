@@ -607,7 +607,7 @@ pub(crate) fn avatars(
             }
         }
         if let Some(Ok(mut t)) = view.head.map(|h| transforms.get_mut(h)) {
-            let (ha, hb, _) = a.hitboxes(cfg).0;
+            let (ha, hb, _) = sim.world().hitboxes(a).0;
             // The view's root turns with the body: the head's place in the body's own frame.
             t.translation = Quat::from_rotation_y(-a.view().0) * ((ha + hb) / 2.0 - a.pos);
         }
@@ -753,7 +753,7 @@ pub fn camera(
     let feet = sim.feet(sim.me, alpha.0);
     let pivot = feet + Vec3::Y * *h;
     let view = sim.camera(pivot, look.yaw, look.pitch, alpha.0);
-    let (ha, hb, _) = a.hitboxes(&sim.world().cfg).0;
+    let (ha, hb, _) = sim.world().hitboxes(a).0;
     let head = feet + ((ha + hb) / 2.0 - a.pos);
     // The sniper scope fades the player too (`UpdateScopeState`).
     hidden.0 = head.distance(view.position) < BODY_HIDE_DISTANCE || sim.scoped();

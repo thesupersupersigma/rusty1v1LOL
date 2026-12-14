@@ -845,8 +845,10 @@ Either way, keep `bake_log.txt` (and `unity_batch.log` or the Editor log).
 The bake ran on 2026-12-06 (Super's Windows PC) and `charbake` made `player/character.glb` (16.4 MB:
 2 meshes, 1 skin, 65 joints, 104 animations, 7,387 frames; `--validate` OK). Task 09 rebuilt it with the
 smaller channel rule and the three mirrored clips (§6): 8.7 MB, 107 animations. Code:
-`crates/client/src/character.rs` (model, Bevy graph), `crates/client/src/animator.rs` (the animator,
-no Bevy). Drawing only: nothing here changes hitboxes, movement or aim.
+`crates/client/src/character.rs` (model, Bevy graph), `crates/sim/src/animator.rs` (the animator; the client's until
+Task 23), `crates/sim/src/rig.rs` (what drives it). Since Task 23 the sim runs the same animator for its hit colliders
+([sim.md](sim.md) "Where the colliders stand"), so a change there changes what a shot hits; movement and aim do not
+depend on it.
 
 ### Loading and placing
 
@@ -913,9 +915,10 @@ other players' snapshots) and the sim's events (`animator::drive`, tested by
 | Jump | `CrossFadeInFixedTime("Jump", 0.1)` below 1 m/s, else `("JumpMove", 0.2)` (`vThirdPersonController.cs:194-204`) | the sim's `Jumped` |
 | Death | the body goes away | hidden, as before; a respawn starts a fresh animator |
 
-Not driven (features not ported): `IsDiving`, `IsGliding`, `DivingStrength`, `IsCrawling`,
-`IsReviving`, `RunSpeedMultiplier` (On The Run ability; stays 1), `Drinking`, `StopEmote`, every
-ability parameter, `ThrowBall`.
+Driven since: `IsCrawling`, `StopEmote` and the ability parameters (Tasks 12-16); `IsDiving` (on while gliding too),
+`IsGliding`, `DivingStrength` and `IsReviving` (Task 23: until then a diver was drawn falling and a reviver standing).
+Not driven: `RunSpeedMultiplier` (On The Run; stays 1, the playback rate below covers it), `Drinking` (no script of the
+build sets it), `ThrowBall`.
 
 ### Layers and masks in Bevy
 
@@ -1033,7 +1036,7 @@ with one argument keeps the world scale and the code only zeroes the position an
   `_rotateWeaponByAnimationSpeed` 10; no `_weaponIKAdjustList`. All five weapons of the Practice kit
   have both align flags and `UseIKOnAiming` set and every rotation zero (`weapons.ron`).
 
-**Here** (`crates/client/src/ik.rs`: no Bevy types except math, 7 tests; `character.rs`: `aim_input`,
+**Here** (`crates/sim/src/ik.rs`, the client's until Task 23, 7 tests; `sim::rig::aim`; `character.rs`:
 `aim_ik`). The same recipe on the same bones, per avatar with a weapon that has IK, after Bevy's
 animation systems and before transforms propagate, while the animator's aim pose is on (the same
 condition as `IsAiming || IsAimingPoseActive`, §"Parameters"): the aim point is 100 m along the
@@ -1180,4 +1183,4 @@ match: no scene light). The additional lights' loop of the compiled code is not 
 | Interruptible transitions | none needed: every `PlayerAnimator` transition has interruption source 0 |
 | Toon shader details (silhouette pass, specular map) | see "Toon shading"; received shadows since Task 20 ("Toon shading, exactly") |
 | Effects of the skins (particles, lines, rim outlines, dissolve) | not drawn ([skins.md](skins.md) §6) |
-| Emotes, abilities, crawl, glide, dive, revive | layers and parameters left at their defaults |
+| `ThrowBall`, `Drinking` | left at their defaults (see "Parameters") |

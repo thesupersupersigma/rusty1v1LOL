@@ -222,10 +222,6 @@ pub const SOUNDS: [(&str, f32); 18] = [
     ("audio/edit_finish", 0.15),
 ];
 
-/// The prefab each of [`WEAPON_MODELS`] comes from (`Assets/GameObject/<prefab>.prefab`, the keys of
-/// `animator.ron`'s grips).
-const WEAPON_PREFABS: [&str; 5] = ["Pickaxe_0", "ShotgunPoly", "ARPoly", "Sniper", "9mmPistol"];
-
 fn weapon_index(def: &WeaponDef) -> Option<usize> {
     Some(match def.weapon_type {
         WeaponType::Melee => 0,
@@ -244,7 +240,7 @@ pub fn weapon_model(def: &WeaponDef) -> Option<&'static str> {
 
 /// The prefab the held weapon's model comes from (its parts are in that prefab's frame).
 pub fn weapon_prefab(def: &WeaponDef) -> Option<&'static str> {
-    weapon_index(def).map(|i| WEAPON_PREFABS[i])
+    rusty1v1_data::animator::AnimatorFile::grip_prefab(def.weapon_type)
 }
 
 /// One mesh of a model, placed relative to the model's (glTF space) origin.
@@ -284,7 +280,7 @@ impl Library {
 
     /// How the weapon's model sits in the hand and what the IK aims with.
     pub fn grip(&self, def: &WeaponDef) -> Option<&rusty1v1_data::animator::WeaponGrip> {
-        let prefab = WEAPON_PREFABS[weapon_index(def)?];
+        let prefab = weapon_prefab(def)?;
         self.animator.grips.iter().find(|g| g.prefab == prefab)
     }
 

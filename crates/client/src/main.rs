@@ -11,7 +11,6 @@ mod ability_fx_defence;
 mod ability_fx_mobility;
 mod ability_fx_offence;
 mod account;
-mod animator;
 mod arena_board;
 mod arena_hud;
 mod audio;
@@ -38,7 +37,6 @@ mod flying_icons;
 mod fx;
 mod hud;
 mod hud_fx;
-mod ik;
 mod input;
 mod items_view;
 #[cfg(not(target_arch = "wasm32"))]

@@ -14,6 +14,7 @@ pub mod combat;
 pub mod coords;
 pub mod curve;
 pub mod error;
+pub mod hit_poses;
 pub mod input;
 pub mod io;
 pub mod locker;
@@ -43,8 +44,10 @@ pub mod files {
     pub const PLAYER: &str = "player.ron";
     pub const INPUT_ACTIONS: &str = "input_actions.ron";
     pub const PRACTICE_MAP: &str = "maps/practice.ron";
-    /// Client-only (character animation), so not part of [`DataPack`](crate::DataPack).
+    /// The player's Animator graph (`sim::animator`; the client draws with it too).
     pub const ANIMATOR: &str = "animator.ron";
+    /// The bones under the hit colliders in every clip of that graph (Task 23, `sim::rig`).
+    pub const HIT_POSES: &str = "hit_poses.ron";
     /// The player skins (ids and numbers; the art is not data).
     pub const SKINS: &str = "skins.ron";
     /// The bots' difficulty tables (Task 12).
@@ -94,7 +97,7 @@ pub mod files {
         "maps/LongTutorial.ron",
     ];
     /// Every file [`DataPack`](crate::DataPack) loads but the maps.
-    pub const TABLES: [&str; 16] = [
+    pub const TABLES: [&str; 17] = [
         MODES,
         WEAPONS,
         ARMOR,
@@ -104,6 +107,7 @@ pub mod files {
         INPUT_ACTIONS,
         PRACTICE_MAP,
         ANIMATOR,
+        HIT_POSES,
         SKINS,
         BOTS,
         TRAINING,
@@ -131,8 +135,9 @@ pub struct DataPack {
     pub practice_map: map::MapLayout,
     /// The other maps ([`files::MAPS`]), in that order.
     pub maps: Vec<map::MapLayout>,
-    /// The player's Animator (drawing only; the sim never reads it).
+    /// The player's Animator: what the client draws and where the sim's hit colliders stand.
     pub animator: animator::AnimatorFile,
+    pub hit_poses: std::sync::Arc<hit_poses::HitPosesFile>,
     /// The player skins: drawing only, but the server checks the id a player asks for.
     pub skins: skins::SkinsFile,
     pub bots: bots::BotsFile,
@@ -216,6 +221,7 @@ impl DataPack {
                 .map(|f| parse(r, f))
                 .collect::<Result<_, _>>()?,
             animator: parse(r, files::ANIMATOR)?,
+            hit_poses: std::sync::Arc::new(parse(r, files::HIT_POSES)?),
             skins: parse(r, files::SKINS)?,
             bots: parse(r, files::BOTS)?,
             training: parse(r, files::TRAINING)?,
@@ -252,6 +258,7 @@ impl DataPack {
             m.validate()?;
         }
         self.animator.validate()?;
+        self.hit_poses.validate()?;
         self.skins.validate()?;
         self.locker.validate()?;
         self.validate_cross()

@@ -9,6 +9,7 @@ mod animator;
 mod bots;
 mod building;
 mod combat;
+mod hit_poses;
 mod hull;
 mod locker;
 mod map;
@@ -87,6 +88,7 @@ fn run() -> Res<ExitCode> {
         .ok_or("no animator.ron output")?;
     let anim = rusty1v1_data::io::from_ron(&anim.text, Path::new(anim.rel))?;
     outputs.extend(locker::generate(&re, &anim)?);
+    outputs.extend(hit_poses::generate(&re, &anim)?);
 
     let mut stale = 0;
     for o in &outputs {
