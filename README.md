@@ -36,13 +36,14 @@ straight away; save the **recovery code** from your profile to sign in on anothe
 |---|---|
 | **Modes** | **73 of the original's 85 modes**: 1v1, Box Fights, Build Fights, Zone Wars, Battle Royale with bots, Clash, LOL Ball, Dog Tags, Zombies, Farm, the aim trainer, weapon test and the tutorials, on 24 maps. The other 12 have no scene in the build or were dead code. |
 | **Combat** | The original's weapons, armor, healing, projectiles, scopes, recoil and aim, from the game's own data. Downed and revive in Battle Royale. |
-| **Building** | Walls, floors, ramps and roofs on the original's grid, editing, doors, destructible scene builds. |
-| **Characters** | The original's character, 104 animations and its animator with masks, aim IK, 27 skins in 11 packs, pickaxes, emotes and stickers. |
+| **Building** | Walls, floors, ramps and roofs on the original's grid, editing, doors, destructible scene builds, and the original's preview, health fade, break and edit visuals. |
+| **Characters** | The original's character, 104 animations and its animator with masks, aim IK, 27 skins in 11 packs with their effects, pickaxes, emotes and stickers; hits land on the original's own colliders. |
 | **Champions** | 11 champions and all 26 abilities with their sounds and particle effects, passives from level 3, upgrades with earned shards and coins. |
 | **Online** | Our own authoritative server instead of Photon: WebSocket and QUIC, client prediction and reconciliation, rooms, parties, friends, matchmaking by trophies, guest accounts with recovery codes. |
 | **Progression** | Trophies and the rank road, quests, the LOL Pass free track, daily spins, loot boxes, leaderboards, events and news. Everything is earned by playing; nothing is for sale. |
-| **UI** | The original's menus, HUD and result screens, converted 1:1 from its scene trees. |
-| **Sound and input** | The original's sounds, music and UI sounds; keyboard and mouse, and gamepads with the Controller tab. |
+| **Graphics** | Each map's own sun, sky and shadows, the zone wall's and BR platform's shaders, every weapon's muzzle flashes, tracers, impacts and explosions from its prefab. |
+| **UI** | The original's menus, HUD and result screens, converted 1:1 from its scene trees, with the crosshair spread, kill feed, HUD effects and the Victory/Defeat transition; friendly battles in parties. |
+| **Sound and input** | The original's sounds, music and UI sounds with its voice limits and pitch variation; keyboard and mouse, and gamepads in game and in the menus. |
 
 Not planned: anything bought with money or ads (gems, the premium pass, ad rewards), and touch controls (dead code in
 the PC build). The full list of every system and its status is [docs/port/parity.md](docs/port/parity.md).
@@ -69,9 +70,11 @@ rusty1v1LOL is ported from the original game, not remade from memory.
 
 ## Roadmap
 
-- **Now:** v1.0.0, the full game 1:1. Left: a play test on real hardware (Windows, Mac, Chromebook, real GPUs) and
-  the last missing pieces in [parity.md](docs/port/parity.md): shadows, skybox and post effects, foot IK, weapon and
-  building effects, the Mythic skins' effects, crosshair spread, the win/defeat animation and friendly battles.
+- **Done (v0.20.0):** every system of the original this project's build server can test is ported
+  ([parity.md](docs/port/parity.md): 87 of 119 rows 1:1, the rest inferred from remote config, not planned, or
+  waiting for real hardware).
+- **Next:** the game data generator working from any fresh AssetRipper export; a visual pass on real hardware (a Mac
+  with a GPU); then **v1.0.0**, the full game 1:1.
 - **Later:** crossovers with the other Rust rewrites.
 
 ---

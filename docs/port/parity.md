@@ -198,15 +198,16 @@ Status:
 
 Counted over the rows above by the first label of the status column (a row whose core is 1:1 and whose missing part
 has its own row counts as 1:1). "not planned (replaced)" rows are the original's systems we replaced on purpose (accounts,
-Photon, news). "missing (real hardware)" rows wait for Super's play test.
+Photon, news). "missing (real hardware)" rows wait for the Mac pass (Task 22). "not in the build" (Task 20): a system the
+original's scripts name but the build never runs (foot IK).
 
-| Status | Start of Task 18 (v0.17.0 + Part A) | End of Task 18 (v0.18.0) |
-|---|---|---|
-| 1:1 | 60 | 74 |
-| (inferred) | 11 | 9 |
-| missing | 26 | 15 |
-| not planned | 20 | 21 |
-| **total** | 117 | 119 |
+| Status | Start of Task 18 (v0.17.0 + Part A) | End of Task 18 (v0.18.0) | End of Task 20 (v0.20.0) |
+|---|---|---|---|
+| 1:1 | 60 | 74 | 87 |
+| (inferred) | 11 | 9 | 6 |
+| missing | 26 | 15 | 4 |
+| not planned / not in the build | 20 | 21 | 21 + 1 |
+| **total** | 117 | 119 | 119 |
 
 (Two rows were split during the task: the daily spin's roulette and its never-shown preview popup, the ability effects
 and Smoke Cloud's look.)
@@ -282,3 +283,50 @@ Three (inferred) rows turned out to be answerable from the build (checked 2026-1
 | Loot boxes: 3 slots, the box's name (§8) | (inferred) | stays: remote config |
 | Trophies, quests, rewards, pass tiers, spin slices' amounts, schedules (§9) | (inferred) | stays: remote config without defaults (Task 18 B2 looked) |
 | Windows, macOS, ARM, Chromebook, real GPUs (§12) | missing (real hardware) | Task 22 |
+
+## 16. What changed in Task 20 (v0.20.0)
+
+Six areas, each ported from the build with citations in the linked docs; every new visual can be switched off with
+`--without` / `&without=` (`client.md` "Visual switches") for the real-GPU comparison.
+
+- **B1 gameplay** (`sim.md` "Task 20"): shots hit the original's real colliders (head capsule, body, arms, legs, feet;
+  the `Head` tag decides a headshot), the crouch no longer sinks the body; the pickaxe's pyramid of line casts and box
+  cast on the swing's animation event (3 ticks after the click), the bots' own melee box; reload on empty as
+  `WeaponModel`; the `DryFire` event; god mode while waiting to dive (a flight; no mode of the build turns it on);
+  the Shadow Clone decoy thrown by blasts on its own mass. Deliberate scenario changes: `dummies`, `recoil` (and the
+  emote test); four new scenarios (`hitboxes`, `pickaxe_swing`, `decoy_knockback`, `dry_fire`). Protocol 10.
+- **B2 rendering** (`client.md` "Rendering (Task 20)"): each map's own sun, ambient probe and sky, gamma-space toon
+  sums, High quality's shadow maps; the original has no post-processing and no foot IK (not in the build); the zone
+  wall's and the BR platform dissolve's shaders.
+- **B3 visuals** (`client.md` "Building visuals (Task 20)", `skins.md` §6, `abilities.md` §6): the pieces' opacity by
+  health, break fade, shake, creation effect, health bar, the preview's tint and slide, the edit tiles and ramp
+  arrows; the Mythic skins' effects, tints and the spawn/death dissolve; Combust's and Dash's tints and the Burning
+  HUD effect; Unity's particle Collision, Lights, Force over Lifetime, Rotation by Speed and Noise modules.
+- **B4 HUD and input** (`ui.md` §21, `client.md` "Input devices"): crosshair spread and the gradual-reload ring, the
+  kill feed's animations, the ten HUD effects and the damage vignette, the Victory/Defeat transition and its slow
+  motion (drawn only), menus with a pad, the Rewired dead zones, button glyphs, the magnetic aim assist (off as the
+  original).
+- **B5 audio and weapon effects** (`client.md` "Weapon effects (Task 20)", "Audio"): every weapon's own effects from
+  its prefab (muzzle, bullets and trails, impacts by hit type, explosions, projectiles, damage numbers), MasterAudio's
+  voice rules and random pitch, the empty-clip click, the flamethrower's loop, the Seeker's lock-on, footsteps on the
+  step layers; bugs B-19 to B-21 (`bugs.md`).
+- **B6 screens** (`ui.md` §20, `backend.md` §9.3): friendly battles at the party leader's champion level (custom
+  games, counted for nothing as the original); the daily spin's slice names, art and colours and the results screen;
+  claimed coins flying to the meter; the large popups' animation. The Zombies best wave: the build keeps none
+  (`ZombiesLeaderboardManager` only shows the run's result), so there is nothing to port.
+
+**Still missing or (inferred) after Task 20, and why:**
+
+| Row | Status | Why |
+|---|---|---|
+| Windows, macOS/ARM, Chromebook and real GPUs (§12) | missing (real hardware) | the Mac pass, Task 22 |
+| Violet's three own clips (§7) | missing (optional) | needs a Unity bake on Super's PC |
+| The HUD effects' UI particles (speed lines, sparks; inside §8's HUD row) | missing | no particle renderer inside the UI canvas yet |
+| The railgun's charge sound (inside §10's weapon sounds row) | missing | the sim fires the railgun at once (`WeaponsController.StartChannelling` not ported); no mode gives the railgun |
+| The Tesla Cannon's forked lightning (inside §10's weapon effects row) | missing | no mode gives the weapon |
+| The Ryujin skin's ability-driven dragon toggles (inside §7's Mythic row) | missing | Jade Dragon ability-effect work (`ReturnDragonVFX`) |
+| Mode rotation (§1) | (inferred) | remote config `GameModesV5`, not on disk |
+| Smoke Cloud's look (§6) | (inferred) | its prefab is in no bundle of the build |
+| Trophies, quests, end-of-match rewards, pass/spins/events/leaderboards amounts (§9) | (inferred) | remote config without defaults (Task 18 B2) |
+| Where the bone colliders stand (inside §3's hitboxes row) | (inferred) | the original's colliders follow the animation frame by frame; ours stand in one pose per stance |
+| Curl noise, point-light scale, shader wiring of tints and dissolves (inside §6, §7) | (inferred) | Unity's noise and the Shader Graphs' code are not in the export |

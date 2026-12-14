@@ -1,4 +1,8 @@
-# Play test of v0.18.0: the checklist (for Super)
+# Play tests: the checklist (for Super)
+
+The v0.18.0 list below still holds; v0.20.0 adds the MacBook pass (Task 22) after it.
+
+## Play test of v0.18.0
 
 About 15 minutes per platform. Do the **web** part on every machine, the **native** part where a package exists.
 Everything here is against the live site `https://1v1.thesupersupersigma.com` after the v0.18.0 deploy
@@ -45,6 +49,51 @@ Everything here is against the live site `https://1v1.thesupersupersigma.com` af
     Controller: "No controller found" goes away, the bindings show. In Practice: move, look, RT shoots, LT aims, B taps
     to switch to building and holds to edit, the bumpers pick weapons, Start pauses. Aim assist pulls slightly onto a
     target. Menus still need the mouse.
+
+## v0.20.0 on the MacBook (Task 22): what only a real GPU, speakers and a pad can judge
+
+Task 20 ported every remaining system this server could test without a screen of its own. These are the things it
+could not judge: the server renders in software (minutes per frame for some scenes), has no speakers and no pad.
+**Compare with and without:** start the native client with `--without <name,...>` or add `&without=<name,...>` to the
+page's URL (`client.md` "Visual switches"): `shadows`, `skybox`, `post`, `storm`, `building-fx`, `skin-fx`,
+`ability-fx`, `weapon-fx`, `hud-fx`, `transitions`. A line in `bugs.txt` per look that is wrong, with the switch that
+changes it.
+
+1. **Light and shadows** (`shadows`, `post`, `skybox`; `client.md` "Rendering (Task 20)"): every map now has the
+   original's own sun, ambient light and sky, in gamma space with no post effects (the original has none). Judge the
+   characters' and maps' brightness and saturation, the shadows' strength and any acne or "floating" shadows (the
+   biases are converted, inferred), the Box maps' cage (slate grey: the original's sky reflection is not drawn), and
+   that shadows draw on the web too. **Decide:** the original's browser build defaulted to **Low** quality (no
+   shadows); the port uses High everywhere. Keep High on the web, or Low as the original?
+2. **Zone wall and the BR platform** (`storm`): the scrolling grid and cyan band at the ground; the waiting platform's
+   one-second cyan dissolve when the bus leaves.
+3. **Building** (`building-fx`): a new piece is see-through until its health grows (do pieces sort right against each
+   other?), the preview's blue/red tint and slide, the health bar over a damaged piece, the dust puff, the ramp edit
+   arrows' direction.
+4. **Skins and bodies** (`skin-fx`): the Mythic skins' effects sitting on their bones (Rock Golem's fire, Samurai
+   Ryujin's green dragon and its path), the spawn/death dissolve's edge glow, the tints' strength.
+5. **Abilities** (`ability-fx`): Combust's white flash at each tick and the burning orange tint, the Burning vignette
+   and the flames in front of the camera at a few window sizes; particles bouncing off the ground and walls, their
+   point lights' brightness, how the curl noise wanders compared with the original.
+6. **HUD** (`hud-fx`, `transitions`): the crosshair spreading as you shoot and closing while you aim, the reload ring
+   on shell-by-shell weapons, the kill feed sliding in and fading after 5 s, each ability's HUD effect (Shadow Clone's
+   tint, Bat Swarm's vignette, the visor, chains, electricity), the red edge towards whoever hits you, the
+   Victory/Defeat transition and its slow motion. Speed lines and the HUD's sparks are still missing (no particle
+   renderer in the UI yet).
+7. **Gamepad** (Xbox and DualShock/DualSense): the stick dead zone (Xbox 360 0.25, Xbox One 0.2, PlayStation 0.15)
+   and that the pad is recognised; **menus with the pad** (new): the left stick moves a white outline between
+   buttons, A presses, B goes back, the bumpers spectate, Back held 2 s leaves; the Controller tab's button pictures
+   on both pad kinds.
+8. **Hitboxes and the pickaxe** (gameplay): headshots land on the head you see, standing, crouched, downed and while
+   diving (the colliders stand in one pose per stance); the pickaxe hits on the swing, a short moment after the click.
+9. **Weapons, by ear and eye** (`weapon-fx`): each weapon's own shot, swap, reload and zoom sounds; the empty-clip
+   click; the flamethrower's start, loop and end; the Seeker's three beeps then its lock; pitch variation on the
+   Hellfire, MK7, Plasma Rifle and Silver Bullet; full-auto fire does not pile up voices; footsteps on the ground and
+   builds (and whether they tick while standing still). Muzzle flashes at the barrel once per shot in full auto,
+   bullet trails, bullet holes facing out of the wall, the explosion's size, the damage numbers' size (no outline).
+10. **Screens:** a party in a custom game shows "Friendly Match" and three level fields for the leader; the match plays
+   at the leader's champion level. The daily spin's results screen (its background character), the battle pass's
+   flying coins and the meter counting up.
 
 ## Windows (native, +5 minutes)
 

@@ -536,6 +536,75 @@ only untracked); the web build keeps bundling it. Everything live changes only i
 Something wrong? Coolify → Deployments → the v0.18.0 one → Redeploy: that image still has its own copy of the data, and
 the mount only exists in the new compose file. `/storage/rusty1v1/data` can stay; nothing else reads it.
 
+## 16. Redeploying for v0.20.0 (Task 20): the port finished
+
+What changes for players: shots hit the original's own colliders (a smaller, higher head; arms, legs and feet count
+as body hits); the pickaxe hits on its swing; each map's own sun, sky and shadows; the original's building, skin,
+ability and weapon effects; the crosshair spread, kill-feed animation, HUD effects and the Victory/Defeat transition;
+each weapon's own sounds; menus with a gamepad; friendly battles in parties; the daily spin's results screen.
+**Protocol 10** (was 9): a v0.19.0 page cannot play on the new server, nor the new page on the old one (each says
+"protocol version"), so **publish the page and redeploy the server back to back** (steps 7 and 8). The **game data
+changed** (`player.ron`, every map, `ui.ron`, `input_actions.ron`): copy it just before the redeploy, never earlier,
+because a v0.19.0 server that restarts cannot read the new files. At its first start the server adds four columns to
+`parties` (migration `0302_friendly`); nothing existing changes. No new variables; the compose file is unchanged.
+Everything live changes only in steps 6 to 8.
+
+1. **tsss-server shell**, back up the database (seconds):
+   ```sh
+   cd /storage/rusty1v1 && cp rusty1v1.sqlite rusty1v1-before-v0.20.0.sqlite && ls -l rusty1v1*.sqlite
+   ```
+2. **tsss-server shell**, the new art into `ignored/` (about 10 minutes; nothing live changes). `ui_assets.py` and
+   `ability_assets.py` rewrite shared folders (new HUD sprites and pad glyphs, the spin's art, the particle modules);
+   the other five write new folders and were already run during the task, so they are only needed on another machine
+   (`render_assets.py` takes about 7 minutes, `audio20_assets.py` needs `ffprobe`):
+   ```sh
+   cd ~/rusty1v1LOL
+   target/venv/bin/python -I tools/scripts/ui_assets.py
+   target/venv/bin/python -I tools/scripts/ability_assets.py
+   ls ignored/assets/render20 ignored/assets/fx_building ignored/assets/fx_skins ignored/assets/fx_weapons ignored/assets/audio20 >/dev/null && echo "new folders there"
+   cargo run -q -p assetcheck && cargo run -q -p datagen -- --check
+   ```
+   (If a folder is missing: `target/venv/bin/python -I tools/scripts/<render_assets|building_fx_assets|skin_fx_assets|weapon_fx_assets|audio20_assets>.py`.)
+3. **tsss-server shell**, the web build into a scratch folder (~35 min; nothing live changes):
+   ```sh
+   cd ~/rusty1v1LOL
+   tools/build-web.sh --out target/web-v0.20.0
+   ```
+4. **tsss-server shell**, keep the live data for a rollback (seconds; nothing live changes):
+   ```sh
+   cd /storage/rusty1v1 && rm -rf data-v0.19.0 && cp -a data data-v0.19.0 && ls data-v0.19.0 | wc -l
+   ```
+5. **tsss-server shell**, push the release (the `v0.20.0` tag builds the native packages on GitHub). **Turn Coolify's
+   Auto Deploy off first** if it is on, so the server is not redeployed before the page and the data are ready:
+   ```sh
+   cd ~/rusty1v1LOL
+   git push --follow-tags
+   ```
+6. **tsss-server shell**, the new data beside the live files (seconds; the running v0.19.0 container read its data at
+   start and keeps playing):
+   ```sh
+   cd ~/rusty1v1LOL
+   rsync -a --delete data/original/ /storage/rusty1v1/data/ && ls /storage/rusty1v1/data | wc -l
+   ```
+7. **tsss-server shell**, publish the page (players get it on their next reload):
+   ```sh
+   cd ~/rusty1v1LOL
+   tools/publish-web.sh --from target/web-v0.20.0
+   ```
+8. **Coolify** → the rusty1v1 app → **Redeploy** at once (then Auto Deploy back on if you use it). Matches in progress
+   end; players on an old page reload.
+9. Check it (section 5):
+   ```sh
+   cd ~/rusty1v1LOL
+   C=$(docker ps --filter name=rusty1v1 --format '{{.Names}}' | head -1); docker logs "$C" 2>&1 | grep -m1 -E 'listening|no game data|error'
+   ```
+10. Then the Mac pass: `docs/port/playtest-checklist.md` "v0.20.0 on the MacBook".
+
+Something wrong? All three together, since the protocol changed: the page `tools/publish-web.sh --rollback`
+(section 1a); the data `rsync -a --delete /storage/rusty1v1/data-v0.19.0/ /storage/rusty1v1/data/`; the server
+Coolify → Deployments → the v0.19.0 one → Redeploy. The database still opens on v0.19.0 (it ignores the new columns), or
+copy `rusty1v1-before-v0.20.0.sqlite` back with the app stopped.
+
 ## Appendix: without Coolify (the Task 13 systemd route, an alternative)
 
 Never applied on tsss-server; kept for a machine without Coolify, or a LAN-only second server.
