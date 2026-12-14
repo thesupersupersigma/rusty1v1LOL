@@ -485,20 +485,33 @@ fn simulate(
 /// animation and before the effects run); they go when it does.
 pub(crate) fn follow(
     mut commands: Commands,
-    mut effects: Query<(Entity, &Follow, &mut Transform)>,
-    helper: TransformHelper,
+    effects: Query<(Entity, &Follow)>,
+    // `TransformHelper` reads every `Transform`: the writes wait until all places are known.
+    mut set: ParamSet<(TransformHelper, Query<&mut Transform>)>,
 ) {
-    for (id, f, mut t) in &mut effects {
-        let Ok(at) = helper.compute_global_transform(f.0) else {
-            commands.entity(id).try_despawn();
-            continue;
-        };
-        let (scale, rot, pos) = at.mul_transform(f.1).to_scale_rotation_translation();
-        *t = Transform {
-            translation: pos,
-            rotation: f.2.unwrap_or(rot),
-            scale,
-        };
+    let placed: Vec<_> = effects
+        .iter()
+        .map(|(id, f)| {
+            let at = set.p0().compute_global_transform(f.0).ok().map(|at| {
+                let (scale, rot, pos) = at.mul_transform(f.1).to_scale_rotation_translation();
+                Transform {
+                    translation: pos,
+                    rotation: f.2.unwrap_or(rot),
+                    scale,
+                }
+            });
+            (id, at)
+        })
+        .collect();
+    let mut transforms = set.p1();
+    for (id, at) in placed {
+        match (at, transforms.get_mut(id)) {
+            (Some(at), Ok(mut t)) => *t = at,
+            (None, _) => {
+                commands.entity(id).try_despawn();
+            }
+            _ => {}
+        }
     }
 }
 
@@ -966,9 +979,23 @@ impl Plugin for AbilityArtPlugin {
     }
 }
 
+/// Panics when a system's parameters conflict (Bevy's B0001, which only shows when the app first runs it).
+#[cfg(test)]
+pub(crate) fn assert_no_conflicts<M>(system: impl IntoSystem<(), (), M>) {
+    let mut system = IntoSystem::into_system(system);
+    system.initialize(&mut World::new());
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_effect_systems_can_run() {
+        assert_no_conflicts(follow);
+        assert_no_conflicts(simulate);
+        assert_no_conflicts(lines);
+    }
 
     fn custom() -> SoundDef {
         SoundDef {

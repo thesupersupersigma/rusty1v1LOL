@@ -614,6 +614,13 @@ mod tests {
     use super::*;
 
     #[test]
+    fn its_systems_can_run() {
+        crate::ability_art::assert_no_conflicts(placed);
+        crate::ability_art::assert_no_conflicts(ghost);
+        crate::ability_art::assert_no_conflicts(overlay);
+    }
+
+    #[test]
     fn edit_tiles_take_the_prefabs_colours() {
         let t = building_fx::Tile {
             toggled: [0.1, 0.4, 0.75, 1.0],

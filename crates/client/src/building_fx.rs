@@ -755,6 +755,14 @@ impl Plugin for BuildingFxPlugin {
 mod tests {
     use super::*;
 
+    #[test]
+    fn its_systems_can_run() {
+        crate::ability_art::assert_no_conflicts(looks);
+        crate::ability_art::assert_no_conflicts(paint);
+        crate::ability_art::assert_no_conflicts(slide);
+        crate::ability_art::assert_no_conflicts(events);
+    }
+
     fn wall() -> PieceFx {
         PieceFx {
             min_alpha: 0.5,

@@ -290,6 +290,13 @@ mod tests {
     use super::*;
 
     #[test]
+    fn its_systems_can_run() {
+        crate::ability_art::assert_no_conflicts(tints);
+        crate::ability_art::assert_no_conflicts(burning_hud);
+        crate::ability_art::assert_no_conflicts(clear);
+    }
+
+    #[test]
     fn tick_bombs_fire_as_the_wave_passes_them() {
         let ticks = [1.0, 1.5, 2.0, 2.25, 2.5, 2.6, 2.7, 2.8, 2.9].map(|t| (t,));
         // 20 Hz: the step from 0.95 to 1.0 s passes the first bomb, the next step none.

@@ -573,6 +573,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn its_systems_can_run() {
+        crate::ability_art::assert_no_conflicts(attach);
+        crate::ability_art::assert_no_conflicts(dragons);
+        crate::ability_art::assert_no_conflicts(visible);
+        crate::ability_art::assert_no_conflicts(events);
+        crate::ability_art::assert_no_conflicts(bodies);
+    }
+
+    #[test]
     fn a_tint_eases_in_and_out() {
         // Burn: 0.5 s in, 0.5 s out.
         let burn = Tint {
