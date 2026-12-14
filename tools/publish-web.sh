@@ -5,14 +5,15 @@ usage() {
   cat <<'USAGE'
 usage: tools/publish-web.sh [--from DIR] [--to DIR] [--rollback]
 
-Publishes a finished web build to the folder the live server reads (docs/port/deploy.md §1):
-  DIR_TO/web          the live web build (the container's /srv/live/web, read-only)
+Publishes a finished site (tools/build-site.sh: the landing page at /, the game at /play/app/) or a bare web build (the
+game at /) unchanged to the folder the live server reads (docs/port/deploy.md §1):
+  DIR_TO/web          the live site (the container's /srv/live/web, read-only)
   DIR_TO/web.prev     the version before it, for --rollback
   DIR_TO/profanity.txt  the name filter's word list, copied from the rip if it changed
 The build is copied to DIR_TO/web.new first and swapped in with two renames, so players never see a half-copied
 folder. Refuses a build that is missing a file or whose wasm and .gz copies don't match (still building?).
 
-  --from DIR   the build to publish (default: dist/web of this checkout)
+  --from DIR   the site or build to publish (default: dist/web of this checkout)
   --to DIR     the live folder (default: /storage/rusty1v1)
   --rollback   swap web and web.prev back (run it again to undo the rollback)
 USAGE
@@ -54,15 +55,18 @@ if [ -n "$ROLLBACK" ]; then
 fi
 
 # A complete build (tools/build-web.sh): the page, the wasm-bindgen output, assets, the data pack, and the .gz
-# copies it writes last, each at least as new as its file and intact.
+# copies it writes last, each at least as new as its file and intact. In a site it is under play/app/.
 [ -d "$FROM" ] || die "$FROM does not exist"
+[ -s "$FROM/index.html" ] || die "$FROM/index.html is missing or empty"
+GAME=$FROM
+[ ! -d "$FROM/play/app" ] || GAME=$FROM/play/app
 for f in index.html rusty1v1.js rusty1v1_bg.wasm data/modes.ron; do
-  [ -s "$FROM/$f" ] || die "$FROM/$f is missing or empty: not a finished build"
-  [ -s "$FROM/$f.gz" ] || die "$FROM/$f.gz is missing: the build did not finish"
-  [ ! "$FROM/$f.gz" -ot "$FROM/$f" ] || die "$FROM/$f.gz is older than $f: the build did not finish"
-  gzip -t "$FROM/$f.gz" || die "$FROM/$f.gz is damaged"
+  [ -s "$GAME/$f" ] || die "$GAME/$f is missing or empty: not a finished build"
+  [ -s "$GAME/$f.gz" ] || die "$GAME/$f.gz is missing: the build did not finish"
+  [ ! "$GAME/$f.gz" -ot "$GAME/$f" ] || die "$GAME/$f.gz is older than $f: the build did not finish"
+  gzip -t "$GAME/$f.gz" || die "$GAME/$f.gz is damaged"
 done
-[ -n "$(ls -A "$FROM/assets" 2>/dev/null)" ] || die "$FROM/assets is missing or empty"
+[ -n "$(ls -A "$GAME/assets" 2>/dev/null)" ] || die "$GAME/assets is missing or empty"
 [ "$(realpath "$FROM")" != "$(realpath -m web)" ] || die "--from is the live folder itself"
 
 rm -rf web.new

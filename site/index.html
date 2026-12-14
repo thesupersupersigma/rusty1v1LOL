@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rusty1v1LOL: the shoot-and-build 1v1 game, rewritten in Rust</title>
+<meta name="description" content="rusty1v1LOL is an open-source rewrite of 1v1.LOL in Rust: the same building, editing, weapons, modes and champions. Play free in your browser or download it for Linux, Windows and macOS.">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0e0e0e">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<style>
+/* The look of rustyAC's site (rustyACSite, src/styles/tokens.css): dark first, one accent, cards on a flat page.
+   System fonts, so the page asks for nothing but itself. Light follows the system's setting; no script. */
+:root {
+  color-scheme: dark;
+  --bg: #0e0e0e; --surface: #171717; --line: #2a2a2a; --text: #f5f5f5; --muted: #9a9a9a;
+  --accent: #d2581f; --on-accent: #0e0e0e;
+  --head: ui-rounded, 'Segoe UI', system-ui, sans-serif;
+  --body: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --radius: 14px; --gutter: 16px; --page: 1120px;
+  --step-2: clamp(1.5rem, 1.2rem + 1.4vw, 2.125rem);
+  --step-3: clamp(2.25rem, 1.4rem + 4.2vw, 4.5rem);
+  --section: clamp(64px, 9vw, 120px);
+}
+@media (min-width: 640px) { :root { --gutter: 24px; } }
+@media (min-width: 1024px) { :root { --gutter: 32px; } }
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #f5f5f5; --surface: #fff; --line: #dadada; --text: #1a1a1a; --muted: #5e5e5e;
+    --accent: #b4471a; --on-accent: #fff;
+  }
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--bg); }
+body {
+  margin: 0; background: var(--bg); color: var(--text); font: 1rem/1.6 var(--body);
+  -webkit-font-smoothing: antialiased; overflow-wrap: break-word;
+}
+h1, h2, h3 { font-family: var(--head); font-weight: 700; line-height: 1.08; letter-spacing: -0.015em; margin: 0; text-wrap: balance; }
+h1 { font-size: var(--step-3); max-width: 15ch; }
+h2 { font-size: var(--step-2); }
+h3 { font-size: 1.125rem; line-height: 1.25; letter-spacing: 0; }
+p { margin: 0; text-wrap: pretty; }
+a { color: inherit; text-decoration-color: var(--line); text-underline-offset: 0.2em; }
+a:hover { text-decoration-color: currentColor; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+code { font-family: var(--mono); font-size: 0.9em; }
+.wrap { max-width: calc(var(--page) + 2 * var(--gutter)); margin-inline: auto; padding-inline: var(--gutter); }
+.section { padding-block: 0 var(--section); }
+.section h2 { margin-bottom: clamp(24px, 4vw, 40px); }
+.muted { color: var(--muted); }
+.eyebrow { font-family: var(--mono); font-size: 0.8125rem; color: var(--muted); letter-spacing: 0.02em; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.skip { position: absolute; left: var(--gutter); top: -100px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.skip:focus { top: 8px; }
+
+.bar { border-bottom: 1px solid var(--line); }
+.bar .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; font-family: var(--head); font-weight: 700; font-size: 1.125rem; text-decoration: none; }
+.brand svg { width: 26px; height: 26px; flex: none; }
+.bar nav { display: flex; gap: 6px 20px; flex-wrap: wrap; font-size: 0.9375rem; }
+.bar nav a { color: var(--muted); text-decoration: none; }
+.bar nav a:hover { color: var(--text); }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px;
+  border: 1px solid var(--line); border-radius: 999px; color: var(--text); font-weight: 600; font-size: 0.9375rem;
+  line-height: 1; text-decoration: none;
+}
+.btn:hover { border-color: var(--muted); }
+.btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn--primary:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 88%, var(--text)); }
+.btn--big { min-height: 56px; padding: 0 28px; font-size: 1.0625rem; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.hero { display: grid; justify-items: start; gap: 24px; padding-block: clamp(56px, 12vw, 128px) var(--section); }
+.lede { color: var(--muted); font-size: 1.125rem; max-width: 38rem; }
+.hero .note { font-size: 0.8125rem; margin-top: -4px; }
+
+.status { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.status li { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; padding: 18px 20px; }
+.status li p { grid-column: 2; font-size: 0.9375rem; line-height: 1.5; }
+.dot { width: 10px; height: 10px; margin-top: 6px; border-radius: 50%; background: var(--accent); }
+.totals { margin-top: 16px; font-size: 0.9375rem; }
+
+.get { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+.get article { display: grid; align-content: start; gap: 10px; padding: clamp(22px, 3vw, 32px); }
+.get h2 { margin: 0; font-size: clamp(1.375rem, 1.1rem + 1vw, 1.75rem); }
+.get .btn-row { margin-top: 12px; }
+
+.band { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px 32px; padding: clamp(22px, 3vw, 32px); }
+.band p { font-family: var(--head); font-weight: 700; font-size: clamp(1.25rem, 1rem + 1vw, 1.625rem); line-height: 1.2; }
+
+footer { border-top: 1px solid var(--line); padding-block: 36px 44px; }
+footer .wrap { display: grid; gap: 20px; }
+footer ul { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 0; padding: 0; list-style: none; font-size: 0.9375rem; }
+footer .small { display: grid; gap: 6px; color: var(--muted); font-size: 0.8125rem; max-width: 46rem; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="./" aria-label="rusty1v1LOL home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="var(--accent)"/><path d="M8 9v14M24 9v14M12.5 11.5 16 22l3.5-10.5" fill="none" stroke="var(--on-accent)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      rusty1v1LOL
+    </a>
+    <nav aria-label="Main">
+      <a href="#status">Status</a>
+      <a href="#get">Download</a>
+      <a href="#host">Host a server</a>
+      <a href="https://github.com/thesupersupersigma/rusty1v1LOL" rel="noopener">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero wrap">
+    <p class="eyebrow">open source · free · browser, Linux, Windows and macOS</p>
+    <h1>The shoot-and-build 1v1 game, rewritten in Rust.</h1>
+    <p class="lede">
+      rusty1v1LOL is a rewrite of 1v1.LOL that aims to be a 1:1 copy: the same movement, weapons, building and editing,
+      modes, champions, menus and progression. Every rule is ported from the original and cites where it came from.
+    </p>
+    <div class="btn-row">
+      <a class="btn btn--primary btn--big" href="play/app/">Play in your browser</a>
+      <a class="btn btn--big" href="https://github.com/thesupersupersigma/rusty1v1LOL/releases/latest" rel="noopener">Download</a>
+    </div>
+    <p class="note muted">
+      Needs a keyboard and mouse and a browser with WebGL2. You get a guest account straight away; save the recovery
+      code from your profile to sign in on another device.
+    </p>
+  </section>
+
+  <section class="section wrap" id="status">
+    <h2>What works today</h2>
+    <ul class="status">
+      <li class="card"><span class="dot" aria-hidden="true"></span><h3>Modes</h3><p class="muted">73 of the original's 85 modes on 24 maps: 1v1, box fights, build fights, zone wars, battle royale with bots, zombies and more.</p></li>
+      <li class="card"><span class="dot" aria-hidden="true"></span><h3>Combat and building</h3><p class="muted">The original's weapons, recoil and aim, and walls, floors, ramps and roofs on its grid, with editing.</p></li>
+      <li class="card"><span class="dot" aria-hidden="true"></span><h3>Champions</h3><p class="muted">11 champions and all 26 abilities, upgraded with shards and coins you earn by playing.</p></li>
+      <li class="card"><span class="dot" aria-hidden="true"></span><h3>Online</h3><p class="muted">Our own authoritative server: matchmaking by trophies, parties, friends and friendly battles.</p></li>
+      <li class="card"><span class="dot" aria-hidden="true"></span><h3>Progression</h3><p class="muted">Trophies, quests, the free pass, daily spins, boxes, leaderboards and events. Nothing is for sale.</p></li>
+      <li class="card"><span class="dot" aria-hidden="true"></span><h3>Menus and HUD</h3><p class="muted">The original's menus, HUD and result screens, keyboard and mouse, and gamepads.</p></li>
+    </ul>
+    <p class="totals muted">
+      Ported 1:1 so far: 87 of 119 systems; the rest are inferred, not planned, or waiting for a test on real hardware
+      (<a href="https://github.com/thesupersupersigma/rusty1v1LOL/blob/master/docs/port/parity.md" rel="noopener">the full list</a>).
+    </p>
+  </section>
+
+  <section class="section wrap" id="get">
+    <div class="get">
+      <article class="card">
+        <p class="eyebrow">Play</p>
+        <h2>In your browser</h2>
+        <p class="muted">The same game compiled to WebAssembly, on our server. Nothing to install.</p>
+        <div class="btn-row"><a class="btn btn--primary" href="play/app/">Play in your browser</a></div>
+      </article>
+      <article class="card">
+        <p class="eyebrow">Download</p>
+        <h2>Linux, Windows, macOS</h2>
+        <p class="muted">
+          Get the newest package from GitHub Releases and run <code>rusty1v1</code>. The packages carry nothing from the
+          original game: you make its data from your own copy (the Steam build is free).
+        </p>
+        <div class="btn-row"><a class="btn" href="https://github.com/thesupersupersigma/rusty1v1LOL/releases/latest" rel="noopener">GitHub Releases</a></div>
+      </article>
+      <article class="card" id="host">
+        <p class="eyebrow">Host</p>
+        <h2>Your own server</h2>
+        <p class="muted">
+          One program, <code>rusty1v1-server</code>, one port, no game art needed. It's in every release package and
+          has a Docker setup.
+        </p>
+        <div class="btn-row"><a class="btn" href="https://github.com/thesupersupersigma/rusty1v1LOL/blob/master/docs/port/selfhost.md" rel="noopener">How to host</a></div>
+      </article>
+    </div>
+  </section>
+
+  <section class="section wrap" id="discord">
+    <div class="band card">
+      <p>Questions, bugs and ideas: join the Discord.</p>
+      <div class="btn-row">
+        <a class="btn" href="https://discord.gg/trvtVNWzaf" rel="noopener">Join the Discord</a>
+        <a class="btn" href="https://github.com/thesupersupersigma/rusty1v1LOL" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <ul>
+      <li><a href="play/app/">Play</a></li>
+      <li><a href="https://github.com/thesupersupersigma/rusty1v1LOL" rel="noopener">GitHub</a></li>
+      <li><a href="https://github.com/thesupersupersigma/rusty1v1LOL/releases" rel="noopener">Releases</a></li>
+      <li><a href="https://discord.gg/trvtVNWzaf" rel="noopener">Discord</a></li>
+      <li><a href="https://github.com/thesupersupersigma/rusty1v1LOL/blob/master/LICENSING.md" rel="noopener">Licences</a></li>
+    </ul>
+    <div class="small">
+      <p>
+        rusty1v1LOL is an independent fan project, not affiliated with or endorsed by JustPlay.LOL or the owners of
+        1v1.LOL, which is their trademark. The repository and the downloads hold no files from the original game.
+      </p>
+      <p>Much of the code is written with AI help (Claude), and every port is checked against the original game.</p>
+      <p>© 2026 thesupersupersigma · GPL-3.0-or-later</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
