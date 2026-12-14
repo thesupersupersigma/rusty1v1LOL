@@ -525,6 +525,7 @@ fn numbers(
     mut commands: Commands,
     time: Res<Time>,
     camera: Single<(&Camera, &Transform, &Projection), With<MainCamera>>,
+    ui_scale: Res<bevy::ui::UiScale>,
     mut q: Query<(
         Entity,
         &mut DamageNumber,
@@ -540,6 +541,8 @@ fn numbers(
         _ => std::f32::consts::FRAC_PI_3,
     };
     let (camera, at) = (camera.0, GlobalTransform::from(*camera.1));
+    // Viewport points are window pixels; UI nodes are scaled by `UiScale` (the canvas scaler, B-20).
+    let k = 1.0 / ui_scale.0.max(1e-3);
     for (e, mut n, mut node, mut visible, mut font, mut color) in &mut q {
         n.age += time.delta_secs();
         if let Some((s, travel)) = &n.original {
@@ -557,9 +560,9 @@ fn numbers(
             let em = 0.1 * s.font_size * scale / (2.0 * d.max(0.01) * (fov / 2.0).tan()) * h;
             match camera.world_to_viewport(&at, p) {
                 Ok(v) => {
-                    node.left = px(v.x);
-                    node.top = px(v.y);
-                    font.font_size = bevy::text::FontSize::Px(em.max(1.0));
+                    node.left = px(v.x * k);
+                    node.top = px(v.y * k);
+                    font.font_size = bevy::text::FontSize::Px((em * k).max(1.0));
                     color.0 = bevy::color::Alpha::with_alpha(&color.0, alpha);
                     visible.set_if_neq(Visibility::Inherited);
                 }
@@ -575,8 +578,8 @@ fn numbers(
         }
         match camera.world_to_viewport(&at, n.at + Vec3::Y * (0.25 + n.age)) {
             Ok(p) => {
-                node.left = px(p.x + n.nudge - 10.0);
-                node.top = px(p.y - 14.0);
+                node.left = px(p.x * k + n.nudge - 10.0);
+                node.top = px(p.y * k - 14.0);
                 visible.set_if_neq(Visibility::Inherited);
             }
             Err(_) => {

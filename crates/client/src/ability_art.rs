@@ -327,7 +327,7 @@ pub const LINE_LIFE: f32 = 2.0;
 
 /// The emitters run and their meshes are rebuilt.
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
-fn simulate(
+pub(crate) fn simulate(
     mut commands: Commands,
     time: Res<Time>,
     art: Res<AbilityArt>,

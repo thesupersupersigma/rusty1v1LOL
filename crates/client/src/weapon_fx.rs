@@ -279,7 +279,7 @@ struct Seen {
 // ------------------------------------------------------------------------------------------------ systems
 
 /// The fire origin of the held model of `player` in the world (its prefab's `_weaponFireOrigin` under the hand's
-/// holder; GLB parts are turned half round from Bevy space), else the old `scene::muzzle` point facing the aim.
+/// holder, in the frame of the model's parts), else the old `scene::muzzle` point facing the aim.
 #[allow(clippy::too_many_arguments)]
 fn fire_origin(
     table: &Table,
@@ -295,6 +295,9 @@ fn fire_origin(
     let held = crate::boot::weapon_prefab(def).and_then(|p| table.prefabs.get(p));
     if let (Some((holder, in_hand)), Some(p)) = (avatars.holder(player), held) {
         if let Ok(g) = globals.get(holder) {
+            // The model's parts are in the prefab GLB's frame (`p_glb = (-x, y, z)` of Unity's): in the hand the
+            // holder is in it too, so Bevy space turns half round into it; out of the hand `scene.rs` turns the
+            // parts half round back into Bevy space.
             let turn = if in_hand {
                 Quat::from_rotation_y(std::f32::consts::PI)
             } else {
@@ -810,24 +813,37 @@ fn bullets(
     }
 }
 
-/// Effects that follow an entity are placed where it was last frame; they stop when it goes.
+/// Effects that follow an entity are placed where it is this frame (after the animation, before the effects
+/// run); they stop when it goes.
 fn follow(
     mut commands: Commands,
-    globals: Query<&GlobalTransform>,
-    mut q: Query<(Entity, &Follow, &mut Transform)>,
+    effects: Query<(Entity, &Follow)>,
+    // `TransformHelper` reads every `Transform`: the writes wait until all places are known.
+    mut set: ParamSet<(TransformHelper, Query<&mut Transform>)>,
 ) {
-    for (id, f, mut t) in &mut q {
-        match globals.get(f.target) {
-            Ok(g) => {
-                *t = match f.rotation {
+    let placed: Vec<_> = effects
+        .iter()
+        .map(|(id, f)| {
+            let at = set
+                .p0()
+                .compute_global_transform(f.target)
+                .ok()
+                .map(|g| match f.rotation {
                     Some(r) => Transform::from_translation(g.translation() + f.local.translation)
                         .with_rotation(r),
                     None => g.mul_transform(f.local).compute_transform(),
-                }
-            }
-            Err(_) => {
+                });
+            (id, at)
+        })
+        .collect();
+    let mut transforms = set.p1();
+    for (id, at) in placed {
+        match (at, transforms.get_mut(id)) {
+            (Some(at), Ok(mut t)) => *t = at,
+            (None, _) => {
                 commands.entity(id).try_remove::<Follow>().try_insert(Stop);
             }
+            _ => {}
         }
     }
 }
@@ -966,9 +982,15 @@ impl Plugin for WeaponFxPlugin {
             )
             .add_systems(
                 Update,
-                (follow, bullets, projectiles)
+                (bullets, projectiles)
                     .in_set(SceneSet::Draw)
                     .run_if(resource_exists::<AbilityArt>),
+            )
+            .add_systems(
+                PostUpdate,
+                follow
+                    .after(bevy::app::AnimationSystems)
+                    .before(crate::ability_art::simulate),
             );
     }
 }

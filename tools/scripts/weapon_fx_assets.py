@@ -38,6 +38,12 @@ EXP = A.EXP
 OUT = os.environ.get("WEAPON_FX_OUT") or os.path.join(ROOT, "ignored/assets/fx_weapons")
 WEAPONS = os.path.join(ROOT, "ignored/re/combat/weapons.csv")
 PLAYER = "GameObject/PolyPlayer.prefab"
+# Two of Unity's built-in legacy particle shaders the weapons' materials use and the abilities' do not (the build's
+# `unitybuiltinshaders` bundle carries both): 202 `Particles/Alpha Blended` (SrcAlpha, OneMinusSrcAlpha of 2 x
+# vertex colour x `_TintColor` x texture) and 203 `Particles/Alpha Blended Premultiply` (One, OneMinusSrcAlpha of
+# vertex colour x texture x vertex alpha) **(inferred: the fileIDs after 200 / 201's)**.
+A.BUILTIN_SHADERS.setdefault(202, ("Legacy Shaders/Particles/Alpha Blended", 0, "_TintColor", True))
+A.BUILTIN_SHADERS.setdefault(203, ("Legacy Shaders/Particles/Alpha Blended Premultiply", 2, None, False))
 EXPLOSIONS = "Scenes/Maps/NormalMap.unity"
 
 
@@ -68,10 +74,41 @@ def finish_subs(out):
     return out
 
 
-def subtree(doc, systems, paths, textures, origin):
+def root_scale(doc):
+    """The prefab root's own `m_LocalScale` (x), which `ability_assets.to_root` leaves out: a pooled prefab keeps it
+    (`MF_AutoPool.Spawn`)."""
+    for f in doc.of_class(4):
+        tr = doc.get(f)[1]
+        if not A.fid(tr.get("m_Father")):
+            return float(num((tr.get("m_LocalScale") or {}).get("x"), 1))
+    return 1.0
+
+
+def scaled(doc, ps_id, e, root):
+    """The emitter as Unity scales it (`ParticleSystem.scalingMode`): 0 Hierarchy, its sizes and shape by every scale
+    above it and the root's; 1 Local, by its own `m_LocalScale` only; 2 Shape, its shape only. Its place in the
+    effect takes the root's scale either way."""
+    mode = int(num(doc.get(ps_id)[1].get("scalingMode")))
+    go = doc.get(A.fid(doc.get(ps_id)[1]["m_GameObject"]))[1]
+    tr = next(doc.get(A.fid(c["component"]))[1] for c in go["m_Component"]
+              if doc.raw[A.fid(c["component"])][0] in (4, 224))
+    full = [root * x for x in e["scale"]]
+    e["pos"] = [root * x for x in e["pos"]]
+    if mode == 1:
+        e["scale"] = A.vec(tr.get("m_LocalScale") or {"x": 1, "y": 1, "z": 1})
+    elif mode == 2:
+        e["scale"] = [1.0, 1.0, 1.0]
+        if e.get("shape"):
+            e["shape"]["scale"] = [a * b for a, b in zip(e["shape"]["scale"], full)]
+    else:
+        e["scale"] = full
+    return e
+
+
+def subtree(doc, systems, paths, textures, origin, root=1.0):
     """The particle systems at or below the GameObjects of `systems` (`ParticleSystem.Play()` plays the children
-    too), relative to `origin`."""
-    tops = {A.fid(doc.get(s)[1]["m_GameObject"]) for s in systems}
+    too; `None`: all of the prefab), relative to `origin`, scaled by the prefab root's `root`."""
+    tops = {A.fid(doc.get(s)[1]["m_GameObject"]) for s in systems} if systems is not None else None
     subs = set()
     for f in doc.of_class(198):
         sm = doc.get(f)[1].get("SubModule") or {}
@@ -80,13 +117,24 @@ def subtree(doc, systems, paths, textures, origin):
     out = []
     for f in sorted(doc.of_class(198)):
         ids = A.names_ids(doc, A.fid(doc.get(f)[1]["m_GameObject"]))
-        top = next((t for t in ids if t in tops), None)
+        top = ids[-1] if tops is None else next((t for t in ids if t in tops), None)
         if top is None:
             continue
-        e = A.emitter(doc, f, paths, textures, top, None, None, subs)
+        e = A.emitter(doc, f, paths, textures, top if tops is not None else None, None, None, subs)
+        if e and e["render"] == 4 and not e.get("mesh"):
+            # Mesh mode without a mesh draws no particles in Unity (the RPG's second `SmokeTrail`); its trails stay.
+            e["render"] = 5
         if e:
-            out.append(relative(e, origin))
+            out.append(relative(scaled(doc, f, e, root), origin))
     return finish_subs(out)
+
+
+def prefab_effect(name, paths, textures, root=True):
+    """Every particle system of `GameObject/<name>.prefab`, scaled as Unity does (with the root's own scale unless
+    `root` is false: an explosion's root takes the radius instead)."""
+    doc = A.Doc(os.path.join(EXP, "GameObject", name + ".prefab"))
+    return subtree(doc, None, paths, textures, ([0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0]),
+                   root_scale(doc) if root else 1.0)
 
 
 def transform_of(doc, go_id):
@@ -134,7 +182,7 @@ def weapon_prefab(rel, paths, textures, effects):
             continue
         pack = doc.get(f)[1]
         systems = [A.fid(s) for s in pack.get("_shotParticles") or [] if A.fid(s)]
-        emitters = subtree(doc, systems, paths, textures, origin) if systems else []
+        emitters = subtree(doc, systems, paths, textures, origin, root_scale(doc)) if systems else []
         if emitters:
             key = f"muzzle/{name}/{pack['_weaponSkinID']}"
             effects[key] = emitters
@@ -165,7 +213,7 @@ def trail_prefab(guid, paths, textures, effects):
     """A `RailgunShotFX` prefab: its line (`lines`) and particle system (`effects`), both by the prefab's name."""
     name = prefab_name(paths[guid])
     if "trail/" + name not in effects:
-        effects["trail/" + name] = A.effect(name, paths, textures)
+        effects["trail/" + name] = prefab_effect(name, paths, textures)
         LINES["trail/" + name] = A.line_effect(guid, paths, textures)
     return "trail/" + name
 
@@ -178,7 +226,7 @@ def hit_effect(guid, paths, textures, effects):
         return ""
     name = prefab_name(paths[guid])
     if "hit/" + name not in effects:
-        effects["hit/" + name] = A.effect(name, paths, textures)
+        effects["hit/" + name] = prefab_effect(name, paths, textures)
     return "hit/" + name
 
 
@@ -201,7 +249,7 @@ def projectile(rel, paths, textures, effects, models):
     place in the projectile) and its prefab model when it has a mesh."""
     name = prefab_name(rel)
     doc = A.Doc(os.path.join(EXP, rel))
-    effects["projectile/" + name] = A.effect(name, paths, textures)
+    effects["projectile/" + name] = prefab_effect(name, paths, textures)
     trails = []
     for f in doc.of_class(96):
         tr = doc.get(f)[1]
@@ -228,7 +276,8 @@ def explosions(paths, textures, effects):
         guid = (k.get("_value") or {}).get("guid")
         if guid in paths:
             name = prefab_name(paths[guid])
-            effects["explosion/" + name] = A.effect(name, paths, textures)
+            # `CreateExplosionVFX` sets the root's scale to the radius.
+            effects["explosion/" + name] = prefab_effect(name, paths, textures, root=False)
             out[str(int(num(k["_key"])))] = "explosion/" + name
     return out
 
