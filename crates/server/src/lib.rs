@@ -45,6 +45,8 @@ pub struct Options {
     pub web_root: Option<PathBuf>,
     /// Our backend on the same port (`--db`, `/api/v1`, `docs/port/backend.md`); `None`: none, nobody signs in.
     pub backend: Option<rusty1v1_backend::Config>,
+    /// The per-address rate limits' clock (tests stop it).
+    pub clock: fn() -> Instant,
 }
 
 impl Default for Options {
@@ -61,6 +63,7 @@ impl Default for Options {
             bots: 0,
             web_root: None,
             backend: None,
+            clock: Instant::now,
         }
     }
 }
@@ -78,6 +81,7 @@ pub struct Guard {
     pub api: Limiter,
     pub guests: Limiter,
     pub connects: Limiter,
+    pub clock: fn() -> Instant,
     slots: Arc<Slots>,
     /// HTTP connections being served.
     pub http_open: AtomicUsize,
@@ -90,9 +94,10 @@ struct Slots {
 }
 
 impl Guard {
-    pub fn new(proxies: Proxies, max_connections: usize) -> Self {
+    pub fn new(proxies: Proxies, max_connections: usize, clock: fn() -> Instant) -> Self {
         Self {
             proxies,
+            clock,
             api: Limiter::new(10.0, 60.0),
             // 10 an hour, 5 at once (a family on one address).
             guests: Limiter::new(10.0 / 3600.0, 5.0),
@@ -210,7 +215,11 @@ pub fn serve(
     };
     let listener = TcpListener::bind(opts.bind).map_err(|e| format!("bind {}: {e}", opts.bind))?;
     let addr = listener.local_addr().map_err(|e| e.to_string())?;
-    let guard = Arc::new(Guard::new(opts.trust_proxy.clone(), opts.max_connections));
+    let guard = Arc::new(Guard::new(
+        opts.trust_proxy.clone(),
+        opts.max_connections,
+        opts.clock,
+    ));
     let (new_conn, conns) = channel();
     let udp = match opts.udp_bind {
         Some(a) => Some(quic::listen(

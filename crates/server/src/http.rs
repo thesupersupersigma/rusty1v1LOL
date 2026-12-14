@@ -98,7 +98,7 @@ fn serve(
                 let _ = respond(stream, 404, "text/plain", b"not found\n", false);
                 return some(Err(format!("WebSocket on {path:?}: only /ws")));
             }
-            if limited && !guard.connects.allow(&client) {
+            if limited && !guard.connects.allow_at(&client, (guard.clock)()) {
                 let _ = respond(
                     stream,
                     429,
@@ -135,11 +135,11 @@ fn serve(
             let _ = respond(stream, 400, "text/plain", b"bad body\n", false);
             return None;
         }
-        let over = api.is_some() && limited && !guard.api.allow(&client)
+        let over = api.is_some() && limited && !guard.api.allow_at(&client, (guard.clock)())
             // A new guest and a new recovery code both mint a token: one budget per address.
             || matches!((method, api), ("POST", Some("/guest" | "/me/recovery")))
                 && limited
-                && !guard.guests.allow(&client);
+                && !guard.guests.allow_at(&client, (guard.clock)());
         if over {
             crate::log!(start, "info", "rate_limited", client = &client, path = path);
             let body = b"{\"error\":\"too many requests, wait a little\"}";
