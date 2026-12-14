@@ -1,8 +1,8 @@
-// The Shadow Clone decoy's knockback (Task 20, docs/port/abilities.md "Shadow"): Shadow leaves a decoy at
-// (40, -50), appears 7 m east, turns round and fires the RPG at the ground beside it once the weapons are back
-// (2 s). His own rocket passes through his decoy and its blast does not dissipate it, but throws it: the blast's
-// force 300 and up force 300, x0.75 on the ground, on the decoy's mass of 1 (a player's is 40). The decoy still
-// goes when its 3 s are over, wherever it has flown to.
+// The Shadow Clone decoy's knockback (Task 20, docs/port/abilities.md "Shadow"): Shadow (default level) leaves a
+// decoy at (40, -50), appears 5 m east, turns round and fires the RPG at the ground behind it once the weapons are
+// back (2 s); the rocket meets the ground 0.6 m in front of the decoy. Its blast does not dissipate the owner's
+// decoy but throws it: the blast's force 300 and up force 300, x0.75 on the ground, on the decoy's mass of 1 (a
+// player's is 40), so it flies about 120 m west and 166 m up. It still goes when its 3 s are over.
 (
   name: "decoy knockback",
   mode: "Practice",
@@ -11,9 +11,9 @@
   weapons: ["lol.1v1.weapons.melee.defaultpickaxe", "lol.1v1.weapons.rpg"],
   steps: [
     (ticks: 30, note: Some("at (40, -50), facing east"), teleport: Some((40.0, 0.2, -50.0)), yaw: Some(-90.0)),
-    (ticks: 1, note: Some("shadow clone: 7 m east"), input: (ability: Some(0))),
+    (ticks: 1, note: Some("shadow clone: 5 m east"), input: (ability: Some(0))),
     (ticks: 40, note: Some("RPG out, facing the decoy; weapons away for 2 s"), look_at: Some((39.0, 0.15, -50.0)), input: (slot: Some(1))),
-    (ticks: 1, note: Some("fire at the ground 1 m behind the decoy"), look_at: Some((39.0, 0.15, -50.0)), input: (fire: true)),
+    (ticks: 1, note: Some("fire at the ground 1 m behind the decoy (the rocket lands 0.6 m in front of it)"), look_at: Some((39.0, 0.15, -50.0)), input: (fire: true)),
     (ticks: 25, note: Some("the rocket (20 m/s), the blast, the decoy thrown; it dissipates at 3 s")),
   ],
 )
