@@ -5,7 +5,8 @@ The v0.18.0 list below still holds; v0.20.0 adds the MacBook pass (Task 22) afte
 ## Play test of v0.18.0
 
 About 15 minutes per platform. Do the **web** part on every machine, the **native** part where a package exists.
-Everything here is against the live site `https://1v1.thesupersupersigma.com` after the v0.18.0 deploy
+Everything here is against the live game `https://1v1.thesupersupersigma.com/play/app/` (since v0.21.0; the site's
+landing page is `/`) after the v0.18.0 deploy
 (`deploy.md` §14), or against a server you host (`selfhost.md`).
 
 ## Before you start (once)
@@ -21,7 +22,7 @@ Everything here is against the live site `https://1v1.thesupersupersigma.com` af
 
 ## Every platform: the web game (10 minutes)
 
-1. **Load:** open the site in a fresh tab. It shows "Downloading Assets" with a bar, then goes straight into the game
+1. **Load:** open the game (`/play/app/`, or the site's **Play in your browser**) in a fresh tab. It shows "Downloading Assets" with a bar, then goes straight into the game
    (no "Click to play"). Note roughly how long it took (the box here needs 25 s; a Chromebook may take over a minute).
 2. **Name and lobby:** a first visit asks for a name (up to 21 characters). The lobby shows your character on the
    platform, your name top left, the mode button, Play, and on the right the **three loot-box slots** (new).

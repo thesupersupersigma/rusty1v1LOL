@@ -704,6 +704,11 @@ The page plays on the server that served it (Task 13, `menu::page_server`): `htt
 developer URLs still work (`?connect=ws://<lan-ip>:9800/ws&name=Super&skin=68` skips the menus). `tools/serve-web.sh`
 (port 8787) still serves `dist/web/` alone for development; its pages need `&server=` (no game next to them).
 `dist/web/` is a plain static folder: copy it anywhere that serves static files with `application/wasm` for `.wasm`.
+It works at any path, not only at `/` (since v0.21.0 the public site has it at `/play/app/`, `tools/build-site.sh`):
+every URL the page uses is relative to it (`./rusty1v1.js`, the wasm from `import.meta.url`, Bevy's `assets/…` and
+`data/…`, no service worker), the query is read from `location.search`, and only the server's own `/ws` and `/api/v1`
+are at the host's root, found from `location.host`. Opened without its trailing slash (`/play/app`) the relative URLs
+would point one folder up, so `rusty1v1-server` redirects a folder to its slash.
 **Never on a public server and never port-forwarded:** it ships the original game's assets.
 
 **The wave-2 modes (Task 12):** in the menus, the mode button opens the mode select: **Trophy** (Showdown, Duos,

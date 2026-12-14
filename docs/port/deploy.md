@@ -81,18 +81,21 @@ If the storage folder moves, change the host paths in `deploy/docker-compose.yml
 
 Three steps: build (changes nothing live), publish (the page changes), and only if the server changed, redeploy.
 
-1. **tsss-server shell**, the version to deploy and its web build (~20 min; players see nothing yet):
+1. **tsss-server shell**, the version to deploy, its web build and the site around it (~20 min; players see nothing
+   yet). Since v0.21.0 the live folder is the **site**: the landing page (`site/`) at `/`, the game at `/play/app/`
+   (`tools/build-site.sh` puts them together; the server redirects `/play` and old `/?connect=…` links there):
    ```sh
    cd ~/rusty1v1LOL
    git pull
-   tools/build-web.sh
+   tools/build-web.sh --out target/web
+   tools/build-site.sh --game target/web --out target/site
    ```
 2. **tsss-server shell**, publish it (seconds): the script refuses a build that is incomplete or still running, copies
    it beside the live one and swaps it in with a rename, keeping the old one as `web.prev`. Players get the new page
    on their next reload.
    ```sh
    cd ~/rusty1v1LOL
-   tools/publish-web.sh
+   tools/publish-web.sh --from target/site
    ```
 3. **Coolify** → the rusty1v1 app → **Redeploy**, only when the release changed the server (anything under `crates/`
    except the client, or `data/original`; every release note says so). Matches in progress end. If `data/original`
@@ -193,9 +196,12 @@ C=$(docker ps --filter name=rusty1v1 --format '{{.Names}}' | head -1)
 docker exec "$C" curl -fsS http://127.0.0.1:9800/healthz            # ok
 docker logs --tail 20 "$C"                                          # listening, then page loads (event=http), connect, room_opened…
 curl -sI https://1v1.thesupersupersigma.com/ | head -5
+curl -sI https://1v1.thesupersupersigma.com/play/app/ | head -1
+curl -sI 'https://1v1.thesupersupersigma.com/?connect=x' | grep -i -E '^HTTP|^location'
 ```
 
-The last one, from anywhere, is a **`200`** (the public page; with Access, a `302` to `….cloudflareaccess.com`). The
+The curls, from anywhere: **`200`** for the landing page and for the game, and a **`302`** to `/play/app/?connect=x`
+for an old game link (with Access, every one a `302` to `….cloudflareaccess.com`). The
 rate limits, from your PC: 100 requests, 20 at a time, are faster than the 10 a second one address may keep up after
 a burst of 60, so about 60 answer `401` (not signed in) and the rest `429` (all `401`: the limits are not running). The server's
 `event=rate_limited` log lines then name **your** address; Traefik's (`10.0.…`) there means `RUSTY1V1_TRUST_PROXY` is
@@ -218,7 +224,7 @@ ending (or stop the app in Coolify first): `cd /storage/rusty1v1 && cp rusty1v1.
 
 ## 6. How friends join
 
-1. Open `https://1v1.thesupersupersigma.com`.
+1. Open `https://1v1.thesupersupersigma.com` and press **Play in your browser** (or go straight to `/play/app/`).
 2. Wait while it says the game files are downloading (the first visit downloads ~55 MB); it goes straight into the
    game. The first time, choose a display name (unique, up to 21 characters). Press Play.
 3. To keep the account on another device or browser: Profile → the **recovery code** in the ID row (write it down);
@@ -604,6 +610,75 @@ Something wrong? All three together, since the protocol changed: the page `tools
 (section 1a); the data `rsync -a --delete /storage/rusty1v1/data-v0.19.0/ /storage/rusty1v1/data/`; the server
 Coolify → Deployments → the v0.19.0 one → Redeploy. The database still opens on v0.19.0 (it ignores the new columns), or
 copy `rusty1v1-before-v0.20.0.sqlite` back with the app stopped.
+
+## 17. Redeploying v0.20.0 and v0.21.0 together (Task 21): the landing page, the game at `/play/app/`
+
+v0.20.0 was tagged but never deployed, so this deploys both at once: everything of section 16 (**protocol 10**, new
+game data, the `0302_friendly` migration) plus v0.21.0's site. What changes for players besides section 16: `/` is now
+the landing page (ours, no art from the game); the game moves to **`/play/app/`**; `/play` and old shared links
+(`/?connect=…`, `/?without=…`) are redirected there by the new server with their query. Guest accounts are unaffected
+(the token lives in the browser's storage per origin, and the origin is unchanged). The page, the data and the server
+must change back to back (steps 7 to 9); nothing live changes before step 7. No new variables; the compose file is
+unchanged (`/srv/live/web` now holds the site). Between steps 8 and 9 the old server serves the new site, so for that
+minute `/play` (no slash) answers 404 and the game would not match anyway (the protocol changed).
+
+1. **tsss-server shell**, back up the database (seconds):
+   ```sh
+   cd /storage/rusty1v1 && cp rusty1v1.sqlite rusty1v1-before-v0.21.0.sqlite && ls -l rusty1v1*.sqlite
+   ```
+2. **tsss-server shell**, the new art into `ignored/` (section 16, step 2; about 10 minutes; nothing live changes):
+   ```sh
+   cd ~/rusty1v1LOL
+   target/venv/bin/python -I tools/scripts/ui_assets.py
+   target/venv/bin/python -I tools/scripts/ability_assets.py
+   ls ignored/assets/render20 ignored/assets/fx_building ignored/assets/fx_skins ignored/assets/fx_weapons ignored/assets/audio20 >/dev/null && echo "new folders there"
+   cargo run -q -p assetcheck && cargo run -q -p datagen -- --check
+   ```
+3. **tsss-server shell**, the web build into a scratch folder (~35 min; nothing live changes):
+   ```sh
+   cd ~/rusty1v1LOL
+   tools/build-web.sh --out target/web-v0.21.0
+   ```
+4. **tsss-server shell**, the site around it (seconds):
+   ```sh
+   cd ~/rusty1v1LOL
+   tools/build-site.sh --game target/web-v0.21.0 --out target/site-v0.21.0
+   ```
+5. **tsss-server shell**, keep the live data for a rollback (seconds):
+   ```sh
+   cd /storage/rusty1v1 && rm -rf data-v0.19.0 && cp -a data data-v0.19.0 && ls data-v0.19.0 | wc -l
+   ```
+6. **tsss-server shell**, push both releases (the tags build the native packages on GitHub). **Turn Coolify's Auto
+   Deploy off first** if it is on:
+   ```sh
+   cd ~/rusty1v1LOL
+   git push --follow-tags
+   ```
+7. **tsss-server shell**, the new data beside the live files (the running v0.19.0 server read its data at start):
+   ```sh
+   cd ~/rusty1v1LOL
+   rsync -a --delete data/original/ /storage/rusty1v1/data/ && ls /storage/rusty1v1/data | wc -l
+   ```
+8. **tsss-server shell**, publish the site:
+   ```sh
+   cd ~/rusty1v1LOL
+   tools/publish-web.sh --from target/site-v0.21.0
+   ```
+9. **Coolify** → the rusty1v1 app → **Redeploy** at once (then Auto Deploy back on). Matches in progress end; players
+   on an old page reload.
+10. Check it (section 5, the three curls included):
+    ```sh
+    cd ~/rusty1v1LOL
+    C=$(docker ps --filter name=rusty1v1 --format '{{.Names}}' | head -1); docker logs "$C" 2>&1 | grep -m1 -E 'listening|no game data|error'
+    curl -sI 'https://1v1.thesupersupersigma.com/?connect=x' | grep -i -E '^HTTP|^location'
+    ```
+11. Change the game link in the Discord to `https://1v1.thesupersupersigma.com/` (the landing page) if you like; old
+    links keep working.
+
+Something wrong? All three together, as in section 16: the page `cd ~/rusty1v1LOL && tools/publish-web.sh --rollback`
+(back to the v0.19.0 game at `/`); the data `rsync -a --delete /storage/rusty1v1/data-v0.19.0/ /storage/rusty1v1/data/`;
+the server Coolify → Deployments → the v0.19.0 one → Redeploy. The database still opens on v0.19.0, or copy
+`rusty1v1-before-v0.21.0.sqlite` back with the app stopped.
 
 ## Appendix: without Coolify (the Task 13 systemd route, an alternative)
 

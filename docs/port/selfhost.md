@@ -15,7 +15,7 @@ Players with the native game join you by typing `udp://your-address:9800` (or `w
 `your-address:9800`) in the lobby's **Join server** button, the settings' **Server** field, or with `--server`. The web
 build always plays on the server that served its page.
 
-**Super's own public server** (`https://1v1.thesupersupersigma.com`) is different: it sits behind a Cloudflare Tunnel
+**Super's own public server** (`https://1v1.thesupersupersigma.com`, the game at `/play/app/`) is different: it sits behind a Cloudflare Tunnel
 with no inbound ports, so it is WebSocket only, never UDP (`docs/port/deploy.md`). Native clients play there by default
 (`wss://1v1.thesupersupersigma.com/ws`, `menu::OUR_SERVER`) until the player picks another server.
 
@@ -135,8 +135,13 @@ need them, but players do, and a web build contains them:
   `tools/scripts/map_assets.py` (`docs/port/assets.md`, `docs/port/ui.md` §8.1, `docs/port/client.md` "Asset
   loading"); `tools/build-linux.sh` / `tools/build-windows.sh` then put the game, its assets and data into `dist/`.
 * **A web build** (`tools/build-web.sh` → `dist/web/`, `docs/port/client.md` "Builds") is the browser game with those
-  assets inside. Serve it with `--web-root dist/web`; players then open `http://your-address:9800/`. It ships the
-  original's art to everyone who opens the page: your choice and your responsibility.
+  assets inside. It ships the original's art to everyone who opens the page: your choice and your responsibility.
+  Serve it one of two ways:
+  * **Just the game at `/`:** `--web-root dist/web`; players open `http://your-address:9800/`.
+  * **The full site** (our landing page at `/`, the game at `/play/app/`, as on Super's server):
+    `tools/build-site.sh --game dist/web --out dist/site`, then `--web-root dist/site`; players open
+    `http://your-address:9800/` and press **Play in your browser**. The server sends `/play` and old game links
+    (`/?connect=…`) on to `/play/app/` by itself. Change `site/index.html` first if you want your own words there.
 
 The game and the server must be the same version (the protocol version is checked when a player connects).
 
@@ -147,7 +152,8 @@ The game and the server must be the same version (the protocol version is checke
   for the selected mode at once. The settings' **Server** field shows and edits the same address; empty there means
   our public server again. A `udp://` or bare address without a port gets 9800 (`crates/client/src/join.rs`).
 * **Native, from the command line:** `rusty1v1 --server udp://host:9800` (kept in the profile like the field).
-* **Web:** open the server's page (`http://host:9800/`, needs `--web-root`).
+* **Web:** open the server's page (`http://host:9800/`, or `http://host:9800/play/app/` with the full site; needs
+  `--web-root`).
 
 With `--db` each player gets a guest account on your server the first time (its token is kept on their device, one per
 server; the Profile screen's recovery code moves it to another device). Accounts on different servers are separate.

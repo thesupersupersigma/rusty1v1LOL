@@ -5,8 +5,9 @@
 editing, modes, champions, menus and progression. Every rule is ported from the original game and cites where it came
 from.
 
-It runs natively on Linux, Windows and macOS, and in the browser through WebAssembly at
-**[1v1.thesupersupersigma.com](https://1v1.thesupersupersigma.com)**. <sub>im not buying a domain for this</sub>
+It runs natively on Linux, Windows and macOS, and in the browser through WebAssembly: the site is
+**[1v1.thesupersupersigma.com](https://1v1.thesupersupersigma.com)**, the game itself at
+**[/play/app/](https://1v1.thesupersupersigma.com/play/app/)**. <sub>im not buying a domain for this</sub>
 
 Community, questions and bug reports: the **[Discord](https://discord.gg/trvtVNWzaf)**.
 
@@ -14,7 +15,7 @@ Community, questions and bug reports: the **[Discord](https://discord.gg/trvtVNW
 
 ## Download and play
 
-**Browser:** play at **[1v1.thesupersupersigma.com](https://1v1.thesupersupersigma.com)**. You get a guest account
+**Browser:** play at **[1v1.thesupersupersigma.com/play/app/](https://1v1.thesupersupersigma.com/play/app/)**. You get a guest account
 straight away; save the **recovery code** from your profile to sign in on another device.
 
 **Linux, Windows, macOS**
@@ -104,7 +105,7 @@ assets differently, which `datagen` does not handle yet ([docs/port/datapack.md]
 `tools/gen-data.sh --help` lists what it needs (Python, a .NET SDK) and downloads, and the Unity bake is in
 [docs/port/character.md](docs/port/character.md).
 
-The web build is `tools/build-web.sh`, the release packages `tools/package.sh <target>`. How to play, the command line
+The web build is `tools/build-web.sh`, the site around it (`site/`, the landing page) `tools/build-site.sh`, the release packages `tools/package.sh <target>`. How to play, the command line
 and the controls: [docs/port/client.md](docs/port/client.md). Releases and CI: [docs/port/ci.md](docs/port/ci.md).
 
 | Path | What |
