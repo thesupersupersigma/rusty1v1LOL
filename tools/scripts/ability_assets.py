@@ -420,6 +420,19 @@ def look_of(ref, paths, textures):
             "emission_color": [0.0, 0.0, 0.0, 1.0]}
 
 
+def light_of(doc, ref, paths):
+    """The `Light` a `LightsModule` copies per particle (in this prefab or another): colour, intensity, range."""
+    if not fid(ref):
+        return None
+    src = paths.get(ref.get("guid", "")) if ref.get("guid") else None
+    d = Doc(src) if src else doc
+    if fid(ref) not in d.raw:
+        return None
+    light = d.get(fid(ref))[1]
+    return {"light_color": color(light.get("m_Color") or {})[:3], "light_intensity": float(num(light.get("m_Intensity"), 1)),
+            "light_range": float(num(light.get("m_Range"), 10))}
+
+
 def emitter(doc, ps_id, paths, textures, top=None, laser=None, sizes=None, subs=None):
     ps = doc.get(ps_id)[1]
     go_id = fid(ps["m_GameObject"])
@@ -482,6 +495,10 @@ def emitter(doc, ps_id, paths, textures, top=None, laser=None, sizes=None, subs=
         "limit": None,
         "inherit": None,
         "noise": None,
+        "force": None,
+        "spin_speed": None,
+        "collision": None,
+        "lights": None,
         "sheet": None,
         "trail": None,
         "subs": [],
@@ -554,7 +571,49 @@ def emitter(doc, ps_id, paths, textures, top=None, laser=None, sizes=None, subs=
             "octave_scale": float(num(v.get("octaveScale"), 2)), "scroll": mmc(v.get("scrollSpeed")),
             "position": mmc(v.get("positionAmount"), 1.0), "rotation": mmc(v.get("rotationAmount")),
             "size": mmc(v.get("sizeAmount")),
+            # `quality` 0 low (1D), 1 medium (2D), 2 high (3D noise); `remap`: the noise value through a curve.
+            "quality": int(num(v.get("quality"), 2)),
+            "remap": (axes(v, ("remap", "remapY", "remapZ"), 1.0) if int(num(v.get("separateAxes")))
+                      else [mmc(v.get("remap"), 1.0)]) if int(num(v.get("remapEnabled"))) else None,
         }
+    if on("ForceModule"):
+        v = ps["ForceModule"]
+        # Force over lifetime: an acceleration per axis (local or world), a new random each frame when asked.
+        e["force"] = {"axes": axes(v, ("x", "y", "z")), "world": int(num(v.get("inWorldSpace"))) == 1,
+                      "randomize": int(num(v.get("randomizePerFrame"))) == 1}
+    if on("RotationBySpeedModule"):
+        v = ps["RotationBySpeedModule"]
+        # Rotation by speed: an angular velocity read at where the speed lies in `range`.
+        e["spin_speed"] = {"axes": axes(v, ("x", "y", "curve")) if int(num(v.get("separateAxes")))
+                           else [mmc(v["curve"])], "range": vec(v.get("range") or {"x": 0, "y": 1}, "xy")}
+    if on("CollisionModule"):
+        v = ps["CollisionModule"]
+        planes = []
+        for ref in v.get("m_Planes") or []:
+            if fid(ref):
+                # A plane is a Transform: its position and up axis, in the effect's frame (Bevy space).
+                ppos, prot, _, _, _ = to_root(doc, fid(doc.get(fid(ref))[1]["m_GameObject"]), top)
+                planes.append({"pos": bevy_pos(ppos), "normal": bevy_pos(quat_rot(prot, [0.0, 1.0, 0.0]))})
+        e["collision"] = {
+            # `type` 0 planes, 1 world (here: the match's colliders).
+            "world": int(num(v.get("type"))) == 1, "planes": planes,
+            "dampen": mmc(v.get("m_Dampen")), "bounce": mmc(v.get("m_Bounce"), 1.0),
+            "lifetime_loss": mmc(v.get("m_EnergyLossOnCollision")),
+            "min_kill": float(num(v.get("minKillSpeed"))), "max_kill": float(num(v.get("maxKillSpeed"), 10000)),
+            "radius_scale": float(num(v.get("radiusScale"), 1)),
+        }
+    if on("LightsModule"):
+        v = ps["LightsModule"]
+        light = light_of(doc, v.get("light") or {}, paths)
+        if light:
+            e["lights"] = dict(light, **{
+                "ratio": float(num(v.get("ratio"))), "random": int(num(v.get("randomDistribution"), 1)) == 1,
+                # `color`: x the particle's colour; `range`: x its size; `intensity`: x its alpha.
+                "use_color": int(num(v.get("color"), 1)) == 1, "size_range": int(num(v.get("range"), 1)) == 1,
+                "alpha_intensity": int(num(v.get("intensity"), 1)) == 1,
+                "range_curve": mmc(v.get("rangeCurve"), 1.0), "intensity_curve": mmc(v.get("intensityCurve"), 1.0),
+                "max": int(num(v.get("maxLights"), 20)),
+            })
     if on("UVModule"):
         uv = ps["UVModule"]
         e["sheet"] = {
@@ -749,7 +808,7 @@ def ron(v, ind=""):
 
 
 OPTIONAL = {"shape", "color_life", "texture", "mesh", "size_life", "spin", "velocity", "limit", "inherit", "noise",
-            "sheet", "trail", "emission"}
+            "sheet", "trail", "emission", "force", "spin_speed", "collision", "lights", "remap"}
 
 
 def opt(k, x, ind):

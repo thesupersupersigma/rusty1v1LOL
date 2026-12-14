@@ -891,6 +891,8 @@ impl Plugin for CharacterPlugin {
                 aim_ik
                     .run_if(resource_exists::<Library>)
                     .after(bevy::app::AnimationSystems)
+                    // Effects on bones (Task 20) read the pose the IK leaves.
+                    .before(crate::ability_art::follow)
                     .before(bevy::transform::TransformSystems::Propagate),
             );
     }

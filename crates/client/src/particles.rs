@@ -234,6 +234,11 @@ pub struct Emitter {
     pub limit: Option<Limit>,
     pub inherit: Option<Inherit>,
     pub noise: Option<Noise>,
+    /// Task 20 (`docs/port/abilities.md` §6): force over lifetime, rotation by speed, collision, lights.
+    pub force: Option<Force>,
+    pub spin_speed: Option<SpinSpeed>,
+    pub collision: Option<Collision>,
+    pub lights: Option<Lights>,
     pub sheet: Option<Sheet>,
     pub trail: Option<Trail>,
     pub subs: Vec<Sub>,
@@ -342,8 +347,8 @@ pub struct Inherit {
     pub curve: Curve,
 }
 
-/// `NoiseModule` (approximated, see [`noise`]).
-#[derive(Deserialize, Default, Clone, Debug)]
+/// `NoiseModule` (see [`curl_noise`]; [`noise`] is the Task 18 stand-in, kept for `--without ability-fx`).
+#[derive(Deserialize, Clone, Debug)]
 #[serde(default)]
 pub struct Noise {
     pub strength: Vec<Curve>,
@@ -356,6 +361,90 @@ pub struct Noise {
     pub position: Curve,
     pub rotation: Curve,
     pub size: Curve,
+    /// `quality`: 0 low (1D noise), 1 medium (2D), 2 high (3D).
+    pub quality: u32,
+    /// `remapEnabled`: the noise value (-1..1 as 0..1) through one curve, or one per axis.
+    pub remap: Option<Vec<Curve>>,
+}
+
+impl Default for Noise {
+    fn default() -> Self {
+        Self {
+            strength: Vec::new(),
+            frequency: 0.5,
+            damping: true,
+            octaves: 1,
+            octave_multiplier: 0.5,
+            octave_scale: 2.0,
+            scroll: Curve::default(),
+            position: Curve::constant(1.0),
+            rotation: Curve::default(),
+            size: Curve::default(),
+            // Unity's default; a file from before Task 20 has no `quality`.
+            quality: 2,
+            remap: None,
+        }
+    }
+}
+
+/// `ForceModule` (force over lifetime): an acceleration per axis in the emitter's or the world's axes;
+/// `randomize` (`randomizePerFrame`) draws a new random between the two constants or curves every frame.
+#[derive(Deserialize, Default, Clone, Debug)]
+#[serde(default)]
+pub struct Force {
+    pub axes: Vec<Curve>,
+    pub world: bool,
+    pub randomize: bool,
+}
+
+/// `RotationBySpeedModule`: an angular velocity (one curve: z; or x, y, z) read where the particle's speed lies
+/// in `range` (0 at its low end, 1 at its high end).
+#[derive(Deserialize, Default, Clone, Debug)]
+#[serde(default)]
+pub struct SpinSpeed {
+    pub axes: Vec<Curve>,
+    pub range: [f32; 2],
+}
+
+/// `CollisionModule`: against `planes` (in the effect's frame) or the world (`world`: the match's colliders, when
+/// the caller gives a ray, [`Env::collide`]).
+#[derive(Deserialize, Default, Clone, Debug)]
+#[serde(default)]
+pub struct Collision {
+    pub world: bool,
+    pub planes: Vec<Plane>,
+    pub dampen: Curve,
+    pub bounce: Curve,
+    pub lifetime_loss: Curve,
+    pub min_kill: f32,
+    pub max_kill: f32,
+    pub radius_scale: f32,
+}
+
+/// A collision plane: a point on it and its normal (the plane Transform's up axis).
+#[derive(Deserialize, Default, Clone, Debug)]
+#[serde(default)]
+pub struct Plane {
+    pub pos: [f32; 3],
+    pub normal: [f32; 3],
+}
+
+/// `LightsModule`: a copy of `light` (its colour, intensity and range) on `ratio` of the particles, at most `max`.
+#[derive(Deserialize, Default, Clone, Debug)]
+#[serde(default)]
+pub struct Lights {
+    pub light_color: [f32; 3],
+    pub light_intensity: f32,
+    pub light_range: f32,
+    pub ratio: f32,
+    /// `randomDistribution`: each particle has a light with probability `ratio`; else every 1/`ratio`-th has.
+    pub random: bool,
+    pub use_color: bool,
+    pub size_range: bool,
+    pub alpha_intensity: bool,
+    pub range_curve: Curve,
+    pub intensity_curve: Curve,
+    pub max: u32,
 }
 
 /// `TextureSheetAnimationModule` (grid mode): `frame` over the cycle and `start` are fractions of the frames.
@@ -464,6 +553,11 @@ const NOISE: u32 = 23;
 const FLIP: u32 = 24;
 const INHERIT: u32 = 25;
 const SUB: u32 = 26;
+const FORCE: u32 = 27;
+const SPIN_SPEED: u32 = 28;
+const COLLISION: u32 = 29;
+const LIGHT: u32 = 30;
+const LIGHT_CURVE: u32 = 31;
 
 /// xorshift32 for the effect's own draws (bursts, rates, seeds).
 #[derive(Clone, Copy, Debug)]
@@ -625,6 +719,8 @@ pub struct Particle {
     pub color: Vec4,
     pub seed: u32,
     pub id: u32,
+    /// The noise module's size amount this frame (1 without it).
+    pub size_mul: f32,
     /// Its trail's points (where, the effect's age then): in the trail's space (the world for a world-space
     /// trail, else the particle's).
     pub trail: Option<Vec<(Vec3, f32)>>,
@@ -721,10 +817,39 @@ pub struct Sim {
     /// Where it was last frame (rate over distance, inherited velocity).
     last: Option<Vec3>,
     next_id: u32,
+    frames: u32,
+}
+
+/// A ray against the world's colliders, world space: from, to -> how far along (0..1) it hits and the surface's
+/// normal there.
+pub type Collide<'a> = &'a dyn Fn(Vec3, Vec3) -> Option<(f32, Vec3)>;
+
+/// What a step runs in: whether Task 20's modules are on (`--without ability-fx` switches force, rotation by
+/// speed, collision and the curl noise off: the Task 18 look), and the world's colliders for world collisions.
+#[derive(Clone, Copy)]
+pub struct Env<'a> {
+    pub modules: bool,
+    pub collide: Option<Collide<'a>>,
+}
+
+impl Default for Env<'_> {
+    fn default() -> Self {
+        Self {
+            modules: true,
+            collide: None,
+        }
+    }
 }
 
 /// Per frame, per emitter: what the particles' steps need.
-struct Ctx {
+struct Ctx<'a> {
+    env: Env<'a>,
+    /// The step's number (the force module's per-frame randoms).
+    frame: u32,
+    /// The collision planes (point, normal) in the particles' space.
+    planes: Vec<(Vec3, Vec3)>,
+    /// The particles' space -> the world, when they differ (world collisions).
+    to_world: Option<Transform>,
     dt: f32,
     sys_t: f32,
     /// The effect's age (trail points are stamped with it).
@@ -762,19 +887,23 @@ impl Sim {
             runs,
             last: None,
             next_id: 0,
+            frames: 0,
         }
     }
 
     /// Advances `dt` seconds with the effect placed at `place` (`laser`: the beam, in the effect's frame). False
     /// once nothing is left to emit or draw.
-    pub fn step(
+    /// `env`: the visual switch and the world's colliders.
+    pub fn step_in(
         &mut self,
         defs: &[Emitter],
         place: &Transform,
         laser: Option<(f32, Vec3)>,
         dt: f32,
+        env: Env,
     ) -> bool {
         self.age += dt;
+        self.frames = self.frames.wrapping_add(1);
         let moved = self.last.map_or(Vec3::ZERO, |l| place.translation - l);
         self.last = Some(place.translation);
         let emitter_vel = if dt > 0.0 { moved / dt } else { Vec3::ZERO };
@@ -790,6 +919,22 @@ impl Sim {
             let sys_t = system_time(e, now);
             let to_world = |p: Vec3| place.transform_point(p);
             let ctx = Ctx {
+                env,
+                frame: self.frames,
+                planes: e.collision.as_ref().map_or(Vec::new(), |c| {
+                    c.planes
+                        .iter()
+                        .map(|p| {
+                            let (at, n) = (Vec3::from(p.pos) * self.scale, Vec3::from(p.normal));
+                            if e.world {
+                                (to_world(at), (place.rotation * n).normalize_or(Vec3::Y))
+                            } else {
+                                (at, n.normalize_or(Vec3::Y))
+                            }
+                        })
+                        .collect()
+                }),
+                to_world: (!e.world).then_some(*place),
                 dt,
                 sys_t,
                 time: self.age,
@@ -1099,6 +1244,7 @@ fn spawn(
         color: e.color.eval(sys_t, r(COLOR)),
         seed,
         id,
+        size_mul: 1.0,
         trail,
     }
 }
@@ -1127,7 +1273,38 @@ fn step(p: &mut Particle, e: &Emitter, c: &Ctx) -> bool {
     if let Some(s) = &e.spin {
         p.rot += eval3(s, t, r(SPIN), true) * dt * p.flip;
     }
+    let on = c.env.modules;
+    if let Some(s) = e.spin_speed.as_ref().filter(|_| on) {
+        // Rotation by speed: the curve is read where the speed lies in the range (Unity's manual, "Rotation by
+        // Speed module": "Speed Range: the low and high ends of the speed range to which the curve is mapped").
+        let k =
+            ((p.vel.length() - s.range[0]) / (s.range[1] - s.range[0]).max(1e-6)).clamp(0.0, 1.0);
+        p.rot += eval3(&s.axes, k, r(SPIN_SPEED), true) * dt * p.flip;
+    }
     p.vel += c.gravity * e.gravity.eval(c.sys_t, r(GRAVITY)) * dt;
+    if let Some(f) = e.force.as_ref().filter(|_| on) {
+        // Force over lifetime: an acceleration (manual, "Force over Lifetime module"); `Randomize` picks a new
+        // value between the two constants or curves each frame, else the particle keeps its own.
+        let pick = |axis: u32| {
+            if f.randomize {
+                rnd(
+                    p.seed ^ c.frame.wrapping_mul(0x9e37_79b9),
+                    FORCE + axis * 64,
+                )
+            } else {
+                r(FORCE)
+            }
+        };
+        let a = match f.axes.as_slice() {
+            [x, y, z] => Vec3::new(x.eval(t, pick(0)), y.eval(t, pick(1)), z.eval(t, pick(2))),
+            _ => Vec3::ZERO,
+        };
+        p.vel += if f.world {
+            c.world * mirror(a)
+        } else {
+            c.local * mirror(a)
+        } * dt;
+    }
     if let Some(l) = &e.limit {
         // Over the limit, the speed is pulled `dampen` of the way down each 1/30 s (framerate independent,
         // inferred); drag slows it by `drag` per second (x size, x speed when asked).
@@ -1191,10 +1368,25 @@ fn step(p: &mut Particle, e: &Emitter, c: &Ctx) -> bool {
     if let Some(i) = e.inherit.as_ref().filter(|i| i.current) {
         anim += c.velocity * i.curve.eval(t, r(INHERIT));
     }
+    p.size_mul = 1.0;
     if let Some(n) = &e.noise {
-        anim += noise(n, p, t, c.time) * n.position.eval(t, r(NOISE));
+        if on {
+            let v = curl_noise(n, p.pos, p.seed, t, c.time);
+            anim += v * n.position.eval(t, r(NOISE));
+            // The rotation and size amounts follow the noise's first axis (inferred: Unity does not say which).
+            p.rot.z += v.x * n.rotation.eval(t, r(NOISE)) * dt;
+            p.size_mul = (1.0 + v.x * n.size.eval(t, r(NOISE))).max(0.0);
+        } else {
+            anim += noise(n, p, t, c.time) * n.position.eval(t, r(NOISE));
+        }
     }
+    let before = p.pos;
     p.pos += (p.vel + anim) * speed * dt;
+    if let Some(col) = e.collision.as_ref().filter(|_| on) {
+        if !collide(p, col, c, before, t) {
+            return false;
+        }
+    }
     if let (Some(tr), Some(points)) = (&e.trail, p.trail.as_mut()) {
         let at = c.to_trail.map_or(p.pos, |w| w.transform_point(p.pos));
         if points
@@ -1246,6 +1438,160 @@ fn noise(n: &Noise, p: &Particle, t: f32, time: f32) -> Vec3 {
         amp *= n.octave_multiplier;
     }
     out * strength
+}
+
+/// `NoiseModule` as curl noise (Unity's manual, "Noise module": "the noise algorithm is based on curl noise"):
+/// the curl of a potential of three decorrelated smooth noises, so the flow has no sources or sinks. Per octave
+/// the frequency grows by `octaveScale` and the strength shrinks by `octaveMultiplier`; `scrollSpeed` moves the
+/// field over time; `damping` ties the strength to the frequency ("strength is proportional to frequency", so a
+/// field scaled up moves particles as far in its own size); `quality` samples the field in 3D, 2D or 1D; `remap`
+/// passes each value through its curve. **(inferred)**: Unity's own noise function and its normalisation are
+/// not published, so the paths differ; the field's kind, scale, speed and strength follow the module's numbers.
+fn curl_noise(n: &Noise, pos: Vec3, seed: u32, t: f32, time: f32) -> Vec3 {
+    let strength = eval3(&n.strength, t, rnd(seed, NOISE), false);
+    let scroll = n.scroll.eval(t, rnd(seed, NOISE)) * time;
+    let mut out = Vec3::ZERO;
+    let base = n.frequency.max(1e-3);
+    let (mut freq, mut amp) = (base, 1.0);
+    for _ in 0..n.octaves.clamp(1, 4) {
+        let mut q = pos * freq + Vec3::splat(scroll);
+        match n.quality {
+            0 => q = Vec3::new(q.x, 0.0, 0.0),
+            1 => q.z = 0.0,
+            _ => {}
+        }
+        out += curl(q) * amp;
+        freq *= n.octave_scale.max(1.0);
+        amp *= n.octave_multiplier;
+    }
+    if let Some(r) = &n.remap {
+        let through = |c: &Curve, v: f32| c.eval(v.clamp(-1.0, 1.0) * 0.5 + 0.5, 0.0);
+        out = match r.as_slice() {
+            [x, y, z] => Vec3::new(through(x, out.x), through(y, out.y), through(z, out.z)),
+            [c] => Vec3::new(through(c, out.x), through(c, out.y), through(c, out.z)),
+            _ => out,
+        };
+    }
+    out * strength * if n.damping { 1.0 / base } else { 1.0 }
+}
+
+/// The curl of the potential (`value_noise` with salts 1, 2, 3) at `q`, by central differences:
+/// (dPz/dy - dPy/dz, dPx/dz - dPz/dx, dPy/dx - dPx/dy), halved so that its components stay about -1..1.
+fn curl(q: Vec3) -> Vec3 {
+    const E: f32 = 0.01;
+    let d = |salt: u32, axis: Vec3| {
+        (value_noise(q + axis * E, salt) - value_noise(q - axis * E, salt)) / (2.0 * E)
+    };
+    Vec3::new(
+        d(3, Vec3::Y) - d(2, Vec3::Z),
+        d(1, Vec3::Z) - d(3, Vec3::X),
+        d(2, Vec3::X) - d(1, Vec3::Y),
+    ) * 0.5
+}
+
+/// `CollisionModule` (manual, "Collision module"): the particle, a sphere of half its size x `radiusScale`,
+/// against the planes or the world's colliders. On a hit it is put back on the surface, the part of its velocity
+/// into the surface bounces back x `bounce`, the whole velocity loses `dampen` of itself, the particle loses
+/// `lifetimeLoss` of its total lifetime, and it dies when its speed is then under `minKillSpeed` or over
+/// `maxKillSpeed`. **(inferred)**: the order of bounce and dampen, which the manual does not give. False: dead.
+fn collide(p: &mut Particle, col: &Collision, c: &Ctx, before: Vec3, t: f32) -> bool {
+    let radius = p.size.x.abs() * 0.5 * col.radius_scale;
+    // The surface hit this step: where the particle's centre stops and the surface's normal.
+    let mut hit: Option<(Vec3, Vec3)> = None;
+    for &(at, n) in &c.planes {
+        let d = (p.pos - at).dot(n) - radius;
+        if d < 0.0 && p.vel.dot(n) < 0.0 {
+            hit = Some((p.pos - n * d, n));
+            break;
+        }
+    }
+    if let (true, None, Some(ray)) = (col.world, hit, c.env.collide) {
+        let step = p.pos - before;
+        if let Some(dir) = step.try_normalize() {
+            let w = |v: Vec3| c.to_world.map_or(v, |m| m.transform_point(v));
+            if let Some((k, n)) = ray(w(before), w(p.pos + dir * radius)) {
+                let n = c.to_world.map_or(n, |m| m.rotation.inverse() * n);
+                let reach = step.length() + radius;
+                hit = Some((before + dir * (reach * k - radius).max(0.0), n));
+            }
+        }
+    }
+    let Some((at, n)) = hit else { return true };
+    let r = |salt| rnd(p.seed, salt);
+    p.pos = at;
+    let into = n * p.vel.dot(n);
+    p.vel = (p.vel - into - into * col.bounce.eval(t, r(COLLISION)))
+        * (1.0 - col.dampen.eval(t, r(COLLISION)).clamp(0.0, 1.0));
+    p.age += col.lifetime_loss.eval(t, r(COLLISION)).max(0.0) * p.life;
+    let speed = p.vel.length();
+    p.age < p.life && speed >= col.min_kill && speed <= col.max_kill
+}
+
+/// A light of the `LightsModule`: where (the particles' space), its colour (linear), intensity and range in
+/// Unity's units.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LightAt {
+    pub pos: Vec3,
+    pub color: Vec3,
+    pub intensity: f32,
+    pub range: f32,
+}
+
+/// `LightsModule` (manual, "Lights module"): which particles carry a light now and what it is. `ratio` of the
+/// particles (picked at random, or evenly: every 1/ratio-th), the first `maxLights` of them; the light's colour x
+/// the particle's ("Use Particle Color"), its range x the particle's size ("Size Affects Range") x the range
+/// curve, its intensity x the particle's alpha ("Alpha Affects Intensity") x the intensity curve, both curves
+/// over the particle's life.
+pub fn lights(e: &Emitter, particles: &[Particle], scale: Vec3) -> Vec<LightAt> {
+    let Some(l) = &e.lights else {
+        return Vec::new();
+    };
+    let has = |p: &Particle| {
+        if l.random {
+            rnd(p.seed, LIGHT) < l.ratio
+        } else {
+            let every = (1.0 / l.ratio.max(1e-6)).round().max(1.0) as u32;
+            p.id.is_multiple_of(every)
+        }
+    };
+    particles
+        .iter()
+        .filter(|p| has(p))
+        .take(l.max as usize)
+        .map(|p| {
+            let t = p.age / p.life;
+            let c = particle_color(e, p, t);
+            let size = e
+                .size_life
+                .as_ref()
+                .map_or(1.0, |s| eval3(s, t, rnd(p.seed, SIZE_LIFE), false).x)
+                * p.size.x
+                * p.size_mul
+                * scale.x.abs();
+            let lc = linear(c);
+            let tint = if l.use_color {
+                Vec3::new(lc[0], lc[1], lc[2])
+            } else {
+                Vec3::ONE
+            };
+            let base = linear(Vec4::new(
+                l.light_color[0],
+                l.light_color[1],
+                l.light_color[2],
+                1.0,
+            ));
+            LightAt {
+                pos: p.pos,
+                color: Vec3::new(base[0], base[1], base[2]) * tint,
+                intensity: l.light_intensity
+                    * l.intensity_curve.eval(t, rnd(p.seed, LIGHT_CURVE))
+                    * if l.alpha_intensity { c.w } else { 1.0 },
+                range: l.light_range
+                    * l.range_curve.eval(t, rnd(p.seed, LIGHT_CURVE))
+                    * if l.size_range { size } else { 1.0 },
+            }
+        })
+        .collect()
 }
 
 fn trail_life(t: &Trail, p: &Particle) -> f32 {
@@ -1356,7 +1702,7 @@ pub fn particle_mesh(
             .size_life
             .as_ref()
             .map_or(Vec3::ONE, |s| eval3(s, t, rnd(p.seed, SIZE_LIFE), false));
-        let size3 = p.size * life * fr.scale.abs();
+        let size3 = p.size * life * fr.scale.abs() * p.size_mul;
         let size = size3.x;
         if size <= 0.0 || c.w <= 0.0 {
             continue;
@@ -1629,6 +1975,39 @@ pub fn line_mesh(def: &LineDef, from: Vec3, to: Vec3, age: f32, eye: Vec3) -> (M
     (finish(pos, uv, col, idx), tint)
 }
 
+/// A `LineRenderer` through `points` (world): its width (`widthMultiplier` x `widthCurve`) and colour
+/// (`colorGradient`) run along its length, its texture is stretched over it or tiled per metre (`textureMode`).
+pub fn path_mesh(def: &LineDef, points: &[Vec3], eye: Vec3) -> Mesh {
+    let (mut pos, mut uv, mut col, mut idx) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let total: f32 = points.windows(2).map(|w| w[0].distance(w[1])).sum();
+    if def.width > 0.0 && total > 1e-4 {
+        let mut run = 0.0;
+        let strip: Vec<(Vec3, f32, Vec4, f32)> = points
+            .iter()
+            .enumerate()
+            .map(|(i, &p)| {
+                if i > 0 {
+                    run += points[i - 1].distance(p);
+                }
+                let k = run / total;
+                let w = if def.width_curve.is_empty() {
+                    1.0
+                } else {
+                    hermite(&def.width_curve, k)
+                };
+                let u = if def.texture_mode == 1 {
+                    run * def.texture_scale[0].max(1e-4)
+                } else {
+                    k
+                };
+                (p, w * def.width, def.color.eval(k), u)
+            })
+            .collect();
+        ribbon(&strip, eye, &mut pos, &mut uv, &mut col, &mut idx);
+    }
+    finish(pos, uv, col, idx)
+}
+
 // ---------------------------------------------------------------------------------------------- material
 
 /// The numbers the particle shader reads: the material's colour (linear), its emission colour, and the blending
@@ -1893,8 +2272,12 @@ mod tests {
         assert!((d - Vec3::Y).length() < 1e-5);
     }
 
-    fn ctx() -> Ctx {
+    fn ctx() -> Ctx<'static> {
         Ctx {
+            env: Env::default(),
+            frame: 1,
+            planes: Vec::new(),
+            to_world: None,
             dt: 0.1,
             sys_t: 0.0,
             time: 0.0,
@@ -1919,6 +2302,7 @@ mod tests {
             color: Vec4::ONE,
             seed: 1,
             id: 0,
+            size_mul: 1.0,
             trail: None,
         }
     }
@@ -1983,6 +2367,309 @@ mod tests {
             step(&mut p, &o, &ctx());
         }
         assert!((p.pos - Vec3::Z).length() < 1e-4, "{:?}", p.pos);
+    }
+
+    #[test]
+    fn a_force_accelerates_and_speed_turns() {
+        // Force over lifetime (0, 2, 0) for 0.1 s: velocity (1, 0.2, 0); no gravity.
+        let e = Emitter {
+            force: Some(Force {
+                axes: vec![
+                    Curve::constant(0.0),
+                    Curve::constant(2.0),
+                    Curve::constant(0.0),
+                ],
+                ..default()
+            }),
+            ..default()
+        };
+        let mut p = particle();
+        step(&mut p, &e, &ctx());
+        assert!((p.vel - Vec3::new(1.0, 0.2, 0.0)).length() < 1e-6);
+        // Unity's +z force is Bevy's -z (the mirror).
+        let z = Emitter {
+            force: Some(Force {
+                axes: vec![
+                    Curve::constant(0.0),
+                    Curve::constant(0.0),
+                    Curve::constant(3.0),
+                ],
+                world: true,
+                ..default()
+            }),
+            ..default()
+        };
+        let mut p = particle();
+        step(&mut p, &z, &ctx());
+        assert!((p.vel - Vec3::new(1.0, 0.0, -0.3)).length() < 1e-6);
+        // Randomized between -25 and 25 per frame: the force differs from one frame to the next; without it the
+        // particle keeps one value.
+        let rnd_force = |randomize| Emitter {
+            force: Some(Force {
+                axes: vec![
+                    Curve {
+                        m: 3,
+                        s: 25.0,
+                        lo: -25.0,
+                        ..default()
+                    },
+                    Curve::constant(0.0),
+                    Curve::constant(0.0),
+                ],
+                randomize,
+                ..default()
+            }),
+            ..default()
+        };
+        let deltas = |e: &Emitter| {
+            let mut p = Particle {
+                life: 10.0,
+                ..particle()
+            };
+            let mut out = Vec::new();
+            for frame in 1..4 {
+                let before = p.vel.x;
+                step(&mut p, e, &Ctx { frame, ..ctx() });
+                out.push(p.vel.x - before);
+            }
+            out
+        };
+        let (kept, drawn) = (deltas(&rnd_force(false)), deltas(&rnd_force(true)));
+        assert!((kept[0] - kept[1]).abs() < 1e-6 && (kept[1] - kept[2]).abs() < 1e-6);
+        assert!((drawn[0] - drawn[1]).abs() > 1e-3 || (drawn[1] - drawn[2]).abs() > 1e-3);
+        assert!(drawn.iter().all(|d| d.abs() <= 2.5 + 1e-6));
+        // Rotation by speed: the curve 0 .. 2 rad/s over the speed range 0 .. 4; at speed 1 it reads 0.5 rad/s:
+        // 0.05 rad in 0.1 s. Switched off (`--without ability-fx`), nothing turns.
+        let spin = Emitter {
+            spin_speed: Some(SpinSpeed {
+                axes: vec![Curve {
+                    m: 1,
+                    s: 1.0,
+                    max: vec![[0.0, 0.0, 2.0, 2.0], [1.0, 2.0, 2.0, 2.0]],
+                    ..default()
+                }],
+                range: [0.0, 4.0],
+            }),
+            ..default()
+        };
+        let mut p = particle();
+        step(&mut p, &spin, &ctx());
+        assert!((p.rot.z - 0.05).abs() < 1e-6, "{}", p.rot.z);
+        let mut p = particle();
+        let off = Ctx {
+            env: Env {
+                modules: false,
+                collide: None,
+            },
+            ..ctx()
+        };
+        step(&mut p, &spin, &off);
+        assert_eq!(p.rot.z, 0.0);
+    }
+
+    #[test]
+    fn a_particle_bounces_off_a_plane_and_the_world() {
+        let floor = |bounce: f32, dampen: f32| Emitter {
+            collision: Some(Collision {
+                bounce: Curve::constant(bounce),
+                dampen: Curve::constant(dampen),
+                lifetime_loss: Curve::constant(0.25),
+                max_kill: 10_000.0,
+                radius_scale: 1.0,
+                ..default()
+            }),
+            ..default()
+        };
+        let planes = || Ctx {
+            planes: vec![(Vec3::ZERO, Vec3::Y)],
+            ..ctx()
+        };
+        // Size 1 (radius 0.5) at height 0.55 falling 2 m/s and drifting 1 m/s: after 0.1 s it would be at 0.35,
+        // 0.15 m into the plane: put back at 0.5. Bounce 0.5 turns -2 into +1; dampen 0.2 leaves 0.8 of the
+        // whole: (0.8, 0.8, 0). A quarter of its life is gone: age 0.1 + 0.25.
+        let mut p = Particle {
+            pos: Vec3::new(0.0, 0.55, 0.0),
+            vel: Vec3::new(1.0, -2.0, 0.0),
+            ..particle()
+        };
+        assert!(step(&mut p, &floor(0.5, 0.2), &planes()));
+        assert!(
+            (p.pos - Vec3::new(0.1, 0.5, 0.0)).length() < 1e-6,
+            "{:?}",
+            p.pos
+        );
+        assert!(
+            (p.vel - Vec3::new(0.8, 0.8, 0.0)).length() < 1e-6,
+            "{:?}",
+            p.vel
+        );
+        assert!((p.age - 0.35).abs() < 1e-6);
+        // Moving away from the plane it is left alone, even when touching.
+        let mut p = Particle {
+            pos: Vec3::new(0.0, 0.3, 0.0),
+            vel: Vec3::Y,
+            ..particle()
+        };
+        step(&mut p, &floor(0.5, 0.2), &planes());
+        assert!((p.vel - Vec3::Y).length() < 1e-6);
+        // `minKillSpeed`: slower than it after the hit, the particle dies. (0, -2, 0) with bounce 0.1: 0.2 m/s.
+        let mut slow = floor(0.1, 0.0);
+        slow.collision.as_mut().unwrap().min_kill = 0.5;
+        let mut p = Particle {
+            pos: Vec3::new(0.0, 0.55, 0.0),
+            vel: Vec3::new(0.0, -2.0, 0.0),
+            ..particle()
+        };
+        assert!(!step(&mut p, &slow, &planes()));
+        // The world: a wall at x = 1 (normal -x). From x = 0 at 10 m/s the centre would reach 1.0; with radius
+        // 0.5 the ray (to 1.5) hits at 1.0, two thirds along: the centre stops at 0.5, and bounce 1 sends it back.
+        let wall = |a: Vec3, b: Vec3| {
+            (a.x < 1.0 && b.x >= 1.0).then(|| ((1.0 - a.x) / (b.x - a.x), Vec3::NEG_X))
+        };
+        let mut world = floor(1.0, 0.0);
+        world.collision.as_mut().unwrap().world = true;
+        let mut p = Particle {
+            vel: Vec3::X * 10.0,
+            ..particle()
+        };
+        let c = Ctx {
+            env: Env {
+                modules: true,
+                collide: Some(&wall),
+            },
+            ..ctx()
+        };
+        assert!(step(&mut p, &world, &c));
+        assert!((p.pos.x - 0.5).abs() < 1e-5, "{:?}", p.pos);
+        assert!((p.vel - Vec3::NEG_X * 10.0).length() < 1e-5);
+    }
+
+    #[test]
+    fn lights_follow_their_particles() {
+        let e = Emitter {
+            lights: Some(Lights {
+                light_color: [1.0, 1.0, 1.0],
+                light_intensity: 2.0,
+                light_range: 5.0,
+                ratio: 0.5,
+                random: false,
+                use_color: true,
+                size_range: true,
+                alpha_intensity: true,
+                range_curve: Curve::constant(1.0),
+                intensity_curve: Curve::constant(0.5),
+                max: 2,
+            }),
+            ..default()
+        };
+        let ps: Vec<Particle> = (0..8)
+            .map(|id| Particle {
+                id,
+                size: Vec3::splat(2.0),
+                color: Vec4::new(1.0, 0.0, 0.0, 0.5),
+                pos: Vec3::X * id as f32,
+                ..particle()
+            })
+            .collect();
+        // Ratio 0.5, evenly: every second particle (ids 0, 2, 4, 6), the first `maxLights` 2 of them.
+        let l = lights(&e, &ps, Vec3::ONE);
+        assert_eq!(l.len(), 2);
+        assert_eq!((l[0].pos, l[1].pos), (Vec3::ZERO, Vec3::X * 2.0));
+        // Intensity 2 x curve 0.5 x alpha 0.5 = 0.5; range 5 x curve 1 x size 2 = 10; the particle's red.
+        assert!((l[0].intensity - 0.5).abs() < 1e-6 && (l[0].range - 10.0).abs() < 1e-6);
+        assert_eq!(l[0].color, Vec3::X);
+        // Ratio 1: all of them up to the cap; none without the module.
+        let mut all = e.clone();
+        all.lights.as_mut().unwrap().ratio = 1.0;
+        all.lights.as_mut().unwrap().max = 20;
+        assert_eq!(lights(&all, &ps, Vec3::ONE).len(), 8);
+        assert!(lights(&Emitter::default(), &ps, Vec3::ONE).is_empty());
+    }
+
+    #[test]
+    fn curl_noise_flows_without_sources() {
+        let n = Noise {
+            strength: vec![Curve::constant(1.0)],
+            frequency: 0.5,
+            damping: false,
+            ..default()
+        };
+        let v = |p: Vec3| curl_noise(&n, p, 1, 0.0, 0.0);
+        // The same place gives the same flow, a place far off another; it is smooth (a small step, a small change).
+        let p = Vec3::new(0.3, 1.7, -2.2);
+        assert_eq!(v(p), v(p));
+        assert!((v(p) - v(p + Vec3::splat(40.3))).length() > 1e-3);
+        assert!((v(p) - v(p + Vec3::X * 1e-3)).length() < 0.05);
+        assert!(v(p).length() > 1e-4 && v(p).length() < 6.0);
+        // A curl has no divergence: dVx/dx + dVy/dy + dVz/dz is about 0 (central differences, in metres;
+        // well inside a lattice cell, where the noise's second derivatives exist).
+        let h = 0.02;
+        let d = |axis: Vec3| (v(p + axis * h) - v(p - axis * h)).dot(axis) / (2.0 * h);
+        let div = d(Vec3::X) + d(Vec3::Y) + d(Vec3::Z);
+        assert!(div.abs() < 0.05, "divergence {div}");
+        // Strength scales it; damping divides by the frequency (0.5: twice as strong).
+        let double = Noise {
+            strength: vec![Curve::constant(2.0)],
+            ..n.clone()
+        };
+        assert!((curl_noise(&double, p, 1, 0.0, 0.0) - v(p) * 2.0).length() < 1e-5);
+        let damped = Noise {
+            damping: true,
+            ..n.clone()
+        };
+        assert!((curl_noise(&damped, p, 1, 0.0, 0.0) - v(p) * 2.0).length() < 1e-5);
+        // Low quality samples along x only: moving in y or z changes nothing.
+        let low = Noise {
+            quality: 0,
+            ..n.clone()
+        };
+        let a = curl_noise(&low, p, 1, 0.0, 0.0);
+        assert_eq!(
+            a,
+            curl_noise(&low, p + Vec3::new(0.0, 3.0, -5.0), 1, 0.0, 0.0)
+        );
+        // The scroll moves the field with time.
+        let scrolling = Noise {
+            scroll: Curve::constant(1.0),
+            ..n.clone()
+        };
+        assert!(
+            (curl_noise(&scrolling, p, 1, 0.0, 0.0) - curl_noise(&scrolling, p, 1, 0.0, 0.7))
+                .length()
+                > 1e-4
+        );
+        // A remap curve that holds 0 silences it.
+        let flat = Noise {
+            remap: Some(vec![Curve {
+                m: 1,
+                s: 1.0,
+                max: vec![[0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0]],
+                ..default()
+            }]),
+            ..n
+        };
+        assert_eq!(curl_noise(&flat, p, 1, 0.0, 0.0), Vec3::ZERO);
+    }
+
+    #[test]
+    fn a_line_runs_through_its_points() {
+        let def = LineDef {
+            width: 0.5,
+            ..default()
+        };
+        // Three points: a strip of six vertices, 0.5 wide.
+        let pts = [Vec3::ZERO, Vec3::X, Vec3::new(1.0, 1.0, 0.0)];
+        let m = path_mesh(&def, &pts, Vec3::Z * 5.0);
+        let Some(bevy::mesh::VertexAttributeValues::Float32x3(pos)) =
+            m.attribute(Mesh::ATTRIBUTE_POSITION)
+        else {
+            panic!("no positions");
+        };
+        assert_eq!(pos.len(), 6);
+        let width = Vec3::from(pos[0]).distance(Vec3::from(pos[1]));
+        assert!((width - 0.5).abs() < 1e-5);
+        // One point is no line: only `finish`'s invisible placeholder triangle (3 vertices at the origin).
+        assert_eq!(path_mesh(&def, &pts[..1], Vec3::Z).count_vertices(), 3);
     }
 
     #[test]

@@ -24,6 +24,14 @@ use crate::particles::{self, Emitter, LineDef, Mat, MeshData, ParticleMaterial};
 use crate::scene::MainCamera;
 
 const FILE: &str = "abilities/abilities.ron";
+/// More effect tables in the same layout (Task 20; only `effects`, `textures`, `repeat` and `lines` are read):
+/// the building pieces' (`tools/scripts/building_fx_assets.py`) and the skins' (`skin_fx_assets.py`). Each is
+/// optional; its files are next to it.
+const PACKS: [&str; 2] = ["fx_building/fx.ron", "fx_skins/fx.ron"];
+/// A Unity point light of intensity 1 lights a surface 1 m away as a directional light of intensity 1 does
+/// (URP's inverse-square falloff); the scene's sun is 7500 lux for Unity's 1 (`scene.rs`), and a point light's
+/// lumens are 4 pi x its candela.
+const LIGHT_LUMENS: f32 = 7_500.0 * 4.0 * PI;
 /// The `abilities.ron` layout this client reads (Task 18: Unity's curves and modules as serialized); an older file
 /// is not used (rerun `ability_assets.py`).
 const VERSION: u32 = 2;
@@ -83,12 +91,19 @@ pub struct AbilityArt {
     /// The camera this frame: 3D sounds are heard from it.
     listener: Vec3,
     seed: u32,
+    /// `abilities.ron` itself was read (the packs alone do not make the abilities' art).
+    abilities: bool,
 }
 
 impl AbilityArt {
     /// True once `abilities.ron` was read (the owners draw their stand-ins without it).
     pub fn loaded(&self) -> bool {
-        !self.file.effects.is_empty()
+        self.abilities
+    }
+
+    /// Is effect `name` there (of any table)?
+    pub fn has_effect(&self, name: &str) -> bool {
+        self.file.effects.contains_key(name)
     }
 
     /// A texture of the folder (`textures` in the file), e.g. City Of Gold's.
@@ -175,6 +190,7 @@ impl AbilityArt {
                     Effect {
                         name: name.to_owned(),
                         sim,
+                        lights: Vec::new(),
                     },
                 ))
                 .id(),
@@ -201,6 +217,8 @@ impl AbilityArt {
                         age: 0.0,
                         from,
                         to,
+                        path: Vec::new(),
+                        keep: false,
                     },
                 ))
                 .id(),
@@ -280,7 +298,14 @@ pub struct Laser(pub f32, pub Vec3);
 pub struct Effect {
     name: String,
     sim: particles::Sim,
+    /// Its particles' lights (`LightsModule`), children of the effect.
+    lights: Vec<Entity>,
 }
+
+/// The effect follows `.0` (a bone, a piece): each frame it is placed at `.1` in that entity's frame; `.2`: its
+/// world rotation is held instead (`StaticTransform._freezeRotation`). It goes with the entity.
+#[derive(Component)]
+pub struct Follow(pub Entity, pub Transform, pub Option<Quat>);
 
 /// A running line effect (`DragonsGraspChainSnapVFX`): its clip's time and its ends (world), which its owner
 /// updates (`DragonsGraspChainSnapVFX.LateUpdate`: the root follows the grasper, the end the victim).
@@ -290,6 +315,11 @@ pub struct LineFx {
     pub age: f32,
     pub from: Vec3,
     pub to: Vec3,
+    /// A line through these world points instead (a `LineRenderer` its owner keeps filling: the Jade Dragon's
+    /// body, Task 20).
+    pub path: Vec<Vec3>,
+    /// It stays until its owner despawns it (no pool takes it back).
+    pub keep: bool,
 }
 
 /// `DragonsGraspChainSnapVFX.prefab`'s `PoolObjectDespawner._delay`: the line goes back to its pool after 2 s.
@@ -314,9 +344,37 @@ fn simulate(
     gltf_meshes: Res<Assets<GltfMesh>>,
     lockstep: Option<Res<crate::scene::Lockstep>>,
     sim: Option<Res<crate::sim::Sim>>,
+    without: Option<Res<crate::cli::Without>>,
+    mut lit: Query<(&mut Transform, &mut PointLight), Without<Effect>>,
 ) {
     let dt = frame_time(&time, lockstep.as_deref(), sim.as_deref());
     let eye = camera.map_or(Vec3::ZERO, |c| c.translation());
+    // Task 20's particle modules (`--without ability-fx`: the Task 18 look).
+    let modules = without.is_none_or(|w| w.on("ability-fx"));
+    // World collisions: the sim's solid map colliders and build pieces; the surface's normal from two rays
+    // beside the first.
+    let ray = |a: Vec3, b: Vec3| -> Option<(f32, Vec3)> {
+        let world = sim.as_deref()?.world();
+        let dir = (b - a).try_normalize()?;
+        let len = a.distance(b);
+        let t = world.solid_ray(a, dir, len)?;
+        let (u, v) = dir.any_orthonormal_pair();
+        let beside = |o: Vec3| {
+            world
+                .solid_ray(a + o, dir, len + 0.1)
+                .map(|t| a + o + dir * t)
+        };
+        let at = a + dir * t;
+        let n = match (beside(u * 0.01), beside(v * 0.01)) {
+            (Some(p), Some(q)) => (p - at).cross(q - at).normalize_or(-dir),
+            _ => -dir,
+        };
+        Some((t / len, if n.dot(dir) > 0.0 { -n } else { n }))
+    };
+    let env = particles::Env {
+        modules,
+        collide: Some(&ray),
+    };
     for (id, mut fx, place, stop, laser) in &mut effects {
         let Some(defs) = art.file.effects.get(&fx.name) else {
             commands.entity(id).try_despawn();
@@ -328,7 +386,49 @@ fn simulate(
         let inv = place.compute_affine().inverse();
         // The beam's length and its end point in the effect's frame (`LaserLengthController`).
         let laser = laser.map(|Laser(len, end)| (*len, inv.transform_point3(*end)));
-        let alive = fx.sim.step(defs, place, laser, dt);
+        let alive = fx.sim.step_in(defs, place, laser, dt, env);
+        // The particles' lights: a pool of point lights under the effect.
+        let mut glow = Vec::new();
+        if modules {
+            for (e, run) in defs.iter().zip(&fx.sim.runs) {
+                let fr = particles::frame(e, fx.sim.radius, laser);
+                for l in particles::lights(e, &run.particles, fr.scale) {
+                    let at = if e.world {
+                        inv.transform_point3(l.pos)
+                    } else {
+                        l.pos
+                    };
+                    glow.push((at, l));
+                }
+            }
+        }
+        while fx.lights.len() > glow.len() {
+            if let Some(e) = fx.lights.pop() {
+                commands.entity(e).try_despawn();
+            }
+        }
+        for (i, (at, l)) in glow.into_iter().enumerate() {
+            let light = PointLight {
+                color: Color::linear_rgb(l.color.x, l.color.y, l.color.z),
+                intensity: l.intensity * LIGHT_LUMENS,
+                range: l.range.max(0.01),
+                shadow_maps_enabled: false,
+                ..default()
+            };
+            match fx.lights.get(i).and_then(|&e| lit.get_mut(e).ok()) {
+                Some((mut t, mut p)) => {
+                    t.translation = at;
+                    *p = light;
+                }
+                // A light spawned last frame is not in the query yet; a new one waits a frame.
+                None if i < fx.lights.len() => {}
+                None => fx.lights.push(
+                    commands
+                        .spawn((light, Transform::from_translation(at), ChildOf(id)))
+                        .id(),
+                ),
+            }
+        }
         let eye_local = inv.transform_point3(eye);
         for (i, (e, run)) in defs.iter().zip(fx.sim.runs.iter_mut()).enumerate() {
             let Some(look) = looks.and_then(|l| l.get(i)) else {
@@ -381,6 +481,27 @@ fn simulate(
     }
 }
 
+/// Effects that follow an entity are placed where it is now (its transforms read up the hierarchy, after the
+/// animation and before the effects run); they go when it does.
+pub(crate) fn follow(
+    mut commands: Commands,
+    mut effects: Query<(Entity, &Follow, &mut Transform)>,
+    helper: TransformHelper,
+) {
+    for (id, f, mut t) in &mut effects {
+        let Ok(at) = helper.compute_global_transform(f.0) else {
+            commands.entity(id).try_despawn();
+            continue;
+        };
+        let (scale, rot, pos) = at.mul_transform(f.1).to_scale_rotation_translation();
+        *t = Transform {
+            translation: pos,
+            rotation: f.2.unwrap_or(rot),
+            scale,
+        };
+    }
+}
+
 /// This frame's time step. Captures run one sim tick per frame (`--screenshot`): the effects keep the sim's time,
 /// so a picture shows them as old as the sim's moment is.
 fn frame_time(
@@ -420,11 +541,18 @@ fn lines(
             continue;
         };
         line.age += dt;
-        if line.age > LINE_LIFE {
+        if line.age > LINE_LIFE && !line.keep {
             commands.entity(id).try_despawn();
             continue;
         }
-        let (m, tint) = particles::line_mesh(def, line.from, line.to, line.age, eye);
+        let (m, tint) = if line.path.is_empty() {
+            particles::line_mesh(def, line.from, line.to, line.age, eye)
+        } else {
+            (
+                particles::path_mesh(def, &line.path, eye),
+                Vec4::from(def.material.tint),
+            )
+        };
         // The clip animates the material's `_Color`.
         let look = Mat {
             tint: tint.to_array(),
@@ -504,12 +632,13 @@ fn mesh_data(m: &Mesh) -> MeshData {
     MeshData { pos, uv, idx }
 }
 
-/// Loads `abilities.ron`, then its clips, textures, meshes and models.
+/// Loads `abilities.ron` and the packs, then their clips, textures, meshes and models.
 #[derive(Resource)]
-struct Loading(Handle<TextFile>);
+struct Loading(Vec<(&'static str, Handle<TextFile>)>);
 
 fn start(mut commands: Commands, server: Res<AssetServer>) {
-    commands.insert_resource(Loading(server.load(FILE)));
+    let files = std::iter::once(FILE).chain(PACKS);
+    commands.insert_resource(Loading(files.map(|f| (f, server.load(f))).collect()));
     commands.init_resource::<AbilityArt>();
 }
 
@@ -517,32 +646,45 @@ fn start(mut commands: Commands, server: Res<AssetServer>) {
 fn finish(
     mut commands: Commands,
     server: Res<AssetServer>,
-    loading: Option<Res<Loading>>,
+    loading: Option<ResMut<Loading>>,
     files: Res<Assets<TextFile>>,
     mut art: ResMut<AbilityArt>,
     mut materials: ResMut<Assets<ParticleMaterial>>,
     mut meshes: ResMut<Assets<Mesh>>,
 ) {
-    let Some(l) = loading else { return };
-    if server.load_state(l.0.id()).is_loading() {
+    let Some(mut l) = loading else { return };
+    let Some(i) =
+        l.0.iter()
+            .position(|(_, h)| !server.load_state(h.id()).is_loading())
+    else {
         return;
+    };
+    let (from, handle) = l.0.remove(i);
+    if l.0.is_empty() {
+        commands.remove_resource::<Loading>();
     }
-    commands.remove_resource::<Loading>();
-    let Some(file) = files.get(&l.0).and_then(|f| {
+    // The files' own paths are relative to their folder.
+    let folder = from.split('/').next().unwrap_or_default();
+    let Some(file) = files.get(&handle).and_then(|f| {
         ron::from_str::<ArtFile>(&f.0)
-            .map_err(|e| warn!("{FILE}: {e}"))
+            .map_err(|e| warn!("{from}: {e}"))
             .ok()
             .filter(|f| {
                 let ok = f.version == VERSION;
                 if !ok {
-                    warn!("{FILE} is version {}, not {VERSION}: rerun tools/scripts/ability_assets.py", f.version);
+                    warn!(
+                        "{from} is version {}, not {VERSION}: rerun its script (tools/scripts/)",
+                        f.version
+                    );
                 }
                 ok
             })
     }) else {
-        info!(
-            "no {FILE} (tools/scripts/ability_assets.py): abilities are silent and draw stand-ins"
-        );
+        if from == FILE {
+            info!("no {FILE} (tools/scripts/ability_assets.py): abilities are silent and draw stand-ins");
+        } else {
+            info!("no {from}: its effects are not drawn");
+        }
         return;
     };
     let art = &mut *art;
@@ -550,7 +692,7 @@ fn finish(
         for c in &def.clips {
             art.clips
                 .entry(c.clone())
-                .or_insert_with(|| server.load(format!("abilities/{c}")));
+                .or_insert_with(|| server.load(format!("{folder}/{c}")));
         }
     }
     for (name, path) in &file.textures {
@@ -566,12 +708,12 @@ fn finish(
                     });
                 }
             })
-            .load::<Image>(format!("abilities/{path}"));
+            .load::<Image>(format!("{folder}/{path}"));
         art.textures.insert(name.clone(), handle);
     }
     for (name, def) in &file.models {
         art.models
-            .insert(name.clone(), server.load(format!("abilities/{}", def.path)));
+            .insert(name.clone(), server.load(format!("{folder}/{}", def.path)));
     }
     let mut mats: Vec<(Mat, Handle<ParticleMaterial>)> = Vec::new();
     let mut material = |m: &Mat| {
@@ -599,7 +741,7 @@ fn finish(
                             "cylinder" => MeshSrc::Mesh(meshes.add(Cylinder::new(0.5, 2.0))),
                             "capsule" => MeshSrc::Mesh(meshes.add(Capsule3d::new(0.5, 1.0))),
                             "quad" | "plane" => MeshSrc::Mesh(meshes.add(Rectangle::new(1.0, 1.0))),
-                            path => MeshSrc::Gltf(server.load::<Gltf>(format!("abilities/{path}"))),
+                            path => MeshSrc::Gltf(server.load::<Gltf>(format!("{folder}/{path}"))),
                         })
                         .clone()
                 });
@@ -613,12 +755,17 @@ fn finish(
         art.looks.insert(name.clone(), looks);
     }
     info!(
-        "{FILE}: {} sounds, {} effects, {} models",
+        "{from}: {} sounds, {} effects, {} models",
         file.sounds.len(),
         file.effects.len(),
         file.models.len()
     );
-    art.file = file;
+    art.abilities |= from == FILE;
+    art.file.sounds.extend(file.sounds);
+    art.file.effects.extend(file.effects);
+    art.file.textures.extend(file.textures);
+    art.file.models.extend(file.models);
+    art.file.lines.extend(file.lines);
 }
 
 /// The camera is the listener; looping 3D sounds follow its distance (and the game-sound slider, which a sink's
@@ -811,7 +958,10 @@ impl Plugin for AbilityArtPlugin {
             .add_systems(Update, (finish, listen, hide, glow))
             .add_systems(
                 PostUpdate,
-                (simulate, lines).before(TransformSystems::Propagate),
+                (follow, simulate, lines)
+                    .chain()
+                    .after(bevy::app::AnimationSystems)
+                    .before(TransformSystems::Propagate),
             );
     }
 }
