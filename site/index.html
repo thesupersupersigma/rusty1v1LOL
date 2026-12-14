@@ -57,7 +57,7 @@ code { font-family: var(--mono); font-size: 0.9em; }
 .skip:focus { top: 8px; }
 
 .bar { border-bottom: 1px solid var(--line); }
-.bar .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; }
+.bar .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 56px; padding-block: 10px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; font-family: var(--head); font-weight: 700; font-size: 1.125rem; text-decoration: none; }
 .brand svg { width: 26px; height: 26px; flex: none; }
 .bar nav { display: flex; gap: 6px 20px; flex-wrap: wrap; font-size: 0.9375rem; }
@@ -80,7 +80,7 @@ code { font-family: var(--mono); font-size: 0.9em; }
 .hero .note { font-size: 0.8125rem; margin-top: -4px; }
 
 .status { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
-.status li { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; padding: 18px 20px; }
+.status li { display: grid; grid-template-columns: auto 1fr; align-content: start; gap: 4px 14px; padding: 18px 20px; }
 .status li p { grid-column: 2; font-size: 0.9375rem; line-height: 1.5; }
 .dot { width: 10px; height: 10px; margin-top: 6px; border-radius: 50%; background: var(--accent); }
 .totals { margin-top: 16px; font-size: 0.9375rem; }

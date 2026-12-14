@@ -3,8 +3,14 @@
 // that never starts playing (the online run wears a non-default skin, `&skin=`). Needs Node 22+ (built-in WebSocket) and a Chromium; no npm packages.
 //
 //   cd ~/rusty1v1LOL && node tools/web-smoke.mjs [--chrome <path>] [--shots <dir>] [--web <dir>]
-//        [--only boot|offline|online|offline-wave2|online-wave2|online-zombies|flow|flow-tls|party|friendly|lowend] [--docker <image>] [--lobby <url>]
+//        [--only boot|site|offline|online|offline-wave2|online-wave2|online-zombies|flow|flow-tls|party|friendly|lowend] [--docker <image>] [--lobby <url>]
 //        [--server <exe>] [--port-base <n>]
+//
+// Since v0.21.0 `--web` may be a site (tools/build-site.sh: the landing page at /, the game at /play/app/): the runs
+// then open the game at /play/app/, `online` opens an old `/?connect=` link (the server redirects it), and `site`
+// checks the landing page: no page error, every link resolves (external ones only to our GitHub and Discord), no request
+// leaves the host, no horizontal scroll, the redirects; with `--shots`, the page at desktop and phone width, dark and
+// light (`site_<desktop|phone>_<dark|light>.png`).
 //
 // Since v0.10.0 a third run, `flow`, opens two pages on the original's menus and plays the online 1v1 through
 // the server's lobby twice (Play again), driven by the client's `&auto=` test steps.
@@ -95,7 +101,7 @@ async function waitHttp(url) {
 }
 
 // One Chromium per run: a minimal CDP client over the browser's WebSocket.
-async function open(url, label, extraFlags = [], throttle = 0) {
+async function open(url, label, extraFlags = [], throttle = 0, before = null) {
   const profile = join(root, 'target', `web-smoke-${label}`);
   const c = run(chrome, ['--headless=new', '--no-sandbox', `--user-data-dir=${profile}`,
     '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,720',
@@ -163,11 +169,12 @@ async function open(url, label, extraFlags = [], throttle = 0) {
     await page('Page.addScriptToEvaluateOnNewDocument', { source: `window.__frames = 0; { const raf = requestAnimationFrame;
       window.requestAnimationFrame = (cb) => raf((t) => { window.__frames++; cb(t); }); }` });
   }
+  if (before) await before(page);
   await page('Page.navigate', { url });
   const evaluate = async (expr) => (await page('Runtime.evaluate', { expression: expr, returnByValue: true })).result.value;
-  const screenshot = async (name) => {
+  const screenshot = async (name, full = false) => {
     if (!shots) return;
-    const { data } = await page('Page.captureScreenshot', { format: 'png' });
+    const { data } = await page('Page.captureScreenshot', { format: 'png', captureBeyondViewport: full });
     mkdirSync(shots, { recursive: true });
     writeFileSync(join(shots, name), Buffer.from(data, 'base64'));
   };
@@ -206,6 +213,55 @@ async function boot(url) {
   } finally {
     close();
   }
+}
+
+// The landing page of a site (tools/build-site.sh) and the server's redirects into the game.
+const OURS = ['https://github.com/thesupersupersigma/rusty1v1LOL', 'https://discord.gg/trvtVNWzaf'];
+async function site(base) {
+  for (const [from, to] of [['/play', '/play/app/'], ['/play/', '/play/app/'], ['/play/app', '/play/app/'],
+    ['/?connect=ws://127.0.0.1:1/ws&without=bots', '/play/app/?connect=ws://127.0.0.1:1/ws&without=bots'],
+    ['/?without=bots', '/play/app/?without=bots']]) {
+    const r = await fetch(base + from, { redirect: 'manual' });
+    if (r.status !== 302 || r.headers.get('location') !== to) throw new Error(`${from}: ${r.status} to ${r.headers.get('location')}, expected 302 to ${to}`);
+  }
+  if ((await fetch(`${base}/nope`)).status !== 404) throw new Error('/nope is not a 404');
+  for (const [w, h, mobile] of [[1280, 800, false], [390, 844, true]]) {
+    for (const scheme of ['dark', 'light']) {
+      const tag = `${mobile ? 'phone' : 'desktop'}_${scheme}`;
+      const p = await open(`${base}/`, `site-${tag}`, [], 0, async (page) => {
+        await page('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: mobile ? 2 : 1, mobile });
+        await page('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
+      });
+      try {
+        for (let t = 0; t < 100 && await p.evaluate('document.readyState') !== 'complete'; t++) await sleep(100);
+        await sleep(300);
+        if (p.errors.length || p.logs.length) throw new Error(`console: ${[...p.errors, ...p.logs][0]}`);
+        const wide = await p.evaluate('document.documentElement.scrollWidth - innerWidth');
+        if (wide > 0) throw new Error(`${tag}: ${wide} px of horizontal scroll`);
+        const bg = await p.evaluate('getComputedStyle(document.body).backgroundColor');
+        if ((scheme === 'dark') !== (bg === 'rgb(14, 14, 14)')) throw new Error(`${tag}: background ${bg}`);
+        const loaded = await p.evaluate("performance.getEntriesByType('resource').map((e) => e.name)");
+        const away = loaded.filter((u) => !u.startsWith(`${base}/`));
+        if (away.length) throw new Error(`requests off the host: ${away.join(', ')}`);
+        const links = await p.evaluate("[...document.querySelectorAll('a[href], link[href]')].map((a) => a.href)");
+        for (const u of new Set(links)) {
+          if (u.startsWith(`${base}/`)) {
+            const hash = new URL(u).hash.slice(1);
+            if (hash && !await p.evaluate(`!!document.getElementById(${JSON.stringify(hash)})`)) throw new Error(`no #${hash}`);
+            const r = await fetch(u);
+            if (!r.ok) throw new Error(`${u}: ${r.status}`);
+          } else if (!OURS.some((o) => u === o || u.startsWith(`${o}/`))) {
+            throw new Error(`a link off our GitHub and Discord: ${u}`);
+          }
+        }
+        await p.screenshot(`site_${tag}.png`, true);
+        if (!mobile && scheme === 'dark') console.log(`ok   site: ${links.length} links, ${loaded.length} requests, all on ${base}`);
+      } finally {
+        p.close();
+      }
+    }
+  }
+  console.log('ok   site: desktop and phone, dark and light: no errors, no horizontal scroll; the redirects');
 }
 
 // The tunnel's TLS end (cloudflared's job): https/wss on TLS_PORT into the server's plain port.
@@ -370,12 +426,14 @@ if (arg('--only') === 'lowend') {
 
 const web = resolve(arg('--web') ?? join(root, 'dist/web'));
 if (!existsSync(join(web, 'index.html'))) throw new Error(`no ${web}/index.html; run tools/build-web.sh`);
+// Where the game is: a site has it under /play/app/.
+const APP = existsSync(join(web, 'play/app/index.html')) ? '/play/app/' : '/';
 const docker = arg('--docker');
 const external = arg('--lobby')?.replace(/\/$/, '');
 const server = resolve(arg('--server') ?? join(root, 'target/release/rusty1v1-server'));
 if (!docker && !existsSync(server)) throw new Error(`no ${server}; cargo build --release -p rusty1v1-server`);
 const only = arg('--only');
-const wanted = (label) => (only ? only === label : label !== 'flow-tls');
+const wanted = (label) => (only ? only === label : label !== 'flow-tls') && (label !== 'site' || APP !== '/');
 
 // Every server serves the page too (`--web-root`): one port for the page and the game.
 const serve = (port, extra, label) => docker
@@ -399,26 +457,34 @@ if (external) await waitHttp(`${external}/healthz`);
 let failed = 0;
 if (wanted('boot')) {
   try {
-    await boot(`${external ?? `http://127.0.0.1:${BOOT_PORT}`}/`);
+    await boot(`${external ?? `http://127.0.0.1:${BOOT_PORT}`}${APP}`);
   } catch (e) {
     failed++;
     console.error(`FAIL boot: ${e.message}`);
   }
 }
+if (wanted('site')) {
+  try {
+    await site(external ?? `http://127.0.0.1:${BOOT_PORT}`);
+  } catch (e) {
+    failed++;
+    console.error(`FAIL site: ${e.message}`);
+  }
+}
 const at = `http://127.0.0.1:${GAME_PORT}`;
 for (const [label, url] of [
   // Through the menus: name, the mode select's Free Build (Practice), Play.
-  ['offline', `${at}/?auto=${encodeURIComponent(['type:Smoke', 'click:enter_name/Ok (Button)',
+  ['offline', `${at}${APP}?auto=${encodeURIComponent(['type:Smoke', 'click:enter_name/Ok (Button)',
     'click:lobby/BottomPanel/ChangeModeButtonChapter2', 'click:choose_mode/Content/Items/Content/Practice/MediumButtons/ChangeModeButton',
     'click:lobby/BottomPanel/PlayButtonParent/PlayButton'].join(';'))}`],
-  // `?connect=` still overrides the page's own server.
+  // `?connect=` still overrides the page's own server. With a site this is an old link to `/`, redirected to the game.
   ['online', `${at}/?connect=ws://127.0.0.1:${GAME_PORT}/ws&name=Smoke&skin=quick.cyber`],
   // Wave 2 (Task 12): AimTrainer offline through the menus, a Battle Royale room online (15 bots).
-  ['offline-wave2', `${at}/?auto=${encodeURIComponent(['type:Smoke', 'click:enter_name/Ok (Button)',
+  ['offline-wave2', `${at}${APP}?auto=${encodeURIComponent(['type:Smoke', 'click:enter_name/Ok (Button)',
     'mode:AimTrainer', 'click:lobby/BottomPanel/PlayButtonParent/PlayButton'].join(';'))}`],
-  ['online-wave2', `http://127.0.0.1:${WAVE2_PORT}/?connect=ws://127.0.0.1:${WAVE2_PORT}/ws&name=Smoke`],
+  ['online-wave2', `http://127.0.0.1:${WAVE2_PORT}${APP}?connect=ws://127.0.0.1:${WAVE2_PORT}/ws&name=Smoke`],
   // Task 20: a Zombies run online (waves of the server's zombies).
-  ['online-zombies', `http://127.0.0.1:${ZOMBIES_PORT}/?connect=ws://127.0.0.1:${ZOMBIES_PORT}/ws&name=Smoke`],
+  ['online-zombies', `http://127.0.0.1:${ZOMBIES_PORT}${APP}?connect=ws://127.0.0.1:${ZOMBIES_PORT}/ws&name=Smoke`],
 ]) {
   if (!wanted(label)) continue;
   try {
@@ -444,7 +510,7 @@ for (const label of ['flow', 'flow-tls']) {
     `bot:${bot}`, `shot:web_${tag}flow_match_${name}.png`, `until:${R}/Continue`, `shot:web_${tag}flow_result_${name}.png`,
     `click:${R}/PlayAgain`, 'until:match', 'wait:3', `shot:web_${tag}flow_again_${name}.png`, 'wait:15',
     `shot:web_${tag}flow_again_later_${name}.png`, 'quit'].join(';');
-  const page = (name, bot) => `${base}/?auto=${encodeURIComponent(steps(name, bot))}`;
+  const page = (name, bot) => `${base}${APP}?auto=${encodeURIComponent(steps(name, bot))}`;
   const before = lobbyLog.filter((l) => /event=room_opened/.test(l)).length;
   try {
     const a = flow(page('WebA', 'shooter'), `${label}A`, flags);
@@ -483,7 +549,7 @@ if (wanted('party')) {
     'click:friend_row:WebPB/LayoutGroup/InviteButton', 'click:top_panel/HomeButton', 'until:party_names/NameContainer2',
     'mode:FFA_Normal', 'wait:4', 'shot:web_party_leader_A.png', PLAY, 'until:match', 'wait:5', 'shot:web_party_match_A.png',
     'quit'];
-  const page = (steps) => `${base}/?auto=${encodeURIComponent(steps.join(';'))}`;
+  const page = (steps) => `${base}${APP}?auto=${encodeURIComponent(steps.join(';'))}`;
   try {
     // The member first: the leader looks them up by name.
     const b = flow(page(member), 'partyB', []);
@@ -516,7 +582,7 @@ if (wanted('friendly')) {
     'mode:1v1', `click:${F}/FriendlyBattle`, `field:${F}/FriendlyBattleOptions/Champ Level=7`, 'wait:8',
     'shot:web_friendly_leader_A.png', 'click:lobby/BottomPanel/PlayButtonParent/PlayButton', 'until:match', 'wait:5',
     'shot:web_friendly_match_A.png', 'quit'];
-  const page = (steps) => `${base}/?auto=${encodeURIComponent(steps.join(';'))}`;
+  const page = (steps) => `${base}${APP}?auto=${encodeURIComponent(steps.join(';'))}`;
   try {
     const b = flow(page(member), 'friendlyB', []);
     await sleep(30000);
