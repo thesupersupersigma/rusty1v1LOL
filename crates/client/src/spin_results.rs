@@ -136,6 +136,9 @@ fn run(
             at(&format!("{buttons}/Button_Ok/Text_Ok")),
             &text(48_398_076_112_896, "Ok"),
         );
+        // Both roots are off in the scene: `SwitchToScreen` switches them on.
+        look.show(at(""), true);
+        look.show(back.get(""), true);
         // `SetUIParameters`: the background of the product's type.
         look.sprite(back.get("MenuBackground"), background(&a.reward));
         // `ShowCurrencyReward`: the amount on the tier plate, the currency's name as the title, its picture.
