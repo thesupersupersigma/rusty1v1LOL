@@ -97,21 +97,21 @@ copy_payload() {
   # The original's UI art and English texts (tools/scripts/ui_assets.py, docs/port/ui.md); without them
   # the menus draw plain shapes and no texts.
   if [ -d "$assets/ui" ]; then
-    cp -r "$assets/ui" "$dest/assets/ui"
+    cp -rL "$assets/ui" "$dest/assets/ui"
     echo "copied the UI art and texts ($(find "$dest/assets/ui" -type f | wc -l) files)"
   else
     echo "no $assets/ui: the menus will have no art or texts (run tools/scripts/ui_assets.py)"
   fi
   # The maps' meshes and textures (tools/scripts/map_assets.py, zone_assets.py; docs/port/client.md).
   if [ -d "$assets/maps" ]; then
-    cp -r "$assets/maps" "$dest/assets/maps"
+    cp -rL "$assets/maps" "$dest/assets/maps"
     echo "copied the map art ($(find "$dest/assets/maps" -type f | wc -l) files)"
   else
     echo "no $assets/maps: the maps other than NormalMap will be grey (run tools/scripts/map_assets.py)"
   fi
   # The abilities' sounds, effects and models (tools/scripts/ability_assets.py, docs/port/abilities.md).
   if [ -d "$assets/abilities" ]; then
-    cp -r "$assets/abilities" "$dest/assets/abilities"
+    cp -rL "$assets/abilities" "$dest/assets/abilities"
     echo "copied the ability art ($(find "$dest/assets/abilities" -type f | wc -l) files)"
   else
     echo "no $assets/abilities: abilities will be silent with stand-in effects (run tools/scripts/ability_assets.py)"
@@ -119,7 +119,7 @@ copy_payload() {
   # The building pieces' and the skins' effects (tools/scripts/building_fx_assets.py, skin_fx_assets.py; Task 20).
   for fx in fx_building fx_skins; do
     if [ -d "$assets/$fx" ]; then
-      cp -r "$assets/$fx" "$dest/assets/$fx"
+      cp -rL "$assets/$fx" "$dest/assets/$fx"
       echo "copied $fx ($(find "$dest/assets/$fx" -type f | wc -l) files)"
     else
       echo "no $assets/$fx: its effects will not be drawn (run tools/scripts/building_fx_assets.py and skin_fx_assets.py)"
@@ -128,7 +128,7 @@ copy_payload() {
   # The game's sounds and music (tools/scripts/audio_assets.py, docs/port/client.md "Audio (Task 18)"); loaded after
   # the boot, never part of it.
   if [ -d "$assets/audio18" ]; then
-    cp -r "$assets/audio18" "$dest/assets/audio18"
+    cp -rL "$assets/audio18" "$dest/assets/audio18"
     echo "copied the game's sounds and music ($(find "$dest/assets/audio18" -type f | wc -l) files)"
   else
     echo "no $assets/audio18: only the classic kit's sounds, no music (run tools/scripts/audio_assets.py)"
@@ -136,7 +136,7 @@ copy_payload() {
   # The scenes' skies (tools/scripts/render_assets.py, docs/port/client.md "Rendering (Task 20)"); loaded when a
   # match's scene appears, never part of the boot.
   if [ -d "$assets/render20" ]; then
-    cp -r "$assets/render20" "$dest/assets/render20"
+    cp -rL "$assets/render20" "$dest/assets/render20"
     echo "copied the skies ($(find "$dest/assets/render20" -type f | wc -l) files)"
   else
     echo "no $assets/render20: no sky behind the maps (run tools/scripts/render_assets.py)"
@@ -144,7 +144,7 @@ copy_payload() {
   # The weapons' effects and Task 20's sound rules (tools/scripts/weapon_fx_assets.py, audio20_assets.py).
   for extra in fx_weapons audio20; do
     if [ -d "$assets/$extra" ]; then
-      cp -r "$assets/$extra" "$dest/assets/$extra"
+      cp -rL "$assets/$extra" "$dest/assets/$extra"
       echo "copied $extra ($(find "$dest/assets/$extra" -type f | wc -l) files)"
     else
       echo "no $assets/$extra: placeholder weapon effects / no voice limits (run tools/scripts/weapon_fx_assets.py, audio20_assets.py)"

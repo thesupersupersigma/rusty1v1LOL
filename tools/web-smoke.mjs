@@ -3,7 +3,7 @@
 // that never starts playing (the online run wears a non-default skin, `&skin=`). Needs Node 22+ (built-in WebSocket) and a Chromium; no npm packages.
 //
 //   cd ~/rusty1v1LOL && node tools/web-smoke.mjs [--chrome <path>] [--shots <dir>] [--web <dir>]
-//        [--only boot|offline|online|offline-wave2|online-wave2|flow|flow-tls|party|friendly|lowend] [--docker <image>] [--lobby <url>]
+//        [--only boot|offline|online|offline-wave2|online-wave2|online-zombies|flow|flow-tls|party|friendly|lowend] [--docker <image>] [--lobby <url>]
 //        [--server <exe>] [--port-base <n>]
 //
 // Since v0.10.0 a third run, `flow`, opens two pages on the original's menus and plays the online 1v1 through
@@ -27,7 +27,7 @@
 // picks the custom game `1v1`, switches Friendly Match on and types champion level 7; his Play takes both into one
 // 1v1 room where both champions play at level 7 (each page logs `champion: <id> at level 7`).
 // `--server <exe>` is the server to run (default target/release/rusty1v1-server), `--port-base <n>` the first of
-// the six ports the runs use (default 9891).
+// the seven ports the runs use (default 9891). `online-zombies` (Task 20): a Zombies run online on its own server.
 //
 // `lowend` (Task 18, only when named; docs/port/client.md "Platforms"): a low-end machine's run on one server of its own
 // (`--port`, default 9897; `--server <exe>`, `--db <file>`): software WebGL (SwiftShader), an 800x450 window and
@@ -53,6 +53,7 @@ const GAME_PORT = PORT_BASE, FLOW_PORT = PORT_BASE + 1, BOOT_PORT = PORT_BASE + 
 // Wave 2 (Task 12): a Battle Royale room of one player, filled with bots.
 const WAVE2_PORT = PORT_BASE + 2;
 const PARTY_PORT = PORT_BASE + 5;
+const ZOMBIES_PORT = PORT_BASE + 6;
 const children = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -385,6 +386,7 @@ const serve = (port, extra, label) => docker
 // One player per room: the developer URL plays Practice online alone.
 serve(GAME_PORT, ['--mode', 'Practice', '--max-players', '1'], 'rusty1v1-server');
 serve(WAVE2_PORT, ['--mode', 'GrandBattleRoyale', '--max-players', '1'], 'rusty1v1-server (BR)');
+if (wanted('online-zombies')) serve(ZOMBIES_PORT, ['--mode', 'Zombies', '--max-players', '1'], 'rusty1v1-server (Zombies)');
 serve(BOOT_PORT, [], 'rusty1v1-server (boot)');
 // The menus' online flow plays the default `1v1` through the lobby.
 const lobby = serve(FLOW_PORT, [], 'rusty1v1-server (lobby)');
@@ -392,7 +394,7 @@ const partyDb = docker ? '/tmp/party.sqlite' : join(root, 'target', `web-smoke-p
 if (!external && (wanted('party') || wanted('friendly'))) serve(PARTY_PORT, ['--db', partyDb, '--dev-accounts'], 'rusty1v1-server (party)');
 const lobbyLog = [];
 lobby.stderr.on('data', (d) => lobbyLog.push(...String(d).split('\n').filter(Boolean)));
-for (const p of [GAME_PORT, WAVE2_PORT, BOOT_PORT, FLOW_PORT]) await waitHttp(`http://127.0.0.1:${p}/index.html`);
+for (const p of [GAME_PORT, WAVE2_PORT, BOOT_PORT, FLOW_PORT, ...(wanted('online-zombies') ? [ZOMBIES_PORT] : [])]) await waitHttp(`http://127.0.0.1:${p}/index.html`);
 if (external) await waitHttp(`${external}/healthz`);
 let failed = 0;
 if (wanted('boot')) {
@@ -415,6 +417,8 @@ for (const [label, url] of [
   ['offline-wave2', `${at}/?auto=${encodeURIComponent(['type:Smoke', 'click:enter_name/Ok (Button)',
     'mode:AimTrainer', 'click:lobby/BottomPanel/PlayButtonParent/PlayButton'].join(';'))}`],
   ['online-wave2', `http://127.0.0.1:${WAVE2_PORT}/?connect=ws://127.0.0.1:${WAVE2_PORT}/ws&name=Smoke`],
+  // Task 20: a Zombies run online (waves of the server's zombies).
+  ['online-zombies', `http://127.0.0.1:${ZOMBIES_PORT}/?connect=ws://127.0.0.1:${ZOMBIES_PORT}/ws&name=Smoke`],
 ]) {
   if (!wanted(label)) continue;
   try {
