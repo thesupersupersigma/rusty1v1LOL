@@ -1378,6 +1378,7 @@ fn bare(ui: &Ui, path: &str) -> Option<UiNode> {
 
 /// What moves on the HUD (Task 20, switch `hud-fx`): the crosshair in hand spreading and dimming
 /// (`CrosshairController`), the kill feed items sliding in and fading out (`KillFeedItem.controller`).
+#[allow(clippy::too_many_arguments)]
 fn animate(
     sim: Res<Sim>,
     mut hud: ResMut<Hud>,

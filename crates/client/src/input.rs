@@ -666,6 +666,7 @@ fn pad_input(
 /// shoot ray pose along the view, the weapon's range, must reach an enemy's `AutoAim` sphere before
 /// any building or map collider (`_autoAimMask`: AutoAim, buildings, ground; not the barrier).
 /// Teammates and the player have the sphere off (`PlayerController.cs:434, 442`).
+#[allow(clippy::too_many_arguments)]
 fn aim_assist(
     sim: &Sim,
     a: &Avatar,
