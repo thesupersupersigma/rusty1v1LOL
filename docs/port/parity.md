@@ -56,11 +56,11 @@ Status:
 | Downed / revive / bleed-out (BR teams) | `PlayerDownedState` | 1:1 | `modes-br.md` |
 | Knockback, dive, glide, fast dive | `vThirdPersonMotor` | 1:1 | `sim.md`, `modes-br.md` |
 | Camera (shoulder, collision, aim zoom, sniper scope) | `vThirdPersonCamera` | 1:1; scope art (inferred) | `client.md` differences 2 |
-| Hitboxes | bone colliders per skin (`InitializePlayerHitBoxSize`) | (inferred) | body capsule + head sphere (`sim.md` differences 6) |
+| Hitboxes | bone colliders per skin (`InitializePlayerHitBoxSize`) | 1:1 colliders (shapes, sizes, layers, the `Head` tag, nearest hit decides; Task 20); where the bone colliders stand (inferred): a reference pose per stance, not the running animation; three skin packs' small differences not ported | `sim.md` "Task 20", differences 6 |
 | Character model and animator (47 parameters, 6 layers, masks) | `PolyPlayer`, its controller | 1:1 | `character.md` §9 |
 | Aim IK (`PlayerIK`), weapon grips | `PlayerIK` | 1:1; head-forward limit (inferred) | `character.md` §9 |
 | Foot IK | Invector | missing | `client.md` differences 1 |
-| God mode while waiting to dive (`SetGodMode`) | `PlayerController.cs:396-402` | missing | `sim.md` differences 3 ("No god mode") |
+| God mode while waiting to dive (`SetGodMode`) | `PlayerController.cs:396-402` | 1:1 (Task 20: a flight, no invulnerability; no mode of the build sets `DoPlayersStartInDiveState`) | `modes-br.md` §2, `sim.md` differences 3 |
 | Emotes, stickers | `EmoteManager` | 1:1 | `skins.md` §8 |
 | Kill cam, spectating | `SpectateManager` | 1:1 spectating; the kill cam not in the PC build's flow **(inferred)** | `client.md` differences 2 |
 
@@ -70,8 +70,8 @@ Status:
 |---|---|---|---|
 | Hitscan weapons (falloff, headshots, pellets, bloom, recoil) | `HitscanWeaponModel`, 97 weapon assets | 1:1; spread ratio fixed at `_defaultSpreadRatio` | `sim.md` differences 5 |
 | Projectile and explosive weapons (RPG, grenade launcher, …) | `ProjectileData`, `ExplosionData` | 1:1 | `sim.md`, Task 13 |
-| Pickaxe and melee | box cast | (inferred) 3 × 3 rays | `sim.md` differences 4 |
-| Ammo, reload, equip delay, slots (4/6) | `WeaponsController` | 1:1; auto-reload on empty (inferred) | `sim.md` differences 9-10 |
+| Pickaxe and melee | box cast | 1:1 (Task 20: five line casts, then the box cast, on the swing's `MeleeSwingHit` event 3 ticks in; bots' overlap box); which collider a bot's box picks first (inferred) | `sim.md` "Task 20", differences 4 |
+| Ammo, reload, equip delay, slots (4/6) | `WeaponsController` | 1:1 (auto-reload on empty and on equip, the dry-fire click event: Task 20) | `sim.md` "Task 20", differences 9-10 |
 | Consumables (potions, power cubes, channels) | `ConsumableWeaponModel` | 1:1 | `modes-br.md` |
 | Loadouts (`EquipmentV2`, Armory) | remote `AreLoadoutsEnabled` | not planned | off: the classic kit (brainstorm §1.16) |
 | Aim assist (`AutoAim` layer, `_autoAimSphere`) | `AimAssistEnemyFollower`, gamepad only on PC | 1:1 follower assist with the code's defaults (remote override not on disk) | `client.md` "Input devices (Task 18)"; the "magnetic" variant (not the default) missing |
@@ -100,7 +100,7 @@ Status:
 | Ability sounds | `*UX.asset` | 1:1 | `abilities.md` §6 |
 | Ability effects (particles, Combust, Dragon's Grasp chain) | particle prefabs, `DragonsGraspChainSnapVFX` | 1:1 Unity particle modules (curves, gradients, emission, trails, sub-emitters, the build's blend states; Task 18 B3); since Task 20 (B3) collision (planes 1:1; world against the sim's map colliders and pieces), lights (Bevy point lights, `maxLights`), force over lifetime and rotation by speed 1:1; noise as curl noise with the module's numbers, (inferred): Unity's noise function is not published; size/colour by speed, custom data, external forces unused by any effect; `--without ability-fx` | `abilities.md` §6 |
 | Smoke Cloud's look | its prefab is in no bundle of the build | (inferred) a grey sphere of the cloud's radius, hidden from inside your side's cloud as the original's rule | `abilities.md` Smoke Cloud |
-| Shadow Clone decoy's knockback | `IKnockbackable` | missing | `abilities.md` Shadow Clone |
+| Shadow Clone decoy's knockback | `IKnockbackable` | 1:1 (Task 20: blasts that do not dissipate it throw it, on its own mass); which client's view the sim plays (inferred) | `abilities.md` Shadow Clone |
 | Combust's white tint, vibration, HUD effect | `Combust UX.asset` | 1:1 since Task 20 (B3): the tick bombs' white tint, the burn's tint, Dash's tint (`PlayerEffects.PlayTintEffect` timings), the `Burning` HUD effect's vignette and clips; (inferred): the burn tick read from ability damage, the tint's shader mix, the HUD's flame particles drawn in 3D in front of the camera (no `UIParticle`); vibration not planned (no device); `--without ability-fx` | `abilities.md` Combust |
 | Ability HUD slot, radial cooldown rings | `AbilitySlotUI` | 1:1 | `bugs.md` B-16 |
 
