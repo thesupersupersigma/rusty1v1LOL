@@ -85,7 +85,7 @@ Status:
 | Wall / floor / ramp / roof placement on the 5 × 3.5 m grid, materials, health, collapse | `PlayerBuildingManager`, `BuildingCalculation` | 1:1 snap formulas; support check (inferred equivalence) | `sim.md` differences 7, `building.md` |
 | Edit shapes (all walls, floors, roofs; the 28 ramp shapes), reset, confirm on release | `EditingManager`, `DirectionalEditableBuilding` | 1:1 | `bugs.md` B-02, B-11 |
 | Doors (swing, auto-open) | `DoorOption` | 1:1; no door sounds | `client.md` differences 4 |
-| Placement preview, piece health fade, dissolve, placement slide | building VFX | missing | `client.md` differences 6 |
+| Placement preview, piece health fade, dissolve, placement slide; edit tiles' arrows | `Building`, `BuildingEffects`, `FloatingHealthBar`, `ToggleableBuildingPart`, the piece prefabs, `PlayerBuildingManager` | 1:1 since Task 20 (B3): opacity by health (`Lerp(0.5, 1, h / max)`), the own-hit break fade (0.25 s), the pickaxe shake clip, the creation effect, the health bar (2 s), the preview as the tinted see-through piece sliding to its slot (0.04 s, `animationCurve`), the edit tiles' colours, roof lift and ramp arrows; the dissolve is dead code in the original (`UpdateDissolvingBricksPhase` has no caller): not drawn. (inferred): the health bar's and the toon transparency's shader bodies (not in the export), the arrow plane's uv layout; `--without building-fx` | `client.md` "Building visuals (Task 20)" |
 | Traps, `CreationManager`, save/load of builds | code without callers | not planned | dead code (`docs/map/README.md` §6) |
 
 ## 6. Champions and abilities
@@ -98,10 +98,10 @@ Status:
 | Ultimates | all `UltimateAbility` null | not planned | unshipped in the build (`docs/map/README.md` §6) |
 | Poseidon's abilities | not in `Abilities.asset` | not planned | not in the build |
 | Ability sounds | `*UX.asset` | 1:1 | `abilities.md` §6 |
-| Ability effects (particles, Combust, Dragon's Grasp chain) | particle prefabs, `DragonsGraspChainSnapVFX` | 1:1 Unity particle modules (curves, gradients, emission, trails, sub-emitters, the build's blend states); collision, lights, force over lifetime, curl noise missing (Task 18 B3) | `abilities.md` §6 |
+| Ability effects (particles, Combust, Dragon's Grasp chain) | particle prefabs, `DragonsGraspChainSnapVFX` | 1:1 Unity particle modules (curves, gradients, emission, trails, sub-emitters, the build's blend states; Task 18 B3); since Task 20 (B3) collision (planes 1:1; world against the sim's map colliders and pieces), lights (Bevy point lights, `maxLights`), force over lifetime and rotation by speed 1:1; noise as curl noise with the module's numbers, (inferred): Unity's noise function is not published; size/colour by speed, custom data, external forces unused by any effect; `--without ability-fx` | `abilities.md` §6 |
 | Smoke Cloud's look | its prefab is in no bundle of the build | (inferred) a grey sphere of the cloud's radius, hidden from inside your side's cloud as the original's rule | `abilities.md` Smoke Cloud |
 | Shadow Clone decoy's knockback | `IKnockbackable` | missing | `abilities.md` Shadow Clone |
-| Combust's white tint, vibration, HUD effect | `Combust UX.asset` | missing (tint, HUD effect); vibration not planned (no device) | `abilities.md` Combust |
+| Combust's white tint, vibration, HUD effect | `Combust UX.asset` | 1:1 since Task 20 (B3): the tick bombs' white tint, the burn's tint, Dash's tint (`PlayerEffects.PlayTintEffect` timings), the `Burning` HUD effect's vignette and clips; (inferred): the burn tick read from ability damage, the tint's shader mix, the HUD's flame particles drawn in 3D in front of the camera (no `UIParticle`); vibration not planned (no device); `--without ability-fx` | `abilities.md` Combust |
 | Ability HUD slot, radial cooldown rings | `AbilitySlotUI` | 1:1 | `bugs.md` B-16 |
 
 ## 7. Characters, skins and cosmetics
@@ -110,7 +110,7 @@ Status:
 |---|---|---|---|
 | The 27 skins of 11 packs on the shared rig, toon material | skin prefabs | 1:1; names and rarity (inferred: Firebase) | `skins.md` |
 | Violet's three own clips | Violet avatar | missing (optional) | needs Unity (`skins.md` §7) |
-| Mythic skins' particle and line effects, hit rim outlines, dissolve | skin prefabs | missing | `skins.md` §6 |
+| Mythic skins' particle and line effects, hit rim outlines, dissolve | `SkinPack`, `PlayerEffects`, `DissolveEffect`, `JadeDragonSkinVFX`, skin prefabs | 1:1 since Task 20 (B3): the 10 skin parts' particle systems on their bones (held upright by `StaticTransform`), the Jade dragon on its path with its line, the spawn/death dissolve (0.75 s, `PlayerDissolve_0.mat`) and its particles; `PlayerEffects` animates no rim on hits (the enemy rim is Task 17's). (inferred): the dissolve and tint shader wiring (shader graphs not in the export). missing: Spiritual Presence's dragon and Dragon's Grasp hiding the dragon (ability-driven toggles, Ryujin only), the menu-only effects; `--without skin-fx` | `skins.md` §6.1 |
 | Hats and masks (36 + 3) | no screen equips them | not planned | `ui.md` (brainstorm §1.24) |
 | Pickaxes, emotes, stickers, the emote wheel | locker data | 1:1; default wheel (inferred) | `skins.md` §8 |
 | `ChooseDefaultSkin` (4 mobile skins) | mobile first launch | not planned | mobile-only; skins 61-64 not in the build |
