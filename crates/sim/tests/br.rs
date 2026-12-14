@@ -565,3 +565,31 @@ fn fast_dive_dives_at_full_speed_until_toggled_off_or_landed() {
     };
     assert_eq!(run(), run());
 }
+
+#[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
+fn a_jump_stops_a_potion() {
+    // `PlayerChannellingController.OnJump` (Task 23).
+    let (mut w, p) = room("GrandBattleRoyale", 1, 9);
+    until_started(&mut w, idle(p));
+    let k = rusty1v1_sim::items::kit_index(&w, "armoritemmed").unwrap();
+    rusty1v1_sim::items::give(&mut w, p, k, 1, 0);
+    let a = &mut w.avatars[p as usize];
+    a.dive = rusty1v1_sim::player::Dive::None;
+    let drink = PlayerInput {
+        fire: true,
+        slot: Some(1),
+        ..idle(p)
+    };
+    run(&mut w, drink, 4);
+    assert!(w.avatars[p as usize].channel.is_some());
+    w.avatars[p as usize].grounded = true;
+    let ev = w.step(&[PlayerInput {
+        jump: true,
+        ..idle(p)
+    }]);
+    let has = |f: fn(&SimEvent) -> bool| ev.iter().any(f);
+    assert!(has(|e| matches!(e, SimEvent::Jumped { .. })));
+    assert!(has(|e| matches!(e, SimEvent::ChannelEnded { used: false, .. })));
+    assert_eq!(w.avatars[p as usize].channel, None);
+}

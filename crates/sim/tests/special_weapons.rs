@@ -142,15 +142,12 @@ fn weapon_test_has_them_on_the_floor() {
         let lies = |x: &&rusty1v1_sim::items::Pickup| matches!(x.kind, rusty1v1_sim::items::PickupKind::Weapon { def, .. } if def == kit);
         let at = items.pickups.values().find(lies).unwrap().pos;
         w.avatars[p as usize].pos = at + Vec3::Y * 0.2;
-        let ev = run(
-            &mut w,
-            PlayerInput {
-                player: p,
-                interact: true,
-                ..PlayerInput::default()
-            },
-            20,
-        );
+        // Once: held, the key goes on to the next weapon in reach.
+        let ev = w.step(&[PlayerInput {
+            player: p,
+            interact: true,
+            ..PlayerInput::default()
+        }]);
         let held = |w: &World| w.avatars[p as usize].weapons.iter().any(|x| x.def == kit);
         assert!(held(&w), "{id}: {ev:?}");
     }

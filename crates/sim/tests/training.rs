@@ -275,7 +275,8 @@ fn weapon_test_places_eighteen_targets() {
     assert_eq!(r.w.cfg.mode.max_weapon_slots, 6);
     assert!(r.w.cfg.mode.can_drop_weapons);
     assert!(!r.w.cfg.mode.respawn_on_death);
-    assert_eq!(r.w.cfg.map.loot.as_ref().unwrap().weapon_pickups.len(), 61);
+    // The scene's 61, and the railgun and the Tesla Cannon in place of the loadout (`items::stock`, Task 23).
+    assert_eq!(r.w.cfg.map.loot.as_ref().unwrap().weapon_pickups.len(), 63);
 }
 
 /// `SequenceStart`: 0.5 s + the 0.7 s fade + 1 s before the first instruction.
