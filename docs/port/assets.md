@@ -139,7 +139,7 @@ Two more optional folders, each written by its script (the repo venv; `--test` r
   `Resources/GameProperties.asset`. What plays when: [client.md](client.md) "Weapon effects (Task 20)".
 - `ignored/assets/audio20/` (`tools/scripts/audio20_assets.py`, about 2 minutes: it reads each clip's length with
   `ffprobe`; `AUDIO20_OUT=<dir>`; prints `123 groups' rules (8 variations with a random pitch), 7 buses, 2 new groups,
-  97 weapons`): `audio.ron` (every group's MasterAudio rules and its variations' weights, random pitch and volume,
+  97 weapons`): `audio.ron` (every group's MasterAudio rules and linked groups, its variations' weights, random pitch and volume,
   probability and clip length; the buses' voice limits; the railgun's two groups; per weapon the continuous, trail
   shot and railgun sounds; the Seeker lock-on HUD's groups; the footstep spheres' centres and step layers) and
   `sfx/` (`RailgunCharge`, `RailgunFire`'s clips). What it changes: [client.md](client.md) "Audio (Task 18)".

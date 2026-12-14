@@ -289,11 +289,42 @@ impl Sounds<'_> {
             a.voices
                 .started(name, s, e, a.now, length / pitch.max(0.01), at);
         }
+        // `PlaySoundAtVolume`: the linked start groups play with it.
+        let linked = (a.file.rules.get(name))
+            .map(|r| linked(&r.start_linked, r.start_one, pick))
+            .unwrap_or_default();
+        for g in linked {
+            self.play(commands, &g, at, scale);
+        }
         Some(e)
+    }
+
+    /// Stops `entity`, a voice of group `name`, and plays its linked end groups at `at`
+    /// (`SoundGroupVariation.Stop` → `PlayEndLinkedGroups`).
+    pub fn stop(&mut self, commands: &mut Commands, name: &str, entity: Entity, at: Option<Vec3>) {
+        commands.entity(entity).try_despawn();
+        let a = &mut *self.audio;
+        a.seed = a.seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        let pick = (a.seed >> 16) as usize;
+        let linked = (a.file.rules.get(name))
+            .map(|r| linked(&r.end_linked, r.end_one, pick))
+            .unwrap_or_default();
+        for g in linked {
+            self.play(commands, &g, at, 1.0);
+        }
     }
 
     pub fn file(&self) -> Arc<AudioFile> {
         self.audio.file.clone()
+    }
+}
+
+/// The linked groups to play: all of them, or the `pick`-th (modulo) when only one at random plays.
+pub fn linked(groups: &[String], one: bool, pick: usize) -> Vec<String> {
+    match (one, groups.len()) {
+        (_, 0) => Vec::new(),
+        (true, n) => vec![groups[pick % n].clone()],
+        (false, _) => groups.to_vec(),
     }
 }
 
@@ -320,6 +351,12 @@ pub struct Rules {
     pub retrigger: u32,
     pub sequence: u8,
     pub no_repeat: bool,
+    /// Linked groups (`childSoundGroups`, `endLinkedGroups`): played with it, and when it stops; all, or one at
+    /// random (`start_one`, `end_one`).
+    pub start_linked: Vec<String>,
+    pub end_linked: Vec<String>,
+    pub start_one: bool,
+    pub end_one: bool,
     pub bus: String,
     pub variations: Vec<Variation>,
 }
@@ -912,8 +949,8 @@ struct Seen {
     dive_loops: Vec<Entity>,
     reloads: HashMap<u32, Entity>,
     fuses: Vec<bool>,
-    /// A continuous weapon's shot sound per player: its entity, the last shot, the delay to stop.
-    streams: HashMap<u32, (Entity, f32, f32)>,
+    /// A continuous weapon's shot sound per player: its entity, the last shot, the delay to stop, its group.
+    streams: HashMap<u32, (Entity, f32, f32, String)>,
     /// The railgun's charge per player.
     charges: HashMap<u32, Entity>,
     /// My Seeker's lock (target, start tick), its locking-on sounds played and the locked sound.
@@ -980,7 +1017,7 @@ fn events(
                         Some(s) => s.1 = now,
                         None => {
                             if let Some(e) = sounds.play(&mut commands, &name, pos(*player), 1.0) {
-                                seen.streams.insert(*player, (e, now, delay));
+                                seen.streams.insert(*player, (e, now, delay, name.clone()));
                             }
                         }
                     }
@@ -1090,13 +1127,10 @@ fn events(
                 if let Some(e) = seen.reloads.remove(victim) {
                     commands.entity(e).try_despawn();
                 }
-                for e in [
-                    seen.streams.remove(victim).map(|s| s.0),
-                    seen.charges.remove(victim),
-                ]
-                .into_iter()
-                .flatten()
-                {
+                if let Some((e, .., g)) = seen.streams.remove(victim) {
+                    sounds.stop(&mut commands, &g, e, pos(*victim));
+                }
+                if let Some(e) = seen.charges.remove(victim) {
                     commands.entity(e).try_despawn();
                 }
             }
@@ -1106,13 +1140,10 @@ fn events(
                     commands.entity(e).try_despawn();
                 }
                 // `ContinuousWeaponEffects.PlayUnequipEffects`, `RailgunWeaponEffects.PlayUnequipEffects`.
-                for e in [
-                    seen.streams.remove(player).map(|s| s.0),
-                    seen.charges.remove(player),
-                ]
-                .into_iter()
-                .flatten()
-                {
+                if let Some((e, .., g)) = seen.streams.remove(player) {
+                    sounds.stop(&mut commands, &g, e, pos(*player));
+                }
+                if let Some(e) = seen.charges.remove(player) {
                     commands.entity(e).try_despawn();
                 }
                 if let Some(s) = weapon(*player, *slot).and_then(sfx) {
@@ -1240,8 +1271,8 @@ fn events(
         .map(|(p, _)| *p)
         .collect();
     for p in quiet {
-        if let Some((e, ..)) = seen.streams.remove(&p) {
-            commands.entity(e).try_despawn();
+        if let Some((e, .., g)) = seen.streams.remove(&p) {
+            sounds.stop(&mut commands, &g, e, pos(p));
         }
     }
 
@@ -2010,6 +2041,17 @@ mod tests {
     }
 
     #[test]
+    fn linked_groups_play_all_or_one() {
+        // The flamethrower's shot: `childSoundGroups` [FlamethrowerStart], selection All.
+        let g = vec!["FlamethrowerStart".to_owned()];
+        assert_eq!(linked(&g, false, 7), g);
+        // One at random of two: the pick modulo two.
+        let two = vec!["a".to_owned(), "b".to_owned()];
+        assert_eq!(linked(&two, true, 3), vec!["b".to_owned()]);
+        assert!(linked(&[], false, 0).is_empty());
+    }
+
+    #[test]
     fn the_seeker_beeps_three_times_before_it_locks() {
         // `_timeToLockOn` 0.6, `_lockingOnSoundCount` 3: sounds at 0, 0.2, 0.4; the lock at 0.6.
         assert_eq!(lock_beeps(0.0, 0.6, 3), 1);
@@ -2039,6 +2081,14 @@ mod tests {
         let more: Audio20 = ron::from_str(&text).unwrap();
         assert!(more.weapons["lol.1v1.weapons.flamethrower"].continuous);
         assert_eq!(more.lock_on.count, 3);
+        let flame = &more.rules["SingleShotFlamethrower"];
+        assert_eq!(
+            (flame.start_linked.as_slice(), flame.end_linked.as_slice()),
+            (
+                &["FlamethrowerStart".to_owned()][..],
+                &["FlamethrowerEnd".to_owned()][..]
+            )
+        );
         // Every group with rules is a group of audio18 or a new one, with as many variations as clips.
         for (name, r) in &more.rules {
             let def = f

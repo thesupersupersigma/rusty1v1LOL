@@ -5,7 +5,8 @@ Usage (the repo venv, docs/port/skins.md):
   target/venv/bin/python -I tools/scripts/audio20_assets.py --test   # the self-checks only
 
 `audio_assets.py` (audio18/) took every MasterAudio group's clips and volumes; this adds, from the AssetRipper export:
-  - each group's play rules (the same groups, in the same scenes): `limitMode` (0 none, 1 frame-based
+  - each group's play rules (the same groups, in the same scenes; its linked start and end groups): `limitMode`
+    (0 none, 1 frame-based
     `limitPerXFrames`, 2 time-based `minimumTimeBetween`), `limitPolyphony` / `voiceLimitCount`,
     `retriggerPercentage`, `curVariationSequence` (0 randomized, 1 top to bottom), `useNoRepeatRefill`, its bus;
     per variation (in audio18's clip order) its `weight` (MasterAudio clones a variation that many times: the
@@ -133,9 +134,21 @@ def rules(path, wanted, paths):
             "retrigger": int(num(mb.get("retriggerPercentage"))),
             "sequence": int(num(mb.get("curVariationSequence"))),
             "no_repeat": int(num(mb.get("useNoRepeatRefill"), 1)) == 1,
+            # Linked groups: played with it (`childSoundGroups`) and when it stops (`endLinkedGroups`); all of them,
+            # or one at random (`linkedStart/StopGroupSelectionType` 1). Only the flamethrower's shot has them.
+            "start_linked": names(mb.get("childSoundGroups")), "end_linked": names(mb.get("endLinkedGroups")),
+            "start_one": int(num(mb.get("linkedStartGroupSelectionType"))) == 1,
+            "end_one": int(num(mb.get("linkedStopGroupSelectionType"))) == 1,
             "bus": "", "variations": variations,
         }
     return out
+
+
+def names(v):
+    """A YAML list of group names (`[]`, one name, or several)."""
+    if not v:
+        return []
+    return [str(x) for x in (v if isinstance(v, list) else [v]) if str(x) not in ("", "[]")]
 
 
 def weapon_extras(paths):
@@ -237,6 +250,7 @@ def test():
     # ron() writes a group's volumes as a list (one entry is not a tuple in RON).
     assert AA.lists(A.ron({"volumes": [0.5]})) == "(\n  volumes: [0.5],\n)"
     assert length("/nonexistent.ogg") == 0.0
+    assert names(None) == [] and names("FlamethrowerStart") == ["FlamethrowerStart"] and names(["a", "b"]) == ["a", "b"]
     print("audio20_assets.py: self-checks pass")
 
 
