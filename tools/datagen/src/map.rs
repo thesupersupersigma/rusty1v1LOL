@@ -1216,6 +1216,7 @@ fn common(re: &Path, map: &serde_json::Value, scene_label: &str) -> Res<Common> 
         bot_graph: None,
         pickup_spawners: Vec::new(),
         scene_builds: builds,
+        render: Some(render(re, scene_label)?),
     };
     Ok(Common {
         scene: s,
@@ -1308,6 +1309,89 @@ fn finish_practice(
     Ok(Output {
         rel: files::PRACTICE_MAP,
         text: ron(&layout)?,
+    })
+}
+
+/// The scene's light and sky (Task 20): `RE/render/scenes.json` (`tools/scripts/render_tables.py`, from the
+/// build's level files) and the High quality's shadow numbers (`EXP/MonoBehaviour/UniversalRP-HighQuality.asset`,
+/// which `QualitySettings._qualities` gives to `Quality.High`).
+fn render(re: &Path, scene: &str) -> Res<SceneRender> {
+    let path = re.join("render/scenes.json");
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let all: serde_json::Value = serde_json::from_str(&text)?;
+    let s = &all[scene];
+    let what = |k: &str| format!("{}: {scene}.{k}", path.display());
+    let num = |v: &serde_json::Value, k: &str| -> Res<f32> {
+        Ok(v[k].as_f64().ok_or_else(|| what(k))? as f32)
+    };
+    let list = |v: &serde_json::Value, k: &str| -> Res<Vec<f32>> {
+        v[k].as_array()
+            .ok_or_else(|| what(k))?
+            .iter()
+            .map(|x| Ok(x.as_f64().ok_or_else(|| what(k))? as f32))
+            .collect()
+    };
+    // Nothing here draws fog; no playable scene has it on, and a new one must not lose it silently.
+    if s["fog"].as_bool().ok_or_else(|| what("fog"))? {
+        return Err(format!("{scene}: fog is on, which the port does not draw").into());
+    }
+    // `RenderSettings`' final ambient probe (linear): the baked one for a skybox ambient, the colour for a flat one.
+    let ambient = match s["ambient_mode"].as_i64() {
+        Some(0) => {
+            let k = num(s, "ambient_intensity")?;
+            list(s, "ambient_probe")?.iter().map(|v| v * k).collect()
+        }
+        Some(3) => {
+            let c = list(s, "ambient_sky")?;
+            let mut sh = vec![0.0; 27];
+            for (i, v) in c.iter().enumerate() {
+                // The sRGB curve, exactly (Unity's `GammaToLinearSpaceExact`).
+                sh[i * 9] = if *v <= 0.04045 {
+                    v / 12.92
+                } else {
+                    ((v + 0.055) / 1.055).powf(2.4)
+                };
+            }
+            sh
+        }
+        m => return Err(format!("{scene}: ambient mode {m:?} is not ported").into()),
+    };
+    let lights = s["lights"].as_array().ok_or_else(|| what("lights"))?;
+    let sun = match &lights[..] {
+        [] => None,
+        [l] => {
+            let (c, q) = (list(l, "color")?, list(l, "rotation")?);
+            let urp =
+                crate::util::export(re).join("Assets/MonoBehaviour/UniversalRP-HighQuality.asset");
+            let asset = |k: &str| -> Res<f32> { Ok(crate::util::yaml_value(&urp, k)?.parse()?) };
+            let kind = l["shadows"].as_i64().ok_or_else(|| what("shadows"))?;
+            Some(Sun {
+                color: [c[0], c[1], c[2]],
+                intensity: num(l, "intensity")?,
+                rotation: coords::rot(Quat::from_xyzw(q[0], q[1], q[2], q[3]).normalize()),
+                shadows: if kind == 0 {
+                    None
+                } else {
+                    Some(SunShadows {
+                        strength: num(l, "shadow_strength")?,
+                        soft: kind == 2,
+                        distance: asset("m_ShadowDistance")?,
+                        cascades: asset("m_ShadowCascadeCount")? as u32,
+                        cascade_split: asset("m_Cascade2Split")?,
+                        cascade_border: asset("m_CascadeBorder")?,
+                        resolution: asset("m_MainLightShadowmapResolution")? as u32,
+                        depth_bias: asset("m_ShadowDepthBias")?,
+                        normal_bias: asset("m_ShadowNormalBias")?,
+                    })
+                },
+            })
+        }
+        more => return Err(format!("{scene}: {} directional lights", more.len()).into()),
+    };
+    Ok(SceneRender {
+        ambient,
+        sun,
+        sky: s["sky"].as_str().map(str::to_owned),
     })
 }
 

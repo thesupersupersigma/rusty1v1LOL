@@ -126,7 +126,7 @@ if [ -n "$fresh" ] || [ ! -f ignored/decompiled/1v1/CameraManager.cs ]; then
     '<PackageReference Include="ICSharpCode.Decompiler" Version="11.2.0.10050" />' -- \
     "$ROOT/$DATA/Managed" "$ROOT/ignored/decompiled" 1v1 1v1.DevSettings Assembly-CSharp Assembly-CSharp-firstpass Lol.OneVsOne.Helpers
 fi
-mkdir -p ignored/re/{modes/scene_components,player,combat,building,character,skins,ui}
+mkdir -p ignored/re/{modes/scene_components,player,combat,building,character,skins,ui,render}
 dotnet_tool list_types tools/scripts/list_types.cs "" -- "$ROOT/$DATA/Managed" "$ROOT/ignored/re/types_all.csv"
 
 # ---- 3. the tables (ignored/re/), in dependency order
@@ -170,6 +170,8 @@ while IFS= read -r scene; do
   py modes_scene_extract.py "$scene" "ignored/re/modes/scene_components/$(basename "$(dirname "$scene")")__$(basename "$scene" .unity).jsonl" $classes
 done < <(find $EXP/Scenes -name '*.unity' ! -name MainMenu.unity ! -name InitialScene.unity | LC_ALL=C sort)
 py modes_practice_targets.py
+# Every scene's light, ambient probe and sky, from the build's own level files (Task 20).
+py render_tables.py $DATA
 py ui_tree.py $EXP/Scenes/InitialScene.unity $EXP/Scenes/MainMenu.unity $EXP/Scenes/Maps/NormalMap.unity \
   $EXP/Scenes/Maps/Zombies.unity $EXP/Prefabs/GachaSkins/Canvas_Roullete.prefab $EXP/GameObject/LockerRowPlaceHolder.prefab \
   $EXP/GameObject/Row.prefab $EXP/GameObject/ScrollerItem.prefab

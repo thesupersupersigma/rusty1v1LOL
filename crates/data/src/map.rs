@@ -92,6 +92,69 @@ pub struct MapLayout {
     /// `colliders`, `meshes`, `capsules` and `props` with `build: Some(i)`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scene_builds: Vec<SceneBuild>,
+    /// How the scene is lit and what is behind it (Task 20, `docs/port/client.md` "Rendering"). Drawing only.
+    /// `None`: a pack made before Task 20; the client then keeps its old fixed light.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub render: Option<SceneRender>,
+}
+
+/// A scene's `RenderSettings` and sun, from the build's level file (`RE/render/scenes.json`,
+/// `tools/scripts/render_tables.py`). The original renders in gamma space (`ProjectSettings.asset`
+/// `m_ActiveColorSpace: 0`), so every colour here is the authored value, used as it is.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SceneRender {
+    /// The ambient probe the shaders sample (`SampleSH`): 27 numbers, the nine spherical-harmonics
+    /// coefficients of red, then green, then blue (Unity's `SphericalHarmonicsL2`), in **Unity's axes** and in
+    /// **linear** space, the one colour here that is: the shaders turn the sampled light back into gamma
+    /// (`SampleSH9`, `UNITY_COLORSPACE_GAMMA`). `m_AmbientMode` 0 (skybox): the build's `m_AmbientProbe` times
+    /// `m_AmbientIntensity`; 3 (flat): the constant `m_AmbientSkyColor`, made linear, as coefficient 0 of each
+    /// channel.
+    pub ambient: Vec<f32>,
+    /// The scene's active directional light.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sun: Option<Sun>,
+    /// The sky behind everything (`m_SkyboxMaterial`; every map camera clears to the skybox): the file
+    /// `render20/sky/<name>.png` of the asset folder, baked by `tools/scripts/render_assets.py`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sky: Option<String>,
+}
+
+/// A `Light` of type directional (`Map/Light/Directional Light` in most scenes).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Sun {
+    /// `m_Color` (red, green, blue).
+    pub color: [f32; 3],
+    /// `m_Intensity`.
+    pub intensity: f32,
+    /// World rotation (Bevy space): the light shines along its forward, `-Z`.
+    pub rotation: Quat,
+    /// `None`: `m_Shadows.m_Type` 0, the light casts none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shadows: Option<SunShadows>,
+}
+
+/// The sun's shadows at the High quality (`UniversalRP-HighQuality.asset`, the one of the three pipeline
+/// assets with `m_MainLightShadowsSupported: 1`). The light uses the pipeline's biases
+/// (`UniversalAdditionalLightData.m_UsePipelineSettings: 1` in every map scene).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SunShadows {
+    /// `m_Shadows.m_Strength`: how much of the light a shadow takes away (0.4 in the maps).
+    pub strength: f32,
+    /// `m_Shadows.m_Type` 2 (soft) instead of 1 (hard).
+    pub soft: bool,
+    /// `m_ShadowDistance`, metres from the camera.
+    pub distance: f32,
+    /// `m_ShadowCascadeCount`.
+    pub cascades: u32,
+    /// `m_Cascade2Split`: the first of two cascades ends at this share of `distance`.
+    pub cascade_split: f32,
+    /// `m_CascadeBorder`: shadows fade out over this last share of `distance`.
+    pub cascade_border: f32,
+    /// `m_MainLightShadowmapResolution`: the atlas all cascades share.
+    pub resolution: u32,
+    /// `m_ShadowDepthBias`, `m_ShadowNormalBias` (in shadow-map texels).
+    pub depth_bias: f32,
+    pub normal_bias: f32,
 }
 
 /// A `PickupableSpawner` (`DEC/PickupableSpawner.cs`): its pickup appears at `position`, again `respawn_time`
@@ -683,6 +746,41 @@ impl MapLayout {
                 d.respawn_delay.is_none_or(|s| s.is_finite() && s >= 0.0),
                 || format!("{t}: dummy {} respawn_delay", d.source),
             )?;
+        }
+        if let Some(r) = &self.render {
+            ensure(
+                r.ambient.len() == 27 && r.ambient.iter().all(|v| v.is_finite()),
+                || format!("{t}: render.ambient must be 27 finite numbers"),
+            )?;
+            // The name becomes a file path under the asset folder.
+            let plain = |n: &String| {
+                !n.is_empty()
+                    && n.chars()
+                        .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+            };
+            ensure(r.sky.as_ref().is_none_or(plain), || {
+                format!("{t}: render.sky must be a plain file name")
+            })?;
+            if let Some(sun) = &r.sun {
+                ensure(
+                    sun.intensity.is_finite()
+                        && sun.color.iter().all(|c| c.is_finite())
+                        && sun.rotation.is_normalized(),
+                    || format!("{t}: render.sun"),
+                )?;
+                if let Some(sh) = &sun.shadows {
+                    ensure(
+                        (0.0..=1.0).contains(&sh.strength)
+                            && sh.distance > 0.0
+                            && (1..=4).contains(&sh.cascades)
+                            && sh.cascade_split > 0.0
+                            && sh.cascade_split < 1.0
+                            && (0.0..1.0).contains(&sh.cascade_border)
+                            && sh.resolution.is_power_of_two(),
+                        || format!("{t}: render.sun.shadows"),
+                    )?;
+                }
+            }
         }
         Ok(())
     }
