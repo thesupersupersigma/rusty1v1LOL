@@ -120,6 +120,30 @@ dissolve's noise. The procedural skies are computed with Unity's `Skybox/Procedu
 The client loads a sky when its match starts (`client.md` "Rendering (Task 20)"); without the folder the maps show
 the old clear colour and the log says so. `tools/dist-common.sh` copies the folder into the web and native packages.
 
+## Weapon effects and sound rules (Task 20)
+
+Two more optional folders, each written by its script (the repo venv; `--test` runs the self-checks only; copied by
+`tools/dist-common.sh` when they exist):
+
+- `ignored/assets/fx_weapons/` (`tools/scripts/weapon_fx_assets.py`, about 15 s; `WEAPON_FX_OUT=<dir>` writes
+  elsewhere; prints `97 weapons, 31 prefabs, 69 effects (176 emitters), 3 lines, 27 textures, 3 models`, about
+  3.5 MB, 41 files): `fx.ron` (the muzzle, swing, trail, hit, explosion and projectile particle systems, the three
+  `RailgunShotFX` lines, their textures and models, in `abilities.ron`'s layout: `ability_art.rs` loads it as a
+  pack), `weapons.ron` (per weapon id: its prefab, bullet, trail, projectile and hit effects; per prefab its
+  `WeaponEffects` class, fire origin, `_shotParticles` per skin and hitscan settings; the bullets' speed, life and
+  `TrailRenderer`; the projectiles' trails and model; the player's three hit effects; the explosions; the damage
+  numbers' style), `textures/`, `meshes/`, `models/` (`PrefabHierarchyObject/<projectile>.glb`), `fonts/`
+  (`LuckiestGuy-Regular.ttf`). Sources: `ignored/re/combat/weapons.csv`, `GameObject/<weapon>.prefab`,
+  `MonoBehaviour/<weapon>.asset` (`EffectsSettings`), `GameObject/PolyPlayer.prefab` (`PlayerEffects`),
+  `Scenes/Maps/NormalMap.unity` (`ExplosionSpawner`, `FloatingIconManager`), `GameObject/DamageNumber.prefab`,
+  `Resources/GameProperties.asset`. What plays when: [client.md](client.md) "Weapon effects (Task 20)".
+- `ignored/assets/audio20/` (`tools/scripts/audio20_assets.py`, about 2 minutes: it reads each clip's length with
+  `ffprobe`; `AUDIO20_OUT=<dir>`; prints `123 groups' rules (8 variations with a random pitch), 7 buses, 2 new groups,
+  97 weapons`): `audio.ron` (every group's MasterAudio rules and its variations' weights, random pitch and volume,
+  probability and clip length; the buses' voice limits; the railgun's two groups; per weapon the continuous, trail
+  shot and railgun sounds; the Seeker lock-on HUD's groups; the footstep spheres' centres and step layers) and
+  `sfx/` (`RailgunCharge`, `RailgunFire`'s clips). What it changes: [client.md](client.md) "Audio (Task 18)".
+
 ## Ability sounds, effects and models (Task 17)
 
 `ignored/assets/abilities/` is its own folder with its own index, so the main manifest stays as it is:
@@ -177,7 +201,8 @@ Items 1 and 2 are settled by Task 06a ([character.md](character.md)): a one-time
    - c. Use a placeholder capsule or your own clips for the first playable (README §5 puts animation at step 6 anyway).
 3. **Ground mesh:** none; it is a built-in cube. Spawn a 100 × 1 × 100 box with `textures/ground` tiled 10 × 10.
 4. **9mm shot sound:** no mapping entry; the name-based pick is **(inferred)**.
-5. Not copied (outside this step): weapon VFX prefabs, BR weapon variants (the abilities' are in `abilities/`, above). (The other 26 player skins: Task 09, [skins.md](skins.md).)
+5. Not copied (outside this step): BR weapon variants (the abilities' effects are in `abilities/`, the weapons' in
+   `fx_weapons/`, above). (The other 26 player skins: Task 09, [skins.md](skins.md).)
 
 ## Handedness
 

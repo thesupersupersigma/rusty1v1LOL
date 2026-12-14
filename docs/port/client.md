@@ -929,17 +929,74 @@ A new song crossfades over the 1 s `crossFadeTime` when one plays, else starts a
 song that ends plays the queued one, else the playlist's next (`isAutoAdvance`, `loopPlaylist`). Playlist volume 1
 (`_playlistVolumeModifier`: 2 on mobile only).
 
-**Missing:** the empty-clip click (`EmptyClipSound`: the sim has no dry-fire event), the zoom-out sound (no weapon
-has one), `Sticker`, the Seeker lock-on, the railgun's charge and the
-two weapons' `_trailShotSound`, the ultimate-ready `Success1`, the champion upgrade's `Success1`, `HyperModeActivated`,
-the tutorial's, the loadout's equip sounds, the flamethrower's continuous loop (it plays per shot), MasterAudio's
-voice limits and its variations' random pitch and volume. **(inferred):** footsteps take the ground at the avatar's
-feet height (the original's trigger meets the step layers' colliders) and the sphere at the bone (its 6 cm offset
-left out); every button plays the hover and click (the build turns `_playSound` off on 138 of ~3,600); the
-battle pass claim's sound plays when the claim is sent (the original: on success); other pickups than weapons play
-`PickUp`; the Clash round reset sound from the second round. A note from the original: `FootStepManager` sets
+**Task 20 (B5): MasterAudio's rules and the weapons' last sounds.** `tools/scripts/audio20_assets.py` writes
+`ignored/assets/audio20/audio.ron` (optional; read with `audio18/`, copied by `tools/dist-common.sh`):
+
+| What | Original | Here |
+|---|---|---|
+| Voices | each variation's `weight` (MasterAudio clones it that many times: the group's voices); `retriggerPercentage` (105 groups 0: the next voice of the shuffled pool restarts even if it plays; 15 groups 100: a playing voice is skipped, and with none free nothing plays); `limitPolyphony` / `voiceLimitCount`, `limitMode` (frame- or time-based; all off in the build's 123 groups, ported anyway); the bus's `voiceLimit` and `busVoiceLimitExceededMode` (`Weapons` 24 and `Players` 16 stop the farthest voice, `Buildings` 12 too, `IngameHUD` 8, `UI` 3, `LOLBall` 4, `MenuHUD` 8 the oldest) | `MasterAudio.PlaySoundAtVolume`, `TryPlayVariationOrOtherMatches`, `PlaySoundIfAvailable`, `FindBusVoiceToStop` (`primary/Scripts/MAScripts/DarkTonic/MasterAudio/MasterAudio.cs`) | `audio::Voices::pick`: a voice plays its clip's length / pitch (lengths read with ffprobe); a stopped bus voice stops at once **(inferred: MasterAudio fades it over `stopOldestBusFadeTime`)**; looping groups are their owners' (no rules) |
+| Variation order | `_randomizer`: the sources shuffled, refilled when all played, not starting with the last one (`useNoRepeatRefill`, all groups); 5 groups top to bottom | `RefillSoundGroupPool` | the same; the shuffle is the client's own (no seed to match) |
+| Random pitch and volume | `useRandomPitch` (8 variations: ±0.1 added to pitch 1), `useRandomVolume` (none), `probabilityToPlay` (all 100) | `SoundGroupVariation.Play` | the clip's speed (Bevy's speed changes pitch and tempo, as Unity's pitch) |
+| Empty-clip click | the weapon's `EmptyClipSound` at its attack source on a trigger pull with an empty magazine and no ammo | `WeaponsController.TryFireWeapon` → `WeaponEffects.PlayEmptyClipEffects` | `SimEvent::DryFire` (the sim's, area B1) |
+| Flamethrower (and Tesla Cannon) | one shot sound while it fires (`SingleShotFlamethrower` loops), stopped two shot intervals after the last shot, on unequip | `ContinuousWeaponEffects.PlayFireSoundEffects`, `StopEffectsAfterDelay`, `PlayUnequipEffects` | the same |
+| Trail shot | `UseTrailEffect` weapons play `_trailShotSound` instead of the shot sound (the Hellfire Shotgun: `SingleShotHellfireShotgun`; the Silver Bullet has `UseTrailEffect` off) | `HitscanWeaponEffects.PlayFireSoundEffects` | the same |
+| Railgun | `_chargeUpSound` (`RailgunCharge`) while it channels, `_fireSound` (`RailgunFire`) on the shot, both from its `_sfxGroup` prefab | `RailgunWeaponEffects.ToggleBeamState`, `PlayRailgunShotEffects` | the fire sound plays; the charge on a Railgun `ChannelStarted`, which **the sim never sends**: it fires the railgun at once (its 1.5 s channel, `WeaponsController.TryFireWeapon` → `StartChannelling(FireWeapon, Railgun)`, is not ported; no mode's loot or kit has the railgun) |
+| Seeker lock-on | `_lockingOnSound` (`SeekerLockingOn`) at once and every `TimeToLockOn / _lockingOnSoundCount` (0.6 / 3) until locked, then `_lockedOnSound` (`SeekerLockedOn`), 2D, for my Seeker | `SeekerLockOnHUD.OnAttemptingToLockOn`, `PlayLockingOnSound`, `OnLockedOn` | from the sim's lock (`projectile::Lock`: target and start); the lock-on HUD's art is not drawn (HUD) |
+| Footstep contact | the foot's trigger sphere (`Ball_L` r 0.0661, `Ball_R` r 0.0708, `m_Center` ±(0.0453, 0.062, 0) in the bone) entering a collider on `_stepLayers` (97792: `Wall`, `Ramp`, `Floor`, `Roof`, `Trap`, `Building`, `Ground`): the map's ground and builds, not props on `Default` | `FootStepTrigger.OnTriggerEnter`, `FootStepManager.ShouldPlaySound` | the sphere against the map's non-trigger colliders on those layers and the build pieces' solid parts, per collider entered; without `audio20/` the old stand-in (the feet's height) |
+
+B-19 (`bugs.md`): the weapons' own sounds (swap, reload, zoom, empty, and each weapon's shot) never played since Task 18:
+the client looked them up by the weapon's asset name, the file is keyed by its id; every shot fell back to its type's
+group.
+
+**Missing:** the zoom-out sound (no weapon has one), `Sticker`, the ultimate-ready `Success1`, the champion upgrade's
+`Success1`, `HyperModeActivated`, the tutorial's, the loadout's equip sounds (screens and HUD the port does not have or
+other areas own); the railgun's charge (above). **(inferred):** every button plays the hover and click (the build turns
+`_playSound` off on 138 of ~3,600); the battle pass claim's sound plays when the claim is sent (the original: on
+success); other pickups than weapons play `PickUp`; the Clash round reset sound from the second round; trigger-trigger
+contacts give no footstep (only solid colliders are tested). A note from the original: `FootStepManager` sets
 `_volumeMe` (0.28) on the trigger's own `AudioSource`, which MasterAudio does not play through, so steps are at
 the group's volume for everyone (ported as such).
+
+## Weapon effects (Task 20)
+
+`crates/client/src/weapon_fx.rs` draws each weapon's own effects from `ignored/assets/fx_weapons/`
+(`tools/scripts/weapon_fx_assets.py`: `weapons.ron` says what each of the 97 weapons plays, read from its row of
+`ignored/re/combat/weapons.csv`, its prefab and its stats asset; `fx.ron` holds the particle systems, lines, textures
+and models in `abilities.ron`'s layout, which `ability_art.rs` loads as a pack and runs through Task 18's particle
+port). Without the folder, or with `--without weapon-fx`, `fx.rs` draws the old placeholders (a flash sphere, a line
+tracer, a growing fireball, a ball per projectile, plain numbers).
+
+| Weapon class (`WeaponEffects` subclass; prefabs / weapons) | On a shot (everyone's) | On a hit (mine only: `PlayHitVisualEffects`' `isMine`) |
+|---|---|---|
+| Hitscan (`HitscanWeaponEffects`; 19 prefabs / 82 weapons, one of them the Plasma Rifle, which fires projectiles) | the skin pack's `_shotParticles` (and the systems under them) at the held model's `_weaponFireOrigin`, following the weapon; per hit a bullet (`BulletController`: `Bullet` 200 m/s, `SniperBullet` / `RailgunBullet` 600 m/s, gone after `timeToDestroy` 0.6 s) from 0.5 m ahead of the fire origin when the hit is over 2 m away, with its `TrailRenderer` (0.05 s of the way, width 0.03 x its curve, its colour gradient and material); a shot that hit nothing flies to the range; `UseTrailEffect` (the Hellfire Shotgun) draws `BulletTrailLong` (`RailgunShotFX`: line, clip and particles) instead | when the bullet arrives (or at once within 2 m): `BulletHole` (buildings, props; the shotguns' map hits `BulletHole_Shotgun`), the player's `Pickaxe_Hit_VFX_0`, `Hit_VFX_Shield_0` (armor left) or `Hit_VFX_Shield_break_0` (all armor taken) following the player (`FollowPos`); a second player hit within 0.5 m of a shown one shows nothing; a barrier (the decoy) none |
+| Railgun (`RailgunWeaponEffects`) | shot particles; `_shotFX` (`RailgunDust`) from the fire origin to the last hit when it hit `MaxTargetsHit`, else to its range | at once |
+| Stream (`StreamWeaponEffects`: the flamethrower), Tesla Cannon | the looping shot particles while it fires, stopped two shot intervals after the last shot or on a switch (`ContinuousWeaponEffects`); the Tesla Cannon's forked lightning is not ported (`TeslaCannonWeaponEffects` has no shot particles; no mode gives it) | at once |
+| Melee (pickaxe, fire axe; 13 skins each) | the player's pickaxe skin's swing particles **(inferred: stopped after the swing interval; the `StopSwingEffect` animation event's time is not in the build's clips)** | `Pickaxe_Hit_VFX_Wall` (buildings), the player's hit effects |
+| Projectile (`ProjectileWeaponModel`: RPG, grenade launcher, Kunai, Plasma Rifle, Seeker; the consumables and the LOL Ball have no effects) | shot particles; the projectile prefab's particle systems, `TrailRenderer`s (its way of their `m_Time`) and model (`PrefabHierarchyObject/<prefab>.glb`: Kunai, RPG, Seeker) along its flight, turned along its way; when it ends, the model and trails go and the particles stop emitting | `KunaiHit`, `ArrowHit` (Seeker), `PlasmaRifleBulletHole`; explosions: `ExplosionSpawner._explosionPrefabs` type 1 `GrenadeExplosion_VFX` scaled by the radius (type 2, the snowball's, stays its owner's) |
+
+**Damage numbers** (`FloatingIconManager.CreateDamagePopup`, `DamageNumber.prefab`, `FloatingDamage`): for my hits on
+players, props and barriers (none on builds or the map), 0.4 m above the hit, `LuckiestGuy-Regular` (copied to
+`fx_weapons/fonts/`), white, red for a head shot, blue (0.118, 0.431, 0.984) for a player with armor before the hit
+(`GameProperties`); over `timeToDestroy` 0.5 s the popup's scale is camera distance x 0.002 x the field of view x its
+scale curve (1.6, 2.2, 1.6, 1.5, 1), it travels 0.4 to 0.7 left or right and up `sin(pi t) x 0.5` (both x that scale),
+fading out. **(inferred):** TMP's 3D text is 0.1 world units per point; the popup faces the camera; its 0.25 black
+outline is a shadow here (Bevy text has no outline).
+
+**Placement.** The muzzle sits at the held model's fire origin (the prefab that model comes from: one per weapon type,
+`boot::weapon_prefab`), with the weapon's own shot particles placed relative to its own fire origin; weapons without a
+model use the old muzzle point facing the aim **(inferred)**. Impacts face the surface's normal (three rays at the
+hit); on a player the shot's way back **(inferred: the original's collider normal)**. The hit marker was already 1:1
+(`hud.rs`: the scene's `HitMarkerController` values give no growth).
+
+**(inferred):** a weapon's shot particles restart only once the last play has died (`ParticleSystem.Play()` does nothing
+while the system plays); the sim reports one hit per target, not per pellet, so a shotgun draws one bullet per target it
+hit (and one to the range when it hit nothing), not one per pellet; other players' shots fly to their hits, not to
+their aim point (the original: no raycast for remote shooters). The script bakes each system's `scalingMode` (Hierarchy, Local, Shape) and the prefab
+root's own scale (`BulletHole` 0.06: a pooled prefab keeps it) into the table; speeds stay unscaled (the particle
+port scales sizes and shapes only). Two built-in legacy shaders the weapons use and the abilities do not are mapped
+by their fileIDs: 202 `Particles/Alpha Blended`, 203 `Particles/Alpha Blended Premultiply` **(inferred: the build's
+shader bundle carries both; the ids follow 200 / 201's)**. A mesh-mode system without a mesh (the RPG's second
+`SmokeTrail`) draws no particles, as in Unity.
 
 ## Differences from the original
 
@@ -957,7 +1014,8 @@ the group's volume for everyone (ported as such).
 5. Edit mode: since Task 20 the tiles, the ramp's arrows and the roof's raised tiles are the prefabs' ("Building
    visuals (Task 20)"); `--without building-fx` (or no `fx_building/`) draws the older see-through boxes without
    arrows and with a flat roof grid. A piece of the scene's own builds is not editable.
-6. Weapon effects are placeholders (flash sphere, line tracer, plain numbers). The pieces' opacity by health,
+6. The weapons' effects are the original's since Task 20 ("Weapon effects (Task 20)"; placeholders without
+   `fx_weapons/`). The pieces' opacity by health,
    break fade, shake, creation effect, health bar and the preview's slide are the original's since Task 20
    ("Building visuals (Task 20)"); the abilities' particle systems since Task 18 (`abilities.md` §6).
 7. Lighting is the scene's own since Task 20: its sun, ambient probe, sky and (at High quality) shadow maps, in
@@ -977,7 +1035,8 @@ Wheel cycling; the default pickaxe skin (`Pickaxe_Default`); weapon model
 chosen by `WeaponType`; the old light (`--without post`) and the shadow biases in metres ("Rendering (Task 20)");
 the toon brightness on pieces and ground (`--without post` only); skin names and rarity, the toon model and its
 0.6 brightness, the weapon's world scale in the hand, the remote players' aim point and the head-forward
-limit of the IK ([character.md](character.md) §9); damage number style; the audio's ("Audio (Task 18)").
+limit of the IK ([character.md](character.md) §9); the weapon effects' ("Weapon effects (Task 20)"); the audio's
+("Audio (Task 18)").
 
 ## Open questions
 
