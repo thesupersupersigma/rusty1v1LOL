@@ -4,6 +4,7 @@
 //! The meters' "+" opened the store (coin packs for money): left out.
 use bevy::prelude::*;
 
+use crate::flying_icons::{FlyingIcons, Kind};
 use crate::menu::{set_display, set_text, Flow, Phase, Screens};
 use crate::ui::nav::Screen;
 use crate::ui::{Label, Tree};
@@ -37,6 +38,7 @@ fn shows_currency(s: Screen) -> bool {
 #[allow(clippy::too_many_arguments)]
 fn panel(
     purse: Res<Purse>,
+    flying: Res<FlyingIcons>,
     flow: Res<Flow>,
     screens: Res<Screens>,
     trees: Query<&Tree>,
@@ -54,9 +56,11 @@ fn panel(
     });
     set_display(&mut nodes, top.get(HOLDER), w.is_some());
     let Some(w) = w else { return };
+    // While its icons fly the meter shows the old amount, then counts up (`flying_icons.rs`).
+    let shown = |kind, value| flying.meter(kind).unwrap_or(value);
     for (meter, value, plus) in [
-        ("CoinMeter", w.coins, "dark (1)"),
-        ("LoLTokensMeters", w.tokens, "dark"),
+        ("CoinMeter", shown(Kind::Coins, w.coins), "dark (1)"),
+        ("LoLTokensMeters", shown(Kind::Tokens, w.tokens), "dark"),
     ] {
         let at = |p: &str| top.get(&format!("{HOLDER}/{meter}/Button/{p}"));
         set_text(&mut texts, &labels, at("CoinAmountText (TMP)"), &n0(value));

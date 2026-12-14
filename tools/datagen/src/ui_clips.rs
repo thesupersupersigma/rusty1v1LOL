@@ -24,6 +24,10 @@ pub const CLIPS: &[&str] = &[
     "MegaSpin2",
     "MegaSpin3",
     "RouletteSegmentWin",
+    // Task 20 (B6): `GachaSkinsResultsScreen`'s Animator (`GachaSkinsSuccessBackground.controller`, default state
+    // `MaskedOpening`) and the large popups' (`LargePopupScreen.overrideController`: `PopUp2` → `PopUpLarge`).
+    "MaskedOpening",
+    "PopUpLarge",
 ];
 
 /// Float curve attributes the client applies; the rest (particle modules) are left out.

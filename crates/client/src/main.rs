@@ -34,6 +34,7 @@ mod debug;
 mod edit;
 mod emote_view;
 mod events;
+mod flying_icons;
 mod fx;
 mod hud;
 mod ik;
@@ -63,6 +64,7 @@ mod sim;
 mod skin_fx;
 mod skins;
 mod social;
+mod spin_results;
 mod spins;
 mod storm;
 mod toon;
@@ -239,6 +241,8 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
         .add_plugins((
             boxes::BoxesPlugin,
             roulette::RoulettePlugin,
+            spin_results::SpinResultsPlugin,
+            flying_icons::FlyingIconsPlugin,
             bp_results::BpResultsPlugin,
         ))
         .add_plugins((

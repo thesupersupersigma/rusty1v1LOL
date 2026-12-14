@@ -9,6 +9,7 @@ use rusty1v1_protocol::api::battle_pass::{tier_xp, BattlePass, BattlePassClaim, 
 use rusty1v1_protocol::api::wallet::{Reward, RewardType};
 
 use crate::account::{Account, Pending};
+use crate::flying_icons::{FlyingIcons, Kind};
 use crate::menu::{set_display, set_text, Flow, Phase, Screens};
 use crate::profile::Profile;
 use crate::social::Social;
@@ -33,6 +34,8 @@ pub struct Pass {
     pending: Option<Pending>,
     /// A claim is on its way: its answer pays into the wallet.
     claiming: bool,
+    /// The tier being claimed and its item on the screen (where its coins fly from).
+    claim_from: Option<(usize, Entity)>,
     /// Where the menus were at the last fetch: a fetch whenever that changes.
     seen: Option<(Phase, Screen)>,
     /// The screen's tier items (copies of the scene's first one).
@@ -52,29 +55,6 @@ pub fn icon(r: &Reward) -> &'static str {
     }
 }
 
-/// A reward in words: "150 LOL coins", "25 Quick shards", "1 spin".
-pub fn describe(r: &Reward) -> String {
-    let n = r.amount;
-    match r.kind {
-        RewardType::LOLCoins => format!("{n} LOL coins"),
-        RewardType::LOLTokens => format!("{n} LOL tokens"),
-        RewardType::Spin | RewardType::FreeSpins => {
-            format!("{n} spin{}", if n == 1 { "" } else { "s" })
-        }
-        RewardType::Blueprints => {
-            let champion = r.product.as_deref().unwrap_or("");
-            let name = champion.rsplit('.').next().unwrap_or(champion);
-            let mut c = name.chars();
-            let name = c
-                .next()
-                .map_or(String::new(), |f| f.to_uppercase().chain(c).collect());
-            format!("{n} {name} shards")
-        }
-        RewardType::BPExp => format!("{n} XP"),
-        _ => n.to_string(),
-    }
-}
-
 /// `"{0}d {1}h"` (`_timerDaysTextFormat`) a day or more before the end, else `H:M:S` (`GetFormattedTimeSpan`).
 fn season_left(secs: i64) -> String {
     let s = secs.max(0);
@@ -88,6 +68,7 @@ fn season_left(secs: i64) -> String {
 fn fetch(
     mut pass: ResMut<Pass>,
     mut purse: ResMut<Purse>,
+    mut flying: ResMut<FlyingIcons>,
     account: Res<Account>,
     profile: Res<Profile>,
     flow: Res<Flow>,
@@ -101,6 +82,22 @@ fn fetch(
                     pass.me = Some(bp);
                     pass.at = time.elapsed_secs_f64();
                     if std::mem::take(&mut pass.claiming) {
+                        // `BattlepassItemDisplay.OnClaimed` → `BPRewardClaimDisplayFactory`: coins and tokens are
+                        // `CurrencyBPRewardClaimDisplay` (icons flying from the item to the meter, which had the
+                        // amount before the claim). Shards and spins are not products of the original's pass and
+                        // have no display **(inferred)**: the item's claimed look and the wallet say it.
+                        let from = pass.claim_from.take();
+                        let rewards = from.and_then(|(i, _)| {
+                            Some(pass.me.as_ref()?.tiers.get(i)?.rewards.clone())
+                        });
+                        for r in rewards.into_iter().flatten() {
+                            let (kind, had) = match (r.kind, purse.me.as_ref()) {
+                                (RewardType::LOLCoins, Some(w)) => (Kind::Coins, w.coins),
+                                (RewardType::LOLTokens, Some(w)) => (Kind::Tokens, w.tokens),
+                                _ => continue,
+                            };
+                            flying.fly(kind, from.map(|f| f.1), had, u64::from(r.amount));
+                        }
                         purse.refresh();
                     } else {
                         // Fresh numbers (the screen asks on opening): scroll to them (`ResetView(true)`).
@@ -165,6 +162,7 @@ fn clicks(
                 let body = serde_json::to_string(&BattlePassClaim { tiers: vec![tier] }).ok();
                 pass.pending = account.request(&profile, "POST", "/me/battle-pass/claim", body);
                 pass.claiming = pass.pending.is_some();
+                pass.claim_from = Some((tier, c.entity));
             }
         } else if !t.claimed {
             social.toast(NOT_ENOUGH_XP);
@@ -472,16 +470,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn rewards_in_words_and_the_bar_to_the_next_tier() {
-        assert_eq!(
-            describe(&Reward::new(RewardType::LOLCoins, 150)),
-            "150 LOL coins"
-        );
-        assert_eq!(describe(&Reward::new(RewardType::Spin, 1)), "1 spin");
-        assert_eq!(
-            describe(&Reward::shards("lol.1v1.champions.quick", 25)),
-            "25 Quick shards"
-        );
+    fn the_bar_to_the_next_tier() {
         // 2500 XP: tier 2 reached, 500 of the 1000 to tier 3.
         assert_eq!(to_next(2500), (3, 0.5, "500/1000".into()));
         assert_eq!(to_next(0), (1, 0.0, "0/1000".into()));

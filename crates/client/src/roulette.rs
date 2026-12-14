@@ -10,7 +10,6 @@ use rusty1v1_protocol::api::spins::Slice;
 use rusty1v1_protocol::api::wallet::{Reward, RewardType};
 
 use crate::boxes::Look;
-use crate::social::Social;
 use crate::ui::clip::ClipPlayer;
 use crate::ui::{Clicked, Tree, Ui};
 
@@ -62,13 +61,55 @@ struct Active {
     sound: Option<Entity>,
 }
 
-/// `OrderAccordingWinner` and `SetInitialSegmentData`: which slice each of the 30 segments shows, and the segment
-/// that ends under the picker. The slices fill the segments in turn (`DuplicateItemsToTargetCount`; the original
-/// then grouped them by rarity and type, **(inferred)** away here), shifted so the winner is where the spin ends.
-pub fn layout(slices: usize, winner: usize, spin: usize) -> ([usize; SEGMENTS], usize) {
+/// `IEnumerableExtensions.ToCircularPattern` (`DEC/IEnumerableExtensions.cs:18-43`): the items grouped by `key` (in
+/// the order the keys first appear), each group a stack, dealt out one from each group in turn until they run out.
+fn circular<K: PartialEq>(items: &[usize], key: impl Fn(usize) -> K) -> Vec<usize> {
+    let mut groups: Vec<(K, Vec<usize>)> = Vec::new();
+    for &i in items {
+        match groups.iter_mut().find(|g| g.0 == key(i)) {
+            Some(g) => g.1.push(i),
+            None => groups.push((key(i), vec![i])),
+        }
+    }
+    let mut out = vec![0; items.len()];
+    let mut at = 0;
+    while at < out.len() && !groups.is_empty() {
+        let mut k = 0;
+        while k < groups.len() {
+            // An emptied stack leaves the list and the next one takes its place in this round.
+            match groups[k].1.pop() {
+                Some(i) => {
+                    out[at + k] = i;
+                    k += 1;
+                }
+                None => {
+                    groups.remove(k);
+                }
+            }
+        }
+        at += groups.len();
+    }
+    out
+}
+
+/// `RouletteDataHelper.LootBoxContentToSegmentData` (`DEC/GachaSkins/Roulette/RouletteDataHelper.cs:13-21`): which
+/// slice each of the wheel's 30 data items is. The slices fill 30 in turn (`DuplicateItemsToTargetCount`), then are
+/// dealt out by rarity and by product type (`ToCircularPattern` twice), so the kinds alternate round the wheel.
+/// **(inferred)**: the wheel's products were remote config, so every slice counts as Common and its reward kind
+/// stands for the product type; `DuplicateToMaxType` (which would pad every kind to the largest and switch on the
+/// original's conveyor of more items than segments, `RouletteController.FixedUpdate`) is left out.
+pub fn order(wheel: &[Slice]) -> Vec<usize> {
+    let n = wheel.len().max(1);
+    let filled: Vec<usize> = (0..SEGMENTS).map(|i| i % n).collect();
+    let by_rarity = circular(&filled, |_| ());
+    circular(&by_rarity, |i| wheel.get(i).map(|s| s.reward.kind))
+}
+
+/// `OrderAccordingWinner` and `SetInitialSegmentData`: which slice each of the 30 segments shows (`data`: [`order`]),
+/// and the segment that ends under the picker: the data shifted so the winner is where the spin ends.
+pub fn layout(data: &[usize], winner: usize, spin: usize) -> ([usize; SEGMENTS], usize) {
     let (_, total, offset, start) = SPINS[spin];
     let turns = total.abs() / 360.0 + offset / 360.0;
-    let data: Vec<usize> = (0..SEGMENTS).map(|i| i % slices.max(1)).collect();
     let num = ((SEGMENTS as f32 * turns) % data.len() as f32).round() as usize;
     let win_at = data.iter().position(|&d| d == winner).unwrap_or(0);
     // `ShiftElements(targetShift)`: element i moves to (i + shift) mod n.
@@ -85,38 +126,81 @@ pub fn layout(slices: usize, winner: usize, spin: usize) -> ([usize; SEGMENTS], 
     (segments, (num3 + start) % SEGMENTS)
 }
 
-/// A slice's picture (`RouletteDataHelper.GetProductSprite`: the coin and token packs' tier art **(inferred)** by
-/// amount; shards and spins their reward icons).
-fn picture(r: &Reward) -> &'static str {
+/// A coin or token reward's art by its amount (`LocalProductsData.GetCoinSpriteByAmount`,
+/// `GetLolTokenSpriteByAmount`, `DEC/LocalProductsData.cs:336-344`: the first row of `_coinImageByAmount` /
+/// `_lolTokensImageByAmount` whose `CoinAmount` is over the amount; `EXP/Resources/LocalProductsData.asset`).
+pub fn currency_art(kind: RewardType, amount: u32) -> Option<&'static str> {
+    const COINS: [(u32, &str); 6] = [
+        (0, "coins-1"),
+        (200, "coins-2"),
+        (500, "coins-3"),
+        (770, "coins-4"),
+        (1150, "coins-5"),
+        (2_147_483_647, "coins-6"),
+    ];
+    const TOKENS: [(u32, &str); 2] = [
+        (200, "lol-token-pack-1"),
+        (2_147_483_647, "lol-token-pack-2"),
+    ];
+    let rows: &[(u32, &str)] = match kind {
+        RewardType::LOLCoins => &COINS,
+        RewardType::LOLTokens => &TOKENS,
+        _ => return None,
+    };
+    rows.iter().find(|r| amount < r.0).map(|r| r.1)
+}
+
+/// A reward's picture. Coins and tokens: `RouletteDataHelper.GetProductSprite` is the pack's tier art
+/// (`GetCoinsTiersDefinitionByTier(tier).Sprite`: `coins-1`..`6`, `lol-token-pack-1`/`2`); the tier was the remote
+/// product's, so the original's own art-by-amount table picks it **(inferred)**. Shards and spins were never
+/// products of the original's wheel: their reward icons **(inferred)**.
+pub fn picture(r: &Reward) -> &'static str {
     match r.kind {
-        RewardType::LOLCoins if r.amount <= 100 => "coins-1",
-        RewardType::LOLCoins if r.amount <= 250 => "coins-2",
-        RewardType::LOLCoins => "coins-3",
-        RewardType::LOLTokens => "lol-token-pack-1",
         RewardType::Blueprints => "BluePrints_Icon_Champion",
-        _ => "free-spin-icon-p1",
+        k => currency_art(k, r.amount).unwrap_or("free-spin-icon-p1"),
     }
 }
 
-/// A slice's name (`GetSegmentTitleAccordingProduct`: a currency's name, else the product's rarity) **(inferred)**.
-fn title(r: &Reward) -> &'static str {
+/// A reward's name: a currency's `LocalizedCurrencyName` (`GetSegmentTitleAccordingProduct`; `CoinsPackProductData`:
+/// table `Products currency`, `cureency_name_lol_coins` "LOL Coins"; `LoLTokensProductData`: `currency_name_gems`
+/// "Gems"). Shards and spins (not products of the original, which names every other slice by its rarity):
+/// **(inferred)** names.
+pub fn title(ui: &Ui, r: &Reward) -> String {
+    let currency = |key, default: &str| {
+        (ui.texts.entry("Products currency", key))
+            .unwrap_or(default)
+            .to_owned()
+    };
     match r.kind {
-        RewardType::LOLCoins => "LOL Coins",
-        RewardType::LOLTokens => "LOL Tokens",
-        RewardType::Blueprints => "Shards",
-        _ => "Free Spin",
+        RewardType::LOLCoins => currency(671_300_612_096, "LOL Coins"),
+        RewardType::LOLTokens => currency(107_212_861_440, "Gems"),
+        RewardType::Blueprints => "Shards".to_owned(),
+        _ => "Free Spin".to_owned(),
     }
 }
 
+/// `ProductType.IsCurrencyProduct` (Coins, LoLTokens): the slice's amount plate and `Image_Product_Resource`.
 fn currency(r: &Reward) -> bool {
     matches!(r.kind, RewardType::LOLCoins | RewardType::LOLTokens)
+}
+
+/// A slice's colour: `GachaSkinsUIConfig._productUIConfig[type][rarity]._rouletteScreenConfig.
+/// _segmentBackgroundColor` (`EXP/MonoBehaviour/GachaSkinsUIConfig.asset`, rarity Common **(inferred)**: the
+/// product's was remote): Coins, LoLTokens; shards as Champion and spins as None **(inferred)**.
+fn segment_color(r: &Reward) -> [f32; 4] {
+    match r.kind {
+        RewardType::LOLCoins => [0.976_470_65, 0.784_313_8, 0.0, 1.0],
+        RewardType::LOLTokens => [0.792_156_9, 0.403_921_57, 0.819_607_85, 1.0],
+        RewardType::Blueprints => [0.423_529_45, 0.741_176_5, 0.631_372_6, 1.0],
+        _ => [0.450_980_4, 0.372_549_03, 1.0, 1.0],
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
 fn run(
     mut commands: Commands,
     mut roulette: ResMut<Roulette>,
-    mut social: ResMut<Social>,
+    mut results: ResMut<crate::spin_results::SpinResults>,
     mut clicked: MessageReader<Clicked>,
     mut players: Query<&mut ClipPlayer>,
     trees: Query<&Tree>,
@@ -168,11 +252,12 @@ fn run(
     let at = |p: &str| tree.get(p);
     if !a.started {
         a.started = true;
-        let (segments, win) = layout(a.wheel.len(), a.slice, a.clip);
+        let (segments, win) = layout(&order(&a.wheel), a.slice, a.clip);
         for (k, &d) in segments.iter().enumerate() {
             let Some(s) = a.wheel.get(d) else { continue };
             let seg = format!("{WHEEL}/RouletteSegment_{k}/Image_BG");
             // `RouletteView.SetData`.
+            look.tint(at(&seg), segment_color(&s.reward));
             look.show(at(&format!("{seg}/Jackpot")), false);
             look.show(at(&format!("{seg}/ProductsImagesHolder/empty")), false);
             let res = format!("{seg}/ProductsImagesHolder/Image_Product_Resource");
@@ -194,7 +279,7 @@ fn run(
                 at(&format!(
                     "{WHEEL}/Names/Text_Product_Anchor_{k}/Text_Product-1"
                 )),
-                title(&s.reward),
+                &title(&ui, &s.reward),
             );
         }
         look.text(at("Counter"), "");
@@ -256,11 +341,8 @@ fn run(
     }
     let win_done = players.iter().filter(|p| p.tree == a.tree).all(|p| p.done);
     if a.spin.is_none() && win_done {
-        // The results screen (`GachaSkinsResults`) is not converted: the toast says what the spin paid **(inferred)**.
-        social.toast(format!(
-            "You won {}!",
-            crate::battle_pass::describe(&a.reward)
-        ));
+        // `RouletteSpinHandler.SpinRoulette` (`DEC/GachaSkins/RouletteSpinHandler.cs:79`): the results screen.
+        results.show(a.reward.clone());
         commands.entity(a.holder).despawn();
         roulette.active = None;
     }
@@ -307,22 +389,81 @@ mod tests {
         assert_eq!(SPIN_SOUNDS.len(), SPINS.len());
     }
 
+    fn wheel() -> Vec<Slice> {
+        // `rewards.ron`'s wheel: coins x3, tokens x2, shards x2, a spin.
+        use RewardType::{Blueprints as B, LOLCoins as C, LOLTokens as T, Spin as S};
+        [C, C, C, T, T, B, B, S]
+            .into_iter()
+            .map(|kind| Slice {
+                reward: Reward {
+                    kind,
+                    amount: 1,
+                    product: None,
+                },
+                weight: 1,
+            })
+            .collect()
+    }
+
     #[test]
     fn the_winner_lands_under_the_picker() {
+        let data = order(&wheel());
         // MegaSpin3: 831.9441 / 360 turns = 2.3110; 30 x 2.3110 = 69.33 → 69, 69 mod 30 = 9; starting segment 0:
         // segment 9 ends at the top (the clip's last rotation, -111.94 degrees, puts 12 x 9 - 111.94 = -3.94 there).
         for winner in 0..8 {
-            let (segments, at) = layout(8, winner, 2);
+            let (segments, at) = layout(&data, winner, 2);
             assert_eq!(at, 9);
             assert_eq!(segments[at], winner, "slice {winner}");
         }
         // MegaSpin1: 30 x (974.0592 + 3.1798) / 360 = 81.44 → 81 mod 30 = 21, + 22 = segment 13.
-        let (segments, at) = layout(8, 5, 0);
+        let (segments, at) = layout(&data, 5, 0);
         assert_eq!((at, segments[at]), (13, 5));
         // Every slice is on the wheel (30 segments, 8 slices: each 3 or 4 times).
         for s in 0..8 {
             let n = segments.iter().filter(|&&d| d == s).count();
             assert!((3..=4).contains(&n), "{s}: {n}");
         }
+    }
+
+    #[test]
+    fn the_slices_are_dealt_out_by_kind() {
+        // `ToCircularPattern`, three groups of 3, 2 and 1 (stacks: the last of each group first):
+        // round 1: c, e, f; round 2: b, d (f's stack is empty and leaves); round 3: a (d's leaves).
+        let key = |i: usize| [0, 0, 0, 1, 1, 2][i];
+        assert_eq!(circular(&[0, 1, 2, 3, 4, 5], key), [2, 4, 5, 1, 3, 0]);
+        // The wheel: 30 items are slices 0..7 in turn: coins (0-2) 12 times, tokens (3-4) 8, shards (5-6) 4 + 3 = 7,
+        // the spin (7) 3. One rarity: the first pass only reverses them (5, 4, 3, 2, 1, 0, 7, 6, ...), so the kinds
+        // first appear as shards, tokens, coins, spin. Dealt in turn: B T C S three times (the spins are out), B T C
+        // four times (the shards are out, 7 tokens gone), T C once, then the last four coins.
+        let wheel = wheel();
+        let kinds: String = order(&wheel)
+            .iter()
+            .map(|&i| match wheel[i].reward.kind {
+                RewardType::LOLCoins => 'C',
+                RewardType::LOLTokens => 'T',
+                RewardType::Blueprints => 'B',
+                _ => 'S',
+            })
+            .collect();
+        assert_eq!(kinds, "BTCSBTCSBTCSBTCBTCBTCBTCTCCCCC");
+    }
+
+    #[test]
+    fn coins_and_tokens_wear_the_art_of_their_amount() {
+        // `_coinImageByAmount`: 0, 200, 500, 770, 1150, int.MaxValue → coins-1..6; the first row over the amount
+        // (so never coins-1: no amount is under 0).
+        let coins = |n| currency_art(RewardType::LOLCoins, n).unwrap();
+        assert_eq!([coins(0), coins(100), coins(199)], ["coins-2"; 3]);
+        assert_eq!([coins(200), coins(250), coins(499)], ["coins-3"; 3]);
+        assert_eq!([coins(500), coins(769)], ["coins-4"; 2]);
+        assert_eq!(
+            [coins(770), coins(1000), coins(1150)],
+            ["coins-5", "coins-5", "coins-6"]
+        );
+        // `_lolTokensImageByAmount`: 200, int.MaxValue.
+        let tokens = |n| currency_art(RewardType::LOLTokens, n).unwrap();
+        assert_eq!([tokens(50), tokens(199)], ["lol-token-pack-1"; 2]);
+        assert_eq!(tokens(200), "lol-token-pack-2");
+        assert_eq!(currency_art(RewardType::Spin, 1), None);
     }
 }

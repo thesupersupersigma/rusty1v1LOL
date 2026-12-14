@@ -412,7 +412,13 @@ fn clicks(
                     Some(_) if view.popup.is_none() => {
                         if let Some(ui) = ui.as_deref() {
                             let h = holder(&mut commands, 30);
-                            ui.spawn(&mut commands, &server, "box_popup", h, true);
+                            if let Some(t) = ui.spawn(&mut commands, &server, "box_popup", h, true)
+                            {
+                                // Its Animator (`LargePopupScreen.overrideController`: `PopUp2` → `PopUpLarge`)
+                                // plays once when the popup is switched on: `Popup` 0.9 → 1.025 → 1.
+                                let pop = ClipPlayer::new(t, "box_popup", "", &["PopUpLarge"]);
+                                commands.spawn(pop);
+                            }
                             view.popup = Some((slot, h));
                         }
                     }

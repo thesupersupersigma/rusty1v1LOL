@@ -196,6 +196,17 @@ const SCREENS: &[(&str, &str, i64, &[i64])] = &[
     // The daily spin's roulette (`RouletteSpinHandler` → `RouletteService`: the addressable `Popups/Canvas_Roullete`,
     // `RouletteScreen`, `GachaSkinsRoulette`). A prefab, read like a scene.
     ("roulette", "Canvas_Roullete", 1709254077376921, &[]),
+    // Task 20 (B6, `docs/port/ui.md` §20): OverlayCanvas/GachaSkinsResultsScreen (`GachaSkinsResults`, what a spin
+    // paid) without the champion's ability panels, the win rays and the 3D item, equipment and presenter rigs, and
+    // its background BackgroundCanvas/"GachaSkinsSuccessBackground " (`_bg`, `_bgCharacterHolder`) without the
+    // particles and the character's model (drawn by the client).
+    (
+        "spin_results",
+        "MainMenu",
+        40719,
+        &[57110, 122417, 116901, 126752, 116726],
+    ),
+    ("spin_results_background", "MainMenu", 4206, &[3401, 63798]),
 ];
 
 /// Like `KEEP_FIRST`, by GameObject: the trophy road's `Content` #42652 (a spacer and 74 tier items), the battle
@@ -248,6 +259,17 @@ const MENU_SPRITES: &[&str] = &[
     "banner-christmas2021",
     "coins-2",
     "lol-token-pack-1",
+    // Task 20 (B6): the coin and token art by amount (`LocalProductsData._coinImageByAmount`,
+    // `_lolTokensImageByAmount`: the roulette's slices and the results screen) and the results screen's backgrounds
+    // (`GachaSkinsUIConfig._productUIConfig[type][rarity]._resultsScreenConfig._bgImage`).
+    "coins-3",
+    "coins-4",
+    "coins-5",
+    "coins-6",
+    "lol-token-pack-2",
+    "lol coins",
+    "tokens",
+    "gray",
 ];
 
 #[derive(Deserialize)]
