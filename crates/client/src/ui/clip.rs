@@ -123,11 +123,26 @@ pub struct Fade<'w, 's> {
     commands: Commands<'w, 's>,
     pub images: Query<'w, 's, &'static mut ImageNode>,
     pub colors: Query<'w, 's, &'static mut TextColor>,
+    /// A sprite-less `Image` is drawn as its node's background colour (`ui::spawn`).
+    backgrounds: Query<'w, 's, &'static mut BackgroundColor>,
     kids: Query<'w, 's, &'static Children>,
     bases: Query<'w, 's, &'static GroupBase>,
 }
 
 impl Fade<'_, '_> {
+    /// The colour of the `Image` drawn at `e`: its sprite's tint, or the background colour of one without a sprite.
+    pub fn graphic(&mut self, e: Entity) -> Option<Mut<'_, Color>> {
+        if self.images.contains(e) {
+            return self
+                .images
+                .get_mut(e)
+                .ok()
+                .map(|i| i.map_unchanged(|i| &mut i.color));
+        }
+        let b = self.backgrounds.get_mut(e).ok()?;
+        Some(b.map_unchanged(|b| &mut b.0))
+    }
+
     /// Every image and text at or under `e` at its own alpha times `v`. A graphic's own alpha is the one it has
     /// the first time it is faded (other code may set it back each frame: the result is the same).
     pub fn group(&mut self, e: Entity, v: f32) {
@@ -137,10 +152,10 @@ impl Fade<'_, '_> {
                 stack.extend(c.iter());
             }
             let base = self.bases.get(x).ok().map(|b| b.0);
-            let own = if let Ok(mut i) = self.images.get_mut(x) {
-                let own = base.unwrap_or(i.color.alpha());
-                if i.color.alpha() != own * v {
-                    i.color.set_alpha(own * v);
+            let own = if let Some(mut c) = self.graphic(x) {
+                let own = base.unwrap_or(c.alpha());
+                if c.alpha() != own * v {
+                    c.set_alpha(own * v);
                 }
                 own
             } else if let Ok(mut t) = self.colors.get_mut(x) {
@@ -196,8 +211,8 @@ impl Paint<'_, '_> {
             if let Some(mut t) = label.and_then(|l| self.fade.colors.get_mut(l).ok()) {
                 set(&mut t.0);
             }
-        } else if let Ok(mut img) = self.fade.images.get_mut(e) {
-            set(&mut img.color);
+        } else if let Some(mut c) = self.fade.graphic(e) {
+            set(&mut c);
         }
     }
 }
@@ -300,11 +315,12 @@ fn play(
                     "m_Alpha" if p.group => paint.fade.group(e, v),
                     "m_Color.a" | "m_Alpha" | "m_fontColor.a" => {
                         if c.prop != "m_fontColor.a" {
-                            if let Ok(mut img) = paint.fade.images.get_mut(e) {
-                                img.color.set_alpha(v);
+                            if let Some(mut color) = paint.fade.graphic(e) {
+                                color.set_alpha(v);
                             }
                         }
-                        if c.prop != "m_Color.a" || paint.fade.images.get(e).is_err() {
+                        let image = paint.fade.graphic(e).is_some();
+                        if c.prop != "m_Color.a" || !image {
                             let label = paint.labels.get(e).ok().map(|l| l.0);
                             if let Some(mut tc) =
                                 label.and_then(|l| paint.fade.colors.get_mut(l).ok())
