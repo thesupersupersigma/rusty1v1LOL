@@ -41,11 +41,11 @@ Status:
 | System | Original | Status | Where / why |
 |---|---|---|---|
 | The 24 playable scenes' collision (boxes, mesh and convex colliders, layers per the matrix) | scene YAML | 1:1 | `datagen` → `data/original/maps/*.ron`, `sim.md` "Map" |
-| Map art (meshes, materials, static batching) | URP scenes | 1:1 meshes and textures; lighting simplified | `client.md` "Map art"; one directional light, no shadows, skybox or URP post effects (`client.md` differences 7) |
+| Map art (meshes, materials, static batching) | URP scenes | 1:1 meshes and textures; the scenes' own light since Task 20 | `client.md` "Map art", "Rendering (Task 20)"; not drawn: props' point lights, the reflection probe on URP Lit (`client.md` differences 7) |
 | Destructible scene builds, explosive props, moving platforms, bounce pads, doors | scene objects | 1:1 | `modes-plan.md` §5, Task 13 |
 | Map bounds (`PlayerBoundaries`) | box per map | 1:1, without parkour checkpoints | `sim.md` differences 8 |
 | Players block each other | `DynamicsManager.asset` layer matrix | 1:1 (Task 18) | `sim.md` "Players block each other" |
-| Shadows, skybox, post-processing | URP | missing | needs a real GPU to judge (`client.md` open questions 3); WebGL2 allows one light |
+| Shadows, skybox, post-processing | URP | 1:1 (Task 20): the High pipeline asset's shadow maps (50 m, 2 cascades, soft/hard and strength per light; Low, Medium: none), each scene's sky baked from its material, its sun and ambient probe in gamma space; no post-processing, as the original has none; **(inferred)** the shadow biases in metres; web: one cascade | `client.md` "Rendering (Task 20)"; switches `shadows`, `skybox`, `post`; the look on a real GPU → Task 22 |
 
 ## 3. Player and movement
 
@@ -59,7 +59,7 @@ Status:
 | Hitboxes | bone colliders per skin (`InitializePlayerHitBoxSize`) | 1:1 colliders (shapes, sizes, layers, the `Head` tag, nearest hit decides; Task 20); where the bone colliders stand (inferred): a reference pose per stance, not the running animation; three skin packs' small differences not ported | `sim.md` "Task 20", differences 6 |
 | Character model and animator (47 parameters, 6 layers, masks) | `PolyPlayer`, its controller | 1:1 | `character.md` §9 |
 | Aim IK (`PlayerIK`), weapon grips | `PlayerIK` | 1:1; head-forward limit (inferred) | `character.md` §9 |
-| Foot IK | Invector | missing | `client.md` differences 1 |
+| Foot IK | Invector | not in the build (Task 20): no `OnAnimatorIK`, only the hands' `vIKSolver`s (`DEC/PlayerIK.cs:260-264`); the states' `m_IKOnFeet` only pins retargeted feet to the clip, which the bake already does | `character.md` §9 "Gaps" |
 | God mode while waiting to dive (`SetGodMode`) | `PlayerController.cs:396-402` | 1:1 (Task 20: a flight, no invulnerability; no mode of the build sets `DoPlayersStartInDiveState`) | `modes-br.md` §2, `sim.md` differences 3 |
 | Emotes, stickers | `EmoteManager` | 1:1 | `skins.md` §8 |
 | Kill cam, spectating | `SpectateManager` | 1:1 spectating; the kill cam not in the PC build's flow **(inferred)** | `client.md` differences 2 |
@@ -169,7 +169,7 @@ Status:
 | Ability sounds | `*UX.asset` | 1:1 | §6 |
 | Weapon effects (muzzle flash, tracers, impacts), hit effects | particle prefabs | (inferred) placeholders | `client.md` differences 6; Task 18 B3 |
 | Ability particle effects | particle prefabs | 1:1 (Task 18 B3, see §6) | `abilities.md` §6 |
-| Zone / storm visuals, BR platform | materials | 1:1 geometry, simplified shading | `modes-br.md`, `modes-zone.md` |
+| Zone / storm visuals, BR platform | materials | 1:1 (Task 20): `Zone_Shader` and `DissolvePlatform` from the build's compiled code; without the reflection probe's 2 % and the dissolve's particles | `modes-zone.md` §5, `modes-br.md` §7; switch `storm` |
 | Win / defeat transition animation, slow motion | animation curves | missing | `ui.md` §3 overlays |
 
 ## 11. Input devices
