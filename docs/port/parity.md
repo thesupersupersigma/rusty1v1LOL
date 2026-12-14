@@ -162,12 +162,12 @@ Status:
 
 | System | Original | Status | Where / why |
 |---|---|---|---|
-| Weapon, building and hit sounds | MasterAudio sound groups, each weapon's `WeaponSoundSettings` | 1:1 groups, clips, volumes, 2D/3D and rolloff per weapon and event (Task 18 B6); missing: the empty-clip click, railgun charge, Seeker lock-on, the flamethrower's loop, voice limits and random pitch | `client.md` "Audio (Task 18)" |
-| Footsteps, landing, UI clicks, match and BR sounds | `FootStepManager`, `ButtonBehaviourOnAction`, HUD groups | 1:1 groups and events (Task 18 B6); footstep contact (inferred: the foot sphere at the feet's height) | `client.md` "Audio (Task 18)" |
+| Weapon, building and hit sounds | MasterAudio sound groups, each weapon's `WeaponSoundSettings` | 1:1 groups, clips, volumes, 2D/3D and rolloff per weapon and event (Task 18 B6); MasterAudio's voices (weights, retrigger, polyphony and replay limits, bus voice limits), random pitch and volume, the empty-clip click, the flamethrower's loop, the trail shot, the railgun's fire sound, the Seeker lock-on (Task 20 B5; B-19: the weapons' own sounds now play); the railgun's charge waits for the sim's railgun channel (not ported; no mode gives the railgun) | `client.md` "Audio (Task 18)" |
+| Footsteps, landing, UI clicks, match and BR sounds | `FootStepManager`, `ButtonBehaviourOnAction`, HUD groups | 1:1 groups and events (Task 18 B6); footstep contact 1:1: the foot spheres (`m_Center`, radius) entering the `_stepLayers` colliders (Task 20 B5) | `client.md` "Audio (Task 18)" |
 | Music (menu, match, BR waiting phase, victory) | MasterAudio playlists, `MainMenuBackgroundMusicController`, `BRWaitingPhaseBackgroundMusicController` | 1:1 playlists, crossfade, fades and which screens play what (Task 18 B6); the music slider works | `client.md` "Audio (Task 18)" |
 | Door sounds | `DoorOption` | 1:1 (Task 18 B6) | `client.md` "Audio (Task 18)" |
 | Ability sounds | `*UX.asset` | 1:1 | §6 |
-| Weapon effects (muzzle flash, tracers, impacts), hit effects | particle prefabs | (inferred) placeholders | `client.md` differences 6; Task 18 B3 |
+| Weapon effects (muzzle flash, tracers, impacts), hit effects | particle prefabs | 1:1 (Task 20 B5): all 97 weapons from their prefabs: the skin's shot particles, bullets and their trails, trail lines, impacts per hit type, the player's hit and shield effects, explosions, the projectiles' particles, trails and models, the damage numbers (B-20); (inferred) a player hit's normal, one bullet per target hit (the sim reports no pellets), the damage number's TMP size and outline, shaders 202/203; the Tesla Cannon's lightning missing (no mode gives it) | `client.md` "Weapon effects (Task 20)" |
 | Ability particle effects | particle prefabs | 1:1 (Task 18 B3, see §6) | `abilities.md` §6 |
 | Zone / storm visuals, BR platform | materials | 1:1 (Task 20): `Zone_Shader` and `DissolvePlatform` from the build's compiled code; without the reflection probe's 2 % and the dissolve's particles | `modes-zone.md` §5, `modes-br.md` §7; switch `storm` |
 | Win / defeat transition animation, slow motion | animation curves | 1:1 (Task 20 B4); the slow motion is drawn only (the game clock; the sim and server keep real time) | `ui.md` §21.4 |
@@ -263,9 +263,9 @@ Three (inferred) rows turned out to be answerable from the build (checked 2026-1
 | Kill-feed animations, HUD effects (vignette, speed lines) (§8) | 1:1 (B4, Task 20); the effects' UI particles missing | stays: needs a particle renderer inside the UI canvas |
 | Win / defeat transition animation, slow motion (§8, §10) | 1:1 (B4, Task 20) | done |
 | Gamepad: menu navigation, stick dead zone (§11); button glyphs on the Controller tab (§8); magnetic aim assist (§4) | 1:1 / (inferred) (B4, Task 20) | a real pad: Task 22 |
-| Weapon sounds: empty-clip click, railgun charge, Seeker lock-on, flamethrower loop, voice limits, random pitch (§10) | missing | **B5** |
-| Weapon effects (muzzle flash, tracers, impacts), hit effects (§10) | (inferred) placeholders | **B5**: the weapons' particle prefabs through Task 18's particle port |
-| Footstep contact (§10) | (inferred) | **B5** re-checks `FootStepManager` |
+| Weapon sounds: empty-clip click, railgun charge, Seeker lock-on, flamethrower loop, voice limits, random pitch (§10) | 1:1 (Task 20) but the railgun's charge | **B5** done; the charge needs the sim's railgun channel (`WeaponsController.TryFireWeapon` → `StartChannelling(Railgun)`), unreachable (no mode gives the railgun) |
+| Weapon effects (muzzle flash, tracers, impacts), hit effects (§10) | 1:1 (Task 20) | **B5** done: the weapons' particle prefabs through Task 18's particle port; the look → Task 22 |
+| Footstep contact (§10) | 1:1 (Task 20) | **B5** done: the step layers' colliders (`FootStepManager._stepLayers`) |
 | Friendly battles (§1) | missing | **B6** |
 | Zombies best-wave record (§1, §9) | missing | **B6** |
 | Daily spin: slice art and names, spin sounds, `GachaSkinsResults` (§8) | (inferred) / missing | **B6** |
