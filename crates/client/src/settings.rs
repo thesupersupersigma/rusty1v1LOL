@@ -180,6 +180,17 @@ const PROTECTED: [Binding; 2] = [
 const MULTIPLE: [&str; 2] = ["RightButton", "Wheel"];
 const LISTEN_SECONDS: f32 = 3.0;
 
+/// A binding is waiting for its key or button (`RebindManager.IsRebinding`): the gamepad's Back does not close
+/// the settings then (`ui/padnav.rs`).
+#[derive(Resource, Default)]
+pub struct Rebinding(pub bool);
+
+fn rebinding(page: Res<Page>, mut r: ResMut<Rebinding>) {
+    if r.0 != page.listening.is_some() {
+        r.0 = page.listening.is_some();
+    }
+}
+
 #[derive(Resource, Default)]
 struct Page {
     /// The settings tree this was set up for.
@@ -200,6 +211,8 @@ struct Page {
     keys: Vec<(Entity, Entity)>,
     /// The controller's `ActionDisplay`s and their key texts, in `PAD_KEYS` order.
     pad_keys: Vec<(Entity, Entity)>,
+    /// Each one's `ControllerKeyImage` (the button's glyph while a gamepad is connected, Task 20).
+    pad_glyphs: Vec<Option<Entity>>,
     /// The quality bars and their colour when off.
     bars: Vec<(Entity, Color)>,
     server: Option<Entity>,
@@ -401,10 +414,10 @@ fn setup(
             page.keys.push((key, t));
         }
     }
-    // The controller's: every `ActionDisplay` of the two columns of each category, the key as text
-    // (`ActionDisplay.UpdateDisplay` falls back to `elementIdentifierName` without a glyph; the glyph
-    // sprites of `GlyphsSettings.asset` are not converted).
+    // The controller's: every `ActionDisplay` of the two columns of each category: the button's glyph with a
+    // gamepad connected, else its name as text (`ActionDisplay.UpdateDisplay`; `show` decides).
     page.pad_keys.clear();
+    page.pad_glyphs.clear();
     for (cat, cols) in [
         ("Shooting", ["Shooting1", "Shooting2"]),
         ("Building", ["Building1", "Building2"]),
@@ -412,16 +425,17 @@ fn setup(
         for col in cols {
             let path = format!("{CTRL}/ControllerKeys/Categories/{cat}/{col}");
             for key in tree.get(&path).map(children).unwrap_or_default() {
-                let mut text = None;
+                let (mut text, mut glyph) = (None, None);
                 for c in children(key) {
                     match name_of(c).as_deref() {
                         Some("WText (TMP)") => text = Some(c),
-                        Some("ControllerKeyImage") => set_display(&mut nodes, Some(c), false),
+                        Some("ControllerKeyImage") => glyph = Some(c),
                         _ => {}
                     }
                 }
                 if let Some(t) = text {
                     page.pad_keys.push((key, t));
+                    page.pad_glyphs.push(glyph);
                 }
             }
         }
@@ -709,6 +723,7 @@ fn show(
     mut fonts: Query<&mut TextFont>,
     labels: Query<&Label>,
     pads: Query<(), With<bevy::input::gamepad::Gamepad>>,
+    (server, nav): (Res<AssetServer>, Res<crate::ui::padnav::PadNav>),
 ) {
     let Some(tree) = screens.get("settings").and_then(|e| trees.get(e).ok()) else {
         return;
@@ -848,19 +863,33 @@ fn show(
         .and_then(|n| Some((Vec2::from(n.rect.size), n.text.as_ref()?.auto_size?)));
     for (i, (_, text)) in page.pad_keys.iter().enumerate() {
         let (cat, id, negative) = PAD_KEYS[i];
-        let label = if page.pad_listening && page.listening.is_some_and(|l| l.0 == i) {
-            "...".to_owned()
-        } else {
-            actions
-                .iter()
-                .find(|a| a.id == id)
-                .and_then(|a| {
-                    crate::pad::elements(a, cat, negative, &s.pad.bindings)
-                        .into_iter()
-                        .next()
-                })
-                .map(|e| crate::pad::label(&e).to_owned())
-                .unwrap_or_default()
+        let listening = page.pad_listening && page.listening.is_some_and(|l| l.0 == i);
+        let element = actions.iter().find(|a| a.id == id).and_then(|a| {
+            crate::pad::elements(a, cat, negative, &s.pad.bindings)
+                .into_iter()
+                .next()
+        });
+        // `InputManager.GetActionGlyph`: with a controller connected, the element's glyph of
+        // `GlyphsSettings` (`ui.ron` `glyphs`); without one, or for an element without a glyph, its name.
+        let glyph = element
+            .as_deref()
+            .filter(|_| !listening && !pads.is_empty())
+            .and_then(|e| ui.file.glyphs.get(crate::pad::glyph_key(e, nav.sony)));
+        let image = page.pad_glyphs.get(i).copied().flatten();
+        set_display(&mut nodes, image, glyph.is_some());
+        if let (Some(g), Some(mut img)) = (glyph, image.and_then(|e| images.get_mut(e).ok())) {
+            let h = server.load(format!("{}/sprites/{g}.png", crate::ui::ART));
+            if img.image != h {
+                img.image = h;
+            }
+        }
+        let label = match (listening, glyph, &element) {
+            (true, ..) => "...".to_owned(),
+            (_, Some(_), _) => String::new(),
+            (_, None, e) => e
+                .as_deref()
+                .map(|e| crate::pad::label(e).to_owned())
+                .unwrap_or_default(),
         };
         set_text(&mut texts, &labels, Some(*text), &label);
         if let Some((size, range)) = pad_box {
@@ -983,6 +1012,8 @@ pub struct SettingsPlugin;
 impl Plugin for SettingsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Page>()
+            .init_resource::<Rebinding>()
+            .add_systems(Update, rebinding)
             .add_systems(
                 Update,
                 (setup, clicks, listen, fields, sliders, show, fps_counter)

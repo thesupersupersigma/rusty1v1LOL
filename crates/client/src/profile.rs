@@ -55,6 +55,9 @@ pub struct PadSettings {
     pub look_acceleration: bool,
     pub auto_aim: bool,
     pub edit_on_release: bool,
+    /// `ControllerSettings.AimAssistSettings.UseLegacyAimAssist` (Task 20): the "magnetic" aim assist instead of
+    /// the follower. Off, as the original's code has it (its remote config could turn it on); no screen sets it.
+    pub legacy_aim_assist: bool,
     /// The player's gamepad bindings by `pad::pole` (`0:2+`: map category, action, pole) to a Rewired
     /// element name, `""` for none; the original's for the others.
     pub bindings: BTreeMap<String, String>,
@@ -72,6 +75,7 @@ impl Default for PadSettings {
             look_acceleration: true,
             auto_aim: true,
             edit_on_release: true,
+            legacy_aim_assist: false,
             bindings: BTreeMap::new(),
         }
     }

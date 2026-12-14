@@ -4,6 +4,7 @@
 pub mod clip;
 pub mod layout;
 pub mod nav;
+pub mod padnav;
 pub mod radial;
 pub mod text;
 
@@ -1019,6 +1020,7 @@ impl Plugin for UiPlugin {
             );
         radial::build(app);
         app.add_plugins(clip::ClipPlugin);
+        padnav::build(app);
     }
 }
 

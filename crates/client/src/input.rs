@@ -497,7 +497,7 @@ fn collect(
     pad: Res<Pad>,
     mut assist: ResMut<Assist>,
     game: Option<Res<crate::boot::Game>>,
-    time: Res<Time>,
+    time: Res<Time<Virtual>>,
     mut memory: Local<PadMemory>,
 ) {
     if sim.scripted() {
@@ -523,7 +523,7 @@ fn collect(
     if let Some(game) = game {
         let accel = &game.data.player.look_acceleration;
         let s = &profile.settings;
-        let dt = time.delta_secs();
+        let dt = (time.delta_secs(), time.relative_speed());
         pad_input(
             &pad,
             &sim,
@@ -588,7 +588,7 @@ fn pad_input(
     sim: &Sim,
     s: &Settings,
     accel: &rusty1v1_data::player::LookAccelerationParams,
-    dt: f32,
+    dt: (f32, f32),
     controls: &mut Controls,
     look: &mut Look,
     assist: &mut Assist,
@@ -645,11 +645,17 @@ fn pad_input(
         building: a.building.is_some(),
         editing: controls.editing,
     };
-    let deg = stick_degrees(pad.right, &s.pad, s.sniper_aim, accel, st, dt);
-    look.turn(Vec2::new(deg.x, -deg.y), Vec2::ONE);
+    // `dt.1`: `Time.timeScale`, once more on top of the scaled frame time (`InputCalculations.cs:93-94`): the
+    // stick turns slower still in the match end's slow motion.
+    let deg = stick_degrees(pad.right, &s.pad, s.sniper_aim, accel, st, dt.0) * dt.1;
+    // `WeaponsController.AllowCameraMovement`: on a target, the magnetic assist's move is the whole turn.
+    let legacy = s.pad.legacy_aim_assist.then_some(dt.0);
+    if legacy.is_none() || assist.pending().is_none() {
+        look.turn(Vec2::new(deg.x, -deg.y), Vec2::ONE);
+    }
     if pad.last_used && s.pad.auto_aim && a.building.is_none() {
         let shooting = pad.held.contains(&Action::Fire);
-        aim_assist(sim, a, look, assist, deg, shooting, scoped);
+        aim_assist(sim, a, look, assist, deg, shooting, scoped, legacy);
     } else {
         assist.stop();
     }
@@ -668,6 +674,7 @@ fn aim_assist(
     input: Vec2,
     shooting: bool,
     scoped: bool,
+    legacy: Option<f32>,
 ) {
     let w = sim.world();
     let cfg = &w.cfg;
@@ -709,7 +716,7 @@ fn aim_assist(
         .min_by(|x, y| x.0.total_cmp(&y.0));
     match hit {
         Some((_, target)) => {
-            assist.track(&view, a.pos, target, input, shooting);
+            assist.track(&view, a.pos, target, input, shooting, legacy);
         }
         None => assist.stop(),
     }
@@ -737,6 +744,10 @@ impl Plugin for InputPlugin {
                     .chain()
                     .after(bevy::input::InputSystems)
                     .run_if(resource_exists::<Sim>),
+            )
+            .add_systems(
+                PreUpdate,
+                crate::pad::raw_axes.before(bevy::input::InputSystems),
             );
     }
 }

@@ -12,7 +12,8 @@
 //!
 //! A step that waits more than 180 s fails the run.
 use bevy::input::gamepad::{
-    GamepadConnection, GamepadConnectionEvent, RawGamepadButtonChangedEvent, RawGamepadEvent,
+    GamepadConnection, GamepadConnectionEvent, RawGamepadAxisChangedEvent,
+    RawGamepadButtonChangedEvent, RawGamepadEvent,
 };
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{save_to_disk, Screenshot, ScreenshotCaptured};
@@ -43,7 +44,8 @@ pub enum Step {
     /// `mode:<name>`: the mode the lobby plays, as a mode card click sets it (`ModeInfo` name).
     Mode(String),
     /// `pad:` connects a virtual gamepad; `pad:<button>` presses one (`RightTrigger`, Rewired names,
-    /// `pad.rs`), `pad:-<button>` lets it go (Task 18: the gamepad without a device).
+    /// `pad.rs`), `pad:-<button>` lets it go (Task 18: the gamepad without a device); `pad:LeftStickY=-1` sets a
+    /// stick axis (Task 20).
     Pad(String),
 }
 
@@ -226,6 +228,23 @@ fn drive(
             };
             // As `bevy_gilrs` does: `gamepad_connection_system` makes it a `Gamepad`.
             connect.write(GamepadConnectionEvent::new(e, connected));
+            true
+        }
+        // `pad:LeftStickY=-1`: a stick axis (Task 20, the menus' navigation).
+        Step::Pad(b) if b.contains('=') => {
+            let (name, v) = b.split_once('=').unwrap_or_default();
+            let axis = [
+                ("LeftStickX", GamepadAxis::LeftStickX),
+                ("LeftStickY", GamepadAxis::LeftStickY),
+                ("RightStickX", GamepadAxis::RightStickX),
+                ("RightStickY", GamepadAxis::RightStickY),
+            ]
+            .into_iter()
+            .find(|a| a.0 == name);
+            if let (Some(e), Some((_, axis)), Ok(v)) = (pilot.pad, axis, v.parse()) {
+                let event = RawGamepadAxisChangedEvent::new(e, axis, v);
+                raw.write(RawGamepadEvent::Axis(event));
+            }
             true
         }
         Step::Pad(b) => {

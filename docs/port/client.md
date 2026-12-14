@@ -110,7 +110,7 @@ The build is the **Steam PC build**: `PlatformManager.CheckIsMobile()`, `CheckIs
 | Keyboard and mouse | Rewired keyboard and mouse maps, category 0 (`Input Manager.prefab`, `rewired_actions.csv`); rebinding with Rewired's `InputMapper` (`RebindManager`) | as before (Input map above, Settings → Keyboard) |
 | Gamepad | Rewired Gamepad Template maps (GUID `83b427e4-...`), category 0 Default (building) and 1 Shooting (combat), switched by the player state (`PlayerController.stateToCategory`, `PlayerController.cs:366-380`; `ChangeState`, `:583-585`); controller look (`InputCalculations.ControllerInput`); aim assist (`AimAssistEnemyFollower`); a Controller settings tab with its own bindings and settings (`ControllerSettings`, `ContentController` #271) | **ported** (`pad.rs`, `settings.rs`): below |
 | Touch | A Rewired custom controller (`TouchController`) with on-screen joysticks and buttons (`MobileHudLayoutManager`, `HudManager._lJoystick`), the `SettingsMobile` page #97 with a Touch tab | **not planned**: every touch path needs `IsMobile`, which is `false` in this build (`InputManager.IsUsingTouchScreen` is `IsMobile && ...`, `InputManager.cs:37-46`; `InputCalculations.cs:33-67`), so the PC build never ran it; the 2026-12-04 brainstorm also said no touch controls for now |
-| UI navigation with a gamepad | `ControllerNavigationHandler`s per screen (`Justplay/Controllers/`, Navigation map category 2: D-pad, A select, B back, bumpers tabs) | **missing**: menus need the mouse (a follow-up; the match itself plays fully on a gamepad) |
+| UI navigation with a gamepad | `ControllerNavigationHandler`s per screen (`Justplay/Controllers/`, Navigation map category 2: D-pad, A select, B back, bumpers tabs) and Unity's `StandaloneInputModule` | **ported** in Task 20: "Input devices (Task 20)" below |
 
 `PlayerController.cs:431-437` (asked about in the task): on the player's own avatar, once its skin is in,
 it re-layers the player to `OurPlayer`, turns its own `AutoAim` sphere off and, **if a controller is
@@ -142,9 +142,8 @@ Linux, IOKit on macOS, the browser Gamepad API on the web). The first gamepad co
 | Start | pause; again: resume | pause |
 
 Rules, each from the original:
-* Buttons are down past half way (`InputBehavior` `_buttonDeadZone` 0.5); sticks use Bevy's dead zone
-  (0.05 per axis) **(inferred: the Rewired calibration is not in the export; `defaultJoystickAxis2DDeadZoneType`
-  is radial)**.
+* Buttons are down past half way (`InputBehavior` `_buttonDeadZone` 0.5); sticks: Rewired's radial dead zone of
+  the gamepad's hardware definition since Task 20 (below).
 * B: `Edit` is `GetButtonTimedPressDown(7, 0.2)` with a gamepad (`EditingManager.cs:339`), a plain press in
   edit mode (`:219`); `ChangeControllerState` is the release (`PlayerController.ChangeStatePressed`,
   `GetButtonUp(25)`), not when the press started in edit mode or edit mode is on (`isChangingStateAllowed`,
@@ -182,9 +181,7 @@ Tests (hand-computed): `pad::tests` (both maps, B tap / hold / edit mode, rebind
 without acceleration, the follower, the magnet, the sphere ray) and `emote_view::tests::the_stick_picks_like_the_original`.
 They drive Bevy `Gamepad` values synthetically; no real gamepad was available.
 
-**Not ported:** gamepad menu navigation (above); controller glyph sprites (`GlyphsSettings.asset`, text stands
-in, **inferred**); Firebase look-acceleration / aim-assist overrides; `LegacyMagneticAimAssist` (not the default);
-vibration (the original's `JustVibrate` drives phone haptics, `Taptic`, `Justplay/Utils/Vibrations/JustVibrate.cs`;
+**Not ported:** Firebase look-acceleration / aim-assist overrides (not on disk); vibration (the original's `JustVibrate` drives phone haptics, `Taptic`, `Justplay/Utils/Vibrations/JustVibrate.cs`;
 no gamepad rumble).
 
 **Edit mode:** look at your own piece from close up and press G. Hold LMB and drag over tiles to
@@ -195,6 +192,58 @@ under the ramp; hold LMB on a corner and drag through the next corners (2: half 
 along the drag), or on an edge tile and onto another tile (a full ramp rising away from that edge); RMB
 resets to the full ramp along the current shape.
 A weapon or build key cancels.
+
+## Input devices (Task 20)
+
+**Stick dead zone.** Rewired gives each gamepad the hardware definition that matches it
+(`matchingCriteria.productGUID`: USB vendor and product ids) and calibrates its sticks with the definition's
+`axisDeadZone` (`EXP/Assets/MonoBehaviour/<definition>.asset`), as one radial zone per stick
+(`defaultJoystickAxis2DDeadZoneType` 1 in `Input Manager.prefab`). `datagen` reads six definitions into
+`input_actions.ron` `pads`: Xbox 360 0.25, Xbox One 0.2, DualShock 4 0.15, DualSense 0.15, Switch Pro 0.2 and
+`StandardizedGamepad_Our` ("Gamepad", 0.2: what Rewired gives a pad it does not know). `pad::definition` picks by
+the ids Bevy reports, else by gilrs's name (**inferred**: Rewired matches the platform's names with its own regexes),
+else the unknown-pad definition (an unknown pad thus gets the Xbox One's numbers). `pad::dead_zone`: nothing inside
+the zone, the rest stretched back to 0..1 along the stick's direction (**inferred**: Rewired's calibration code is
+not in the build's sources; a calibrated axis starts at 0 at the zone's edge and reaches 1 at full tilt). Bevy's
+own per-axis 0.05 is switched off (`pad::raw_axes`). Test: `each_gamepad_gets_its_definition_and_dead_zone`.
+
+**Menus with a gamepad** (`ui/padnav.rs`). The original has two layers:
+
+| Layer | Original | Here |
+|---|---|---|
+| Shortcuts | Rewired's `UINavigation` map (category 2) raises `ControllerNavigationEvents`; one handler per place: `MainMenuControllerNavigationHandler` (Back = the top panel's back button, `BackButtonHelper`), `PlayScreen...` (Play = Play, Options = change mode), `PauseMenu...` (Select resumes, Options opens the settings, Back closes them, not while a binding listens; Back held 2 s, `_holdTime`, leaves the match, its `loader` ring filling), `ResultScreen...` (Back = Continue or Exit, Play = Play Again), `Spectate...` (bumpers = next / previous target, `SpectateManager.GetNextSpectateTarget`: by player id, wrapping; Back leaves) | the same, each pressing the screen's own button as a click would (every check a click makes still holds); the buttons from `input_actions.ron` `gamepad_navigation` |
+| Unity's navigation | every scene's `EventSystem` has a plain `StandaloneInputModule` on Unity's input axes: `Horizontal` / `Vertical` = joystick axes 0 / 1 (the left stick, `dead` 0.19), `Submit` = joystick button 0 (A); `m_RepeatDelay` 0.5 s, `m_InputActionsPerSecond` 10 (`ProjectSettings/InputManager.asset`); a move goes to `Selectable.FindSelectable` (navigation Automatic) | `padnav::Repeat` (first move at once, the second after 0.5 s, then every 0.1 s; a turn by a right angle starts over; `DetermineMoveDirection`'s 0.6 dead zone, the larger axis wins) and `padnav::find` (from the selected button's edge, the best `dot / distance²`); A presses the selected button |
+| Glyph hints | `ControllerDependantImage` on 17 buttons outside the settings: the action's glyph while a pad is connected | `padnav::hints` |
+
+**Two deliberate differences:** the original has no `m_FirstSelected` anywhere (a button is selected only by
+clicking it) and shows no selection (`Selectable.transition` None on 4145 of the menu's 4214 buttons), so a pad
+alone could not start navigating there. Here the first move with nothing selected picks the button nearest the
+middle of the screen, and the selected button wears a white outline. The D-pad does not move the selection, as in
+the original (its `UINavigation` D-pad actions have no listener and Unity's axes are the left stick).
+Tests: `a_held_stick_moves_once_waits_then_repeats`, `the_selection_moves_to_the_best_button_that_way`,
+`glyph_hints_sit_on_the_buttons_the_actions_press`, `matchui::tests::the_bumpers_step_through_the_living_by_id`.
+
+**Glyphs** (Controller tab and hints). `InputManager.GetActionGlyph` looks the element's name
+(`ActionElementMap.elementIdentifierName`: Xbox `A`, `Left Shoulder`, ...; PlayStation `Cross`, `L1`, ...) up in
+`Resources/GlyphsSettings.asset` (`ButtonsType` 0 Default; the fallback names `Button 1`..`4`). `ui.ron` `glyphs`
+holds the 23 glyphs and the 4 fallbacks; `pad::glyph_key` maps the template element to the controller's element
+name (**inferred**: Rewired's template-to-controller pairing is not in the build's sources; it is by position). With a
+gamepad connected the Controller tab shows the glyph image, else the button name as text (as there); Start and Back
+have no Xbox glyph, so text stands in (as there). Test: `every_default_binding_has_its_glyph`.
+
+**Magnetic aim assist** (`DEC/LegacyMagneticAimAssist.cs`): behind `AimAssistSettings.UseLegacyAimAssist`, off in
+the code's defaults (the remote config could turn it on; not on disk), here `PadSettings::legacy_aim_assist` (off;
+no screen sets it, as there). `pad::magnetic` is `GetMoveVector`: the look input bent toward the point of the
+target's body-to-head line level with the crosshair (`_aimDirectionAssistanceCurve` of `PolyPlayer.prefab` by the
+angle, none past 90 degrees), slowed by the reticule friction (`_reticuleFrictionLowerBound` 0.75 / `UpperBound` 0.8
+x the distance factor, clamped to 0.5..0.9 / 0.6..1.1, eased by how fast the target moves across the view, upper
+bound 20), plus a pull of `k x 0.05 x 2` (`_assistingDisplacementMultiplierWeb`, `WEB_INPUT_MULTIPLIER`) toward the target when the look goes its way; with it on and a target under
+the crosshair, its vector is the whole turn (`WeaponsController.AllowCameraMovement`). No look, no move
+(`HandleZeroInput`'s smoothing is the phone's). Test: `the_magnetic_assist_bends_slows_and_pulls`.
+
+There is no physical gamepad on this machine: everything above is tested on the mapping and navigation logic and
+with Bevy gamepad events injected (`--auto` `pad:` steps, `pad:LeftStickY=-1` for a stick); a real pad is a Task 22
+check (`playtest-checklist.md`).
 
 ## Command line
 
@@ -899,7 +948,8 @@ the group's volume for everyone (ported as such).
    Violet's three own clips (there is no foot IK to port: the build has none, [character.md](character.md) §9 "Gaps") ([character.md](character.md) §9 "Gaps", [skins.md](skins.md) §6). Dummies
    wear the default skin. Since v0.10.0 the building pieces and the ground are toon-shaded too
    (`FadeToonShader` / `BasicToonShader` numbers, [character.md](character.md) §9 "Toon shading").
-2. No kill cam. The sniper scope is a plain circle with two lines, not the original's art.
+2. No kill cam. (The sniper and red-dot scopes are the original's HUD images since Task 10; this line said otherwise
+   until Task 20.)
 3. Camera, shots, collision and aiming differences are the sim's ([sim.md](sim.md), differences 4
    and 7). Camera zoom and recoil are drawn between two 20 Hz ticks.
 4. Doors swing at once to open or shut (as the original's `DoorOption` sets the angle); their sounds since Task 18
@@ -923,7 +973,7 @@ the group's volume for everyone (ported as such).
 
 ## (inferred) list
 
-Wheel cycling; the scope overlay's look; the default pickaxe skin (`Pickaxe_Default`); weapon model
+Wheel cycling; the default pickaxe skin (`Pickaxe_Default`); weapon model
 chosen by `WeaponType`; the old light (`--without post`) and the shadow biases in metres ("Rendering (Task 20)");
 the toon brightness on pieces and ground (`--without post` only); skin names and rarity, the toon model and its
 0.6 brightness, the weapon's world scale in the hand, the remote players' aim point and the head-forward

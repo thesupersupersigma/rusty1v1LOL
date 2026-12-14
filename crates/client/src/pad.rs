@@ -40,6 +40,59 @@ const EDIT_HOLD: f32 = 0.2;
 /// `InputConstants.SENSITIVITY_BASE_MODIFIER` (`InputCalculations.cs:11`).
 const BASE: f32 = 11.4192;
 
+/// The Rewired hardware definition a gamepad gets (`input_actions.ron` `pads`, Task 20): the one that lists its
+/// USB ids (`matchingCriteria.productGUID`), else one by its name (inferred: Rewired matches the platform's own
+/// device names with its regexes; the names here are gilrs's), else the last, Rewired's definition for a gamepad
+/// it does not know (`StandardizedGamepad`, the Xbox One's numbers).
+pub fn definition<'a>(
+    pads: &'a [rusty1v1_data::input::PadDef],
+    ids: Option<(u16, u16)>,
+    name: &str,
+) -> Option<&'a rusty1v1_data::input::PadDef> {
+    let by_ids = ids.and_then(|id| pads.iter().find(|p| p.ids.contains(&id)));
+    let n = name.to_lowercase();
+    let wanted = if n.contains("360") {
+        "Xbox 360 Controller"
+    } else if n.contains("xbox") || n.contains("x-box") {
+        "Xbox One Controller"
+    } else if n.contains("dualsense") {
+        "Sony DualSense"
+    } else if n.contains("dualshock") || n.contains("ps4") || n.contains("wireless controller") {
+        "Sony DualShock 4"
+    } else if n.contains("pro controller") {
+        "Pro Controller"
+    } else {
+        ""
+    };
+    by_ids
+        .or_else(|| pads.iter().find(|p| p.name == wanted))
+        .or(pads.last())
+}
+
+/// A stick past its dead zone (Rewired's calibration: `axisDeadZone` of the definition, applied to the stick as
+/// a whole, `defaultJoystickAxis2DDeadZoneType` 1 = radial in `Input Manager.prefab`): nothing inside the zone,
+/// the rest stretched back to 0..1 (inferred: Rewired's code is not in the build's sources; a calibrated axis
+/// reaches 1 at full tilt and starts from 0 at the zone's edge).
+pub fn dead_zone(v: Vec2, zone: f32) -> Vec2 {
+    let m = v.length();
+    if m <= zone || zone >= 1.0 {
+        return Vec2::ZERO;
+    }
+    v / m * ((m - zone) / (1.0 - zone)).min(1.0)
+}
+
+/// The stick dead zone before the data says otherwise: Rewired's unknown-gamepad definition's.
+const DEAD_ZONE: f32 = 0.2;
+
+/// Bevy's own per-axis dead zone (0.05) off on every gamepad that connects: the sticks get only Rewired's radial
+/// one ([`dead_zone`]) and the menus Unity's per-axis one (`ui/padnav.rs`), as in the original.
+pub fn raw_axes(mut pads: Query<&mut bevy::input::gamepad::GamepadSettings, Added<Gamepad>>) {
+    for mut s in &mut pads {
+        s.default_axis_settings.set_deadzone_lowerbound(0.0);
+        s.default_axis_settings.set_deadzone_upperbound(0.0);
+    }
+}
+
 pub fn button(element: &str) -> Option<GamepadButton> {
     ELEMENTS.iter().find(|e| e.0 == element).map(|e| e.1)
 }
@@ -68,6 +121,39 @@ pub fn label(element: &str) -> &str {
         "DPadLeft" => "D-Pad Left",
         "Back/Select" => "Back",
         e => e,
+    }
+}
+
+/// The Rewired element identifier a template element is on a controller, the name `GlyphsSettings` keys its
+/// glyphs by (Task 20; `InputManager.GetActionGlyph`: `ActionElementMap.elementIdentifierName`): Xbox names
+/// (`MicrosoftXboxOne.asset` `elementIdentifiers`), or a PlayStation controller's (`SonyDualShock4.asset`). The
+/// pairing is Rewired's Gamepad Template's (inferred: by position, its code is not in the build's sources).
+pub fn glyph_key(element: &str, sony: bool) -> &str {
+    match (element, sony) {
+        ("A/Cross", false) => "A",
+        ("B/Circle", false) => "B",
+        ("X/Square", false) => "X",
+        ("Y/Triangle", false) => "Y",
+        ("LeftBumper", false) => "Left Shoulder",
+        ("RightBumper", false) => "Right Shoulder",
+        ("LeftTrigger", false) => "Left Trigger",
+        ("RightTrigger", false) => "Right Trigger",
+        ("A/Cross", true) => "Cross",
+        ("B/Circle", true) => "Circle",
+        ("X/Square", true) => "Square",
+        ("Y/Triangle", true) => "Triangle",
+        ("LeftBumper", true) => "L1",
+        ("RightBumper", true) => "R1",
+        ("LeftTrigger", true) => "L2",
+        ("RightTrigger", true) => "R2",
+        ("Start", true) => "Options",
+        ("LeftStickButton", _) => "Left Stick Button",
+        ("RightStickButton", _) => "Right Stick Button",
+        ("DPadUp", _) => "D-Pad Up",
+        ("DPadRight", _) => "D-Pad Right",
+        ("DPadDown", _) => "D-Pad Down",
+        ("DPadLeft", _) => "D-Pad Left",
+        (e, _) => e,
     }
 }
 
@@ -148,6 +234,9 @@ pub struct Pad {
     /// Sticks, -1..1 each axis, +y up (`GetAxisRaw` 14/15, `GetAxis` 12/13).
     pub left: Vec2,
     pub right: Vec2,
+    /// The first gamepad's Rewired definition: its name (`""`: none connected) and stick dead zone.
+    pub definition: String,
+    pub dead_zone: f32,
     /// The map in force: Shooting in combat, Default while building (`PlayerController.stateToCategory`,
     /// `PlayerController.cs:366-380`; `ChangeState` switches it, `:583-585`).
     pub shooting: bool,
@@ -208,7 +297,7 @@ impl Pad {
 /// Reads the first gamepad into `Pad` before `input::collect`.
 #[allow(clippy::too_many_arguments)]
 pub fn read(
-    pads: Query<&Gamepad>,
+    pads: Query<(&Gamepad, Option<&Name>)>,
     keys: Res<ButtonInput<KeyCode>>,
     mouse: Res<ButtonInput<MouseButton>>,
     motion: Res<bevy::input::mouse::AccumulatedMouseMotion>,
@@ -219,6 +308,28 @@ pub fn read(
     time: Res<Time>,
     mut pad: ResMut<Pad>,
 ) {
+    let first = pads.iter().next();
+    // The definition of the gamepad in use (looked up when one comes or goes).
+    if let (Some(game), true) = (&game, first.is_some() == pad.definition.is_empty()) {
+        let def = first.and_then(|(g, name)| {
+            let ids = g.vendor_id().zip(g.product_id());
+            let name = name.map_or("", |n| n.as_str());
+            definition(&game.data.input_actions.pads, ids, name)
+        });
+        pad.dead_zone = def.map_or(DEAD_ZONE, |d| d.stick_dead_zone);
+        pad.definition = match (first, def) {
+            (None, _) => String::new(),
+            (Some(_), Some(d)) => d.name.clone(),
+            (Some(_), None) => "?".into(),
+        };
+        if first.is_some() {
+            info!(
+                "gamepad: {} (stick dead zone {})",
+                pad.definition, pad.dead_zone
+            );
+        }
+    }
+    let first = first.map(|f| f.0);
     if let Some(game) = game.filter(|g| profile.is_changed() || g.is_added()) {
         pad.map = maps(&game.data.input_actions, &profile.settings.pad.bindings);
     }
@@ -226,10 +337,10 @@ pub fn read(
         .world()
         .avatar(sim.me)
         .is_none_or(|a| a.building.is_none());
-    let first = pads.iter().next();
     pad.connected = first.is_some();
     let read = |b| first.and_then(|g| g.get(b)).unwrap_or(0.0);
-    let stick = |x, y| Vec2::new(read_axis(first, x), read_axis(first, y));
+    let zone = pad.dead_zone;
+    let stick = |x, y| dead_zone(Vec2::new(read_axis(first, x), read_axis(first, y)), zone);
     pad.left = stick(GamepadAxis::LeftStickX, GamepadAxis::LeftStickY);
     pad.right = stick(GamepadAxis::RightStickX, GamepadAxis::RightStickY);
     pad.update(read, controls.editing, time.delta_secs());
@@ -363,6 +474,89 @@ pub fn follow(
     v
 }
 
+/// `LegacyMagneticAimAssist` on `PolyPlayer.prefab` (Task 20): `_aimDirectionAssistanceCurve` (time in radians,
+/// value, slopes), `_reticuleFrictionLowerBound` / `UpperBound`, `_optimalTargetDirectionDerivativeUpperBound`,
+/// `_assistingDisplacementMultiplierWeb` x `WEB_INPUT_MULTIPLIER` 2. The remote factors are 1 (`LegacyAimAssist`).
+const MAGNETIC_CURVE: [[f32; 4]; 3] = [
+    [0.002_296_447_8, 0.992_706_3, -3.955_597_2, -3.955_597_2],
+    [0.256_936_3, 0.437_190_53, -0.778_127_97, -0.778_127_97],
+    [1.570_796_4, 0.0, -0.305_712_6, -0.305_712_6],
+];
+const FRICTION_LOW: f32 = 0.75;
+const FRICTION_HIGH: f32 = 0.8;
+const DERIVATIVE_MAX: f32 = 20.0;
+const DISPLACEMENT: f32 = 0.05 * 2.0;
+/// `RETICULE_FRICTION_CALIBRATION_DISTANCE`.
+const CALIBRATION_DISTANCE: f32 = 13.0;
+
+/// `LegacyMagneticAimAssist.GetMoveVector` (`DEC/LegacyMagneticAimAssist.cs:79-103`), the "magnetic" aim assist
+/// behind `AimAssistSettings.UseLegacyAimAssist` (off in the code's defaults): the whole turn for this frame
+/// while a target is under the crosshair. The player's look `input` (degrees) is bent toward the point of the
+/// target's body-to-head line level with the crosshair (`GetOptimalTargetDirection`), slowed by a friction that
+/// eases as the target moves across the view, plus a pull toward the target when the look goes its way. No look,
+/// no move (`HandleZeroInput`: the smoothing after letting go is the phone's). `last`: the optimal direction
+/// last frame.
+#[allow(clippy::too_many_arguments)]
+pub fn magnetic(
+    cam: &Camera,
+    me: Vec3,
+    enemy: Vec3,
+    sphere: Vec3,
+    head: Vec3,
+    input: Vec2,
+    last: &mut Vec2,
+    dt: f32,
+) -> Vec2 {
+    let lerp = |a: f32, b: f32, t: f32| a + (b - a) * t.clamp(0.0, 1.0);
+    let optimal = interval_on_vertical(project(cam, sphere), project(cam, head), Vec2::ZERO);
+    // `CalculateThalesProportionalityBasedOnCurrentEnemyDistance`.
+    let dist = (enemy - me).length();
+    let k = if dist < CALIBRATION_DISTANCE {
+        lerp(1.0, 2.0, 1.0 - dist / CALIBRATION_DISTANCE)
+    } else {
+        CALIBRATION_DISTANCE / dist
+    };
+    // `CalculateReticuleFrictionValue`.
+    let speed = ((optimal - *last) / dt.max(1e-6)).length();
+    *last = optimal;
+    let n = (speed * k).min(30.0) / DERIVATIVE_MAX;
+    let friction = if n > 1.0 {
+        1.0
+    } else {
+        lerp(
+            (FRICTION_LOW * k).clamp(0.5, 0.9),
+            (FRICTION_HIGH * k).clamp(0.6, 1.1),
+            n,
+        )
+    };
+    if input == Vec2::ZERO {
+        return Vec2::ZERO;
+    }
+    // `Vector2.Angle` as Unity computes it (degrees from the clamped cosine, 0 for a zero vector; `kEpsilonNormalSqrt`
+    // 1e-15), then radians; past a right angle nothing bends.
+    let denominator = (optimal.length_squared() * input.length_squared()).sqrt();
+    let angle = if denominator < 1e-15 {
+        0.0
+    } else {
+        let cos = (optimal.dot(input) / denominator).clamp(-1.0, 1.0);
+        cos.acos().to_degrees() * (std::f32::consts::PI / 180.0)
+    };
+    let t = if angle >= std::f32::consts::FRAC_PI_2 {
+        0.0
+    } else {
+        crate::particles::hermite(&MAGNETIC_CURVE, angle)
+    };
+    let v = input
+        .normalize()
+        .lerp(optimal.normalize_or_zero(), t.clamp(0.0, 1.0));
+    let pull = if v.dot(optimal) > 0.0 {
+        k * DISPLACEMENT * optimal.length() * v
+    } else {
+        Vec2::ZERO
+    };
+    v.normalize_or_zero() * (input.length() * friction) + pull
+}
+
 /// First distance along a unit ray at which it enters the sphere; 0 when it starts inside (the
 /// `OverlapSphereNonAlloc` fallback, `WeaponsController.cs:1880-1886`).
 pub fn ray_sphere(o: Vec3, d: Vec3, c: Vec3, r: f32) -> Option<f32> {
@@ -383,6 +577,8 @@ pub struct Assist {
     old_dir: Vec3,
     active: bool,
     pub moving: Vec2,
+    /// `LegacyMagneticAimAssist._lastOptimalTargetDirection`.
+    last_optimal: Vec2,
 }
 
 impl Assist {
@@ -404,6 +600,7 @@ impl Assist {
         target: (u32, Vec3, Vec3, Vec3),
         input: Vec2,
         shooting: bool,
+        legacy: Option<f32>,
     ) -> Vec2 {
         let (id, enemy, sphere, head) = target;
         let same = self.active && self.target == Some(id);
@@ -411,7 +608,19 @@ impl Assist {
         self.target = Some(id);
         self.old_dir = enemy - me;
         self.active = true;
-        self.moving = if same {
+        // `CurAimAssist`: the magnetic one with `UseLegacyAimAssist` (`legacy`: the frame's seconds).
+        self.moving = if let Some(dt) = legacy {
+            magnetic(
+                cam,
+                me,
+                enemy,
+                sphere,
+                head,
+                input,
+                &mut self.last_optimal,
+                dt,
+            )
+        } else if same {
             follow(cam, me, enemy, old, input, shooting, sphere, head)
         } else {
             Vec2::ZERO
@@ -425,6 +634,77 @@ mod tests {
     use super::*;
     use crate::sim::tests::data;
     use rusty1v1_data::building::BuildingType;
+
+    #[test]
+    fn each_gamepad_gets_its_definition_and_dead_zone() {
+        use rusty1v1_data::input::PadDef;
+        let def = |name: &str, zone: f32, ids: &[(u16, u16)]| PadDef {
+            name: name.into(),
+            stick_dead_zone: zone,
+            ids: ids.to_vec(),
+        };
+        let pads = [
+            def("Xbox 360 Controller", 0.25, &[(0x045e, 0x028e)]),
+            def("Xbox One Controller", 0.2, &[(0x045e, 0x02d1)]),
+            def("Sony DualShock 4", 0.15, &[(0x054c, 0x05c4)]),
+            def("Standardized Gamepad", 0.2, &[]),
+        ];
+        let name = |ids, n: &str| definition(&pads, ids, n).unwrap().name.as_str();
+        assert_eq!(name(Some((0x054c, 0x05c4)), "whatever"), "Sony DualShock 4");
+        // Unlisted ids: by name; an unknown gamepad: the last definition.
+        assert_eq!(
+            name(Some((1, 2)), "Microsoft X-Box 360 pad"),
+            "Xbox 360 Controller"
+        );
+        assert_eq!(
+            name(None, "Xbox Series X Controller"),
+            "Xbox One Controller"
+        );
+        assert_eq!(name(None, "Wireless Controller"), "Sony DualShock 4");
+        assert_eq!(name(None, "Generic USB Joystick"), "Standardized Gamepad");
+        // Radial, zone 0.25: inside nothing; (0.5, 0) is (0.5 - 0.25) / 0.75 = 1/3 of the way; a diagonal of
+        // length 0.5 keeps its direction; full tilt stays 1.
+        assert_eq!(dead_zone(Vec2::new(0.2, 0.1), 0.25), Vec2::ZERO);
+        assert!((dead_zone(Vec2::new(0.5, 0.0), 0.25) - Vec2::new(1.0 / 3.0, 0.0)).length() < 1e-6);
+        let d = dead_zone(Vec2::new(0.3, 0.4), 0.25);
+        assert!((d - Vec2::new(0.2, 0.8 / 3.0)).length() < 1e-6, "{d}");
+        assert!((dead_zone(Vec2::new(0.0, -1.0), 0.25) - Vec2::NEG_Y).length() < 1e-6);
+        // Each axis alone would have been cut (0.2 < 0.25 on both); the stick as a whole (0.283) is not.
+        assert!(dead_zone(Vec2::splat(0.2), 0.25).length() > 0.0);
+    }
+
+    #[test]
+    #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
+    fn every_default_binding_has_its_glyph() {
+        // The original's 23 controller glyphs: every button a default binding uses has one on an Xbox pad;
+        // Start and Back have none there (text stands in, as in the original), Start is Options on a DualShock.
+        let ui: rusty1v1_data::ui::UiFile = ron::from_str(
+            &std::fs::read_to_string(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../data/original/ui.ron"
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            ui.glyphs.len(),
+            23 + 4,
+            "23 glyphs and the 4 fallback names"
+        );
+        for (e, _) in ELEMENTS {
+            let xbox = ui.glyphs.get(glyph_key(e, false));
+            assert_eq!(
+                xbox.is_some(),
+                !["Start", "Back/Select"].contains(&e),
+                "{e}"
+            );
+            let sony = ui.glyphs.get(glyph_key(e, true));
+            assert_eq!(sony.is_some(), e != "Back/Select", "{e}");
+        }
+        assert_eq!(ui.glyphs[glyph_key("A/Cross", false)], "XboxSeriesX_A");
+        assert_eq!(ui.glyphs[glyph_key("A/Cross", true)], "Cross");
+        assert_eq!(ui.glyphs[glyph_key("LeftBumper", true)], "Left Bumper");
+    }
 
     fn pad() -> Pad {
         Pad {
@@ -629,6 +909,45 @@ mod tests {
     }
 
     #[test]
+    fn the_magnetic_assist_bends_slows_and_pulls() {
+        // The camera at the origin looks down -Z; the target's root 13 m away (the calibration distance: k = 1),
+        // its sphere centre 1 m right of the crosshair at its height, the head above: the optimal direction is
+        // (1, 0).
+        let cam = camera();
+        let (me, enemy) = (Vec3::ZERO, Vec3::new(0.0, 0.0, -13.0));
+        let (sphere, head) = (Vec3::new(1.0, 0.0, -13.0), Vec3::new(1.0, 0.5, -13.0));
+        let mut last = Vec2::ZERO;
+        let dt = 1.0 / 60.0;
+        let go =
+            |input: Vec2, last: &mut Vec2| magnetic(&cam, me, enemy, sphere, head, input, last, dt);
+        // First frame: the direction jumped from 0 to (1, 0), 60 units a second, over the 20 limit: no friction.
+        // A 2 degree look straight at it keeps its direction (angle 0); the pull adds 1 x 0.1 x 1: 2.1.
+        let v = go(Vec2::new(2.0, 0.0), &mut last);
+        assert!((v - Vec2::new(2.1, 0.0)).length() < 1e-5, "{v}");
+        // The target still: the friction is the lower bound 0.75: 2 x 0.75 + 0.1 = 1.6.
+        let v = go(Vec2::new(2.0, 0.0), &mut last);
+        assert!((v - Vec2::new(1.6, 0.0)).length() < 1e-5, "{v}");
+        // Looking away from it (more than a right angle): not bent, no pull, only the friction: -1.5.
+        let v = go(Vec2::new(-2.0, 0.0), &mut last);
+        assert!((v - Vec2::new(-1.5, 0.0)).length() < 1e-5, "{v}");
+        // Looking straight up, 90 degrees off: the curve's end (0) bends nothing either.
+        let v = go(Vec2::new(0.0, 2.0), &mut last);
+        assert!((v - Vec2::new(0.0, 1.5)).length() < 1e-5, "{v}");
+        assert_eq!(go(Vec2::ZERO, &mut last), Vec2::ZERO, "no look, no move");
+        // Through the tracker with the switch on, from the first frame on a target.
+        let mut a = Assist::default();
+        let v = a.track(
+            &cam,
+            me,
+            (7, enemy, sphere, head),
+            Vec2::new(2.0, 0.0),
+            false,
+            Some(dt),
+        );
+        assert!((v - Vec2::new(2.1, 0.0)).length() < 1e-5 && a.pending() == Some(v));
+    }
+
+    #[test]
     fn the_follower_tracks_a_moving_target() {
         let cam = camera();
         let me = Vec3::ZERO;
@@ -643,18 +962,25 @@ mod tests {
         };
         // The first frame on a target only remembers it.
         assert_eq!(
-            a.track(&cam, me, target(0.0), Vec2::ZERO, false),
+            a.track(&cam, me, target(0.0), Vec2::ZERO, false, None),
             Vec2::ZERO
         );
         // It moved 0.1 m right at 10 m: 0.1 / 10 * 40 = 0.4 degrees right.
-        let v = a.track(&cam, me, target(0.1), Vec2::ZERO, false);
+        let v = a.track(&cam, me, target(0.1), Vec2::ZERO, false, None);
         assert!((v - Vec2::new(0.4, 0.0)).length() < 1e-4, "{v}");
         // Fast moves are capped at MaxFollow 2; the player's own look is resisted at half.
-        let v = a.track(&cam, me, target(2.1), Vec2::new(1.0, 0.0), false);
+        let v = a.track(&cam, me, target(2.1), Vec2::new(1.0, 0.0), false, None);
         assert!((v - Vec2::new(2.0 - 0.5, 0.0)).length() < 1e-4, "{v}");
         // A new target starts again.
         assert_eq!(
-            a.track(&cam, me, (8, Vec3::X, Vec3::X, Vec3::X), Vec2::ZERO, false),
+            a.track(
+                &cam,
+                me,
+                (8, Vec3::X, Vec3::X, Vec3::X),
+                Vec2::ZERO,
+                false,
+                None
+            ),
             Vec2::ZERO
         );
     }
