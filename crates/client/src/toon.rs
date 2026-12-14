@@ -30,7 +30,7 @@ pub struct Toon {
     pub ramp: Vec4,
     /// `_SpecularRoughnessPBR`, `_SpecularShadowAttenuation`, `_RimMin`, `_RimMax`.
     pub spec: Vec4,
-    /// Rim drawn, texture alpha is the opacity.
+    /// Rim drawn, texture alpha is the opacity, the shader is `PlayerToonShader` (its ramp has no step).
     pub flags: Vec4,
     /// Texture tiling: scale x, y, offset x, y (Unity's `_BaseMap_ST`).
     pub uv: Vec4,
@@ -41,6 +41,11 @@ pub struct Toon {
     pub dissolve: Vec4,
     /// `_EdgeColor` (HDR).
     pub edge: Vec4,
+    /// The scene's light, the same in every material (`render20.rs` writes both): the sun's shadow strength
+    /// (0: none), 1 for the original's gamma-space light, the shadow distance and its fade-out share.
+    pub scene: Vec4,
+    /// The scene's ambient probe as the seven constants Unity's shaders get (`unity_SHAr` .. `unity_SHC`).
+    pub sh: [Vec4; 7],
 }
 
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone)]
@@ -150,6 +155,14 @@ impl ToonMaterial {
         blend: bool,
     ) -> Option<Self> {
         let props = extras.get("props")?.as_object()?;
+        // `PlayerToonShader` itself (the export numbers its copies `_0`, `_1`), not its Mythic and Emission
+        // siblings, which have the ramp properties.
+        let player = extras
+            .get("shader")
+            .and_then(Value::as_str)
+            .is_some_and(|s| {
+                s.trim_end_matches(|c: char| c == '_' || c.is_ascii_digit()) == "PlayerToonShader"
+            });
         let hdr = props
             .get("_Emission1")
             .and_then(Value::as_array)
@@ -184,13 +197,15 @@ impl ToonMaterial {
                 flags: Vec4::new(
                     f32::from(u8::from(number(props, "_UseRim", 0.0) > 0.5)),
                     f32::from(u8::from(blend)),
-                    0.0,
+                    f32::from(u8::from(player)),
                     0.0,
                 ),
                 uv: Vec4::new(1.0, 1.0, 0.0, 0.0),
                 tint: Vec4::ZERO,
                 dissolve: Vec4::ZERO,
                 edge: Vec4::ZERO,
+                scene: Vec4::ZERO,
+                sh: [Vec4::ZERO; 7],
             },
             base,
             emission,
@@ -269,7 +284,7 @@ impl ToonMaterial {
         let l = Color::srgb(color[0], color[1], color[2]).to_linear();
         self.toon.color = Vec4::new(l.red, l.green, l.blue, color[3]);
         let see_through = color[3] < 1.0;
-        self.toon.flags.z = f32::from(u8::from(see_through));
+        self.toon.flags.w = f32::from(u8::from(see_through));
         self.blend = see_through;
         self.depth_write = see_through;
     }
@@ -303,7 +318,11 @@ mod tests {
             Vec4::new(0.454, 0.25, 0.53, 1.06),
             "the shadow attenuation falls back"
         );
-        assert_eq!(m.toon.flags, Vec4::new(1.0, 0.0, 0.0, 0.0));
+        assert_eq!(
+            m.toon.flags,
+            Vec4::new(1.0, 0.0, 1.0, 0.0),
+            "rim, and the player shader's plain ramp"
+        );
         assert_eq!(m.toon.h_color, Vec4::ONE);
         // Rim alpha stays a strength; the colour goes to linear.
         assert_eq!(m.toon.rim_color.w, 0.5);
@@ -340,11 +359,11 @@ mod tests {
         // A piece at half health: alpha 0.75 (lerp 0.5..1), blended and writing depth; white keeps the albedo.
         m.set_piece_color([1.0, 1.0, 1.0, 0.75]);
         assert_eq!(m.toon.color, Vec4::new(1.0, 1.0, 1.0, 0.75));
-        assert!(m.blend && m.depth_write && m.toon.flags.z == 1.0);
+        assert!(m.blend && m.depth_write && m.toon.flags.w == 1.0);
         assert!(matches!(m.alpha_mode(), AlphaMode::Blend));
         // Back to full health: opaque again.
         m.set_piece_color([1.0, 1.0, 1.0, 1.0]);
-        assert!(!m.blend && !m.depth_write && m.toon.flags.z == 0.0);
+        assert!(!m.blend && !m.depth_write && m.toon.flags.w == 0.0);
         // The tint keeps its alpha apart from the colour; sRGB 0.5 is linear 0.214.
         m.set_tint([1.0, 0.5, 0.0], 0.4);
         assert!((m.toon.tint.y - 0.214).abs() < 1e-3 && m.toon.tint.w == 0.4);
@@ -358,7 +377,11 @@ mod tests {
     fn emission_needs_a_texture() {
         let extras = json!({"shader": "PlayerToonShaderMythic_Specular_0", "props": {"_Emission1": [4.0, 4.0, 4.0, 1.0]}});
         let m = ToonMaterial::from_extras(&extras, LinearRgba::WHITE, None, None, true).unwrap();
-        assert_eq!(m.toon.flags, Vec4::new(0.0, 1.0, 0.0, 0.0));
+        assert_eq!(
+            m.toon.flags,
+            Vec4::new(0.0, 1.0, 0.0, 0.0),
+            "a Mythic shader keeps the ramp step"
+        );
         assert_eq!(m.toon.emission, Vec4::ZERO, "no emission texture, no glow");
         let with = ToonMaterial::from_extras(
             &extras,

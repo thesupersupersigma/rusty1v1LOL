@@ -133,6 +133,14 @@ copy_payload() {
   else
     echo "no $assets/audio18: only the classic kit's sounds, no music (run tools/scripts/audio_assets.py)"
   fi
+  # The scenes' skies (tools/scripts/render_assets.py, docs/port/client.md "Rendering (Task 20)"); loaded when a
+  # match's scene appears, never part of the boot.
+  if [ -d "$assets/render20" ]; then
+    cp -r "$assets/render20" "$dest/assets/render20"
+    echo "copied the skies ($(find "$dest/assets/render20" -type f | wc -l) files)"
+  else
+    echo "no $assets/render20: no sky behind the maps (run tools/scripts/render_assets.py)"
+  fi
   copy_data "$dest"
   echo "copied $count asset files and the data pack into ${dest#"$ROOT"/}"
 }

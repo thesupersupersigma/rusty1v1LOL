@@ -55,6 +55,7 @@ mod profile;
 mod profile_screen;
 mod progression;
 mod quests;
+mod render20;
 mod roulette;
 mod scene;
 mod settings;
@@ -63,6 +64,7 @@ mod skin_fx;
 mod skins;
 mod social;
 mod spins;
+mod storm;
 mod toon;
 mod training_view;
 mod ui;
@@ -225,6 +227,8 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             ability_fx_combust::AbilityFxCombustPlugin,
         ))
         .add_plugins(wallet::WalletPlugin)
+        // Task 20: the scenes' light, shadows and sky.
+        .add_plugins(render20::Render20Plugin)
         // Task 17 B2: the battle pass, daily spins, the top panel's currencies.
         .add_plugins((
             battle_pass::BattlePassPlugin,

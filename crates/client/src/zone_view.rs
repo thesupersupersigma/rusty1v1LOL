@@ -2,11 +2,15 @@
 //! `StormOverlay` while the own player is out of the zone. The zone itself is the sim's
 //! (`rusty1v1_sim::zone`, `World::zone`); the HUD's zone warnings (`ShouldShowZoneWarnings`) and
 //! the minimap belong to the Battle Royale modes (wave 2) and are not drawn.
+use bevy::asset::RenderAssetUsages;
 use bevy::math::Affine2;
+use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
 use rusty1v1_sim::zone::Stage;
 
+use crate::cli;
 use crate::sim::Sim;
+use crate::storm::StormMaterial;
 
 /// The `ZoneWall`'s `localScale.y` (100 in NormalMapZone and Cubes) and its mesh child `default`
 /// (`Cylinder1_Cylinder_001_Fixed_2`, radius 39.37 × 0.0254 = 1, height 78.64 × 0.0254 = 2, turned
@@ -14,9 +18,12 @@ use crate::sim::Sim;
 const HEIGHT_SCALE: f32 = 100.0;
 const BOTTOM: f32 = -0.024;
 const TOP: f32 = 1.974;
-/// `Zone_Material.mat`: `Vector2_Tiling` (3, 1), `scroll_speed` -0.05 per second. The Shader
-/// Graph is not in the rip: unlit, scrolling along the height and see-through at this alpha
-/// (inferred).
+/// The mesh child's own scale under the `ZoneWall` (`default`: `m_LocalScale` 0.0254, the mesh is in inches):
+/// the wall's shader sizes its texture by the renderer's scale.
+const MESH_SCALE: f32 = 0.0254;
+/// The wall of before Task 20 (`--without storm`): `Zone_Material.mat`'s `Vector2_Tiling` (3, 1) and
+/// `scroll_speed` -0.05 per second on an unlit, half see-through surface (inferred; the real shader is
+/// `storm.wesl`).
 const TILING: Vec2 = Vec2::new(3.0, 1.0);
 const SCROLL: f32 = -0.05;
 const ALPHA: f32 = 0.5;
@@ -42,37 +49,75 @@ impl Plugin for ZoneViewPlugin {
     }
 }
 
+/// The wall's side with the original mesh's mapping (`Cylinder1_Cylinder_001_Fixed_2`: 64 segments, u once
+/// round; the mesh hangs upside down, so Unity's v runs from 1.0009 at the ground to 0.0009 at the top).
+fn wall_mesh() -> Mesh {
+    const SEGMENTS: u32 = 64;
+    let half = (TOP - BOTTOM) / 2.0;
+    let (mut positions, mut normals, mut uvs) = (Vec::new(), Vec::new(), Vec::new());
+    for i in 0..=SEGMENTS {
+        let u = i as f32 / SEGMENTS as f32;
+        let (z, x) = (u * std::f32::consts::TAU).sin_cos();
+        for (y, v) in [(-half, 1.0009), (half, 0.0009)] {
+            positions.push([x, y, z]);
+            normals.push([x, 0.0, z]);
+            uvs.push([u, v]);
+        }
+    }
+    let indices = (0..SEGMENTS)
+        .flat_map(|i| [2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 2, 2 * i + 1, 2 * i + 3])
+        .collect();
+    Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uvs)
+    .with_inserted_indices(Indices::U32(indices))
+}
+
 /// Spawned with the match's entities (gone with them, `menu::leave`).
+#[allow(clippy::too_many_arguments)]
 fn setup(
     mut commands: Commands,
     sim: Res<Sim>,
+    without: Res<cli::Without>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut storms: ResMut<Assets<StormMaterial>>,
     server: Res<AssetServer>,
 ) {
     if sim.world().zone.is_none() {
         return;
     }
-    let mesh = Cylinder::new(1.0, TOP - BOTTOM)
-        .mesh()
-        .resolution(64)
-        .without_caps();
-    let material = StandardMaterial {
-        base_color: Color::WHITE.with_alpha(ALPHA),
-        base_color_texture: Some(server.load("maps/textures/zone_texture.png")),
-        unlit: true,
-        alpha_mode: AlphaMode::Blend,
-        double_sided: true,
-        cull_mode: None,
-        ..default()
-    };
-    commands.spawn((
-        Wall::default(),
-        Mesh3d(meshes.add(mesh)),
-        MeshMaterial3d(materials.add(material)),
-        Transform::default(),
-        Visibility::Hidden,
-    ));
+    let mut wall = commands.spawn((Wall::default(), Transform::default(), Visibility::Hidden));
+    if without.on("storm") {
+        // The wall's own shader; its texture repeats.
+        let texture = crate::boot::map_texture(&server, "zone_texture");
+        wall.insert((
+            Mesh3d(meshes.add(wall_mesh())),
+            MeshMaterial3d(storms.add(StormMaterial::wall(texture))),
+        ));
+    } else {
+        let mesh = Cylinder::new(1.0, TOP - BOTTOM)
+            .mesh()
+            .resolution(64)
+            .without_caps();
+        let material = StandardMaterial {
+            base_color: Color::WHITE.with_alpha(ALPHA),
+            base_color_texture: Some(server.load("maps/textures/zone_texture.png")),
+            unlit: true,
+            alpha_mode: AlphaMode::Blend,
+            double_sided: true,
+            cull_mode: None,
+            ..default()
+        };
+        wall.insert((
+            Mesh3d(meshes.add(mesh)),
+            MeshMaterial3d(materials.add(material)),
+        ));
+    }
     commands.spawn((
         Overlay,
         Node {
@@ -87,6 +132,7 @@ fn setup(
     ));
 }
 
+#[allow(clippy::type_complexity)]
 fn draw(
     time: Res<Time>,
     sim: Res<Sim>,
@@ -94,16 +140,18 @@ fn draw(
         &mut Wall,
         &mut Transform,
         &mut Visibility,
-        &MeshMaterial3d<StandardMaterial>,
+        Option<&MeshMaterial3d<StandardMaterial>>,
+        Option<&MeshMaterial3d<StormMaterial>>,
     )>,
     mut overlays: Query<&mut Visibility, (With<Overlay>, Without<Wall>)>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut storms: ResMut<Assets<StormMaterial>>,
 ) {
     let w = sim.world();
     let (Some(z), Some(def)) = (&w.zone, &w.cfg.map.zone) else {
         return;
     };
-    for (mut wall, mut at, mut vis, mat) in &mut walls {
+    for (mut wall, mut at, mut vis, mat, storm) in &mut walls {
         at.translation = z.center + Vec3::Y * (BOTTOM + TOP) / 2.0 * HEIGHT_SCALE;
         at.scale = Vec3::new(z.scale, HEIGHT_SCALE, z.scale);
         // `UpdateWaitingToShrink` / `StartShrinking`: the fade starts `_fadeInOffsetTime` before
@@ -133,7 +181,11 @@ fn draw(
         } else {
             Visibility::Hidden
         };
-        if let Some(mut m) = materials.get_mut(&mat.0) {
+        // `zone_total_alpha` is the fade-in; the renderer's scale is the zone's times the mesh child's.
+        if let Some(mut m) = storm.and_then(|s| storms.get_mut(&s.0)) {
+            m.set_wall(alpha, Vec2::new(z.scale, HEIGHT_SCALE) * MESH_SCALE);
+        }
+        if let Some(mut m) = mat.and_then(|m| materials.get_mut(&m.0)) {
             m.base_color.set_alpha(ALPHA * alpha);
             m.uv_transform = Affine2::from_scale_angle_translation(
                 TILING,

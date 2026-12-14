@@ -323,6 +323,11 @@ impl Library {
 
 /// A map texture (`maps/textures/<name>.png`), repeating: materials tile it (`_BaseMap_ST`).
 pub fn map_texture(server: &AssetServer, name: &str) -> Handle<Image> {
+    repeating(server, &format!("maps/textures/{name}.png"))
+}
+
+/// A texture of the asset folder that repeats.
+pub fn repeating(server: &AssetServer, path: &str) -> Handle<Image> {
     server
         .load_builder()
         .with_settings(|s: &mut ImageLoaderSettings| {
@@ -332,7 +337,7 @@ pub fn map_texture(server: &AssetServer, name: &str) -> Handle<Image> {
                 ..ImageSamplerDescriptor::linear()
             });
         })
-        .load::<Image>(format!("maps/textures/{name}.png"))
+        .load::<Image>(path.to_owned())
 }
 
 /// Keeps every map's art loaded for the whole session.

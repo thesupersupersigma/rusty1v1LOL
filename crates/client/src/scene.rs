@@ -158,7 +158,7 @@ fn prop_material(
         for (k, v) in &m.colors {
             props.insert(k.clone(), serde_json::json!(v));
         }
-        let extras = serde_json::json!({ "props": props });
+        let extras = serde_json::json!({ "shader": m.shader, "props": props });
         let mut t = ToonMaterial::from_extras(
             &extras,
             srgb(m.color).to_linear(),
@@ -278,17 +278,14 @@ fn setup(
             ..default()
         }),
         Tonemapping::AcesFitted,
-        // Multisampling is too much for the Chromebook class of GPU the web build targets.
-        if cfg!(target_arch = "wasm32") {
-            Msaa::Off
-        } else {
-            Msaa::Sample4
-        },
+        msaa(),
         Transform::default(),
     ));
     // A sun from the south-west and above: the spawn views see lit sides. Only one, because WebGL2
-    // supports a single directional light; the ambient light keeps the other sides readable.
+    // supports a single directional light; the ambient light keeps the other sides readable. `render20`
+    // gives it the scene's own values (Task 20).
     commands.spawn((
+        crate::render20::Sun,
         DirectionalLight {
             illuminance: 7_500.0,
             ..default()
@@ -765,6 +762,24 @@ pub fn camera(
     }
 }
 
+/// Multisampling is too much for the Chromebook class of GPU the web build targets.
+pub fn msaa() -> Msaa {
+    if cfg!(target_arch = "wasm32") {
+        Msaa::Off
+    } else {
+        Msaa::Sample4
+    }
+}
+
+/// The ambient light of before Task 20 (`--without post`, packs without a `render` block).
+pub fn old_ambient() -> GlobalAmbientLight {
+    GlobalAmbientLight {
+        color: Color::srgb(0.85, 0.9, 1.0),
+        brightness: 1_700.0,
+        ..default()
+    }
+}
+
 /// `--camera`: the camera stays where it was put, and the own player is drawn (screenshots).
 #[derive(Resource, Default)]
 pub struct HeldCamera(pub Option<Transform>);
@@ -785,11 +800,7 @@ impl Plugin for ScenePlugin {
             .init_resource::<Hidden>()
             .init_resource::<HeldCamera>()
             .insert_resource(ClearColor(Color::srgb(0.46, 0.68, 0.92)))
-            .insert_resource(GlobalAmbientLight {
-                color: Color::srgb(0.85, 0.9, 1.0),
-                brightness: 1_700.0,
-                ..default()
-            })
+            .insert_resource(old_ambient())
             .configure_sets(
                 Update,
                 (SceneSet::Sync, SceneSet::Frame, SceneSet::Draw)
