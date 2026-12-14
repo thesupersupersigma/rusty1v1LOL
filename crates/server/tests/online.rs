@@ -91,6 +91,9 @@ fn one_port_serves_the_page_and_the_game() {
     std::fs::write(root.join("rusty1v1_bg.wasm"), b"\0asm-plain").unwrap();
     std::fs::write(root.join("rusty1v1_bg.wasm.gz"), b"gz-bytes").unwrap();
     std::fs::write(root.join("assets/audio/A b.ogg"), b"ogg").unwrap();
+    // The full site (tools/build-site.sh): the game under /play/app/.
+    std::fs::create_dir_all(root.join("play/app")).unwrap();
+    std::fs::write(root.join("play/app/index.html"), "game").unwrap();
     let opts = Options {
         bind: ([127, 0, 0, 1], 0).into(),
         mode: "Practice".into(),
@@ -157,6 +160,20 @@ fn one_port_serves_the_page_and_the_game() {
     assert!(get("/../Cargo.toml", "").starts_with("HTTP/1.1 404"));
     assert!(get("/missing.js", "").starts_with("HTTP/1.1 404"));
     assert!(get("/healthz", "").ends_with("\r\n\r\nok\n"));
+    // Old game links and short addresses land on the game; both pages revalidate on every load.
+    let old = get("/?connect=ws://127.0.0.1:1/ws&name=A", "");
+    assert!(old.starts_with("HTTP/1.1 302"), "{old}");
+    assert!(
+        old.contains("\r\nLocation: /play/app/?connect=ws://127.0.0.1:1/ws&name=A\r\n"),
+        "{old}"
+    );
+    assert!(get("/play", "").contains("\r\nLocation: /play/app/\r\n"));
+    let game = get("/play/app/", "");
+    assert!(
+        game.ends_with("game") && game.contains("Cache-Control: no-cache"),
+        "{game}"
+    );
+    assert!(page.contains("Cache-Control: no-cache"), "{page}");
     // The game on /ws of the same port, and a WebSocket elsewhere is refused.
     let bot = spawn_bot(
         format!("ws://{addr}/ws"),

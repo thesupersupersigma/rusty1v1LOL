@@ -198,6 +198,8 @@ fn serve(
         } else if path == "/healthz" {
             // The container's health check (deploy/Dockerfile): answering at all means the accept loop runs.
             respond(stream, 200, "text/plain", b"ok\n", keep)
+        } else if let Some(to) = root.and_then(|r| moved(r, path, query)) {
+            redirect(stream, &to, keep)
         } else if let Some(root) = root {
             serve_file(
                 stream,
@@ -294,6 +296,43 @@ fn respond(s: &mut TcpStream, status: u16, kind: &str, body: &[u8], keep: bool) 
     Ok(status)
 }
 
+/// A 302 to `to`; not permanent, so a site that later serves the game at `/` again is not held by a browser's cache.
+fn redirect(s: &mut TcpStream, to: &str, keep: bool) -> io::Result<u16> {
+    let head = format!(
+        "HTTP/1.1 302 Found\r\nLocation: {to}\r\nContent-Length: 0\r\nCache-Control: no-cache\r\n{}\r\n",
+        connection(keep)
+    );
+    s.write_all(head.as_bytes())?;
+    Ok(302)
+}
+
+/// The page's own query keys (the client's `cli::from_page`): a link to `/` carrying one is a link to the game.
+const GAME_QUERY: [&str; 7] = [
+    "connect", "name", "skin", "champion", "server", "auto", "without",
+];
+
+/// Where a request belongs instead, if elsewhere. With the full site (`tools/build-site.sh`: the landing page at `/`,
+/// the game at `/play/app/`), `/play` and an old game link `/?connect=…` go to the game, query kept; and a folder
+/// asked for without its slash gets it, or the page's relative URLs would resolve one level up.
+fn moved(root: &Path, path: &str, query: &str) -> Option<String> {
+    let q = if query.is_empty() {
+        String::new()
+    } else {
+        format!("?{query}")
+    };
+    let game_query = query
+        .split('&')
+        .any(|kv| GAME_QUERY.contains(&kv.split('=').next().unwrap_or("")));
+    if root.join("play/app/index.html").is_file()
+        && (matches!(path, "/play" | "/play/") || path == "/" && game_query)
+    {
+        return Some(format!("/play/app/{q}"));
+    }
+    // `//host` in a Location would leave this site.
+    let bare = !path.ends_with('/') && !path.starts_with("//");
+    (bare && resolve(root, path)?.is_dir()).then(|| format!("{path}/{q}"))
+}
+
 fn connection(keep: bool) -> &'static str {
     if keep {
         "Connection: keep-alive\r\n"
@@ -305,6 +344,7 @@ fn connection(keep: bool) -> &'static str {
 fn reason(status: u16) -> &'static str {
     match status {
         200 => "OK",
+        302 => "Found",
         304 => "Not Modified",
         400 => "Bad Request",
         401 => "Unauthorized",
@@ -470,6 +510,47 @@ mod tests {
         ] {
             assert_eq!(resolve(r, bad), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn the_site_sends_old_and_short_addresses_to_the_game() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/test-site-root");
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("play/app/assets")).unwrap();
+        std::fs::write(root.join("index.html"), "landing").unwrap();
+        std::fs::write(root.join("play/app/index.html"), "game").unwrap();
+        let to = |path, query| moved(&root, path, query);
+        assert_eq!(to("/play", ""), Some("/play/app/".into()));
+        assert_eq!(to("/play/", ""), Some("/play/app/".into()));
+        assert_eq!(to("/play/app", ""), Some("/play/app/".into()));
+        assert_eq!(
+            to("/play/app", "without=bots"),
+            Some("/play/app/?without=bots".into())
+        );
+        assert_eq!(
+            to("/", "connect=ws://127.0.0.1:9800/ws&name=A"),
+            Some("/play/app/?connect=ws://127.0.0.1:9800/ws&name=A".into())
+        );
+        assert_eq!(
+            to("/", "without=bots"),
+            Some("/play/app/?without=bots".into())
+        );
+        assert_eq!(to("/play/app/assets", ""), Some("/play/app/assets/".into()));
+        // The landing page itself, a query that is not the game's, files, unknown paths and other hosts stay.
+        for (path, query) in [
+            ("/", ""),
+            ("/", "ref=discord"),
+            ("/play/app/", "connect=x"),
+            ("/play/app/index.html", ""),
+            ("/missing", ""),
+            ("//play/app", ""),
+        ] {
+            assert_eq!(to(path, query), None, "{path}?{query}");
+        }
+        // Only the game at `/`: `/?connect=` is the game's own page, so nothing moves.
+        std::fs::remove_dir_all(root.join("play")).unwrap();
+        assert_eq!(to("/", "connect=x"), None);
+        assert_eq!(to("/play", ""), None);
     }
 
     #[test]
