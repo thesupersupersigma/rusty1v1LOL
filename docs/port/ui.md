@@ -308,7 +308,7 @@ what shows when a match starts in a browser), and the page resumes the audio on 
 ## 9. Testing the UI: `--auto`
 
 `--auto "<steps>"` (web: `&auto=`) drives the menus and matches unattended (`crates/client/src/autopilot.rs`):
-`click:<screen>/<path>`, `type:<text>`, `until:<screen>/<path>` / `until:match`, `wait:<s>`, `shot:<file>` (after 1.5 s to settle; `snap:<file>` at once),
+`click:<screen>/<path>`, `type:<text>`, `field:<screen>/<path>=<text>` (types into that field and leaves it, Task 20), `until:<screen>/<path>` / `until:match`, `wait:<s>`, `shot:<file>` (after 1.5 s to settle; `snap:<file>` at once),
 `bot:shooter|builder` (a scripted player from `rusty1v1_protocol::bot` plays the match), `release` (lets go of the
 mouse: the pause menu), `dump:<screen>/<path>` (logs a node and its parents), `mode:<name>` (the mode the lobby
 plays, as a mode card sets it), `pad:` (connects a virtual gamepad) / `pad:<button>` / `pad:-<button>` (presses /
@@ -589,10 +589,11 @@ a 428.67-wide rect ((557 + 2 × 43) / 3 / 0.5). The slots are asked for again wh
 | Solo / bots practice results: box | `LOLBoxPanel` (`ResultScreenLootBoxDisplay`) | a copy in each screen's `LeftSidePanel`: the loader until the slots come back (a second after the end), then the new box (name, rank, icon: the lobby's closed box art, the product's sprite being remote **(inferred)**), "All Box Slots Full!" (every slot full before the match) or "No box reward!" **1:1** |
 | Solo / bots practice results: battle pass | `BPHolder/BattlePassPanel` (`BPResultScreenManager`, `EndMatchRVBoostHandler`) | the "+XP" badge with the XP the server granted (the season's XP after minus before, `PreviousBattlePassXP`); no ads, so `HandleBoostInCooldown`'s look (no boost icon, no "Double?" button). The panel's bar and title are off in the scene and stay off **1:1** |
 | Unranked progress screen | `UnrankedProgressResultScreen` #7672, opened by the 1v1, teams and default boards' Continue (`ResultScreenManager.MoveToBattlePassScreen`, signed in, a mode that counts) | `bp_results.rs`: over the board, the LOL Pass bar: "LOL Pass Tier n" / "Complete!", `"{0} XP"` / "MAX XP", the tiers either side and the fill (`BPResultScreenProgressionDisplay.UpdateProgressBarUI` **1:1**), animated from the XP before to the XP after with the build's `AcceleratingValueTweener` (2 s to 128 XP/s, slowing from 80 %); Continue leaves, Play Again queues (hidden in a party). **Inferred:** in this build the screen's `BPResultScreenManager._boostHandler` is null (so `DisplayBattlePassResults` would stop before showing the panel) and `StartBattlePassProgressBarAnimation` has no caller; the panel is shown and animated as the code intends. The challenges list and the ad "x2 XP" button are left out. Escape still leaves at once (`ResultScreenManager.Update` → `ExitGameSession`) |
-| Roulette | `Canvas_Roullete` (addressable `Popups/Canvas_Roullete`: `RouletteScreen`, `GachaSkinsRoulette`) | `roulette.rs`: after the lobby's free prizes button spins (`POST /me/spins/spin`), the 30 segments get the wheel's 8 slices in turn, shifted so the server's slice lands under the picker (`OrderAccordingWinner`, `SetInitialSegmentData` **1:1**), one of the three spins plays (`MegaSpin1..3`, `_totalSpins`, `_angleOffset`, `_startingSegment`; picked at random as `GetRandomAnimationData`), a click speeds it up (15× easing back to 1× by the end, `SpeedUp`), the winning segment's `RouletteSegmentWin` plays, then the screen closes and the toast says what was won. **Inferred:** the slices are not regrouped by rarity and type (`ToCircularPattern`), their pictures and names are the reward icons ("LOL Coins", "LOL Tokens", "Shards", "Free Spin"; coin packs by amount), the segment colours stay the scene's; the spin sounds since B6 ([client.md](client.md) "Audio (Task 18)"); not played: the particles; the results screen (`GachaSkinsResults`) is not converted (the toast instead) |
+| Roulette | `Canvas_Roullete` (addressable `Popups/Canvas_Roullete`: `RouletteScreen`, `GachaSkinsRoulette`) | `roulette.rs`: after the lobby's free prizes button spins (`POST /me/spins/spin`), the 30 segments get the wheel's 8 slices in turn, shifted so the server's slice lands under the picker (`OrderAccordingWinner`, `SetInitialSegmentData` **1:1**), one of the three spins plays (`MegaSpin1..3`, `_totalSpins`, `_angleOffset`, `_startingSegment`; picked at random as `GetRandomAnimationData`), a click speeds it up (15× easing back to 1× by the end, `SpeedUp`), the winning segment's `RouletteSegmentWin` plays, then the screen closes onto the results screen. Task 20 (§20): the slices' names, art, colours and order, the results screen (`GachaSkinsResults`); the spin sounds since B6 ([client.md](client.md) "Audio (Task 18)"); not played: the particles |
 | Daily spin popup | `Canvas_DailySpinPreviewPopup` (`DailySpinDisplayPopup`) | **not ported:** never shown in this build (`DailySpinsUIController` loads it disabled; nothing enables it or listens to its button) |
 
 Screenshots: `ignored/screenshots/task18/missing/`.
+
 ## 19. Task 18: masks that hide their graphic (every screen)
 
 A `Mask` with `m_ShowMaskGraphic: 0` uses its `Image` only to clip its children; Unity draws nothing of it. The
@@ -608,3 +609,82 @@ this replaces are gone: the battle pass's `RewardsMask` and its items' `Backgrou
 (`locker.rs`). Test: `a_mask_that_hides_its_graphic_has_no_image` (shown, hidden, disabled). Screenshots of every main
 screen before and after: `ignored/screenshots/task18/fx/ui/{before,after}/`.
 
+## 20. Task 20 (B6): friendly battles, the spin's slices and results screen, claimed rewards, preview popups
+
+Client: `social.rs` (`friendly`), `roulette.rs`, `spin_results.rs`, `flying_icons.rs`, `battle_pass.rs`, `boxes.rs`.
+Converted by `datagen`: `spin_results` (#40719), `spin_results_background` (#4206), the clips `MaskedOpening` and
+`PopUpLarge`, and the sprites `coins-3`..`6`, `lol-token-pack-2`, `lol coins`, `tokens`, `gray` (`MENU_SPRITES`):
+`ui_assets.py` must run for them.
+
+**Friendly battles** (rules, endpoint, tests: [backend.md](backend.md) §9.3). The screen is the lobby's own
+`RightSidePanel/FriendlyBattleLayout` #72315 (already in `lobby`; `PartyFriendlyBattleUI` sits on `InPartyPanel` #111):
+
+| Part | Original | Port |
+|---|---|---|
+| Who sees it | `UpdatePartyState(toState, isMaster)`: in a party (`toState`) whose mode `IsCustomGame`; else both containers off (`PartyFriendlyBattleUI.cs:38-45`) | the same, from the party poll and the lobby's mode (a member's mode follows the leader's) **1:1** |
+| "Friendly Match" toggle `FriendlyBattle` #118184 | `isOn = PartyInfo.IsFriendlyBattle`, `interactable = isMaster`; `OnFriendyBattleToggleClicked` sets the room's `friendly` | a click by the leader flips it (`POST /party/friendly`); the checkmark (`Toggle.graphic`) cross-fades in 0.1 s (`toggleTransition` Fade); for members the `Background` wears `m_DisabledColor` (0.784, 0.784, 0.784, 0.502) **1:1** |
+| `FriendlyBattleOptions` #127482: `Weapon Level`, `Armor Level`, `Champ Level` (`TMP_InputField`, integer validation) | shown while friendly; text = the party's value; `m_OnValueChanged` → `On*LevelInputChanged` (a text that parses is clamped: 1..50, 1..50, 0..10); `m_OnEndEdit` → `On*LevelEntered` (sets the room property) | typing keeps digits (a minus in front), clamps what parses (`social::level_typed`); leaving the field or Enter sends the three levels; a member's fields show the party's values and cannot be focused **1:1**. Defaults 10 / 10 / 10 (`PartyInfo`) |
+| What the levels do | champion: `PlayerChampion.Awake`; weapon and armour: loadout items only (`ModeInfo.UsesLoadout`) | champion **1:1** (server side); weapon and armour kept and shown, without effect: loadouts are off (brainstorm §1.16) |
+
+`--auto` got `field:<screen>/<path>=<text>` (types into one field and leaves it) for these fields.
+
+**The roulette's slices** (`roulette.rs`; `RouletteDataHelper.CreateRouletteData`, `RouletteView.SetData`):
+
+| Part | Original | Port |
+|---|---|---|
+| Name | a currency's `LocalizedCurrencyName` (table `Products currency`: "LOL Coins", "Gems"), a gacha box's name, else the product's rarity name (`GetSegmentTitleAccordingProduct`) | coins "LOL Coins", tokens "Gems" from the string table **1:1**; shards "Shards" and spins "Free Spin" **(inferred)**: the original has no product type for either (`ProductType.cs`), its wheel never held them |
+| Picture | coins and tokens: the pack's tier art (`GetCoinsTiersDefinitionByTier(tier).Sprite`: `coins-1`..`6`, `lol-token-pack-1`/`2`); others their sprite | the same art, picked by the original's art-by-amount table (`LocalProductsData._coinImageByAmount` 0 / 200 / 500 / 770 / 1150 / max, `_lolTokensImageByAmount` 200 / max: the first row over the amount, `GetCoinSpriteByAmount`) **(inferred)**: a pack's tier was the remote product's. Shards and spins: their reward icons **(inferred)** |
+| Amount plate | `IsCurrencyProduct` (Coins, LoLTokens): `txt-bg-bckup` with the amount | **1:1** |
+| Colour | `Image_BG.color` = `GachaSkinsUIConfig._productUIConfig[type][rarity]._rouletteScreenConfig._segmentBackgroundColor` | Coins (0.976, 0.784, 0), LoLTokens (0.792, 0.404, 0.820) **1:1** at rarity Common **(inferred**: the rarity was the remote product's; the two differ in the last digit only); shards as Champion Common (0.424, 0.741, 0.631), spins as None (0.451, 0.373, 1) **(inferred)** |
+| Order | `LootBoxContentToSegmentData`: fill to 30, `DuplicateToMaxType` by rarity and by type, `ToCircularPattern` by rarity and by type | fill to 30 and both `ToCircularPattern` passes **1:1** (`roulette::circular`), so the kinds alternate round the wheel; `DuplicateToMaxType` is left out **(inferred)**: with this wheel it would make 48 items and switch on the original's conveyor of more items than segments (`RouletteController.FixedUpdate`, `_angleToSwitchData`), not ported |
+| Jackpot badge, header (`SubTitle` = the loot box's name, `TitleRarity` its rarity colour) | remote (`FirebaseLootBoxesData`, the loot box product) | off / the scene's **(inferred)** |
+| Sounds | one sound a spin: `AnimationData._soundClip` (`SpinSound1`..`3`, MasterAudio, volume 0.4365, bus UI) through `RouletteController.PlaySound`; silent until 0.95 of a sped-up spin (`_speedUpUnmuteTime`), pitch = time scale. No tick or win sound exists: the ticks are in the clip; `FireEvent` and `RouletteSegmentWin` only play particles | **1:1** since Task 18 (`SPIN_SOUNDS`, `sped_up_volume`; `client.md` "Audio (Task 18)"). The results screen has no sound of its own; its Ok button clicks like every `ButtonBehaviourOnAction` |
+
+**The results screen** (`spin_results.rs`; `GachaSkinsResults`, `OverlayCanvas/GachaSkinsResultsScreen` #40719 over
+`BackgroundCanvas/"GachaSkinsSuccessBackground "` #4206). `RouletteSpinHandler.SpinRoulette` switches to it after every
+spin (`RouletteSpinHandler.cs:79`). The wheel pays currencies here, so it is `ShowCurrencyReward`:
+
+| Part | Original | Port |
+|---|---|---|
+| Texts | `Text_Head` "You recieved" and `Text_Ok` "Ok" (table `Roulette spin rewards`, sic); the title = the currency's name; `ProductTier/Text (TMP)` = the amount (`_coinsAmountText`) | **1:1** (shards and spins named as on the wheel **(inferred)**) |
+| Picture | `Image_Product_Currency` = the product's sprite, else `GetDefaultCoinsImage(type, amount)` | the art-by-amount table **1:1** (the product's own sprite was remote) |
+| Background | `_bg.sprite` = `_resultsScreenConfig._bgImage` of the type and rarity: Coins `lol coins`, LoLTokens `tokens` | **1:1**; shards and spins `gray` (Champion / None, Common) **(inferred)** |
+| Buttons and signs | `ToggleUIForNonSkinReward`: Equip, Convert, the duplicate sign and the skin texture off, Ok on, and `EquipSucces` (the green sign) on again by its last line | **1:1**, the green sign included |
+| Character | `_bgCharacterHolder.SetActive(true)`: `StorePlayer` standing in the background | a stage (`locker::spawn_stage`) drawn into `CharacterHolder`; its skin (the equipped one) and framing **(inferred)**: set at run time in the original |
+| Animation | the screen's Animator (`GachaSkinsSuccessBackground.controller`): `MaskedOpening` once, 0.75 s: the title holder flies in from x 1659 with a squash (scale (1.19, 0.93) → (0.93, 1.13) → 1), the buttons rise from below (y -235 → 139 → 105) | `ClipPlayer` **1:1** |
+| Ok | `OnOkClicked`: `SwitchToLastScreen`; flying coins only for a duplicate's refund | the screen closes onto the one below **1:1**; no duplicates here |
+| Not reachable here | skins, emotes, equipment, weapon skins, champions (their 3D previews, Equip, Convert, the ability panels, `ChampionReceived`), a gacha box inside the wheel | not converted: the port's wheel holds none |
+
+**After a loot box:** the original opens this screen only for a box's Equipment and Champion rewards
+(`OpenLootBoxScreen._fullScreenProductTypes` = 5, 15; `DisplayProductFullScreen`, `OpenLootBoxScreen.cs:336-339,
+443-449`). The port's boxes hold coins, tokens and shards, so their opening never goes there, as the original's.
+
+**Claimed rewards** (`BPRewardClaimDisplayFactory._rewardClaimDisplays` on #70528, by `ProductType`):
+
+| Product type | Original's display | Port |
+|---|---|---|
+| Coins, LoLTokens | `CurrencyBPRewardClaimDisplay`: `FlyingIconsEffectsActivator.DisplayFlyingIcons(type, amount before, amount, the item's position)` | `flying_icons.rs` **1:1**: after 0.1 s, min(amount, 100) icons (`FlyingCoin` / `FlyingToken`, 60.8 px, a white flash fading) spread within 120 px over 0.69 s (`_expansionCurve`), wait up to 0.2 s, fly to the meter's coin over 0.74 s (`_travelCurve`); the meter shows the old amount, then from 1.45 s counts linearly to the new one in 0.4 s (`LinearValueTweener`), truncated. Icons vanish if the meters do; a hidden meter gets no icons (`DisplayAnimationCoroutine`) |
+| LootBox (a gacha spin) | `GachaSkinsBPRewardClaimDisplay`: the roulette at once | the port's pass gives spins as spin tokens for the lobby's button **(inferred**, Task 17): no display |
+| Champion, Equipment | `GachaSkinsResults`, then back to the pass | not on the port's pass. Shards (not a product type) have no display **(inferred)** |
+| LootBoxGacha, WeaponSkin, the rest (`RegularBPRewardClaimDisplay` → `RewardClaimScreen` #63422) | their screens | not on the port's pass: not converted |
+
+The same effect elsewhere: the event screen's claims call it too (`ProgressionEventScreen.cs:275-287`), but that
+screen has no currency meters (`ShowCurrency` off), so the original shows nothing there either; quests fly pass XP
+icons (`FlyingBPXPIcon`), the rank road trophies: **missing** (with the album's, not planned).
+
+**Item preview popups** (`OverlayCanvas/BattlePassScreen/BattlepassItemPreview` #42598 and the shop's):
+
+| Popup | Opens for | Here |
+|---|---|---|
+| `SkinPreview`, `EmotePreview`, `WeaponSkinsPreview` (`RewardPopupItemPreview`), `BPLootBoxPopupItemPreview`, `BPEquipmentPopupItemPreview` | a pass item that cannot be claimed yet, of `ProductType` Skin, Emote, WeaponSkin, LootBoxGacha or Equipment (`BattlePassPopupPreviewFactory._previews`; `BattlePassScreenManager.OnItemPressed`, `:390-410`) | never: the port's free track holds coins, shards and spins. For those the original has no preview either (Coins, LootBox, Champion are not in the factory's dictionary): a locked item only toasts, which `battle_pass.rs` does **1:1**. Not converted |
+| `CoinPreview`, `BPXPBoostPreview`, `LootboxPreview`, `GachaSkinsPreview` | nothing (in the scene, not in the dictionary) | dead in the original |
+| Rank road and event rewards (`AccountRoadItem.cs:126-137`, `ProgressionEventScreen.cs:357-377`) | an Equipment or loot box reward; anything else toasts | the port's event rewards are coins and tokens; rank-road rewards are not planned |
+| `GeneralItemPreview`, `BuyItemPreview`, `BuyItemPreviewFactory`, `LootboxPopupBuyItemPreview`, `MultiProductBuyItemPreview`, `SubscriptionBuyItemPreview`, the premium and tier popups | the shop | not planned: only for buying |
+| The box popup's 3D reward (`RewardHolder` #26027) | a box with an equipment or skin prize | the port's boxes hold none: left out |
+
+**Popup animation.** Every large popup has an Animator with `LargePopupScreen.overrideController` (`PopUp2` →
+`PopUpLarge`: `Popup` scales 0.9 → 1.025 at 0.133 s → 1 at 0.183 s, once, when the popup is switched on; closing is
+`SetActive(false)`, `PopupWindow.CloseWindow`). Of the port's popups that is the box popup (`MenuLootboxesPopup`
+#111758): played by `boxes.rs`. The others with it are the preview popups above, the shop's and the news carousel.
+
+Screenshots: `ignored/screenshots/task20/b6-screens/`.

@@ -93,12 +93,23 @@ into it); last player / last team standing; the zone hurts players who stay out 
 
 | Mode | 1:1 | (inferred) | Missing |
 |---|---|---|---|
-| `Zombies` | waves, spawn counts and timing, spawn centres and types, sleep, targeting, turning, speeds, swing range, win after wave 10, defeat, HUD counter and countdown, the Zombies board, siphon 10, immunity 5 s | the aim height on the target's body (chest), the building order (creation order for the grid's), the outcome of a defeat (no winners, no tie) | the zombie pickaxe (20 damage, range 2.25: core), the zombie skins (core), the bots' melee overlap box (core), the revive ad, `ZombiesLeaderboardManager`'s stored best wave, zombie sounds and death FX |
+| `Zombies` | waves, spawn counts and timing, spawn centres and types, sleep, targeting, turning, speeds, swing range, win after wave 10, defeat, HUD counter and countdown, the Zombies board, siphon 10, immunity 5 s | the aim height on the target's body (chest), the building order (creation order for the grid's), the outcome of a defeat (no winners, no tie) | the zombie pickaxe (20 damage, range 2.25: core), the zombie skins (core), the bots' melee overlap box (core), the revive ad, zombie sounds and death FX (no best-wave record: the original has none, below) |
 | `Zombies_Co-op` | as Zombies, 2-4 players, the team board | zombies hurt zombies in their swing (no team, see §6) | as Zombies |
 | `Zombies_Custom` | as Co-op with the Zombies board | as Co-op | as Zombies |
 | `Farm` | map, spawns, zone 30 / 30, trees, last player standing, 90 s | | |
 | `Farm_2v2` | teams, zone 5 / 5 | | |
 | `Farm_Custom` | 8 teams of 1, scene zone | | |
+
+**No best-wave record (Task 20).** Earlier notes (`docs/map/modes.md` §7.3, the parity table) said
+`ZombiesLeaderboardManager` stores the best wave. It does not: the class only sets the result and the mode's name
+(`DEC/ZombiesLeaderboardManager.cs:14-20`); no code in the build reads or writes a wave record (`ZombiesModeManager`
+keeps `_currentWave` for the counter and the win, `ZombiesWinCondition` for the win; no stat, PlayerPrefs key or
+`ServerUser` field names a wave). The result screen's `PersonalBest` and `CurrentTime` rows (`Zombies.unity`,
+`ZombiesLeaderboardResults` #11738) are inactive leftovers of the parkour board's layout ("Personal Best" of a
+*time*): the script has no reference to them. The only personal best in the build is the parkour stopwatch's
+(`StopwatchCounter`: `<ModeName>_PB`, written only when `ModeInfo.IsParkourMode`; the Zombies modes are not). So
+there is nothing to port, store or show; Zombies also never counts into the stats (`ShouldUpdateProgressAndStats`
+leaves `WinConditionType.Zombies` out).
 
 ## 6. Needed in the core (not changed here)
 

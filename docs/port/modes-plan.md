@@ -243,6 +243,6 @@ tutorials).
 | `Test` | No scene | Undefined | 1-1 | Test:1 | not planned: its scene is not in the build |
 | `Vikings_Custom` | No scene | ScoreBased | 2-8 | Vikings:1 | not planned: its scene is not in the build |
 | `Vikings_Teams_3v3` | No scene | ScoreBased | 2-6 | Vikings:1 | not planned: its scene is not in the build |
-| `Zombies` | Zombies | Zombies | 1-1 | Zombies:1 | done v0.12.0 (Zombies): 10 waves, the zombies' brain and pickaxe, the Zombies board; the revive ad and best-wave record missing |
-| `Zombies_Co-op` | Zombies | Zombies | 2-4 | Zombies:1 | done v0.12.0 (Zombies): 10 waves, the zombies' brain and pickaxe, the Zombies board; the revive ad and best-wave record missing; zombies out of the kill feed and player list as in the original (Task 13) |
-| `Zombies_Custom` | Zombies | Zombies | 2-4 | Zombies:1 | done v0.12.0 (Zombies): 10 waves, the zombies' brain and pickaxe, the Zombies board; the revive ad and best-wave record missing; zombies out of the kill feed and player list as in the original (Task 13) |
+| `Zombies` | Zombies | Zombies | 1-1 | Zombies:1 | done v0.12.0 (Zombies): 10 waves, the zombies' brain and pickaxe, the Zombies board; the revive ad missing (no best-wave record exists in the original, `modes-zombies.md` §5) |
+| `Zombies_Co-op` | Zombies | Zombies | 2-4 | Zombies:1 | done v0.12.0 (Zombies): 10 waves, the zombies' brain and pickaxe, the Zombies board; the revive ad missing (no best-wave record exists in the original, `modes-zombies.md` §5); zombies out of the kill feed and player list as in the original (Task 13) |
+| `Zombies_Custom` | Zombies | Zombies | 2-4 | Zombies:1 | done v0.12.0 (Zombies): 10 waves, the zombies' brain and pickaxe, the Zombies board; the revive ad missing (no best-wave record exists in the original, `modes-zombies.md` §5); zombies out of the kill feed and player list as in the original (Task 13) |

@@ -290,6 +290,7 @@ code (`DEC/PartyRoomConnector.cs`, `DEC/FriendsManager.cs`). Here it is four sma
 | `POST /party/invite` | `{id}` | `InviteToParty`: friends only, makes a party first if none, "Party is full" |
 | `POST /party/decline` | `{code}` | `PartyInviteDecline` (the inviter's toast "Invite has been declined") |
 | `POST /party/mode` | `{mode}` | the leader's mode (the party room's `C0`): the members' lobby follows it |
+| `POST /party/friendly` | `{on, weapon, armor, champion}` | the leader's Friendly Match settings (the party room's `friendly`, `weaponLevel`, `armorLevel`, `champLevel` properties, `PartyFriendlyBattleUI`; Task 20, below) |
 | `POST /party/play`, `/party/cancel` | `{mode}`, `{}` | the leader's Play (`HandlePartyPlayButton`: "Too many players!" over `MaxPlayersForParty`; a custom game needs `MinPlayers`..`MaxPlayers`, "Not enough players!") and the leader's Cancel |
 
 Every answer is the caller's `Social` (`rusty1v1_protocol::api::social`); nothing in it is a login or an email.
@@ -313,10 +314,33 @@ is listed, so only a skin the data knows is sent (none otherwise; friends, reque
   a party is put on one team (`TeamUtils.UpdateTeams`: the least filled team, then its members while the team has room;
   `Match::assign_teams`, `Match::next_party`). Tests: `lobby.rs` (one team; waiting for the second member while four are
   queued; the wait; a custom game's own room), `game.rs`, `crates/server/tests/social.rs` (over HTTP and WebSocket).
+* **Friendly battles** (Task 20; `DEC/PartyFriendlyBattleUI.cs`, `PartyInfo.cs:57-63, 133-136`, `PartyRoomConnector.cs:
+  385-388, 409-428`, `PartyGameConnector.cs:139-171`, `Justplay/Utils/PhotonUtils.cs:151-189`). In a party whose mode
+  is a **custom game** (`ModeInfo.IsCustomGame`: `1v1`, `1v1_Custom`, `BoxFight_Custom`, `Zone_Custom`, … 21 modes) the
+  lobby shows the "Friendly Match" toggle and, while it is on, three level fields: weapon and armour (1..50) and
+  **champion (0..10)**, all 10 at first and again in every new party (`ClearPartyInfo`). Everyone sees them; only the
+  leader may change them (`interactable = isMaster`). They are columns of `parties` (migration `0302_friendly`), sent
+  with `Social.party.friendly`; `POST /party/friendly` is the leader's alone (403 otherwise) and clamps the three
+  levels to the original's ranges whatever was sent (`On*LevelEntered`). When a party member's game connection comes
+  in, the server reads the queued party's setting (`social::friendly` → `lobby::Signed::friendly`); the lobby gives a
+  party in a custom game its own room, and if the party is a friendly battle every player of that room plays their
+  champion at the leader's level instead of the account's (`PlayerChampion.Awake`: `IsFriendlyBattle() ?
+  GetCustomChampionLevel() : Owner.ChampionLevel`), so from level 3 with the passive, as any level. In any other mode
+  the setting does nothing (`PhotonUtils.IsFriendlyBattle` needs `IsCustomGame`). A client never sends a level to the
+  game server. **The weapon and armour levels** are kept, shown and synced like the original's but change nothing in
+  a match: the original applies them only to loadout weapons and armour (`WeaponsController.GetStartingWeapons`,
+  `PlayerHealth.UpdateHealthAndArmorByEquipment`, both under `ModeInfo.UsesLoadout`), and loadouts are off here (the
+  classic kit, brainstorm §1.16). **Counting:** the original has no rule of its own for friendly battles; they are
+  custom games, and a custom game never counts (`ModeInfo.ShouldUpdateProgressAndStats`, `api::counts`): no stats,
+  trophies, quests, boxes or pass XP. Tests: `social::tests::a_party_invites_joins_plays_and_kicks` (defaults, the
+  leader only, the clamps, a member sees it, the server's view only while queued), `lobby::tests::
+  a_friendly_battle_plays_everyone_at_the_leaders_level` (7, 0, a level over 10, off, a mode that is not a custom
+  game), `-p rusty1v1-server --test social` (`a_friendly_battle_over_http_and_websocket`), `social::tests::
+  a_level_field_keeps_integers_in_range` (client), and the `friendly` run of `tools/web-smoke.mjs`.
 * **Not on disk:** `FriendsSettings.MaxFriends` (remote config): 100 **(inferred)**.
 * **Left out:** the Recent tab's list (`friends/recentPlayers`: no history is kept; the tab shows "No Recent
   Players"), invite links and tokens (`friends/add`, `friends/token`: mobile only), copying/pasting ids (no clipboard),
-  party rooms for offline modes (the leader plays them alone), friendly battle settings, Discord presence. (The party's 3D
+  party rooms for offline modes (the leader plays them alone), Discord presence. (The party's 3D
   characters in the lobby came in Task 16, `ui.md` §13.)
 * **Screenshots** (`ignored/screenshots/task14/social/`, four native clients on one server, `--auto`): Party Up, a
   friend request sent (toast) and received (the friends button's badge, the Invites tab), the friend online with
@@ -546,7 +570,7 @@ what the server's state says is claimable, a spin's result is the server's.
 * **Lobby:** the battle pass button (`BattlePassButton` → `BPMenuBar`): with or without the notification of claimable
   tiers, the next tier's number, `xp/length` and the bar; the season's art (`LobbyButtonImage`) is remote: hidden.
   The free prizes button (`FreePrizesButtonHolder`, `MainMenuFreeItemButton`) while a spin is available (its "Free"
-  label, `xN` for more than one (inferred); the RV icon off); a click spins and the toast says what was won. The top
+  label, `xN` for more than one (inferred); the RV icon off); a click spins (Task 20: then the results screen). The top
   panel's currencies (`CurrenicesHolder`: `CoinMeter`, `LoLTokensMeters`, `{n:n0}`) on the screens whose
   `ShowCurrency` is on (lobby, battle pass, trophy road, champion overview), without the "+" (the store).
 * **Battle pass screen** (`BattlePassScreen` #6917, `ui.md` §15): one copy of the scene's first `TierItem` per tier,
@@ -556,12 +580,16 @@ what the server's state says is claimable, a spin's result is the server's.
   reached reward claims it; on a locked one the toast says "Earn more XP to unlock this tier"
   (`_defaultLocalizedNotEnoughXpMessage`). Signed in only (`ScreenFeatureRequirements.Login`); offline all of it is
   hidden.
-* **Task 18:** the spin plays the roulette (`Canvas_Roullete`, `ui.md` §18) to the slice the server picked, then the
-  toast says what it paid (the results screen `GachaSkinsResults` is not converted). `DailySpinDisplayPopup` (the
-  chances list) is never shown in this build: `DailySpinsUIController.InitComponents` loads it disabled and nothing
-  enables it or listens to its button; the lobby's button spins at once (`OnMenuDailySpinClickEvent`). So it is not
-  ported. The battle pass XP on the result screens: `ui.md` §18.
-* **Missing:** the item preview popups and animations.
+* **Task 18:** the spin plays the roulette (`Canvas_Roullete`, `ui.md` §18) to the slice the server picked.
+  `DailySpinDisplayPopup` (the chances list) is never shown in this build: `DailySpinsUIController.InitComponents`
+  loads it disabled and nothing enables it or listens to its button; the lobby's button spins at once
+  (`OnMenuDailySpinClickEvent`). So it is not ported. The battle pass XP on the result screens: `ui.md` §18.
+* **Task 20** (`ui.md` §20): after the roulette the results screen (`GachaSkinsResults`) shows what the spin paid; a
+  claimed coin or token tier of the pass sends its icons flying to the currency meter, which counts up
+  (`CurrencyBPRewardClaimDisplay`); the box popup opens with the large popups' animation (`PopUpLarge`). **The item
+  preview popups** (`BattlePassPopupItemPreview` and its factory, `GeneralItemPreview`, `BuyItemPreviewFactory`,
+  `LootboxPopupBuyItemPreview`): none can open here, as in the original with these rewards (`ui.md` §20 says which
+  product type opens which, and why).
 
 Tests: `cargo test -p rusty1v1-protocol api::battle_pass api::spins` (tiers, the XP rule, the free track, the wheel's
 weights, the free spin's schedule), `-p rusty1v1-backend battle_pass spins quests` (claims only reached tiers once and
