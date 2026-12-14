@@ -91,6 +91,7 @@ impl FlyingIcons {
     /// `DisplayFlyingIcons(iconType, startingAmount, amountGained, startPosition)`: `gained` icons (100 at most)
     /// from `origin` (a UI node; `None`: the effect's default origin) to the meter, which had `start`.
     pub fn fly(&mut self, kind: Kind, origin: Option<Entity>, start: u64, gained: u64) {
+        info!("flying icons: {kind:?} {start} + {gained}");
         self.bursts[kind as usize] = Some(Burst {
             origin,
             start,
@@ -150,7 +151,7 @@ struct Icon {
     flash: Entity,
 }
 
-#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+#[allow(clippy::too_many_arguments)]
 fn run(
     mut commands: Commands,
     mut flying: ResMut<FlyingIcons>,
@@ -158,10 +159,8 @@ fn run(
     screens: Res<Screens>,
     trees: Query<&Tree>,
     places: Query<(&ComputedNode, &UiGlobalTransform)>,
-    mut nodes: ParamSet<(
-        Query<(&Node, Option<&Visibility>, Option<&ChildOf>)>,
-        Query<(Entity, &mut Icon, &mut Node)>,
-    )>,
+    seen: Query<&InheritedVisibility>,
+    mut icons: Query<(Entity, &mut Icon, &mut Node)>,
     window: Single<&Window>,
     server: Res<AssetServer>,
     mut flashes: Query<&mut BackgroundColor>,
@@ -171,9 +170,11 @@ fn run(
     // Reference pixels (what `Val::Px` of a root node means under `UiScale`) of a node's centre.
     let centre =
         |e: Entity| (places.get(e).ok()).map(|(n, g)| g.translation * n.inverse_scale_factor());
-    let meters_shown = top
-        .and_then(|t| t.get(HOLDER))
-        .is_some_and(|e| crate::ui::shown(e, &nodes.p0()));
+    // Drawn: laid out (no `Display::None` above it) and visible (Bevy's computed visibility).
+    let meters_shown = top.and_then(|t| t.get(HOLDER)).is_some_and(|e| {
+        places.get(e).is_ok_and(|(n, _)| n.size() != Vec2::ZERO)
+            && seen.get(e).is_ok_and(|v| v.get())
+    });
     let scale = top
         .and_then(|t| t.get(HOLDER))
         .and_then(|e| places.get(e).ok())
@@ -195,6 +196,7 @@ fn run(
         b.spawned = true;
         // `DisplayAnimationCoroutine`: a meter that is not shown just takes the new amount.
         if !meters_shown {
+            info!("flying icons: the meters are not shown");
             flying.bursts[i] = None;
             continue;
         }
@@ -250,7 +252,7 @@ fn run(
         }
     }
     let targets = TARGETS.map(|p| top.and_then(|t| t.get(p)).and_then(centre));
-    for (e, mut icon, mut node) in &mut nodes.p1() {
+    for (e, mut icon, mut node) in &mut icons {
         icon.t += dt;
         let target = targets[icon.kind as usize];
         let at = target.filter(|_| meters_shown).and_then(|target| {
