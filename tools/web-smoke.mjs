@@ -239,7 +239,7 @@ async function site(base) {
         const wide = await p.evaluate('document.documentElement.scrollWidth - innerWidth');
         if (wide > 0) throw new Error(`${tag}: ${wide} px of horizontal scroll`);
         const bg = await p.evaluate('getComputedStyle(document.body).backgroundColor');
-        if ((scheme === 'dark') !== (bg === 'rgb(14, 14, 14)')) throw new Error(`${tag}: background ${bg}`);
+        if ((scheme === 'dark') !== (bg === 'rgb(13, 15, 20)')) throw new Error(`${tag}: background ${bg}`);
         const loaded = await p.evaluate("performance.getEntriesByType('resource').map((e) => e.name)");
         const away = loaded.filter((u) => !u.startsWith(`${base}/`));
         if (away.length) throw new Error(`requests off the host: ${away.join(', ')}`);
