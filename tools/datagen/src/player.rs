@@ -641,5 +641,77 @@ fn input_file(re: &Path) -> Res<InputActionsFile> {
             },
         });
     }
-    Ok(InputActionsFile { actions })
+    Ok(InputActionsFile {
+        actions,
+        pads: pads(re)?,
+    })
+}
+
+/// Rewired's hardware definitions in the export: the gamepads people have, then `StandardizedGamepad_Our`, the
+/// definition Rewired gives a gamepad it does not know (Windows Gaming Input, SDL2, Linux, WebGL).
+const PAD_FILES: [&str; 6] = [
+    "MicrosoftXbox360",
+    "MicrosoftXboxOne",
+    "SonyDualShock4",
+    "SonyDualSense",
+    "NintendoSwitchProController",
+    "StandardizedGamepad_Our",
+];
+
+/// Each definition's stick dead zone: the `axisDeadZone` most of its platform maps give the stick axes
+/// (`elementIdentifier` 0-3; a few console maps differ), and its `productGUID`s (`PPPPVVVV`: product, vendor).
+fn pads(re: &Path) -> Res<Vec<rusty1v1_data::input::PadDef>> {
+    let dir = crate::util::export(re).join("Assets/MonoBehaviour");
+    PAD_FILES
+        .iter()
+        .map(|f| {
+            let path = dir.join(format!("{f}.asset"));
+            let text =
+                std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            let (mut name, mut element, mut in_guids) = (String::new(), None::<u32>, false);
+            let mut zones: Vec<(String, u32)> = Vec::new();
+            let mut ids = Vec::new();
+            for line in text.lines() {
+                let t = line.trim();
+                // A list's first key carries the dash.
+                let key = t.strip_prefix("- ").unwrap_or(t);
+                if let Some(n) = line.strip_prefix("  controllerName: ") {
+                    name = n.trim().to_owned();
+                } else if let Some(e) = key.strip_prefix("elementIdentifier: ") {
+                    element = e.parse().ok();
+                } else if let (Some(z), Some(0..=3)) = (key.strip_prefix("axisDeadZone: "), element)
+                {
+                    match zones.iter_mut().find(|x| x.0 == z) {
+                        Some(x) => x.1 += 1,
+                        None => zones.push((z.to_owned(), 1)),
+                    }
+                    element = None;
+                } else if t.starts_with("productGUID:") {
+                    in_guids = true;
+                } else if let (true, Some(g)) = (in_guids, t.strip_prefix("- ")) {
+                    let g = g.trim();
+                    if let (8, Ok(n)) = (g.len(), u32::from_str_radix(g, 16)) {
+                        let id = ((n & 0xffff) as u16, (n >> 16) as u16);
+                        if !ids.contains(&id) {
+                            ids.push(id);
+                        }
+                    }
+                } else {
+                    in_guids = false;
+                }
+            }
+            // The stick axes of maps that set no dead zone (0) do not count.
+            let zone = zones
+                .iter()
+                .filter(|z| z.0 != "0")
+                .max_by_key(|z| z.1)
+                .ok_or_else(|| format!("{}: no stick dead zone", path.display()))?;
+            ids.sort_unstable();
+            Ok(rusty1v1_data::input::PadDef {
+                name,
+                stick_dead_zone: zone.0.parse()?,
+                ids,
+            })
+        })
+        .collect()
 }

@@ -11,6 +11,21 @@ use std::collections::HashSet;
 pub struct InputActionsFile {
     /// Source CSV row order (ascending `id`; ids have gaps).
     pub actions: Vec<InputAction>,
+    /// Rewired's hardware definitions of the common gamepads (Task 20): their stick dead zone and the devices
+    /// they match. The last one, without devices, is Rewired's definition for a gamepad it does not know.
+    #[serde(default)]
+    pub pads: Vec<PadDef>,
+}
+
+/// A Rewired `HardwareJoystickMap` (`EXP/Assets/MonoBehaviour/<file>.asset`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PadDef {
+    /// `controllerName`.
+    pub name: String,
+    /// `axisDeadZone` of the four stick axes (the same in every platform map that sets one).
+    pub stick_dead_zone: f32,
+    /// `matchingCriteria.productGUID`s as (USB vendor id, product id).
+    pub ids: Vec<(u16, u16)>,
 }
 
 /// One Rewired `InputAction`.

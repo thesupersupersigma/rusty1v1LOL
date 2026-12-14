@@ -32,6 +32,32 @@ pub struct UiFile {
     /// box opening, the roulette's spin).
     #[serde(default)]
     pub clips: Vec<UiClip>,
+    /// The HUD's crosshairs (Task 20): each `CrosshairController` under `CrosshairContainer` #3758.
+    #[serde(default)]
+    pub crosshairs: Vec<UiCrosshair>,
+    /// Controller glyphs (Task 20): `GlyphsSettings.asset`'s `ControllerButtonsType.Default` entries, the Rewired
+    /// element name (`A`, `Left Shoulder`, `Cross`, ...; the fallback names `Button 1`..`4` too) to its sprite.
+    #[serde(default)]
+    pub glyphs: std::collections::BTreeMap<String, String>,
+}
+
+/// A `CrosshairController`'s serialized numbers (`DEC/CrosshairController.cs`): what is added to the crosshair's
+/// `sizeDelta` (both axes) each frame while it spreads, and its limits. Its resting size is its node's.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct UiCrosshair {
+    /// The crosshair object's name under `CrosshairContainer`.
+    pub node: String,
+    /// `_slowSpreadPower`, `_fastSpreadPower`.
+    pub slow: f32,
+    pub fast: f32,
+    /// `_slowSpreadDecreasePower`, `_fastSpreadDecreasePower` (negative).
+    pub slow_in: f32,
+    pub fast_in: f32,
+    /// `_maxSpread`, `_minSpread`.
+    pub max: f32,
+    pub min: f32,
+    /// `_isStatic`: stays as the scene has it.
+    pub fixed: bool,
 }
 
 /// An `AnimationClip` of the UI: curves on the nodes under the animated object, sampled as Unity does (cubic Hermite
@@ -46,6 +72,10 @@ pub struct UiClip {
     pub curves: Vec<UiCurve>,
     /// `m_Events`: (time, function name).
     pub events: Vec<(f32, String)>,
+    /// `m_PPtrCurves` that swap an `Image`'s sprite (Task 20: the win transition's sparks, the chains' flash):
+    /// (path, keys of (time, sprite name)); each sprite shows from its key until the next.
+    #[serde(default)]
+    pub sprites: Vec<(String, Vec<(f32, String)>)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -54,7 +84,7 @@ pub struct UiCurve {
     pub path: String,
     /// The property: `rot.x` … `rot.w` (a local rotation quaternion's components), `pos.x`, `pos.y`
     /// (`m_LocalPosition`), `scale.x`, `scale.y`, or the float curve's attribute (`m_AnchoredPosition.x`,
-    /// `m_SizeDelta.y`, `m_Color.a`, `m_fontColor.a`, `m_Alpha`, `m_IsActive`, ...).
+    /// `m_SizeDelta.y`, `m_Color.a`, `m_fontColor.a`, `m_Alpha`, `m_IsActive`, ...), `euler.z` (degrees).
     pub prop: String,
     /// Keys: (time, value, in slope, out slope).
     pub keys: Vec<[f32; 4]>,
@@ -448,6 +478,8 @@ mod tests {
             modes: vec![],
             ability_icons: Default::default(),
             clips: vec![],
+            crosshairs: vec![],
+            glyphs: Default::default(),
         };
         assert!(f.validate().is_err());
     }

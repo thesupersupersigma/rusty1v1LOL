@@ -3,6 +3,7 @@
 //! attribute, the keys (time, value, slopes), the length and the events.
 use crate::Res;
 use rusty1v1_data::ui::{UiClip, UiCurve};
+use std::collections::HashMap;
 use std::path::Path;
 
 /// The clips the screens play. The loot box opening (`OpenLootBoxScreen` #34953): the screen's intro
@@ -28,6 +29,34 @@ pub const CLIPS: &[&str] = &[
     // `MaskedOpening`) and the large popups' (`LargePopupScreen.overrideController`: `PopUp2` → `PopUpLarge`).
     "MaskedOpening",
     "PopUpLarge",
+    // Task 20 (the HUD, `docs/port/ui.md` §20). The kill feed's items (`KillFeedItem.controller`; its resting
+    // state `KillItemDefault` is one pose, the end of `KillItemAppear`).
+    "KillItemAppear",
+    "KillItemDisappear",
+    // The HUD effects (`HUDEffect._defaultAnimationClip`, `_playAnimationClip`, `_stopAnimationClip` of the ten
+    // under `HUDEffects` #9957; legacy clips).
+    "StealthHUDDefault",
+    "StealthHUDActivated",
+    "StealthHUDDeactivated",
+    "SpeedLinesStart",
+    "SpeedLinesEnd",
+    "VisorHUDDefault",
+    "VisorHUDActivated",
+    "VisorHUDDeactivated",
+    "ElectricityDefault",
+    "ElectricityStart",
+    "ElectricityEnd",
+    "ChainsHUDDefault",
+    "ChainsHUDActivated",
+    "ChainsHUDDeactivate",
+    "DamageReductionHUDDefault",
+    "DamageReductionHUDActivated",
+    "DamageReductionHUDDeactivated",
+    // The result screens' animator (`ResultsScreen.controller` on `ResultsScreens` #11318): the win and defeat
+    // transitions and the "eliminated by" popup (`EliminatedDefault`, one pose, is the scene's own state).
+    "WinFx",
+    "DefeatFx",
+    "EliminatedPopup",
 ];
 
 /// Float curve attributes the client applies; the rest (particle modules) are left out.
@@ -40,16 +69,24 @@ const FLOATS: &[&str] = &[
     "m_fontColor.a",
     "m_Alpha",
     "m_IsActive",
+    "m_Enabled",
+    "m_Color.r",
+    "m_Color.g",
+    "m_Color.b",
+    "m_fontColor.r",
+    "m_fontColor.g",
+    "m_fontColor.b",
 ];
 
-pub fn read_all(exp: &Path) -> Res<Vec<UiClip>> {
+/// `sprites`: sprite GUID to file name, for the sprite-swapping curves.
+pub fn read_all(exp: &Path, sprites: &HashMap<String, String>) -> Res<Vec<UiClip>> {
     CLIPS
         .iter()
         .map(|n| {
             let path = exp.join(format!("Assets/AnimationClip/{n}.anim"));
             let text =
                 std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-            parse(n, &text).map_err(|e| format!("{}: {e}", path.display()).into())
+            parse(n, &text, sprites).map_err(|e| format!("{}: {e}", path.display()).into())
         })
         .collect()
 }
@@ -81,7 +118,7 @@ fn vector(s: &str) -> Res<Components> {
         .collect()
 }
 
-pub fn parse(name: &str, text: &str) -> Res<UiClip> {
+pub fn parse(name: &str, text: &str, sprites: &HashMap<String, String>) -> Res<UiClip> {
     // The curve section being read: its property prefix ("rot", "pos", "scale", "euler"; "" = float curves).
     let mut section: Option<&str> = None;
     let mut in_events = false;
@@ -94,14 +131,20 @@ pub fn parse(name: &str, text: &str) -> Res<UiClip> {
         looping: false,
         curves: Vec::new(),
         events: Vec::new(),
+        sprites: Vec::new(),
     };
     let mut event_time = 0.0;
+    // `m_PPtrCurves`: the keys of the curve being read (time, sprite name; an unknown GUID is left out).
+    let mut in_pptr = false;
+    let mut swaps: Vec<(f32, String)> = Vec::new();
+    let mut swap_time = 0.0;
     for line in text.lines() {
         if let Some(head) = line
             .strip_prefix("  m_")
             .filter(|_| !line.starts_with("   "))
         {
             in_events = head.starts_with("Events:");
+            in_pptr = head.starts_with("PPtrCurves:");
             section = match head.split(':').next() {
                 Some("RotationCurves") => Some("rot"),
                 Some("PositionCurves") => Some("pos"),
@@ -118,6 +161,24 @@ pub fn parse(name: &str, text: &str) -> Res<UiClip> {
                 event_time = num(v)?;
             } else if let Some(f) = t.strip_prefix("functionName:") {
                 clip.events.push((event_time, f.trim().to_owned()));
+            }
+            continue;
+        }
+        if in_pptr {
+            // An `Image`'s sprite by time. The attribute is `m_Sprite`, or a hash the export could not name
+            // (inferred: the same, the only object reference of an `Image` a clip can key with sprites).
+            if let Some(v) = t.strip_prefix("- time:") {
+                swap_time = num(v)?;
+            } else if let Some(v) = t.strip_prefix("value:") {
+                let guid = v.split("guid: ").nth(1).and_then(|g| g.split(',').next());
+                if let Some(s) = guid.and_then(|g| sprites.get(g.trim())) {
+                    swaps.push((swap_time, s.clone()));
+                }
+            } else if let Some(p) = line.strip_prefix("    path:") {
+                if !swaps.is_empty() {
+                    clip.sprites
+                        .push((p.trim().to_owned(), std::mem::take(&mut swaps)));
+                }
             }
             continue;
         }
@@ -179,6 +240,7 @@ pub fn parse(name: &str, text: &str) -> Res<UiClip> {
         .curves
         .iter()
         .filter_map(|c| c.keys.last().map(|k| k[0]))
+        .chain(clip.sprites.iter().filter_map(|s| s.1.last().map(|k| k.0)))
         .fold(0.0, f32::max);
     clip.length = clip.length.max(last);
     if clip.length <= 0.0 {
@@ -235,7 +297,18 @@ AnimationClip:
         outSlope: 0
     attribute: InitialModule.startColor.maxColor.a
     path: UIParticle/Hit
-  m_PPtrCurves: []
+  m_PPtrCurves:
+  - serializedVersion: 2
+    curve:
+    - time: 0
+      value: {fileID: 21300000, guid: aa11, type: 2}
+    - time: 0.25
+      value: {fileID: 21300000, guid: bb22, type: 2}
+    - time: 0.3
+      value: {fileID: 21300000, guid: unknown, type: 2}
+    attribute: m_Sprite
+    path: Container/Chain
+    classID: 114
   m_AnimationClipSettings:
     m_StopTime: 12.75
     m_LoopTime: 1
@@ -244,11 +317,25 @@ AnimationClip:
     functionName: OnOpeningAnimationFinished
     data:
 ";
-        let c = parse("X", text).unwrap();
+        let sprites: HashMap<String, String> = [("aa11", "chains"), ("bb22", "chains_white")]
+            .map(|(g, n)| (g.to_owned(), n.to_owned()))
+            .into();
+        let c = parse("X", text, &sprites).unwrap();
+        // The sprite curve: two known sprites by time, the unknown GUID left out.
+        assert_eq!(
+            c.sprites,
+            vec![(
+                "Container/Chain".to_owned(),
+                vec![
+                    (0.0, "chains".to_owned()),
+                    (0.25, "chains_white".to_owned())
+                ]
+            )]
+        );
         assert_eq!((c.length, c.looping), (12.75, true));
         // A stop time shorter than the keys: the last key's time.
         let short = text.replace("m_StopTime: 12.75", "m_StopTime: 0.25");
-        assert_eq!(parse("X", &short).unwrap().length, 0.5);
+        assert_eq!(parse("X", &short, &sprites).unwrap().length, 0.5);
         assert_eq!(
             c.events,
             vec![(0.38333333, "OnOpeningAnimationFinished".into())]

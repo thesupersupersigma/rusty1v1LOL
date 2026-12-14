@@ -8,7 +8,7 @@ use bevy::prelude::*;
 use rusty1v1_data::ui::{UiClip, UiLayout, UiNode, UiRect};
 use std::collections::{HashMap, VecDeque};
 
-use super::{layout, Label, Tree, Ui};
+use super::{layout, Label, Tree, Ui, ART};
 
 /// Plays clips on the nodes of `tree` (an entity with a [`Tree`]: a spawned screen or copy).
 #[derive(Component, Debug)]
@@ -26,6 +26,12 @@ pub struct ClipPlayer {
     pub t: f32,
     /// Playback speed (`AnimationState.speed`).
     pub speed: f32,
+    /// Runs on real time (an `Animator` with `m_UpdateMode` 2, unscaled: the result screens' during the slow
+    /// motion), not the game clock.
+    pub unscaled: bool,
+    /// `m_Alpha` is a `CanvasGroup`'s: it fades everything under the node (Task 20). Off, the node's own image
+    /// and text only (Task 18's screens, kept as they were).
+    pub group: bool,
     /// Events reached so far (`m_Events` function names), in order.
     pub fired: Vec<String>,
     /// Every clip played to its end.
@@ -46,6 +52,8 @@ impl ClipPlayer {
             queue: clips.iter().map(|c| c.to_string()).collect(),
             t: 0.0,
             speed: 1.0,
+            unscaled: false,
+            group: false,
             fired: Vec::new(),
             done: false,
             next_event: 0,
@@ -84,6 +92,8 @@ pub fn apply_rect(clip: &UiClip, path: &str, t: f32, r: &mut UiRect) -> bool {
             "m_SizeDelta.y" => &mut r.size[1],
             "scale.x" => &mut r.scale[0],
             "scale.y" => &mut r.scale[1],
+            // `m_EulerCurves`: degrees about the screen normal, counter-clockwise.
+            "euler.z" => &mut r.rotation,
             p if p.starts_with("rot.") => {
                 let i = "xyzw".find(&p[4..]).unwrap_or(0);
                 q.get_or_insert([0.0, 0.0, 0.0, 1.0])[i] = v;
@@ -102,17 +112,106 @@ pub fn apply_rect(clip: &UiClip, path: &str, t: f32, r: &mut UiRect) -> bool {
     moved
 }
 
-#[allow(clippy::type_complexity, clippy::too_many_arguments)]
+/// A graphic's own alpha, before a `CanvasGroup` above it faded it ([`Fade`]).
+#[derive(Component)]
+pub struct GroupBase(f32);
+
+/// A `CanvasGroup`'s alpha over a subtree (the clips' `m_Alpha` with [`ClipPlayer::group`]; the HUD's crosshair
+/// and kill feed, `hud.rs`).
+#[derive(bevy::ecs::system::SystemParam)]
+pub struct Fade<'w, 's> {
+    commands: Commands<'w, 's>,
+    pub images: Query<'w, 's, &'static mut ImageNode>,
+    pub colors: Query<'w, 's, &'static mut TextColor>,
+    kids: Query<'w, 's, &'static Children>,
+    bases: Query<'w, 's, &'static GroupBase>,
+}
+
+impl Fade<'_, '_> {
+    /// Every image and text at or under `e` at its own alpha times `v`. A graphic's own alpha is the one it has
+    /// the first time it is faded (other code may set it back each frame: the result is the same).
+    pub fn group(&mut self, e: Entity, v: f32) {
+        let mut stack = vec![e];
+        while let Some(x) = stack.pop() {
+            if let Ok(c) = self.kids.get(x) {
+                stack.extend(c.iter());
+            }
+            let base = self.bases.get(x).ok().map(|b| b.0);
+            let own = if let Ok(mut i) = self.images.get_mut(x) {
+                let own = base.unwrap_or(i.color.alpha());
+                if i.color.alpha() != own * v {
+                    i.color.set_alpha(own * v);
+                }
+                own
+            } else if let Ok(mut t) = self.colors.get_mut(x) {
+                let own = base.unwrap_or(t.0.alpha());
+                if t.0.alpha() != own * v {
+                    t.0.set_alpha(own * v);
+                }
+                own
+            } else {
+                continue;
+            };
+            if base.is_none() {
+                self.commands.entity(x).insert(GroupBase(own));
+            }
+        }
+    }
+}
+
+/// Puts a node where `n` (its converted node with a changed rect) says, as [`layout::place`] does at spawn.
+pub fn replace(
+    node: &mut Node,
+    transform: &mut UiTransform,
+    n: &UiNode,
+    parent: Option<&UiLayout>,
+) {
+    let (placed, tf) = layout::place(n, parent);
+    node.position_type = placed.position_type;
+    (node.left, node.right, node.top, node.bottom) =
+        (placed.left, placed.right, placed.top, placed.bottom);
+    (node.width, node.height, node.margin) = (placed.width, placed.height, placed.margin);
+    *transform = tf;
+}
+
+/// What a clip paints.
+#[derive(bevy::ecs::system::SystemParam)]
+struct Paint<'w, 's> {
+    fade: Fade<'w, 's>,
+    labels: Query<'w, 's, &'static Label>,
+    shown: Query<'w, 's, &'static mut Visibility>,
+    server: Res<'w, AssetServer>,
+}
+
+impl Paint<'_, '_> {
+    /// One channel (0 red, 1 green, 2 blue) of an image's colour, or of a text's (`font`).
+    fn channel(&mut self, e: Entity, font: bool, i: usize, v: f32) {
+        let set = |c: &mut Color| {
+            let mut s = c.to_srgba();
+            *[&mut s.red, &mut s.green, &mut s.blue][i] = v;
+            *c = s.into();
+        };
+        if font {
+            let label = self.labels.get(e).ok().map(|l| l.0);
+            if let Some(mut t) = label.and_then(|l| self.fade.colors.get_mut(l).ok()) {
+                set(&mut t.0);
+            }
+        } else if let Ok(mut img) = self.fade.images.get_mut(e) {
+            set(&mut img.color);
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 fn play(
     mut commands: Commands,
     time: Res<Time>,
+    real: Res<Time<Real>>,
     ui: Option<Res<Ui>>,
     mut players: Query<(Entity, &mut ClipPlayer)>,
     trees: Query<&Tree>,
     mut nodes: Query<(&mut Node, &mut UiTransform)>,
-    mut images: Query<&mut ImageNode>,
-    labels: Query<&Label>,
-    mut colors: Query<&mut TextColor>,
+    mut paint: Paint,
 ) {
     let Some(ui) = ui else { return };
     for (pe, mut p) in &mut players {
@@ -123,8 +222,13 @@ fn play(
         if p.done {
             continue;
         }
+        let dt = if p.unscaled {
+            real.delta_secs()
+        } else {
+            time.delta_secs()
+        };
         if p.delay > 0.0 {
-            p.delay -= time.delta_secs();
+            p.delay -= dt;
             continue;
         }
         let Some(name) = p.queue.front().cloned() else {
@@ -136,7 +240,7 @@ fn play(
             p.queue.pop_front();
             continue;
         };
-        p.t += time.delta_secs() * p.speed;
+        p.t += dt * p.speed;
         let t = p.t.min(clip.length);
         while let Some((at, f)) = clip.events.get(p.next_event) {
             if *at > t {
@@ -147,26 +251,35 @@ fn play(
         }
         let mut paths: Vec<&str> = clip.curves.iter().map(|c| c.path.as_str()).collect();
         paths.dedup();
-        for cp in paths {
-            let path = match (p.root.as_str(), cp) {
-                ("", c) => c.to_owned(),
-                (r, "") => r.to_owned(),
-                (r, c) => format!("{r}/{c}"),
+        let root = p.root.clone();
+        let full = |cp: &str| match (root.as_str(), cp) {
+            ("", c) => c.to_owned(),
+            (r, "") => r.to_owned(),
+            (r, c) => format!("{r}/{c}"),
+        };
+        // Sprite swaps: the last key at or before now.
+        for (cp, keys) in &clip.sprites {
+            let Some(e) = tree.get(&full(cp)) else {
+                continue;
             };
+            let at = keys.partition_point(|k| k.0 <= t).max(1) - 1;
+            if let (Some((_, name)), Ok(mut img)) = (keys.get(at), paint.fade.images.get_mut(e)) {
+                let h = paint.server.load(format!("{ART}/sprites/{name}.png"));
+                if img.image != h {
+                    img.image = h;
+                }
+            }
+        }
+        for cp in paths {
+            let path = full(cp);
             let Some(e) = tree.get(&path) else { continue };
             let Some((base, parent)) = p.base(&ui, &path).cloned() else {
                 continue;
             };
             let mut n = base;
             if apply_rect(clip, cp, t, &mut n.rect) {
-                let (placed, tf) = layout::place(&n, parent.as_ref());
                 if let Ok((mut node, mut transform)) = nodes.get_mut(e) {
-                    node.position_type = placed.position_type;
-                    (node.left, node.right, node.top, node.bottom) =
-                        (placed.left, placed.right, placed.top, placed.bottom);
-                    (node.width, node.height, node.margin) =
-                        (placed.width, placed.height, placed.margin);
-                    *transform = tf;
+                    replace(&mut node, &mut transform, &n, parent.as_ref());
                 }
             }
             for c in clip.curves.iter().filter(|c| c.path == cp) {
@@ -184,19 +297,37 @@ fn play(
                             }
                         }
                     }
+                    "m_Alpha" if p.group => paint.fade.group(e, v),
                     "m_Color.a" | "m_Alpha" | "m_fontColor.a" => {
                         if c.prop != "m_fontColor.a" {
-                            if let Ok(mut img) = images.get_mut(e) {
+                            if let Ok(mut img) = paint.fade.images.get_mut(e) {
                                 img.color.set_alpha(v);
                             }
                         }
-                        if c.prop != "m_Color.a" || images.get(e).is_err() {
+                        if c.prop != "m_Color.a" || paint.fade.images.get(e).is_err() {
+                            let label = paint.labels.get(e).ok().map(|l| l.0);
                             if let Some(mut tc) =
-                                labels.get(e).ok().and_then(|l| colors.get_mut(l.0).ok())
+                                label.and_then(|l| paint.fade.colors.get_mut(l).ok())
                             {
                                 tc.0.set_alpha(v);
                             }
                         }
+                    }
+                    // An `Image`'s `enabled` (the HUD effects' backgrounds, childless): drawn or not.
+                    // shortcut: hides the node's children too, until a clip disables an image with children.
+                    "m_Enabled" => {
+                        if let Ok(mut vis) = paint.shown.get_mut(e) {
+                            vis.set_if_neq(if v > 0.5 {
+                                Visibility::Inherited
+                            } else {
+                                Visibility::Hidden
+                            });
+                        }
+                    }
+                    "m_Color.r" | "m_Color.g" | "m_Color.b" | "m_fontColor.r" | "m_fontColor.g"
+                    | "m_fontColor.b" => {
+                        let i = "rgb".find(&c.prop[c.prop.len() - 1..]).unwrap_or(0);
+                        paint.channel(e, c.prop.starts_with("m_font"), i, v);
                     }
                     _ => {}
                 }
@@ -257,6 +388,7 @@ mod tests {
                 curve("m_IsActive", k(0.0, 1.0)),
             ],
             events: vec![],
+            sprites: vec![],
         };
         let mut r = UiRect {
             anchor_min: [0.5; 2],

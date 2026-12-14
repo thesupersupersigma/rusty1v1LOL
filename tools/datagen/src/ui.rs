@@ -6,8 +6,8 @@ use crate::util::export;
 use crate::{Output, Res};
 use rusty1v1_data::files;
 use rusty1v1_data::ui::{
-    ImageKind, LayoutKind, TextKey, UiButton, UiElement, UiFile, UiFit, UiImage, UiLayout, UiMode,
-    UiNode, UiRect, UiScreen, UiSprite, UiText,
+    ImageKind, LayoutKind, TextKey, UiButton, UiCrosshair, UiElement, UiFile, UiFit, UiImage,
+    UiLayout, UiMode, UiNode, UiRect, UiScreen, UiSprite, UiText,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -71,6 +71,8 @@ const SCREENS: &[(&str, &str, i64, &[i64])] = &[
         1709254077376921,
         &[],
     ),
+    // DirectionalIndicatorManager/DamageVignette (`VignetteManager._damageVignetteImages`, Task 20).
+    ("damage_vignette", "NormalMap", 2685, &[]),
     // InitialScene's boot screen (`LoadingScreenManager`) without its key entry and region popup.
     ("boot_loading", "InitialScene", 39, &[35, 101]),
     // Zombies (Task 12): the Zombies scene's MainCanvas/CurrentWave (`ZombiesModeManager._waveCounter`) and
@@ -552,8 +554,9 @@ fn convert(
     let mut hide_graphic = false;
     for c in &n.components {
         let f = &c.fields;
-        // A disabled component does nothing in the original.
-        if f.get("m_Enabled").is_some_and(|e| !flag(e)) {
+        // A disabled component does nothing in the original; the images its clips or code enable are kept.
+        let kept = c.kind == "UnityEngine.UI.Image" && KEPT_IMAGES.contains(&n.id);
+        if f.get("m_Enabled").is_some_and(|e| !flag(e)) && !kept {
             continue;
         }
         match c.kind.as_str() {
@@ -850,6 +853,84 @@ fn modes(exp: &Path, sprites: &mut BTreeSet<String>) -> Res<Vec<UiMode>> {
     Ok(out)
 }
 
+/// Images disabled in the scene that the HUD turns on (Task 20): the HUD effects' backgrounds (`StealthHUDEffect`,
+/// `Vignette`, `Visor` and its visor; their clips key `m_Enabled`) and the eight damage vignette images
+/// (`VignetteManager.ActivateDamageVignette`). The client hides them until then.
+const KEPT_IMAGES: &[i64] = &[
+    8995, 472, 2389, 762, 6935, 873, 4424, 12093, 4154, 793, 4231, 9322,
+];
+
+/// `Resources/GlyphsSettings.asset`: the `ButtonsType` 0 (Default) glyphs by key, and the `_fallbackDictionary`'s
+/// names (`Button 1` → `Cross`) with the glyph they fall back to.
+fn glyphs(
+    exp: &Path,
+    sprites: &mut BTreeSet<String>,
+) -> Res<std::collections::BTreeMap<String, String>> {
+    let path = exp.join("Assets/Resources/GlyphsSettings.asset");
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let by_guid = sprite_guids(exp)?;
+    let mut out = std::collections::BTreeMap::new();
+    let (mut key, mut sprite) = (None, None);
+    // `m_keys` then `m_values` of the fallback dictionary.
+    let (mut names, mut values, mut list) = (Vec::new(), Vec::new(), 0);
+    for line in text.lines() {
+        let t = line.trim();
+        if let Some(k) = t.strip_prefix("- Key: ") {
+            key = Some(k.trim().to_owned());
+        } else if let Some(v) = t.strip_prefix("Sprite: ") {
+            let guid = v.split("guid: ").nth(1).and_then(|g| g.split(',').next());
+            sprite = guid.and_then(|g| by_guid.get(g.trim())).cloned();
+        } else if let Some(v) = t.strip_prefix("ButtonsType: ") {
+            if let (Some(k), Some(s), "0") = (key.take(), sprite.take(), v.trim()) {
+                sprites.insert(s.clone());
+                out.insert(k, s);
+            }
+        } else if t == "m_keys:" {
+            list = 1;
+        } else if t == "m_values:" {
+            list = 2;
+        } else if let (Some(v), true) = (t.strip_prefix("- "), list > 0) {
+            if list == 1 { &mut names } else { &mut values }.push(v.trim().to_owned());
+        }
+    }
+    if out.is_empty() {
+        return Err(format!("{}: no glyphs", path.display()).into());
+    }
+    for (n, v) in names.into_iter().zip(values) {
+        if let Some(s) = out.get(&v).cloned() {
+            out.insert(n, s);
+        }
+    }
+    Ok(out)
+}
+
+/// The PC HUD's crosshairs: the `CrosshairController`s under `CrosshairContainer` #3758, by name.
+fn crosshairs(scene: &HashMap<i64, Node>) -> Vec<UiCrosshair> {
+    let mut out: Vec<UiCrosshair> = scene
+        .values()
+        .filter(|n| n.parent == 3758)
+        .filter_map(|n| {
+            let f = &n
+                .components
+                .iter()
+                .find(|c| c.kind == "CrosshairController")?
+                .fields;
+            Some(UiCrosshair {
+                node: n.name.clone(),
+                slow: num(&f["_slowSpreadPower"]),
+                fast: num(&f["_fastSpreadPower"]),
+                slow_in: num(&f["_slowSpreadDecreasePower"]),
+                fast_in: num(&f["_fastSpreadDecreasePower"]),
+                max: num(&f["_maxSpread"]),
+                min: num(&f["_minSpread"]),
+                fixed: flag(&f["_isStatic"]),
+            })
+        })
+        .collect();
+    out.sort_by(|a, b| a.node.cmp(&b.node));
+    out
+}
+
 pub fn generate(re: &Path) -> Res<Vec<Output>> {
     read_tmp(&crate::util::export(re).join("Assets"))?;
     let mut scenes: HashMap<&str, HashMap<i64, Node>> = HashMap::new();
@@ -880,6 +961,15 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
     let exp = export(re);
     let modes = modes(&exp, &mut sprites)?;
     let ability_icons = ability_icons(&exp, &mut sprites)?;
+    let glyphs = glyphs(&exp, &mut sprites)?;
+    let clips = crate::ui_clips::read_all(&exp, &sprite_guids(&exp)?)?;
+    // The sprites the clips swap in (Task 20).
+    sprites.extend(
+        clips
+            .iter()
+            .flat_map(|c| &c.sprites)
+            .flat_map(|s| s.1.iter().map(|k| k.1.clone())),
+    );
     sprites.extend(HUD_SPRITES.iter().map(|s| s.to_string()));
     sprites.extend(MENU_SPRITES.iter().map(|s| s.to_string()));
     // The rank icons `RankBarDisplay` and the trophy road put in at run time (`LocalRanksData`).
@@ -897,7 +987,9 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
         sprites,
         modes,
         ability_icons,
-        clips: crate::ui_clips::read_all(&exp)?,
+        clips,
+        crosshairs: crosshairs(&scenes["NormalMap"]),
+        glyphs,
     };
     file.validate()?;
     Ok(vec![Output {
