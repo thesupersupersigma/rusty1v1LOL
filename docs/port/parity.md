@@ -55,7 +55,7 @@ Status:
 | Health, armour, regen, immunity, respawn | `PlayerHealth` | 1:1 | `sim.md` |
 | Downed / revive / bleed-out (BR teams) | `PlayerDownedState` | 1:1 | `modes-br.md` |
 | Knockback, dive, glide, fast dive | `vThirdPersonMotor` | 1:1 | `sim.md`, `modes-br.md` |
-| Camera (shoulder, collision, aim zoom, sniper scope) | `vThirdPersonCamera` | 1:1; the scopes are the HUD's own `SniperScope` / `RedDotScope` images (since Task 10; checked in Task 20) | `ui.md` §8.4, §20.1 |
+| Camera (shoulder, collision, aim zoom, sniper scope) | `vThirdPersonCamera` | 1:1; the scopes are the HUD's own `SniperScope` / `RedDotScope` images (since Task 10; checked in Task 20) | `ui.md` §8.4, §21.1 |
 | Hitboxes | bone colliders per skin (`InitializePlayerHitBoxSize`) | 1:1 colliders (shapes, sizes, layers, the `Head` tag, nearest hit decides; Task 20); where the bone colliders stand (inferred): a reference pose per stance, not the running animation; three skin packs' small differences not ported | `sim.md` "Task 20", differences 6 |
 | Character model and animator (47 parameters, 6 layers, masks) | `PolyPlayer`, its controller | 1:1 | `character.md` §9 |
 | Aim IK (`PlayerIK`), weapon grips | `PlayerIK` | 1:1; head-forward limit (inferred) | `character.md` §9 |
@@ -75,7 +75,7 @@ Status:
 | Consumables (potions, power cubes, channels) | `ConsumableWeaponModel` | 1:1 | `modes-br.md` |
 | Loadouts (`EquipmentV2`, Armory) | remote `AreLoadoutsEnabled` | not planned | off: the classic kit (brainstorm §1.16) |
 | Aim assist (`AutoAim` layer, `_autoAimSphere`) | `AimAssistEnemyFollower`, gamepad only on PC | 1:1 follower assist with the code's defaults (remote override not on disk); the "magnetic" variant 1:1 behind `UseLegacyAimAssist`, off as in the code (Task 20 B4) | `client.md` "Input devices (Task 18)", "(Task 20)" |
-| Crosshair per weapon, hit marker, damage numbers | `CrosshairDefinition` | 1:1; spread per `CrosshairController` and the gradual-reload ring since Task 20 (60 steps a second **(inferred)**) | `ui.md` §8.4, §20.1 |
+| Crosshair per weapon, hit marker, damage numbers | `CrosshairDefinition` | 1:1; spread per `CrosshairController` and the gradual-reload ring since Task 20 (60 steps a second **(inferred)**) | `ui.md` §8.4, §21.1 |
 | Cheat thresholds (`GameProtectionManager`) | remote config | not planned | the server is authoritative (`sim.md` differences 1) |
 
 ## 5. Building and editing
@@ -132,8 +132,8 @@ Status:
 | Daily spin preview popup | `DailySpinDisplayPopup` | not planned | never shown in this build: `DailySpinsUIController` loads it disabled and nothing enables it (`ui.md` §18) |
 | Loot boxes (slots, unlock, open animation) | `MenuLootBoxes`, `InventoryLootboxPopup`, `OpenLootBoxScreen`, `lootBox/*` | 1:1 rules and animations (Task 18 B1); 3 slots and the box's name (inferred); gems, the LOL+ queue and ad time cuts not planned (paid/ads) | `backend.md` §10.1, `ui.md` §18 |
 | Battle pass XP on the result screens | `BPResultScreenManager`, `UnrankedProgressResultScreen` | 1:1 (Task 18 B1); the "x2 XP" ad button not planned | `ui.md` §18 |
-| Result screens (1v1, solo, team, BR, Zombies, Clash VS) | `ResultsScreens` | 1:1; the win/defeat transition and the "eliminated" popup animated (Task 20 B4) | `ui.md` §3 overlays, §20.4 |
-| HUD (hotbars, ammo, materials, bars, kill feed, counters, minimap) | `Hud`, `WebProV1` | 1:1; kill-feed animations, HUD effects and the damage vignette since Task 20; the effects' UI particles (speed lines, electricity sparks) missing | `ui.md` §8.4, §20 |
+| Result screens (1v1, solo, team, BR, Zombies, Clash VS) | `ResultsScreens` | 1:1; the win/defeat transition and the "eliminated" popup animated (Task 20 B4) | `ui.md` §3 overlays, §21.4 |
+| HUD (hotbars, ammo, materials, bars, kill feed, counters, minimap) | `Hud`, `WebProV1` | 1:1; kill-feed animations, HUD effects and the damage vignette since Task 20; the effects' UI particles (speed lines, electricity sparks) missing | `ui.md` §8.4, §21 |
 | Pause, waiting, eliminated | overlays | 1:1 | `ui.md` §3 |
 | Shop, purchases, gacha, subscriptions | store screens | not planned | real money (brainstorm §1.26) |
 | Album / sets, age gate, news carousel (PSF), report player | backend screens | not planned | third-party gateway or backend with no use here (`ui.md` §3) |
@@ -170,7 +170,7 @@ Status:
 | Weapon effects (muzzle flash, tracers, impacts), hit effects | particle prefabs | (inferred) placeholders | `client.md` differences 6; Task 18 B3 |
 | Ability particle effects | particle prefabs | 1:1 (Task 18 B3, see §6) | `abilities.md` §6 |
 | Zone / storm visuals, BR platform | materials | 1:1 (Task 20): `Zone_Shader` and `DissolvePlatform` from the build's compiled code; without the reflection probe's 2 % and the dissolve's particles | `modes-zone.md` §5, `modes-br.md` §7; switch `storm` |
-| Win / defeat transition animation, slow motion | animation curves | 1:1 (Task 20 B4); the slow motion is drawn only (the game clock; the sim and server keep real time) | `ui.md` §20.4 |
+| Win / defeat transition animation, slow motion | animation curves | 1:1 (Task 20 B4); the slow motion is drawn only (the game clock; the sim and server keep real time) | `ui.md` §21.4 |
 
 ## 11. Input devices
 

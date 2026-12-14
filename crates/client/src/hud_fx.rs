@@ -1,4 +1,4 @@
-//! The HUD's moving parts (Task 20, `docs/port/ui.md` §20): the crosshair's spread (`CrosshairController`), the
+//! The HUD's moving parts (Task 20, `docs/port/ui.md` §21): the crosshair's spread (`CrosshairController`), the
 //! kill feed items' clips, the fire-cooldown ring's fill (`hud.rs` owns those nodes and calls in here), and the
 //! **HUD effects**: the original's `HUDEffectsManager` ([`HudEffects`]: any code plays or stops an effect by its
 //! [`HudEffectType`]), what plays them in the original ([`triggers`]) and the damage vignette (`VignetteManager`).

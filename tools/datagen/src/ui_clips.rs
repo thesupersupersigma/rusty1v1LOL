@@ -29,7 +29,7 @@ pub const CLIPS: &[&str] = &[
     // `MaskedOpening`) and the large popups' (`LargePopupScreen.overrideController`: `PopUp2` → `PopUpLarge`).
     "MaskedOpening",
     "PopUpLarge",
-    // Task 20 (the HUD, `docs/port/ui.md` §20). The kill feed's items (`KillFeedItem.controller`; its resting
+    // Task 20 (the HUD, `docs/port/ui.md` §21). The kill feed's items (`KillFeedItem.controller`; its resting
     // state `KillItemDefault` is one pose, the end of `KillItemAppear`).
     "KillItemAppear",
     "KillItemDisappear",
