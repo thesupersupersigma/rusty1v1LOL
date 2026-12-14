@@ -27,7 +27,8 @@ pub struct Settings {
     pub music_volume: f32,
     /// The colour slider (0.6).
     pub color: f32,
-    /// Quality level (2 on Steam).
+    /// Quality level: High (2) on Steam, so natively; Low (0, no shadows) in the browser build
+    /// (`_webQualitySettings.Init(PlatformManager.IsSteam ? 2 : 0)`, `DEC/SettingsPanel.cs:373`).
     pub quality: u8,
     /// FPS limit, an index of `SettingsPanel.FpsArray` (30, 60, 120, 144, 300): 144 on Steam
     /// (`Utils.CheckDefaultFPS`, `Justplay/Utils/Utils.cs:328-339`).
@@ -97,7 +98,7 @@ impl Default for Settings {
             sfx_volume: 1.0,
             music_volume: 0.5,
             color: 0.6,
-            quality: 2,
+            quality: if cfg!(target_arch = "wasm32") { 0 } else { 2 },
             fps_limit: 3,
             bindings: BTreeMap::new(),
             pad: PadSettings::default(),

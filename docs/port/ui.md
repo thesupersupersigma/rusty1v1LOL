@@ -200,7 +200,7 @@ in the original.
 Defaults from `SettingsPanel.InitSettingsInputs` (`DEC/SettingsPanel.cs:360-390`): sensitivity X and Y
 **0.28**, aim multiplier **1**, sniper-aim multiplier **1**, invert Y off, auto-open doors on, edit on
 release on, reset edit without confirm on, scroll-wheel reset off, show FPS off, streamer mode off, SFX
-volume 1, music 0.5, colour slider 0.6 (no colour slider on the PC page), quality 2 (Steam), FPS limit 144
+volume 1, music 0.5, colour slider 0.6 (no colour slider on the PC page), quality High natively (Steam) and Low on the web (Task 23), FPS limit 144
 (Steam, `Utils.CheckDefaultFPS`). Percent fields show value × 100 with one decimal; typed numbers above 1 are
 percentages, clamped 0..10 (`SettingsInputPercents.cs:97-122`).
 

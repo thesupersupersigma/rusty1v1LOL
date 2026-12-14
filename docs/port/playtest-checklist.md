@@ -64,8 +64,8 @@ changes it.
    original's own sun, ambient light and sky, in gamma space with no post effects (the original has none). Judge the
    characters' and maps' brightness and saturation, the shadows' strength and any acne or "floating" shadows (the
    biases are converted, inferred), the Box maps' cage (slate grey: the original's sky reflection is not drawn), and
-   that shadows draw on the web too. **Decide:** the original's browser build defaulted to **Low** quality (no
-   shadows); the port uses High everywhere. Keep High on the web, or Low as the original?
+   that shadows draw on the web too: since Task 23 the web starts at **Low** quality (no shadows), as the original's
+   browser build; Settings → General → quality → High turns them on.
 2. **Zone wall and the BR platform** (`storm`): the scrolling grid and cyan band at the ground; the waiting platform's
    one-second cyan dissolve when the bus leaves.
 3. **Building** (`building-fx`): a new piece is see-through until its health grows (do pieces sort right against each

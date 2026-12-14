@@ -510,9 +510,12 @@ every camera has `m_RenderPostProcessing: 0` and `m_Antialiasing: 0`; the export
 in all three pipeline assets, no lightmaps (`m_EnableBakedLightmaps: 0`, `m_EnableRealtimeLightmaps: 0`), no fog in
 any playable scene. The settings screen's quality (`DEC/QualitySettings.cs`; `MainMenu.unity` `_qualities`) picks a
 pipeline asset: Low → `UniversalRP-LowQuality`, Medium → `-MediumQuality`, High → `-HighQuality`. Its default is
-High on Steam and **Low in the browser build** (`SettingsPanel.cs:373`: `Init(PlatformManager.IsSteam ? 2 : 0)`); the
-port's default is Steam's 2 everywhere (ui.md §6), so the web shows shadows by default where the original's browser
-build did not until the player chose High (open question 3).
+High on Steam and **Low in the browser build** (`SettingsPanel.cs:373`: `Init(PlatformManager.IsSteam ? 2 : 0)`), and so
+is the port's since Task 23 (`profile.rs`: native High, web Low): the web draws no shadows until the player chooses High
+in Settings. The mobile builds picked by the device's tier (`SettingsPanel.cs:329, 355`, `Utils.cs:310-326`: tiers 1-2 Low,
+0, 3 and 4 Medium, 5+ High); the port has no mobile build. Unity's own per-platform levels (`QualitySettings.asset`
+`m_PerPlatformDefaultQuality`: Standalone 5, WebGL 3) hold only until the menu scene's panel sets the player's. A web
+player whose profile was saved before Task 23 keeps the High it holds (the file does not say whether it was chosen).
 
 | Effect | Original (source) | Here | Native | Web (WebGL2) |
 |---|---|---|---|---|
@@ -1047,9 +1050,7 @@ limit of the IK ([character.md](character.md) §9); the weapon effects' ("Weapon
 
 1. Is the original's 0.28 default sensitivity right on a real mouse (it is 2.8 × Task 04's)?
 2. Touch controls for the phone.
-3. Shadows, sky and the gamma-space light, once there is a GPU to judge them on (Task 22). And: should the web
-   build default to Low quality (no shadows) as the original's browser build did (`SettingsPanel.cs:373`)? The port
-   uses Steam's High everywhere.
+3. Shadows, sky and the gamma-space light, once there is a GPU to judge them on.
 
 ## Notes for Task 04.1 (CI)
 
