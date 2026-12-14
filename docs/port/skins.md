@@ -224,13 +224,44 @@ prints a note instead of failing when one is missing.
 |---|---|
 | Skin names and rarity come from Firebase | taken from the asset names (**(inferred)**) |
 | Accessories (36 + 3 head parts) | not extracted: no skin names one |
-| Particle and line effects of the Mythic skins (sparks, fire, smoke, snow, the dragon), hit rim outlines (`SetRendererRimOutlines`), dissolve | not drawn; the rim colour of the toon material is |
+| Particle and line effects of the Mythic skins (sparks, fire, smoke, snow, the dragon), the rim outlines (`SetRendererRimOutlines`), the body's tint and dissolve | drawn since Task 20 (§6.1); the enemy rim since Task 17 ([abilities.md](abilities.md) "The decoy as the player") |
 | `Menu` animators (`BlazeMenu`, `FangMenu`, …) | the menu is not ported |
 | Per-pack animator controllers | all 27 use the default's graph: only Violet's three clips differ (§3) |
 | Violet's own avatar | the default's clips (§3) |
 | Fingers on the six older packs | they have no finger bones; their hands do not curl |
 | Skin changed during a match | one skin per player per session (picked at join); a changed `--skin` takes a restart |
 | Skins loaded from Addressables on demand | GLBs next to the game (local builds only, never in releases) |
+
+### 6.1 The skins' effects, tints and dissolve (Task 20)
+
+Ported from `DEC/SkinPack.cs`, `PlayerEffects.cs`, `DissolveEffect.cs`, `StaticTransform.cs`,
+`JadeDragonSkinVFX.cs`, `LocalTrailRenderer.cs` and the prefabs (`EXP/Assets/Prefabs/SkinPacks/*.prefab`,
+`EXP/Assets/GameObject/PolyPlayer.prefab`). `tools/scripts/skin_fx_assets.py` reads them into
+`ignored/assets/fx_skins/` (`skins.ron`; the particle systems and lines in `fx.ron`, Task 18's layout,
+[assets.md](assets.md)); `skin_fx.rs` draws them. Switch: `--without skin-fx` (or no folder): no skin effects, no
+dissolve (bodies appear and vanish at once, as before).
+
+**What the brief called "hit rim outlines".** `PlayerEffects` animates no rim on a hit. The rim outline is set once,
+by `PlayerSkinManager.UpdateSilhouettesAndOutlines` (every enemy gets `PlayerColors.EnemyRimOutline`, one's own body
+and teammates keep their material's own rim): ported in Task 17. What `PlayerEffects` animates on the materials is
+the **tint** (`_TintColor`, `_TintAlpha`, below); a hit itself only spawns particle prefabs (`_playerHitPrefab`, ..:
+the weapon effects' area). The dummies' white wash on a hit stays the client's own marker **(inferred)**.
+
+| What | The original | Here |
+|---|---|---|
+| Skin effects | `SkinPack.InitSpecialEffects(part)`: the GameObjects of `SpecialEffectsDictionary[part]` are switched on, the other parts' off. 10 parts have some: Leader Mythic (`Mythic_Gold_Sparks_VFX` on `Spine_03`), Rock Golem Mythic (five `Mythic_Red_lava_VFX` on the shoulders, spine and upper legs, `Mythic_Red_Fire_VFX` on the head), Snowman Mythic (`Mythic_Snow_VFX_02` on the hips), Samurai Warrior Mythic (the dragon, below), Ninja Mythic (five `Mythic_Purple_Smoke_VFX` on the hands, shoulders and root), Cyborg Ninja Mythic (`Mythic_Blue_Lightning_VFX` on the hips), `Spiritual_Presence_VFX` (a second dragon the passive switches on), and three under `MenuSpecialEffectContainer` (Fang's and Dark Fang's smoke and bats, Sentinel's hex bubble), which `InitSkinPack` shows only without a player, i.e. in the menus | each GameObject is one effect of `fx.ron` following its bone (`ability_art::Follow`: placed each frame after the animation and the arm IK); the place under the bone is converted for the skin's GLB (its frames mirror X, the effect's data mirrors Z: position (-x, y, z), rotation (x, -y, -z, w) then half a turn about y). Menu-only ones attach when there is no match. The body part is the skin's `body` (`Skins::body_of`). An effect hides with its body |
+| `StaticTransform` | `_freezeRotation`: the GameObject's world rotation is set to `_fixedRotation` every frame (the lava, fire and smoke point up whatever the bone does) | 1:1 (`Follow`'s held rotation); a child held the same way keeps its difference to its held parent |
+| The Jade dragon | `JadeDragonSkinVFX`: the `Skull` (a mesh particle with sparks) is a `PathFollower` on a closed `PathCreator` Bezier path of 16 anchors around the body, `speed` 1.5 m/s (the passive's: 3.2), position and rotation from the path at the distance travelled; `LocalTrailRenderer` feeds the `LineRenderer` the head's local positions, one every `distIncrement` 0.1 m, the last `maxPositions` 15 (25), the last point following the head | 1:1 (`along`, `Trail`): the script samples each Bezier segment 16 times and the head walks the polyline by distance, looping; the line is drawn through the points (`particles::path_mesh`). **(inferred)**: `PathCreator` is not decompiled (a third-party package): its vertex spacing and its path normals (the head's roll; taken as up) |
+| Not ported | `Spiritual_Presence_VFX` (`SpiritualPresenceStatus` toggles it) and Dragon's Grasp hiding the dragon while it flies (`DragonsGraspBehaviour.GetSkinVFX`); the menu effects need the lobby's model to be a rigged skin | the data is extracted; **missing** in the client |
+| Tint | `PlayerEffects.PlayTintEffect(TintEffectParams)`: `_TintColor` and `_TintAlpha` of every body material go from alpha 0 to the colour over `EaseInDuration` and back over `EaseOutDuration` (`IsInstant`: full for the whole ease-in, then gone); a new tint replaces the running one. Users: the ultimate being ready (white, 0 / 0.5 s; no champion has an ultimate, so never), a burn (`BurnStatus`: (1, 0.317, 0), 0.5 / 0.5 s, on apply and each tick), Combust's tick bombs (white, 0.05 s, instant), Dash ((0.787, 0.900, 1), 0.1 / 0.5 s) | 1:1 timing (`tint_amount`); the shader's code is not in the export (only its two properties): the lit colour is mixed towards the tint colour by the alpha **(inferred)**. Body materials only; the held weapon's (`Weapons.GetWeaponRenderers`) are not toon materials here: **missing**. The ability tints are switched by `ability-fx` ([abilities.md](abilities.md) "Combust") |
+| Dissolve | `PlayerEffects.ApplyCreationEffect` (spawn, respawn, skin change) runs `DissolveEffect.DissolveCoroutine` on every body renderer with `appearingEffect`: `_DissolvePhase` from 1 to 0 over `_dissolveLength` 0.75 s; `ApplyDestroyEffect` (death) from 0 to 1, then the body is switched off. The material is `PlayerDissolve_0.mat` (`Shader Graphs/Dissolve`: `_EdgeColor` (0.302, 1.651, 1.651) HDR, `_EdgeWidth` 0.05, noise scale 30, the blocky `death_texture_0.png`) carrying the body's `_BaseMap` and `_Color` | 1:1 timing (`dissolve_phase`) and numbers; a dead body stays drawn for the 0.75 s. The shader graph is not in the export: the usual wiring is assumed **(inferred)**: where the mask is under the phase the pixel is cut, and a band `_EdgeWidth` above it glows in `_EdgeColor`; the mask is the material's texture (blocks), else Shader Graph's Simple Noise at the noise scale; the body keeps its toon shading while it dissolves |
+| Spawn and death particles | `_spawnEffect` (a system of the player prefab, 0.5 m up) with the spawn; `_deathEffectPrefab` following the body with the death | 1:1 through the particle port (`player/spawn`, `player/death`) |
+| Not ported | `_landingEffectPrefab`, `_siphonEffect`, `_armorHealEffect`, `_divingEffects`, `_ultimateReadyEffects` (particles on landing, heals, the dive), the teammates' silhouette (`InitRendererSilhouette`) | **missing** (not this row's) |
+
+Tests: `skin_fx.rs` (`a_tint_eases_in_and_out`, `a_body_dissolves_over_its_length`,
+`the_dragon_walks_its_path_by_distance`, `the_dragons_line_keeps_its_newest_points`, `the_extracted_file_parses`),
+`particles.rs` (`a_line_runs_through_its_points`), `toon.rs` (`task_20_effects_set_their_uniforms`), the script's
+`--test`.
 
 ## 7. The Violet bake (optional, Unity)
 

@@ -58,6 +58,7 @@ mod roulette;
 mod scene;
 mod settings;
 mod sim;
+mod skin_fx;
 mod skins;
 mod social;
 mod spins;
@@ -217,7 +218,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             debug::DebugPlugin,
         ))
         // Task 20: building, skin and ability visuals.
-        .add_plugins(building_fx::BuildingFxPlugin)
+        .add_plugins((building_fx::BuildingFxPlugin, skin_fx::SkinFxPlugin))
         .add_plugins(wallet::WalletPlugin)
         // Task 17 B2: the battle pass, daily spins, the top panel's currencies.
         .add_plugins((

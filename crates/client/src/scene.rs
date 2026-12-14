@@ -524,7 +524,8 @@ pub(crate) fn avatars(
     mut materials: ResMut<Assets<StandardMaterial>>,
     art: Option<Res<CharacterArt>>,
     rigs: Res<Rigs>,
-    skins: Option<Res<Skins>>,
+    // A system takes 16 parameters: these two share one.
+    (skins, fading): (Option<Res<Skins>>, Option<Res<crate::skin_fx::Fading>>),
     mut toons: ResMut<Assets<crate::toon::ToonMaterial>>,
 ) {
     let cfg = &sim.world().cfg;
@@ -582,7 +583,9 @@ pub(crate) fn avatars(
             t.rotation = Quat::from_rotation_y(yaw);
         }
         if let Ok(mut v) = visibility.get_mut(view.root) {
-            v.set_if_neq(if a.alive && !(mine && hidden.0) {
+            // A dead body stays while it dissolves (`PlayerEffects.ApplyDestroyEffect`, Task 20).
+            let dissolving = fading.as_ref().is_some_and(|f| f.0.contains_key(&a.id));
+            v.set_if_neq(if (a.alive || dissolving) && !(mine && hidden.0) {
                 Visibility::Inherited
             } else {
                 Visibility::Hidden

@@ -98,6 +98,16 @@ impl Skins {
         }
     }
 
+    /// The body part (`skins.ron` `body`) of the skin whose scene this is: what its effects are keyed by
+    /// (`SkinPack.SpecialEffectsDictionary`, `skin_fx.rs`).
+    pub fn body_of(&self, scene: &Handle<WorldAsset>) -> Option<&str> {
+        let id = self.slots.iter().find_map(|(id, s)| match s {
+            Slot::Ready(h) if h == scene => Some(id),
+            _ => None,
+        })?;
+        self.data.by_id(id).map(|s| s.body.as_str())
+    }
+
     /// What to draw for an avatar that wants skin `wanted`, and the scene and ground offset (metres)
     /// to draw it with: `None` for the character's own body (the caller has it) and for a capsule.
     pub fn choose(
