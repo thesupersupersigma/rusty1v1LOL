@@ -125,10 +125,22 @@ champion (bots, dummies, simcli players) gets a kit with no champion that only h
 | Burn: `DamagePerSecond` = `CalculateAbilityDamage(10 * 0.01)` = 20, `(int)(20 * 0.5 * defence * offence)` = 10 every 0.5 s for 3 s; a reapplication refreshes the duration only (`RefreshDuration`), the tick clock runs on | `CombustBehaviour.cs:71-79`, `Data/Burn/BurnStatus.cs:17, 44-60` | 1:1; the tick comes before the duration (`PlayerStatusEffects.cs:53-67`): 6 ticks per 3 s (3 - 60 x 0.05 leaves 2e-6) |
 | After 3 s: a blast at the user's centre, `DamageToPlayers 40 * 0.01` = 0.4 → 80, builds 150, force 1000 / up 600, the user immune to it | `CombustBehaviour.cs:87-92, 157-166` | 1:1 (`abilities::explode`) |
 | The user dies (`OnPlayerDisabled`): the wave goes without its blast | `CombustBehaviour.cs:168-172` | 1:1 |
-| `TickBombIntervals` sounds, tints, vibration, `HUDEffect` | `CombustBehaviour.cs:102-106, 174-182`, `Combust UX.asset` | client: `CombustTick` at each interval (§6); the white tint, vibration and HUD effect missing |
+| `TickBombIntervals` sounds, tints, vibration, `HUDEffect` | `CombustBehaviour.cs:102-106, 174-182`, `Combust UX.asset` | client: `CombustTick` at each interval (§6); the tints and the HUD effect since Task 20 (below); vibration not planned (no device) |
 | Inescapable Heat: the **static** `BurnStatus.OnBurnApplied` (a new burn, not a refresh) gives every living holder `+35 %` speed for 3 s (`RefreshDuration`), whoever burnt whom; `SetCanBeTriggered` does nothing | `AB/InescapableHeatBehaviour.cs:17-27`, `InescapableHeatPassive.cs:20-22`, `BurnStatus.cs:41` | 1:1 (a burn on a Pyro speeds that Pyro up too) |
 
 Test: a player 3 m away takes 6 burns + 80 by 3 s, 4 more burns after: 180.
+
+**Tints and the HUD effect (Task 20, `ability_fx_combust.rs`; `--without ability-fx` switches them off).** Numbers
+from `Combust UX.asset` and the match scene's `HUDEffects/Burning`, read by `tools/scripts/skin_fx_assets.py`
+(`fx_skins/skins.ron`: `tints`, `combust_ticks`, `burning`); the tint itself is `PlayerEffects.PlayTintEffect`
+([skins.md](skins.md) §6.1).
+
+| What | Original | Here |
+|---|---|---|
+| Tick bomb tint | `CombustBehaviour.ApplyBombTintEffect` at each `TickBombIntervals` time (1, 1.5, 2, 2.25, 2.5, 2.6, 2.7, 2.8, 2.9 s after the press): `TickBombTint` on the user: white, `EaseInDuration` 0.05, `EaseOutDuration` 0, `IsInstant`: full white for 0.05 s | 1:1 (`ticks_passed`, `skin_fx::tint_amount`) |
+| Burn tint | `BurnStatus.OnApply` and every damage tick (`OnUpdate`): `BurnPlayerTint` on the burning player: (1, 0.317, 0), 0.5 s in, 0.5 s out; a new one replaces the running one | 1:1 timing; the tick is seen as ability damage to a player who was already burning **(inferred** mapping: the sim has no burn-tick event**)** |
+| `Burning` HUD effect | `BurnStatus.OnApply` .. `OnRemove` on the burning player's own client: `HUDEffectsManager.PlayEffect(Burning)` / `StopEffect`. `HUDEffect.SetEffectState` plays `ElectricityStart` (the `Background` image, the sliced `white_vignette` in (1, 0.305, 0), alpha 0 to 0.25 in 1/6 s) or `ElectricityEnd` (back to 0 in 1/6 s, then the object is switched off) and starts or stops the UI particle system (`UIParticle`, 50 canvas pixels per unit: flames of `fire2_6x3` born on a circle of radius 21 around the screen, flying inwards, 50 a second) | image: a full-screen UI node under the HUD, sliced with the sprite's border (217.6, 156.5 px, 3.68 canvas pixels each, the canvas as wide as the screen), alpha from the clips (`Hud`). Particles: the system through the particle port on a plane 0.3 m in front of the camera, a canvas pixel there a canvas pixel on screen **(inferred** stand-in for `UIParticle`: it is drawn in the 3D pass, so scene post-processing applies and something nearer than 0.3 m would cover it**)**. Self-contained: the HUD effects' general machinery is the HUD's |
+| Dash tint | `DashBehaviour.cs:77`: `Dash UX.asset` `TintEffect` (0.787, 0.900, 1), 0.1 s in, 0.5 s out | 1:1 |
 
 ### Electro Orb (Electro) + Conductivity
 
@@ -732,7 +744,7 @@ bats' sub-emitted multiply smoke in Unity's `Default-Particle`), `11_shadow_clon
 | City Of Gold | none | the owner's pieces in `Builds_Golden_0.mat` | 1:1 numbers (toon shader approximated as for every piece) |
 | Snowball | `SnowballAppear` (`SnowballBehaviour.cs:315`), `SnowballRoll` (looped, louder with speed, `:364, 461-474`), `SnowballExplode` (`:283`) | the snowball's mesh at its size with its snow VFX; `SnowballExplosionVFX` at the burst | sounds 1:1 (grounded assumed); effects 1:1 (Task 18) |
 | Frosty Recovery | `FrostyRecoverySFX` (3D at the chunk, `FrostyRecoveryProjectile.cs:29`) | `ActivationVFX` at Frosty, the chunk's VFX, the goo's mound with `LootRayGreen` (its dropper) / `LootRayRed` (enemies) (`FrostyRecoveryPickup.cs:77-78`) | sound 1:1; effects 1:1 (Task 18) |
-| Dash | `Dash` (3D, `DashBehaviour.cs:53`) | `DashFX` | sound 1:1; effect 1:1 (Task 18); tint missing |
+| Dash | `Dash` (3D, `DashBehaviour.cs:53`) | `DashFX` | sound 1:1; effect 1:1 (Task 18); tint 1:1 (Task 20) |
 | On The Run | `OnTheRunSFX` (2D, the owner, `OnTheRunBehaviour.cs:74-76`) | speed lines: HUD (missing) | sound 1:1 |
 | Leap | `LeapSFX` (3D, `LeapAbility.cs:34`) | `LeapVFX` | sound 1:1; effect 1:1 (Task 18) |
 | Death From Above | `DeathFromAboveSFX` (2D, the owner, `:110-112`) | HUD effect 4 (missing) | sound 1:1 |

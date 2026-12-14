@@ -6,6 +6,7 @@
 compile_error!("the `dev` feature (Bevy dynamic linking) is for native Linux only");
 
 mod ability_art;
+mod ability_fx_combust;
 mod ability_fx_defence;
 mod ability_fx_mobility;
 mod ability_fx_offence;
@@ -218,7 +219,11 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             debug::DebugPlugin,
         ))
         // Task 20: building, skin and ability visuals.
-        .add_plugins((building_fx::BuildingFxPlugin, skin_fx::SkinFxPlugin))
+        .add_plugins((
+            building_fx::BuildingFxPlugin,
+            skin_fx::SkinFxPlugin,
+            ability_fx_combust::AbilityFxCombustPlugin,
+        ))
         .add_plugins(wallet::WalletPlugin)
         // Task 17 B2: the battle pass, daily spins, the top panel's currencies.
         .add_plugins((

@@ -135,6 +135,20 @@ sounds and music; without it the classic kit above. What plays when: [client.md]
 
 Which ability plays which: [abilities.md](abilities.md) "Sounds and effects (Task 17)".
 
+## Building and skin effects (Task 20)
+
+Two more folders in the same way, each optional (without it the pieces or the skins look as before), each copied
+by `tools/dist-common.sh` `copy_payload` when it exists. Their `fx.ron` has `abilities.ron`'s layout (`version: 2`;
+only `effects`, `lines`, `textures` and `repeat` are read) and `ability_art.rs` loads it next to `abilities.ron`.
+
+| Folder | Script (`--test`: self-checks; `<X>_ASSETS_OUT=<dir>`: elsewhere) | Files | Source |
+|---|---|---|---|
+| `fx_building/` | `tools/scripts/building_fx_assets.py` (`BUILDING_FX_ASSETS_OUT`); prints `4 pieces, 4 effects, 2 textures` | `building.ron` (opacity, fade, shake clip, health bar, creation effect, edit tiles and arrows per piece; the preview's colours and slide), `fx.ron` (the creation effects), `textures/` (their texture, `arrow.png`) | `Resources/Wall|Floor|Ramp|Roof.prefab`, `GameObject/PolyPlayer.prefab` (`PlayerBuildingManager`) |
+| `fx_skins/` | `tools/scripts/skin_fx_assets.py` (`SKIN_FX_ASSETS_OUT`); prints `10 skin parts, 23 effects (56 emitters), 2 lines, 16 textures` | `skins.ron` (each skin part's effects on its bones, the Jade dragon's path, the body dissolve, the tints, Combust's ticks and `Burning` HUD effect), `fx.ron`, `textures/`, `meshes/` | `Prefabs/SkinPacks/*.prefab`, `PolyPlayer.prefab` (`PlayerEffects`, `PlayerDissolve_0.mat`), `Combust UX.asset`, `Dash UX.asset`, `Scenes/Maps/NormalMap.unity` (`HUDEffects/Burning`) |
+
+Task 20 also extends `ability_assets.py` (force over lifetime, rotation by speed, collision, lights, the noise's
+quality and remap): rerun it into `abilities/` at release.
+
 ## Formats
 
 - **Meshes:** GLB (glTF 2.0 binary) from AssetRipper's Primary Content export. All 1951 GLBs in `ignored/ripped/primary` were scanned: **none has a `skins` or `animations` entry**. AssetRipper writes skinned meshes as static meshes that keep only their `JOINTS_0`/`WEIGHTS_0` vertex attributes.
