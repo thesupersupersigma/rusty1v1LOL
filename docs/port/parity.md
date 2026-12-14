@@ -45,7 +45,7 @@ Status:
 | Destructible scene builds, explosive props, moving platforms, bounce pads, doors | scene objects | 1:1 | `modes-plan.md` §5, Task 13 |
 | Map bounds (`PlayerBoundaries`) | box per map | 1:1, without parkour checkpoints | `sim.md` differences 8 |
 | Players block each other | `DynamicsManager.asset` layer matrix | 1:1 (Task 18) | `sim.md` "Players block each other" |
-| Shadows, skybox, post-processing | URP | 1:1 (Task 20): the High pipeline asset's shadow maps (50 m, 2 cascades, soft/hard and strength per light; Low, Medium: none), each scene's sky baked from its material, its sun and ambient probe in gamma space; no post-processing, as the original has none; **(inferred)** the shadow biases in metres; web: one cascade | `client.md` "Rendering (Task 20)"; switches `shadows`, `skybox`, `post`; the look on a real GPU → Task 22 |
+| Shadows, skybox, post-processing | URP | 1:1 (Task 20): the High pipeline asset's shadow maps (50 m, 2 cascades, soft/hard and strength per light; Low, Medium: none), each scene's sky baked from its material, its sun and ambient probe in gamma space; no post-processing, as the original has none; **(inferred)** the shadow biases in metres; web: one cascade; the default quality per platform 1:1 (Task 23): High natively (Steam), Low in the browser (no shadows until the player picks High) | `client.md` "Rendering (Task 20)"; switches `shadows`, `skybox`, `post`; the look on a real GPU → Task 22 |
 
 ## 3. Player and movement
 
@@ -56,7 +56,7 @@ Status:
 | Downed / revive / bleed-out (BR teams) | `PlayerDownedState` | 1:1 | `modes-br.md` |
 | Knockback, dive, glide, fast dive | `vThirdPersonMotor` | 1:1 | `sim.md`, `modes-br.md` |
 | Camera (shoulder, collision, aim zoom, sniper scope) | `vThirdPersonCamera` | 1:1; the scopes are the HUD's own `SniperScope` / `RedDotScope` images (since Task 10; checked in Task 20) | `ui.md` §8.4, §21.1 |
-| Hitboxes | bone colliders per skin (`InitializePlayerHitBoxSize`) | 1:1 colliders (shapes, sizes, layers, the `Head` tag, nearest hit decides; Task 20); where the bone colliders stand (inferred): a reference pose per stance, not the running animation; three skin packs' small differences not ported | `sim.md` "Task 20", differences 6 |
+| Hitboxes | bone colliders per skin (`InitializePlayerHitBoxSize`) | 1:1 colliders (shapes, sizes, layers, the `Head` tag, nearest hit decides; Task 20) on the animated bones, every tick, aim IK included (Task 23); every body has the default character's bones, three skin packs' small differences not ported; (inferred): the base layer's playback rate | `sim.md` "Task 20", "Where the colliders stand" |
 | Character model and animator (47 parameters, 6 layers, masks) | `PolyPlayer`, its controller | 1:1 | `character.md` §9 |
 | Aim IK (`PlayerIK`), weapon grips | `PlayerIK` | 1:1; head-forward limit (inferred) | `character.md` §9 |
 | Foot IK | Invector | not in the build (Task 20): no `OnAnimatorIK`, only the hands' `vIKSolver`s (`DEC/PlayerIK.cs:260-264`); the states' `m_IKOnFeet` only pins retargeted feet to the clip, which the bake already does | `character.md` §9 "Gaps" |
@@ -68,7 +68,7 @@ Status:
 
 | System | Original | Status | Where / why |
 |---|---|---|---|
-| Hitscan weapons (falloff, headshots, pellets, bloom, recoil) | `HitscanWeaponModel`, 97 weapon assets | 1:1; spread ratio fixed at `_defaultSpreadRatio` | `sim.md` differences 5 |
+| Hitscan weapons (falloff, headshots, pellets, bloom, recoil; since Task 23 the railgun's charge and piercing, the flamethrower's sphere, the Tesla Cannon's box) | `HitscanWeaponModel`, 97 weapon assets | 1:1; spread ratio fixed at `_defaultSpreadRatio` | `sim.md` differences 5, "Weapons that charge or hit several targets" |
 | Projectile and explosive weapons (RPG, grenade launcher, …) | `ProjectileData`, `ExplosionData` | 1:1 | `sim.md`, Task 13 |
 | Pickaxe and melee | box cast | 1:1 (Task 20: five line casts, then the box cast, on the swing's `MeleeSwingHit` event 3 ticks in; bots' overlap box); which collider a bot's box picks first (inferred) | `sim.md` "Task 20", differences 4 |
 | Ammo, reload, equip delay, slots (4/6) | `WeaponsController` | 1:1 (auto-reload on empty and on equip, the dry-fire click event: Task 20) | `sim.md` "Task 20", differences 9-10 |
@@ -101,7 +101,7 @@ Status:
 | Ability effects (particles, Combust, Dragon's Grasp chain) | particle prefabs, `DragonsGraspChainSnapVFX` | 1:1 Unity particle modules (curves, gradients, emission, trails, sub-emitters, the build's blend states; Task 18 B3); since Task 20 (B3) collision (planes 1:1; world against the sim's map colliders and pieces), lights (Bevy point lights, `maxLights`), force over lifetime and rotation by speed 1:1; noise as curl noise with the module's numbers, (inferred): Unity's noise function is not published; size/colour by speed, custom data, external forces unused by any effect; `--without ability-fx` | `abilities.md` §6 |
 | Smoke Cloud's look | its prefab is in no bundle of the build | (inferred) a grey sphere of the cloud's radius, hidden from inside your side's cloud as the original's rule | `abilities.md` Smoke Cloud |
 | Shadow Clone decoy's knockback | `IKnockbackable` | 1:1 (Task 20: blasts that do not dissipate it throw it, on its own mass); which client's view the sim plays (inferred) | `abilities.md` Shadow Clone |
-| Combust's white tint, vibration, HUD effect | `Combust UX.asset` | 1:1 since Task 20 (B3): the tick bombs' white tint, the burn's tint, Dash's tint (`PlayerEffects.PlayTintEffect` timings), the `Burning` HUD effect's vignette and clips; (inferred): the burn tick read from ability damage, the tint's shader mix, the HUD's flame particles drawn in 3D in front of the camera (no `UIParticle`); vibration not planned (no device); `--without ability-fx` | `abilities.md` Combust |
+| Combust's white tint, vibration, HUD effect | `Combust UX.asset` | 1:1 since Task 20 (B3): the tick bombs' white tint, the burn's tint, Dash's tint (`PlayerEffects.PlayTintEffect` timings), the `Burning` HUD effect's vignette and clips; (inferred): the burn tick read from ability damage, the tint's shader mix; the HUD's flame particles in the HUD itself since Task 23 (`ui.md` §21.3); vibration not planned (no device); `--without ability-fx` | `abilities.md` Combust |
 | Ability HUD slot, radial cooldown rings | `AbilitySlotUI` | 1:1 | `bugs.md` B-16 |
 
 ## 7. Characters, skins and cosmetics
@@ -110,7 +110,7 @@ Status:
 |---|---|---|---|
 | The 27 skins of 11 packs on the shared rig, toon material | skin prefabs | 1:1; names and rarity (inferred: Firebase) | `skins.md` |
 | Violet's three own clips | Violet avatar | missing (optional) | needs Unity (`skins.md` §7) |
-| Mythic skins' particle and line effects, hit rim outlines, dissolve | `SkinPack`, `PlayerEffects`, `DissolveEffect`, `JadeDragonSkinVFX`, skin prefabs | 1:1 since Task 20 (B3): the 10 skin parts' particle systems on their bones (held upright by `StaticTransform`), the Jade dragon on its path with its line, the spawn/death dissolve (0.75 s, `PlayerDissolve_0.mat`) and its particles; `PlayerEffects` animates no rim on hits (the enemy rim is Task 17's). (inferred): the dissolve and tint shader wiring (shader graphs not in the export). missing: Spiritual Presence's dragon and Dragon's Grasp hiding the dragon (ability-driven toggles, Ryujin only), the menu-only effects; `--without skin-fx` | `skins.md` §6.1 |
+| Mythic skins' particle and line effects, hit rim outlines, dissolve | `SkinPack`, `PlayerEffects`, `DissolveEffect`, `JadeDragonSkinVFX`, skin prefabs | 1:1 since Task 20 (B3): the 10 skin parts' particle systems on their bones (held upright by `StaticTransform`), the Jade dragon on its path with its line, the spawn/death dissolve (0.75 s, `PlayerDissolve_0.mat`) and its particles; `PlayerEffects` animates no rim on hits (the enemy rim is Task 17's). (inferred): the dissolve and tint shader wiring (shader graphs not in the export). Ryujin's dragon leaving with Dragon's Grasp and coming back, and Spiritual Presence's own, 1:1 since Task 23; missing: the menu-only effects; `--without skin-fx` | `skins.md` §6.1 |
 | Hats and masks (36 + 3) | no screen equips them | not planned | `ui.md` (brainstorm §1.24) |
 | Pickaxes, emotes, stickers, the emote wheel | locker data | 1:1; default wheel (inferred) | `skins.md` §8 |
 | `ChooseDefaultSkin` (4 mobile skins) | mobile first launch | not planned | mobile-only; skins 61-64 not in the build |
@@ -128,12 +128,12 @@ Status:
 | Profile, name entry, recovery code | `ProfileScreen`, `EnterNameScreen` | 1:1 (recovery code is ours) | `backend.md` §3-§4 |
 | Trophy road, quests, friends, party up | `AccountRoadScreen`, `ChallengesScreen`, `FriendsScreen`, `PartyUpScreen` | 1:1; rank-road rewards not planned (gacha/locks) | `backend.md` §9 |
 | LOL Pass, leaderboards, events | `BattlePassScreen`, `LeaderboardsScreen`, `SpecialEventScreen` | 1:1 free track; premium not planned (bought) | `backend.md` §11-§12 |
-| Daily spin roulette | `Canvas_Roullete` (`RouletteScreen`, `GachaSkinsRoulette`), `GachaSkinsResults` | 1:1 layout and animations (Task 18 B1); slice names, colours, order (`ToCircularPattern`), the spin sounds and the `GachaSkinsResults` screen with `MaskedOpening` 1:1 (Task 20 B6); coin and token art by amount, shards' and spins' names, colours and backgrounds (inferred: remote products); particles not played | `ui.md` §18, §20 |
+| Daily spin roulette | `Canvas_Roullete` (`RouletteScreen`, `GachaSkinsRoulette`), `GachaSkinsResults` | 1:1 layout and animations (Task 18 B1); slice names, colours, order (`ToCircularPattern`), the spin sounds and the `GachaSkinsResults` screen with `MaskedOpening` 1:1 (Task 20 B6); coin and token art by amount, shards' and spins' names, colours and backgrounds (inferred: remote products); its particles 1:1 since Task 23, without the jackpot's (the port's wheel has none) | `ui.md` §18, §20, §21.3 |
 | Daily spin preview popup | `DailySpinDisplayPopup` | not planned | never shown in this build: `DailySpinsUIController` loads it disabled and nothing enables it (`ui.md` §18) |
 | Loot boxes (slots, unlock, open animation) | `MenuLootBoxes`, `InventoryLootboxPopup`, `OpenLootBoxScreen`, `lootBox/*` | 1:1 rules and animations (Task 18 B1); 3 slots and the box's name (inferred); gems, the LOL+ queue and ad time cuts not planned (paid/ads) | `backend.md` §10.1, `ui.md` §18 |
 | Battle pass XP on the result screens | `BPResultScreenManager`, `UnrankedProgressResultScreen` | 1:1 (Task 18 B1); the "x2 XP" ad button not planned | `ui.md` §18 |
 | Result screens (1v1, solo, team, BR, Zombies, Clash VS) | `ResultsScreens` | 1:1; the win/defeat transition and the "eliminated" popup animated (Task 20 B4) | `ui.md` §3 overlays, §21.4 |
-| HUD (hotbars, ammo, materials, bars, kill feed, counters, minimap) | `Hud`, `WebProV1` | 1:1; kill-feed animations, HUD effects and the damage vignette since Task 20; the effects' UI particles (speed lines, electricity sparks) missing | `ui.md` §8.4, §21 |
+| HUD (hotbars, ammo, materials, bars, kill feed, counters, minimap) | `Hud`, `WebProV1` | 1:1; kill-feed animations, HUD effects and the damage vignette since Task 20, the effects' UI particles (speed lines, sparks, shields, flames) since Task 23 | `ui.md` §8.4, §21 |
 | Pause, waiting, eliminated | overlays | 1:1 | `ui.md` §3 |
 | Shop, purchases, gacha, subscriptions | store screens | not planned | real money (brainstorm §1.26) |
 | Album / sets, age gate, news carousel (PSF), report player | backend screens | not planned | third-party gateway or backend with no use here (`ui.md` §3) |
@@ -162,12 +162,12 @@ Status:
 
 | System | Original | Status | Where / why |
 |---|---|---|---|
-| Weapon, building and hit sounds | MasterAudio sound groups, each weapon's `WeaponSoundSettings` | 1:1 groups, clips, volumes, 2D/3D and rolloff per weapon and event (Task 18 B6); MasterAudio's voices (weights, retrigger, polyphony and replay limits, bus voice limits), random pitch and volume, the empty-clip click, the flamethrower's loop, the trail shot, the railgun's fire sound, the Seeker lock-on (Task 20 B5; B-19: the weapons' own sounds now play); the railgun's charge waits for the sim's railgun channel (not ported; no mode gives the railgun) | `client.md` "Audio (Task 18)" |
+| Weapon, building and hit sounds | MasterAudio sound groups, each weapon's `WeaponSoundSettings` | 1:1 groups, clips, volumes, 2D/3D and rolloff per weapon and event (Task 18 B6); MasterAudio's voices (weights, retrigger, polyphony and replay limits, bus voice limits), random pitch and volume, the empty-clip click, the flamethrower's loop, the trail shot, the railgun's fire sound, the Seeker lock-on (Task 20 B5; B-19: the weapons' own sounds now play); the railgun's charge (Task 23, WeaponTest) | `client.md` "Audio (Task 18)" |
 | Footsteps, landing, UI clicks, match and BR sounds | `FootStepManager`, `ButtonBehaviourOnAction`, HUD groups | 1:1 groups and events (Task 18 B6); footstep contact 1:1: the foot spheres (`m_Center`, radius) entering the `_stepLayers` colliders (Task 20 B5) | `client.md` "Audio (Task 18)" |
 | Music (menu, match, BR waiting phase, victory) | MasterAudio playlists, `MainMenuBackgroundMusicController`, `BRWaitingPhaseBackgroundMusicController` | 1:1 playlists, crossfade, fades and which screens play what (Task 18 B6); the music slider works | `client.md` "Audio (Task 18)" |
 | Door sounds | `DoorOption` | 1:1 (Task 18 B6) | `client.md` "Audio (Task 18)" |
 | Ability sounds | `*UX.asset` | 1:1 | §6 |
-| Weapon effects (muzzle flash, tracers, impacts), hit effects | particle prefabs | 1:1 (Task 20 B5): all 97 weapons from their prefabs: the skin's shot particles, bullets and their trails, trail lines, impacts per hit type, the player's hit and shield effects, explosions, the projectiles' particles, trails and models, the damage numbers (B-20); (inferred) a player hit's normal, one bullet per target hit (the sim reports no pellets), the damage number's TMP size and outline, shaders 202/203; the Tesla Cannon's lightning missing (no mode gives it) | `client.md` "Weapon effects (Task 20)" |
+| Weapon effects (muzzle flash, tracers, impacts), hit effects | particle prefabs | 1:1 (Task 20 B5): all 97 weapons from their prefabs: the skin's shot particles, bullets and their trails, trail lines, impacts per hit type, the player's hit and shield effects, explosions, the projectiles' particles, trails and models, the damage numbers (B-20); (inferred) a player hit's normal, one bullet per target hit (the sim reports no pellets), the damage number's TMP size and outline, shaders 202/203; the Tesla Cannon's forked lightning and the railgun's charge and beam 1:1 since Task 23 (WeaponTest); no model of either weapon in the hand or on the floor (a sniper, a box) | `client.md` "Weapon effects (Task 20)" |
 | Ability particle effects | particle prefabs | 1:1 (Task 18 B3, see §6) | `abilities.md` §6 |
 | Zone / storm visuals, BR platform | materials | 1:1 (Task 20): `Zone_Shader` and `DissolvePlatform` from the build's compiled code; without the reflection probe's 2 % and the dissolve's particles | `modes-zone.md` §5, `modes-br.md` §7; switch `storm` |
 | Win / defeat transition animation, slow motion | animation curves | 1:1 (Task 20 B4); the slow motion is drawn only (the game clock; the sim and server keep real time) | `ui.md` §21.4 |
@@ -201,13 +201,15 @@ has its own row counts as 1:1). "not planned (replaced)" rows are the original's
 Photon, news). "missing (real hardware)" rows wait for the Mac pass (Task 22). "not in the build" (Task 20): a system the
 original's scripts name but the build never runs (foot IK).
 
-| Status | Start of Task 18 (v0.17.0 + Part A) | End of Task 18 (v0.18.0) | End of Task 20 (v0.20.0) |
-|---|---|---|---|
-| 1:1 | 60 | 74 | 87 |
-| (inferred) | 11 | 9 | 6 |
-| missing | 26 | 15 | 4 |
-| not planned / not in the build | 20 | 21 | 21 + 1 |
-| **total** | 117 | 119 | 119 |
+| Status | Start of Task 18 (v0.17.0 + Part A) | End of Task 18 (v0.18.0) | End of Task 20 (v0.20.0) | Task 23 |
+|---|---|---|---|---|
+| 1:1 | 60 | 74 | 87 | 87 |
+| (inferred) | 11 | 9 | 6 | 6 |
+| missing | 26 | 15 | 4 | 4 |
+| not planned / not in the build | 20 | 21 | 21 + 1 | 21 + 1 |
+| **total** | 117 | 119 | 119 | 119 |
+
+Task 23 closed five gaps that sat **inside** rows already counted as 1:1 (§17), so the counts stay.
 
 (Two rows were split during the task: the daily spin's roulette and its never-shown preview popup, the ability effects
 and Smoke Cloud's look.)
@@ -315,18 +317,30 @@ Six areas, each ported from the build with citations in the linked docs; every n
   claimed coins flying to the meter; the large popups' animation. The Zombies best wave: the build keeps none
   (`ZombiesLeaderboardManager` only shows the run's result), so there is nothing to port.
 
-**Still missing or (inferred) after Task 20, and why:**
+**Still missing or (inferred) after Task 20, and why** (without what Task 23 closed, §17):
 
 | Row | Status | Why |
 |---|---|---|
 | Windows, macOS/ARM, Chromebook and real GPUs (§12) | missing (real hardware) | the Mac pass, Task 22 |
 | Violet's three own clips (§7) | missing (optional) | needs a Unity bake on Super's PC |
-| The HUD effects' UI particles (speed lines, sparks; inside §8's HUD row) | missing | no particle renderer inside the UI canvas yet |
-| The railgun's charge sound (inside §10's weapon sounds row) | missing | the sim fires the railgun at once (`WeaponsController.StartChannelling` not ported); no mode gives the railgun |
-| The Tesla Cannon's forked lightning (inside §10's weapon effects row) | missing | no mode gives the weapon |
-| The Ryujin skin's ability-driven dragon toggles (inside §7's Mythic row) | missing | Jade Dragon ability-effect work (`ReturnDragonVFX`) |
 | Mode rotation (§1) | (inferred) | remote config `GameModesV5`, not on disk |
 | Smoke Cloud's look (§6) | (inferred) | its prefab is in no bundle of the build |
 | Trophies, quests, end-of-match rewards, pass/spins/events/leaderboards amounts (§9) | (inferred) | remote config without defaults (Task 18 B2) |
-| Where the bone colliders stand (inside §3's hitboxes row) | (inferred) | the original's colliders follow the animation frame by frame; ours stand in one pose per stance |
 | Curl noise, point-light scale, shader wiring of tints and dissolves (inside §6, §7) | (inferred) | Unity's noise and the Shader Graphs' code are not in the export |
+
+## 17. What changed in Task 23
+
+Leftovers that needed no real GPU; all cited in the linked docs.
+
+| Gap | Now | Where |
+|---|---|---|
+| Where the bone colliders stand (§3) | 1:1: on the animated bones every tick, server side; the animator and the aim IK moved from the client into the sim, `hit_poses.ron` is new game data. Divers, gliders and revivers are now **drawn** in their poses too (the client never set those parameters) | `sim.md` "Where the colliders stand" |
+| The HUD effects' and the roulette's UI particles (§8) | 1:1: `UIParticle`s drawn at their place in the UI | `ui.md` §21.3 |
+| Default graphics quality (§2) | 1:1: High natively, Low on the web | `client.md` "Rendering (Task 20)" |
+| Ryujin's dragon toggles (§7) | 1:1 | `skins.md` §6.1 |
+| The railgun's charge (§10), and its channel and piercing, the flamethrower's and the Tesla Cannon's wide casts (§4) | 1:1; both weapons on WeaponTest's floor in place of the loadout (inferred place) | `sim.md` "Weapons that charge or hit several targets" |
+| The Tesla Cannon's forked lightning (§10) | 1:1, its shader decoded from the build | `client.md` "Weapon effects (Task 20)" |
+
+Bugs found on the way: B-22 to B-25 (`bugs.md`). Still open inside rows: the port draws five weapon models for all 97
+weapons; the `UIParticle`s of the result, Clash, quest, pass, rank road and loot box screens; the skins' own bone
+lengths in the hit colliders; the menu-only skin effects.

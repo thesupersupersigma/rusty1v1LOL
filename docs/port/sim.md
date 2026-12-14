@@ -86,7 +86,7 @@ changes the piece under the crosshair, or else your own in-range piece whose edi
    dependent); the sim uses `_defaultSpreadRatio` 0.5, which is what every other client computed for
    the same shot. Bloom is therefore constant (`1 + 0.5 * IncreasePerShot`).
 6. **Hitboxes.** Since Task 20 a shot hits the original's colliders: the root, legs and crawl capsules, the feet,
-   the ten bone capsules and the head capsule, with their real sizes and layers ("Task 20" below). They stand in
+   the ten bone capsules and the head capsule, with their real sizes and layers ("Task 20" below). They stand on
    the animated bones since Task 23 ("Where the colliders stand").
 7. **Building.** The virtual planes and snap formulas are the original's, now fed with the camera
    ray; the raycast against existing pieces and the 3-step fallback cascade are replaced by one

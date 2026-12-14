@@ -590,6 +590,9 @@ fn a_jump_stops_a_potion() {
     }]);
     let has = |f: fn(&SimEvent) -> bool| ev.iter().any(f);
     assert!(has(|e| matches!(e, SimEvent::Jumped { .. })));
-    assert!(has(|e| matches!(e, SimEvent::ChannelEnded { used: false, .. })));
+    assert!(has(|e| matches!(
+        e,
+        SimEvent::ChannelEnded { used: false, .. }
+    )));
     assert_eq!(w.avatars[p as usize].channel, None);
 }
