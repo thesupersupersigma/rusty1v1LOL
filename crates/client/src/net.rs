@@ -35,8 +35,11 @@ fn name_tags(
     mut tags: ResMut<Tags>,
     camera: Single<(&Camera, &GlobalTransform), With<MainCamera>>,
     mut nodes: Query<(&mut Node, &mut Visibility), With<NameTag>>,
+    ui_scale: Res<bevy::ui::UiScale>,
 ) {
     let (camera, view) = *camera;
+    // Viewport points are window pixels; UI nodes are scaled by `UiScale` (the canvas scaler, B-21).
+    let k = 1.0 / ui_scale.0.max(1e-3);
     let world = sim.world();
     for r in sim.roster() {
         if r.player == sim.me {
@@ -64,7 +67,7 @@ fn name_tags(
             .avatar(r.player)
             .filter(|a| a.alive && a.kind == AvatarKind::Human && r.connected);
         let head = a.map(|a| sim.feet(a.id, alpha.0) + Vec3::Y * 2.1);
-        let at = head.and_then(|h| camera.world_to_viewport(view, h).ok());
+        let at = head.and_then(|h| camera.world_to_viewport(view, h).ok().map(|p| p * k));
         match at {
             Some(p) => {
                 // Centred on the head: about 4 px per character at this size.

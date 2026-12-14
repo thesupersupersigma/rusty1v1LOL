@@ -395,8 +395,11 @@ fn decoy_tags(
     mut fx: ResMut<MobFx>,
     camera: Single<(&Camera, &GlobalTransform), With<MainCamera>>,
     mut nodes: Query<(&mut Node, &mut Visibility), With<DecoyTag>>,
+    ui_scale: Res<bevy::ui::UiScale>,
 ) {
     let (camera, view) = *camera;
+    // Viewport points are window pixels; UI nodes are scaled by `UiScale` (the canvas scaler, B-21).
+    let k = 1.0 / ui_scale.0.max(1e-3);
     let w = sim.world();
     let list = w
         .abilities
@@ -436,7 +439,11 @@ fn decoy_tags(
         let Ok((mut node, mut visible)) = nodes.get_mut(tag) else {
             continue;
         };
-        match camera.world_to_viewport(view, d.pos + Vec3::Y * 2.1).ok() {
+        match camera
+            .world_to_viewport(view, d.pos + Vec3::Y * 2.1)
+            .ok()
+            .map(|p| p * k)
+        {
             Some(p) => {
                 node.left = px(p.x - 4.0 * name.chars().count() as f32);
                 node.top = px(p.y);
