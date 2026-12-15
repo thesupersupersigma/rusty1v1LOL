@@ -313,7 +313,7 @@ The original's bone colliders are children of the bones, so they go where its `A
 | Step | Where | What |
 |---|---|---|
 | The Animator | `animator.rs` (was the client's; both use it) | `PlayerAnimator`'s six layers, driven by the sim's state and events of the tick: locomotion blends, crouch, crawl, jumps, reload, shots, pickaxe swings, emotes, ability poses; new in Task 23 (drawn too): `IsDiving`, `IsGliding`, `DivingStrength` (`vThirdPersonAnimator.cs:75-81`) and `IsReviving` (`PlayerRevive.cs:137-141`) |
-| The bones | `rig.rs` `Def::pose` | `hit_poses.ron` ([datapack.md](datapack.md)): the 24 bones from the hips to the colliders and the weapon's socket in all 104 clips (and the 3 mirrored ones), from the Unity bake, as key frames within 0.5 degrees and 1 mm of it; blended by weight within a layer, layers over each other by their masks, the additive Shot layer as the change from its first frame |
+| The bones | `rig.rs` `Def::pose` | `hit_poses.ron` ([datapack.md](datapack.md)): the 24 bones from the hips to the colliders and the weapon's socket in all 104 clips (and the 3 mirrored ones), from the bake (`bake_character.py`'s or Unity's, [character.md](character.md) §4), as key frames within 0.5 degrees and 1 mm of it; blended by weight within a layer, layers over each other by their masks, the additive Shot layer as the change from its first frame |
 | The arms | `ik.rs` (was the client's; both use it) | `PlayerIK` while the aim pose is on: the right arm and hand turn the weapon to the aim point, the left hand holds it |
 | The colliders | `rig.rs`, `World::hit_colliders` | the 13 bone colliders on those bones; the root, legs and crawl capsules by the stance, as the original switches them; all turned with the body's yaw |
 

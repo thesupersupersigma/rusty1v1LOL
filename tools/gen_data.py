@@ -14,7 +14,7 @@ client loads); everything between goes to ignored/ and target/. Steps (docs/port
   1. AssetRipper exports the game                         -> ignored/ripped/
   2. the game's code is decompiled for a few constants    -> ignored/decompiled/
   3. tools/scripts/*.py turn both into tables             -> ignored/re/, ignored/unity-bake-output/
-  4. datagen writes data/original/
+  4. datagen writes data/original/ (hit_poses.ron from the bone poses of step 3)
   5. tools/scripts/*_assets.py and charbake write the art -> ignored/assets/
 
 Needs Python 3.8+ (with venv), a .NET SDK 8 or later, ffmpeg and Rust (cargo): all are checked first.
@@ -149,7 +149,8 @@ def art():
         "--mirror", "Crouch_WalkLeft", "--mirror", "Crouch_WalkLeftForward", "--mirror", "Crouch_WalkBackRight")
     run("cargo", "run", "-q", "--release", "-p", "charbake", "--", "skin", "--all")
     for script in ("select_assets", "map_assets", "zone_assets", "ui_assets", "extract_locker_art", "ability_assets", "building_fx_assets",
-                   "skin_fx_assets", "weapon_fx_assets", "audio_assets", "audio20_assets", "render_assets"):
+                   "skin_fx_assets", "weapon_fx_assets", "ui_particle_assets", "special_weapon_assets", "audio_assets",
+                   "audio20_assets", "render_assets"):
         py(script + ".py")
 
 
