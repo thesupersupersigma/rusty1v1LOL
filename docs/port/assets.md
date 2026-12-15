@@ -2,7 +2,9 @@
 
 Game art/audio lives only in `ignored/assets/` (gitignored, never committed). This page says what is there, where it came from and what is still missing.
 
-- **Rebuild it:** `python -I ignored/assets/select_assets.py`. It copies from `ignored/ripped/{primary,unity}` (read-only) and writes `ignored/assets/manifest.ron`. Re-running overwrites the copies.
+- **Make all of it** (this folder and the optional ones below) from a copy of the game: `tools/gen-data.sh`
+  ([datapack.md](datapack.md), "Making it").
+- **Rebuild it:** `python -I tools/scripts/select_assets.py`. It copies from `ignored/ripped/{primary,unity}` (read-only) and writes `ignored/assets/manifest.ron`. Re-running overwrites the copies.
 - **Check it:** `cargo run -p assetcheck`. Add `--dir <path>` for another folder and `--allow-missing` to warn and exit 0 when the folder is missing (clean clone, CI).
 
 ## Manifest

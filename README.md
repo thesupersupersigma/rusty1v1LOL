@@ -24,10 +24,9 @@ straight away; save the **recovery code** from your profile to sign in on anothe
 2. Run **`rusty1v1`** (`rusty1v1.exe` on Windows). It plays on the public server by default; the lobby's
    **Join server** button picks another one. Run `rusty1v1 --help` for the options.
 3. The packages carry nothing from the original game. The game needs its data to start: make it from your own copy
-   of 1v1.LOL (the Steam build is free) with the source's `tools/gen-data.sh` and put `data/original/` next to the
-   program as `data/` ([docs/port/datapack.md](docs/port/datapack.md)). Without game art it draws placeholder shapes
-   and plays no sound until you add an `assets/` folder next to it ([docs/port/ci.md](docs/port/ci.md), "Adding the
-   data and the assets to a download").
+   of 1v1.LOL (the Steam build is free) with the source's `tools/gen-data.sh`, which makes the art too
+   ([docs/port/datapack.md](docs/port/datapack.md), "Making it"). Put `data/original/` next to the program as `data/`
+   and `ignored/assets/` as `assets/`. Without the art it draws placeholder shapes and plays no sound.
 
 ---
 
@@ -74,8 +73,7 @@ rusty1v1LOL is ported from the original game, not remade from memory.
 - **Done (v0.20.0):** every system of the original this project's build server can test is ported
   ([parity.md](docs/port/parity.md): 87 of 119 rows 1:1, the rest inferred from remote config, not planned, or
   waiting for real hardware).
-- **Next:** the game data generator working from any fresh AssetRipper export; a visual pass on real hardware (a Mac
-  with a GPU); then **v1.0.0**, the full game 1:1.
+- **Next:** a visual pass on real hardware (a Mac with a GPU); then **v1.0.0**, the full game 1:1.
 - **Later:** crossovers with the other Rust rewrites.
 
 ---
@@ -96,14 +94,13 @@ git clone https://github.com/thesupersupersigma/rusty1v1LOL
 cd rusty1v1LOL
 cargo build --release -p rusty1v1-client -p rusty1v1-server
 cargo test --workspace
-tools/gen-data.sh --game <your 1v1.LOL install folder> --bake <Unity bake output>
+tools/gen-data.sh --game <your 1v1.LOL install folder>
 ```
 
-Without the game data the build and the tests still work: the tests that need it are ignored and say so. Today the
-generator completes only from the AssetRipper export the data was first made from: a new export names and numbers some
-assets differently, which `datagen` does not handle yet ([docs/port/datapack.md](docs/port/datapack.md)).
-`tools/gen-data.sh --help` lists what it needs (Python, a .NET SDK) and downloads, and the Unity bake is in
-[docs/port/character.md](docs/port/character.md).
+Without the game data the build and the tests still work: the tests that need it are ignored and say so. The last line
+makes the data and the art from your own copy of the game, the same on every computer; `tools/gen-data.sh --help` lists
+what it needs (Python, a .NET SDK, ffmpeg), downloads and writes, and
+[docs/port/datapack.md](docs/port/datapack.md) has the steps for Linux, macOS and Windows.
 
 The web build is `tools/build-web.sh`, the site around it (`site/`, the landing page) `tools/build-site.sh`, the release packages `tools/package.sh <target>`. How to play, the command line
 and the controls: [docs/port/client.md](docs/port/client.md). Releases and CI: [docs/port/ci.md](docs/port/ci.md).
