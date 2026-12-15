@@ -11,6 +11,9 @@ for f in sorted((root / "data/original/maps").glob("*.ron")):
     text = f.read_text()
     meshes |= set(re.findall(r'mesh: "([^"]+)"', text)) - {"Cube", "Plane"}
     textures |= set(re.findall(r'texture: Some\("([^"]+)"\)', text))
+# Not a map prop: the client loads the BR supply crate's art itself (items_view.rs).
+meshes.add("gold_lootbox_lite")
+textures.add("golden_lootboxes_lite_color_map")
 missing = []
 for kind, names, src, ext in (("meshes", meshes, "Mesh", ".glb"), ("textures", textures, "Texture2D", ".png")):
     (out / kind).mkdir(parents=True, exist_ok=True)
