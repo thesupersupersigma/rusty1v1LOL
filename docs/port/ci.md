@@ -94,7 +94,7 @@ own files do not.
 `dist/linux/data/` after `tools/build-linux.sh` is the same thing.
 
 **The assets:** you need a folder with `manifest.ron` at its top. On tsss-server that is `dist/linux/assets/` after
-`tools/build-linux.sh` (only what the client uses), or all of `ignored/assets/`. Copy it by hand;
+`tools/build-linux.sh` (only what the client uses), or all of `ignored/assets/` (`tools/gen-data.sh` makes it). Copy it by hand;
 **never upload it to GitHub.**
 
 * **Linux, Windows, macOS:** unpack, then copy the folder next to the program as `assets/`, or start

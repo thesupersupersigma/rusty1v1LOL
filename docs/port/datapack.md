@@ -3,7 +3,7 @@
 All runtime game data is human-editable RON, typed by `crates/data` (`rusty1v1-data`) and generated
 by `tools/datagen` from the Task 01 tables in `ignored/re/` (plus a few original YAML files where no
 table had the value). **Since v0.19.0 it is not in git** (it is the original game's data): everyone makes it from
-their own copy of the game with `tools/gen-data.sh` (next section). Values and their meaning are documented in `docs/map/*`; each struct field's
+their own copy of the game with `tools/gen-data.sh`, which makes the art too (next section). Values and their meaning are documented in `docs/map/*`; each struct field's
 doc comment names the original C# class/field and the source column.
 
 Paths below: `RE` = `ignored/re`, `YAML` = `ignored/ripped/unity/AssetRipper_export_20261111_234728/ExportedProject/Assets`.
@@ -44,44 +44,119 @@ A C# enum variant called `None` is written `r#None` (RON raw identifier).
 
 ## Making it: `tools/gen-data.sh`
 
-One command makes `data/original/` on a fresh clone, from the game's install folder (the Steam build of 1v1.LOL is
-free) and the Unity bake's output (`character.md`, "the bake": how fast each animation walks; the same bake gives the
-character art):
+One command makes `data/original/` **and the art** (`ignored/assets/`, [assets.md](assets.md)) from a copy of the game:
 
-```sh
-cd rusty1v1LOL
-tools/gen-data.sh --game <install folder with 1v1_LOL.exe> --bake <bake output with character.json>
-cargo test --workspace
-```
+1. **Get the game.** The Steam build of 1v1.LOL is free: install it, then Steam → right-click the game → Manage →
+   Browse local files. That folder holds `1v1_LOL.exe` and `1v1_LOL_Data/`. The game is a Windows program; on Linux and
+   macOS copy the folder over (or let Steam install it with its Proton option on Linux). It is never started, only read.
+2. **Install what the command needs:** Python 3.8+ with `venv`, a [.NET SDK](https://dotnet.microsoft.com/download) 8 or
+   later, [ffmpeg](https://ffmpeg.org/download.html) (with `ffprobe`), [Rust](https://rustup.rs). It checks all of them
+   first and names what is missing.
+3. **Run it** in your checkout (the path to the script may be given from any other folder too):
 
-It needs bash, curl, tar with xz, Python 3.8+ with `venv`, a .NET SDK 8 or later and Rust, checks them first and
-stops with a message naming what is missing. It downloads, once: **AssetRipper 2.0.0** from
-`github.com/AssetRipper/AssetRipper/releases` (checksum checked) into `tools/AssetRipper_<os>_<arch>/`;
-**ICSharpCode.Decompiler 11.2.0.10050** (ILSpy's engine, the version of the first decompile) from nuget.org, through
-`dotnet`; **UnityPy 1.25.4** and its dependencies from pypi.org into `target/venv/`. Then (about 15 minutes, 6 GB):
+   ```sh
+   tools/gen-data.sh --game "<the folder with 1v1_LOL.exe>"          # Linux, macOS, WSL, Git Bash
+   py tools\gen_data.py --game "<the folder with 1v1_LOL.exe>"       # Windows PowerShell
+   ```
+4. **Check it:** `cargo test --workspace` and `cargo run -p assetcheck`.
+5. **Use it:** a source checkout finds both by itself (`cargo run --release -p rusty1v1-client`). For a release package
+   copy `data/original/` next to the program as `data/` and `ignored/assets/` as `assets/`. A server needs only `data/`.
 
-1. AssetRipper exports the game as a Unity project, headless, with its default settings (those of the first export)
-   → `ignored/ripped/unity/AssetRipper_export_20261111_234728/` (the name every script expects). Skipped when it
-   exists; `--fresh` redoes it and step 2.
-2. The game's assemblies are decompiled (`tools/scripts/decompile.cs`) → `ignored/decompiled/`, and their type list
-   is written (`tools/scripts/list_types.cs`) → `ignored/re/types_all.csv`.
-3. The scripts in `tools/scripts/` make the tables in `ignored/re/` in dependency order, and the curve test's samples
-   (`crates/data/tests/fixtures/curve_samples.ron`, also not in git).
-4. `datagen` writes `data/original/` and `datagen --check` confirms it.
+**Keep the result to yourself:** it is the original game's data and art. Git ignores both folders.
 
-`--game` and `--bake` are linked as `ignored/1v1.LOL` and `ignored/unity-bake-output` (the scripts read those).
+**Time and disk:** on tsss-server (two Xeon E5620 from 2010, no AVX, shared with other work) 53 minutes: the export
+18 to 23 minutes, the rest about 35. About 7.5 GB: the export (`ignored/ripped/`, 5.5 GB, kept so a second run skips it; delete
+it when done, `--fresh` makes a new one), the tables, the art (350 MB), the decompiled code, the downloads and the
+Rust build. A newer computer is faster.
 
-**Reproducing Super's pack exactly.** From the export Super's pack was made from, every later step is deterministic:
-`tools/gen-data.sh` writes all 40 files byte for byte the same (checked in Task 19 in a scratch clone; the scripts'
-directory walks follow the Windows order of the first run). **A new AssetRipper export is not the same export**:
-AssetRipper 2.0.0 gives every exported asset a random GUID on each run (`AssetExportCollection.GUID =
-UnityGuid.NewGuid()`), and on a case-sensitive file system (Linux) it keeps `pickaxe.asset` and `Pickaxe.asset` apart
-where Windows named one `Pickaxe_3.asset`. Measured in Task 19 with a fresh Linux export of the same install: 39 of the
-68 tables `datagen` reads differ (GUIDs and such names; the numbers agree), and `datagen` stops twice: Super's bake
-names the clip `idle_0` where the new export says `idle`, and `datagen` itself names `Sprite/Pickaxe_3.asset`
-(`tools/datagen/src/ui.rs`), which a Linux export does not have. So today a usable pack comes only from Super's
-export; making the pipeline work from any export means replacing such names and GUIDs with something AssetRipper
-keeps stable (an open task: `datagen`, the art scripts, the bake and a few constants in the client use them).
+What it does (`tools/gen_data.py`; a step that finished is not repeated, `--fresh` repeats the slow two, 1 and 2):
+
+| # | Step | Writes |
+|---|---|---|
+| 1 | `tools/scripts/export_game.py`: AssetRipper exports the game twice, as a Unity project and as plain meshes, pictures and sounds | `ignored/ripped/` |
+| 2 | `decompile.cs`, `list_types.cs`: the game's code decompiled, its types listed | `ignored/decompiled/`, `ignored/re/types_all.csv` |
+| 3 | `bake_character.py`: the 104 humanoid animations turned into bone poses ([character.md](character.md) §4) | `ignored/unity-bake-output/` |
+| 4 | the table scripts, in dependency order, and the curve test's samples | `ignored/re/`, `crates/data/tests/fixtures/curve_samples.ron` |
+| 5 | `datagen`, then `datagen --check` | `data/original/` |
+| 6 | `charbake` and the art scripts (`select_assets.py`, `*_assets.py`, `extract_locker_art.py`) | `ignored/assets/` |
+
+Downloads, once: **AssetRipper 2.0.0** from `github.com/AssetRipper/AssetRipper/releases` (sha256 checked) into
+`tools/AssetRipper_<os>_<cpu>/`; **ICSharpCode.Decompiler 11.2.0.10050** (ILSpy's engine) from nuget.org through
+`dotnet`; **UnityPy 1.25.4** and its dependencies from pypi.org into `target/venv/`. `--game` is linked as
+`ignored/1v1.LOL`, where the scripts read it.
+
+**Where it runs:** tested on Linux x86-64 (Ubuntu 22.04). Written for, not run here: **macOS** (Intel and Apple
+silicon, AssetRipper's mac builds; the file system ignores case, so the renaming below changes nothing) and **Windows**
+10/11 (PowerShell runs `py tools\gen_data.py`, Git Bash or WSL `tools/gen-data.sh`; the game folder is linked with a
+junction, which needs no administrator; AssetRipper's Windows build is the one the first export was made with).
+Not checked: the table scripts' text files get `\r\n` line ends on Windows (they are read line by line; `datagen`
+writes `data/original/` itself, always with `\n`).
+
+**The Unity bake is optional:** step 3 computes it
+([character.md](character.md) §4). Who has a bake from the Unity editor (§7 there) can pass `--bake <dir>`: the data
+then matches it to the last digit, where the computed one differs by 10 µm in 8 hit-collider numbers (below).
+
+### Any export: what an asset is called
+
+**The rule: an asset is its folder and name in the export** (`Sprite/Pickaxe_3`, `AnimationClip/idle_0`). A GUID is only
+good inside one export: a script may follow it to a path, never store or compare it. In `data/original/` no
+AssetRipper GUID is left.
+
+AssetRipper 2.0.0 has no setting for stable GUIDs or names (its source was read: `AssetExportCollection.GUID =
+UnityGuid.NewGuid()`), but its names only depend on two things, and `export_game.py` pins both:
+
+* **The order of the files.** A name that is taken gets `_0`, `_1`, ... in the order the assets come, which is the order
+  the game's files are loaded in, which is the order the file system lists them: alphabetical on NTFS, arbitrary on
+  ext4. The script gives AssetRipper every file by name (`/LoadFile` with a list, not `/LoadFolder`), sorted as Windows
+  sorts. `AuxiliaryFiles/path_id_map.json` (every mesh, texture, sound and text by bundle and Unity path id, in load
+  order) of a fresh Linux export is then identical to that of the first export, made on Windows.
+* **Upper and lower case.** Windows and macOS say `Pickaxe.asset` is taken when `pickaxe.asset` is there; Linux does
+  not. After the export the script renames the files, in the order they were written, to what a case-insensitive
+  system would have called them, and replaces the characters Windows does not allow. The export's log tells a number
+  AssetRipper added (`Gold_0`, the second `Gold`) from one the asset has itself.
+
+`path_id_map.json` would have been the other choice of identity (bundle + path id, which UnityPy shows too), but
+AssetRipper lists only those four asset types in it, and the names were already what the code and the data use.
+
+**What keyed on the export** (the inventory, Task 22) and what it does now:
+
+| Where | Keyed on | Now |
+|---|---|---|
+| `modes.ron` `score_icon_guid` (4 modes; nothing reads it yet) | a sprite's random GUID | `score_icon`, the sprite's name |
+| `ability_assets.py` `TEXTURES`, `LINES` | two random GUIDs | export paths |
+| `datagen` (`ui.rs`, `ui_clips.rs`, `progression.rs`, `map.rs`, `combat.rs`, `zombies.rs`, `locker.rs`), the table and art scripts, `make_kit.py` | GUIDs, each resolved to a path within one export; `ignored/re/*.csv` and `*.json` hold some, so a table belongs to the export it was made from | unchanged |
+| `datagen` `map.rs`, `training.rs` `GAME_GUID`, `building_weapon_damage.py`: `9df183ff…` | the GUID of `1v1.dll` | unchanged: AssetRipper derives an assembly's GUID from its name, the same in every export |
+| `ui.ron` `table`, client `choose_mode.rs` `LOCKED`, `menu.rs` `BOOT_TEXTS`, `matchui.rs` `PLACEMENTS` | string-table GUIDs | unchanged: Unity's own, stored as text in the game |
+| Scene `fileID`s: `ui.ron` node ids, `datagen` `ui.rs`, client constants | object ids within a scene | unchanged: the same in every export (compared) |
+| Numbered names: `Pickaxe_0`, `Pickaxe_3`, `pickaxe_2`, `shotgun_1`, `rifle_1`, `sniper_1`, `Default_*_Hotbar_Icon_1` (`ui.rs`, `locker.rs`, `player.rs`, the client), `Snowball_0`, `BarrierShockwave_0`, `RoyalDecree_0`, `ShadowCloneDissipateFX_0`, `PlayerDissolve_0`, `SentinelShield_0`, `HexShield_0`, `Default_0`, `Golden_0` (scripts), the clips `idle_0`, `Falling_0`, `mixamo.com_0` | the numbering | unchanged: the numbering is the same everywhere now |
+| Directory walks where the first of two files wins (`ui_assets.py`'s skin pictures: three are in two folders) | the file system's order | sorted; the table scripts already walked in Windows order |
+
+**Checking two outputs against each other:** `tools/scripts/compare_data.py <old> <new>` compares two `data/original/`
+trees (numbers and names apart, and whether a renamed id was renamed everywhere alike) or two `ignored/assets/` trees
+(file lists; pictures by their pixels, GLB files without the writer's name, OGG files without their stream numbers,
+Unity YAML without GUIDs, the rest by their bytes).
+
+**Checked (Task 22, 2026-12-15, tsss-server):** two fresh exports of the same install in two scratch checkouts, each
+through the whole pipeline (the second with the one command, from nothing, in 53 minutes):
+
+* **The exports** against the first one (Windows, 2026-11-11): the same 17,890 Unity project files and 6,249 primary
+  files under the same names; contents the same but for the GUIDs, `timeCreated`, line ends, and six references
+  to font textures the export does not contain (random GUIDs in the first export too).
+* **`data/original/`, run 1 against run 2:** all 40 files byte for byte the same (`compare_data.py`: 0 differences).
+* **Against the pack of the first export** (made with the same code): the same, except 8 numbers of `player.ron`
+  `hit` (the hit colliders' places in a stance), each by 0.00001 m, from the bake computed without Unity (above).
+  With them in place of `data/original/`: `cargo test --workspace` passes (764 tests), the 30 `simcli` scenarios give
+  the same state hashes, `datagen --check` passes. The pack made by the new scripts from the first export is byte for
+  byte today's pack, except `modes.ron` `score_icon` (was `score_icon_guid`).
+* **`ignored/assets/`:** run 1 against run 2 the same 1616 files, 0 differences; against the art of the first export
+  only `player/character.glb` differs (the computed bake). The two sounds `audio_assets.py` re-encodes (now with
+  ffmpeg's `bitexact` flags, so every run writes the same bytes) decode to the same samples as today's. `assetcheck`:
+  200 entries, 0 missing.
+* **Playing it:** a Practice screenshot with the fresh art against one with today's: 121 of 921,600 pixels differ, by
+  at most 13 of 255 (the character's pose), the same state hash. With the fresh data and art two native clients (Xvfb)
+  played a scripted `1v1` against a local server, 0 of 515 and 0 of 513 snapshots mispredicted; the web smoke test
+  (`tools/web-smoke.mjs` on a web build of the fresh art) passed all nine runs (boot, offline, online, the menus' flow,
+  party, friendly match ...).
 
 ## Regenerate
 

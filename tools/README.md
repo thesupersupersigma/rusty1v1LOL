@@ -2,7 +2,7 @@
 
 Third-party tools are gitignored. `tools/gen-data.sh` (docs/port/datapack.md) downloads what it needs by itself:
 
-- AssetRipper 2.0.0 for Linux or macOS: https://github.com/AssetRipper/AssetRipper/releases -> AssetRipper_<os>_<arch>/
+- AssetRipper 2.0.0 for Linux, macOS or Windows: https://github.com/AssetRipper/AssetRipper/releases -> AssetRipper_<os>_<cpu>/
 - ICSharpCode.Decompiler 11.2.0.10050 (ILSpy's engine): https://www.nuget.org/packages/ICSharpCode.Decompiler, by dotnet
 - UnityPy 1.25.4: https://pypi.org/project/UnityPy/, into target/venv/
 

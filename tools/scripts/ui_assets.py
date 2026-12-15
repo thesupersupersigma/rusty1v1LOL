@@ -80,7 +80,8 @@ def skin_thumbnails(paths, manifest):
     ron = open(os.path.join(ROOT, "data/original/skins.ron"), encoding="utf-8").read()
     names = sorted(set(re.findall(r'thumbnail: "([^"]+)"', ron)))
     found = {}
-    for d, _, files in os.walk(EXP):
+    for d, dirs, files in os.walk(EXP):
+        dirs.sort()  # three pictures are in two folders: take the same one everywhere
         for f in files:
             if f.endswith(".asset") and f[:-6] in names:
                 found.setdefault(f[:-6], os.path.join(d, f))

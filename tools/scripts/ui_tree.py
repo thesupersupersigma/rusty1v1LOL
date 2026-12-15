@@ -35,7 +35,7 @@ def guid_paths():
                 with open(os.path.join(d, f), encoding="utf-8", errors="replace") as fh:
                     for ln in fh:
                         if ln.startswith("guid: "):
-                            out[ln[6:].strip()] = os.path.relpath(os.path.join(d, f[:-5]), EXP)
+                            out[ln[6:].strip()] = os.path.relpath(os.path.join(d, f[:-5]), EXP).replace("\\", "/")
                             break
     return out
 

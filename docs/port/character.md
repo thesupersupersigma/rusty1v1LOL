@@ -580,7 +580,47 @@ names are the asset names; where the `m_Name` inside differs it is noted.
 | WalkForward | 1.00 | 30 | yes |
 | Win Victory | 4.50 | 30 |  |
 
-## 4. The bake kit
+## 4. The bake without Unity (Task 22): `tools/scripts/bake_character.py`
+
+`tools/gen-data.sh` makes the bake output of §5 itself, from the AssetRipper export only (the prefab, `QuickAvatar`, the
+controller, the 104 clips, the meshes, materials and textures), in about 40 s on 4 cores: it re-implements what Unity's
+humanoid system does when the editor script below samples a clip. Measured against Super's Unity 2022.3.53f1 bake
+(7387 frames x 105 nodes and the root track): positions within 0.75 µm (mean 3 nm), rotations within 0.00015°; the
+meshes, textures, nodes and materials are the same bytes. What the data takes from the bake: every clip's ground
+speed (`extract_clip_speeds.py`, 3 decimals) comes out the same; the hit colliders' places (`player_hit_colliders.py`,
+5 decimals = 10 µm) differ in 8 of about 600 numbers by one in the last decimal, the rounding of values that lie within
+0.05 µm of a half: only Unity's exact f32 arithmetic would round them the same way (its quaternion product and normalise were
+matched; the swing quaternion stays 1-3 ulps off in a way no sin/cos/tan variant reproduces). `animated_nodes` of two clips differs (a bone at 0.4989° against the 0.5° test; nothing reads it).
+`tools/gen-data.sh --bake <dir>` uses a bake made in Unity instead (§7), and never overwrites one.
+
+The maths (Unity's humanoid evaluation as found against the bake):
+
+1. Curves are evaluated in f32: a curve with a key on every frame was stored as samples and is read linearly, the
+   others are Hermite.
+2. A muscle value m becomes an angle: m x max if m >= 0, else m x -min, times the axis' sign; the axes are z, then y,
+   x is the twist (the foot's twist is y).
+3. The bone's local rotation is preQ · normalise(tx, ty + tz·tx, tz - ty·tx, 1) · conj(postQ), t = tan(angle / 2).
+4. Twist split (forearm → hand before arm → forearm, the legs alike): the bone keeps x x `ArmTwist` (0.5 here) of its
+   twist, the child becomes conj(bone') · bone · child.
+5. Bones without axes get the human skeleton pose; positions come from `m_SkeletonPose` divided by the Root's scale.
+6. Forward kinematics with the hips at rest; the body position is the mass-weighted sum of each bone's mass point (the
+   mean of its joints: hips = both upper legs and the spine, upper chest = itself, the neck and both shoulders, head,
+   feet, toes, hands = their joint, other limb parts = the bone and its child, but the left forearm takes the left arm
+   and hand: Unity's own slip, which is why the body's `RootX.x` is 0.00104).
+7. Body rotation: up = arms - legs, right = (right arm - left arm) + (right upper leg - left upper leg), both
+   normalised; f = right x up, r = up x f; quaternion from that matrix, times conj(`m_RootX.q`).
+8. Hips in the rig = RootX(RootT x humanScale, RootQ) · body⁻¹ · hips.
+9. Root motion per channel (rotation as yaw, XZ, Y) from the clip settings: baked and kept 0, baked and not kept the
+   start value, not baked the value now (Y relative to its start); Y adds `Level` x humanScale, from the feet the start
+   is the lowest foot; `OrientationOffsetY` multiplies in. The rig takes this, the body is expressed in the rig.
+10. Loop blend: body = body(t) · lerp(I, body(stop)⁻¹ · body(0), w) with w = t mod 1 s (the editor's sampling), muscles
+    not blended.
+
+It stops with an error on what the game's clips do not use (mirror, cycle offset, a start time other than 0, original
+orientation or XZ without "bake into pose"); eye and jaw muscles and translation DoFs are left out (this avatar has
+none). `--check <other bake>` compares two bakes (errors per clip), `--test` runs its self-check.
+
+## 4a. The bake kit
 
 `tools/unity-bake/make_kit.py` builds a minimal Unity 2022.3.53f1 project from the export into
 `ignored/unity-bake/` and zips it:
@@ -706,6 +746,9 @@ What the GLB holds:
 (§9).
 
 ## 7. Doing the bake
+
+**Optional since Task 22:** `tools/gen-data.sh` computes the same output without Unity (§4). With a bake from the editor
+(`tools/gen-data.sh --bake <BakeOutput>`) 8 hit-collider numbers also match the first pack in their last digit.
 
 Once, on a machine with a screen: a Unity Personal licence can only be activated by signing in to
 the Unity Hub window, so the server cannot do it.

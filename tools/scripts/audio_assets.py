@@ -155,7 +155,8 @@ def copy(src, folder):
         base = base[:-4] + ".ogg"
         dst = os.path.join(folder, base)
         if not os.path.exists(dst):
-            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", src, "-c:a", "libvorbis", "-q:a", "5", dst],
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", src, "-c:a", "libvorbis", "-q:a", "5",
+                            "-fflags", "+bitexact", "-flags:a", "+bitexact", dst],
                            check=True)
         return base
     dst = os.path.join(folder, base)

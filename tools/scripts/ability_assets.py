@@ -94,7 +94,7 @@ PRIMARY = os.path.join(ROOT, "ignored/ripped/primary/Assets/PrefabHierarchyObjec
 # Particle textures larger than this are halved until they fit (2048 px sheets are 2 MB each on the web).
 MAX_TEXTURE = 1024
 # Extra textures by name (`Material/Builds_Golden_0.mat` `_BaseMap`: City Of Gold's building material).
-TEXTURES = {"gold_builds": "179c8323004264f438c39143b103c009"}
+TEXTURES = {"gold_builds": "Texture2D/Stone_builds_color_map_0.png"}
 
 
 def guid_paths():
@@ -735,7 +735,7 @@ def effect(name, paths, textures):
 
 
 # LineRenderer effects (`DragonsGraspChainSnapVFX`): the line, its material and its legacy `Animation` clip.
-LINES = {"DragonsGraspChainSnapVFX": "4acc947e0cb4e6348b2a1bd36e2fc130"}
+LINES = {"DragonsGraspChainSnapVFX": "GameObject/DragonsGraspChainSnapVFX.prefab"}
 
 
 def clip_curves(path):
@@ -754,8 +754,8 @@ def clip_curves(path):
     return out, length
 
 
-def line_effect(guid, paths, textures):
-    doc = Doc(paths[guid])
+def line_effect(path, paths, textures):
+    doc = Doc(path)
     lr = doc.get(doc.of_class(120)[0])[1]
     anim = doc.get(doc.of_class(111)[0])[1]
     par = lr["m_Parameters"]
@@ -849,9 +849,9 @@ def main():
             print("no prefab", name)
             continue
         effects[name] = effect(name, paths, textures)
-    lines = {"__map": True, **{name: line_effect(guid, paths, textures) for name, guid in LINES.items()}}
-    for name, guid in TEXTURES.items():
-        textures[name] = paths[guid]
+    lines = {"__map": True, **{name: line_effect(os.path.join(EXP, path), paths, textures) for name, path in LINES.items()}}
+    for name, path in TEXTURES.items():
+        textures[name] = os.path.join(EXP, path)
     from PIL import Image
 
     texfiles = {"__map": True}
