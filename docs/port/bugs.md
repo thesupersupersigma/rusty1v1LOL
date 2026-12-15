@@ -23,6 +23,9 @@ below, all handled; nothing new. Task 20's own finds are B-19 onward.
 **Task 23 (2026-12-14):** `bugs.txt` read again (the same file of 2026-12-09) and `recordings/` checked (still empty):
 nothing new. Task 23's own finds are B-22 onward.
 
+**Task 24 (2026-12-15, the v0.22.0 merge):** `bugs.txt` read again (the same file of 2026-12-09) and `recordings/`
+checked (still empty): nothing new. B-26 is Task 22's find.
+
 Reproduced in Step 0 (2026-12-09) with the v0.14.0 native client under `xvfb-run` (`--auto`, screenshots in
 `ignored/screenshots/task15/step0/`) and by reading the code.
 
@@ -53,3 +56,4 @@ Reproduced in Step 0 (2026-12-09) with the v0.14.0 native client under `xvfb-run
 | B-23 | Task 23 | (found with B-22) Stretched particles (sparks, streaks, beams) showed their texture across the particle instead of along it since Task 18 | any ability or weapon effect with stretched sparks | the texture's U runs along the flight | **fixed** (`particles.rs` `particle_mesh`): weapon, ability, skin and building sparks all look different; to judge on a real GPU |
 | B-24 | Task 23 | (found while porting the animated colliders) A player dropping into a Battle Royale was drawn falling, not diving or gliding; one reviving a teammate stood still | Showdown: jump off the platform | the `Diving`, `Gliding` and `Revive` states (`vThirdPersonAnimator.cs:75-81`, `PlayerRevive.cs:137-141`); a potion plays `Drinking` | **fixed**: the animator's parameters are driven (`animator.rs` `drive`) |
 | B-25 | Task 23 | (found while porting the railgun's channel) Jumping or using an ability did not stop a potion being drunk; the flamethrower hit only what the crosshair's line touched | drink in Showdown and jump; WeaponTest's flamethrower beside a target | `PlayerChannellingController.cs:56-79`; `HitscanWeaponModel.cs:165-183` | **fixed**: `World::stop_channel`, `World::pierce`; tests `special_weapons.rs`, `br.rs` `a_jump_stops_a_potion` |
+| B-26 | Task 22 | (found while making the data from a fresh export) A pack made from a new AssetRipper export of the same game differed from the first: `modes.ron` stored a sprite by its random GUID, `ability_assets.py` found two effects by GUID, and the exported names (`Pickaxe_0`, `Gold_0`) depended on the computer's file order and case rules | export the same install twice (or on Linux and Windows), run `tools/gen-data.sh` on each, `compare_data.py` the two `data/original/` | the same data from any copy | **fixed**: assets are named by export path (`score_icon`), `export_game.py` loads files in Windows order and renames as a case-insensitive system would; two fresh exports give byte-identical packs (`datapack.md` "Any export") |

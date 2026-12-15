@@ -198,10 +198,11 @@ Status:
 
 Counted over the rows above by the first label of the status column (a row whose core is 1:1 and whose missing part
 has its own row counts as 1:1). "not planned (replaced)" rows are the original's systems we replaced on purpose (accounts,
-Photon, news). "missing (real hardware)" rows wait for the Mac pass (Task 22). "not in the build" (Task 20): a system the
+Photon, news). "missing (real hardware)" rows wait for the real-GPU pass on a Mac (called "Task 22" in the plans below, written before
+Task 22 became the data generator). "not in the build" (Task 20): a system the
 original's scripts name but the build never runs (foot IK).
 
-| Status | Start of Task 18 (v0.17.0 + Part A) | End of Task 18 (v0.18.0) | End of Task 20 (v0.20.0) | Task 23 |
+| Status | Start of Task 18 (v0.17.0 + Part A) | End of Task 18 (v0.18.0) | End of Task 20 (v0.20.0) | v0.22.0 (Tasks 22, 23) |
 |---|---|---|---|---|
 | 1:1 | 60 | 74 | 87 | 87 |
 | (inferred) | 11 | 9 | 6 | 6 |
@@ -209,7 +210,8 @@ original's scripts name but the build never runs (foot IK).
 | not planned / not in the build | 20 | 21 | 21 + 1 | 21 + 1 |
 | **total** | 117 | 119 | 119 | 119 |
 
-Task 23 closed five gaps that sat **inside** rows already counted as 1:1 (§17), so the counts stay.
+Task 23 closed five gaps that sat **inside** rows already counted as 1:1 (§17), so the counts stay. Task 22 (the data
+and the art from any copy of the game, `datapack.md`) changes how the data is made, not a system of the original: no row.
 
 (Two rows were split during the task: the daily spin's roulette and its never-shown preview popup, the ability effects
 and Smoke Cloud's look.)

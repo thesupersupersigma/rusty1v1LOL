@@ -680,6 +680,57 @@ Something wrong? All three together, as in section 16: the page `cd ~/rusty1v1LO
 the server Coolify → Deployments → the v0.19.0 one → Redeploy. The database still opens on v0.19.0, or copy
 `rusty1v1-before-v0.21.0.sqlite` back with the app stopped.
 
+## 18. Redeploying for v0.22.0 (Tasks 22, 23): animated hitboxes, data from any copy
+
+What changes for players: hits land on colliders that move with the animation (a runner's legs and arms, a crouch, a
+dance; server side, as the original), divers, gliders and revivers are drawn in their poses, the HUD's particles
+(speed lines, the zone's sparks, the roulette's lights), Ryujin's dragon follows Jade's abilities, the railgun charges
+and the Tesla Cannon forks its lightning (both on WeaponTest's floor), the web starts at Low quality as the original's
+browser build. **Protocol 10, unchanged** (no snapshot or message format changed), so an open v0.21.0 page keeps
+playing on the new server; it predicts hits on the old still colliders until it reloads, and the server decides every
+hit. **The game data changed and the new server will not start without `hit_poses.ron`** (new, 1.9 MB): copy the data
+first (step 3). The v0.21.0 server reads the new data too (checked in Task 24: it starts, `score_icon` and
+`hit_poses.ron` are ignored), so the copy is safe while it runs and before a restart. No migration, no new variables,
+the compose file is unchanged. The data and the art in `~/rusty1v1LOL` were made by Task 24 with `tools/gen-data.sh`
+from the game alone (no Unity bake); `datagen --check` in that checkout names `player.ron` and `hit_poses.ron`
+because `ignored/unity-bake-output` there holds the Unity bake (10 µm apart, `character.md` §4): leave them as they are.
+
+1. **tsss-server shell**, back up the database (seconds):
+   ```sh
+   cd /storage/rusty1v1 && cp rusty1v1.sqlite rusty1v1-before-v0.22.0.sqlite && ls -l rusty1v1*.sqlite
+   ```
+2. **tsss-server shell**, keep the live data for a rollback (seconds):
+   ```sh
+   cd /storage/rusty1v1 && rm -rf data-v0.21.0 && cp -a data data-v0.21.0 && ls data-v0.21.0 | wc -l
+   ```
+3. **tsss-server shell**, the new data beside the live files (seconds; the running server read its data at start):
+   ```sh
+   cd ~/rusty1v1LOL && rsync -a --delete data/original/ /storage/rusty1v1/data/ && ls -l /storage/rusty1v1/data/hit_poses.ron
+   ```
+4. **tsss-server shell**, push the release (the `v0.22.0` tag builds the native packages on GitHub). **Turn Coolify's
+   Auto Deploy off first** if it is on:
+   ```sh
+   cd ~/rusty1v1LOL && git push --follow-tags
+   ```
+5. **tsss-server shell**, the web build and the site around it (~35 min; nothing live changes):
+   ```sh
+   cd ~/rusty1v1LOL && tools/build-web.sh --out target/web-v0.22.0 && tools/build-site.sh --game target/web-v0.22.0 --out target/site-v0.22.0
+   ```
+6. **When you are ready, at Coolify:** publish the site, then **Redeploy** at once (then Auto Deploy back on):
+   ```sh
+   cd ~/rusty1v1LOL && tools/publish-web.sh --from target/site-v0.22.0
+   ```
+   Coolify → the rusty1v1 app → **Redeploy**. Matches in progress end; players on an old page reload.
+7. Check it (section 5):
+   ```sh
+   cd ~/rusty1v1LOL && C=$(docker ps --filter name=rusty1v1 --format '{{.Names}}' | head -1); docker logs "$C" 2>&1 | grep -m1 -E 'listening|no game data|error'
+   ```
+
+Something wrong? The page `cd ~/rusty1v1LOL && tools/publish-web.sh --rollback`; the data
+`rsync -a --delete /storage/rusty1v1/data-v0.21.0/ /storage/rusty1v1/data/`; the server Coolify → Deployments → the
+v0.21.0 one → Redeploy. The database is untouched by v0.22.0 (no migration); `rusty1v1-before-v0.22.0.sqlite` is there
+if needed (copy it back with the app stopped).
+
 ## Appendix: without Coolify (the Task 13 systemd route, an alternative)
 
 Never applied on tsss-server; kept for a machine without Coolify, or a LAN-only second server.

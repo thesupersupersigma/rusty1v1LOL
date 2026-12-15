@@ -68,7 +68,10 @@ One command makes `data/original/` **and the art** (`ignored/assets/`, [assets.m
 **Time and disk:** on tsss-server (two Xeon E5620 from 2010, no AVX, shared with other work) 53 minutes: the export
 18 to 23 minutes, the rest about 35. About 7.5 GB: the export (`ignored/ripped/`, 5.5 GB, kept so a second run skips it; delete
 it when done, `--fresh` makes a new one), the tables, the art (350 MB), the decompiled code, the downloads and the
-Rust build. A newer computer is faster.
+Rust build. A newer computer is faster. Measured again for v0.22.0 (Task 24, 2026-12-15, with Task 23's
+`hit_poses.ron` and two more art folders, other builds sharing the machine): **59 minutes** (export 25, decompile 2,
+bake 1, tables 12, `data/original/` 8, art 10), **8.1 GB** (export 5.5 GB, Rust build 1.3 GB, AssetRipper 0.7 GB, art
+354 MB, tables 229 MB, `data/original/` 29 MB of which `hit_poses.ron` 1.9 MB), 9 GB of memory at the peak.
 
 What it does (`tools/gen_data.py`; a step that finished is not repeated, `--fresh` repeats the slow two, 1 and 2):
 
@@ -78,8 +81,8 @@ What it does (`tools/gen_data.py`; a step that finished is not repeated, `--fres
 | 2 | `decompile.cs`, `list_types.cs`: the game's code decompiled, its types listed | `ignored/decompiled/`, `ignored/re/types_all.csv` |
 | 3 | `bake_character.py`: the 104 humanoid animations turned into bone poses ([character.md](character.md) §4) | `ignored/unity-bake-output/` |
 | 4 | the table scripts, in dependency order, and the curve test's samples | `ignored/re/`, `crates/data/tests/fixtures/curve_samples.ron` |
-| 5 | `datagen`, then `datagen --check` | `data/original/` |
-| 6 | `charbake` and the art scripts (`select_assets.py`, `*_assets.py`, `extract_locker_art.py`) | `ignored/assets/` |
+| 5 | `datagen`, then `datagen --check`; `hit_poses.ron` comes from step 3's bone poses | `data/original/` |
+| 6 | `charbake` and the art scripts (`select_assets.py`, `*_assets.py`, `extract_locker_art.py`; Task 23's `fx_hud/` and `fx_special/` too) | `ignored/assets/` |
 
 Downloads, once: **AssetRipper 2.0.0** from `github.com/AssetRipper/AssetRipper/releases` (sha256 checked) into
 `tools/AssetRipper_<os>_<cpu>/`; **ICSharpCode.Decompiler 11.2.0.10050** (ILSpy's engine) from nuget.org through

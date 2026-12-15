@@ -1,6 +1,7 @@
 # Play tests: the checklist (for Super)
 
-The v0.18.0 list below still holds; v0.20.0 adds the MacBook pass (Task 22) after it.
+The v0.18.0 list below still holds; v0.20.0 adds the MacBook pass after it (the real-GPU pass, planned as Task 22
+before that number went to the data generator), and v0.22.0 adds items 11 and 12 there.
 
 ## Play test of v0.18.0
 
@@ -51,7 +52,7 @@ landing page is `/`) after the v0.18.0 deploy
     to switch to building and holds to edit, the bumpers pick weapons, Start pauses. Aim assist pulls slightly onto a
     target. Menus still need the mouse.
 
-## v0.20.0 on the MacBook (Task 22): what only a real GPU, speakers and a pad can judge
+## v0.20.0 and v0.22.0 on the MacBook: what only a real GPU, speakers and a pad can judge
 
 Task 20 ported every remaining system this server could test without a screen of its own. These are the things it
 could not judge: the server renders in software (minutes per frame for some scenes), has no speakers and no pad.
@@ -102,6 +103,10 @@ changes it.
    by 90 degrees until now: do they look like the original's?); WeaponTest: the railgun (next to the flamethrower: hold
    still, 1.5 s of charge with its sound, sparks and beam, then the shot through two targets) and the Tesla Cannon
    (forked lightning to each target in front, up to 6 m). Both are held as a sniper and a black box: no models yet.
+12. **New in Task 22 (optional, 1 hour):** the data from your own copy on macOS, where it was written for but never run:
+   `tools/gen-data.sh --game <the folder with 1v1_LOL.exe>` in a fresh clone (`datapack.md` "Making it"), then
+   `python3 tools/scripts/compare_data.py <the release's data/original> <that clone>/data/original`: the release's data
+   was made the same way on Linux, so it should print no differences; send what it prints and the time it took.
 
 ## Windows (native, +5 minutes)
 

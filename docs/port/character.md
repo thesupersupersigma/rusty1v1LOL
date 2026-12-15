@@ -591,6 +591,9 @@ speed (`extract_clip_speeds.py`, 3 decimals) comes out the same; the hit collide
 5 decimals = 10 µm) differ in 8 of about 600 numbers by one in the last decimal, the rounding of values that lie within
 0.05 µm of a half: only Unity's exact f32 arithmetic would round them the same way (its quaternion product and normalise were
 matched; the swing quaternion stays 1-3 ulps off in a way no sin/cos/tan variant reproduces). `animated_nodes` of two clips differs (a bone at 0.4989° against the 0.5° test; nothing reads it).
+`hit_poses.ron` (Task 23, from the same bake): the bones' rest rotations agree within 0.00003°, but its key frames
+are thinned to 0.5° and 1 mm of the bake, and thinning two bakes 1 µm apart keeps other frames, so the two files'
+poses differ by up to 0.51° and 0.1 mm (measured in Task 24, every frame of all 107 clips), each within its tolerance.
 `tools/gen-data.sh --bake <dir>` uses a bake made in Unity instead (§7), and never overwrites one.
 
 The maths (Unity's humanoid evaluation as found against the bake):
