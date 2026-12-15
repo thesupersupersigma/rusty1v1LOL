@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
 
-/// One row of `ignored/assets/manifest.ron` (written by `ignored/assets/select_assets.py`).
+/// One row of `ignored/assets/manifest.ron` (written by `tools/scripts/select_assets.py`).
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Entry {
