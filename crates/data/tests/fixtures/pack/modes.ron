@@ -25,7 +25,7 @@
       is_offline: false,
       is_custom_game: true,
       is_special_party_mode: false,
-      score_icon_guid: None,
+      score_icon: None,
       sub_modes: [],
       min_players: 1,
       max_players: 1,

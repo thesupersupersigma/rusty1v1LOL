@@ -214,7 +214,7 @@ def trail_prefab(guid, paths, textures, effects):
     name = prefab_name(paths[guid])
     if "trail/" + name not in effects:
         effects["trail/" + name] = prefab_effect(name, paths, textures)
-        LINES["trail/" + name] = A.line_effect(guid, paths, textures)
+        LINES["trail/" + name] = A.line_effect(paths[guid], paths, textures)
     return "trail/" + name
 
 

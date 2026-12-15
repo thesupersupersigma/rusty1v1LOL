@@ -64,10 +64,11 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
     let result_transition_duration: f32 =
         yaml_scalar(&scene, "_transitionDurationInSeconds")?.parse()?;
 
+    let sprites = crate::progression::sprite_names(&crate::util::export(re))?;
     let mut modes = Vec::new();
     for r in &raw.rows {
         let d = by_name[r.str("ModeName")?];
-        let m = mode(d, r)?;
+        let m = mode(d, r, &sprites)?;
         for w in m
             .starting_weapons
             .iter()
@@ -100,7 +101,7 @@ pub fn generate(re: &Path) -> Res<Vec<Output>> {
 }
 
 /// `d` = modes_decoded.csv row, `r` = the same mode's modes.csv row (only `ScoreIcon` lives there).
-fn mode(d: &Row, r: &Row) -> Res<ModeInfo> {
+fn mode(d: &Row, r: &Row, sprites: &HashMap<String, String>) -> Res<ModeInfo> {
     let pools: Vec<&str> = list(d.str("ScenePool")?);
     let exists: Vec<&str> = list(d.str("ScenesExistInInstall")?);
     if pools.len() != exists.len() {
@@ -135,14 +136,14 @@ fn mode(d: &Row, r: &Row) -> Res<ModeInfo> {
         })
         .collect::<Res<_>>()?;
     let icon = r.str("ScoreIcon")?;
-    let score_icon_guid = match icon {
+    let score_icon = match icon {
         "{fileID: 0}" => None,
         _ => Some(
             icon.split("guid: ")
                 .nth(1)
-                .and_then(|s| s.split(',').next())
+                .and_then(|s| sprites.get(s.split(',').next()?))
                 .ok_or_else(|| format!("bad ScoreIcon {icon:?}"))?
-                .to_owned(),
+                .clone(),
         ),
     };
     let owned = |c: &str| -> Res<Vec<String>> {
@@ -158,7 +159,7 @@ fn mode(d: &Row, r: &Row) -> Res<ModeInfo> {
         is_offline: b("IsOffline")?,
         is_custom_game: b("IsCustomGame")?,
         is_special_party_mode: b("IsSpecialPartyMode")?,
-        score_icon_guid,
+        score_icon,
         sub_modes: owned("SubModes")?,
         min_players: d.parse("MinPlayers")?,
         max_players: d.parse("MaxPlayers")?,

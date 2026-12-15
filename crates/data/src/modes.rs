@@ -143,8 +143,8 @@ pub struct ModeInfo {
     pub is_custom_game: bool,
     /// `IsSpecialPartyMode`.
     pub is_special_party_mode: bool,
-    /// `ScoreIcon` (Sprite): asset guid, `None` for `{fileID: 0}` (from `ignored/re/modes.csv`).
-    pub score_icon_guid: Option<String>,
+    /// `ScoreIcon`: the sprite's name in the export, `None` for `{fileID: 0}` (from `ignored/re/modes.csv`).
+    pub score_icon: Option<String>,
     /// `SubModes[].ModeName` (icon/localized name omitted: UI only).
     pub sub_modes: Vec<String>,
     /// `MinPlayers` (byte).

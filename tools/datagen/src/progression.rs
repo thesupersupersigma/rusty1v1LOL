@@ -30,7 +30,7 @@ fn read(path: &Path) -> Res<String> {
 }
 
 /// Sprite GUID -> sprite name, from the export's sprite metas.
-fn sprite_names(exp: &Path) -> Res<HashMap<String, String>> {
+pub(crate) fn sprite_names(exp: &Path) -> Res<HashMap<String, String>> {
     let mut by_guid = HashMap::new();
     let dir = exp.join("Assets/Sprite");
     for f in std::fs::read_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))? {
