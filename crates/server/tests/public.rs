@@ -11,9 +11,9 @@ use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::channel;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 fn data() -> DataPack {
     DataPack::load_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/original")).unwrap()
@@ -73,7 +73,7 @@ fn api(addr: SocketAddr, ip: &str, method: &str, path: &str) -> u16 {
 /// A raw WebSocket upgrade as `ip` (signed in with `token` when not empty): the status, and the socket to keep it open.
 fn upgrade(addr: SocketAddr, ip: &str, token: &str) -> (u16, TcpStream) {
     let mut s = TcpStream::connect(addr).unwrap();
-    s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(30))).unwrap();
     write!(
         s,
         "GET /ws?token={token} HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\
@@ -125,9 +125,9 @@ fn named_guest(addr: SocketAddr, ip: &str) -> String {
     token
 }
 
-/// Everything the server sends until it closes (or 3 s pass), as text where it is text.
+/// Everything the server sends until it closes (or 30 s pass without a byte), as text where it is text.
 fn rest(mut s: TcpStream) -> String {
-    s.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(30))).unwrap();
     let mut all = Vec::new();
     let _ = s.read_to_end(&mut all);
     String::from_utf8_lossy(&all).into_owned()
@@ -136,7 +136,12 @@ fn rest(mut s: TcpStream) -> String {
 #[test]
 #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
 fn rate_limits_believe_the_tunnel_only_from_a_trusted_proxy() {
-    let s = Server::start(with_db("limits", "127.0.0.1"));
+    // The buckets' clock stands still: a slow machine refills nothing between two requests.
+    static FROZEN: LazyLock<Instant> = LazyLock::new(Instant::now);
+    let s = Server::start(Options {
+        clock: || *FROZEN,
+        ..with_db("limits", "127.0.0.1")
+    });
     let t = named_guest(s.addr, "203.0.113.1");
     // Guest accounts: 5 at once from one address, then 429; another address has its own.
     for _ in 0..5 {

@@ -27,6 +27,21 @@ pub struct AnimatorFile {
     pub grips: Vec<WeaponGrip>,
 }
 
+impl AnimatorFile {
+    /// The prefab whose model and grip a weapon of type `t` has; `None`: no model of its own.
+    pub fn grip_prefab(t: crate::combat::WeaponType) -> Option<&'static str> {
+        use crate::combat::WeaponType as W;
+        Some(match t {
+            W::Melee => "Pickaxe_0",
+            W::Shotgun => "ShotgunPoly",
+            W::AssaultRifle => "ARPoly",
+            W::SniperRifle => "Sniper",
+            W::Pistol => "9mmPistol",
+            _ => return None,
+        })
+    }
+}
+
 /// `PlayerIK` (`DEC/PlayerIK.cs`) as set on `PolyPlayer.prefab`; every field has the C# name.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct PlayerIk {

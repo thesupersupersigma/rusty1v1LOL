@@ -25,9 +25,16 @@ use crate::scene::MainCamera;
 
 const FILE: &str = "abilities/abilities.ron";
 /// More effect tables in the same layout (Task 20; only `effects`, `textures`, `repeat` and `lines` are read):
-/// the building pieces' (`tools/scripts/building_fx_assets.py`), the skins' (`skin_fx_assets.py`) and the
-/// weapons' (`weapon_fx_assets.py`). Each is optional; its files are next to it.
-const PACKS: [&str; 3] = ["fx_building/fx.ron", "fx_skins/fx.ron", "fx_weapons/fx.ron"];
+/// the building pieces' (`tools/scripts/building_fx_assets.py`), the skins' (`skin_fx_assets.py`), the
+/// weapons' (`weapon_fx_assets.py`), the UI's (`ui_particle_assets.py`) and the railgun's and the Tesla Cannon's
+/// (`special_weapon_assets.py`). Each is optional; its files are next to it.
+const PACKS: [&str; 5] = [
+    "fx_building/fx.ron",
+    "fx_skins/fx.ron",
+    "fx_weapons/fx.ron",
+    "fx_hud/fx.ron",
+    "fx_special/fx.ron",
+];
 /// A Unity point light of intensity 1 lights a surface 1 m away as a directional light of intensity 1 does
 /// (URP's inverse-square falloff); the scene's sun is 7500 lux for Unity's 1 (`scene.rs`), and a point light's
 /// lumens are 4 pi x its candela.
@@ -48,6 +55,8 @@ pub struct ArtFile {
     pub lines: HashMap<String, LineDef>,
     /// Textures whose Unity wrap mode is Repeat (the others clamp): tiled lines and trails repeat them.
     pub repeat: Vec<String>,
+    /// The UI nodes that draw particles (`fx_hud/fx.ron` only).
+    pub ui: Vec<crate::ui::particles::UiSystem>,
 }
 
 /// A MasterAudio sound group: its clips (one is picked), `groupMasterVolume` x the variation's volume, looped,
@@ -302,6 +311,12 @@ pub struct Effect {
     lights: Vec<Entity>,
 }
 
+impl Effect {
+    pub fn restart(&mut self) {
+        self.sim.restart();
+    }
+}
+
 /// The effect follows `.0` (a bone, a piece): each frame it is placed at `.1` in that entity's frame; `.2`: its
 /// world rotation is held instead (`StaticTransform._freezeRotation`). It goes with the entity.
 #[derive(Component)]
@@ -517,7 +532,7 @@ pub(crate) fn follow(
 
 /// This frame's time step. Captures run one sim tick per frame (`--screenshot`): the effects keep the sim's time,
 /// so a picture shows them as old as the sim's moment is.
-fn frame_time(
+pub(crate) fn frame_time(
     time: &Time,
     lockstep: Option<&crate::scene::Lockstep>,
     sim: Option<&crate::sim::Sim>,
@@ -562,7 +577,7 @@ fn lines(
             particles::line_mesh(def, line.from, line.to, line.age, eye)
         } else {
             (
-                particles::path_mesh(def, &line.path, eye),
+                particles::path_mesh(def, &line.path, eye, time.elapsed_secs()),
                 Vec4::from(def.material.tint),
             )
         };
@@ -779,6 +794,7 @@ fn finish(
     art.file.textures.extend(file.textures);
     art.file.models.extend(file.models);
     art.file.lines.extend(file.lines);
+    art.file.ui.extend(file.ui);
 }
 
 /// The camera is the listener; looping 3D sounds follow its distance (and the game-sound slider, which a sink's

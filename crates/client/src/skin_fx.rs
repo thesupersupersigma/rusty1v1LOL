@@ -7,12 +7,15 @@
 //! `--without skin-fx`, characters look as before.
 use bevy::prelude::*;
 use bevy::world_serialization::WorldAssetRoot;
+use rusty1v1_sim::abilities::offence::Event as Offence;
+use rusty1v1_sim::abilities::AbilityEvent;
 use rusty1v1_sim::event::SimEvent;
 use rusty1v1_sim::world::EntityId;
 use serde::Deserialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-use crate::ability_art::{AbilityArt, Follow, LineFx};
+use crate::ability_art::{AbilityArt, Effect, Follow, LineFx};
+use crate::ability_fx_offence::CENTER;
 use crate::boot::TextFile;
 use crate::character::{Model, Rigs};
 use crate::scene::{Avatars, SceneSet};
@@ -22,6 +25,14 @@ use crate::toon::ToonMaterial;
 
 const FILE: &str = "fx_skins/skins.ron";
 const VERSION: u32 = 1;
+/// `Dragons Grasp UX.asset` `SkinEffectPartName` (= `Spiritual Presence UX.asset` `NormalSkinEffectName`) and
+/// `ActiveSkinEffectName`: the Samurai Ryujin's own dragon and the one Spiritual Presence switches on instead.
+const DRAGON: &str = "Character_Samurai_Warrior_Mythic";
+const PRESENCE: &str = "Spiritual_Presence_VFX";
+/// `Dragons Grasp UX.asset`: `ProjectileReturnTime`, `ProjectileBackToPathTime`, `ProjectileReturnScale`.
+const RETURN_TIME: f32 = 0.5;
+const TO_PATH_TIME: f32 = 0.25;
+const RETURN_SCALE: f32 = 10.0;
 
 /// `skins.ron` (field meanings: `skin_fx_assets.py`).
 #[derive(Deserialize, Default, Debug)]
@@ -35,7 +46,6 @@ pub struct SkinTable {
     pub tints: HashMap<String, Tint>,
     /// `Combust UX.asset` `TickBombIntervals`.
     pub combust_ticks: Vec<(f32,)>,
-    pub burning: Burning,
 }
 
 /// One GameObject of a part's effects: its place under `bone` (in the skin's GLB), its particle systems
@@ -107,23 +117,6 @@ pub struct Tint {
     pub ease_in: f32,
     pub ease_out: f32,
     pub instant: bool,
-}
-
-/// The `Burning` HUD effect (`ability_fx_combust.rs`).
-#[derive(Deserialize, Default, Debug)]
-#[serde(default)]
-pub struct Burning {
-    pub color: [f32; 3],
-    pub start: Vec<[f32; 4]>,
-    pub end: Vec<[f32; 4]>,
-    pub effect: String,
-    /// `UIParticle.m_Scale3D`: canvas pixels per particle unit.
-    pub scale: f32,
-    /// The background sprite's border (left, bottom, right, top; texture pixels), how many canvas pixels one
-    /// of them is, and the canvas's width (`CanvasScaler`: it scales with the screen's width).
-    pub border: [f32; 4],
-    pub corner: f32,
-    pub canvas_width: f32,
 }
 
 /// `PlayerEffects.PlayTintEffect`: how much of the tint shows `age` seconds after it started (x the colour's
@@ -214,6 +207,60 @@ impl Trail {
             }
             self.last = head;
         }
+    }
+}
+
+/// Where the dragon's head is, as Dragon's Grasp moves it (`DragonsGraspBehaviour`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Flight {
+    OnPath,
+    /// Switched off (`ToggleSpecialEffect(false)`): the head is the projectile.
+    Away,
+    /// `ReturnDragonVFX`: from there to the player, then back onto the path; seconds in, where it looks.
+    Home(Vec3, f32, Option<Quat>),
+    ToPath(Vec3, f32, Option<Quat>),
+}
+
+impl Flight {
+    /// `LerpDragonHead` for a frame of `dt`: the head's place and scale, `None` when it is not flying. `player`: his
+    /// `CenterPosition`; `path`: where the head left its path; `presence`: Spiritual Presence is on him.
+    pub fn step(&mut self, dt: f32, player: Vec3, path: Vec3, presence: bool) -> Option<Transform> {
+        let aim = |from: Vec3, to: Vec3| {
+            Transform::IDENTITY
+                .looking_to((to - from).normalize_or(Vec3::Z), Vec3::Y)
+                .rotation
+        };
+        if let Flight::Home(from, t, look) = *self {
+            if t < RETURN_TIME {
+                // `Mathf.SmoothStep`, `Vector3.Slerp`.
+                let k = t / RETURN_TIME;
+                let k = k * k * (3.0 - 2.0 * k);
+                let look = look.unwrap_or_else(|| aim(from, player));
+                *self = Flight::Home(from, t + dt, Some(look));
+                return Some(Transform {
+                    translation: from.slerp(player, k),
+                    rotation: look,
+                    scale: Vec3::splat(RETURN_SCALE + (1.0 - RETURN_SCALE) * k),
+                });
+            }
+            *self = if presence {
+                Flight::Away
+            } else {
+                Flight::ToPath(player, 0.0, None)
+            };
+        }
+        if let Flight::ToPath(from, t, look) = *self {
+            if t < TO_PATH_TIME {
+                let look = look.unwrap_or_else(|| aim(from, path));
+                *self = Flight::ToPath(from, t + dt, Some(look));
+                return Some(
+                    Transform::from_translation(from.slerp(path, t / TO_PATH_TIME))
+                        .with_rotation(look),
+                );
+            }
+            *self = Flight::OnPath;
+        }
+        None
     }
 }
 
@@ -318,6 +365,25 @@ struct DragonFx {
     /// The effect's root under the bone.
     base: Transform,
     line: Entity,
+    owner: EntityId,
+    /// Spiritual Presence's dragon, not the skin's own.
+    presence: bool,
+    /// The own dragon's flight; Spiritual Presence's is only on its path or away.
+    flight: Flight,
+}
+
+impl DragonFx {
+    /// `SkinPack.ToggleSpecialEffect`: a dragon switched on starts its particles over.
+    fn fly(&mut self, fx: &mut Effect, flight: Flight) {
+        if self.flight == Flight::Away && flight != Flight::Away {
+            fx.restart();
+        }
+        if matches!(flight, Flight::Home(..)) {
+            // `LineRenderer.positionCount = 0`.
+            self.trail.points.clear();
+        }
+        self.flight = flight;
+    }
 }
 
 /// A model whose rig is ready gets its body part's effects (`SkinPack.InitSpecialEffects`): each on its bone.
@@ -350,7 +416,14 @@ fn attach(
             continue;
         }
         commands.entity(model).insert(Attached);
-        for a in list.iter().filter(|a| !a.menu || sim.is_none()) {
+        // The dragon the passive switches on waits, switched off, on the same skin; only in a match.
+        let passive = data
+            .parts
+            .get(PRESENCE)
+            .filter(|_| sim.is_some() && skins.body_of(&scene.0) == Some(DRAGON));
+        let own = list.iter().map(|a| (a, false));
+        let passive = passive.into_iter().flatten().map(|a| (a, true));
+        for (a, presence) in own.chain(passive).filter(|(a, _)| !a.menu || sim.is_none()) {
             let Some(bone) = children
                 .iter_descendants(model)
                 .find(|&e| names.get(e).is_ok_and(|n| n.as_str() == a.bone))
@@ -378,9 +451,91 @@ fn attach(
                         trail: Trail::default(),
                         base,
                         line,
+                        owner: id.0,
+                        presence,
+                        flight: if presence {
+                            Flight::Away
+                        } else {
+                            Flight::OnPath
+                        },
                     });
                 }
             }
+        }
+    }
+}
+
+/// Was the grasp that missed stopped by a build? Its damage to the build is reported just before the miss (a
+/// destroyed build's removals between).
+fn stopped_by_build(before: &[SimEvent], grasper: EntityId) -> bool {
+    let last = before
+        .iter()
+        .rev()
+        .find(|e| !matches!(e, SimEvent::PieceRemoved { .. }));
+    matches!(last, Some(SimEvent::PieceDamaged { attacker, .. }) if *attacker == grasper)
+}
+
+/// Jade's abilities switch the dragons: Dragon's Grasp throws the skin's own (`DragonsGraspBehaviour.Perform`) and
+/// brings it back from a miss or from the player it caught (`ReturnDragonVFX`); Spiritual Presence shows its own
+/// dragon while it lasts and the skin's after it (`SpiritualPresenceStatus.OnApply` / `OnRemove`).
+fn dragon_abilities(
+    sim: Res<Sim>,
+    alpha: Res<crate::scene::Alpha>,
+    mut heads: Query<(&mut DragonFx, &mut Effect)>,
+) {
+    let w = sim.world();
+    for (mut d, mut fx) in &mut heads {
+        let owner = d.owner;
+        if d.presence {
+            let on = crate::hud_fx::spiritual_presence(w, owner);
+            if on != (d.flight == Flight::OnPath) {
+                d.fly(&mut fx, if on { Flight::OnPath } else { Flight::Away });
+            }
+            continue;
+        }
+        for (i, e) in sim.events.iter().enumerate() {
+            let to = match *e {
+                // A new body has its skin's effects as authored (`InitSpecialEffects`).
+                SimEvent::Spawned { player, .. } | SimEvent::Respawned { player, .. }
+                    if player == owner =>
+                {
+                    Flight::OnPath
+                }
+                SimEvent::Ability {
+                    what: AbilityEvent::Offence(o),
+                    ..
+                } => match o {
+                    Offence::GraspFired { player } if player == owner => Flight::Away,
+                    // `OnProjectileDespawned` with a `TargetHit` returns nothing, and `DragonsGraspHitRPC(-1)` only
+                    // refunds: after hitting a build the dragon stays away, as the original's.
+                    Offence::GraspMissed { player, pos }
+                        if player == owner && !stopped_by_build(&sim.events[..i], owner) =>
+                    {
+                        Flight::Home(pos, 0.0, None)
+                    }
+                    Offence::Pulled { player, victim } if player == owner => {
+                        Flight::Home(sim.feet(victim, alpha.0) + Vec3::Y * CENTER, 0.0, None)
+                    }
+                    _ => continue,
+                },
+                _ => continue,
+            };
+            d.fly(&mut fx, to);
+        }
+    }
+}
+
+/// Spiritual Presence is over: the skin's own dragon is switched on whatever became of it (`OnRemove`).
+fn presence_over(
+    sim: Res<Sim>,
+    mut was: Local<HashSet<EntityId>>,
+    mut heads: Query<(&mut DragonFx, &mut Effect)>,
+) {
+    for (mut d, mut fx) in heads.iter_mut().filter(|(d, _)| !d.presence) {
+        if crate::hud_fx::spiritual_presence(sim.world(), d.owner) {
+            was.insert(d.owner);
+        } else if was.remove(&d.owner) && d.flight == Flight::Away {
+            d.fly(&mut fx, Flight::OnPath);
         }
     }
 }
@@ -391,6 +546,7 @@ fn dragons(
     time: Res<Time>,
     lockstep: Option<Res<crate::scene::Lockstep>>,
     sim: Option<Res<Sim>>,
+    alpha: Option<Res<crate::scene::Alpha>>,
     helper: TransformHelper,
     mut heads: Query<(&mut DragonFx, &mut Follow)>,
     mut lines: Query<&mut LineFx>,
@@ -401,16 +557,36 @@ fn dragons(
     };
     for (mut d, mut follow) in &mut heads {
         let d = &mut *d;
-        d.dist += d.def.speed * dt;
-        let (at, dir) = along(&d.path, d.def.closed, d.dist);
-        // The head looks along the path (`GetRotationAtDistance`; its normal taken as up, inferred).
-        let head = Transform::from_translation(at).looking_to(dir, Vec3::Y);
-        follow.1 = d.base * head;
-        d.trail.update(at, d.def.spacing, d.def.points);
+        if d.flight == Flight::Away {
+            continue;
+        }
         let Ok(root) = helper.compute_global_transform(follow.0) else {
             continue;
         };
         let root = root.mul_transform(d.base);
+        let flying = sim.as_ref().zip(alpha.as_ref()).and_then(|(sim, alpha)| {
+            let player = sim.feet(d.owner, alpha.0) + Vec3::Y * CENTER;
+            let path = root.transform_point(along(&d.path, d.def.closed, d.dist).0);
+            let presence = crate::hud_fx::spiritual_presence(sim.world(), d.owner);
+            d.flight.step(dt, player, path, presence)
+        });
+        let head = match flying {
+            // In the world, whatever the body does: brought into the effect's frame.
+            Some(at) => Transform {
+                translation: root.affine().inverse().transform_point3(at.translation),
+                rotation: root.rotation().inverse() * at.rotation,
+                scale: at.scale,
+            },
+            None => {
+                d.dist += d.def.speed * dt;
+                let (at, dir) = along(&d.path, d.def.closed, d.dist);
+                // The head looks along the path (`GetRotationAtDistance`; its normal taken as up, inferred).
+                Transform::from_translation(at).looking_to(dir, Vec3::Y)
+            }
+        };
+        follow.1 = d.base * head;
+        d.trail
+            .update(head.translation, d.def.spacing, d.def.points);
         if let Ok(mut line) = lines.get_mut(d.line) {
             line.path = d
                 .trail
@@ -427,12 +603,13 @@ fn dragons(
 /// goes and hides with its head.
 fn visible(
     mut commands: Commands,
-    mut effects: Query<(&Follow, &mut Visibility), With<SkinEffect>>,
+    mut effects: Query<(&Follow, &mut Visibility, Option<&DragonFx>), With<SkinEffect>>,
     mut lines: Query<(Entity, &DragonLine, &mut Visibility), Without<SkinEffect>>,
     shown: Query<&InheritedVisibility>,
 ) {
-    for (f, mut v) in &mut effects {
-        let on = shown.get(f.0).is_ok_and(|i| i.get());
+    for (f, mut v, dragon) in &mut effects {
+        let on = shown.get(f.0).is_ok_and(|i| i.get())
+            && dragon.is_none_or(|d| d.flight != Flight::Away);
         v.set_if_neq(if on {
             Visibility::Inherited
         } else {
@@ -441,7 +618,7 @@ fn visible(
     }
     for (line, head, mut v) in &mut lines {
         match effects.get(head.0) {
-            Ok((_, head)) => {
+            Ok((_, head, _)) => {
                 v.set_if_neq(*head);
             }
             Err(_) => commands.entity(line).try_despawn(),
@@ -556,7 +733,9 @@ impl Plugin for SkinFxPlugin {
             .add_systems(Update, (finish, attach, visible))
             .add_systems(
                 Update,
-                events.in_set(SceneSet::Sync).run_if(resource_exists::<Sim>),
+                (events, (dragon_abilities, presence_over).chain())
+                    .in_set(SceneSet::Sync)
+                    .run_if(resource_exists::<Sim>),
             )
             .add_systems(Update, bodies.in_set(SceneSet::Draw))
             .add_systems(
@@ -575,6 +754,8 @@ mod tests {
     #[test]
     fn its_systems_can_run() {
         crate::ability_art::assert_no_conflicts(attach);
+        crate::ability_art::assert_no_conflicts(dragon_abilities);
+        crate::ability_art::assert_no_conflicts(presence_over);
         crate::ability_art::assert_no_conflicts(dragons);
         crate::ability_art::assert_no_conflicts(visible);
         crate::ability_art::assert_no_conflicts(events);
@@ -627,6 +808,49 @@ mod tests {
         assert_eq!(dissolve_phase(0.375, 0.75, true), Some(0.5));
         assert_eq!(dissolve_phase(0.15, 0.75, true), Some(0.8));
         assert_eq!(dissolve_phase(0.75, 0.75, false), None);
+    }
+
+    #[test]
+    fn the_dragon_flies_back_from_the_grasp() {
+        // From 10 m away to the player, then onto the path; all at the same height and distance from the world's
+        // origin's axis so the slerp is easy: start (10, 0, 0), player (0, 0, 10).
+        let (from, player, path) = (Vec3::X * 10.0, Vec3::Z * 10.0, Vec3::new(0.0, 1.0, 10.0));
+        let mut f = Flight::Home(from, 0.0, None);
+        let at = f.step(0.25, player, path, false).unwrap();
+        assert_eq!((at.translation, at.scale), (from, Vec3::splat(10.0)));
+        // Half way in time is half way round (SmoothStep(0.5) = 0.5), 10 m from the origin as `Vector3.Slerp`
+        // keeps it, half way down in size.
+        let at = f.step(0.25, player, path, false).unwrap();
+        let half = Vec3::new(0.5f32.sqrt(), 0.0, 0.5f32.sqrt()) * 10.0;
+        assert!((at.translation - half).length() < 1e-4, "{at:?}");
+        assert!((at.scale.x - 5.5).abs() < 1e-5);
+        // 0.5 s: there; on towards the path for 0.25 s, at its own size, then on it.
+        let at = f.step(0.125, player, path, false).unwrap();
+        assert_eq!((at.translation, at.scale), (player, Vec3::ONE));
+        assert!(f.step(0.125, player, path, false).is_some());
+        assert_eq!(f.step(0.125, player, path, false), None);
+        assert_eq!(f, Flight::OnPath);
+        // With Spiritual Presence on him the skin's own dragon goes when it arrives.
+        let mut f = Flight::Home(from, RETURN_TIME, None);
+        assert_eq!(f.step(0.1, player, path, true), None);
+        assert_eq!(f, Flight::Away);
+    }
+
+    #[test]
+    fn only_a_build_keeps_the_dragon_away() {
+        let hit = SimEvent::PieceDamaged {
+            piece: 1,
+            attacker: 2,
+            damage: 20,
+            health: 0,
+        };
+        let gone = SimEvent::PieceRemoved {
+            piece: 1,
+            why: rusty1v1_sim::event::PieceEnd::Destroyed,
+        };
+        assert!(stopped_by_build(&[hit.clone(), gone.clone()], 2));
+        assert!(!stopped_by_build(std::slice::from_ref(&hit), 3));
+        assert!(!stopped_by_build(&[gone], 2) && !stopped_by_build(&[], 2));
     }
 
     #[test]

@@ -11,6 +11,7 @@ use rusty1v1_protocol::api::wallet::{Reward, RewardType};
 
 use crate::boxes::Look;
 use crate::ui::clip::ClipPlayer;
+use crate::ui::particles::UiParticles;
 use crate::ui::{Clicked, Tree, Ui};
 
 /// `GachaSkinsRoulette._segments`: `RouletteSegment_0` … `_29`, each turned 12 degrees more.
@@ -208,6 +209,7 @@ fn run(
     server: Res<AssetServer>,
     time: Res<Time>,
     mut look: Look,
+    mut particles: Query<&mut UiParticles>,
     mut sounds: crate::audio::Sounds,
     mut sinks: Query<&mut AudioSink>,
     global: Res<GlobalVolume>,
@@ -311,6 +313,13 @@ fn run(
         }
     }
     if let Some(mut p) = a.spin.and_then(|s| players.get_mut(s).ok()) {
+        // Each tick of the wheel (`FireEvent` → `UIParticle.Play`) starts the picker's hit and sparks over.
+        if p.fired.drain(..).count() > 0 {
+            let picker = at("RouletteHolder/RouletteAnchor/UIParticle");
+            if let Some(mut fx) = picker.and_then(|e| particles.get_mut(e).ok()) {
+                fx.restart();
+            }
+        }
         if let (Some(start), false) = (a.speed_up, p.done) {
             let n = p.t / clip_len(&ui, SPINS[a.clip].0);
             let k = ((n.clamp(start, SPEED_UP.1) - start) / (SPEED_UP.1 - start).max(1e-3))

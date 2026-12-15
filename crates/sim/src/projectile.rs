@@ -535,11 +535,16 @@ pub fn sweep(w: &World, owner: EntityId, a: Vec3, b: Vec3, r: f32, heads: bool) 
         .avatars
         .iter()
         .filter(|v| v.alive && v.id != owner && !crate::abilities::mobility::intangible(w, v.id))
+        // Bodies out of this tick's way need no pose.
+        .filter(|v| {
+            let middle = v.pos + Vec3::Y * crate::rig::MIDDLE;
+            near((middle - crate::rig::REACH, middle + crate::rig::REACH))
+        })
         // `_collisionLayers`: Player (the root capsule, the legs and crawl capsules, the feet) and, for the
         // projectiles that can headshot, PlayerHead; never PlayerHitCollider (the bone capsules).
         .map(|v| {
-            let hit = v.hit_colliders(&w.cfg);
-            let hit: Vec<_> = hit.filter(|c| c.layer == 8 || (heads && c.head)).collect();
+            let mut hit = w.hit_colliders(v);
+            hit.retain(|c| c.layer == 8 || (heads && c.head));
             (v.id, hit)
         })
         .collect();
@@ -712,7 +717,7 @@ pub fn explode(
         .avatars
         .iter()
         .filter(|v| {
-            let (_, (ba, bb, br)) = v.hitboxes(&w.cfg);
+            let (_, (ba, bb, br)) = w.hitboxes(v);
             v.alive
                 && pos.distance(closest_on_segment(pos, ba, bb)) <= r + br
                 && !crate::abilities::mobility::intangible(w, v.id)

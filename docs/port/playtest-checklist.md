@@ -64,8 +64,8 @@ changes it.
    original's own sun, ambient light and sky, in gamma space with no post effects (the original has none). Judge the
    characters' and maps' brightness and saturation, the shadows' strength and any acne or "floating" shadows (the
    biases are converted, inferred), the Box maps' cage (slate grey: the original's sky reflection is not drawn), and
-   that shadows draw on the web too. **Decide:** the original's browser build defaulted to **Low** quality (no
-   shadows); the port uses High everywhere. Keep High on the web, or Low as the original?
+   that shadows draw on the web too: since Task 23 the web starts at **Low** quality (no shadows), as the original's
+   browser build; Settings → General → quality → High turns them on.
 2. **Zone wall and the BR platform** (`storm`): the scrolling grid and cyan band at the ground; the waiting platform's
    one-second cyan dissolve when the bus leaves.
 3. **Building** (`building-fx`): a new piece is see-through until its health grows (do pieces sort right against each
@@ -74,19 +74,20 @@ changes it.
 4. **Skins and bodies** (`skin-fx`): the Mythic skins' effects sitting on their bones (Rock Golem's fire, Samurai
    Ryujin's green dragon and its path), the spawn/death dissolve's edge glow, the tints' strength.
 5. **Abilities** (`ability-fx`): Combust's white flash at each tick and the burning orange tint, the Burning vignette
-   and the flames in front of the camera at a few window sizes; particles bouncing off the ground and walls, their
+   and the flames around the screen's edge at a few window sizes; particles bouncing off the ground and walls, their
    point lights' brightness, how the curl noise wanders compared with the original.
 6. **HUD** (`hud-fx`, `transitions`): the crosshair spreading as you shoot and closing while you aim, the reload ring
    on shell-by-shell weapons, the kill feed sliding in and fading after 5 s, each ability's HUD effect (Shadow Clone's
    tint, Bat Swarm's vignette, the visor, chains, electricity), the red edge towards whoever hits you, the
-   Victory/Defeat transition and its slow motion. Speed lines and the HUD's sparks are still missing (no particle
-   renderer in the UI yet).
+   Victory/Defeat transition and its slow motion. Since Task 23 the speed lines (a dash), the zone's sparks and shields
+   and the roulette's lights: their density and brightness.
 7. **Gamepad** (Xbox and DualShock/DualSense): the stick dead zone (Xbox 360 0.25, Xbox One 0.2, PlayStation 0.15)
    and that the pad is recognised; **menus with the pad** (new): the left stick moves a white outline between
    buttons, A presses, B goes back, the bumpers spectate, Back held 2 s leaves; the Controller tab's button pictures
    on both pad kinds.
 8. **Hitboxes and the pickaxe** (gameplay): headshots land on the head you see, standing, crouched, downed and while
-   diving (the colliders stand in one pose per stance); the pickaxe hits on the swing, a short moment after the click.
+   diving: since Task 23 the hitboxes move with the animation, so also shoot a runner's legs and arms, someone crouching
+   down, and a dancer (`sim.md` "Where the colliders stand"); the pickaxe hits on the swing, a short moment after the click.
 9. **Weapons, by ear and eye** (`weapon-fx`): each weapon's own shot, swap, reload and zoom sounds; the empty-clip
    click; the flamethrower's start, loop and end; the Seeker's three beeps then its lock; pitch variation on the
    Hellfire, MK7, Plasma Rifle and Silver Bullet; full-auto fire does not pile up voices; footsteps on the ground and
@@ -95,6 +96,12 @@ changes it.
 10. **Screens:** a party in a custom game shows "Friendly Match" and three level fields for the leader; the match plays
    at the leader's champion level. The daily spin's results screen (its background character), the battle pass's
    flying coins and the meter counting up.
+11. **New in Task 23:** a diver and a glider in their poses when the platform dissolves (Showdown); Samurai Ryujin with
+   Jade: the dragon leaves with Dragon's Grasp and flies back, Spiritual Presence shows a second one and a cyan edge (it
+   was a solid cyan screen); every stretched spark, streak and beam of weapons and abilities (their texture was turned
+   by 90 degrees until now: do they look like the original's?); WeaponTest: the railgun (next to the flamethrower: hold
+   still, 1.5 s of charge with its sound, sparks and beam, then the shot through two targets) and the Tesla Cannon
+   (forked lightning to each target in front, up to 6 m). Both are held as a sniper and a black box: no models yet.
 
 ## Windows (native, +5 minutes)
 

@@ -86,8 +86,8 @@ changes the piece under the crosshair, or else your own in-range piece whose edi
    dependent); the sim uses `_defaultSpreadRatio` 0.5, which is what every other client computed for
    the same shot. Bloom is therefore constant (`1 + 0.5 * IncreasePerShot`).
 6. **Hitboxes.** Since Task 20 a shot hits the original's colliders: the root, legs and crawl capsules, the feet,
-   the ten bone capsules and the head capsule, with their real sizes and layers ("Task 20" below). They stand in
-   a reference pose per stance **(inferred)**; the original's bone colliders follow the animation frame by frame.
+   the ten bone capsules and the head capsule, with their real sizes and layers ("Task 20" below). They stand on
+   the animated bones since Task 23 ("Where the colliders stand").
 7. **Building.** The virtual planes and snap formulas are the original's, now fed with the camera
    ray; the raycast against existing pieces and the 3-step fallback cascade are replaced by one
    fallback slot (the cell in front). Support/adjacency uses piece bounds that share an edge or face
@@ -296,30 +296,54 @@ are identical; **APOCALYPSE**'s `Shoulder_L`, `Hand_L` and `Hand_R` capsules sit
 the prefab's own (those three differences are **not ported**: the sim does not know a player's skin pack).
 
 The port (`player.hit` in `player.ron`, `Avatar::hit_colliders`, `World::cast`): every collider above as a capsule,
-the nearest along the ray decides, a headshot when it is the head. **(inferred): where they stand.** The original's
-bone colliders follow the animation frame by frame; the sim has no animation, so they stand where the **first frame
-of the stance's base-layer clip** puts the bones (from the Unity bake, `docs/port/character.md` §5), turned with the
-body's yaw:
-
-| Stance (`Avatar::hit_stance`) | Clip | Head centre above the transform | Colliders |
-|---|---|---|---|
-| standing (also jumping and falling) | `IdleUnarmed` | 1.48 m | 16 |
-| crouched | `Crouch_Idle` | 0.90 m | 15 (no root capsule) |
-| downed (crawling) | `crawling_idle` | 0.59 m | 15 (no root capsule) |
-| diving | `DiveFast` | 0.74 m **below** it (the clip turns the body head down around the transform) | 16 |
-| gliding | `Gliding` | 1.47 m | 16 |
-
-Not followed: the walk and run cycles, the weapon layer's arm poses (the arms hang as in the unarmed idle), the aim's
-lean and the head's pitch (`PlayerIK`), foot IK, the blend between `Falling` and `DiveFast` by dive strength. What
-this changes for a player: the head is a smaller target (r 0.123 instead of the invented 0.152 sphere) and 10 cm
-higher; shoulders, feet and the crawl capsule now count as body hits; a crouched player's head is where the crouch
-animation has it.
+the nearest along the ray decides, a headshot when it is the head. **Where they stand: on the animated bones** (Task 23;
+Task 20 stood them in one reference pose per stance), next section.
 
 Other casts keep their own layers: projectiles test the layer-8 colliders and, when they can headshot, the head
 capsule, never the bone capsules (`_collisionLayers` of the projectile prefabs: Player and PlayerHead at most);
 explosions and the abilities' casts keep the solid capsule (`Avatar::hitboxes`: the root's, the legs' while crouched)
 with the head now the real capsule. Bots aim at `CenterPosition` heights (`brbots::CENTER`, `HIP`, `bot::CHEST`), which
 lie inside these colliders in every stance they are used for: unchanged.
+
+### Where the colliders stand: the animation, every tick (Task 23)
+
+The original's bone colliders are children of the bones, so they go where its `Animator` and then `PlayerIK`
+(`LateUpdate`, [character.md](character.md) "Aim IK") put them each frame. The sim now does the same at its 20 Hz:
+
+| Step | Where | What |
+|---|---|---|
+| The Animator | `animator.rs` (was the client's; both use it) | `PlayerAnimator`'s six layers, driven by the sim's state and events of the tick: locomotion blends, crouch, crawl, jumps, reload, shots, pickaxe swings, emotes, ability poses; new in Task 23 (drawn too): `IsDiving`, `IsGliding`, `DivingStrength` (`vThirdPersonAnimator.cs:75-81`) and `IsReviving` (`PlayerRevive.cs:137-141`) |
+| The bones | `rig.rs` `Def::pose` | `hit_poses.ron` ([datapack.md](datapack.md)): the 24 bones from the hips to the colliders and the weapon's socket in all 104 clips (and the 3 mirrored ones), from the Unity bake, as key frames within 0.5 degrees and 1 mm of it; blended by weight within a layer, layers over each other by their masks, the additive Shot layer as the change from its first frame |
+| The arms | `ik.rs` (was the client's; both use it) | `PlayerIK` while the aim pose is on: the right arm and hand turn the weapon to the aim point, the left hand holds it |
+| The colliders | `rig.rs`, `World::hit_colliders` | the 13 bone colliders on those bones; the root, legs and crawl capsules by the stance, as the original switches them; all turned with the body's yaw |
+
+`World::step` animates every living body at its end, so a shot of tick n meets the pose of tick n - 1, as a shot in
+`Update` meets the last frame's. A (re)spawn starts a fresh Animator. A pose is only worked out when a cast comes within
+`rig::REACH` (2 m; the furthest any clip reaches is 1.73 m, tested) of the body, or while the aim IK runs, which
+remembers. Interpolation is by normalised sums (no trigonometry) and the rest by `libm`, so every platform gets the same
+bits. Cost: about 10 µs per body and tick ([netcode.md](netcode.md) §9c's bench: a `1v1` room 0.05 → 0.08-0.1 ms a tick,
+a `GrandBattleRoyale` room with 15 bots within the noise).
+
+The poses are the world's own, **not in `WorldState`**: nothing but hits reads them, and hits come only from the server
+(`netcode.md` §5), so they are neither sent nor hashed, and the protocol did not change. A client's predicted world
+animates its own bodies, each tick once however often it is replayed.
+
+**Checked:** the first frame of each of Task 20's five reference clips gives Task 20's colliders (placed by the Python
+script, another program) to 2 mm (`rig.rs` tests); a runner's legs swing over 1.3 m while a standing body sways 4 cm, the
+head sinks with the crouch over several ticks, a diver's head is below the transform, the hands rise by 0.43 m from
+aiming 40 degrees down to 40 up (`crates/sim/tests/hitpose.rs`).
+
+**Hashes:** none of the 30 `simcli` scenarios and no pinned test hash changed: they shoot at standing dummies, whose
+idle moves the colliders by a few centimetres, less than their aim's margin. Bot matches do change (bots shoot
+moving bodies).
+
+**(inferred) and not followed:** the base layer plays at the sim's speed over the clip's ground speed, as the client
+draws it ([character.md](character.md) "Feet and the sim's speed"; the original plays it at `RunSpeedMultiplier`), so
+that what is hit is what is drawn; the IK's aim point leaves the camera's collision out (under a degree at the arm);
+another player is drawn a little in the past and with its own animation clock, so the legs of a runner on your screen can
+be at another point of the stride than the server's (the original had the same between two clients, but there the
+shooter's own screen decided); every body has the default character's bones (the skins' proportions and Violet's own
+clips are not followed); LOL Ball's throw (`ThrowBall`) is not animated.
 
 **The legs capsule** (found on the way): `LegsCollider` and `CrawlCollider` are child objects at (0, -0.164, 0) with
 scale 1.02875, which the Task 01 table left out. With them the legs capsule's bottom is level with the root
@@ -350,6 +374,26 @@ Checked against the code: the sim already did the first two; the third and the c
 | A first click on an empty magazine with no ammo left plays the empty-clip effects | `WeaponsController.cs:1066-1071` | `SimEvent::DryFire { player, slot }` (new), once per press. **(inferred)**: the original swallows the click during the equip delay, which here is the fire cooldown and cannot be told from the fire interval: not swallowed |
 | Any round left fires (`CurrentMagazine != 0`), the magazine clamps at 0 (`AmmoPerShot` 2 on one weapon) | `DEC/WeaponModel.cs:233-249, 355` | 1:1 (was `magazine >= AmmoPerShot`) |
 
+### Weapons that charge or hit several targets (Task 23)
+
+The railgun, the flamethrower and the Tesla Cannon (`MaxTargetsHit` 2, 8, 8; every other weapon 1). Until Task 23 the sim
+shot all three as one thin ray at one target, at once. Tests: `crates/sim/tests/special_weapons.rs`.
+
+| Rule | Original | Port |
+|---|---|---|
+| A weapon with `HasChannelTime` starts its channel instead of firing; when `ChannelTime` (railgun 1.5 s) is over it fires by itself; moving at `ChannelMoveSpeedMultiplier` (0.7) meanwhile | `DEC/WeaponsController.cs:1077-1085`, `DEC/PlayerChannellingController.cs:81-98, 146-158` | 1:1: `Avatar::channel` (as the potions), 30 ticks; `ChannelStarted`, `ChannelEnded { used }` |
+| A weapon switch, the building state, an ability or dying stops it; a jump does not, but stops a potion | `PlayerChannellingController.cs:56-79, 132-139, 170-173` | 1:1 (`World::stop_channel`); new for the potions too: until Task 23 a jump or an ability left them channelling |
+| Every collider on the way is met, the nearest first; a player counts once, at most `MaxTargetsHit` players; a wall or build counts against `MaxTerrainPierceCount` (railgun 1, the others 0): past it a ray stops, a sphere or box goes on to what has a clear line to the fire origin | `DEC/HitscanWeaponModel.cs:123-163` | 1:1 (`World::pierce`) |
+| `RaycastType`: the railgun a ray; the flamethrower a sphere of `SphereCastSize` 0.8 m radius; the Tesla Cannon a box `BoxCastSize` 5 x 3 m | `HitscanWeaponModel.cs:165-183` | 1:1; the sphere and the box are stepped every 0.25 m and the touch bisected. A collider they start on is hit at distance 0 and the world's origin, as Unity documents for these casts |
+
+Where they are: the original's WeaponTest plays with the player's loadout (`_usesLoadout` 1), so any weapon can be brought;
+loadouts are off here (brainstorm 1.16), so WeaponTest's floor has the railgun and the Tesla Cannon in the flamethrower's row,
+8 and 16 m along it **(inferred place;** `items::stock`**)**.
+
+**Hashes:** `crates/sim/tests/projectile.rs`' two WeaponTest scenarios changed, because pickups are hashed and there are two
+more: `SCENARIO_HASH` `0x9d90_78e4_02b4_023a` → `0x9686_8ee4_a056_5721`, `SCRIPT_HASH` `0xac5f_f53d_c587_9ac6` →
+`0xf9df_90dd_9eba_ab91`. No `simcli` scenario has these weapons: all 30 hash as before.
+
 ### State and events added
 
 `Avatar::swing` (ticks to the swing's hit) and `mobility::Decoy::knockback` are new fields of the world's state
@@ -364,7 +408,7 @@ still pending at the end. New scenarios: `hitboxes`, `pickaxe_swing`, `decoy_kno
 
 ## (inferred) list
 
-Where the hit colliders stand (a reference pose per stance, Task 20); dummy immunity none; dummies do not
+The base layer's playback rate and the aim point behind the hit colliders' poses (Task 23); dummy immunity none; dummies do not
 move or fall (static targets, feet at y 0 under the 0.09 plane); random single spawn on respawn;
 adjacency rule; `timeBetweenBuilds` 0.01 s; the ramp rises along the facing direction;
 left/right of edit tiles (datapack.md); the 60 Hz camera sub-steps, 16:9 near plane, muzzle point
@@ -374,8 +418,8 @@ left/right of edit tiles (datapack.md); the 60 Hz camera sub-steps, 16:9 near pl
 
 1. Real crosshair bloom needs `CrosshairController`'s scene sizes (`_defaultSpread`, `_minSpread` 10,
    `_maxSpread` 50) and a frame-rate model; worth it only if aim feel differs in play.
-2. The hit colliders are the real ones since Task 20, in a reference pose; following the animation (and the real
-   muzzle) would need the animator's state in the sim.
+2. The muzzle point is still a stand-in (difference 4); the sim has the weapon's socket since Task 23, so the real one
+   is possible.
 3. The original's ramp rush relies on raycasts hitting the ramp being stood on; with the plane-only
    aim, a new ramp lands one storey up only once the feet are in the upper part of the current ramp
    (see `tests/building.rs::ramp_rush_climbs`). Check against real play.

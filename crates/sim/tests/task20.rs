@@ -439,7 +439,7 @@ fn the_hit_colliders_stand_in_the_stance_and_turn_with_the_body() {
         "{mid}"
     );
     assert!((head[0].r - 0.1232).abs() < 1e-4 && head[0].layer == 21);
-    assert!((a.hitboxes(&w.cfg).0 .2 - 0.1232).abs() < 1e-4);
+    assert!((w.hitboxes(&a).0 .2 - 0.1232).abs() < 1e-4);
     // Turned to face +X (yaw -90 degrees): the same head, now in front towards +X and left towards -Z.
     w.avatars[q as usize].yaw = -FRAC_PI_2;
     let a = w.avatars[q as usize].clone();

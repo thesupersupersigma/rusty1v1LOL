@@ -510,9 +510,12 @@ every camera has `m_RenderPostProcessing: 0` and `m_Antialiasing: 0`; the export
 in all three pipeline assets, no lightmaps (`m_EnableBakedLightmaps: 0`, `m_EnableRealtimeLightmaps: 0`), no fog in
 any playable scene. The settings screen's quality (`DEC/QualitySettings.cs`; `MainMenu.unity` `_qualities`) picks a
 pipeline asset: Low → `UniversalRP-LowQuality`, Medium → `-MediumQuality`, High → `-HighQuality`. Its default is
-High on Steam and **Low in the browser build** (`SettingsPanel.cs:373`: `Init(PlatformManager.IsSteam ? 2 : 0)`); the
-port's default is Steam's 2 everywhere (ui.md §6), so the web shows shadows by default where the original's browser
-build did not until the player chose High (open question 3).
+High on Steam and **Low in the browser build** (`SettingsPanel.cs:373`: `Init(PlatformManager.IsSteam ? 2 : 0)`), and so
+is the port's since Task 23 (`profile.rs`: native High, web Low): the web draws no shadows until the player chooses High
+in Settings. The mobile builds picked by the device's tier (`SettingsPanel.cs:329, 355`, `Utils.cs:310-326`: tiers 1-2 Low,
+0, 3 and 4 Medium, 5+ High); the port has no mobile build. Unity's own per-platform levels (`QualitySettings.asset`
+`m_PerPlatformDefaultQuality`: Standalone 5, WebGL 3) hold only until the menu scene's panel sets the player's. A web
+player whose profile was saved before Task 23 keeps the High it holds (the file does not say whether it was chosen).
 
 | Effect | Original (source) | Here | Native | Web (WebGL2) |
 |---|---|---|---|---|
@@ -945,7 +948,7 @@ song that ends plays the queued one, else the playlist's next (`isAutoAdvance`, 
 | Empty-clip click | the weapon's `EmptyClipSound` at its attack source on a trigger pull with an empty magazine and no ammo | `WeaponsController.TryFireWeapon` → `WeaponEffects.PlayEmptyClipEffects` | `SimEvent::DryFire` (the sim's, area B1) |
 | Flamethrower (and Tesla Cannon) | one shot sound while it fires (`SingleShotFlamethrower` loops), stopped two shot intervals after the last shot, on unequip or death; its group's linked groups play with it (`childSoundGroups`: `FlamethrowerStart`) and when it stops (`endLinkedGroups`: `FlamethrowerEnd`; the only linked groups of the build) | `ContinuousWeaponEffects.PlayFireSoundEffects`, `StopEffectsAfterDelay`, `PlayUnequipEffects`; `MasterAudio.PlaySoundAtVolume`, `SoundGroupVariation.PlayEndLinkedGroups` | the same (`Sounds::stop`) |
 | Trail shot | `UseTrailEffect` weapons play `_trailShotSound` instead of the shot sound (the Hellfire Shotgun: `SingleShotHellfireShotgun`; the Silver Bullet has `UseTrailEffect` off) | `HitscanWeaponEffects.PlayFireSoundEffects` | the same |
-| Railgun | `_chargeUpSound` (`RailgunCharge`) while it channels, `_fireSound` (`RailgunFire`) on the shot, both from its `_sfxGroup` prefab | `RailgunWeaponEffects.ToggleBeamState`, `PlayRailgunShotEffects` | the fire sound plays; the charge on a Railgun `ChannelStarted`, which **the sim never sends**: it fires the railgun at once (its 1.5 s channel, `WeaponsController.TryFireWeapon` → `StartChannelling(FireWeapon, Railgun)`, is not ported; no mode's loot or kit has the railgun) |
+| Railgun | `_chargeUpSound` (`RailgunCharge`) while it channels, `_fireSound` (`RailgunFire`) on the shot, both from its `_sfxGroup` prefab | `RailgunWeaponEffects.ToggleBeamState`, `PlayRailgunShotEffects` | the same: the sim's channel (Task 23, [sim.md](sim.md) "Weapons that charge or hit several targets") starts the charge and stops it when it fires or is cancelled; WeaponTest has the railgun on its floor |
 | Seeker lock-on | `_lockingOnSound` (`SeekerLockingOn`) at once and every `TimeToLockOn / _lockingOnSoundCount` (0.6 / 3) until locked, then `_lockedOnSound` (`SeekerLockedOn`), 2D, for my Seeker | `SeekerLockOnHUD.OnAttemptingToLockOn`, `PlayLockingOnSound`, `OnLockedOn` | from the sim's lock (`projectile::Lock`: target and start); the lock-on HUD's art is not drawn (HUD) |
 | Footstep contact | the foot's trigger sphere (`Ball_L` r 0.0661, `Ball_R` r 0.0708, `m_Center` ±(0.0453, 0.062, 0) in the bone) entering a collider on `_stepLayers` (97792: `Wall`, `Ramp`, `Floor`, `Roof`, `Trap`, `Building`, `Ground`): the map's ground and builds, not props on `Default` | `FootStepTrigger.OnTriggerEnter`, `FootStepManager.ShouldPlaySound` | the sphere against the map's non-trigger colliders on those layers and the build pieces' solid parts, per collider entered; without `audio20/` the old stand-in (the feet's height) |
 
@@ -955,7 +958,7 @@ group.
 
 **Missing:** the zoom-out sound (no weapon has one), `Sticker`, the ultimate-ready `Success1`, the champion upgrade's
 `Success1`, `HyperModeActivated`, the tutorial's, the loadout's equip sounds (screens and HUD the port does not have or
-other areas own); the railgun's charge (above). **(inferred):** every button plays the hover and click (the build turns
+other areas own). **(inferred):** every button plays the hover and click (the build turns
 `_playSound` off on 138 of ~3,600); the battle pass claim's sound plays when the claim is sent (the original: on
 success); other pickups than weapons play `PickUp`; the Clash round reset sound from the second round; trigger-trigger
 contacts give no footstep (only solid colliders are tested). A note from the original: `FootStepManager` sets
@@ -974,10 +977,22 @@ tracer, a growing fireball, a ball per projectile, plain numbers).
 | Weapon class (`WeaponEffects` subclass; prefabs / weapons) | On a shot (everyone's) | On a hit (mine only: `PlayHitVisualEffects`' `isMine`) |
 |---|---|---|
 | Hitscan (`HitscanWeaponEffects`; 19 prefabs / 82 weapons, one of them the Plasma Rifle, which fires projectiles) | the skin pack's `_shotParticles` (and the systems under them) at the held model's `_weaponFireOrigin`, following the weapon; per hit a bullet (`BulletController`: `Bullet` 200 m/s, `SniperBullet` / `RailgunBullet` 600 m/s, gone after `timeToDestroy` 0.6 s) from 0.5 m ahead of the fire origin when the hit is over 2 m away, with its `TrailRenderer` (0.05 s of the way, width 0.03 x its curve, its colour gradient and material); a shot that hit nothing flies to the range; `UseTrailEffect` (the Hellfire Shotgun) draws `BulletTrailLong` (`RailgunShotFX`: line, clip and particles) instead | when the bullet arrives (or at once within 2 m): `BulletHole` (buildings, props; the shotguns' map hits `BulletHole_Shotgun`), the player's `Pickaxe_Hit_VFX_0`, `Hit_VFX_Shield_0` (armor left) or `Hit_VFX_Shield_break_0` (all armor taken) following the player (`FollowPos`); a second player hit within 0.5 m of a shown one shows nothing; a barrier (the decoy) none |
-| Railgun (`RailgunWeaponEffects`) | shot particles; `_shotFX` (`RailgunDust`) from the fire origin to the last hit when it hit `MaxTargetsHit`, else to its range | at once |
-| Stream (`StreamWeaponEffects`: the flamethrower), Tesla Cannon | the looping shot particles while it fires, stopped two shot intervals after the last shot or on a switch (`ContinuousWeaponEffects`); the Tesla Cannon's forked lightning is not ported (`TeslaCannonWeaponEffects` has no shot particles; no mode gives it) | at once |
+| Railgun (`RailgunWeaponEffects`) | while it charges (Task 23) `_chargeRenderer`'s particles at the fire origin and `_beamRenderer`'s line from it to the aim point; on the shot, shot particles; `_shotFX` (`RailgunDust`) from the fire origin to the last hit when it hit `MaxTargetsHit`, else to its range | at once |
+| Stream (`StreamWeaponEffects`: the flamethrower), Tesla Cannon | the looping shot particles while it fires, stopped two shot intervals after the last shot or on a switch (`ContinuousWeaponEffects`); the Tesla Cannon has no shot particles but its forked lightning (Task 23, below) | at once |
 | Melee (pickaxe, fire axe; 13 skins each) | the player's pickaxe skin's swing particles **(inferred: stopped after the swing interval; the `StopSwingEffect` animation event's time is not in the build's clips)** | `Pickaxe_Hit_VFX_Wall` (buildings), the player's hit effects |
 | Projectile (`ProjectileWeaponModel`: RPG, grenade launcher, Kunai, Plasma Rifle, Seeker; the consumables and the LOL Ball have no effects) | shot particles; the projectile prefab's particle systems, `TrailRenderer`s (its way of their `m_Time`) and model (`PrefabHierarchyObject/<prefab>.glb`: Kunai, RPG, Seeker) along its flight, turned along its way; when it ends, the model and trails go and the particles stop emitting | `KunaiHit`, `ArrowHit` (Seeker), `PlasmaRifleBulletHole`; explosions: `ExplosionSpawner._explosionPrefabs` type 1 `GrenadeExplosion_VFX` scaled by the radius (type 2, the snowball's, stays its owner's) |
+
+**The Tesla Cannon's lightning** (Task 23; `TeslaCannonWeaponEffects.PlayForkedLightningEffects`, for everyone:
+`SimulatePhysicsCastsForRemotePlayers` is on). Each shot shows for `_effectDuration` 0.1 s `_staticRenderer`'s 12-point
+bolt, 6 m ahead at a random turn, and a fork to each of the shot's first four hits that takes damage
+(`_lockOnRenderers` 4, `_probabilityForContactPointTether` 0), within `_boltMaxRange` 10 m and not behind: 10
+`_segments`, their joints 0.15 m off the straight line (`_displacementOnBolt`), its end within 0.5 m of the hit
+(`_displacementOnContactPoint`). Their material's shader (`TeslaCannonBoltShader`) is a dummy in the export; its program
+in the build was decoded (UnityPy, the DXBC read by hand): `uv x (1, 1 / 11) + (time, ceil(time x 20) / 11)`, the
+texture x `_Color` (2, 2, 2), added (`SrcAlpha One`). The bolts cast shadows, as their shader and renderers do.
+From `fx_special/` (`tools/scripts/special_weapon_assets.py`); without it no lightning, no charge particles, no beam.
+**(inferred):** the bolts start at the old muzzle point, as the port draws no Tesla Cannon model (a box is held).
+Not ported: the railgun model's own `_animation` while it charges (the held model is the sniper's).
 
 **Damage numbers** (`FloatingIconManager.CreateDamagePopup`, `DamageNumber.prefab`, `FloatingDamage`): for my hits on
 players, props and barriers (none on builds or the map), 0.4 m above the hit, `LuckiestGuy-Regular` (copied to
@@ -1047,9 +1062,7 @@ limit of the IK ([character.md](character.md) §9); the weapon effects' ("Weapon
 
 1. Is the original's 0.28 default sensitivity right on a real mouse (it is 2.8 × Task 04's)?
 2. Touch controls for the phone.
-3. Shadows, sky and the gamma-space light, once there is a GPU to judge them on (Task 22). And: should the web
-   build default to Low quality (no shadows) as the original's browser build did (`SettingsPanel.cs:373`)? The port
-   uses Steam's High everywhere.
+3. Shadows, sky and the gamma-space light, once there is a GPU to judge them on.
 
 ## Notes for Task 04.1 (CI)
 

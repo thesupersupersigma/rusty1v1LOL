@@ -508,6 +508,22 @@ pub struct LineDef {
     pub material: Mat,
     pub clip: std::collections::HashMap<String, Vec<[f32; 4]>>,
     pub clip_length: f32,
+    /// The Tesla Cannon's bolt shader (`special_weapon_assets.py`): its texture is this many rows, one shown at a
+    /// time, this many a second, and runs along the line this many times a second. 0 rows: a plain texture.
+    pub flipbook: [f32; 3],
+}
+
+impl LineDef {
+    /// Where `uv` of the line is in the sheet at `time` seconds (Unity's V goes up, Bevy's down).
+    pub fn in_sheet(&self, [u, v]: [f32; 2], time: f32) -> [f32; 2] {
+        let [rows, flips, scroll] = self.flipbook;
+        if rows <= 0.0 {
+            return [u, v];
+        }
+        // Whole turns of the texture (it repeats) are left out: the numbers stay small.
+        let row = (time * flips).ceil().rem_euclid(rows);
+        [u + (time * scroll).fract(), 1.0 - (1.0 - v + row) / rows]
+    }
 }
 
 // ------------------------------------------------------------------------------------------------ random
@@ -703,7 +719,7 @@ pub fn births(e: &Emitter, prev: f32, now: f32, acc: &mut f32, dt: f32, rng: &mu
 
 // -------------------------------------------------------------------------------------------- simulation
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Particle {
     /// In the effect's frame (local simulation) or the world.
     pub pos: Vec3,
@@ -889,6 +905,19 @@ impl Sim {
             next_id: 0,
             frames: 0,
         }
+    }
+
+    /// From the start, with nothing alive (a GameObject switched on again: `playOnAwake`).
+    pub fn restart(&mut self) {
+        for r in &mut self.runs {
+            *r = Run {
+                prev: -1e-4,
+                delay: r.delay,
+                view: r.view.take(),
+                ..default()
+            };
+        }
+        (self.age, self.stopped, self.last) = (0.0, false, None);
     }
 
     /// Advances `dt` seconds with the effect placed at `place` (`laser`: the beam, in the effect's frame). False
@@ -1801,7 +1830,14 @@ pub fn particle_mesh(
             .enumerate()
         {
             pos.push((centre + right * a + up * b).to_array());
-            let corner = [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]][k];
+            let corner = if e.render == 1 {
+                // A stretched particle's texture runs along it, U 0 at the particle and 1 at the end of its tail
+                // (every such texture of the build that is not square is drawn that way: `spike`, `lightray2`,
+                // `lightning2`); which side V 0 is on: not mirrored (inferred).
+                [[1.0, 1.0], [1.0, 0.0], [0.0, 0.0], [0.0, 1.0]][k]
+            } else {
+                [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]][k]
+            };
             uv.push([uv0[0] + corner[0] * duv[0], uv0[1] + corner[1] * duv[1]]);
             col.push(colour);
         }
@@ -1976,8 +2012,9 @@ pub fn line_mesh(def: &LineDef, from: Vec3, to: Vec3, age: f32, eye: Vec3) -> (M
 }
 
 /// A `LineRenderer` through `points` (world): its width (`widthMultiplier` x `widthCurve`) and colour
-/// (`colorGradient`) run along its length, its texture is stretched over it or tiled per metre (`textureMode`).
-pub fn path_mesh(def: &LineDef, points: &[Vec3], eye: Vec3) -> Mesh {
+/// (`colorGradient`) run along its length, its texture is stretched over it or tiled per metre (`textureMode`);
+/// `time` (s) picks the row of a sheet.
+pub fn path_mesh(def: &LineDef, points: &[Vec3], eye: Vec3, time: f32) -> Mesh {
     let (mut pos, mut uv, mut col, mut idx) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let total: f32 = points.windows(2).map(|w| w[0].distance(w[1])).sum();
     if def.width > 0.0 && total > 1e-4 {
@@ -2004,6 +2041,7 @@ pub fn path_mesh(def: &LineDef, points: &[Vec3], eye: Vec3) -> Mesh {
             })
             .collect();
         ribbon(&strip, eye, &mut pos, &mut uv, &mut col, &mut idx);
+        uv.iter_mut().for_each(|x| *x = def.in_sheet(*x, time));
     }
     finish(pos, uv, col, idx)
 }
@@ -2096,6 +2134,55 @@ impl Plugin for ParticlePlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_stretched_particles_texture_runs_along_it() {
+        use bevy::mesh::VertexAttributeValues;
+        // Flying up at the origin, 1 wide and 4 long, seen from +z: the quad hangs 4 below the particle; the
+        // texture's left edge (U 0) is at the particle, its right edge at the tail.
+        let e = Emitter {
+            rot: [0.0, 0.0, 0.0, 1.0],
+            scale: [1.0; 3],
+            render: 1,
+            length_scale: 4.0,
+            size: vec![Curve::default()],
+            ..default()
+        };
+        let p = Particle {
+            life: 1.0,
+            vel: Vec3::Y,
+            size: Vec3::ONE,
+            size_mul: 1.0,
+            color: Vec4::ONE,
+            ..default()
+        };
+        let at = Transform::IDENTITY;
+        let inv = at.compute_affine().inverse();
+        let m = particle_mesh(
+            &e,
+            &frame(&e, 0.0, None),
+            &[p],
+            &at,
+            &inv,
+            Vec3::Z * 1e6,
+            None,
+        );
+        let (
+            Some(VertexAttributeValues::Float32x3(pos)),
+            Some(VertexAttributeValues::Float32x2(uv)),
+        ) = (
+            m.attribute(Mesh::ATTRIBUTE_POSITION),
+            m.attribute(Mesh::ATTRIBUTE_UV_0),
+        )
+        else {
+            panic!("no attributes")
+        };
+        assert_eq!(pos.len(), 4);
+        for (p, uv) in pos.iter().zip(uv) {
+            let (y, u) = if p[1] > -2.0 { (0.0, 0.0) } else { (-4.0, 1.0) };
+            assert!((p[1] - y).abs() < 1e-4 && uv[0] == u, "{p:?} {uv:?}");
+        }
+    }
 
     #[test]
     fn curves_are_hermite_between_keys() {
@@ -2659,7 +2746,7 @@ mod tests {
         };
         // Three points: a strip of six vertices, 0.5 wide.
         let pts = [Vec3::ZERO, Vec3::X, Vec3::new(1.0, 1.0, 0.0)];
-        let m = path_mesh(&def, &pts, Vec3::Z * 5.0);
+        let m = path_mesh(&def, &pts, Vec3::Z * 5.0, 0.0);
         let Some(bevy::mesh::VertexAttributeValues::Float32x3(pos)) =
             m.attribute(Mesh::ATTRIBUTE_POSITION)
         else {
@@ -2669,7 +2756,20 @@ mod tests {
         let width = Vec3::from(pos[0]).distance(Vec3::from(pos[1]));
         assert!((width - 0.5).abs() < 1e-5);
         // One point is no line: only `finish`'s invisible placeholder triangle (3 vertices at the origin).
-        assert_eq!(path_mesh(&def, &pts[..1], Vec3::Z).count_vertices(), 3);
+        assert_eq!(path_mesh(&def, &pts[..1], Vec3::Z, 0.0).count_vertices(), 3);
+    }
+
+    #[test]
+    fn a_sheet_shows_one_row_after_the_other() {
+        let mut def = LineDef::default();
+        assert_eq!(def.in_sheet([0.3, 0.8], 7.0), [0.3, 0.8]);
+        def.flipbook = [11.0, 20.0, 1.0];
+        // Unity's uv (0.25, 0) at 0.12 s: row ceil(2.4) = 3 of 11 from the bottom, run along by 0.12.
+        let [u, v] = def.in_sheet([0.25, 1.0], 0.12);
+        assert!((u - 0.37).abs() < 1e-5 && (v - (1.0 - 3.0 / 11.0)).abs() < 1e-5);
+        // Its other edge is the next row's start, and after 11 rows (0.55 s) it begins again.
+        assert!((def.in_sheet([0.25, 0.0], 0.12)[1] - (1.0 - 4.0 / 11.0)).abs() < 1e-5);
+        assert!((def.in_sheet([0.25, 1.0], 0.67)[1] - v).abs() < 1e-5);
     }
 
     #[test]

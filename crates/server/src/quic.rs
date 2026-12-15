@@ -26,7 +26,7 @@ pub fn listen(
             t.send(encode(&ServerMsg::Rejected { reason: why.into() }));
             Err(why.to_owned())
         };
-        let r = if limited && !guard.connects.allow(&client) {
+        let r = if limited && !guard.connects.allow_at(&client, (guard.clock)()) {
             refuse("too many connections, wait a little")
         } else {
             let auth = format!("Bearer {token}");

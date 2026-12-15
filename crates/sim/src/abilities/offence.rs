@@ -397,7 +397,7 @@ fn closest(p: Vec3, a: Vec3, b: Vec3) -> Vec3 {
 /// The player's body collider touches the sphere (`OnTriggerEnter` / `OnTriggerStay` of a trigger sphere).
 fn touches(w: &World, v: EntityId, c: Vec3, r: f32) -> bool {
     let a = &w.avatars[v as usize];
-    let (_, (ba, bb, br)) = a.hitboxes(&w.cfg);
+    let (_, (ba, bb, br)) = w.hitboxes(a);
     a.alive && c.distance(closest(c, ba, bb)) <= r + br
 }
 
@@ -1309,7 +1309,7 @@ fn body_sweep(w: &World, owner: EntityId, a: Vec3, b: Vec3, r: f32) -> Option<(T
     for k in 1..=n {
         let c = a.lerp(b, k as f32 / n as f32);
         for v in w.avatars.iter().filter(|v| v.alive && v.id != owner) {
-            let ((ha, hb, hr), (ba, bb, br)) = v.hitboxes(&w.cfg);
+            let ((ha, hb, hr), (ba, bb, br)) = w.hitboxes(v);
             if c.distance(closest(c, ha, hb)) < hr + r || c.distance(closest(c, ba, bb)) < br + r {
                 return Some((Target::Avatar(v.id), c));
             }
@@ -1552,7 +1552,7 @@ fn cannons(w: &mut World, events: &mut Vec<SimEvent>) {
             .iter()
             .filter(|t| t.alive && t.id != owner && !teammates(w, owner, t.id))
             .filter(|t| {
-                let (_, (ba, bb, br)) = t.hitboxes(&w.cfg);
+                let (_, (ba, bb, br)) = w.hitboxes(t);
                 let n = ((reach / (r * 0.5)).ceil() as usize).clamp(1, 4096);
                 (0..=n).any(|k| {
                     let p = origin.lerp(end, k as f32 / n as f32);

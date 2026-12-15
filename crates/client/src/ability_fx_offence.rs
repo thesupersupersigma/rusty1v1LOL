@@ -50,7 +50,7 @@ struct Art {
 }
 
 /// `PlayerController.CenterPosition` above the feet (the chain's `positionOffset`, as `center` here).
-const CENTER: f32 = 0.9;
+pub(crate) const CENTER: f32 = 0.9;
 
 const FIRE: Color = Color::srgb(1.0, 0.45, 0.1);
 const PLASMA: Color = Color::srgb(0.45, 0.75, 1.0);

@@ -256,6 +256,17 @@ impl Clip {
             .fold(0.0, f32::max)
     }
 
+    /// `<name>@mirror`. The reflection is its own inverse, so mirroring the copy must give the clip back; a rig
+    /// that breaks this is refused.
+    pub fn mirror_image(&self, nodes: &[Node], partner: &[usize]) -> Result<Clip, String> {
+        let mirrored = self.mirrored(nodes, partner, format!("{}@mirror", self.name));
+        let error = self.difference(&mirrored.mirrored(nodes, partner, self.name.clone()));
+        if error > 1e-3 {
+            return Err(format!("mirroring {:?} twice is off by {error}", self.name));
+        }
+        Ok(mirrored)
+    }
+
     /// The clip as its mirror image: the character does on its right what the clip does on its left. Every
     /// bone's turn away from its rest pose (in world space) is reflected across the middle plane and given
     /// to the bone's partner, so the bones' own axes, which are not mirror images of each other in this rig,

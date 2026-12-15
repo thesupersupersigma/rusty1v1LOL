@@ -1,6 +1,6 @@
 //! The world a step runs against: config from the data pack, avatars (players and dummies),
 //! the fixed-step loop and the state hash used by the determinism test.
-use glam::{Quat, Vec3};
+use glam::{Quat, Vec2, Vec3};
 use rusty1v1_data::building::{BuildPieceDef, BuildingFile, BuildingType};
 use rusty1v1_data::combat::WeaponDef;
 use rusty1v1_data::map::MapLayout;
@@ -17,6 +17,7 @@ use crate::event::{BuildReject, DamageCause, EditReject, PieceEnd, SimEvent, Tar
 use crate::game::{Change, Match, Phase};
 use crate::input::PlayerInput;
 use crate::player::{self, Avatar, AvatarKind};
+use crate::rig;
 use crate::rng::Rng;
 use crate::zone::Zone;
 
@@ -35,6 +36,8 @@ pub enum SimError {
     UnknownWeapon(String),
     /// The mode's scene is not in the data pack (not ported yet).
     NoMap(String),
+    /// `animator.ron` and `hit_poses.ron` do not fit together.
+    Animator(String),
 }
 
 impl std::fmt::Display for SimError {
@@ -44,6 +47,7 @@ impl std::fmt::Display for SimError {
             Self::NoSpawn => write!(f, "map has no single spawn points"),
             Self::UnknownWeapon(id) => write!(f, "weapon {id:?} is not in weapons.ron"),
             Self::NoMap(s) => write!(f, "scene {s:?} is not in the data pack"),
+            Self::Animator(why) => write!(f, "{why}"),
         }
     }
 }
@@ -82,6 +86,8 @@ pub struct Config {
     pub emotes: Vec<rusty1v1_data::locker::Emote>,
     /// `abilities.ron`: champions and their abilities (Task 16, `abilities.rs`); shared, it is read-only.
     pub abilities: std::sync::Arc<rusty1v1_data::combat::AbilitiesFile>,
+    /// The Animator and the bones the hit colliders stand on (`rig.rs`); shared, it is read-only.
+    pub rig: std::sync::Arc<rig::Def>,
 }
 
 impl Config {
@@ -126,6 +132,8 @@ pub struct World {
     pub projectiles: Option<crate::projectile::State>,
     /// Champions and their abilities (Task 16, `abilities`): `None` until a player has a champion.
     pub abilities: Option<crate::abilities::State>,
+    /// Every avatar's animated pose (`rig.rs`; not sent and not hashed).
+    pub(crate) rigs: rig::Rigs,
     /// Colliders of every piece, rebuilt when it is placed, edited or its door moves (derived
     /// from `pieces`, so not hashed).
     shapes: BTreeMap<PieceId, Shape>,
@@ -203,6 +211,9 @@ impl World {
         if map.spawns.single.is_empty() && map.spawns.ffa.is_empty() {
             return Err(SimError::NoSpawn);
         }
+        let mut map = map.clone();
+        crate::items::stock(&mut map);
+        let map = &map;
         // Starting weapons (`WeaponsController.GetStartingWeapons`): the classic kit with
         // `loadouts_enabled = false` (brainstorm.md §1.16), at most `MaxWeaponSlots`.
         let kit = data
@@ -263,6 +274,7 @@ impl World {
             scene: bld::scene_pieces(map).1,
             emotes: data.locker.emotes.clone(),
             abilities: std::sync::Arc::new(data.abilities.clone()),
+            rig: std::sync::Arc::new(rig::Def::new(data).map_err(SimError::Animator)?),
         };
         let mut w = Self {
             cfg,
@@ -288,6 +300,7 @@ impl World {
             training: None,
             projectiles: None,
             abilities: None,
+            rigs: Default::default(),
             shapes: BTreeMap::new(),
             prop_cache: Default::default(),
         };
@@ -768,6 +781,28 @@ impl World {
         self.avatars.get(id as usize)
     }
 
+    /// Every collider of `a` a shot can hit, in world space, where the animation had its bones at the end of the
+    /// last tick (`rig.rs`), turned with the body's yaw (the body follows the camera).
+    pub fn hit_colliders(&self, a: &Avatar) -> Vec<player::HitCapsule> {
+        let (pos, rot) = (a.pos, Quat::from_rotation_y(a.view().0));
+        match self.rigs.get(a.id) {
+            Some(r) => (r.colliders(&self.cfg.rig, self, a).iter())
+                .map(|c| c.placed(pos, rot))
+                .collect(),
+            None => a.hit_colliders(&self.cfg).collect(),
+        }
+    }
+
+    /// The two volumes the casts that are not shots use (projectiles, abilities), as capsules (a, b, radius):
+    /// the head (`HeadCollider`, layer PlayerHead) and the body, the solid capsule (the root's standing, the
+    /// legs' crouched; layer Player).
+    pub fn hitboxes(&self, a: &Avatar) -> ((Vec3, Vec3, f32), (Vec3, Vec3, f32)) {
+        let (s, r) = player::body_spheres(&self.cfg, a.crouched);
+        let body = (a.pos + s[0], a.pos + s[2], r);
+        let head = self.hit_colliders(a).into_iter().find(|c| c.head);
+        (head.map_or(body, |h| (h.a, h.b, h.r)), body)
+    }
+
     /// Advances one fixed step (`cfg.dt`). `inputs` holds at most one command per player; a later
     /// duplicate replaces an earlier one, and inputs for dummies or unknown ids are ignored.
     /// Avatars act in id order: look, hotbar, movement (+ fall damage), weapons.
@@ -806,7 +841,18 @@ impl World {
             crate::br::downed_input(self, i);
         }
         // Ability presses, slot timers and statuses (Task 16), before anyone moves.
+        let abilities = events.len();
         crate::abilities::before(self, &mut cmd, &mut events);
+        for i in abilities..events.len() {
+            // `OnAbilityUsed` stops a channel.
+            if let SimEvent::Ability {
+                player,
+                what: crate::abilities::AbilityEvent::Used { .. },
+            } = events[i]
+            {
+                self.stop_channel(player, true, &mut events);
+            }
+        }
         // `PartyIngameSettings`: the button shows for `ActorNumber` 1 (the first to join; inferred: our
         // first player) in `IsSpecialPartyMode`; the host is the master client, so `Building.DieOnlyMe` →
         // `KillBuilding` kills every build for everyone (`PartyIngameSettings.cs`, `Building.cs:317-325`).
@@ -878,6 +924,7 @@ impl World {
         crate::training::after_step(self, &mut events);
         crate::abilities::after_step(self, &cmd, first_event, &mut events);
         crate::emote::after_step(self, &cmd, &aiming, &events[first_event..]);
+        rig::step(self, &events);
         self.tick += 1;
         events
     }
@@ -1132,6 +1179,13 @@ impl World {
         }
         if let Some(mask) = input.edit {
             self.edit(id, mask, events);
+        }
+        // `OnJump` stops a potion, not the railgun's charge (`PlayerChannellingController.cs:56-59`).
+        if events
+            .iter()
+            .any(|e| matches!(e, SimEvent::Jumped { player } if *player == id))
+        {
+            self.stop_channel(id, false, events);
         }
         // `MeleeSwingHit` (`MeleeWeaponModel.OnWeaponAnimationEvent`): the swing started `melee_hit_time` ago
         // casts now, if a melee weapon is still in hand (`WeaponsController.OnWeaponAnimationEvent`:
@@ -1857,7 +1911,29 @@ impl World {
         let loaded = !def.uses_ammo || w.magazine > 0;
         let reload_blocks = w.reload_ticks.is_some() && !(ammo.is_reload_gradual && w.magazine > 0);
         // 1e-4 s: f32 accumulation slack (60 / 46.153847 RPM is 1.3000001 s, not 1.3).
-        let fire = pressed && w.cooldown <= 1e-4 && loaded && !reload_blocks;
+        let mut fire = pressed && w.cooldown <= 1e-4 && loaded && !reload_blocks;
+        // A weapon with a channel (the railgun): the trigger starts it, and the shot goes off by itself when it is
+        // over (`WeaponsController.cs:1077-1085`, `PlayerChannellingController.ChannelCoroutine`).
+        if def.has_channel_time {
+            let start = fire && a.channel.is_none();
+            fire = false;
+            match a.channel {
+                Some((s, t)) if s == slot && t > 1 => a.channel = Some((s, t - 1)),
+                Some((s, _)) if s == slot => {
+                    (a.channel, fire) = (None, true);
+                    events.push(SimEvent::ChannelEnded {
+                        player: id,
+                        slot,
+                        used: true,
+                    });
+                }
+                _ if start => {
+                    a.channel = Some((slot, ticks(def.channel_time, dt).max(1)));
+                    events.push(SimEvent::ChannelStarted { player: id, slot });
+                }
+                _ => {}
+            }
+        }
         if fire {
             w.reload_ticks = None; // firing cancels a gradual reload
             if def.uses_ammo && consumes {
@@ -2011,7 +2087,7 @@ impl World {
             .iter()
             .filter(|v| v.id != own && v.alive && v.kind == AvatarKind::Human)
             .filter_map(|v| {
-                let (_, (a, b, r)) = v.hitboxes(&self.cfg);
+                let (_, (a, b, r)) = self.hitboxes(v);
                 collide::ray_capsule(o, d, a, b, r, max)
             });
         let map = statics.iter().filter_map(|b| b.ray(o, d, max));
@@ -2143,21 +2219,28 @@ impl World {
                 let off = combat::spread_offset(&def, aiming, &mut self.rng);
                 let spread = (origin, (forward + off).normalize());
                 let (o, d) = self.pellet_ray(id, &def, spread, muzzle, aim);
-                let Some((target, t, head)) = self.cast(id, o, d, def.range) else {
-                    continue;
+                let found = if def.max_targets_hit > 1 {
+                    self.pierce(id, &def, o, d, muzzle)
+                } else {
+                    let hit = self.cast(id, o, d, def.range);
+                    hit.map(|(target, t, head)| (target, o + d * t, head))
+                        .into_iter()
+                        .collect()
                 };
-                match hits.iter_mut().find(|h| h.target == target) {
-                    Some(h) => {
-                        h.shots += 1;
-                        h.headshots += head as u32;
+                for (target, point, head) in found {
+                    match hits.iter_mut().find(|h| h.target == target) {
+                        Some(h) => {
+                            h.shots += 1;
+                            h.headshots += head as u32;
+                        }
+                        None => hits.push(ShotHit {
+                            target,
+                            point,
+                            distance: muzzle.distance(point),
+                            shots: 1,
+                            headshots: head as u32,
+                        }),
                     }
-                    None => hits.push(ShotHit {
-                        target,
-                        point: o + d * t,
-                        distance: muzzle.distance(o + d * t),
-                        shots: 1,
-                        headshots: head as u32,
-                    }),
                 }
             }
         }
@@ -2178,6 +2261,116 @@ impl World {
         if def.camera_shake_intensity > 0.0 {
             a.kick
                 .shake(def.camera_shake_intensity, def.camera_shake_duration);
+        }
+    }
+
+    /// A shot of a weapon that hits more than one target (`MaxTargetsHit` > 1: the railgun, the flamethrower, the
+    /// Tesla Cannon), `HitscanWeaponModel.GetTargetsFromRaycastNonAlloc` (`:123-163`): every collider the ray, sphere
+    /// or box of `RaycastType` meets, the nearest first; a player once; at most `MaxTargetsHit` players; past
+    /// `MaxTerrainPierceCount` walls a ray stops, and a sphere or box goes on to what the muzzle can see.
+    /// Returns (target, hit point, head).
+    fn pierce(
+        &self,
+        id: EntityId,
+        def: &WeaponDef,
+        o: Vec3,
+        d: Vec3,
+        muzzle: Vec3,
+    ) -> Vec<(Target, Vec3, bool)> {
+        use rusty1v1_data::combat::RaycastType;
+        let [x, y] = def.box_cast_size;
+        let reach = match def.raycast_type {
+            RaycastType::Ray | RaycastType::Unknown(_) => 0.0,
+            RaycastType::Sphere => def.sphere_cast_size,
+            RaycastType::Box => Vec2::new(x, y).length() / 2.0,
+        };
+        let end = o + d * def.range;
+        let bounds = (o.min(end) - reach, o.max(end) + reach);
+        let (capsules, solids) = self.melee_targets(id, bounds);
+        // Does the cast touch `s` between `from` and `to` metres along the way?
+        let touches = |s: &Solid, from: f32, to: f32| match def.raycast_type {
+            RaycastType::Ray | RaycastType::Unknown(_) => false,
+            RaycastType::Sphere => s.sphere_contact(o + d * to, reach).is_some(),
+            // `BoxCastSize * 0.5f` has no depth: the slab it sweeps between the two.
+            RaycastType::Box => {
+                let half = Vec3::new(x / 2.0, y / 2.0, (to - from) / 2.0);
+                s.overlaps_obb(&melee_box(o + d * ((from + to) / 2.0), half, d))
+            }
+        };
+        // The distance along the cast and the point. A sphere or box that starts on a collider reports it at
+        // distance 0 and the world's origin (Unity's manual, `Physics.SphereCastAll`).
+        let meet = |s: &Solid| -> Option<(f32, Vec3)> {
+            if def.raycast_type == RaycastType::Ray {
+                return s.ray(o, d, def.range).map(|t| (t, o + d * t));
+            }
+            if touches(s, 0.0, 0.0) {
+                return Some((0.0, Vec3::ZERO));
+            }
+            let steps = (def.range / 0.25).ceil() as usize;
+            let at = |k: usize| def.range * k as f32 / steps as f32;
+            let k = (1..=steps).find(|&k| touches(s, at(k - 1), at(k)))?;
+            let (from, mut lo, mut hi) = (at(k - 1), at(k - 1), at(k));
+            for _ in 0..12 {
+                let mid = (lo + hi) / 2.0;
+                if touches(s, from, mid) {
+                    hi = mid;
+                } else {
+                    lo = mid;
+                }
+            }
+            Some((hi, s.closest_point(o + d * hi)))
+        };
+        let mut met: Vec<(f32, Vec3, Target, bool)> = capsules
+            .iter()
+            .map(|(target, head, s)| (*target, *head, s))
+            .chain(solids.iter().map(|(target, s)| (*target, false, *s)))
+            .filter_map(|(target, head, s)| meet(s).map(|(t, p)| (t, p, target, head)))
+            .collect();
+        met.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let (mut out, mut players, mut walls) = (Vec::new(), Vec::new(), 0);
+        for (_, point, target, head) in met {
+            if walls > def.max_terrain_pierce_count {
+                // A millimetre off the surface it lies on.
+                let back = (muzzle - point).normalize_or(-d);
+                let far = muzzle.distance(point) - 1e-3;
+                if self.solid_ray(point + back * 1e-3, back, far).is_some() {
+                    continue;
+                }
+            }
+            match target {
+                Target::Avatar(v) if players.contains(&v) => continue,
+                Target::Avatar(v) => players.push(v),
+                Target::World | Target::Piece(_) => walls += 1,
+                _ => {}
+            }
+            out.push((target, point, head));
+            let stopped =
+                walls > def.max_terrain_pierce_count && def.raycast_type == RaycastType::Ray;
+            if players.len() as i32 >= def.max_targets_hit || stopped {
+                break;
+            }
+        }
+        out
+    }
+
+    /// `PlayerChannellingController.OnCharacterActionOccurred`: what `id` just did stops its potion, and its
+    /// railgun's charge too when `railgun` (everything but a jump).
+    fn stop_channel(&mut self, id: EntityId, railgun: bool, events: &mut Vec<SimEvent>) {
+        let a = &mut self.avatars[id as usize];
+        let Some((slot, _)) = a.channel else { return };
+        let def = a
+            .weapons
+            .get(usize::from(slot))
+            .map(|w| &self.cfg.kit[w.def]);
+        let charges =
+            def.is_some_and(|d| d.channel_type == rusty1v1_data::combat::ChannelType::Railgun);
+        if railgun || !charges {
+            a.channel = None;
+            events.push(SimEvent::ChannelEnded {
+                player: id,
+                slot,
+                used: false,
+            });
         }
     }
 
@@ -2226,7 +2419,11 @@ impl World {
             if v.id == shooter || !v.alive || crate::abilities::mobility::intangible(self, v.id) {
                 continue;
             }
-            for c in v.hit_colliders(&self.cfg) {
+            let middle = v.pos + Vec3::Y * rig::MIDDLE;
+            if !near((middle - rig::REACH, middle + rig::REACH)) {
+                continue;
+            }
+            for c in self.hit_colliders(v) {
                 let (a, b, r) = (c.a, c.b, c.r);
                 capsules.push((Target::Avatar(v.id), c.head, Solid::Capsule { a, b, r }));
             }
@@ -2483,10 +2680,16 @@ impl World {
             if v.id == shooter || !v.alive || crate::abilities::mobility::intangible(self, v.id) {
                 continue;
             }
+            // A shot that passes the body by needs no pose.
+            let middle = v.pos + Vec3::Y * rig::MIDDLE;
+            let nearest = o + d * (middle - o).dot(d).clamp(0.0, range);
+            if nearest.distance(middle) > rig::REACH {
+                continue;
+            }
             // `RaycastNonAlloc` with `HitLayerMask`, triggers included, sorted: the nearest of the player's
             // colliders decides, and it is a headshot when that one is tagged `Head`
             // (`HitscanWeaponModel.cs:68-121`, `PlayerController.cs:660-675`).
-            for c in v.hit_colliders(&self.cfg) {
+            for c in self.hit_colliders(v) {
                 if let Some(t) = collide::ray_capsule(o, d, c.a, c.b, c.r, range) {
                     take(t, Target::Avatar(v.id), c.head);
                 }

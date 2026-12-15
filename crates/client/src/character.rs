@@ -1,5 +1,5 @@
 //! The real character: `player/character.glb` (the Unity bake, `docs/port/character.md`) for every
-//! avatar, animated by the original `PlayerAnimator` ([`crate::animator`]) through a Bevy animation
+//! avatar, animated by the original `PlayerAnimator` ([`rusty1v1_sim::animator`]) through a Bevy animation
 //! graph. Drawing only: the sim decides where bodies are and what they hit.
 //!
 //! Layers in the Bevy graph (Unity's per-layer weights become clip weights each frame):
@@ -23,13 +23,14 @@ use bevy::gltf::Gltf;
 use bevy::prelude::*;
 use bevy::world_serialization::{WorldAsset, WorldAssetRoot, WorldInstanceReady};
 use rusty1v1_data::animator::BodyPart;
-use rusty1v1_sim::{EntityId, SimEvent};
+use rusty1v1_sim::animator::{self, part, Cue, Graph, OTHER};
+use rusty1v1_sim::ik::{self, Trs};
+use rusty1v1_sim::rig::{self, Anim};
+use rusty1v1_sim::EntityId;
 use std::collections::HashMap;
 use std::f32::consts::PI;
 
-use crate::animator::{self, Animator, Body, Cue, Driver, Graph, Params};
 use crate::boot::{GlbBytes, Library};
-use crate::ik;
 use crate::input::Look;
 use crate::scene::{Avatars, SceneSet};
 use crate::sim::Sim;
@@ -52,10 +53,6 @@ const ARM_BONES: [&str; 6] = [
     "Hand_L",
 ];
 
-/// Mask groups: Unity's humanoid body parts (bit = `BodyPart` order), and one for the rig's other
-/// nodes, which no mask removes.
-const OTHER: u32 = 13;
-
 /// Built once the character and the data pack are loaded.
 #[derive(Resource)]
 pub struct CharacterArt {
@@ -75,12 +72,8 @@ pub struct Rig {
     /// Its own copies of the materials, for the hit flash.
     pub materials: Vec<Handle<StandardMaterial>>,
     pub toons: Vec<Handle<ToonMaterial>>,
-    animator: Animator,
-    params: Params,
-    driver: Driver,
+    anim: Anim,
     playing: Vec<AnimationNodeIndex>,
-    /// The emote (`locker.ron` index, start tick) the animator last started (Task 13).
-    emote: Option<(u16, u64)>,
 }
 
 /// What `PlayerIK` works on for one avatar: the entities from its root down to each arm, the indices of
@@ -103,46 +96,6 @@ pub struct Rigs(pub HashMap<EntityId, Rig>);
 /// A model instance of avatar `.0` (on the entity holding its `WorldAssetRoot`).
 #[derive(Component)]
 pub struct Model(pub EntityId);
-
-/// The body part a rig node belongs to, from its name and its parent's part.
-fn part(name: &str, parent: Option<u32>) -> u32 {
-    let side = |l: BodyPart, r: BodyPart| if name.ends_with("_L") { l } else { r };
-    let p = match name {
-        "Hips" | "Spine_01" | "Spine_02" | "Spine_03" => Some(BodyPart::Body),
-        "Neck" | "Head" => Some(BodyPart::Head),
-        _ if name.starts_with("UpperLeg_")
-            || name.starts_with("LowerLeg_")
-            || name.starts_with("Ankle_")
-            || name.starts_with("Ball_")
-            || name.starts_with("Toes_") =>
-        {
-            Some(side(BodyPart::LeftLeg, BodyPart::RightLeg))
-        }
-        _ if ["Clavicle_", "Shoulder_", "Elbow_", "Hand_"]
-            .iter()
-            .any(|p| name.starts_with(p)) =>
-        {
-            Some(side(BodyPart::LeftArm, BodyPart::RightArm))
-        }
-        _ => None,
-    };
-    if let Some(p) = p {
-        return p as u32;
-    }
-    // Fingers hang under a hand; their names say nothing about the side on the right hand.
-    let arm = |g| g == BodyPart::LeftArm as u32 || g == BodyPart::RightArm as u32;
-    match parent {
-        Some(g) if (name.contains("Finger") || name.contains("Thumb")) && arm(g) => {
-            if g == BodyPart::LeftArm as u32 {
-                BodyPart::LeftFingers as u32
-            } else {
-                BodyPart::RightFingers as u32
-            }
-        }
-        Some(g) => g,
-        None => OTHER,
-    }
-}
 
 /// Node names from the scene root, per glTF node, and each node's body part.
 fn rig_paths(doc: &gltf::Document) -> Vec<(Vec<String>, u32)> {
@@ -474,28 +427,19 @@ fn ready(
             },
             materials: copies,
             toons: toon_copies,
-            animator: Animator::new(&art.anim),
-            params: art.anim.defaults(),
-            driver: Driver::default(),
+            anim: Anim::new(&art.anim),
             playing: Vec::new(),
-            emote: None,
         },
     );
 }
 
-/// The prefab root's scale, 0.95 (on the model's top node). A weapon keeps world scale 1 in the hand:
-/// it is created unparented and `SetParent` keeps the world scale (`WeaponModel.cs:204`) **(inferred)**.
-const PLAYER_SCALE: f32 = 0.95;
-
-/// Where a weapon's root sits under the hand socket for `grip`: its transform converted into the
-/// character's mirrored GLB space, and the scale that undoes the model's 0.95.
+/// Where a weapon's root sits under the hand socket for `grip` ([`ik::hold`]).
 pub fn hold(grip: &rusty1v1_data::animator::WeaponGrip) -> Transform {
-    let turn = Quat::from_rotation_y(PI);
-    let p = &grip.in_hand;
+    let t = ik::hold(grip);
     Transform {
-        translation: turn * Vec3::from_array(p.position),
-        rotation: turn * Quat::from_array(p.rotation) * turn.inverse(),
-        scale: Vec3::splat(1.0 / PLAYER_SCALE),
+        translation: t.translation,
+        rotation: t.rotation,
+        scale: t.scale,
     }
 }
 
@@ -506,7 +450,7 @@ impl Rig {
     pub fn socket(&self, art: &CharacterArt) -> Entity {
         let g = &art.anim;
         let left = g.layer("PickaxeLayer").is_some_and(|l| {
-            let (now, to) = self.animator.running(l);
+            let (now, to) = self.anim.animator.running(l);
             [Some(now), to]
                 .into_iter()
                 .flatten()
@@ -547,32 +491,7 @@ pub fn spawn_model(
 pub(crate) struct Cues(Vec<(EntityId, Cue)>, Vec<EntityId>);
 
 fn cues(sim: Res<Sim>, mut cues: ResMut<Cues>) {
-    cues.0.clear();
-    cues.1.clear();
-    let w = sim.world();
-    for e in &sim.events {
-        match *e {
-            // An ability performed: its trigger on the Abilities layer (`animator::ability_trigger`).
-            SimEvent::Ability {
-                player,
-                what: rusty1v1_sim::abilities::AbilityEvent::Used { slot },
-            } => {
-                let class = rusty1v1_sim::abilities::kit(w, player)
-                    .and_then(|k| k.slots.get(usize::from(slot))?.ability)
-                    .and_then(|a| rusty1v1_sim::abilities::class_of(w, a));
-                if let Some(c) = class {
-                    cues.0.push((player, Cue::Ability(c)));
-                }
-            }
-            SimEvent::ShotFired { player, .. } => cues.0.push((player, Cue::Shot)),
-            SimEvent::ReloadStarted { player, .. } => cues.0.push((player, Cue::Reload)),
-            SimEvent::Jumped { player } => cues.0.push((player, Cue::Jump)),
-            SimEvent::Respawned { player, .. } | SimEvent::Spawned { player, .. } => {
-                cues.1.push(player)
-            }
-            _ => {}
-        }
-    }
+    (cues.0, cues.1) = rig::cues(sim.world(), &sim.events);
 }
 
 /// Parameters from the sim, the animator's step, and its clip weights onto the Bevy graph.
@@ -590,110 +509,43 @@ fn animate(
     let Some(art) = art else { return };
     let (g, dt) = (&art.anim, time.delta_secs());
     let w = sim.world();
-    let sprint = w.cfg.player.movement.strafe_sprint_speed;
     for (&id, rig) in rigs.0.iter_mut() {
         let Some(a) = w.avatar(id) else { continue };
         if cues.1.contains(&id) {
             // A (re)spawn is a new `PolyPlayer` (`player.md` §6.2): a fresh animator.
-            (rig.animator, rig.params, rig.driver) =
-                (Animator::new(g), g.defaults(), Driver::default());
+            rig.anim = Anim::new(g);
         }
-        let yaw = if id == sim.me {
-            look.yaw
+        let look = if id == sim.me {
+            (look.yaw, look.pitch)
         } else {
-            sim.look_of(id).0
-        };
-        let turn = Quat::from_rotation_y(yaw);
-        let (fwd, right) = (turn * Vec3::NEG_Z, turn * Vec3::X);
-        let held = a
-            .weapons
-            .get(usize::from(a.slot))
-            .filter(|_| a.building.is_none() && a.downed.is_none())
-            .map(|s| (s.def, &w.cfg.kit[s.def].animation));
-        let kit = rusty1v1_sim::abilities::kit(w, id);
-        let body = Body {
-            local_vel: Vec2::new(a.vel.dot(right), a.vel.dot(fwd)),
-            vertical_vel: a.vel.y,
-            // Dummies are static targets the sim never grounds (`sim.md`, (inferred) list).
-            grounded: a.grounded || a.kind != rusty1v1_sim::player::AvatarKind::Human,
-            crouched: a.crouched,
-            crawling: a.downed.is_some(),
-            weapon: held,
-            aiming: a.aim.aiming,
-            sprint_speed: sprint,
-            power_up: kit.is_some_and(|k| k.power_up) && rusty1v1_sim::abilities::channeling(w, id),
-            aqua_cannon: kit.is_some_and(|k| {
-                k.slots.iter().any(|s| {
-                    s.activated
-                        && s.ability
-                            .and_then(|x| rusty1v1_sim::abilities::class_of(w, x))
-                            == Some(rusty1v1_sim::abilities::Class::AquaCannon)
-                })
-            }),
+            sim.look_of(id)
         };
         let mine: Vec<Cue> = cues.0.iter().filter(|c| c.0 == id).map(|c| c.1).collect();
-        if let Some((state, fade)) =
-            animator::drive(g, &mut rig.params, &mut rig.driver, &body, &mine, dt)
-        {
-            rig.animator.cross_fade(g, 0, state, fade);
+        rig.anim.advance(g, w, a, look.0, &mine, dt);
+        let eye = rusty1v1_sim::camera::Eye {
+            yaw: look.0,
+            pitch: look.1,
+            ..a.camera_eye(&w.cfg)
+        };
+        let view = w.camera_at(id, &eye);
+        rig.ik.aim = rig::aim(w, a, &view, look.0, &lib.animator.grips, &rig.anim, g, dt);
+        // Another player's weapon follows its aim point at `_aimPositionLerpSpeed`.
+        if let Some(aim) = &mut rig.ik.aim {
+            if id != sim.me {
+                let t = (lib.animator.ik.aim_position_lerp_speed * dt).min(1.0);
+                aim.point = rig.ik.point.map_or(aim.point, |p| p.lerp(aim.point, t));
+            }
+            rig.ik.point = Some(aim.point);
         }
-        let playing = a.emote.map(|e| (e.emote, e.start));
-        if playing != rig.emote {
-            rig.emote = playing;
-            let def = a.emote.and_then(|e| w.cfg.emotes.get(usize::from(e.emote)));
-            emote(g, rig, def, true);
-        }
-        let speed = Vec2::new(a.vel.x, a.vel.z).length();
-        let rate = animator::locomotion_rate(speed, rig.animator.ground_speed(g, &rig.params));
-        rig.animator.step(g, &mut rig.params, dt, rate);
-        rig.ik.aim = aim_input(
-            &mut rig.ik.point,
-            &rig.animator,
-            g,
-            rig.driver.aim_pose(),
-            held.map(|h| h.0),
-            &AimContext {
-                sim: &sim,
-                lib: &lib,
-                id,
-                look: if id == sim.me {
-                    (look.yaw, look.pitch)
-                } else {
-                    sim.look_of(id)
-                },
-                dt,
-            },
-        );
 
         pose(&art, rig, &mut players);
-    }
-}
-
-/// The emotes layer when the sim's emote changes (`EmoteManager`, `docs/port/skins.md` §8): a dance starts
-/// at once (`EmoteUtils.PlayEmote`: `Animator.Play(MainAnimationName, 5, 0)`; in a match a sticker plays no
-/// animation, it shows over the head, `emote_view.rs`); the emote over, the layer gets `StopEmote` unless
-/// it is back in `Default` already (`WaitForAnimationToStart`, `EmoteManager.cs:240-252`).
-pub fn emote(g: &Graph, rig: &mut Rig, def: Option<&rusty1v1_data::locker::Emote>, in_match: bool) {
-    let Some(l) = g.layer("FullBodyOverride") else {
-        return;
-    };
-    match def {
-        Some(d) if !in_match || d.kind == rusty1v1_data::locker::EmoteKind::Dance => {
-            rig.animator.cross_fade(g, l, &d.state, 0.0);
-        }
-        Some(_) => {}
-        None => {
-            if g.state_path(l, rig.animator.state(l)) != "Default" {
-                rig.params.trigger(g, "StopEmote");
-            }
-        }
     }
 }
 
 /// Plays emote `def` on a stage's model (the locker's `EmotePreviewPresenter`; in the menu a sticker plays its
 /// `Sticker` hold too), or stops it.
 pub fn stage_emote(art: &CharacterArt, rig: &mut Rig, def: Option<&rusty1v1_data::locker::Emote>) {
-    emote(&art.anim, rig, def, false);
+    rig.anim.emote(&art.anim, def, false);
 }
 
 /// A model with no avatar behind it (the locker's preview, `SkinPreviewPresenter`): its animator stays
@@ -701,7 +553,9 @@ pub fn stage_emote(art: &CharacterArt, rig: &mut Rig, def: Option<&rusty1v1_data
 /// (`MenuPlayer.controller`, `new_idle_animation`) is not baked, so it stands in the game's idle
 /// **(inferred)**.
 pub fn idle(art: &CharacterArt, rig: &mut Rig, dt: f32, players: &mut Query<&mut AnimationPlayer>) {
-    rig.animator.step(&art.anim, &mut rig.params, dt, 1.0);
+    rig.anim
+        .animator
+        .step(&art.anim, &mut rig.anim.params, dt, 1.0);
     pose(art, rig, players);
 }
 
@@ -711,7 +565,7 @@ fn pose(art: &CharacterArt, rig: &mut Rig, players: &mut Query<&mut AnimationPla
     let Ok(mut player) = players.get_mut(rig.player) else {
         return;
     };
-    let poses = rig.animator.poses(g, &rig.params);
+    let poses = rig.anim.animator.poses(g, &rig.anim.params);
     let mut total = vec![0.0f32; g.layers.len()];
     for p in &poses {
         total[g.leaves[p.leaf].layer] += p.weight;
@@ -741,96 +595,22 @@ fn pose(art: &CharacterArt, rig: &mut Rig, players: &mut Query<&mut AnimationPla
     rig.playing = now;
 }
 
-/// What [`aim_input`] needs to know about the frame.
-struct AimContext<'a> {
-    sim: &'a Sim,
-    lib: &'a Library,
-    id: EntityId,
-    look: (f32, f32),
-    dt: f32,
-}
-
-/// The weapon and the aim of avatar `c.id` for the IK, `None` when the held weapon has no IK. The aim
-/// point is a long way along the camera's forward (`PlayerIK.Update`); another player's follows its
-/// received one at `_aimPositionLerpSpeed`.
-fn aim_input(
-    smoothed: &mut Option<Vec3>,
-    animator: &Animator,
-    g: &Graph,
-    posed: bool,
-    held: Option<usize>,
-    c: &AimContext,
-) -> Option<ik::Aim> {
-    let w = c.sim.world();
-    let a = w.avatar(c.id)?;
-    let def = &w.cfg.kit[held?];
-    let grip = c.lib.grip(def)?;
-    let anim = &def.animation;
-    if !(anim.align_right_hand_to_aim || anim.align_right_upper_arm_to_aim || anim.use_ik_on_aiming)
-    {
-        return None;
-    }
-    let eye = rusty1v1_sim::camera::Eye {
-        pivot: a.pos + Vec3::Y * (a.eye(&w.cfg).y - a.pos.y),
-        yaw: c.look.0,
-        pitch: c.look.1,
-        zoom: a.aim.zoom,
-        recoil: a.kick.recoil,
-        shake: a.kick.shake,
-    };
-    let view = w.camera_at(c.id, &eye);
-    let target = view.position + view.forward * ik::AIM_DISTANCE;
-    let point = if c.id == c.sim.me {
-        target
-    } else {
-        let p = smoothed.unwrap_or(target);
-        p.lerp(
-            target,
-            (c.lib.animator.ik.aim_position_lerp_speed * c.dt).min(1.0),
-        )
-    };
-    *smoothed = Some(point);
-    let pose = |p: &rusty1v1_data::animator::Pose| {
-        let turn = Quat::from_rotation_y(PI);
-        Transform {
-            translation: turn * Vec3::from_array(p.position),
-            rotation: turn * Quat::from_array(p.rotation) * turn.inverse(),
-            scale: Vec3::ONE,
-        }
-    };
-    Some(ik::Aim {
-        point,
-        posed,
-        hold: hold(grip),
-        aim_reference: pose(&grip.aim_reference),
-        hand_ik_target: pose(&grip.hand_ik_target),
-        align_hand: anim.align_right_hand_to_aim,
-        align_arm: anim.align_right_upper_arm_to_aim,
-        support: anim.use_ik_on_aiming && !anim.disable_ik_on_shot,
-        forward: Quat::from_rotation_y(c.look.0) * Vec3::NEG_Z,
-        upper_time: g
-            .layer("UpperBody")
-            .map_or(1.0, |l| animator.time(l))
-            .clamp(0.0, 1.0),
-        dt: c.dt,
-    })
-}
-
 /// `PlayerIK.LateUpdate`: after the animation has posed the bones and before their transforms are
 /// propagated, the right arm is turned to the aim and the left hand put on the weapon.
 fn aim_ik(lib: Res<Library>, mut rigs: ResMut<Rigs>, mut transforms: Query<&mut Transform>) {
-    let ik = &lib.animator.ik;
-    let settings = ik::Settings {
-        max_aim_angle: ik.max_aim_angle,
-        smooth_arm_ik_rotation: ik.smooth_arm_ik_rotation,
-        smooth_arm_align_weight: ik.smooth_arm_align_weight,
-    };
+    let settings = ik::Settings::new(&lib.animator.ik);
     for rig in rigs.0.values_mut() {
         let Some(aim) = rig.ik.aim else { continue };
         let read = |chain: &[Entity]| -> Option<ik::Chain> {
             let local = chain
                 .iter()
-                .map(|&e| transforms.get(e).ok().copied())
+                .map(|&e| {
+                    transforms.get(e).ok().map(|t| Trs {
+                        translation: t.translation,
+                        rotation: t.rotation,
+                        scale: t.scale,
+                    })
+                })
                 .collect::<Option<Vec<_>>>()?;
             Some(ik::Chain::new(local))
         };
@@ -903,38 +683,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn rig_nodes_get_their_body_parts() {
-        let p = |name: &str, parent: Option<BodyPart>| part(name, parent.map(|p| p as u32));
-        assert_eq!(p("Hips", None), BodyPart::Body as u32);
-        assert_eq!(p("Spine_03", Some(BodyPart::Body)), BodyPart::Body as u32);
-        assert_eq!(p("Neck", Some(BodyPart::Body)), BodyPart::Head as u32);
-        assert_eq!(p("Jaw", Some(BodyPart::Head)), BodyPart::Head as u32);
-        assert_eq!(
-            p("Clavicle_L", Some(BodyPart::Body)),
-            BodyPart::LeftArm as u32
-        );
-        assert_eq!(
-            p("Hand_R", Some(BodyPart::RightArm)),
-            BodyPart::RightArm as u32
-        );
-        // Right-hand fingers carry no side in their names.
-        assert_eq!(
-            p("IndexFinger_01 1", Some(BodyPart::RightArm)),
-            BodyPart::RightFingers as u32
-        );
-        assert_eq!(
-            p("Thumb_L_02", Some(BodyPart::LeftFingers)),
-            BodyPart::LeftFingers as u32
-        );
-        assert_eq!(
-            p("defaultHandler", Some(BodyPart::RightArm)),
-            BodyPart::RightArm as u32
-        );
-        assert_eq!(
-            p("Toes_R", Some(BodyPart::RightLeg)),
-            BodyPart::RightLeg as u32
-        );
-        assert_eq!(p("QUICK", None), OTHER);
+    fn a_layer_masks_out_the_parts_it_leaves_alone() {
         // UpperBody keeps head, arms and fingers: the legs' groups are masked out.
         let m = layer_mask(&[
             BodyPart::Head,
