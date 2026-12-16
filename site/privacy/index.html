@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy: rusty1v1LOL</title>
+<meta name="description" content="What rusty1v1LOL keeps about players, why, for how long, and how to delete it.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#edf1ea" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#151c18" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="canonical" href="https://1v1.thesupersupersigma.com/privacy/">
+<meta name="robots" content="index, follow">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="../" aria-label="rusty1v1LOL home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#1f5fd6"/><path d="M7 0h9v32H7a7 7 0 0 1-7-7V7a7 7 0 0 1 7-7z" fill="#c62832"/><path d="M8 9v14M24 9v14M12.5 11.5 16 22l3.5-10.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      rusty1v1LOL
+    </a>
+    <nav aria-label="Main">
+      <a href="../play/app/">Play</a>
+      <a href="https://github.com/thesupersupersigma/rusty1v1LOL" rel="noopener">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+  <article class="doc">
+    <h1>Privacy</h1>
+    <p class="muted">This version: 16 December 2026.</p>
+
+    <h2>Who runs this</h2>
+    <p>
+      rusty1v1LOL and the server at 1v1.thesupersupersigma.com are run by thesupersupersigma. It's a fan project, not
+      affiliated with or endorsed by JustPlay.LOL. To ask anything about your data, write on our
+      <a href="https://discord.gg/trvtVNWzaf" rel="noopener">Discord server</a> or open a
+      <a href="https://github.com/thesupersupersigma/rusty1v1LOL/issues" rel="noopener">GitHub issue</a>.
+    </p>
+    <p>
+      This page covers our server. Anyone can host their own copy of the game; a server someone else runs keeps what
+      they choose.
+    </p>
+
+    <h2>What we keep, and why</h2>
+    <p>When you play online, the server makes an account for you so your progress follows you. It keeps:</p>
+    <ul>
+      <li>a random account id;</li>
+      <li>
+        a fingerprint (SHA-256) of each device's sign-in token, which is also your recovery code. We never store the
+        token itself, so we can't show it to anyone, you included;
+      </li>
+      <li>the display name you choose;</li>
+      <li>
+        your game: settings, what you wear and equip, stats, trophies, quests, friends, your party, your wallet of
+        in-game coins and shards, and your progression;
+      </li>
+      <li>the results of your matches, which the game server writes when a match ends.</li>
+    </ul>
+    <p>
+      If you sign in with Google, Discord or GitHub, we also keep which one, the id that provider gives us for you (a
+      number or an opaque string), and when you linked it. Nothing else: no email address, no name, no picture and no
+      tokens from the provider. We ask Google only for <code>openid</code>, Discord only for <code>identify</code>,
+      and GitHub for no permissions at all. The provider does learn that you signed in to us.
+    </p>
+
+    <h2>What stays on your device</h2>
+    <p>
+      The game keeps its profile (your settings, name and sign-in token) in your browser's local storage, or in a
+      file on your computer if you play the download. Clearing the site's data in your browser removes it. These pages
+      set no cookies and run no scripts.
+    </p>
+
+    <h2>Logs and limits</h2>
+    <p>
+      To stop abuse, the server counts requests per network address. Those counters live only in memory and are gone
+      within minutes.
+    </p>
+    <p>
+      The server also writes a log for running it: page loads and errors with the address they came from, and, when a
+      game connection opens, the address and the account id. How long the host keeps those logs is up to its setup.
+      <!-- [Super: how long are the server's logs kept on the live host?] -->
+    </p>
+    <p>
+      Traffic to the site reaches our server through Cloudflare, which handles the encrypted connection for us.
+    </p>
+
+    <h2>What we don't do</h2>
+    <p>
+      No analytics, no ads, and we set no tracking cookies. We don't sell your data or share it with anyone.
+    </p>
+
+    <h2>How long we keep it, and how to delete it</h2>
+    <p>
+      We keep your account until you delete it. In the game, the account screen has <strong>Delete my account</strong>,
+      which removes everything at once. You can also ask on Discord or in a GitHub issue; tell us your account's id.
+    </p>
+    <p>
+      The database is backed up; a deleted account leaves the backups as the older copies are replaced.
+      <!-- [Super: how long are backups kept?] -->
+    </p>
+
+    <h2>Changes</h2>
+    <p>
+      When this page changes, the date at the top changes too. Every earlier version is in the
+      <a href="https://github.com/thesupersupersigma/rusty1v1LOL" rel="noopener">project's history on GitHub</a>.
+    </p>
+  </article>
+</main>
+
+<footer>
+  <div class="wrap">
+    <ul>
+      <li><a href="../">Home</a></li>
+      <li><a href="../play/app/">Play</a></li>
+      <li><a href="https://github.com/thesupersupersigma/rusty1v1LOL" rel="noopener">GitHub</a></li>
+      <li><a href="https://discord.gg/trvtVNWzaf" rel="noopener">Discord</a></li>
+    </ul>
+    <div class="small">
+      <p>
+        rusty1v1LOL is an independent fan project, not affiliated with or endorsed by JustPlay.LOL or the owners of
+        1v1.LOL, which is their trademark.
+      </p>
+      <p>© 2026 thesupersupersigma. GPL-3.0-or-later.</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
