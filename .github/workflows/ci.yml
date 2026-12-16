@@ -31,6 +31,8 @@ jobs:
           { grep -rls packages.microsoft.com /etc/apt/sources.list /etc/apt/sources.list.d/ || true; } | xargs -r sudo rm -f
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libudev-dev pkg-config libx11-dev libxkbcommon-x11-0
+          # The test event's headless run below: a virtual display and a software Vulkan (lavapipe).
+          sudo apt-get install -y xvfb mesa-vulkan-drivers
       - name: Rust (version from rust-toolchain.toml)
         run: rustup toolchain install --no-self-update
       - uses: Swatinem/rust-cache@v2
@@ -42,3 +44,15 @@ jobs:
       - run: cargo clippy -p rusty1v1-client --target wasm32-unknown-unknown --all-targets -- -D warnings
       - run: cargo test --workspace
       - run: cargo run -p assetcheck -- --allow-missing
+      # The external-mode API end to end in the real client (docs/port/external-modes.md): the test event on the
+      # made-up pack with no art, straight into the event (the menus need ui.ron, which CI does not have) until it
+      # ends itself. Offline only: it never connects anywhere.
+      - name: Test event, headless
+        shell: bash
+        run: |
+          cargo build -p rusty1v1-client --example test_event
+          mkdir -p target/no-assets
+          WGPU_BACKEND=vulkan xvfb-run -a -s "-screen 0 1280x720x24" target/debug/examples/test_event \
+            --mode test_event --data crates/data/tests/fixtures/pack --assets target/no-assets \
+            --windowed 640x360 --exit-at 365 2>&1 | tee target/test_event.log
+          grep -q "test_event: the end at tick 360" target/test_event.log
