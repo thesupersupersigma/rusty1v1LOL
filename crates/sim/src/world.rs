@@ -94,6 +94,8 @@ pub struct Config {
     pub groups: std::sync::Arc<Vec<(crate::GroupId, Solid)>>,
     /// [`crate::WorldSetup::step_height`]: `None` on 1v1.LOL maps.
     pub step_height: Option<f32>,
+    /// [`crate::WorldSetup::swim`].
+    pub swim: crate::hooks::Swim,
 }
 
 impl Config {
@@ -313,6 +315,7 @@ impl World {
         let mut w = Self::assemble(data, m, &map, kit, starting, seed)?;
         w.cfg.groups = std::sync::Arc::new(setup.solids.clone());
         w.cfg.step_height = setup.step_height;
+        w.cfg.swim = setup.swim;
         w.cfg.static_solids = setup
             .solids
             .iter()
@@ -350,6 +353,7 @@ impl World {
             rig: std::sync::Arc::new(rig::Def::new(data).map_err(SimError::Animator)?),
             groups: Default::default(),
             step_height: None,
+            swim: Default::default(),
         };
         let mut w = Self {
             cfg,
@@ -1114,7 +1118,10 @@ impl World {
     }
 
     fn act(&mut self, id: EntityId, input: &PlayerInput, events: &mut Vec<SimEvent>) {
+        // Task 26's hooks: locked inputs out, their changes to the movement in.
+        let input = &self.avatars[id as usize].hooks.mask(input);
         let mut mods = crate::abilities::mods(self, id);
+        self.avatars[id as usize].hooks.fold(&mut mods);
         let god = self.god_mode();
         // Only solids within reach of this tick's motion matter to the controller: 3 m covers the
         // capsule (1.43 m) and the ground probe (0.5 m) with margin.
@@ -1226,7 +1233,8 @@ impl World {
             }
         }
         a.speed_mult *= mods.speed;
-        if god {
+        crate::hooks::before_move(a, input, (cfg, cfg.dt), &mut mods, events);
+        if god || a.hooks.locomotion == crate::hooks::Locomotion::Fly {
             // `ControlFlyBehaviour` (`vThirdPersonMotor.cs:568-583`): `flySpeed * (camera forward * input.y +
             // camera right * input.x)`, straight down while crouching, up while jumping (`FlyInput`: the held
             // buttons; here the press of the tick, as Bat Swarm's flight); gravity off (`SetGodMode`).
@@ -1246,6 +1254,7 @@ impl World {
         self.auto_open_doors(id, velocity, events);
         if let Some(drop) = landed {
             self.fall_damage(id, drop, events);
+            crate::hooks::landed(&mut self.avatars[id as usize], self.cfg.dt);
         }
         if !self.avatars[id as usize].alive {
             return;

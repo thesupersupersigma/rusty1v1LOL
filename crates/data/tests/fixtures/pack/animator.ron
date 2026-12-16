@@ -7,7 +7,7 @@
     )],
   layers: [
     (
-      name: "x14",
+      name: "Base Layer",
       blending: Override,
       default_weight: 1.0,
       ik_pass: false,
@@ -17,11 +17,141 @@
       states: [
         "x20"],
       machine: (
-        default_state: "x14.x20",
+        default_state: "Base Layer.x20",
         any_state: [],
         states: [
           (
-            path: "x14.x20",
+            path: "Base Layer.x20",
+            name: "x20",
+            tag: "x21",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("x25")),
+            transitions: [],
+          )],
+      ),
+    ),
+    (
+      name: "UpperBody",
+      blending: Override,
+      default_weight: 1.0,
+      ik_pass: false,
+      body_mask: [
+        Root],
+      skeleton_mask: [],
+      states: [
+        "x20"],
+      machine: (
+        default_state: "UpperBody.x20",
+        any_state: [],
+        states: [
+          (
+            path: "UpperBody.x20",
+            name: "x20",
+            tag: "x21",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("x25")),
+            transitions: [],
+          )],
+      ),
+    ),
+    (
+      name: "Shot",
+      blending: Override,
+      default_weight: 1.0,
+      ik_pass: false,
+      body_mask: [
+        Root],
+      skeleton_mask: [],
+      states: [
+        "x20"],
+      machine: (
+        default_state: "Shot.x20",
+        any_state: [],
+        states: [
+          (
+            path: "Shot.x20",
+            name: "x20",
+            tag: "x21",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("x25")),
+            transitions: [],
+          )],
+      ),
+    ),
+    (
+      name: "PickaxeLayer",
+      blending: Override,
+      default_weight: 1.0,
+      ik_pass: false,
+      body_mask: [
+        Root],
+      skeleton_mask: [],
+      states: [
+        "x20"],
+      machine: (
+        default_state: "PickaxeLayer.x20",
+        any_state: [],
+        states: [
+          (
+            path: "PickaxeLayer.x20",
+            name: "x20",
+            tag: "x21",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("x25")),
+            transitions: [],
+          )],
+      ),
+    ),
+    (
+      name: "FullBodyOverride",
+      blending: Override,
+      default_weight: 1.0,
+      ik_pass: false,
+      body_mask: [
+        Root],
+      skeleton_mask: [],
+      states: [
+        "x20"],
+      machine: (
+        default_state: "FullBodyOverride.x20",
+        any_state: [],
+        states: [
+          (
+            path: "FullBodyOverride.x20",
+            name: "x20",
+            tag: "x21",
+            speed: 1.0,
+            speed_parameter: None,
+            cycle_offset: 0.0,
+            motion: Some(Clip("x25")),
+            transitions: [],
+          )],
+      ),
+    ),
+    (
+      name: "Abilities",
+      blending: Override,
+      default_weight: 1.0,
+      ik_pass: false,
+      body_mask: [
+        Root],
+      skeleton_mask: [],
+      states: [
+        "x20"],
+      machine: (
+        default_state: "Abilities.x20",
+        any_state: [],
+        states: [
+          (
+            path: "Abilities.x20",
             name: "x20",
             tag: "x21",
             speed: 1.0,

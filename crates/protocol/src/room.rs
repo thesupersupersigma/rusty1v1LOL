@@ -7,6 +7,7 @@ use glam::Vec3;
 use rusty1v1_data::locker::LockerFile;
 use rusty1v1_data::skins::SkinsFile;
 use rusty1v1_data::DataPack;
+use rusty1v1_sim::hooks::PlayerHook;
 use rusty1v1_sim::world::WorldState;
 use rusty1v1_sim::{EntityId, PlayerInput, SimError, SimEvent, World, WorldSetup};
 use std::collections::{BTreeMap, VecDeque};
@@ -78,6 +79,21 @@ pub struct Room {
     next_levels: BTreeMap<String, u8>,
     /// Made by [`Room::local`]: the player's own process holds it.
     local: bool,
+    /// Hooks for the next tick ([`Room::hook`]).
+    hooks: Vec<(Option<EntityId>, PlayerHook)>,
+}
+
+/// [`Room::hook`] on a room other players can join: hooks are offline only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HooksRefused;
+
+impl std::fmt::Display for HooksRefused {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "player hooks are offline only: a network room refuses them"
+        )
+    }
 }
 
 /// The presses of `late` (a command that missed its tick) added to `now`, so a jump, build or
@@ -190,6 +206,7 @@ impl Room {
             roster_tick: 0,
             brains: BTreeMap::new(),
             local: false,
+            hooks: Vec::new(),
         })
     }
 
@@ -464,6 +481,16 @@ impl Room {
         }
     }
 
+    /// Queues `hook` for player `to` (every player when `None`), applied at the start of the next tick. Only a
+    /// [`Room::local`] room takes hooks: they are never part of the protocol.
+    pub fn hook(&mut self, to: Option<EntityId>, hook: PlayerHook) -> Result<(), HooksRefused> {
+        if !self.local {
+            return Err(HooksRefused);
+        }
+        self.hooks.push((to, hook));
+        Ok(())
+    }
+
     /// Moves a player's feet (offline scenario scripts only; no message asks for this).
     pub fn teleport(&mut self, player: EntityId, to: Vec3) {
         if let Some(a) = self.world.avatars.get_mut(player as usize) {
@@ -514,6 +541,9 @@ impl Room {
                 cl.last = Some(i);
                 inputs.push(PlayerInput { player, ..i });
             }
+        }
+        for (to, h) in std::mem::take(&mut self.hooks) {
+            self.world.hook(to, h);
         }
         let events = self.world.step(&inputs);
         // What happened, for the brains that react to it (a bot shoots back, `BotAttacking`).

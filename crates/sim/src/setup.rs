@@ -18,4 +18,6 @@ pub struct WorldSetup {
     pub kit: Vec<String>,
     /// The highest ledge (metres) the body steps up onto while walking; `None`: no stepping, as 1v1.LOL.
     pub step_height: Option<f32>,
+    /// [`crate::hooks::Locomotion::Swim`]'s speed and easing.
+    pub swim: crate::hooks::Swim,
 }

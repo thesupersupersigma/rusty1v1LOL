@@ -7,6 +7,7 @@ use rusty1v1_data::DataPack;
 use rusty1v1_sim::data::modes::ModeInfo;
 use std::collections::BTreeMap;
 
+pub use rusty1v1_sim::hooks::{Bounce, Locomotion, PlayerHook, Push, Swim};
 pub use rusty1v1_sim::{GroupId, WorldSetup};
 
 use crate::menu::{Flow, Leave, Phase};

@@ -30,8 +30,8 @@ fn stepped(rise: f32, step_height: Option<f32>) -> WorldSetup {
             ),
         ],
         spawns: vec![(Vec3::new(0.0, 0.3, 0.0), 0.0)],
-        kit: Vec::new(),
         step_height,
+        ..Default::default()
     }
 }
 

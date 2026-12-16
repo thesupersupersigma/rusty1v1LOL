@@ -91,7 +91,8 @@ use rusty1v1_sim::script::Scenario;
 
 pub use cli::{parse, Cli};
 pub use external::{
-    ExternalMode, GameModes, GroupId, HudMask, LiveEventEnd, LiveEventView, MatchGate, WorldSetup,
+    Bounce, ExternalMode, GameModes, GroupId, HudMask, LiveEventEnd, LiveEventView, Locomotion,
+    MatchGate, PlayerHook, Push, Swim, WorldSetup,
 };
 pub use menu::{Flow, Leave, Phase};
 pub use sim::Sim;

@@ -22,6 +22,7 @@ pub mod combat;
 pub mod emote;
 pub mod event;
 pub mod game;
+pub mod hooks;
 pub mod ik;
 pub mod input;
 pub mod items;

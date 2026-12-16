@@ -112,6 +112,9 @@ pub struct Avatar {
     /// for a teammate's revive.
     #[serde(default)]
     pub downed: Option<Downed>,
+    /// What an external mode's hooks left (Task 26, `hooks.rs`): offline only, never sent.
+    #[serde(skip)]
+    pub hooks: crate::hooks::Hooks,
 }
 
 /// `PlayerHealth._isDowned` and what runs while it is (`DEC/PlayerHealth.cs`, `DEC/PlayerRevive.cs`).
@@ -176,6 +179,7 @@ impl Avatar {
             emote: None,
             fast_dive: false,
             downed: None,
+            hooks: Default::default(),
         }
     }
 
@@ -372,6 +376,10 @@ impl Avatar {
             let (r, t) = d.revive.unwrap_or((EntityId::MAX, 0));
             h.u64(r as u64);
             h.u64(t as u64);
+        }
+        // Task 26: only once a hook changed something.
+        if !self.hooks.is_default() {
+            self.hooks.hash_into(h);
         }
     }
 }
@@ -570,7 +578,11 @@ pub fn move_avatar(
             m.strafe_sprint_speed
         };
         let target = right * inp.x + fwd * inp.y;
-        let target = Vec2::new(target.x, target.z) * base * mult;
+        let mut target = Vec2::new(target.x, target.z) * base * mult;
+        // A push (Task 26) moves the ground the body walks on.
+        if let Some((_, _, v)) = a.hooks.push {
+            target += v;
+        }
         // `ControlSpeed`: Lerp(v, target, 20 * dt) (clamped like Vector3.Lerp); `dt` during a knockback
         // (`vThirdPersonMotor.cs:558`).
         let rate = if a.knockback > 0.0 {
@@ -586,7 +598,10 @@ pub fn move_avatar(
         // `AirControl` (FixedUpdate): Lerp(v, dir * jumpForward, jumpTimePassed * airControlPower).
         a.air_time += dt;
         let c = inp.clamp_length_max(m.air_control_input_clamp);
-        let target = (fwd * c.y + right * c.x) * m.jump_forward;
+        let mut target = (fwd * c.y + right * c.x) * m.jump_forward * a.hooks.speed;
+        if let Some((_, _, v)) = a.hooks.push {
+            target += Vec3::new(v.x, 0.0, v.y);
+        }
         // A knockback cuts the air control to a fifth (`vThirdPersonMotor.cs:662`).
         let k = if a.knockback > 0.0 { 0.2 } else { 1.0 };
         let power = mods.air_control.unwrap_or(m.air_control_power);
@@ -605,7 +620,7 @@ pub fn move_avatar(
     } else if a.jump_ticks > 0 {
         // `ControlJumpBehaviour`: vertical velocity held at jumpHeight while the counter runs.
         a.jump_ticks -= 1;
-        vy = m.jump_height;
+        vy = a.hooks.jump_speed.unwrap_or(m.jump_height);
     } else if a.grounded {
         vy = 0.0;
     } else {

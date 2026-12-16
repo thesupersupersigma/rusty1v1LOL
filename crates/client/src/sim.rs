@@ -449,6 +449,27 @@ impl Sim {
         self.poll(dt);
     }
 
+    /// Queues a player hook (`docs/port/external-modes.md`) on the in-process room, applied at the start of the next
+    /// tick; `to`: a player, or every player. Online there is no room here and a server refuses them anyway: `Err`.
+    pub fn hook(
+        &mut self,
+        to: Option<EntityId>,
+        hook: rusty1v1_sim::hooks::PlayerHook,
+    ) -> Result<(), rusty1v1_protocol::room::HooksRefused> {
+        let local = self
+            .local
+            .as_mut()
+            .ok_or(rusty1v1_protocol::room::HooksRefused)?;
+        local.room.hook(to, hook)?;
+        // The drawn world's solids follow at once: they are not in snapshots.
+        if let rusty1v1_sim::hooks::PlayerHook::SolidGroup(g, on) = hook {
+            if let Some(w) = self.session.world_mut() {
+                w.set_solid_group(g, on);
+            }
+        }
+        Ok(())
+    }
+
     /// How far between the last two ticks this frame is (0..1).
     pub fn alpha(&self) -> f32 {
         self.alpha
