@@ -13,7 +13,6 @@ use bevy::prelude::*;
 use crate::account::{provider_name, Account, Job, PROVIDERS};
 use crate::menu::{set_display, set_shown, set_text, Flow, Phase, Screens};
 use crate::profile::Profile;
-use crate::ui::nav::Screen;
 use crate::ui::{Canvas, Clicked, Label, Tree, Ui};
 
 const BUTTON: &str = "profile_account_button";
@@ -79,8 +78,10 @@ fn text(view: &View, acc: &Account, profile: &Profile) -> (String, String) {
     match view {
         View::Main | View::Closed => {
             let mut lines = Vec::new();
-            if !acc.signed_in() {
+            if !acc.signed_in() && acc.providers.is_empty() {
                 lines.push("No connection to the server: signing in needs it.".to_owned());
+            } else if !acc.signed_in() {
+                lines.push("Sign in to play your account on this device.".into());
             } else if acc.providers.is_empty() {
                 lines.push("This server has no sign-in providers: your recovery code is your way in.".into());
             } else {
@@ -379,8 +380,8 @@ fn dialog(
             _ => {}
         }
     }
-    let on_profile = flow.nav.current() == Screen::Profile;
-    if !in_menus || (!on_profile && state.view != View::Conflict && state.view != View::Main) {
+    // It covers the menus (its darkener), so only leaving them closes it: a result may open it over any screen.
+    if !in_menus {
         state.view = View::Closed;
     }
     set_display(
@@ -424,7 +425,8 @@ fn dialog(
     );
     let main = state.view == View::Main;
     for (p, b, u, _) in &state.rows {
-        let on = main && !busy && account.signed_in() && account.providers.contains(p);
+        // Not signed in (no guest account here) but the server answered: a sign-in makes or finds the account.
+        let on = main && !busy && account.providers.contains(p);
         let linked = links.contains(p);
         set_display(&mut nodes, Some(*b), on && !linked);
         set_display(&mut nodes, Some(*u), on && linked);
