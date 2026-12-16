@@ -144,7 +144,7 @@ Status:
 
 | System | Original | Status | Where / why |
 |---|---|---|---|
-| Accounts | Steam ticket | not planned (replaced): device guests + recovery code | brainstorm §1.26, §1.28 (deliberate) |
+| Accounts | Steam ticket | not planned (replaced): device guests + recovery code; sign in with Google, Discord, GitHub (Task 25) | brainstorm §1.26, §1.28 (deliberate); `backend.md` §3b |
 | Profile, stats, display names (21 characters) | `ServerUser` | 1:1 stats; 21-character names (Super's choice) | `backend.md` §4-§5 |
 | Trophies, rank road, matchmaking by trophies | `RankRoadManager`, `RatingSettings` | (inferred) trophy steps and thresholds; the formula 1:1 | `backend.md` §9.1, Task 18 B2 |
 | Quests (daily, seasonal), daily bonus, streak | `challenges/*` | (inferred) lists, targets, rewards; the flow 1:1 | `backend.md` §9.2, Task 18 B2 |

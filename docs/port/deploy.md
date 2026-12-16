@@ -746,7 +746,8 @@ provider's user id, no email or name).
 1. <https://console.cloud.google.com/> → the project picker → **New project**, name `rusty1v1LOL` → **Create**, and
    select it.
 2. ☰ → **APIs & Services** → **OAuth consent screen** (or **Google Auth Platform**) → **Get started**. App name
-   `rusty1v1LOL`, user support email: yours. **Audience: External.** Contact information: your email. Agree →
+   `rusty1v1LOL`, user support email: players see it if they open the app's details on the consent screen, so pick an
+   address you are happy to show (a Google Group you own works; not a personal one). **Audience: External.** Contact information: your email. Agree →
    **Create**.
 3. **Branding**: App home page `https://1v1.thesupersupersigma.com/`, Application privacy policy link
    `https://1v1.thesupersupersigma.com/privacy`, Authorized domains `thesupersupersigma.com`. No logo (a logo makes
@@ -806,6 +807,51 @@ Untick "Build Variable" for them (the build does not need them), then **Redeploy
    container's log has a line `event=oauth provider=<p> error=...`: `token endpoint: HTTP 401` (or `400`) is a wrong
    client secret or ID; `id_token: for another application` a Google client ID that is not the one the secret
    belongs to. Fix the variable, Redeploy.
+
+## 20. Redeploying for v0.23.0 (Task 25): sign-in, releases, the new site
+
+What changes for players: the new landing page and a privacy page at `/privacy/`; **Profile → Account** signs in with
+Google, Discord or GitHub (once you have set up the apps, §19; until then the buttons do not show), links more,
+unlinks, and deletes the account. **Protocol 10, unchanged** (only `/api/v1` grew), so an open v0.22.0 page keeps
+playing; it gets the Account button when it reloads. **No game data change** (no copy needed). **The database gets
+one additive migration** (`1101_logins`, a new table; nothing existing changes), so the backup in step 1 is the way
+back. The compose file passes seven new variables through (§19); unset, they change nothing.
+
+1. **tsss-server shell**, back up the database (seconds):
+   ```sh
+   cd /storage/rusty1v1 && cp rusty1v1.sqlite rusty1v1-before-v0.23.0.sqlite && ls -l rusty1v1*.sqlite
+   ```
+2. **Browser**, if you want sign-in on from the start: make the three apps and add the variables in Coolify (§19),
+   without redeploying yet. You can also do this later; each provider appears after the next Redeploy.
+3. **tsss-server shell**, push the release. **Turn Coolify's Auto Deploy off first** if it is on. The `v0.23.0` tag
+   now publishes a GitHub release with every package (`ci.md`):
+   ```sh
+   cd ~/rusty1v1LOL && git push --follow-tags
+   ```
+4. **tsss-server shell**, the web build and the site around it (~35 min; nothing live changes):
+   ```sh
+   cd ~/rusty1v1LOL && tools/build-web.sh --out target/web-v0.23.0 && tools/build-site.sh --game target/web-v0.23.0 --out target/site-v0.23.0
+   ```
+5. **When you are ready, at Coolify:** publish the site, then **Redeploy** at once (then Auto Deploy back on):
+   ```sh
+   cd ~/rusty1v1LOL && tools/publish-web.sh --from target/site-v0.23.0
+   ```
+   Coolify → the rusty1v1 app → **Redeploy**. Matches in progress end; players on an old page reload.
+6. Check it (section 5, and §19 "Checking each one" for the providers):
+   ```sh
+   cd ~/rusty1v1LOL && C=$(docker ps --filter name=rusty1v1 --format '{{.Names}}' | head -1); docker logs "$C" 2>&1 | grep -m2 -E 'listening|oauth=|error'
+   curl -sI https://1v1.thesupersupersigma.com/privacy/ | head -1
+   ```
+7. **The GitHub releases** (`ci.md` "Running the release workflow by hand"): v0.23.0's appears by itself when its
+   run passes (~40 min). v0.22.0 never got one; build it from its tag with the new workflow:
+   ```sh
+   cd ~/rusty1v1LOL && gh workflow run release.yml --ref master -f tag=v0.22.0 && sleep 5 && gh run list --workflow release.yml -L 3
+   ```
+
+Something wrong? The page `cd ~/rusty1v1LOL && tools/publish-web.sh --rollback`; the server Coolify → Deployments →
+the v0.22.0 one → Redeploy. A v0.22.0 server ignores the new table, so guests and recovery codes work on it, but a
+device that signed in only with a provider is logged out there (its token lives in the new table). To undo the
+migration too, stop the app and copy `rusty1v1-before-v0.23.0.sqlite` back (accounts made since are lost).
 
 ## Appendix: without Coolify (the Task 13 systemd route, an alternative)
 

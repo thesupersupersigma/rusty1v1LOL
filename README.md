@@ -16,11 +16,14 @@ Community, questions and bug reports: the **[Discord](https://discord.gg/trvtVNW
 ## Download and play
 
 **Browser:** play at **[1v1.thesupersupersigma.com/play/app/](https://1v1.thesupersupersigma.com/play/app/)**. You get a guest account
-straight away; save the **recovery code** from your profile to sign in on another device.
+straight away. To play it on another device, **sign in with Google, Discord or GitHub** (Profile → Account), or save
+the **recovery code** from your profile. We keep only which provider and its user id for you: see the
+[privacy page](https://1v1.thesupersupersigma.com/privacy/).
 
 **Linux, Windows, macOS**
-1. Get the newest package from the **[Releases page](https://github.com/thesupersupersigma/rusty1v1LOL/releases)** and
-   unpack it somewhere you can write to.
+1. Get the newest package for your system from the **[Releases page](https://github.com/thesupersupersigma/rusty1v1LOL/releases)**
+   (Linux x64 and ARM64, Windows x64 and ARM64, macOS for Intel and Apple Silicon in one; `SHA256SUMS.txt` to check
+   the download) and unpack it somewhere you can write to.
 2. Run **`rusty1v1`** (`rusty1v1.exe` on Windows). It plays on the public server by default; the lobby's
    **Join server** button picks another one. Run `rusty1v1 --help` for the options.
 3. The packages carry nothing from the original game. The game needs its data to start: make it from your own copy
@@ -39,7 +42,7 @@ straight away; save the **recovery code** from your profile to sign in on anothe
 | **Building** | Walls, floors, ramps and roofs on the original's grid, editing, doors, destructible scene builds, and the original's preview, health fade, break and edit visuals. |
 | **Characters** | The original's character, 104 animations and its animator with masks, aim IK, 27 skins in 11 packs with their effects, pickaxes, emotes and stickers; hits land on the original's own colliders, which move with the animation on the server too. |
 | **Champions** | 11 champions and all 26 abilities with their sounds and particle effects, passives from level 3, upgrades with earned shards and coins. |
-| **Online** | Our own authoritative server instead of Photon: WebSocket and QUIC, client prediction and reconciliation, rooms, parties, friends, matchmaking by trophies, guest accounts with recovery codes. |
+| **Online** | Our own authoritative server instead of Photon: WebSocket and QUIC, client prediction and reconciliation, rooms, parties, friends, matchmaking by trophies, guest accounts with recovery codes, sign-in with Google, Discord and GitHub. |
 | **Progression** | Trophies and the rank road, quests, the LOL Pass free track, daily spins, loot boxes, leaderboards, events and news. Everything is earned by playing; nothing is for sale. |
 | **Graphics** | Each map's own sun, sky and shadows, the zone wall's and BR platform's shaders, every weapon's muzzle flashes, tracers, impacts and explosions from its prefab, the railgun's charge and the Tesla Cannon's lightning; High quality natively, Low in the browser, as the original. |
 | **UI** | The original's menus, HUD and result screens, converted 1:1 from its scene trees, with the crosshair spread, kill feed, HUD effects and their particles, the Victory/Defeat transition; friendly battles in parties. |
