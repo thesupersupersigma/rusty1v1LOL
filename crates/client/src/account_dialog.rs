@@ -328,7 +328,13 @@ fn dialog(
         .as_ref()
         .map(|m| m.links.clone())
         .unwrap_or_default();
-    for c in clicked.read() {
+    // A real click on a button of the popup also lands on the darkener behind it: that one only counts alone.
+    let clicks: Vec<&Clicked> = clicked.read().collect();
+    let alone = clicks.len() == 1;
+    for c in clicks
+        .into_iter()
+        .filter(|c| alone || c.name() != "Darkener")
+    {
         let screen = c.screen.as_str();
         match (screen, c.name(), state.view.clone()) {
             (BUTTON, ..) => state.view = View::Main,
