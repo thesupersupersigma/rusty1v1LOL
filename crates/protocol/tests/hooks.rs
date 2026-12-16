@@ -10,7 +10,10 @@ use std::path::Path;
 
 fn fixture() -> DataPack {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../data/tests/fixtures/pack");
-    DataPack::load_dir(&dir).unwrap()
+    let data = DataPack::load_dir(&dir).unwrap();
+    // The sim's shared tables too, which would otherwise be data/original's.
+    data.share();
+    data
 }
 
 #[test]

@@ -112,6 +112,9 @@ fn fixture() -> DataPack {
 #[test]
 fn the_schedule_on_the_fixture_pack() {
     let data = fixture();
+    // Without data/original the sim's shared tables are the pack's (with it, the other test here needs those).
+    #[cfg(not(game_data))]
+    data.share();
     let mode = data.modes.modes[0].mode_name.clone();
     play(&data, &mode, |t, w, _| check_hooks(t, w));
 }
