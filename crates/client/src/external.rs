@@ -160,6 +160,16 @@ pub struct LiveEventView {
     /// The background colour; `None`: the client's sky colour.
     pub clear: Option<Color>,
     pub hud: HudMask,
+    /// The camera turned about its view axis: (degrees, counter-clockwise as seen; seconds to get there from
+    /// where it is).
+    pub camera_roll: (f32, f32),
+    /// The camera's place and field of view (degrees) in place of the player's rig: set it every frame.
+    pub camera_override: Option<(Transform, f32)>,
+    /// The own player's character drawn upside down, turned about its middle (drawing only: the sim's body is
+    /// as it was).
+    pub body_upside_down: bool,
+    /// The own player is not drawn (with `Locomotion::Fly` and `CollisionOff`: a free spectator camera).
+    pub hide_body: bool,
 }
 
 impl Default for LiveEventView {
@@ -169,6 +179,10 @@ impl Default for LiveEventView {
             far: crate::scene::FAR,
             clear: None,
             hud: HudMask::default(),
+            camera_roll: (0.0, 0.0),
+            camera_override: None,
+            body_upside_down: false,
+            hide_body: false,
         }
     }
 }

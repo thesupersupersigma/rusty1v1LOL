@@ -15,26 +15,40 @@ mod world;
 const ID: &str = "test_event";
 /// The frames the gate is held after the match appears (a stand-in for loading a world).
 const LOADING_FRAMES: u32 = 30;
-/// The sim tick the event ends at.
-const END_TICK: u64 = 200;
 
-fn view() -> LiveEventView {
-    LiveEventView {
+/// The view at the start, and its switches by sim tick (`world::hooks_at` has the hooks that go with them).
+fn view_at(tick: u64) -> LiveEventView {
+    let mut v = LiveEventView {
         own_sun: true,
         far: 50_000.0,
         clear: Some(Color::srgb(0.05, 0.07, 0.15)),
         hud: HudMask::ALL,
+        // Back level over half a second after a roll.
+        camera_roll: (0.0, 0.5),
+        ..default()
+    };
+    if (230..270).contains(&tick) {
+        (v.camera_roll, v.body_upside_down) = ((30.0, 1.0), true);
     }
+    v.hide_body = (270..320).contains(&tick);
+    if (300..320).contains(&tick) {
+        let at =
+            Transform::from_xyz(60.0, 70.0, 140.0).looking_at(Vec3::new(0.0, 0.0, 30.0), Vec3::Y);
+        v.camera_override = Some((at, 55.0));
+    }
+    v
 }
 
 /// What the event spawned: drawn parts of a solid group.
 #[derive(Component)]
 struct Part(rusty1v1_client::GroupId);
 
-/// The event's state in a match: frames since it appeared, whether the end was sent.
+/// The event's state in a match: frames since it appeared, the last tick whose hooks were sent, whether the end
+/// was sent.
 #[derive(Resource, Default)]
 struct Event {
     frames: u32,
+    tick: u64,
     ended: bool,
 }
 
@@ -70,10 +84,10 @@ fn ours(flow: &Flow) -> bool {
     flow.mode == ID && flow.phase != Phase::Menu
 }
 
-/// Before the match appears: the view `scene` sets it up with.
-fn prepare(flow: Res<Flow>, mut view: ResMut<LiveEventView>) {
-    if ours(&flow) && *view != self::view() {
-        *view = self::view();
+/// Before the match appears: the view `scene` sets it up with (a later change applies too).
+fn prepare(flow: Res<Flow>, sim: Option<Res<Sim>>, mut view: ResMut<LiveEventView>) {
+    if ours(&flow) && sim.is_none() && *view != view_at(0) {
+        *view = view_at(0);
     }
 }
 
@@ -142,20 +156,35 @@ fn start(
     ));
 }
 
-/// Releases the gate once "loaded", then ends the event at `END_TICK`.
+/// Releases the gate once "loaded", sends each tick's hooks, switches the view, and ends the event at
+/// `world::END`.
 fn run(
     mut event: ResMut<Event>,
     mut gate: ResMut<MatchGate>,
-    sim: Res<Sim>,
+    mut sim: ResMut<Sim>,
+    mut view: ResMut<LiveEventView>,
     mut end: MessageWriter<LiveEventEnd>,
 ) {
     event.frames += 1;
     if event.frames == LOADING_FRAMES {
         gate.release(ID);
     }
-    if sim.world().tick >= END_TICK && !event.ended {
+    let now = sim.world().tick;
+    for t in event.tick + 1..=now {
+        for h in world::hooks_at(t) {
+            if let Err(e) = sim.hook(None, h) {
+                error!("test_event: {e}");
+            }
+        }
+    }
+    event.tick = event.tick.max(now);
+    let want = view_at(now);
+    if *view != want {
+        *view = want;
+    }
+    if now >= world::END && !event.ended {
         event.ended = true;
-        info!("test_event: the end at tick {}", sim.world().tick);
+        info!("test_event: the end at tick {now}");
         end.write(LiveEventEnd);
     }
 }

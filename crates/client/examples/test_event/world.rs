@@ -95,3 +95,73 @@ pub fn world(s: &mut WorldSetup) {
     s.spawns = vec![(SPAWN, 0.0)];
     s.step_height = Some(STEP_HEIGHT);
 }
+
+/// The tick the event ends at (`LiveEventEnd`).
+pub const END: u64 = 360;
+
+/// What happens when, by sim tick (20 a second): every player hook once at least. The view switches that go
+/// with them are the example's (`main.rs`).
+pub fn hooks_at(tick: u64) -> Vec<rusty1v1_sim::hooks::PlayerHook> {
+    use rusty1v1_sim::hooks::{Bounce, Locomotion, PlayerHook as H, Push};
+    match tick {
+        // A push towards the steps: up them at 0.45 m.
+        20 => vec![H::Push(Some(Push {
+            acceleration: 8.0,
+            direction: Vec3::NEG_Z,
+            secs: 2.0,
+            friction: 2.0,
+            max_acceleration: 12.0,
+        }))],
+        // Launched, then falling slowly.
+        70 => vec![H::SetVerticalVelocity(12.0)],
+        75 => vec![H::GravityScale(0.3)],
+        // Bouncing, lower each time.
+        110 => vec![
+            H::GravityScale(1.0),
+            H::Bounce(Some(Bounce {
+                up: 8.0,
+                decay: 0.6,
+                rearm: 0.3,
+                gravity: 1.0,
+            })),
+        ],
+        // Thrown towards the field of boxes, which goes away under the body and comes back.
+        150 => vec![H::Bounce(None), H::SetVelocity(Vec3::new(8.0, 9.0, 8.0))],
+        160 => vec![H::SolidGroup(FIELD, false)],
+        175 => vec![H::SolidGroup(FIELD, true)],
+        // High up, gliding down.
+        180 => vec![
+            H::Teleport(Vec3::new(-85.0, 40.0, 55.0)),
+            H::Locomotion(Locomotion::Glide),
+        ],
+        // Swimming in the air, the camera rolled and the body upside down (`main.rs`).
+        230 => vec![
+            H::Locomotion(Locomotion::Swim),
+            H::GravityScale(0.05),
+            H::SpeedScale(1.5),
+        ],
+        // A free spectator: flying, through everything, hidden; inputs other than looking locked; the hill
+        // switched off.
+        270 => vec![
+            H::Locomotion(Locomotion::Fly),
+            H::CollisionOff(4.0),
+            H::InputLock {
+                jump: true,
+                crouch: true,
+                steer: false,
+                fire: true,
+            },
+            H::SolidGroup(HILL, false),
+        ],
+        // Back to normal at the spawn, with a higher jump to keep.
+        320 => vec![
+            H::Reset,
+            H::SolidGroup(HILL, true),
+            H::Teleport(SPAWN),
+            H::JumpSpeed(Some(9.0)),
+        ],
+        // The camera's own shot is the example's (`main.rs`); collisions back on now.
+        330 => vec![H::CollisionOff(0.0)],
+        _ => Vec::new(),
+    }
+}

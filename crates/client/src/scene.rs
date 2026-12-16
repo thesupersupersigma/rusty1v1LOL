@@ -540,7 +540,11 @@ pub(crate) fn avatars(
     art: Option<Res<CharacterArt>>,
     rigs: Res<Rigs>,
     // A system takes 16 parameters: these two share one.
-    (skins, fading): (Option<Res<Skins>>, Option<Res<crate::skin_fx::Fading>>),
+    (skins, fading, live): (
+        Option<Res<Skins>>,
+        Option<Res<crate::skin_fx::Fading>>,
+        Res<crate::external::LiveEventView>,
+    ),
     mut toons: ResMut<Assets<crate::toon::ToonMaterial>>,
 ) {
     let cfg = &sim.world().cfg;
@@ -596,6 +600,12 @@ pub(crate) fn avatars(
         if let Ok(mut t) = transforms.get_mut(view.root) {
             t.translation = sim.feet(a.id, alpha.0);
             t.rotation = Quat::from_rotation_y(yaw);
+            // An external mode turns the own character over about its middle (Task 26; drawing only).
+            if mine && live.body_upside_down {
+                let middle = cfg.player.body.capsule.height * cfg.player.body.root_scale / 2.0;
+                t.translation.y += 2.0 * middle;
+                t.rotation *= Quat::from_rotation_z(std::f32::consts::PI);
+            }
         }
         if let Ok(mut v) = visibility.get_mut(view.root) {
             // A dead body stays while it dissolves (`PlayerEffects.ApplyDestroyEffect`, Task 20).
@@ -739,7 +749,19 @@ pub fn camera(
     held: Res<HeldCamera>,
     match_ui: Option<Res<crate::matchui::MatchUi>>,
     camera: Single<(&mut Transform, &mut Projection), With<MainCamera>>,
+    (view, mut roll): (Res<crate::external::LiveEventView>, Local<Roll>),
 ) {
+    // An external mode's camera (Task 26): its own place, or the rig turned about the view axis.
+    if let Some((at, fov)) = view.camera_override {
+        let (mut transform, mut projection) = camera.into_inner();
+        *transform = at;
+        if let Projection::Perspective(p) = &mut *projection {
+            p.fov = fov.to_radians();
+        }
+        hidden.0 = view.hide_body;
+        return;
+    }
+    let roll = roll.towards(view.camera_roll, time.delta_secs());
     // Spectating (Battle Royale, `SpectateManager.SetSpectateTarget` → `TPCamera.SetMainTarget`): the target's
     // own view (`SpectateCameraMode.FollowAim`, the scene's `_defaultCameraMode` 0), from the sim.
     let target = match_ui.and_then(|m| m.spectating);
@@ -762,21 +784,78 @@ pub fn camera(
     *h += (target - *h) * (CROUCH_LERP_RATE * time.delta_secs()).min(1.0);
     let feet = sim.feet(sim.me, alpha.0);
     let pivot = feet + Vec3::Y * *h;
-    let view = sim.camera(pivot, look.yaw, look.pitch, alpha.0);
+    let sight = sim.camera(pivot, look.yaw, look.pitch, alpha.0);
     let (ha, hb, _) = sim.world().hitboxes(a).0;
     let head = feet + ((ha + hb) / 2.0 - a.pos);
     // The sniper scope fades the player too (`UpdateScopeState`).
-    hidden.0 = head.distance(view.position) < BODY_HIDE_DISTANCE || sim.scoped();
+    hidden.0 = head.distance(sight.position) < BODY_HIDE_DISTANCE || sim.scoped();
     let (mut transform, mut projection) = camera.into_inner();
-    let (yaw, pitch) = rusty1v1_sim::camera::angles(view.forward);
+    let (yaw, pitch) = rusty1v1_sim::camera::angles(sight.forward);
     *transform =
-        Transform::from_translation(view.position).with_rotation(Look { yaw, pitch }.rotation());
+        Transform::from_translation(sight.position).with_rotation(Look { yaw, pitch }.rotation());
     if let Some(held) = held.0 {
         *transform = held;
         hidden.0 = false;
     }
+    if roll != 0.0 {
+        transform.rotate_local_z(roll.to_radians());
+    }
+    hidden.0 |= view.hide_body;
     if let Projection::Perspective(p) = &mut *projection {
-        p.fov = view.fov_deg.to_radians();
+        p.fov = sight.fov_deg.to_radians();
+    }
+}
+
+/// An external mode's view set or changed once the match is there (`LiveEventView`; `setup` reads it when the
+/// match appears): the far plane, the clear colour, the client's sun.
+fn live_view(
+    mut commands: Commands,
+    view: Res<crate::external::LiveEventView>,
+    mut cameras: Query<(&mut Camera, &mut Projection), With<MainCamera>>,
+    suns: Query<Entity, With<crate::render20::Sun>>,
+) {
+    for (mut camera, mut projection) in &mut cameras {
+        camera.clear_color = view
+            .clear
+            .map_or(ClearColorConfig::Default, ClearColorConfig::Custom);
+        if let Projection::Perspective(p) = &mut *projection {
+            p.far = view.far;
+        }
+    }
+    if view.own_sun {
+        suns.iter().for_each(|s| commands.entity(s).despawn());
+    }
+}
+
+/// The camera's roll on its way to `LiveEventView::camera_roll`: where it started, where it goes, the time taken.
+#[derive(Default)]
+pub struct Roll {
+    from: f32,
+    to: f32,
+    secs: f32,
+    t: f32,
+}
+
+impl Roll {
+    /// The roll (degrees) this frame, `dt` later, for the target `(degrees, seconds)`.
+    fn towards(&mut self, (to, secs): (f32, f32), dt: f32) -> f32 {
+        if to != self.to {
+            *self = Self {
+                from: self.now(),
+                to,
+                secs,
+                t: 0.0,
+            };
+        }
+        self.t += dt;
+        self.now()
+    }
+
+    fn now(&self) -> f32 {
+        if self.secs <= 0.0 || self.t >= self.secs {
+            return self.to;
+        }
+        self.from + (self.to - self.from) * self.t / self.secs
     }
 }
 
@@ -831,6 +910,12 @@ impl Plugin for ScenePlugin {
             .add_systems(Update, setup.run_if(resource_added::<Sim>))
             .add_systems(Update, begin_frame.in_set(SceneSet::Sync))
             .add_systems(Update, prop_meshes)
+            .add_systems(
+                Update,
+                live_view
+                    .in_set(SceneSet::Draw)
+                    .run_if(resource_changed::<crate::external::LiveEventView>),
+            )
             .add_systems(Update, scene_parts.in_set(SceneSet::Draw))
             // The camera first: it decides whether the own player is drawn.
             .add_systems(Update, (camera, avatars).chain().in_set(SceneSet::Draw));
@@ -840,6 +925,18 @@ impl Plugin for ScenePlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_roll_gets_there_in_its_time() {
+        let mut r = Roll::default();
+        assert_eq!(r.towards((0.0, 0.5), 0.1), 0.0);
+        assert_eq!(r.towards((30.0, 1.0), 0.25), 7.5);
+        assert_eq!(r.towards((30.0, 1.0), 0.75), 30.0);
+        assert_eq!(r.towards((30.0, 1.0), 0.75), 30.0);
+        // Back from where it is, over the new time; no time is at once.
+        assert_eq!(r.towards((0.0, 0.5), 0.25), 15.0);
+        assert_eq!(r.towards((10.0, 0.0), 0.0), 10.0);
+    }
 
     #[test]
     #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
