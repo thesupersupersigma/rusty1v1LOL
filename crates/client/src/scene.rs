@@ -266,6 +266,7 @@ fn prop_meshes(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn setup(
     mut commands: Commands,
     sim: Res<Sim>,
@@ -274,32 +275,41 @@ fn setup(
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut toons: ResMut<Assets<ToonMaterial>>,
     server: Res<AssetServer>,
+    view: Res<crate::external::LiveEventView>,
 ) {
     let cfg = &sim.world().cfg;
     commands.spawn((
         MainCamera,
         Camera3d::default(),
+        Camera {
+            clear_color: view
+                .clear
+                .map_or(ClearColorConfig::Default, ClearColorConfig::Custom),
+            ..default()
+        },
         Projection::from(PerspectiveProjection {
             fov: cfg.player.camera.fov_deg.to_radians(),
             near: cfg.player.camera.near,
-            far: 1000.0,
+            far: view.far,
             ..default()
         }),
         Tonemapping::AcesFitted,
         msaa(),
         Transform::default(),
     ));
-    // A sun from the south-west and above: the spawn views see lit sides. Only one, because WebGL2
-    // supports a single directional light; the ambient light keeps the other sides readable. `render20`
-    // gives it the scene's own values (Task 20).
-    commands.spawn((
-        crate::render20::Sun,
-        DirectionalLight {
-            illuminance: 7_500.0,
-            ..default()
-        },
-        Transform::from_rotation(Quat::from_euler(EulerRot::YXZ, -2.2, -0.9, 0.0)),
-    ));
+    // A sun from the south-west and above: the spawn views see lit sides. One is enough on every map (the
+    // ambient light keeps the other sides readable); `render20` gives it the scene's own values (Task 20). An
+    // external mode may bring its own lights instead (`LiveEventView::own_sun`).
+    if !view.own_sun {
+        commands.spawn((
+            crate::render20::Sun,
+            DirectionalLight {
+                illuminance: 7_500.0,
+                ..default()
+            },
+            Transform::from_rotation(Quat::from_euler(EulerRot::YXZ, -2.2, -0.9, 0.0)),
+        ));
+    }
 
     // The ground cube of NormalMap, toon-shaded with `Ground08.mat`'s numbers and tiling
     // (`docs/port/assets.md`).
@@ -787,6 +797,9 @@ pub fn old_ambient() -> GlobalAmbientLight {
         ..default()
     }
 }
+
+/// The camera's far plane, metres, unless an external mode sets one (`LiveEventView::far`).
+pub const FAR: f32 = 1000.0;
 
 /// `--camera`: the camera stays where it was put, and the own player is drawn (screenshots).
 #[derive(Resource, Default)]

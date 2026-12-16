@@ -163,9 +163,9 @@ pub const WINS: u64 = 12801669228294144;
 /// `social.rs`'s (signed in only).
 const TOP_HIDDEN: &[&str] = &["CurrenicesHolder"];
 
-/// Modes this port can start (`docs/port/ui.md` §3).
-pub fn playable(mode: &str) -> bool {
-    PLAYABLE.contains(&mode)
+/// Modes this port can start (`docs/port/ui.md` §3), and the external ones (`external.rs`).
+pub fn playable(modes: &crate::external::GameModes, mode: &str) -> bool {
+    PLAYABLE.contains(&mode) || modes.get(mode).is_some()
 }
 
 /// The modes this version plays (`docs/port/modes-plan.md` §5): Practice, wave 1 (Task 11) and wave 2
@@ -558,6 +558,7 @@ pub fn mode_display(ui: &Ui, mode: &str) -> String {
 }
 
 /// Starts the selected mode: offline at once, online through the server's queue.
+#[allow(clippy::too_many_arguments)]
 pub fn play(
     commands: &mut Commands,
     flow: &mut Flow,
@@ -566,6 +567,7 @@ pub fn play(
     profile: &Profile,
     mode: &ModeInfo,
     purse: &crate::wallet::Purse,
+    external: Option<&crate::external::ExternalMode>,
 ) {
     let name = profile.name.clone().unwrap_or_else(|| setup.name.clone());
     let skin = setup
@@ -582,8 +584,14 @@ pub fn play(
         .as_deref()
         .or(profile.champion.as_deref())
         .unwrap_or_default();
-    flow.mode = mode.mode_name.clone();
-    let joining = if mode.is_offline {
+    flow.mode = external.map_or_else(|| mode.mode_name.clone(), |e| e.id.clone());
+    // An external mode plays its base row's rules in its own world, offline (`external.rs`).
+    let setup_world = external.map(|e| {
+        let mut s = rusty1v1_sim::WorldSetup::default();
+        (e.world)(&mut s);
+        s
+    });
+    let joining = if mode.is_offline || external.is_some() {
         match Joining::offline(
             &game.data,
             &mode.mode_name,
@@ -596,6 +604,7 @@ pub fn play(
                 profile.pickaxe.as_deref().unwrap_or_default(),
                 champion,
             ),
+            setup_world,
         ) {
             Ok(mut j) => {
                 // The signed-in account's champion levels, as last fetched (Task 17).
@@ -655,6 +664,7 @@ fn clicks(
     mut account: ResMut<crate::account::Account>,
     social: Res<crate::social::Social>,
     purse: Res<crate::wallet::Purse>,
+    modes: Res<crate::external::GameModes>,
 ) {
     let mut joining = joining;
     for c in clicked.read() {
@@ -672,17 +682,27 @@ fn clicks(
             // In a party the leader's Play goes through the backend first (`social.rs`).
             ("lobby", "PlayButton") if flow.phase == Phase::Menu && !social.in_party() => {
                 let mode = profile.mode.clone();
-                match game.data.modes.mode(&mode).filter(|_| playable(&mode)) {
+                let info = modes.info(&game.data, &mode);
+                match info.filter(|_| playable(&modes, &mode)) {
                     // Still signing in: Play as soon as that is done (`play_again`, with the loader).
-                    Some(_)
-                        if account.settling()
-                            && !game.data.modes.mode(&mode).is_some_and(|m| m.is_offline) =>
-                    {
+                    Some(m) if account.settling() && !m.is_offline => {
                         flow.mode = mode;
                         flow.play_again = Some(0.0);
                         flow.dirty = true;
                     }
-                    Some(m) => play(&mut commands, &mut flow, &game, &setup, &profile, m, &purse),
+                    Some(m) => {
+                        let ext = modes.get(&mode);
+                        play(
+                            &mut commands,
+                            &mut flow,
+                            &game,
+                            &setup,
+                            &profile,
+                            m,
+                            &purse,
+                            ext,
+                        )
+                    }
                     None => commands.insert_resource(JoinFailed(format!(
                         "{mode} is not playable in this version"
                     ))),
@@ -896,6 +916,9 @@ fn leave(world: &mut World) {
     world.insert_resource(crate::character::Rigs::default());
     world.insert_resource(crate::scene::Hidden::default());
     world.insert_resource(crate::input::Controls::default());
+    // An external mode's view and holds end with its match.
+    world.insert_resource(crate::external::LiveEventView::default());
+    world.insert_resource(crate::external::MatchGate::default());
     let keep: std::collections::HashSet<Entity> = world
         .resource::<Flow>()
         .before_match
@@ -940,7 +963,11 @@ fn play_again(
     game: Res<Game>,
     setup: Res<MatchSetup>,
     profile: Res<Profile>,
-    (account, purse): (Res<crate::account::Account>, Res<crate::wallet::Purse>),
+    (account, purse, modes): (
+        Res<crate::account::Account>,
+        Res<crate::wallet::Purse>,
+        Res<crate::external::GameModes>,
+    ),
 ) {
     let Some(left) = flow.play_again else { return };
     let left = left - time.delta_secs();
@@ -955,8 +982,18 @@ fn play_again(
         return;
     }
     let mode = flow.mode.clone();
-    if let Some(m) = game.data.modes.mode(&mode) {
-        play(&mut commands, &mut flow, &game, &setup, &profile, m, &purse);
+    if let Some(m) = modes.info(&game.data, &mode) {
+        let ext = modes.get(&mode);
+        play(
+            &mut commands,
+            &mut flow,
+            &game,
+            &setup,
+            &profile,
+            m,
+            &purse,
+            ext,
+        );
     }
 }
 
@@ -1113,6 +1150,8 @@ mod tests {
             ..MatchSetup::default()
         };
         assert_eq!(server_url(&flag, &p), "ws://h:1");
+        let modes = crate::external::GameModes::default();
+        let playable = |m| playable(&modes, m);
         assert!(playable("1v1") && playable("Practice") && playable("BoxFight_1v1"));
         assert!(
             playable("Showdown") && !playable("Gulag"),

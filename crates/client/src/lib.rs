@@ -35,6 +35,7 @@ mod debug;
 mod edit;
 mod emote_view;
 mod events;
+pub mod external;
 mod flying_icons;
 mod fx;
 mod hud;
@@ -89,7 +90,11 @@ use bevy::winit::WinitSettings;
 use rusty1v1_sim::script::Scenario;
 
 pub use cli::{parse, Cli};
-pub use menu::{Flow, Phase};
+pub use external::{
+    ExternalMode, GameModes, GroupId, HudMask, LiveEventEnd, LiveEventView, MatchGate, WorldSetup,
+};
+pub use menu::{Flow, Leave, Phase};
+pub use sim::Sim;
 
 /// Code run on the client's `App` while it is built.
 pub type AppHook = Box<dyn FnOnce(&mut App)>;
@@ -331,6 +336,7 @@ pub fn app(cli: Cli, hooks: ClientHooks) -> App {
             news::NewsPlugin,
             leaderboards::LeaderboardsPlugin,
             events::EventsPlugin,
+            external::ExternalModesPlugin,
         ))
         .add_systems(
             Update,
@@ -380,10 +386,34 @@ fn tick(
     capture: Res<capture::Capture>,
     props: Query<(), With<scene::PropMesh>>,
     skins: Option<Res<skins::Skins>>,
+    (gate, mut texts, mut held): (
+        Res<external::MatchGate>,
+        Query<&mut Text, With<boot::LoadingText>>,
+        Local<bool>,
+    ),
 ) {
     // Every match warms up again (Play again opens a new room, perhaps on another map).
     if sim.is_added() {
         *warm = Warm::default();
+    }
+    // A mode still getting ready (`MatchGate`): the clock stands still and its reason shows.
+    if let Some(why) = gate.reason() {
+        if texts.is_empty() {
+            commands.spawn(boot::loading_text(why));
+        }
+        for mut t in &mut texts {
+            if t.0 != why {
+                t.0 = why.to_owned();
+            }
+        }
+        *warm = Warm::default();
+        *held = true;
+        sim.advance(std::time::Duration::ZERO, Some(0), default);
+        return;
+    }
+    // Released: lockstep runs have no warm-up to take the text away.
+    if std::mem::take(&mut *held) && lockstep.0 {
+        screen.iter().for_each(|e| commands.entity(e).despawn());
     }
     // The map's art and the roster's skins first (they load with the match, `skins.rs`): no time
     // limit, a failed file stops waiting too.

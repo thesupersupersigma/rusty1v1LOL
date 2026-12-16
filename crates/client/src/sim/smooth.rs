@@ -124,6 +124,7 @@ pub fn run_nudged(frames: Frames, net: Net, mut nudge: Option<Vec3>) -> Report {
                 None,
                 "Player",
                 (&skin, "", CHAMPION),
+                None,
             )
             .unwrap();
             assert!(j.poll());

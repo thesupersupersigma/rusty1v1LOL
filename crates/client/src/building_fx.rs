@@ -493,9 +493,10 @@ struct State {
 fn touches_ground(sim: &Sim, pos: Vec3) -> bool {
     let w = sim.world();
     let r = w.cfg.building.constants.size_xy / 2.0;
+    let reach = Vec3::splat(r + 0.01);
     w.cfg
         .static_solids
-        .iter()
+        .near(pos - reach, pos + reach)
         .any(|s| s.sphere_contact(pos, r).is_some())
 }
 

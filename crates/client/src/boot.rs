@@ -385,16 +385,21 @@ fn start(mut commands: Commands, server: Res<AssetServer>) {
             .collect(),
         art: None,
     });
-    commands.spawn((
+    commands.spawn(loading_text("Loading..."));
+}
+
+/// The loading text's entity, saying `what`.
+pub fn loading_text(what: &str) -> impl Bundle {
+    (
         LoadingText,
-        Text::new("Loading..."),
+        Text::new(what),
         Node {
             position_type: PositionType::Absolute,
             left: px(16),
             bottom: px(16),
             ..default()
         },
-    ));
+    )
 }
 
 /// Shows why the game cannot start; natively also quits with a failure code.
@@ -827,6 +832,10 @@ fn finish(
     mut exit: MessageWriter<AppExit>,
     ui: Option<Res<crate::ui::Ui>>,
     ui_failed: Option<Res<crate::ui::UiFailed>>,
+    (modes, flow): (
+        Res<crate::external::GameModes>,
+        Option<ResMut<crate::menu::Flow>>,
+    ),
 ) {
     let Some(loading) = loading else { return };
     let Some(art) = &loading.art else { return };
@@ -937,9 +946,17 @@ fn finish(
         if let Some(s) = script {
             s.configure(&mut data);
         }
+        // `--mode <id>` of an external game mode: its base row in its own world.
+        let external = modes
+            .get(&mode)
+            .filter(|_| data.modes.mode(&mode).is_none());
+        if let Some(mut f) = flow {
+            f.mode.clone_from(&mode);
+        }
+        let room_mode = external.map_or(mode.as_str(), |e| e.base.as_str());
         match Joining::offline(
             &data,
-            &mode,
+            room_mode,
             seed,
             steps,
             setup.netsim,
@@ -949,6 +966,7 @@ fn finish(
                 setup.pickaxe.as_deref().unwrap_or_default(),
                 champion,
             ),
+            external.and_then(|e| modes.setup(&e.id)),
         ) {
             Ok(mut j) => {
                 info!("match: mode {mode}, seed {seed}");

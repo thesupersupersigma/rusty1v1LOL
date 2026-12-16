@@ -86,8 +86,9 @@ impl Joining {
         netsim: Option<NetSim>,
         name: &str,
         look: (&str, &str, &str),
+        setup: Option<rusty1v1_sim::WorldSetup>,
     ) -> Result<Self, String> {
-        let room = Room::new(data, mode, seed, 1).map_err(|e| e.to_string())?;
+        let room = Room::local(data, mode, seed, setup.as_ref()).map_err(|e| e.to_string())?;
         let mut local = Host::new(room);
         let (server_end, client_end) = pair(netsim, seed);
         local.add(Box::new(server_end));
@@ -100,7 +101,8 @@ impl Joining {
             "",
             None,
             min_lead,
-        );
+        )
+        .with_setup(setup);
         Ok(Self {
             session,
             local: Some(local),
@@ -633,6 +635,7 @@ pub(crate) mod tests {
             None,
             "Player",
             (&skin, "", ""),
+            None,
         )
         .unwrap();
         assert!(j.poll(), "offline join takes one exchange");
@@ -742,6 +745,7 @@ pub(crate) mod tests {
                 None,
                 "Player",
                 (&data.skins.default, "", champion),
+                None,
             )
             .unwrap();
             assert!(j.poll());
@@ -765,7 +769,8 @@ pub(crate) mod tests {
         let d = data();
         let look = (d.skins.default.as_str(), "", "lol.1v1.champions.violet");
         let level = |levels: Option<&[(&str, u8)]>| {
-            let mut j = Joining::offline(&d, "Practice", 0, None, None, "Player", look).unwrap();
+            let mut j =
+                Joining::offline(&d, "Practice", 0, None, None, "Player", look, None).unwrap();
             if let Some(l) = levels {
                 j.set_levels(l.iter().map(|(c, n)| (c.to_string(), *n)).collect());
             }

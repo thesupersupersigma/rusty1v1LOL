@@ -106,6 +106,14 @@ pub fn cascades(s: &SunShadows, web: bool) -> (CascadeShadowConfig, usize) {
     (config, side as usize)
 }
 
+/// A WebGL2-class device (Bevy gives it one shadow cascade): no storage buffers in shaders, read from the device
+/// at run time, so a WebGPU build gets its cascades. Without a device (tests), the web build is WebGL2.
+pub fn gl_class(device: Option<&bevy::render::renderer::RenderDevice>) -> bool {
+    device.map_or(cfg!(target_arch = "wasm32"), |d| {
+        d.limits().max_storage_buffers_per_shader_stage == 0
+    })
+}
+
 /// URP's biases are in shadow-map texels; Bevy's normal bias too, its depth bias is in metres for all cascades.
 /// A texel of the first cascade is about twice its far bound over the map's side (the sphere round a 50 degree,
 /// 16:9 view slice) **(inferred)**.
@@ -137,8 +145,13 @@ fn apply(
     mut ambient: ResMut<GlobalAmbientLight>,
     mut shadow_map: ResMut<DirectionalLightShadowMap>,
     mut toon: ResMut<ToonScene>,
+    (view, device): (
+        Res<crate::external::LiveEventView>,
+        Option<Res<bevy::render::renderer::RenderDevice>>,
+    ),
 ) {
-    if new.is_empty() && !profile.is_changed() {
+    // An external mode that lights its scene itself keeps its own light settings.
+    if new.is_empty() && !profile.is_changed() || view.own_sun {
         return;
     }
     let high = profile.settings.quality >= HIGH;
@@ -166,7 +179,7 @@ fn apply(
         }
         light.shadow_maps_enabled = shadows.is_some();
         if let Some(s) = shadows {
-            let (c, side) = cascades(s, cfg!(target_arch = "wasm32"));
+            let (c, side) = cascades(s, gl_class(device.as_deref()));
             (light.shadow_depth_bias, light.shadow_normal_bias) = biases(s, &c, side);
             *config = c;
             if shadow_map.size != side {

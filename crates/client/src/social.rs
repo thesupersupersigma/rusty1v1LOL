@@ -281,6 +281,7 @@ fn poll(
                                     &profile,
                                     m,
                                     &purse,
+                                    None,
                                 );
                             }
                         }
@@ -316,6 +317,7 @@ fn follow(
     mut flow: ResMut<Flow>,
     (game, setup, purse): (Res<Game>, Res<MatchSetup>, Res<crate::wallet::Purse>),
     joining: Option<ResMut<Joining>>,
+    modes: Res<crate::external::GameModes>,
 ) {
     let Some(state) = social.state.clone() else {
         return;
@@ -343,7 +345,10 @@ fn follow(
     };
     let leader = Some(party.leader) == me;
     if leader {
-        if social.mode_sent.as_deref() != Some(profile.mode.as_str()) && party.mode != profile.mode
+        // An external mode is the leader's own (played alone): the party keeps the mode it had.
+        if social.mode_sent.as_deref() != Some(profile.mode.as_str())
+            && party.mode != profile.mode
+            && modes.get(&profile.mode).is_none()
         {
             social.mode_sent = Some(profile.mode.clone());
             let body = serde_json::json!({"mode": profile.mode});
@@ -367,7 +372,16 @@ fn follow(
             social.queue_seen = seq;
             if let Some(m) = game.data.modes.mode(&q.mode) {
                 info!("party: queueing for {} with the leader", q.mode);
-                crate::menu::play(&mut commands, &mut flow, &game, &setup, &profile, m, &purse);
+                crate::menu::play(
+                    &mut commands,
+                    &mut flow,
+                    &game,
+                    &setup,
+                    &profile,
+                    m,
+                    &purse,
+                    None,
+                );
                 social.queued_by_party = true;
             }
         }
@@ -549,6 +563,7 @@ fn clicks(
     (game, setup, purse): (Res<Game>, Res<MatchSetup>, Res<crate::wallet::Purse>),
     mut commands: Commands,
     ui: Res<Ui>,
+    modes: Res<crate::external::GameModes>,
 ) {
     let me = account.me.as_ref().map(|m| m.id);
     let field = |screen: &str, path: &str, fields: &mut Query<&mut TextField>| {
@@ -577,8 +592,9 @@ fn clicks(
             }
             ("lobby", "PlayButton") if flow.phase == Phase::Menu && social.in_party() => {
                 let mode = profile.mode.clone();
-                match game.data.modes.mode(&mode) {
-                    // Offline modes are played alone (the original's private party room for them: left out).
+                match modes.info(&game.data, &mode) {
+                    // Offline modes are played alone (the original's private party room for them: left out),
+                    // external ones too (`external.rs`: their base is offline).
                     Some(m) if m.is_offline => crate::menu::play(
                         &mut commands,
                         &mut flow,
@@ -587,8 +603,9 @@ fn clicks(
                         &profile,
                         m,
                         &purse,
+                        modes.get(&mode),
                     ),
-                    Some(_) if crate::menu::playable(&mode) => {
+                    Some(_) if crate::menu::playable(&modes, &mode) => {
                         let body = serde_json::json!({"mode": mode});
                         social.send(&account, &profile, "/party/play", body, Then::Play(mode));
                     }

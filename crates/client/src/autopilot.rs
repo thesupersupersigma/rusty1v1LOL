@@ -138,6 +138,12 @@ fn find(
     screen: &str,
     path: &str,
 ) -> Option<Entity> {
+    // A copy spawned as a tree of its own (`choose_mode/Casual/SmallButtons/extra5`): its nodes by the full path.
+    let full = format!("{screen}/{path}");
+    let copies = trees.iter().filter_map(|(_, t)| {
+        let rest = full.strip_prefix(t.screen.as_str())?.strip_prefix('/')?;
+        t.get(rest)
+    });
     trees
         .iter()
         .filter(|(_, t)| t.screen == screen)
@@ -156,6 +162,7 @@ fn find(
                 )
                 .collect::<Vec<_>>()
         })
+        .chain(copies)
         .find(|&e| shown(e, nodes))
 }
 

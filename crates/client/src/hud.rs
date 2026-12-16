@@ -1646,6 +1646,55 @@ fn notes(
     toast.left -= time.delta_secs();
 }
 
+/// The HUD's parts each part of [`crate::external::HudMask`] switches off (Task 26).
+const MASK_HEALTH: &[&str] = &[
+    "WebProV1/HealthBar",
+    "WebProV1/DuosHolder",
+    "WebProV1/BuildingAmmo",
+];
+const MASK_WEAPONS: &[&str] = &[
+    "WebProV1/Weapons",
+    "WebProV1/Buildings",
+    "WebProV1/AmmoContainer",
+    "WebProV1/Abilities",
+    "WebProV1/UltimateSlotUI",
+    "CrosshairContainer",
+];
+const MASK_STORM: &[&str] = &["WebProV1/Minimap", "ZoneMessage", "InsideZoneWarning"];
+const MASK_SCOREBOARD: &[&str] = &["KillFeed", "WebProV1/PlayerCounter"];
+
+/// An external mode's [`crate::external::HudMask`]: what it switches off stays off, whatever `update` showed
+/// this frame; the team scores and the scoreboard (`arena_hud.rs`) too.
+fn mask(
+    view: Res<crate::external::LiveEventView>,
+    hud: Res<Hud>,
+    trees: Query<&Tree>,
+    mut nodes: Query<&mut Node>,
+) {
+    let m = view.hud;
+    let Ok(tree) = trees.get(hud.tree) else {
+        return;
+    };
+    for (off, paths) in [
+        (m.health, MASK_HEALTH),
+        (m.weapons, MASK_WEAPONS),
+        (m.storm, MASK_STORM),
+        (m.scoreboard, MASK_SCOREBOARD),
+    ] {
+        for p in paths.iter().filter(|_| off) {
+            crate::menu::set_display(&mut nodes, tree.get(p), false);
+        }
+    }
+    if m.scoreboard {
+        let boards = trees
+            .iter()
+            .filter(|t| matches!(t.screen.as_str(), "team_scores" | "scoreboard"));
+        for root in boards.map(|t| t.get("")).collect::<Vec<_>>() {
+            crate::menu::set_display(&mut nodes, root, false);
+        }
+    }
+}
+
 pub struct HudPlugin;
 
 impl Plugin for HudPlugin {
@@ -1660,7 +1709,7 @@ impl Plugin for HudPlugin {
             .add_systems(Update, events.in_set(SceneSet::Sync))
             .add_systems(
                 Update,
-                (prepare, update, animate, fit)
+                (prepare, update, animate, fit, mask)
                     .chain()
                     .in_set(SceneSet::Draw)
                     .run_if(resource_exists::<Hud>)
