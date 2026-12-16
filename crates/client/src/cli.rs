@@ -3,7 +3,7 @@ use rusty1v1_protocol::transport::NetSim;
 use std::path::PathBuf;
 
 pub const USAGE: &str =
-    "usage: rusty1v1 [--mode <name>] [--seed <n>] [--assets <dir>] [--windowed <W>x<H>]
+    "usage: rusty1v1 [--mode <name>] [--seed <n>] [--assets <dir>] [--data <dir>] [--windowed <W>x<H>]
                 [--script <scenario.ron>] [--screenshot <file.png> --screenshot-at <tick>]...
                 [--exit-at <tick>] [--connect ws://<host>:<port> [--name <name>]]
                 [--netsim latency=80ms,jitter=20ms,loss=2%] [--record <file.jsonl>]
@@ -15,6 +15,7 @@ pub const USAGE: &str =
   --seed            sim seed (default: 0, or the script's)
   --assets          asset folder with manifest.ron (default: assets/ next to the binary,
                     else ignored/assets)
+  --data            data folder with modes.ron (default: data/ next to the binary, else data/original)
   --windowed        window size (default 1280x720)
   --script          drive the player from a simcli scenario instead of keyboard and mouse
   --screenshot      save the frame of the tick given by the following --screenshot-at; repeatable
@@ -55,6 +56,7 @@ pub struct Cli {
     pub mode: Option<String>,
     pub seed: Option<u64>,
     pub assets: Option<PathBuf>,
+    pub data: Option<PathBuf>,
     pub window: Option<(u32, u32)>,
     pub script: Option<PathBuf>,
     /// (file, tick) pairs.
@@ -164,6 +166,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, String> {
             "--mode"
                 | "--seed"
                 | "--assets"
+                | "--data"
                 | "--windowed"
                 | "--script"
                 | "--screenshot"
@@ -193,6 +196,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, String> {
             "--mode" => cli.mode = Some(value),
             "--seed" => cli.seed = Some(number()?),
             "--assets" => cli.assets = Some(value.into()),
+            "--data" => cli.data = Some(value.into()),
             "--windowed" => {
                 cli.window =
                     Some(size(&value).ok_or_else(|| {
@@ -320,8 +324,9 @@ mod tests {
     fn defaults_and_all_flags() {
         assert_eq!(p("").unwrap(), Cli::default());
         assert!(!p("").unwrap().lockstep());
-        let c = p("--mode Arena --seed 7 --assets /a --windowed 800x600 --script s.ron --screenshot a.png --screenshot-at 5 --screenshot b.png --screenshot-at 9 --exit-at 9").unwrap();
+        let c = p("--mode Arena --seed 7 --assets /a --data /d --windowed 800x600 --script s.ron --screenshot a.png --screenshot-at 5 --screenshot b.png --screenshot-at 9 --exit-at 9").unwrap();
         assert_eq!(c.mode.as_deref(), Some("Arena"));
+        assert_eq!(c.data, Some(PathBuf::from("/d")));
         assert_eq!(
             (c.seed, c.window, c.exit_at),
             (Some(7), Some((800, 600)), Some(9))
@@ -361,6 +366,7 @@ mod tests {
             "--nope",
             "--seed",
             "--seed x",
+            "--data",
             "--skin",
             "--champion",
             "--camera 1,2,3",

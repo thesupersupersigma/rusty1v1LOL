@@ -25,14 +25,18 @@ use crate::toon::ToonMaterial;
 
 /// Asset root and data folder: URLs next to `index.html` on the web.
 #[cfg(target_arch = "wasm32")]
-pub fn roots(_assets: Option<&std::path::Path>) -> (String, String) {
+pub fn roots(
+    _assets: Option<&std::path::Path>,
+    _data: Option<&std::path::Path>,
+) -> (String, String) {
     ("assets".into(), "data".into())
 }
 
-/// Asset root and data folder: `--assets`, else the folders shipped next to the binary
-/// (`dist/` builds), else the repository's (found from `cargo run` or the current directory).
+/// Asset root and data folder: `--assets` and `--data` (or `ClientHooks::data`), else the folders
+/// shipped next to the binary (`dist/` builds), else the repository's (found from `cargo run` or the
+/// current directory).
 #[cfg(not(target_arch = "wasm32"))]
-pub fn roots(assets: Option<&Path>) -> (String, String) {
+pub fn roots(assets: Option<&Path>, data: Option<&Path>) -> (String, String) {
     let exe = std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(Path::to_path_buf));
@@ -54,7 +58,8 @@ pub fn roots(assets: Option<&Path>) -> (String, String) {
             .to_string_lossy()
             .into_owned()
     };
-    (absolute(assets), absolute(find("data", "data/original")))
+    let data = data.map_or_else(|| find("data", "data/original"), Path::to_path_buf);
+    (absolute(assets), absolute(data))
 }
 
 #[derive(Asset, TypePath)]
@@ -1064,8 +1069,15 @@ mod tests {
     #[test]
     #[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
     fn assets_flag_wins_and_is_absolute() {
-        let (assets, data) = roots(Some(Path::new("some/dir")));
+        let (assets, data) = roots(Some(Path::new("some/dir")), None);
         assert!(Path::new(&assets).is_absolute() && Path::new(&assets).ends_with("some/dir"));
         assert!(Path::new(&data).join("modes.ron").is_file(), "{data}");
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn data_flag_wins_and_is_absolute() {
+        let (_, data) = roots(None, Some(Path::new("other/data")));
+        assert!(Path::new(&data).is_absolute() && Path::new(&data).ends_with("other/data"));
     }
 }
