@@ -220,9 +220,9 @@ fn screen(
         &mut texts,
         &labels,
         t.get("Debug/VersionText (TMP)"),
-        &match crate::account::recovery_code(&profile, account.base()) {
+        &match crate::account::shown_code(&account, &profile) {
             // With a recovery code (`recovery`): what the ID below it is for.
-            Some(_) if account.signed_in() => {
+            Some(_) => {
                 format!("Version: {} ({HINT})", env!("CARGO_PKG_VERSION"))
             }
             _ => format!("Version: {}", env!("CARGO_PKG_VERSION")),
@@ -340,15 +340,12 @@ fn recovery(
     }
     let field = state.field.and_then(|e| trees.get(e).ok());
     let button = state.button.and_then(|e| trees.get(e).ok());
-    let code = account
-        .signed_in()
-        .then(|| crate::account::recovery_code(&profile, account.base()))
-        .flatten();
+    let code = crate::account::shown_code(&account, &profile);
     // `MobileLogin` (phones only in the original) carries the code sign-in here.
     set_display(
         &mut nodes,
         t.get("ProfilePanel/MobileLogin"),
-        code.is_some(),
+        account.signed_in(),
     );
     for p in ["Google", "Apple"] {
         set_display(&mut nodes, t.get(&format!("{LOGIN}/{p}")), false);
@@ -483,13 +480,13 @@ fn renew(
         }
     }
     let here = flow.nav.current() == Screen::Profile;
-    let code = account
-        .signed_in()
-        .then(|| crate::account::recovery_code(&profile, account.base()))
-        .flatten();
+    let code = crate::account::shown_code(&account, &profile);
+    // A device signed in with a provider has a token but no code to show: it may make one.
+    let token =
+        account.signed_in() && crate::account::recovery_code(&profile, account.base()).is_some();
     for c in clicked.read() {
         match (c.screen.as_str(), c.name(), &state.dialog) {
-            (RENEW_BUTTON, ..) if code.is_some() => state.dialog = Dialog::Ask,
+            (RENEW_BUTTON, ..) if token => state.dialog = Dialog::Ask,
             (RENEW_POPUP, "ConfirmButton", Dialog::Ask) => {
                 account.renew_code(&profile);
                 state.dialog = Dialog::Busy;
@@ -512,7 +509,7 @@ fn renew(
         tree.and_then(|e| trees.get(e).ok())
             .and_then(|t| t.get(path))
     };
-    set_display(&mut nodes, state.button, code.is_some());
+    set_display(&mut nodes, state.button, token);
     let mut text = |e, s: &str| set_text(&mut texts, &labels, e, s);
     text(
         get(state.button, "Button/LogoutText (TMP)"),

@@ -5,7 +5,9 @@
 //! server's copy is the player's: changes go up, the stats the game server wrote come down after every match.
 //! Without a backend (none, unreachable, or nobody signed in) the local profile works as before (offline play).
 use bevy::prelude::*;
-use rusty1v1_protocol::api::{Cosmetics, Guest, Me, NameChange, ProfileUpdate};
+use rusty1v1_protocol::api::{
+    Cosmetics, Guest, Me, NameChange, OAuthConflict, OAuthDone, OAuthProviders, ProfileUpdate,
+};
 use std::sync::{Arc, Mutex};
 
 use crate::boot::MatchSetup;
@@ -24,6 +26,13 @@ impl Pending {
     /// The answer, once (`None` while it is on its way).
     pub fn take(&self) -> Option<Answer> {
         self.0.lock().ok()?.take()
+    }
+
+    /// Hands the answer over (from a background thread or task).
+    pub fn fill(&self, a: Answer) {
+        if let Ok(mut o) = self.0.lock() {
+            *o = Some(a);
+        }
     }
 }
 
@@ -60,7 +69,7 @@ pub fn send(
 
 /// The browser's `fetch`, same origin: Cloudflare Access's cookie goes with it.
 #[cfg(target_arch = "wasm32")]
-async fn fetch(
+pub(crate) async fn fetch(
     method: &str,
     url: &str,
     token: Option<String>,
@@ -144,6 +153,15 @@ enum Step {
     Offline,
 }
 
+/// What the account dialog's request under way is (`profile_screen.rs`, `docs/port/backend.md` §3b).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Job {
+    /// A sign-in or link with a provider: the browser, then the redeem.
+    SignIn,
+    Unlink,
+    Delete,
+}
+
 #[derive(Resource)]
 pub struct Account {
     base: String,
@@ -166,6 +184,17 @@ pub struct Account {
     pub new_code: Option<Result<(), String>>,
     refresh: bool,
     last_phase: Option<Phase>,
+    /// The sign-in providers this server has on (`GET /oauth`), in the order to show them.
+    pub providers: Vec<String>,
+    providers_pending: Option<Pending>,
+    /// The account dialog's request under way.
+    job: Option<(Job, Pending)>,
+    /// The last sign-in's PKCE verifier (a conflict's login code needs it).
+    verifier: String,
+    /// What the last sign-in, link, unlink or deletion did (`Ok`) or why it did not (`Err`), for the dialog.
+    pub notice: Option<Result<String, String>>,
+    /// A provider that is another account's: the player chooses (`use_other` or `stay`).
+    pub conflict: Option<OAuthConflict>,
 }
 
 impl Default for Account {
@@ -183,6 +212,12 @@ impl Default for Account {
             new_code: None,
             refresh: false,
             last_phase: None,
+            providers: Vec::new(),
+            providers_pending: None,
+            job: None,
+            verifier: String::new(),
+            notice: None,
+            conflict: None,
         }
     }
 }
@@ -237,6 +272,73 @@ impl Account {
         self.pending = Some(send("POST", url, token, None));
     }
 
+    /// The account dialog's request under way, if any.
+    pub fn job(&self) -> Option<Job> {
+        self.job.as_ref().map(|j| j.0)
+    }
+
+    /// Sign in with `provider` (`docs/port/backend.md` §3b): signed in, it links the provider to this account;
+    /// otherwise it signs this device in to the provider's account (a new one if it is linked nowhere).
+    pub fn sign_in(&mut self, profile: &Profile, provider: &str) {
+        if self.base.is_empty() || self.job.is_some() {
+            return;
+        }
+        let token = self
+            .signed_in()
+            .then(|| profile.guest_tokens.get(&self.base).cloned())
+            .flatten();
+        self.notice = None;
+        if let Some((p, v)) = crate::oauth::start(&self.base, provider, token) {
+            (self.job, self.verifier) = (Some((Job::SignIn, p)), v);
+        }
+    }
+
+    /// The conflict's "use that account on this device": its login code, with this sign-in's verifier.
+    pub fn use_other(&mut self) {
+        if let Some(c) = self.conflict.take() {
+            let body = crate::oauth::redeem_body(&c.login, &self.verifier);
+            let p = send(
+                "POST",
+                format!("{}/oauth/redeem", self.base),
+                None,
+                Some(body),
+            );
+            self.job = Some((Job::SignIn, p));
+        }
+    }
+
+    /// The conflict's "stay here": nothing changes.
+    pub fn stay(&mut self) {
+        self.conflict = None;
+    }
+
+    /// Unlinks `provider` from this account.
+    pub fn unlink(&mut self, profile: &Profile, provider: &str) {
+        if self.job.is_none() {
+            let path = format!("/me/links/{provider}");
+            self.notice = None;
+            self.job = self
+                .request(profile, "DELETE", &path, None)
+                .map(|p| (Job::Unlink, p));
+        }
+    }
+
+    /// Deletes this account (`DELETE /me`); the device then starts again as a fresh guest.
+    pub fn delete(&mut self, profile: &Profile) {
+        if self.job.is_none() {
+            self.notice = None;
+            self.job = self
+                .request(profile, "DELETE", "/me", None)
+                .map(|p| (Job::Delete, p));
+        }
+    }
+
+    /// The server's privacy page (`<public base>/privacy`, next to its API).
+    pub fn privacy_url(&self) -> Option<String> {
+        let host = self.base.strip_suffix(rusty1v1_protocol::api::PREFIX)?;
+        Some(format!("{host}/privacy"))
+    }
+
     /// The backend's address (`https://host/api/v1`), the key of this server's token in the profile.
     pub fn base(&self) -> &str {
         &self.base
@@ -277,6 +379,15 @@ pub fn recovery_code(profile: &Profile, base: &str) -> Option<String> {
             .collect::<Vec<_>>()
             .join("-"),
     )
+}
+
+/// The recovery code to show: this device's token, when it is the account's code (not a provider sign-in's own
+/// token, `Me::own_token`, `docs/port/backend.md` §3b).
+pub fn shown_code(acc: &Account, profile: &Profile) -> Option<String> {
+    acc.me
+        .as_ref()
+        .filter(|m| !m.own_token)
+        .and_then(|_| recovery_code(profile, acc.base()))
 }
 
 /// A typed recovery code as the token it stands for: lowercase, without the dashes and spaces.
@@ -350,6 +461,18 @@ fn sync(
         acc.refresh = true;
     }
     acc.last_phase = Some(flow.phase);
+    if let Some(a) = acc.providers_pending.as_ref().and_then(Pending::take) {
+        acc.providers_pending = None;
+        if let Ok((200, body)) = a {
+            acc.providers = serde_json::from_str::<OAuthProviders>(&body)
+                .map(|p| p.providers)
+                .unwrap_or_default();
+        }
+    }
+    if let Some((job, a)) = acc.job.as_ref().and_then(|(j, p)| Some((*j, p.take()?))) {
+        acc.job = None;
+        job_done(&mut acc, &mut profile, job, a);
+    }
     if let Some(p) = &acc.pending {
         let Some(answer) = p.take() else { return };
         acc.pending = None;
@@ -375,6 +498,12 @@ fn sync(
             };
             acc.base = base;
             let token = profile.guest_tokens.get(&acc.base).cloned();
+            acc.providers_pending = Some(send("GET", url(&acc, "/oauth"), None, None));
+            // The web page the provider sent back to: redeem its login code.
+            #[cfg(target_arch = "wasm32")]
+            if let Some((p, v)) = crate::oauth::resume(&acc.base) {
+                (acc.job, acc.verifier) = (Some((Job::SignIn, p)), v);
+            }
             Some((Step::Me, send("GET", url(&acc, "/me"), token, None)))
         }
         Step::Idle => {
@@ -404,6 +533,89 @@ fn sync(
     };
     if let Some((step, p)) = next {
         (acc.step, acc.pending) = (step, Some(p));
+    }
+}
+
+/// What the account dialog's request did (`docs/port/backend.md` §3b).
+fn job_done(acc: &mut Account, profile: &mut Profile, job: Job, answer: Answer) {
+    let error = |status: u16, body: &str| {
+        serde_json::from_str::<serde_json::Value>(body)
+            .ok()
+            .and_then(|v| v["error"].as_str().map(str::to_owned))
+            .unwrap_or_else(|| format!("The server said no (HTTP {status})."))
+    };
+    let (status, body) = match answer {
+        Ok(a) => a,
+        Err(e) => {
+            acc.notice = Some(Err(e));
+            return;
+        }
+    };
+    if status != 200 {
+        acc.notice = Some(Err(error(status, &body)));
+        return;
+    }
+    let base = acc.base.clone();
+    match job {
+        Job::SignIn => {
+            let done = serde_json::from_str::<OAuthDone>(&body).unwrap_or_default();
+            if let Some(t) = done.token {
+                // Another account (or a new one) on this device: sign in again with its token.
+                info!("account: signed in with a provider");
+                profile.guest_tokens.insert(base, t);
+                let keep = (acc.last_phase, acc.providers.clone());
+                *acc = Account {
+                    last_phase: keep.0,
+                    providers: keep.1,
+                    notice: Some(Ok("Signed in.".into())),
+                    ..default()
+                };
+            } else if let Some(p) = done.linked {
+                info!("account: linked {p}");
+                acc.notice = Some(Ok(format!("{} linked.", provider_name(&p))));
+                acc.refresh = true;
+            } else {
+                acc.conflict = done.conflict;
+            }
+        }
+        Job::Unlink => {
+            info!("account: unlinked");
+            acc.notice = Some(Ok("Unlinked.".into()));
+            acc.refresh = true;
+        }
+        Job::Delete => {
+            // A fresh guest from here: nothing of the old account stays on the device but its settings.
+            info!("account: deleted");
+            let mut tokens = std::mem::take(&mut profile.guest_tokens);
+            tokens.remove(&base);
+            *profile = Profile {
+                mode: std::mem::take(&mut profile.mode),
+                server: std::mem::take(&mut profile.server),
+                settings: profile.settings.clone(),
+                guest_tokens: tokens,
+                ..default()
+            };
+            let keep = (acc.last_phase, acc.providers.clone());
+            *acc = Account {
+                last_phase: keep.0,
+                providers: keep.1,
+                notice: Some(Ok("Your account was deleted.".into())),
+                ..default()
+            };
+        }
+    }
+}
+
+/// The sign-in providers the client knows, in the order it shows them (the server says which are on).
+pub const PROVIDERS: [&str; 3] = ["google", "discord", "github"];
+
+/// A provider's name as its brand writes it.
+pub fn provider_name(p: &str) -> &str {
+    match p {
+        "google" => "Google",
+        "discord" => "Discord",
+        "github" => "GitHub",
+        _ => p,
     }
 }
 
@@ -457,6 +669,10 @@ fn answered(acc: &mut Account, profile: &mut Profile, flow: &mut Flow, answer: A
     }
     if acc.step == Step::NewCode {
         acc.new_code = Some(new_code(profile, &base, status, &body));
+        // A provider's device holds the account's code from now on.
+        if let (Some(Ok(())), Some(m)) = (&acc.new_code, &mut acc.me) {
+            m.own_token = false;
+        }
         acc.step = Step::Idle;
         return;
     }

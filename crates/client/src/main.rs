@@ -11,6 +11,7 @@ mod ability_fx_defence;
 mod ability_fx_mobility;
 mod ability_fx_offence;
 mod account;
+mod account_dialog;
 mod arena_board;
 mod arena_hud;
 mod audio;
@@ -48,6 +49,7 @@ mod matchui;
 mod menu;
 mod net;
 mod news;
+mod oauth;
 mod pad;
 mod particles;
 mod pieces;
@@ -246,6 +248,7 @@ fn app(cli: cli::Cli, script: Option<Scenario>, auto: Option<Vec<autopilot::Step
             flying_icons::FlyingIconsPlugin,
             bp_results::BpResultsPlugin,
         ))
+        .add_plugins(account_dialog::AccountDialogPlugin)
         .add_plugins((
             ui::UiPlugin,
             menu::MenuPlugin,

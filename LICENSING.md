@@ -12,6 +12,7 @@ rusty1v1LOL is a Rust rewrite of 1v1.LOL. Copyright (c) 2026 thesupersupersigma.
 | Small standalone libraries and tools | `crates/data/`<br>`tools/assetcheck/`<br>`tools/unity-bake/`<br>the scripts `tools/*.sh`, `tools/scripts/`, `tools/systemd/`<br>the GitHub workflows `.github/`<br>the deploy files `deploy/` | `MIT OR Apache-2.0`: [LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE) |
 | The original game's data | `data/original/`, not in this repository | **Not ours to license.** Numbers and layouts taken from 1v1.LOL so the port plays the same; everyone makes them from their own copy of the game with `tools/gen-data.sh`. |
 | Our own tuning values | `data/inferred/` | `MIT OR Apache-2.0` |
+| The sign-in buttons' marks | `crates/client/src/brand/` | **Not ours to license.** Google's official "Sign in with Google" button (from Google's sign-in branding assets, <https://developers.google.com/identity/branding-guidelines>), Discord's symbol (<https://discord.com/branding>) and GitHub's Invertocat (<https://brand.github.com>), unmodified but for size: trademarks of Google LLC, Discord Inc. and GitHub Inc., used only on their sign-in buttons as each brand's guidelines allow. Not covered by the licences above. |
 
 **What the licenses mean in short:**
 - **GPL-3.0-or-later:** use, change and share it freely, even for money, but anything you
