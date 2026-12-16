@@ -1,0 +1,113 @@
+/* A builder's sheet: engineering-pad paper, graphite ink, red for one side and blue for the other (the favicon's
+   1v1). Draftsman's condensed sans for headings, a book serif for reading. System fonts only, so the page asks for
+   nothing but itself. Light or dark follows the system; no script. White on --red and --blue keeps 4.5:1. */
+:root {
+  color-scheme: light;
+  --paper: #edf1ea; --ink: #1b2420; --muted: #4a5750; --rule: #bfcabb; --grid: #dce4d8;
+  --red: #c62832; --blue: #1f5fd6; --on: #fff; --tint-red: #f3d4d3; --tint-blue: #d3def5;
+  --head: 'Arial Narrow', 'Liberation Sans Narrow', 'Nimbus Sans Narrow', 'Roboto Condensed', 'Helvetica Neue', sans-serif;
+  --body: Charter, 'Bitstream Charter', 'Iowan Old Style', 'Sitka Text', Cambria, Georgia, serif;
+  --mono: ui-monospace, 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace;
+  --gutter: 20px; --page: 1080px;
+}
+@media (min-width: 720px) { :root { --gutter: 40px; } }
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --paper: #151c18; --ink: #e3e9e1; --muted: #a3b0a8; --rule: #3a473f; --grid: #232e28;
+    --tint-red: #4a2023; --tint-blue: #1d2c4f; --red-ink: #ff8a8a; --blue-ink: #8fb0ff;
+  }
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--paper); }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 1.125rem/1.65 var(--body); overflow-wrap: break-word; }
+h1, h2, h3 { font-family: var(--head); font-stretch: condensed; font-weight: 700; line-height: 1; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(2.75rem, 1.5rem + 6vw, 5.75rem); letter-spacing: -0.02em; max-width: 14ch; }
+h2 { font-size: clamp(1.75rem, 1.3rem + 2vw, 2.625rem); letter-spacing: -0.01em; }
+h3 { font-size: 1.375rem; line-height: 1.15; }
+p, ul, ol, dl, dd { margin: 0; }
+p { text-wrap: pretty; }
+a { color: inherit; text-decoration-thickness: 2px; text-underline-offset: 0.18em; text-decoration-color: var(--red-ink, var(--red)); }
+a:hover { text-decoration-color: var(--ink); }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+code { font-family: var(--mono); font-size: 0.85em; }
+.wrap { max-width: calc(var(--page) + 2 * var(--gutter)); margin-inline: auto; padding-inline: var(--gutter); }
+.muted { color: var(--muted); }
+.skip { position: absolute; left: var(--gutter); top: -100px; padding: 8px 12px; background: var(--paper); border: 2px solid var(--ink); }
+.skip:focus { top: 8px; }
+
+/* The header: the name and a short way round. */
+.bar .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 24px; padding-block: 18px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; font: 700 1.25rem/1 var(--head); font-stretch: condensed; text-decoration: none; }
+.brand svg { width: 28px; height: 28px; flex: none; }
+.bar nav { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 1rem; }
+.bar nav a { text-decoration: none; }
+.bar nav a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+
+.btn {
+  display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 3px;
+  font: 700 1.125rem/1 var(--head); font-stretch: condensed; text-decoration: none; color: var(--on);
+}
+.btn--red { background: var(--red); }
+.btn--blue { background: var(--blue); }
+.btn:hover { background: var(--ink); color: var(--paper); }
+.btn-row { display: flex; flex-wrap: wrap; gap: 12px; }
+
+/* The hero: the words on the left, the drawing of a build fight on the right (below on a phone). */
+.hero { display: grid; gap: 28px 56px; align-items: center; padding-block: clamp(28px, 6vw, 72px) clamp(24px, 4vw, 48px); }
+@media (min-width: 900px) { .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); } .hero h1 { grid-column: 1 / -1; } }
+.hero .words { display: grid; gap: 22px; justify-items: start; }
+.lede { max-width: 34em; }
+.hero .note { font-size: 0.9375rem; max-width: 34em; }
+.fight { width: 100%; height: auto; display: block; }
+.fight .g { stroke: var(--grid); }
+.fight .ink { stroke: var(--ink); fill: none; }
+.fight .r { stroke: var(--red-ink, var(--red)); fill: var(--tint-red); }
+.fight .b { stroke: var(--blue-ink, var(--blue)); fill: var(--tint-blue); }
+.fight text { fill: var(--muted); font: italic 21px var(--body); }
+
+section + section { margin-top: clamp(56px, 9vw, 112px); }
+.section h2 { margin-bottom: 20px; }
+
+/* What works: a ticked list, two columns where there is room. */
+.works { display: grid; gap: 22px 48px; margin-top: 28px; }
+@media (min-width: 760px) { .works { grid-template-columns: 1fr 1fr; } }
+.works div { padding-left: 34px; position: relative; }
+.works dt { font: 700 1.375rem/1.15 var(--head); font-stretch: condensed; }
+.works dd { color: var(--muted); max-width: 30em; }
+.works dt::before {
+  content: ''; position: absolute; left: 4px; top: 2px; width: 9px; height: 17px;
+  border: solid var(--ink); border-width: 0 3px 3px 0; transform: rotate(38deg);
+}
+.tally { margin-top: 40px; max-width: 40em; }
+/* 119 squares of the build grid, 87 of them filled. */
+.cells {
+  height: 16px; margin-bottom: 12px; border: 2px solid var(--ink);
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(100% / 119 - 1px), var(--paper) 0 calc(100% / 119)),
+    linear-gradient(90deg, var(--ink) 0 73.1%, transparent 0);
+}
+
+/* Ways in: the browser first and biggest, the other two beside each other below. */
+.ways { display: grid; gap: 36px 48px; }
+@media (min-width: 760px) { .ways { grid-template-columns: 1fr 1fr; } .ways .first { grid-column: 1 / -1; } }
+.ways article { display: grid; gap: 12px; align-content: start; justify-items: start; max-width: 36em; }
+.ways .first { padding: 26px 0 30px; border-block: 3px solid var(--ink); max-width: none; }
+.ways .first p { max-width: 34em; }
+
+.talk { display: grid; gap: 14px; justify-items: start; padding: 26px 28px; border: 2px dashed var(--muted); transform: rotate(-0.4deg); max-width: 44em; }
+.talk p { font: 700 clamp(1.5rem, 1.1rem + 1.6vw, 2rem)/1.1 var(--head); font-stretch: condensed; }
+.talk .links { display: flex; flex-wrap: wrap; gap: 4px 24px; font: inherit; font-size: 1.125rem; }
+
+footer { margin-top: clamp(64px, 10vw, 128px); padding-block: 28px 44px; border-top: 3px solid var(--ink); }
+footer .wrap { display: grid; gap: 18px; }
+footer ul { display: flex; flex-wrap: wrap; gap: 4px 22px; padding: 0; list-style: none; font-size: 1rem; }
+footer .small { display: grid; gap: 6px; color: var(--muted); font-size: 0.9375rem; max-width: 48em; }
+
+/* The privacy page: plain reading. */
+.doc { max-width: 40em; padding-block: clamp(28px, 6vw, 64px) 0; }
+.doc h1 { font-size: clamp(2.5rem, 1.6rem + 4vw, 4rem); margin-bottom: 10px; }
+.doc h2 { font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem); margin: 44px 0 12px; }
+.doc p + p, .doc p + ul, .doc ul + p { margin-top: 14px; }
+.doc ul { padding-left: 1.25em; }
+.doc li + li { margin-top: 6px; }

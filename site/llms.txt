@@ -8,4 +8,5 @@
 - [Source code](https://github.com/thesupersupersigma/rusty1v1LOL): README, docs/port/ (how each part was ported), docs/port/parity.md (status of every system)
 - [Self-hosting](https://github.com/thesupersupersigma/rusty1v1LOL/blob/master/docs/port/selfhost.md)
 - [Making the game data from your own copy](https://github.com/thesupersupersigma/rusty1v1LOL/blob/master/docs/port/datapack.md)
+- [Privacy](https://1v1.thesupersupersigma.com/privacy/): what the server keeps about players and how to delete it
 - [Discord](https://discord.gg/trvtVNWzaf)

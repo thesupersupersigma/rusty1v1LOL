@@ -8,9 +8,10 @@
 //
 // Since v0.21.0 `--web` may be a site (tools/build-site.sh: the landing page at /, the game at /play/app/): the runs
 // then open the game at /play/app/, `online` opens an old `/?connect=` link (the server redirects it), and `site`
-// checks the landing page: no page error, every link resolves (external ones only to our GitHub and Discord), no request
-// leaves the host, no horizontal scroll, the redirects; with `--shots`, the page at desktop and phone width, dark and
-// light (`site_<desktop|phone>_<dark|light>.png`).
+// checks the landing page and /privacy/: no page error, every link resolves (external ones only to our GitHub and
+// Discord), no request leaves the host, no horizontal scroll, the redirects, the Open Graph image; with `--shots`, each
+// page at desktop and phone width, dark and light (`<site|privacy>_<desktop|phone>_<dark|light>.png`), and the landing
+// page's keyboard focus after seven Tabs (`site_focus.png`).
 //
 // Since v0.10.0 a third run, `flow`, opens two pages on the original's menus and plays the online 1v1 through
 // the server's lobby twice (Play again), driven by the client's `&auto=` test steps.
@@ -220,48 +221,70 @@ const OURS = ['https://github.com/thesupersupersigma/rusty1v1LOL', 'https://disc
 async function site(base) {
   for (const [from, to] of [['/play', '/play/app/'], ['/play/', '/play/app/'], ['/play/app', '/play/app/'],
     ['/?connect=ws://127.0.0.1:1/ws&without=bots', '/play/app/?connect=ws://127.0.0.1:1/ws&without=bots'],
-    ['/?without=bots', '/play/app/?without=bots']]) {
+    ['/?without=bots', '/play/app/?without=bots'], ['/privacy', '/privacy/']]) {
     const r = await fetch(base + from, { redirect: 'manual' });
     if (r.status !== 302 || r.headers.get('location') !== to) throw new Error(`${from}: ${r.status} to ${r.headers.get('location')}, expected 302 to ${to}`);
   }
   if ((await fetch(`${base}/nope`)).status !== 404) throw new Error('/nope is not a 404');
-  for (const [w, h, mobile] of [[1280, 800, false], [390, 844, true]]) {
-    for (const scheme of ['dark', 'light']) {
-      const tag = `${mobile ? 'phone' : 'desktop'}_${scheme}`;
-      const p = await open(`${base}/`, `site-${tag}`, [], 0, async (page) => {
-        await page('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: mobile ? 2 : 1, mobile });
-        await page('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
-      });
-      try {
-        for (let t = 0; t < 100 && await p.evaluate('document.readyState') !== 'complete'; t++) await sleep(100);
-        await sleep(300);
-        if (p.errors.length || p.logs.length) throw new Error(`console: ${[...p.errors, ...p.logs][0]}`);
-        const wide = await p.evaluate('document.documentElement.scrollWidth - innerWidth');
-        if (wide > 0) throw new Error(`${tag}: ${wide} px of horizontal scroll`);
-        const bg = await p.evaluate('getComputedStyle(document.body).backgroundColor');
-        if ((scheme === 'dark') !== (bg === 'rgb(13, 15, 20)')) throw new Error(`${tag}: background ${bg}`);
-        const loaded = await p.evaluate("performance.getEntriesByType('resource').map((e) => e.name)");
-        const away = loaded.filter((u) => !u.startsWith(`${base}/`));
-        if (away.length) throw new Error(`requests off the host: ${away.join(', ')}`);
-        const links = await p.evaluate("[...document.querySelectorAll('a[href], link[href]')].map((a) => a.href)");
-        for (const u of new Set(links)) {
-          if (u.startsWith(`${base}/`)) {
-            const hash = new URL(u).hash.slice(1);
-            if (hash && !await p.evaluate(`!!document.getElementById(${JSON.stringify(hash)})`)) throw new Error(`no #${hash}`);
-            const r = await fetch(u);
-            if (!r.ok) throw new Error(`${u}: ${r.status}`);
-          } else if (!OURS.some((o) => u === o || u.startsWith(`${o}/`))) {
-            throw new Error(`a link off our GitHub and Discord: ${u}`);
+  // The page's background per scheme (site/site.css: --paper).
+  const paper = { dark: 'rgb(21, 28, 24)', light: 'rgb(237, 241, 234)' };
+  for (const [path, name] of [['/', 'site'], ['/privacy/', 'privacy']]) {
+    for (const [w, h, mobile] of [[1280, 800, false], [390, 844, true]]) {
+      for (const scheme of ['dark', 'light']) {
+        const tag = `${mobile ? 'phone' : 'desktop'}_${scheme}`;
+        const p = await open(`${base}${path}`, `${name}-${tag}`, [], 0, async (page) => {
+          await page('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: mobile ? 2 : 1, mobile });
+          await page('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
+        });
+        try {
+          for (let t = 0; t < 100 && await p.evaluate('document.readyState') !== 'complete'; t++) await sleep(100);
+          await sleep(300);
+          if (p.errors.length || p.logs.length) throw new Error(`console: ${[...p.errors, ...p.logs][0]}`);
+          const wide = await p.evaluate('document.documentElement.scrollWidth - innerWidth');
+          if (wide > 0) throw new Error(`${name} ${tag}: ${wide} px of horizontal scroll`);
+          const bg = await p.evaluate('getComputedStyle(document.body).backgroundColor');
+          if (bg !== paper[scheme]) throw new Error(`${name} ${tag}: background ${bg}`);
+          const loaded = await p.evaluate("performance.getEntriesByType('resource').map((e) => e.name)");
+          const away = loaded.filter((u) => !u.startsWith(`${base}/`));
+          if (away.length) throw new Error(`requests off the host: ${away.join(', ')}`);
+          // The canonical link names the public host, so it is checked by name, not fetched.
+          const canonical = await p.evaluate(`document.querySelector('link[rel=canonical]')?.href`);
+          if (canonical !== `https://1v1.thesupersupersigma.com${path}`) throw new Error(`${name}: canonical ${canonical}`);
+          const links = await p.evaluate("[...document.querySelectorAll('a[href], link[href]:not([rel=canonical])')].map((a) => a.href)");
+          for (const u of new Set(links)) {
+            if (u.startsWith(`${base}/`)) {
+              const hash = new URL(u).hash.slice(1);
+              if (hash && !await p.evaluate(`!!document.getElementById(${JSON.stringify(hash)})`)) throw new Error(`no #${hash}`);
+              const r = await fetch(u);
+              if (!r.ok) throw new Error(`${u}: ${r.status}`);
+            } else if (!OURS.some((o) => u === o || u.startsWith(`${o}/`))) {
+              throw new Error(`a link off our GitHub and Discord: ${u}`);
+            }
           }
+          // The Open Graph image names the public host; the same path must be served here.
+          const og = await p.evaluate(`document.querySelector('meta[property="og:image"]')?.content ?? ''`);
+          if (og) {
+            const r = await fetch(base + new URL(og).pathname);
+            if (!r.ok || r.headers.get('content-type') !== 'image/png') throw new Error(`${og}: ${r.status} ${r.headers.get('content-type')}`);
+          }
+          await p.screenshot(`${name}_${tag}.png`, true);
+          if (name === 'site' && tag === 'desktop_light') {
+            // Keyboard focus: skip link, brand, four nav links, then the first button.
+            for (let i = 0; i < 7; i++) {
+              for (const type of ['keyDown', 'keyUp']) await p.page('Input.dispatchKeyEvent', { type, key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+            }
+            const focused = await p.evaluate('document.activeElement.textContent.trim()');
+            if (focused !== 'Play in your browser') throw new Error(`seven Tabs focus ${JSON.stringify(focused)}`);
+            await p.screenshot('site_focus.png');
+          }
+          if (!mobile && scheme === 'dark') console.log(`ok   ${name}: ${links.length} links, ${loaded.length} requests, all on ${base}`);
+        } finally {
+          p.close();
         }
-        await p.screenshot(`site_${tag}.png`, true);
-        if (!mobile && scheme === 'dark') console.log(`ok   site: ${links.length} links, ${loaded.length} requests, all on ${base}`);
-      } finally {
-        p.close();
       }
     }
   }
-  console.log('ok   site: desktop and phone, dark and light: no errors, no horizontal scroll; the redirects');
+  console.log('ok   site: / and /privacy/, desktop and phone, dark and light: no errors, no horizontal scroll; the redirects; og.png');
 }
 
 // The tunnel's TLS end (cloudflared's job): https/wss on TLS_PORT into the server's plain port.
