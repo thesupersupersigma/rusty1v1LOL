@@ -362,3 +362,115 @@ fn quic_signs_in_like_the_websocket() {
     ));
     s.stop();
 }
+
+/// A raw `GET` as `ip`: the status and the `Location` (`http::request` does not return headers).
+fn get_location(addr: &str, path: &str, ip: &str) -> (u16, String) {
+    let mut s = TcpStream::connect(addr).unwrap();
+    write!(
+        s,
+        "GET {path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\nCF-Connecting-IP: {ip}\r\n\r\n"
+    )
+    .unwrap();
+    let mut out = String::new();
+    s.read_to_string(&mut out).unwrap();
+    let status = out
+        .split_whitespace()
+        .nth(1)
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
+    let to = out
+        .lines()
+        .find_map(|l| l.strip_prefix("Location: "))
+        .unwrap_or("")
+        .to_owned();
+    (status, to)
+}
+
+/// Task 25 (`docs/port/backend.md` §3b): a sign-in through the server's own HTTP routes and the local mock provider,
+/// the browser's legs redirects and the start under the per-address API limit.
+#[test]
+#[cfg_attr(not(game_data), ignore = "needs data/original (tools/gen-data.sh)")]
+fn a_provider_sign_in_goes_through_the_server_and_is_rate_limited() {
+    static FROZEN: LazyLock<Instant> = LazyLock::new(Instant::now);
+    let mock =
+        rusty1v1_backend::oauth_mock::start("127.0.0.1:0", "mock-id", "mock-secret").unwrap();
+    let mut opts = with_db("oauth", "127.0.0.1");
+    let public = "http://public.example";
+    opts.backend.as_mut().unwrap().oauth = Some(rusty1v1_backend::oauth::Config {
+        public: public.into(),
+        providers: vec![rusty1v1_backend::oauth::ProviderConfig {
+            name: "github".into(),
+            client_id: "mock-id".into(),
+            client_secret: "mock-secret".into(),
+            auth_url: format!("{}/authorize", mock.base),
+            token_url: format!("{}/token", mock.base),
+            user_url: format!("{}/user", mock.base),
+            issuer: String::new(),
+        }],
+    });
+    let s = Server::start(Options {
+        clock: || *FROZEN,
+        ..opts
+    });
+    let addr = s.addr.to_string();
+    let verifier = "a".repeat(43);
+    let challenge = rusty1v1_backend::oauth::challenge(&verifier);
+    let start = format!(
+        "/api/v1/oauth/github/start?challenge={challenge}&return=http%3A%2F%2F127.0.0.1%3A5%2Foauth"
+    );
+    let (status, to) = get_location(&addr, &start, "198.51.100.20");
+    assert_eq!(status, 302);
+    assert!(to.starts_with(&format!("{}/authorize?", mock.base)), "{to}");
+    // The mock approves and sends the browser to our callback (the public address is this server).
+    let (host, rest) = to.strip_prefix("http://").unwrap().split_once('/').unwrap();
+    let (_, back) = get_location(host, &format!("/{rest}"), "x");
+    let path = back.strip_prefix(public).unwrap();
+    let (status, to) = get_location(&addr, path, "198.51.100.20");
+    assert_eq!(status, 302);
+    let code = to.strip_prefix("http://127.0.0.1:5/oauth?login=").unwrap();
+    let body = format!(r#"{{"code":"{code}","verifier":"{verifier}"}}"#);
+    let url = format!("http://{addr}/api/v1/oauth/redeem");
+    let (status, answer) = request(
+        "POST",
+        &url,
+        &[("CF-Connecting-IP", "198.51.100.20")],
+        Some(&body),
+    )
+    .unwrap();
+    assert_eq!(status, 200, "{answer}");
+    let token = serde_json::from_str::<serde_json::Value>(&answer).unwrap()["token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let auth = format!("Bearer {token}");
+    let (status, me) = request(
+        "GET",
+        &format!("http://{addr}/api/v1/me"),
+        &[("Authorization", &auth)],
+        None,
+    )
+    .unwrap();
+    assert_eq!(status, 200);
+    assert!(me.contains(r#""links":["github"]"#), "{me}");
+    // A bad state is a page, not a redirect; an off provider 404s.
+    assert_eq!(
+        get_location(
+            &addr,
+            "/api/v1/oauth/github/callback?code=x&state=y",
+            "198.51.100.21"
+        )
+        .0,
+        400
+    );
+    assert_eq!(
+        get_location(&addr, "/api/v1/oauth/google/start", "198.51.100.21").0,
+        404
+    );
+    // The start is an API request like any other: a burst of 60 per address.
+    let codes: Vec<u16> = (0..61)
+        .map(|_| get_location(&addr, &start, "198.51.100.22").0)
+        .collect();
+    assert!(codes[..60].iter().all(|&c| c == 302), "{codes:?}");
+    assert_eq!(codes[60], 429);
+    s.stop();
+}

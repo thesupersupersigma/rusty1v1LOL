@@ -243,6 +243,17 @@ pub fn serve(
         db = opts.backend.as_ref().map(|b| b.db.display().to_string()),
         access = opts.backend.as_ref().is_some_and(|b| b.access.is_some()),
         guests = opts.backend.as_ref().is_some_and(|b| b.guests),
+        // The sign-in providers that are on (names only).
+        oauth = opts
+            .backend
+            .as_ref()
+            .and_then(|b| b.oauth.as_ref())
+            .map_or(String::new(), |o| o
+                .providers
+                .iter()
+                .map(|p| p.name.as_str())
+                .collect::<Vec<_>>()
+                .join(",")),
         trust_proxy = format!("{:?}", opts.trust_proxy),
         max_connections = opts.max_connections
     );

@@ -166,3 +166,25 @@ server; the Profile screen's recovery code moves it to another device). Accounts
   `ws://host:9800`, which needs only TCP.
 * Tested locally in Task 15: the Docker image with TCP and UDP 19900 mapped to 9800 on 127.0.0.1, two native clients
   joining over `udp://127.0.0.1:19900` through **Join server** and playing a 1v1 (`ignored/screenshots/task15/b1/`).
+
+## 8. Sign in with Google, Discord or GitHub (optional, Task 25)
+
+Without anything set up, players get guest accounts with a recovery code (nothing to configure). To let them sign in
+with Google, Discord or GitHub, make your **own** OAuth apps (the official server's are not yours to use) with the
+steps of `docs/port/deploy.md` §19, using your server's public HTTPS address instead of
+`https://1v1.thesupersupersigma.com` in every URL (the redirect URI is `<your address>/api/v1/oauth/<provider>/callback`;
+Google's consent screen also wants your own privacy page), then start the server with them in its environment:
+
+```sh
+RUSTY1V1_PUBLIC_URL=https://your.host \
+RUSTY1V1_OAUTH_DISCORD_CLIENT_ID=... RUSTY1V1_OAUTH_DISCORD_CLIENT_SECRET=... \
+  ./rusty1v1-server --bind 0.0.0.0:9800 --web-root site --db rusty1v1.sqlite
+```
+
+(with Docker: `-e RUSTY1V1_PUBLIC_URL=... -e ...`). Any one, two or three providers; each needs both of its variables.
+They work only with guest accounts (the default) and for the web game only from the site layout (the game at
+`/play/app/`, `tools/build-site.sh`), which is where a browser sign-in comes back to; native clients come back to
+themselves. The public address must be what players' browsers reach (behind a proxy, the proxy's HTTPS address).
+`RUSTY1V1_OAUTH_<P>_AUTH_URL`, `_TOKEN_URL`, `_USER_URL` and `RUSTY1V1_OAUTH_GOOGLE_ISSUER` point a provider at another
+address: for tests with the local mock (`cargo run -p rusty1v1-server --example mock_oauth`, `docs/port/backend.md`
+§3b), not for real players.

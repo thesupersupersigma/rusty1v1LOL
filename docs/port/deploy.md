@@ -731,6 +731,82 @@ Something wrong? The page `cd ~/rusty1v1LOL && tools/publish-web.sh --rollback`;
 v0.21.0 one → Redeploy. The database is untouched by v0.22.0 (no migration); `rusty1v1-before-v0.22.0.sqlite` is there
 if needed (copy it back with the app stopped).
 
+## 19. Sign in with Google, Discord and GitHub: setting up the apps (Task 25)
+
+Players can sign in with Google, Discord or GitHub and keep their guest progress (`docs/port/backend.md` §3b). Our
+server is the OAuth client: each provider gets one redirect URI, and every secret lives only in Coolify's
+environment. A provider is on when its two variables **and** `RUSTY1V1_PUBLIC_URL` are set; leave a provider's
+variables out and its button does not show. Nothing to do here keeps the game as it was (guests and recovery codes).
+The privacy page the consent screens link to, `https://1v1.thesupersupersigma.com/privacy`, is part of the site
+(`site/`). Each app asks for the smallest scope: Google `openid`, Discord `identify`, GitHub none (we keep only the
+provider's user id, no email or name).
+
+**Google** (Google Cloud Console; the "Google Auth Platform" pages, called "OAuth consent screen" in older consoles):
+
+1. <https://console.cloud.google.com/> → the project picker → **New project**, name `rusty1v1LOL` → **Create**, and
+   select it.
+2. ☰ → **APIs & Services** → **OAuth consent screen** (or **Google Auth Platform**) → **Get started**. App name
+   `rusty1v1LOL`, user support email: yours. **Audience: External.** Contact information: your email. Agree →
+   **Create**.
+3. **Branding**: App home page `https://1v1.thesupersupersigma.com/`, Application privacy policy link
+   `https://1v1.thesupersupersigma.com/privacy`, Authorized domains `thesupersupersigma.com`. No logo (a logo makes
+   Google review the app). **Save**.
+4. **Data Access** → **Add or remove scopes**: tick only `openid` (no `email`, no `profile`) → **Update** → **Save**.
+5. **Audience** → Publishing status → **Publish app** → confirm: **In production**. With only `openid` Google does
+   not need to verify the app; in "Testing" only listed test users could sign in.
+6. **Clients** (or **Credentials** → **Create credentials** → **OAuth client ID**): Application type **Web
+   application**, name `rusty1v1-server`. Authorized JavaScript origins: none. **Authorized redirect URIs** → **Add
+   URI**: `https://1v1.thesupersupersigma.com/api/v1/oauth/google/callback` → **Create**. Copy the **Client ID** and
+   the **Client secret** (shown in the client's page later too).
+
+**Discord** (<https://discord.com/developers/applications>):
+
+1. **New Application**, name `rusty1v1LOL`, accept the terms → **Create**. On **General Information** you may set
+   the Privacy Policy URL `https://1v1.thesupersupersigma.com/privacy`.
+2. **OAuth2**: copy the **Client ID**; **Reset Secret** → copy the **Client Secret** (shown once). **Redirects** →
+   **Add Redirect**: `https://1v1.thesupersupersigma.com/api/v1/oauth/discord/callback` → **Save Changes**. Leave
+   **Public Client** off. Nothing else: the server asks for `identify` itself (no URL generator, no bot).
+
+**GitHub** (your account: **Settings** → **Developer settings** → **OAuth Apps** → **New OAuth App**; not a GitHub
+App):
+
+1. Application name `rusty1v1LOL`, Homepage URL `https://1v1.thesupersupersigma.com/`, Authorization callback URL
+   `https://1v1.thesupersupersigma.com/api/v1/oauth/github/callback`. Leave **Enable Device Flow** off →
+   **Register application**.
+2. Copy the **Client ID**; **Generate a new client secret** → copy it (shown once).
+
+**Coolify:** the app → **Environment Variables** → add (the compose file passes exactly these through; never put them
+in the repository):
+
+```
+RUSTY1V1_PUBLIC_URL=https://1v1.thesupersupersigma.com
+RUSTY1V1_OAUTH_GOOGLE_CLIENT_ID=<Google client ID>
+RUSTY1V1_OAUTH_GOOGLE_CLIENT_SECRET=<Google client secret>
+RUSTY1V1_OAUTH_DISCORD_CLIENT_ID=<Discord client ID>
+RUSTY1V1_OAUTH_DISCORD_CLIENT_SECRET=<Discord client secret>
+RUSTY1V1_OAUTH_GITHUB_CLIENT_ID=<GitHub client ID>
+RUSTY1V1_OAUTH_GITHUB_CLIENT_SECRET=<GitHub client secret>
+```
+
+Untick "Build Variable" for them (the build does not need them), then **Redeploy**. The `_AUTH_URL`, `_TOKEN_URL`,
+`_USER_URL` and `_ISSUER` variables are for tests and self-hosting only: never set them here. On a gated deployment
+(Cloudflare Access, §3) there are no guest accounts, and with them no provider sign-in.
+
+**Checking each one:**
+
+1. The container's start line names the providers that are on: `docker logs <container> 2>&1 | grep oauth=` →
+   `oauth="google,discord,github"`. And `curl -s https://1v1.thesupersupersigma.com/api/v1/oauth` →
+   `{"providers":["google","discord","github"]}`.
+2. In a browser: the game → **Profile** → **Account** → **Sign in with Google**: Google's page asks once ("rusty1v1LOL
+   wants to access your Google Account"), then the game comes back and says "Google linked.". Then Discord, then
+   GitHub. **Profile → Account** lists "Signed in with Google, Discord, GitHub.".
+3. On another device (or a private window): the same button → the same account, with its name and stats.
+4. If one fails: the provider's page says `redirect_uri_mismatch` / "Invalid OAuth2 redirect_uri" → the redirect URI
+   in its console is not exactly the one above. The game says "The provider did not confirm who you are" → the
+   container's log has a line `event=oauth provider=<p> error=...`: `token endpoint: HTTP 401` (or `400`) is a wrong
+   client secret or ID; `id_token: for another application` a Google client ID that is not the one the secret
+   belongs to. Fix the variable, Redeploy.
+
 ## Appendix: without Coolify (the Task 13 systemd route, an alternative)
 
 Never applied on tsss-server; kept for a machine without Coolify, or a LAN-only second server.

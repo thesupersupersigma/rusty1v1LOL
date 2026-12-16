@@ -47,6 +47,9 @@ Every option can also come from the environment (a container's settings): RUSTY1
 RUSTY1V1_UDP_BIND, RUSTY1V1_MODE, RUSTY1V1_DATA, RUSTY1V1_WEB_ROOT, RUSTY1V1_DB,
 RUSTY1V1_ACCESS_TEAM, RUSTY1V1_ACCESS_AUD, RUSTY1V1_ACCESS_CERTS, RUSTY1V1_GUESTS (1 = on),
 RUSTY1V1_PROFANITY, RUSTY1V1_TRUST_PROXY, RUSTY1V1_MAX_CONNECTIONS; flags win.
+Sign in with Google, Discord, GitHub (with guests; docs/port/deploy.md), environment only:
+RUSTY1V1_PUBLIC_URL (https://your.host) and RUSTY1V1_OAUTH_{GOOGLE,DISCORD,GITHUB}_CLIENT_ID and
+_CLIENT_SECRET; a provider is on with both of its variables and the public URL.
 Stops cleanly on Ctrl-C and SIGTERM. GET /healthz answers 200 \"ok\" while it runs.
 Moderation on the host (never over the network): rusty1v1-server admin --help";
 
@@ -168,6 +171,8 @@ fn run() -> Result<(), String> {
             guests: dev || access.is_none(),
             access,
             profanity,
+            // Secrets stay in the environment (never flags: `ps` would show them).
+            oauth: rusty1v1_backend::oauth::Config::from_env(|k| std::env::var(k).ok()),
         });
     } else if access.is_some() || dev {
         return Err("--access-team / --guests need --db".into());

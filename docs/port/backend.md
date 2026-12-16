@@ -14,7 +14,8 @@ brainstorm 1.26. The original's backend is mapped in [`docs/map/backend.md`](../
   Cloudflare Access, Access's signed JWT. The game's WebSocket (and QUIC) is signed in the same way, and a signed-in
   player plays under the account's display name, whatever the client says.
 * **What is stored:** an account id, the login key (the SHA-256 of a guest token, or the Access email; never shown or
-  returned), the display name, what the player wears, their settings, the stats and progression. No analytics, no IPs
+  returned), since Task 25 the sign-in providers linked to it (the provider's user id only) and the hashes of the
+  device tokens of devices that signed in with one (§3b), the display name, what the player wears, their settings, the stats and progression. No analytics, no IPs
   (rate limits keep addresses in memory only, §3a).
 * **Results are the game server's.** When a room's match is decided, the lobby reports every signed-in player's
   result (`lobby::MatchRecord`) and the server writes it (`Backend::record`). There is no endpoint a client could
@@ -46,7 +47,8 @@ its SHA-256 (`guest:<hex>`). The client keeps the token in its local profile, on
 (`Profile::guest_tokens`), and sends it as `Authorization: Bearer` (API), `?token=` (WebSocket: a browser cannot set
 headers on one) or in its first frame (QUIC). **The token is the recovery code**: the Profile screen shows it in
 groups of four (`account::recovery_code`) and another device signs in with it (`Account::recover`; a wrong code keeps
-the current account). No emails, passwords or third-party logins (an OAuth login can come later). Anyone may make a
+the current account). No emails or passwords; since Task 25 an account may also be signed in to with Google, Discord or
+GitHub (§3b). Anyone may make a
 guest, so the HTTP layer limits how often one address may (§3a). Task 14's 64-character hex tokens keep working.
 
 **A new recovery code** (Super's decision 2026-12-10; the original had no such codes, its accounts were Google/Apple
@@ -104,6 +106,123 @@ This machine (loopback: the server's own bots, tests) is not limited per address
 `crates/server/tests/public.rs` (limits with a trusted and an untrusted proxy, a full server, a 20 KB frame, no
 listing), `limit.rs` unit tests.
 
+## 3b. Sign in with Google, Discord and GitHub (Task 25)
+
+Super's decision (2026-12-15): players can sign in, or make an account, with Google, Discord or GitHub, keeping their
+guest progress; guest accounts and recovery codes stay and keep working. Code: `crates/backend/src/oauth.rs` (server),
+`crates/client/src/oauth.rs` (the flow), `crates/client/src/account_dialog.rs` (the dialog), tests
+`crates/backend/src/oauth_tests.rs` against a local mock provider (`oauth_mock.rs`).
+
+**One flow for every client: our server is the OAuth client.** Each provider knows one redirect URI,
+`<public URL>/api/v1/oauth/<provider>/callback`; the game never sees a provider's token.
+
+1. The client makes its own PKCE pair (a 32-byte random verifier, its `S256` challenge) and opens
+   `GET /api/v1/oauth/<provider>/start?challenge=<c>&return=<target>[&link=<ticket>]` in a browser: the tab itself on
+   the web, the system browser natively (`xdg-open`, `open`, `rundll32 url.dll`; no crate). A signed-in client links:
+   it first gets a one-use **link ticket** (`POST /oauth/link-ticket` with its Bearer token), as the browser's request
+   carries none.
+2. The server checks `return` against an exact allow-list: `<public URL>/play/app/` (the web game) or
+   `http://127.0.0.1:<port>/oauth` (a native client's loopback, RFC 8252 §7.3: any port, that path only; not
+   `localhost`, no other host, no query; anything else is `400` without a redirect). It keeps the pending sign-in in
+   memory for 10 minutes (provider, its own PKCE verifier towards the provider, `state` and Google's `nonce`, 128
+   random bits each, the client's challenge, the return target, the link ticket's account) and redirects to the
+   provider: `response_type=code`, PKCE `S256`, `state`, `nonce` (Google), scope **Google `openid`, Discord
+   `identify`, GitHub none**.
+3. `GET /oauth/<provider>/callback?code&state`: an unknown, used, expired or other provider's `state` is an error page
+   and nothing else. A provider's `error` (the player said no) goes back to the client as `?login_error=cancelled`.
+   The server trades the code (`client_secret` from the environment, its PKCE verifier) with
+   `rusty1v1_protocol::http::request`: **Google** sends an `id_token`, whose `iss`, `aud`, `exp` and `nonce` are checked
+   (its signature is not: the token came straight from Google's token endpoint over our own TLS request, which OpenID
+   Connect Core §3.1.3.7 item 6 allows); **Discord** `GET /users/@me` → `id`; **GitHub** `GET /user` → its numeric
+   `id`. The provider's tokens are dropped there, never stored or logged; any failure is `?login_error=provider` (the
+   log line says which step failed, never a code or token).
+4. The server makes a **login code** (128 random bits, one use, **60 s**, bound to the client's challenge) and
+   redirects to `return?login=<code>` (the web page takes it out of the address bar and the history at once).
+5. The client redeems it: `POST /oauth/redeem {code, verifier}`. A wrong verifier, a second use or an expired code is
+   `400`, and the code is gone. The answer (`api::OAuthDone`) is one of:
+   * `{token}`: a sign-in. The provider's account, with a **new device token** for this device (the account's other
+     devices keep theirs); or, if the provider is linked nowhere, a **new account** whose token is also its recovery
+     code, as a guest's. The client imports its local profile into a new account as on a first sign-in (§5).
+   * `{linked}`: a link; the signed-in account now has this provider (linking it again is fine).
+   * `{conflict: {provider, name, login}}`: the provider is already linked to **another** account. Never merged:
+     nothing changed, and the player chooses. "Use that account on this device" redeems the conflict's `login`, a
+     login code for that account bound to the same verifier (10 minutes, enough for the dialog); "Stay here" drops it.
+     The account left behind stays reachable with its recovery code, which the dialog shows.
+
+**Native:** a std `TcpListener` on `127.0.0.1:0` takes the browser's one `GET /oauth?login=` (a favicon request gets a
+404 and the wait goes on), answers "you can close this tab" and closes; it gives up after 5 minutes. Not a device code:
+Discord has no device-authorization grant, and with our server in the middle the loopback leg never reaches a provider,
+so no provider needs a loopback redirect URI. **Web:** a plain navigation; the verifier waits in `sessionStorage`,
+and the page that comes back (`/play/app/?login=`) redeems. Web sign-in needs the site layout (the game at
+`/play/app/`, `tools/build-site.sh`), as that is the one web return address.
+
+**Accounts and devices: the `logins` table** (migration `1101_logins`, additive: nothing dropped, old tokens and rows
+read as before). `accounts.login` keeps its meaning: the account's **recovery code** (the SHA-256 of a guest token),
+or the Access email. `logins(key PRIMARY KEY, account → accounts ON DELETE CASCADE, created)` holds the rest:
+`<provider>:<the provider's user id>` for a linked sign-in, and `device:<SHA-256>` for the token of a device that
+signed in with a provider to an account that already existed. A token signs in if it is the recovery code or one of
+the account's device tokens. `POST /me/recovery` keeps its meaning: it replaces the recovery code (every device that
+used it stops working); called from a device with its own token, that device takes the new code as its token and its
+old token is dropped. `GET /me` gained `links` (the providers linked) and `own_token` (this device's token is its own, not the
+recovery code; `false` from an older server, whose tokens are all recovery codes). **The Profile screen's recovery code on a device that signed in with a provider**: there is none to
+show (the server keeps only hashes, and this device's token is its own), so the ID row is hidden and "New recovery
+code" makes one, which this device then holds and shows; the old code stops working where it was used.
+
+**Unlink:** `DELETE /me/links/<provider>` (`404` if not linked). Unlinking the account's last provider asks first: on
+another device only the recovery code gets in then. **Delete my account:** `DELETE /me` (the dialog asks twice, as
+the original's `DeleteAccountPopup` asked with a countdown and a typed word): the account row goes, and with it every
+row that points at it (each table's `ON DELETE CASCADE`: friends both ways, friend requests, presence, party
+membership and invites, quests, progression, rating, wallet, battle pass, spins, events, leaderboard, boxes, links,
+device tokens; a party it led is handed to the next member or closed, `social::tidy`), so friends no longer list it.
+Every token of it is `401` at once. A match it is playing goes on to its end (the game connection stays open); its
+result is not recorded (`Backend::record` skips accounts that are gone). The device then starts again as a fresh guest
+with only its settings (`account::job_done`). The test `deleting_an_account_removes_every_row_of_it` checks every
+column that references `accounts` (read from SQLite's foreign-key list), so a new table cannot be missed.
+
+**Configuration** (environment only, nothing in the repository; `docs/port/deploy.md` §19, `selfhost.md` §7):
+`RUSTY1V1_PUBLIC_URL` (e.g. `https://1v1.thesupersupersigma.com`) and `RUSTY1V1_OAUTH_{GOOGLE,DISCORD,GITHUB}_CLIENT_ID`
+/ `_CLIENT_SECRET`. A provider is on only with both of its variables and the public URL, and only with guest accounts
+(device tokens; not on an Access-gated server). `GET /api/v1/oauth` lists the ones that are on (the client shows only
+those); every route of an off provider is `404`. **Testing and self-hosting only:** `RUSTY1V1_OAUTH_<P>_AUTH_URL`,
+`_TOKEN_URL`, `_USER_URL` and `RUSTY1V1_OAUTH_GOOGLE_ISSUER` point a provider elsewhere (the mock:
+`cargo run -p rusty1v1-server --example mock_oauth`). Secrets are never flags (`ps` would show them), never logged;
+the server's start line names the providers that are on.
+
+**Routes and limits.** All under the per-address API limit (60 at once, then 10/s, §3a); signed-in ones also under the
+per-account one (40 at once, then 5/s). The pending sign-ins, the login codes and the link tickets are each capped at
+10 000 entries (expired ones are dropped first; past that, `503`).
+
+| Method, path | Who | What |
+|---|---|---|
+| `GET /oauth` | anyone | → `{providers: [...]}`, the ones that are on |
+| `GET /oauth/<p>/start?challenge&return[&link]` | a browser | → `302` to the provider; `400` bad return/challenge/ticket, `404` off, `503` full |
+| `GET /oauth/<p>/callback?code&state` | the provider's redirect | → `302` to `return?login=` or `?login_error=`; `400` page for a bad `state` |
+| `POST /oauth/redeem` | anyone with the code and its verifier | `{code, verifier}` → `{token}`, `{linked}` or `{conflict}`; `400` |
+| `POST /oauth/link-ticket` | signed in | → `{ticket}` (one use, 10 min) |
+| `DELETE /me/links/<p>` | signed in | → `Me`; `404` not linked |
+| `DELETE /me` | signed in | → `{}`; the account and all of it are gone |
+
+The game's protocol (`PROTOCOL_VERSION`) does not change: only `/api/v1` grew, and the new `Me` fields have defaults.
+
+**What we store and why** (the privacy page, `site/`, is written from this table):
+
+| What | Where | Why | Kept until |
+|---|---|---|---|
+| The provider's name and its stable user id (Google's `sub`, Discord's and GitHub's numeric `id`) | `logins.key` | to know it is you the next time you sign in with it | you unlink it or delete the account |
+| When it was linked | `logins.created` | to tell links apart when helping a player | the same |
+| The SHA-256 of each device token of a device that signed in with a provider | `logins.key` (`device:`) | to recognise that device; the token itself is only on the device | a new recovery code made on that device, or the account's deletion |
+| A pending sign-in, a login code, a link ticket (random values, the client's PKCE challenge, the provider's id for 60 s) | server memory only | to finish the sign-in safely | 10 minutes at most (a login code 60 s), or a restart |
+| **Not stored:** provider access or refresh tokens, `id_token`s, emails, names, pictures, friends lists | | the scopes ask for none of it (Google `openid`, Discord `identify`, GitHub none), and what comes is dropped at once | |
+
+Everything else about an account is as before (§1, §6). Tests: `oauth_tests.rs`: sign in fresh, a guest links and
+keeps its progress, a second device signs in to the same account, a second provider, unlink, the conflict (both
+choices), deletion (every table), recovery codes still working, every refusal (bad/missing/replayed/other provider's
+`state`, replayed login code, wrong verifier, expired code, return addresses off the list including
+`http://127.0.0.1.evil.com`, `//evil`, other paths and `localhost`, provider errors, Google's `nonce`/`aud`/`iss`/`exp`,
+the per-account limit, off providers `404`) and a v0.22.0 database migrated (its migrations and writes, then this
+version's server: everything reads, the old tokens sign in). `tools/web-smoke.mjs --only oauth` signs in on the web
+through the mock.
+
 ## 4. Display names
 
 `PUT /me/name`: the game's `clean_name` (no control characters, cut to **21 characters**, trimmed), then the original's
@@ -139,6 +258,14 @@ When the menus open, the client asks `GET /api/v1/me` on the server it plays on 
   reason there is none: too many today, no connection). The new token replaces the device's old one in the profile
   (`Account::renew_code`).
 
+* Signed in (Task 25, §3b): the Profile screen's **Account** button (a copy of its `Logout`, at the header's right)
+  opens the account dialog (`account_dialog.rs`, a copy of `ConfirmationPopup`): what is linked, a row per provider the
+  server has on ("Sign in with Google", Discord, GitHub, each in its brand's look; "Unlink <provider>" once linked),
+  "Delete account" (asked twice), and "Privacy" (the server's `/privacy` page). A sign-in's result opens the dialog;
+  a provider that is another account's opens the choice ("Use that account" / "Stay here", with this device's
+  recovery code) wherever the player is in the menus. On a device that signed in with a provider (`own_token`)
+  the ID row and its code are hidden until "New recovery code" makes one.
+
 The local profile file stays the device's cache (and the offline profile).
 
 ## 6. Storage
@@ -157,7 +284,7 @@ what is worn. Cosmetics that do not read are left as they are. Test: `champion_s
 accounts, once only, and `PUT /me/profile`). The client's local profile gets the same fix when the game's data is
 loaded (`champions::fix_profile`).
 **Backup** = a copy of the file while no match is ending (or with the app stopped): `deploy.md` §5. Deleting an
-account, renaming one or a new recovery code: the admin command, `rusty1v1-server admin ...` on the host while the app
+account (also the player's own `DELETE /me`, §3b), renaming one or a new recovery code: the admin command, `rusty1v1-server admin ...` on the host while the app
 runs (Task 17, `admin.rs`, `deploy.md` §11). The server's connection waits up to 5 s for a lock (`busy_timeout`), as
 the command does, so neither fails when the other writes.
 
@@ -182,6 +309,8 @@ in `crates/server/tests/backend.rs`.
 | `PUT /me/profile` | signed in | `{cosmetics, settings}` → `Me`; `400` unknown item; other fields ignored. `cosmetics`: `skin`, `pickaxe`, `emotes`, and since Task 16 `champion` (an `abilities.ron` champion id, `UserChampions.SelectedChampion`) and `champion_skins` (champion id → skin id, `EquippedChampionSkins`), each checked against the data pack; since Task 17 what is kept follows "a champion wears only its own skins" (`api::champion_skins::fix`, §6): a `champion_skins` entry of another champion's skin is dropped, a `skin` of another champion plays that champion (an old client's locker choice keeps its look), a skin of no champion is replaced by the played champion's own |
 | `POST /me/import` | signed in, once | `{name?, cosmetics, settings}` → `Me`; `409` the second time |
 | `POST /me/recovery` | signed in, guests (§3) | no body → `{token}`, the new recovery code; the old one stops working; `400` not a guest, `429` over the limits |
+| `DELETE /me` | signed in | → `{}`: the account and every row of it deleted (§3b) |
+| `GET /oauth`, `/oauth/<p>/start`, `/oauth/<p>/callback`, `POST /oauth/redeem`, `/oauth/link-ticket`, `DELETE /me/links/<p>` | §3b | sign in with Google, Discord, GitHub |
 
 Errors are `{"error": "..."}` with `400`/`401`/`404`/`409`/`500`. Types: `rusty1v1_protocol::api`. A breaking
 change gets `/api/v2` beside it.
