@@ -5,7 +5,11 @@ on:
   push:
     branches: [master]
   pull_request:
-  workflow_call: # release.yml runs this first
+  workflow_call: # release.yml runs this first, on the tag it releases
+    inputs:
+      ref:
+        type: string
+        default: "" # the default: the commit that started the run
 
 permissions:
   contents: read
@@ -19,8 +23,12 @@ jobs:
       CARGO_PROFILE_DEV_DEBUG: "0" # the runner's disk is small and nobody debugs on it
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
       - name: Linux build dependencies
         run: |
+          # We need nothing from Microsoft's apt repository, and it answers 403 at times.
+          { grep -rls packages.microsoft.com /etc/apt/sources.list /etc/apt/sources.list.d/ || true; } | xargs -r sudo rm -f
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libudev-dev pkg-config libx11-dev libxkbcommon-x11-0
       - name: Rust (version from rust-toolchain.toml)

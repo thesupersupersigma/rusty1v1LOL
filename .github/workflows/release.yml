@@ -1,41 +1,60 @@
 name: Release
 
-# A `v*` tag builds every platform and publishes a GitHub release. A manual run ("Run workflow")
-# builds the same packages but only uploads them as artifacts. Packages never contain game assets or data.
+# A `v*` tag builds every platform and publishes one GitHub release with every package and SHA256SUMS.txt.
+# "Run workflow" with an existing tag (e.g. v0.22.0) builds that tag's code and publishes or refreshes its
+# release, without a new tag. Packages never contain game assets or data.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "An existing tag to build and release, e.g. v0.23.0"
+        required: true
+        type: string
 
-permissions:
-  contents: read
+permissions: {} # each job asks for what it needs
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   version:
     name: tag matches the workspace version
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
     steps:
+      - name: The tag looks like vX.Y.Z
+        run: |
+          [[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$TAG is not a vX.Y.Z tag"; exit 1; }
       - uses: actions/checkout@v7
-      # A manual run has no tag to compare; the step is skipped and the job passes.
+        with:
+          ref: refs/tags/${{ env.TAG }}
       - name: Tag is v<[workspace.package] version>
-        if: github.ref_type == 'tag'
         run: |
           version=$(awk '/^\[/ { section = $0 } section == "[workspace.package]" && /^version *=/ { gsub(/^[^"]*"|"[^"]*$/, ""); print; exit }' Cargo.toml)
-          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
-            echo "::error::tag $GITHUB_REF_NAME does not match [workspace.package] version $version in Cargo.toml"
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::tag $TAG does not match [workspace.package] version $version in Cargo.toml"
             exit 1
           fi
 
   test:
     needs: version
+    permissions:
+      contents: read
     uses: ./.github/workflows/ci.yml
+    with:
+      ref: refs/tags/${{ inputs.tag || github.ref_name }}
 
   build:
     name: ${{ matrix.target }}
     needs: test
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -54,9 +73,13 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
       - name: Linux build dependencies
         if: runner.os == 'Linux'
         run: |
+          # We need nothing from Microsoft's apt repository, and its 403s failed v0.22.0's web build.
+          { grep -rls packages.microsoft.com /etc/apt/sources.list /etc/apt/sources.list.d/ || true; } | xargs -r sudo rm -f
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libudev-dev pkg-config libx11-dev libxkbcommon-x11-0
       - name: Rust (version from rust-toolchain.toml)
@@ -66,7 +89,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.target }} # the matrix legs share a job id, so would share a cache
-          # A tag run cannot read another tag's cache, only master's (saved by manual runs there).
+          # A tag run cannot read another tag's cache, only master's (saved by manual runs, which start there).
           save-if: ${{ github.ref == 'refs/heads/master' }}
       - run: tools/package.sh ${{ matrix.target }}
       - uses: actions/upload-artifact@v7
@@ -78,8 +101,6 @@ jobs:
 
   release:
     needs: build
-    # Tags only (a manual run never releases), and never once the repository stops being private.
-    if: github.event_name == 'push' && github.event.repository.private
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -93,8 +114,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
         run: |
+          (cd packages && sha256sum -- * > SHA256SUMS.txt)
           # The tag's annotation message. This fails on a lightweight tag; releases use annotated ones.
           object=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)
           gh api "repos/$GH_REPO/git/tags/$object" --jq .message > notes.md
@@ -108,4 +129,9 @@ jobs:
           The Linux, Windows and macOS packages also hold the game server, `rusty1v1-server`, for hosting
           your own (it needs no assets). See `docs/port/selfhost.md`.
           NOTE
-          gh release create "$TAG" packages/* --verify-tag --title "rusty1v1LOL $TAG" --notes-file notes.md
+          # A rebuild (manual run) replaces the files of a release that exists; the text stays as it is.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" packages/* --clobber
+          else
+            gh release create "$TAG" packages/* --verify-tag --title "rusty1v1LOL $TAG" --notes-file notes.md
+          fi
