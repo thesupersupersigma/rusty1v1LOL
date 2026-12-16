@@ -35,6 +35,7 @@ pub fn all() -> Vec<&'static [(&'static str, &'static str)]> {
         crate::leaderboards::MIGRATIONS,
         crate::news::MIGRATIONS,
         crate::boxes::MIGRATIONS,
+        crate::oauth::MIGRATIONS,
     ]
 }
 

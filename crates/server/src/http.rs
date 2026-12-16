@@ -146,6 +146,32 @@ fn serve(
             let _ = respond(stream, 429, "application/json", body, false);
             return None;
         }
+        // Sign in with a provider (`docs/port/backend.md` §3b): the browser's own requests, answered with a redirect
+        // (or a short page saying what went wrong); never logged with their query (a state, a code).
+        if let Some(r) = api
+            .zip(backend)
+            .and_then(|(rest, b)| b.oauth_browser(method, rest, query))
+        {
+            let status = match r {
+                Ok(to) => redirect(stream, &to, false),
+                Err((s, why)) => respond(
+                    stream,
+                    s,
+                    "text/plain; charset=utf-8",
+                    format!("{why}\n").as_bytes(),
+                    false,
+                ),
+            };
+            crate::log!(
+                start,
+                "info",
+                "oauth",
+                client = &client,
+                path = path,
+                status = status.unwrap_or(0)
+            );
+            return None;
+        }
         if let (Some(rest), Some(b)) = (api, backend) {
             while buf.len() < end + length {
                 let mut chunk = [0u8; 4096];
@@ -352,6 +378,7 @@ fn reason(status: u16) -> &'static str {
         405 => "Method Not Allowed",
         409 => "Conflict",
         429 => "Too Many Requests",
+        503 => "Service Unavailable",
         _ => "Error",
     }
 }

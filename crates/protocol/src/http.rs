@@ -1,6 +1,7 @@
 //! A small blocking HTTP/1.0 client for the native side: the backend fetching Cloudflare Access's certificates
-//! (`https://`) and the native client calling the backend's API (`http://` on the LAN). HTTP/1.0 keeps the answer
-//! simple (no chunks; the server closes when done). Not for the browser, which uses `fetch`.
+//! (`https://`) and talking to the sign-in providers (`oauth.rs`), and the native client calling the backend's API
+//! (`http://` on the LAN). HTTP/1.0 keeps the answer simple (no chunks; the server closes when done). Not for the
+//! browser, which uses `fetch`.
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::sync::Arc;
@@ -39,10 +40,14 @@ pub fn request(
         head += &format!("{k}: {v}\r\n");
     }
     if let Some(b) = body {
-        head += &format!(
-            "Content-Type: application/json\r\nContent-Length: {}\r\n",
-            b.len()
-        );
+        // JSON unless the caller names its type (an OAuth token request is a form).
+        if !headers
+            .iter()
+            .any(|h| h.0.eq_ignore_ascii_case("content-type"))
+        {
+            head += "Content-Type: application/json\r\n";
+        }
+        head += &format!("Content-Length: {}\r\n", b.len());
     }
     head += "\r\n";
     let mut answer = Vec::new();

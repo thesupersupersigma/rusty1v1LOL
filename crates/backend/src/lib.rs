@@ -18,6 +18,9 @@ pub mod leaderboards;
 pub mod limit;
 pub mod names;
 pub mod news;
+pub mod oauth;
+#[doc(hidden)]
+pub mod oauth_mock;
 pub mod progression;
 pub mod quests;
 pub mod rating;
@@ -47,6 +50,8 @@ pub struct Config {
     pub guests: bool,
     /// The original's word list for names (`ProfanityHandler._profanityText`), read at start; none: no filter.
     pub profanity: Option<PathBuf>,
+    /// Sign in with Google, Discord, GitHub (`oauth.rs`, from the environment); needs guests (device tokens).
+    pub oauth: Option<oauth::Config>,
 }
 
 /// A signed-in player, as the game server needs them.
@@ -80,6 +85,8 @@ pub struct Backend {
     per_account: limit::Limiter,
     /// New recovery codes per account (`POST /me/recovery`, §3): 3 at once, then 3 a day.
     recoveries: limit::Limiter,
+    /// The sign-in providers that are on (`docs/port/backend.md` §3b).
+    oauth: Option<oauth::OAuth>,
     data: DataPack,
 }
 
@@ -128,6 +135,11 @@ impl Backend {
             names,
             per_account: limit::Limiter::new(5.0, 40.0),
             recoveries: limit::Limiter::new(3.0 / 86_400.0, 3.0),
+            oauth: cfg
+                .oauth
+                .clone()
+                .filter(|_| cfg.guests)
+                .map(oauth::OAuth::new),
             data: data.clone(),
         })
     }
@@ -157,12 +169,7 @@ impl Backend {
             }
         }
         if self.guests {
-            let auth = header("authorization");
-            let token = auth
-                .strip_prefix("Bearer ")
-                .map(str::to_owned)
-                .or_else(|| query_value(query, "token"));
-            if let Some(t) = token.filter(|t| !t.is_empty()) {
+            if let Some(t) = bearer(header, query) {
                 return self
                     .login(&guest_login(&t), false)
                     .map(Some)
@@ -172,7 +179,8 @@ impl Backend {
         Ok(None)
     }
 
-    /// The account of `login`, made on first sight when `create` (an Access identity's first visit).
+    /// The account of `login`, made on first sight when `create` (an Access identity's first visit). A guest token
+    /// is the account's recovery code (`accounts.login`) or a device's own token (`logins`, `oauth.rs`).
     fn login(&self, login: &str, create: bool) -> Result<Account, String> {
         let db = self.db();
         if create {
@@ -183,8 +191,9 @@ impl Backend {
             .map_err(|e| e.to_string())?;
         }
         db.query_row(
-            "SELECT id, name FROM accounts WHERE login = ?1",
-            [login],
+            "SELECT id, name FROM accounts
+             WHERE login = ?1 OR id = (SELECT account FROM logins WHERE key = ?2)",
+            params![login, login.replacen("guest:", "device:", 1)],
             |r| {
                 Ok(Account {
                     id: r.get(0)?,
@@ -199,6 +208,9 @@ impl Backend {
     pub fn handle(&self, req: &Request) -> Reply {
         if (req.method, req.path) == ("POST", "/guest") {
             return self.new_guest();
+        }
+        if let Some(r) = oauth::route_public(self, req) {
+            return r;
         }
         let me = match self.identify(req.header, req.query) {
             Ok(Some(a)) => a,
@@ -219,10 +231,14 @@ impl Backend {
             ("POST", "/me/import") => {
                 parse::<ProfileUpdate>(req.body).and_then(|u| self.import(me.id, &u))
             }
-            ("POST", "/me/recovery") => return self.new_recovery(me.id),
+            ("POST", "/me/recovery") => {
+                return self.new_recovery(me.id, bearer(req.header, req.query))
+            }
+            ("DELETE", "/me") => return self.delete_account(me.id),
             // The features' own endpoints (Part C), each in its module.
             _ => {
-                return progression::route(self, &me, req)
+                return oauth::route(self, &me, req)
+                    .or_else(|| progression::route(self, &me, req))
                     .or_else(|| quests::route(self, &me, req))
                     .or_else(|| social::route(self, &me, req))
                     .or_else(|| wallet::route(self, &me, req))
@@ -236,7 +252,18 @@ impl Backend {
             }
         };
         match r.and_then(|()| self.me(me.id).map_err(|e| error(500, &e))) {
-            Ok(m) => json(200, &m),
+            Ok(mut m) => {
+                m.own_token = bearer(req.header, req.query).is_some_and(|t| {
+                    self.db()
+                        .query_row(
+                            "SELECT 1 FROM logins WHERE key = ?1",
+                            [oauth::device_login(&t)],
+                            |_| Ok(()),
+                        )
+                        .is_ok()
+                });
+                json(200, &m)
+            }
             Err(e) => e,
         }
     }
@@ -266,24 +293,52 @@ impl Backend {
     /// `POST /me/recovery`: a new token for this guest account, answered once; the old one (this device's token,
     /// which is also the recovery code) stops working at once, as the database keeps only the new one's hash.
     /// Limited per account here and per address in the HTTP layer (`docs/port/backend.md` §3, §3a).
-    fn new_recovery(&self, id: u64) -> Reply {
+    /// A device that signed in with a provider (its own token, `oauth.rs`) takes the new code as its token: its old
+    /// one is dropped.
+    fn new_recovery(&self, id: u64, caller: Option<String>) -> Reply {
         if !self.recoveries.allow(&id.to_string()) {
             return error(429, "too many new recovery codes today, try again tomorrow");
         }
         let Some(token) = new_token() else {
             return error(500, "no randomness");
         };
-        match self.db().execute(
+        let db = self.db();
+        match db.execute(
             "UPDATE accounts SET login = ?1 WHERE id = ?2 AND login LIKE 'guest:%'",
             params![guest_login(&token), id],
         ) {
-            Ok(1) => json(200, &Guest { token }),
+            Ok(1) => {
+                if let Some(t) = caller {
+                    let _ = db.execute(
+                        "DELETE FROM logins WHERE key = ?1",
+                        [oauth::device_login(&t)],
+                    );
+                }
+                json(200, &Guest { token })
+            }
             Ok(_) => error(400, "only a guest account has a recovery code"),
             Err(e) => error(500, &e.to_string()),
         }
     }
 
-    /// The account as `GET /me` shows it.
+    /// `DELETE /me` (`docs/port/backend.md` §3b): the account and every row of it (each table's `ON DELETE CASCADE`:
+    /// friends both ways, requests, party, quests, wallet, progression, rating, links, device tokens...), a party it
+    /// led handed on or closed, as the admin command does. Its tokens stop working at once; a match it is in plays
+    /// on and its result is not recorded (`record` skips accounts that are gone).
+    fn delete_account(&self, id: u64) -> Reply {
+        let mut db = self.db();
+        let r = db.transaction().and_then(|tx| {
+            tx.execute("DELETE FROM accounts WHERE id = ?1", [id])?;
+            social::tidy(&tx, db::now())?;
+            tx.commit()
+        });
+        match r {
+            Ok(()) => (200, "{}".into()),
+            Err(e) => error(500, &e.to_string()),
+        }
+    }
+
+    /// The account as `GET /me` shows it (`own_token` is the caller's: `handle` sets it).
     pub fn me(&self, id: u64) -> Result<Me, String> {
         let db = self.db();
         let row = db
@@ -301,8 +356,20 @@ impl Backend {
                 },
             )
             .map_err(|e| e.to_string())?;
+        let mut links: Vec<String> = db
+            .prepare("SELECT key FROM logins WHERE account = ?1 AND key NOT LIKE 'device:%'")
+            .and_then(|mut s| {
+                s.query_map([id], |r| r.get::<_, String>(0))?
+                    .map(|k| k.map(|k| k.split(':').next().unwrap_or("").to_owned()))
+                    .collect()
+            })
+            .map_err(|e| e.to_string())?;
+        links.sort_by_key(|l| oauth::PROVIDERS.iter().position(|p| p == l));
+        links.dedup();
         Ok(Me {
             id,
+            links,
+            own_token: false,
             name: row.0,
             cosmetics: serde_json::from_str(&row.1).unwrap_or_default(),
             settings: serde_json::from_str(&row.2).unwrap_or_default(),
@@ -466,6 +533,15 @@ fn new_token() -> Option<String> {
 fn guest_login(token: &str) -> String {
     let d = ring::digest::digest(&ring::digest::SHA256, token.as_bytes());
     format!("guest:{}", data_encoding::HEXLOWER.encode(d.as_ref()))
+}
+
+/// A guest's token: `Authorization: Bearer`, else `?token=` (a WebSocket).
+fn bearer(header: &dyn Fn(&str) -> String, query: &str) -> Option<String> {
+    header("authorization")
+        .strip_prefix("Bearer ")
+        .map(str::to_owned)
+        .or_else(|| query_value(query, "token"))
+        .filter(|t| !t.is_empty())
 }
 
 /// `key`'s value in a query string (`a=1&token=x`); tokens are hex, so no decoding.

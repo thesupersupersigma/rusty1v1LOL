@@ -264,6 +264,11 @@ pub struct Me {
     pub stats: Stats,
     /// The local profile was imported (once, on the first login).
     pub imported: bool,
+    /// The sign-in providers linked to the account (`"google"`, `"discord"`, `"github"`; Task 25).
+    pub links: Vec<String>,
+    /// This device signed in with a provider and has a token of its own, not the account's recovery code: it has no
+    /// code to show until it makes a new one (`false` from a server older than Task 25: the token is the code).
+    pub own_token: bool,
 }
 
 /// `PUT /api/v1/me/profile` and `POST /api/v1/me/import` (the import may also suggest a name).
@@ -285,6 +290,49 @@ pub struct NameChange {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Guest {
     pub token: String,
+}
+
+/// `GET /api/v1/oauth`: the sign-in providers this server has on (`docs/port/backend.md` §3b).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct OAuthProviders {
+    pub providers: Vec<String>,
+}
+
+/// `POST /api/v1/oauth/link-ticket`: a one-use ticket tying a browser's sign-in to the signed-in account.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct LinkTicket {
+    pub ticket: String,
+}
+
+/// `POST /api/v1/oauth/redeem`: the login code the browser brought back and the client's PKCE verifier.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct OAuthRedeem {
+    pub code: String,
+    pub verifier: String,
+}
+
+/// The answer to a redeemed login code: exactly one of the three.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct OAuthDone {
+    /// A sign-in: this device's new token (a new account's is also its recovery code).
+    pub token: Option<String>,
+    /// A link: the provider now linked to the signed-in account.
+    pub linked: Option<String>,
+    /// A link whose provider account is already another account's: nothing changed; the player chooses.
+    pub conflict: Option<OAuthConflict>,
+}
+
+/// The provider is linked to another account (never merged, `docs/port/backend.md` §3b).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct OAuthConflict {
+    pub provider: String,
+    /// That account's display name.
+    pub name: Option<String>,
+    /// A login code (10 minutes, same verifier) that signs this device in to that account, if the player says so.
+    pub login: String,
 }
 
 /// Every error answer: `{"error": "..."}` with a 4xx/5xx status.
