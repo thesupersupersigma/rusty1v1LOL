@@ -88,6 +88,8 @@ pub struct Session {
     smooth_clock: bool,
     /// The last [`LEAD_WINDOW`] leads reported.
     leads: VecDeque<i32>,
+    /// Offline in an external game mode: the world is built from this instead of the mode's map.
+    setup: Option<rusty1v1_sim::WorldSetup>,
 }
 
 impl Session {
@@ -148,7 +150,14 @@ impl Session {
             arrivals: Vec::new(),
             smooth_clock: false,
             leads: VecDeque::new(),
+            setup: None,
         }
+    }
+
+    /// Offline, before joining: the room's world is `setup`'s ([`crate::room::Room::local`]), so this one is too.
+    pub fn with_setup(mut self, setup: Option<rusty1v1_sim::WorldSetup>) -> Self {
+        self.setup = setup;
+        self
     }
 
     /// The caller steps at [`Session::time_scale`] times its rate from now on, so the clock is
@@ -367,7 +376,11 @@ impl Session {
                 if version != crate::PROTOCOL_VERSION {
                     return self.close(format!("server speaks protocol {version}"));
                 }
-                match World::new(&self.data, &mode, seed) {
+                let world = match &self.setup {
+                    Some(s) => World::with_setup(&self.data, &mode, seed, s),
+                    None => World::new(&self.data, &mode, seed),
+                };
+                match world {
                     Ok(w) => self.world = Some(w),
                     Err(e) => return self.close(format!("cannot build the server's world: {e}")),
                 }

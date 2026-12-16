@@ -408,7 +408,8 @@ fn terrain_contacts(w: &World, c: Vec3, r: f32, builds_all: bool) -> Vec<(Vec3, 
         (c - Vec3::splat(r)).cmple(hi).all() && (c + Vec3::splat(r)).cmpge(lo).all()
     };
     let mut out = Vec::new();
-    for s in w.cfg.static_solids.iter().filter(|s| near(s.aabb())) {
+    let (lo, hi) = (c - Vec3::splat(r), c + Vec3::splat(r));
+    for s in w.cfg.static_solids.near(lo, hi).filter(|s| near(s.aabb())) {
         if w.solid_target(s) == Target::World {
             out.extend(s.sphere_contact(c, r));
         }

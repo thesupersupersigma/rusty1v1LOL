@@ -1215,7 +1215,7 @@ fn teleport_distance(w: &World, from: Vec3, dir: Vec3, def: &AbilityDef, level: 
     let mut solids: Vec<&Solid> = w
         .cfg
         .static_solids
-        .iter()
+        .near(lo, hi)
         .filter(|s| near(s.aabb()) && w.solid_target(s) == crate::event::Target::World)
         .collect();
     for (pid, s) in w.piece_shapes() {
@@ -1273,7 +1273,7 @@ fn move_decoys(w: &mut World, events: &mut Vec<SimEvent>) {
         let solids: Vec<&Solid> = w
             .cfg
             .static_solids
-            .iter()
+            .near(lo, hi)
             .chain(
                 w.piece_shapes()
                     .filter(|(_, s)| near(s.aabb))

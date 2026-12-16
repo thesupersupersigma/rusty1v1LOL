@@ -69,8 +69,9 @@ pub struct Config {
     pub result_transition_duration: f32,
     pub map: MapLayout,
     /// Static solid map colliders: the ground box and every non-trigger map box or mesh on a layer
-    /// that collides with the player (`OurPlayer` in the layer matrix).
-    pub static_solids: Vec<Solid>,
+    /// that collides with the player (`OurPlayer` in the layer matrix). Queried through a grid
+    /// (`broadphase.rs`).
+    pub static_solids: crate::broadphase::Solids,
     /// The starting weapons, one per hotbar slot (slot 0 = pickaxe), then every other weapon the map's
     /// loot can give (`items::loot_weapons`, Task 12): `WeaponState::def` indexes this list.
     pub kit: Vec<WeaponDef>,
@@ -88,6 +89,11 @@ pub struct Config {
     pub abilities: std::sync::Arc<rusty1v1_data::combat::AbilitiesFile>,
     /// The Animator and the bones the hit colliders stand on (`rig.rs`); shared, it is read-only.
     pub rig: std::sync::Arc<rig::Def>,
+    /// A [`crate::WorldSetup`]'s solids by group: `static_solids` is those of the groups switched on
+    /// ([`World::solid_groups_off`]). Empty on 1v1.LOL maps.
+    pub groups: std::sync::Arc<Vec<(crate::GroupId, Solid)>>,
+    /// [`crate::WorldSetup::step_height`]: `None` on 1v1.LOL maps.
+    pub step_height: Option<f32>,
 }
 
 impl Config {
@@ -139,6 +145,9 @@ pub struct World {
     shapes: BTreeMap<PieceId, Shape>,
     /// The props' and platforms' colliders (derived from the map, so not hashed).
     pub(crate) prop_cache: crate::projectile::Cache,
+    /// [`Config::groups`] switched off ([`crate::player::PlayerHook::SolidGroup`]); offline only, so not in
+    /// [`WorldState`], and hashed only when not empty.
+    pub solid_groups_off: std::collections::BTreeSet<crate::GroupId>,
 }
 
 /// Every piece of mutable state (what [`World::state_hash`] covers): what a server sends and a
@@ -258,6 +267,70 @@ impl World {
                 .ok_or_else(|| SimError::UnknownWeapon(id.clone()))?;
             kit.push(def);
         }
+        Self::assemble(data, m, map, kit, starting, seed)
+    }
+
+    /// A fresh match of `mode`'s rules in the world `setup` describes instead of a 1v1.LOL map (an external
+    /// game mode, `docs/port/external-modes.md`): its solids, spawn points and weapons; no dummies, props,
+    /// items or storm. Offline only (`Room::local`).
+    pub fn with_setup(
+        data: &DataPack,
+        mode: &str,
+        seed: u64,
+        setup: &crate::WorldSetup,
+    ) -> Result<Self, SimError> {
+        let m = data
+            .modes
+            .mode(mode)
+            .ok_or_else(|| SimError::UnknownMode(mode.to_owned()))?;
+        if setup.spawns.is_empty() {
+            return Err(SimError::NoSpawn);
+        }
+        let map = MapLayout {
+            spawns: rusty1v1_data::map::SpawnSets {
+                single: (setup.spawns.iter())
+                    .map(|&(position, yaw)| rusty1v1_data::map::SpawnPoint {
+                        position,
+                        rotation: Quat::from_rotation_y(yaw.to_radians()),
+                        ..Default::default()
+                    })
+                    .collect(),
+                ..Default::default()
+            },
+            // `PlayerBoundaries` never sends anyone back: the setup's world has no edge.
+            bounds: rusty1v1_data::map::Bounds {
+                min: Vec3::splat(-1e7),
+                max: Vec3::splat(1e7),
+            },
+            ..Default::default()
+        };
+        let kit = (setup.kit.iter())
+            .map(|id| {
+                (data.weapons.by_id(id).cloned()).ok_or_else(|| SimError::UnknownWeapon(id.clone()))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let starting = kit.len();
+        let mut w = Self::assemble(data, m, &map, kit, starting, seed)?;
+        w.cfg.groups = std::sync::Arc::new(setup.solids.clone());
+        w.cfg.step_height = setup.step_height;
+        w.cfg.static_solids = setup
+            .solids
+            .iter()
+            .map(|(_, s)| s.clone())
+            .collect::<Vec<_>>()
+            .into();
+        Ok(w)
+    }
+
+    /// The rest of [`World::new`]: everything after the map and the kit are known.
+    fn assemble(
+        data: &DataPack,
+        m: &ModeInfo,
+        map: &MapLayout,
+        kit: Vec<WeaponDef>,
+        starting: usize,
+        seed: u64,
+    ) -> Result<Self, SimError> {
         let cfg = Config {
             dt: data.player.time.fixed_delta_time,
             player: data.player.clone(),
@@ -266,7 +339,7 @@ impl World {
             game_start_delay: map.game_start_delay.unwrap_or(data.modes.game_start_delay),
             result_transition_duration: data.modes.result_transition_duration,
             map: map.clone(),
-            static_solids: static_solids(map),
+            static_solids: static_solids(map).into(),
             kit,
             starting,
             uses_loadout: m.uses_loadout && data.modes.loadout.loadouts_enabled,
@@ -275,6 +348,8 @@ impl World {
             emotes: data.locker.emotes.clone(),
             abilities: std::sync::Arc::new(data.abilities.clone()),
             rig: std::sync::Arc::new(rig::Def::new(data).map_err(SimError::Animator)?),
+            groups: Default::default(),
+            step_height: None,
         };
         let mut w = Self {
             cfg,
@@ -303,6 +378,7 @@ impl World {
             rigs: Default::default(),
             shapes: BTreeMap::new(),
             prop_cache: Default::default(),
+            solid_groups_off: Default::default(),
         };
         w.add_scene_pieces();
         // A scene build the sim's support test finds unheld as the scene loads (a few on the BR maps: the
@@ -676,7 +752,7 @@ impl World {
     /// The first solid map collider or build piece along the ray `o + t d` (`d` unit, `t <= max`).
     pub fn solid_ray(&self, o: Vec3, d: Vec3, max: f32) -> Option<f32> {
         let mut best: Option<f32> = None;
-        for s in &self.cfg.static_solids {
+        for s in self.cfg.static_solids.along(o, d, max) {
             let (lo, hi) = s.aabb();
             if !collide::ray_near(o, d, max, (lo, hi)) {
                 continue;
@@ -1054,7 +1130,7 @@ impl World {
         let solids: Vec<&Solid> = self
             .cfg
             .static_solids
-            .iter()
+            .near(lo, hi)
             .chain(pieces)
             .filter(|s| near(s.aabb()))
             .collect();
@@ -1561,15 +1637,11 @@ impl World {
     /// [`World::on_ground`] for many slots: the map's boxes are worked out once and skip the solids out of reach.
     fn ground_test(&self) -> impl Fn(Vec3) -> bool + '_ {
         let r = self.cfg.building.constants.size_xy / 2.0;
-        let solids: Vec<_> = self
-            .cfg
-            .static_solids
-            .iter()
-            .map(|s| (s.aabb(), s))
-            .collect();
+        // `box_near`'s reach past `r` is 1 mm and 1e-5 r here; the grid files solids with more to spare.
+        let reach = Vec3::splat(r + 0.01);
         move |pos| {
-            (solids.iter())
-                .any(|(b, s)| collide::box_near(*b, pos, r) && s.sphere_contact(pos, r).is_some())
+            (self.cfg.static_solids.near(pos - reach, pos + reach))
+                .any(|s| collide::box_near(s.aabb(), pos, r) && s.sphere_contact(pos, r).is_some())
         }
     }
 
@@ -2054,9 +2126,13 @@ impl World {
         // close can stop one: picked once for the four rays (a speed-up only, the same hits).
         let reach = eye.zoom.distance;
         let near = |b| collide::box_near(b, eye.pivot, reach);
-        let statics: Vec<&Solid> = (self.cfg.static_solids.iter())
-            .filter(|s| near(s.aabb()))
-            .collect();
+        let around = Vec3::splat(reach + 0.01);
+        let statics: Vec<&Solid> = (self
+            .cfg
+            .static_solids
+            .near(eye.pivot - around, eye.pivot + around))
+        .filter(|s| near(s.aabb()))
+        .collect();
         let shapes: Vec<&Shape> = self.shapes.values().filter(|s| near(s.aabb)).collect();
         camera::collide(
             &mut cam,
@@ -2435,7 +2511,7 @@ impl World {
             capsules.push((Target::Construct(c), false, s));
         }
         capsules.retain(|(_, _, s)| near(s.aabb()));
-        let statics = self.cfg.static_solids.iter();
+        let statics = self.cfg.static_solids.near(bounds.0, bounds.1);
         let mut solids: Vec<(Target, &Solid)> = statics
             .filter(|s| near(s.aabb()))
             .map(|s| (self.solid_target(s), s))
@@ -2695,7 +2771,7 @@ impl World {
                 }
             }
         }
-        let statics = self.cfg.static_solids.iter();
+        let statics = self.cfg.static_solids.along(o, d, range);
         for b in statics.filter(|b| collide::ray_may_hit(o, d, range, b)) {
             if let Some(t) = b.ray(o, d, range) {
                 take(t, self.solid_target(b), false);
@@ -2913,6 +2989,10 @@ impl World {
         // Task 16: only with a champion in play.
         if let Some(s) = &self.abilities {
             s.hash_into(&mut h);
+        }
+        // Task 26: only once a group was switched off.
+        for g in &self.solid_groups_off {
+            h.u64(u64::from(*g));
         }
         h.0
     }

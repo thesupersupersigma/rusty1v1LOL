@@ -638,7 +638,15 @@ pub fn move_avatar(
     }
 
     if mods.collide {
+        let before = (a.pos, a.vel);
         sweep(a, cfg, solids, bodies);
+        // A `WorldSetup`'s step height (Task 26): only walking, not jumping.
+        if let Some(h) = cfg
+            .step_height
+            .filter(|_| was_grounded && a.jump_ticks == 0)
+        {
+            step_up(a, before, h, cfg, solids, bodies);
+        }
     } else {
         a.pos += a.vel * dt;
     }
@@ -813,6 +821,37 @@ fn sweep(a: &mut Avatar, cfg: &Config, solids: &[&Solid], bodies: &[Solid]) {
                 break;
             }
         }
+    }
+}
+
+/// Steps onto a ledge up to `h` high (Task 26; 1v1.LOL has none): when the move from `pos`
+/// with `vel` was held back, the same move lifted by `h` and then put down again onto walkable ground
+/// is taken instead, if it gets further.
+fn step_up(
+    a: &mut Avatar,
+    (pos, vel): (Vec3, Vec3),
+    h: f32,
+    cfg: &Config,
+    solids: &[&Solid],
+    bodies: &[Solid],
+) {
+    let want = Vec2::new(vel.x, vel.z) * cfg.dt;
+    let gain = |p: Vec3| Vec2::new(p.x - pos.x, p.z - pos.z).dot(want);
+    let plain = gain(a.pos);
+    if want.length_squared() < 1e-8 || plain >= want.length_squared() * 0.99 {
+        return;
+    }
+    let walked = (a.pos, a.vel);
+    a.pos = pos + Vec3::Y * h;
+    a.vel = Vec3::new(vel.x, 0.0, vel.z);
+    sweep(a, cfg, solids, bodies);
+    let moved = a.vel;
+    a.vel = Vec3::new(0.0, -h / cfg.dt, 0.0);
+    sweep(a, cfg, solids, bodies);
+    if gain(a.pos) > plain + 1e-4 && ground_distance(a, cfg, solids).is_some() {
+        a.vel = Vec3::new(moved.x, 0.0, moved.z);
+    } else {
+        (a.pos, a.vel) = walked;
     }
 }
 

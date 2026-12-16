@@ -518,7 +518,7 @@ pub fn sweep(w: &World, owner: EntityId, a: Vec3, b: Vec3, r: f32, heads: bool) 
     let statics: Vec<&Solid> = w
         .cfg
         .static_solids
-        .iter()
+        .near(lo, hi)
         .filter(|s| near(s.aabb()))
         .collect();
     let pieces: Vec<(u32, &Solid)> = w

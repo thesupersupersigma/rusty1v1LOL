@@ -569,7 +569,7 @@ fn step_ball(w: &World, b: &mut Ball) {
 fn collide(w: &World, b: &mut Ball) {
     let (lo, hi) = (b.pos - RADIUS, b.pos + RADIUS);
     let near = |(slo, shi): (Vec3, Vec3)| lo.cmple(shi).all() && hi.cmpge(slo).all();
-    let statics = w.cfg.static_solids.iter().filter(|s| near(s.aabb()));
+    let statics = w.cfg.static_solids.near(lo, hi).filter(|s| near(s.aabb()));
     let pieces = w
         .pieces
         .keys()

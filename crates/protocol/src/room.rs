@@ -8,7 +8,7 @@ use rusty1v1_data::locker::LockerFile;
 use rusty1v1_data::skins::SkinsFile;
 use rusty1v1_data::DataPack;
 use rusty1v1_sim::world::WorldState;
-use rusty1v1_sim::{EntityId, PlayerInput, SimError, SimEvent, World};
+use rusty1v1_sim::{EntityId, PlayerInput, SimError, SimEvent, World, WorldSetup};
 use std::collections::{BTreeMap, VecDeque};
 
 use crate::snapshot::Snapshot;
@@ -76,6 +76,8 @@ pub struct Room {
     /// The next player's champion levels (champion id → level: the backend's account, Task 17), set by the lobby
     /// just before its hello ([`Room::set_next_levels`]); none: every champion at `abilities::DEFAULT_LEVEL`.
     next_levels: BTreeMap<String, u8>,
+    /// Made by [`Room::local`]: the player's own process holds it.
+    local: bool,
 }
 
 /// The presses of `late` (a command that missed its tick) added to `now`, so a jump, build or
@@ -133,7 +135,33 @@ impl Room {
         seed: u64,
         max_players: usize,
     ) -> Result<Self, SimError> {
-        let mut world = World::new(data, mode, seed)?;
+        Self::with_world(World::new(data, mode, seed)?, data, mode, seed, max_players)
+    }
+
+    /// Offline: the room in the player's own process, for one player, in a [`WorldSetup`]'s world when one
+    /// is given (an external game mode, `docs/port/external-modes.md`).
+    pub fn local(
+        data: &DataPack,
+        mode: &str,
+        seed: u64,
+        setup: Option<&WorldSetup>,
+    ) -> Result<Self, SimError> {
+        let world = match setup {
+            Some(s) => World::with_setup(data, mode, seed, s)?,
+            None => World::new(data, mode, seed)?,
+        };
+        let mut room = Self::with_world(world, data, mode, seed, 1)?;
+        room.local = true;
+        Ok(room)
+    }
+
+    fn with_world(
+        mut world: World,
+        data: &DataPack,
+        mode: &str,
+        seed: u64,
+        max_players: usize,
+    ) -> Result<Self, SimError> {
         // The bots count among the players the match waits for.
         // (`expected` 0 waits for `MinPlayers`.)
         let humans = world.game.as_ref().map_or(0, |g| {
@@ -161,6 +189,7 @@ impl Room {
             roster: Vec::new(),
             roster_tick: 0,
             brains: BTreeMap::new(),
+            local: false,
         })
     }
 
