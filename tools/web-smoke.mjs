@@ -3,7 +3,7 @@
 // that never starts playing (the online run wears a non-default skin, `&skin=`). Needs Node 22+ (built-in WebSocket) and a Chromium; no npm packages.
 //
 //   cd ~/rusty1v1LOL && node tools/web-smoke.mjs [--chrome <path>] [--shots <dir>] [--web <dir>]
-//        [--only boot|site|offline|online|offline-wave2|online-wave2|online-zombies|flow|flow-tls|party|friendly|lowend] [--docker <image>] [--lobby <url>]
+//        [--only boot|site|offline|online|offline-wave2|online-wave2|online-zombies|flow|flow-tls|party|friendly|lowend|oauth] [--docker <image>] [--lobby <url>]
 //        [--server <exe>] [--port-base <n>]
 //
 // Since v0.21.0 `--web` may be a site (tools/build-site.sh: the landing page at /, the game at /play/app/): the runs
@@ -41,6 +41,15 @@
 // Practice match (`?connect=`) with a walk; prints load time, wasm and total bytes, and the game's frame rate (its
 // requestAnimationFrame callbacks per second) in the menus, idle in the match and walking.
 //   node tools/web-smoke.mjs --only lowend --web target/web --server target/release/rusty1v1-server --port 18451 --shots <dir>
+//
+// `oauth` (Task 25, only when named; docs/port/backend.md §3b): sign in with providers through the local mock provider
+// (`--mock <exe>`, default target/debug/examples/mock_oauth; never a real provider) on a server of its own (`--port`,
+// default 9898, `--server <exe>`) configured for it, on a site (`--web`: the game at /play/app/, the one web return
+// address). A named guest opens Profile → Account and signs in with Google (a link: the tab goes to the mock and back
+// to /play/app/?login=, which the page redeems), links Discord, unlinks Google (the API then lists only Discord), and
+// deletes the account (its token is then refused and the page is a fresh guest again). Real page loads, clicked by
+// position (an `&auto=` page keeps its profile in memory, which a sign-in's round trip would lose).
+//   node tools/web-smoke.mjs --only oauth --web target/site --server target/debug/rusty1v1-server --port 18452 --shots <dir>
 import { spawn } from 'node:child_process';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -72,8 +81,8 @@ function findChrome() {
   throw new Error('no Chromium found; pass --chrome <path>');
 }
 
-function run(cmd, argv, label) {
-  const c = spawn(cmd, argv, { stdio: ['ignore', 'pipe', 'pipe'] });
+function run(cmd, argv, label, env = undefined) {
+  const c = spawn(cmd, argv, { stdio: ['ignore', 'pipe', 'pipe'], env: env && { ...process.env, ...env } });
   c.on('exit', (code) => { if (!c.killedOnPurpose && code) console.error(`${label} exited with ${code}`); });
   // Always drain the child's output: an unread pipe fills up (~64 KB) and then blocks the child's next log
   // line. That froze tools/serve-web.sh (a log line per request) during the second page's load and was why
@@ -419,6 +428,132 @@ if (arg('--only') === 'lowend') {
       failed++;
       console.error(`FAIL lowend x${t}: ${e.message}`);
     }
+  }
+  cleanup();
+  process.exit(failed ? 1 : 0);
+}
+
+// Sign in with providers through the local mock (Task 25). The pages are real ones, not `&auto=` (an auto page keeps
+// its profile in memory, and the sign-in leaves the page and comes back to plain /play/app/): the account is made
+// over the API and put in the page's localStorage, and the test clicks the canvas where the buttons are.
+async function oauth(base, mockExe, port) {
+  const mockOut = run(mockExe, [`127.0.0.1:${port + 1}`], 'mock_oauth');
+  const mock = `http://127.0.0.1:${port + 1}`;
+  await new Promise((ok) => mockOut.stdout.once('data', ok));
+  const env = { RUSTY1V1_PUBLIC_URL: base };
+  for (const p of ['GOOGLE', 'DISCORD', 'GITHUB']) {
+    Object.assign(env, {
+      [`RUSTY1V1_OAUTH_${p}_CLIENT_ID`]: 'mock-id', [`RUSTY1V1_OAUTH_${p}_CLIENT_SECRET`]: 'mock-secret',
+      [`RUSTY1V1_OAUTH_${p}_AUTH_URL`]: `${mock}/authorize`, [`RUSTY1V1_OAUTH_${p}_TOKEN_URL`]: `${mock}/token`,
+      [`RUSTY1V1_OAUTH_${p}_USER_URL`]: `${mock}/user`,
+    });
+  }
+  env.RUSTY1V1_OAUTH_GOOGLE_ISSUER = mock;
+  const db = join(root, 'target', `web-smoke-oauth-${Date.now()}.sqlite`);
+  const web = resolve(arg('--web') ?? join(root, 'dist/web'));
+  const exe = resolve(arg('--server') ?? join(root, 'target/release/rusty1v1-server'));
+  const srv = run(exe, ['--bind', `127.0.0.1:${port}`, '--web-root', web, '--db', db], 'rusty1v1-server (oauth)', env);
+  const serverLog = [];
+  srv.stderr.on('data', (d) => serverLog.push(...String(d).split('\n').filter(Boolean)));
+  await waitHttp(`${base}/healthz`);
+  const api = async (method, path, token, body) => {
+    const r = await fetch(`${base}/api/v1${path}`, {
+      method, body, headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    return [r.status, await r.json().catch(() => null)];
+  };
+  const [, providers] = await api('GET', '/oauth');
+  if (providers.providers.join() !== 'google,discord,github') throw new Error(`providers on: ${JSON.stringify(providers)}`);
+  // A guest with a name (its progress), as the page would have made it.
+  const [, guest] = await api('POST', '/guest');
+  const t = guest.token;
+  await api('PUT', '/me/name', t, JSON.stringify({ name: 'WebOA' }));
+  const [, before] = await api('GET', '/me', t);
+  const { page, evaluate, screenshot, logs, errors, close, start } = await open(`${base}/healthz`, 'oauth');
+  let seen = 0;
+  const until = async (re, what) => {
+    for (let n = 0; n < 240; n++) {
+      if (errors.length) throw new Error(`page error: ${errors[0]}`);
+      for (; seen < logs.length; seen++) if (re.test(logs[seen])) return;
+      await sleep(500);
+    }
+    throw new Error(`${what} never happened; last console lines:\n  ${logs.slice(-8).join('\n  ')}`);
+  };
+  // A click on the canvas at (x, y) of the 1280-wide page: the pointer moves there first, as a mouse does.
+  const click = async (x, y) => {
+    await page('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+    await sleep(400);
+    await page('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
+    await sleep(150);
+    await page('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
+    await sleep(1500);
+  };
+  // Where the buttons are (calibrated from this run's own screenshots, at Chromium's 1280 x 577 headless page).
+  const AT = {
+    profile: [55, 55], account: [1066, 48], row: (i) => [640, 245 + 53.5 * i], deny: [496, 451], confirm: [782, 451],
+  };
+  try {
+    await evaluate(`localStorage.setItem('rusty1v1LOL.profile', '(name: Some("WebOA"), guest_tokens: {"${base}/api/v1": "${t}"})')`);
+    await page('Page.navigate', { url: `${base}/play/app/` });
+    await start();
+    await until(/account: signed in as Some\("WebOA"\)/, 'signing in with the stored token');
+    await sleep(3000);
+    await screenshot('web_oauth_0_lobby.png');
+    await click(...AT.profile);
+    await screenshot('web_oauth_0_profile.png');
+    await click(...AT.account);
+    await screenshot('web_oauth_1_account.png');
+    // Google: the tab goes to the mock and comes back to /play/app/?login=, which the page redeems.
+    await click(...AT.row(0));
+    await until(/account: linked google/, 'the Google link');
+    await sleep(3000);
+    if (!(await evaluate('location.search === ""'))) throw new Error(`the login code stayed in the address bar: ${await evaluate('location.href')}`);
+    await screenshot('web_oauth_2_linked_google.png');
+    await click(...AT.row(1));
+    await until(/account: linked discord/, 'the Discord link');
+    await sleep(3000);
+    await screenshot('web_oauth_3_linked_discord.png');
+    let [, m] = await api('GET', '/me', t);
+    if (m.links.join() !== 'google,discord' || m.id !== before.id || m.name !== 'WebOA') throw new Error(`after two links: ${JSON.stringify(m)}`);
+    await click(...AT.row(0));
+    await until(/account: unlinked/, 'the unlink');
+    await sleep(2000);
+    await screenshot('web_oauth_4_unlinked.png');
+    [, m] = await api('GET', '/me', t);
+    if (m.links.join() !== 'discord') throw new Error(`after the unlink: ${JSON.stringify(m)}`);
+    await click(...AT.deny);
+    await screenshot('web_oauth_5_delete_ask.png');
+    await click(...AT.deny);
+    await screenshot('web_oauth_6_delete_again.png');
+    await click(...AT.deny);
+    await until(/account: deleted/, 'the deletion');
+    await sleep(4000);
+    await screenshot('web_oauth_7_deleted.png');
+    if ((await api('GET', '/me', t))[0] !== 401) throw new Error('the deleted account\'s token still signs in');
+    const text = (await evaluate("localStorage.getItem('rusty1v1LOL.profile')")) ?? '';
+    const fresh = text.match(/"http:\/\/127\.0\.0\.1:\d+\/api\/v1":\s*"([a-z0-9]+)"/)?.[1];
+    if (!fresh || fresh === t) throw new Error(`no fresh guest after the deletion: ${text.slice(0, 300)}`);
+    [, m] = await api('GET', '/me', fresh);
+    if (m.name !== null || m.links.length) throw new Error(`the fresh guest: ${JSON.stringify(m)}`);
+    const leak = serverLog.find((l) => /login=|code=|token=/.test(l));
+    if (leak) throw new Error(`a code in the server's log: ${leak}`);
+    console.log('ok   oauth: a named guest linked Google then Discord through the mock, unlinked Google, deleted the account');
+  } catch (e) {
+    await screenshot('web_oauth_fail.png');
+    throw e;
+  } finally {
+    close();
+  }
+}
+
+if (arg('--only') === 'oauth') {
+  const port = Number(arg('--port') ?? 9898);
+  let failed = 0;
+  try {
+    await oauth(`http://127.0.0.1:${port}`, resolve(arg('--mock') ?? join(root, 'target/debug/examples/mock_oauth')), port);
+  } catch (e) {
+    failed++;
+    console.error(`FAIL oauth: ${e.message}`);
   }
   cleanup();
   process.exit(failed ? 1 : 0);
