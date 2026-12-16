@@ -312,7 +312,8 @@ pub fn open_page(url: &str) {
     }
 }
 
-#[cfg(test)]
+// Native: the PKCE hash and the loopback are native code.
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
 
