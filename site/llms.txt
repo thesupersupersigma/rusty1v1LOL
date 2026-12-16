@@ -1,0 +1,11 @@
+# rusty1v1LOL
+
+> A fan-made, open-source rewrite of 1v1.LOL in Rust: a Bevy client for the browser, Linux, Windows and macOS, an authoritative game server, and an engine-free simulation shared by both. Not affiliated with JustPlay.LOL; the repository contains no files from the original game.
+
+## Links
+
+- [Website](https://1v1.thesupersupersigma.com/): what the project is and how to play
+- [Source code](https://github.com/thesupersupersigma/rusty1v1LOL): README, docs/port/ (how each part was ported), docs/port/parity.md (status of every system)
+- [Self-hosting](https://github.com/thesupersupersigma/rusty1v1LOL/blob/master/docs/port/selfhost.md)
+- [Making the game data from your own copy](https://github.com/thesupersupersigma/rusty1v1LOL/blob/master/docs/port/datapack.md)
+- [Discord](https://discord.gg/trvtVNWzaf)

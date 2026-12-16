@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /play/
+Disallow: /api/
+Disallow: /ws
+
+Sitemap: https://1v1.thesupersupersigma.com/sitemap.txt
