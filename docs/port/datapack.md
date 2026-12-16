@@ -178,8 +178,10 @@ disagreement. The curve test fixture is separate:
 **Without the data** (CI, a fresh clone) everything builds and `cargo test --workspace` passes: each crate's
 `build.rs` sets `cfg(game_data)` only when `data/original/modes.ron` exists, and the tests that need the pack are
 ignored without it ("needs data/original (tools/gen-data.sh)"). `crates/data/tests/fixtures/pack/` is a
-small made-up pack (every list one entry long, made-up numbers and names, nothing from the game) that
-`tests/fixture_pack.rs` loads and validates everywhere. At runtime the sim's and the backend's tables that have no
+small made-up pack (lists one entry long, made-up numbers and names, nothing from the game) that
+`tests/fixture_pack.rs` loads and validates everywhere. Since Task 26 it can also build a `World` (the animator's six
+layer names and the arm bones the sim's code names, two modes: `x245` and an offline `Practice`), so the external-mode
+tests and the headless test event run in CI on it ([external-modes.md](external-modes.md)). At runtime the sim's and the backend's tables that have no
 `DataPack` in hand (bots, training, props, zombies, progression) are those of the pack the program loaded
 (`DataPack::share`, called by the server and the client); tests and tools without one read the source tree's
 `data/original`.

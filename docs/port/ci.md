@@ -8,7 +8,7 @@ listed below.
 
 | File | Runs on | Does |
 |---|---|---|
-| `.github/workflows/ci.yml` | push to `master`, pull requests | One Linux job: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, the client's clippy for the browser (`--target wasm32-unknown-unknown --all-targets`, since v0.10.0), `cargo test --workspace`, `cargo run -p assetcheck -- --allow-missing` |
+| `.github/workflows/ci.yml` | push to `master`, pull requests | One Linux job: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, the client's clippy for the browser (`--target wasm32-unknown-unknown --all-targets`, since v0.10.0), `cargo test --workspace`, `cargo run -p assetcheck -- --allow-missing`, and the external-mode test event run headless (Task 26: `examples/test_event` on the made-up pack with no art, under Xvfb and lavapipe, until it ends itself; [external-modes.md](external-modes.md)) |
 | `.github/workflows/release.yml` | a `v*` tag, or by hand with an existing tag | Fails unless the tag is `v<[workspace.package] version>` of the tagged code. Runs `ci.yml` on the tag, builds every target from it, then publishes one GitHub release with every package and `SHA256SUMS.txt` |
 
 Not checked in CI:
@@ -18,7 +18,9 @@ Not checked in CI:
 * Everything that needs `data/original/` (the original game's data, not in git since v0.19.0): CI has none, so those
   tests are ignored there ("needs data/original"); `crates/data/tests/fixture_pack.rs` loads and validates a small
   made-up pack instead (`datapack.md`). Run `cargo test --workspace` on tsss-server for the whole set.
-* The packages are built but never started.
+* The packages are built but never started. The client runs only as the test event above: straight into the event,
+  since the menus need `ui.ron` (game data); the menu path (card, Play, Exit, the end back to the lobby) is run on
+  tsss-server with the data.
 
 The compiler is pinned in `rust-toolchain.toml` (1.100.1). rustup downloads it on the first `cargo`
 command in a clone that does not have it yet.

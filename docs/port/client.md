@@ -10,7 +10,8 @@ are marked **(inferred)**.
 
 | Module | What it does |
 |---|---|
-| `main.rs`, `cli.rs` | App assembly, command line |
+| `lib.rs`, `main.rs`, `cli.rs` | App assembly (`app(cli, ClientHooks)`, a library since Task 26), the thin `rusty1v1` binary, command line |
+| `external.rs` | External game modes (Task 26, [external-modes.md](external-modes.md)): `GameModes`, `MatchGate`, `LiveEventView`, `LiveEventEnd`, the player hooks' types |
 | `boot.rs` | Finds the asset and data folders, loads the data pack and `manifest.ron`, pulls meshes out of the GLBs, creates the match |
 | `sim.rs` | `Joining` (offline: the room in-process; online: a server) until the first snapshot, then `Sim`: the fixed-step clock (`Sim::advance`, steered online), one `PlayerInput` per tick (live or scripted) to the session, the network read every frame, the predicted `World` it draws, previous positions and correction fading for the own player, the other players' interpolation clock, the server's `SimEvent`s, the `Probe` behind the overlay and recorder; `sim/smooth.rs`: the smoothness harness and tests |
 | `net.rs` | WebSocket transport (native: the protocol's; web: the browser's), name tags over other players, scoreboard (hold Tab) |
@@ -255,7 +256,9 @@ web build: the page's host, or the one set in the settings), `--menu` keeps the 
 the rest are set in the menus' settings and kept in the profile (`~/.config/rusty1v1LOL/profile.ron`, the browser's
 `localStorage`).
 
-`--mode <name>` (default `Practice`), `--seed <n>`, `--assets <dir>`, `--windowed <W>x<H>` (default
+`--mode <name>` (default `Practice`; an external mode's id too, [external-modes.md](external-modes.md)), `--seed <n>`,
+`--assets <dir>`, `--data <dir>` (the data folder, default `data/` next to the binary, else `data/original`; Task 26),
+`--windowed <W>x<H>` (default
 1280x720, resizable), `--script <simcli scenario.ron>` (drives the player; its mode and seed apply
 unless overridden), `--screenshot <file.png> --screenshot-at <tick>` (repeatable),
 `--exit-at <tick>` (the exit line also prints the state hash), `--connect ws://<host>:<port>`

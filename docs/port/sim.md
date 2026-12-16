@@ -47,6 +47,8 @@ Numbers come from the data pack (`data/original/*.ron`, [datapack.md](datapack.m
 | `world.rs` | Starting weapons (classic kit, `brainstorm.md` §1.16), hotbar + equip delay, magazine/reload (gradual shotgun shells, firing cancels them), tap-to-fire vs hold, shots from the camera (origin 1.65 m along its axis, 1.15 m aiming; the muzzle instead when something is within 3 m of it on the way), pickaxe swing from `MeleeHitOrigin` (5 lines, then the box cast, on the swing's `MeleeSwingHit` event; bots overlap a box), pellet combining (first pellet's distance), nearest-hit ray, death, respawn `max(RespawnDelay, 2 s)` at a random single spawn, `RespawnStartingArmor`, spawn immunity, siphon, fall damage `(int)(curve(x/9.9) * 100)` piercing armor, dummies (`StartingBot*`, 5 s respawn, one-hit flag); building placement/validation/damage/edit/collapse, doors, moving a player out of a new shape; map boundaries | `player.md` §3.4, §6; `combat.md` §3.2; `modes.md` §8.1–8.2; `building.md` §3–6; `RangedWeaponModel.cs:20-60`, `MeleeWeaponModel.cs:138-146`, `DoorOption.cs:67-135`, `Door.cs:8`, `EditingManager.cs:290-`, `BuildingPart.cs:154-`, `PlayerBoundaries.cs`, `Map.cs:95-96` |
 | `building.rs` | Facing quantisation (`GetAngles`, applied to the Unity yaw so 45° ties match), snap formulas (`Round` = half to even), virtual planes (wall / floor bottom-top, lowered a storey when above the player's middle / 35° ramp), slot identity incl. the roof/ramp pair rule, every shape's prefab colliders (boxes and the original low-poly meshes), door panels and hinges, edit boxes, support adjacency; edit tiles (the ramp's flat `EditLayout` grid) and `RampEdit`, the ramp's drag-a-path tile picking for clients and tests (`GetStateByToggled` masks, reset to the full ramp along the current rotation) | `building.md` §3.1, §4, §5, §6; the four `Resources/*.prefab`; `DirectionalEditableBuilding.cs`, `RampBuilding.cs:18-132` |
 | `rng.rs` | Seeded SplitMix64 | replaces `Random.InitState` (`combat.md` §7) |
+| `broadphase.rs` | The static solids behind a uniform X-Z grid (Task 26): queries near a box or along a ray hand out a superset in list order, so results are the flat list's bit for bit | (engine replacement) |
+| `setup.rs`, `hooks.rs` | External game modes (Task 26, [external-modes.md](external-modes.md)): `WorldSetup` (a world without a 1v1.LOL map: `World::with_setup`), an optional step height, `PlayerHook` (offline only) | ours |
 
 Building values used: grid 5 × 3.5 m, `sizeXY` 4.25, ranges wall 5.525 / floor+roof 7.44 / ramp 8.925 m
 (ramp `<=`, others `<`; walls not behind the player), no-build radius `sizeXY/3`, ground support
@@ -405,6 +407,16 @@ two rifle shots now land on the body (30 instead of 60, so dummy #3 survives) an
 after each swing. `recoil`: one SCAR shot that went past the dummy into the ground now hits one of its limb or foot
 colliders (10 armor more). The `emote` test's hash (`crates/sim/tests/emote.rs`) changed because its pickaxe swing is
 still pending at the end. New scenarios: `hitboxes`, `pickaxe_swing`, `decoy_knockback`, `dry_fire` (Practice with the scenario option `finite_ammo`, new).
+
+## External game modes (Task 26)
+
+`World::with_setup` plays a `modes.ron` row's rules in supplied solids (switchable groups), spawns and kit; the static
+solids are queried through `broadphase::Solids` (all 30 `simcli` scenario hashes and the pinned tests unchanged; with
+18,000 solids 23x the flat list's ticks per second). `WorldSetup::step_height` adds a step-up to `move_avatar` only
+when set (1v1.LOL has none). `PlayerHook`s (`hooks.rs`) are applied by `World::hook` at the start of a tick, only
+through `Room::local`; `Avatar::hooks` is `#[serde(skip)]` (not in snapshots, the wire format unchanged) and, like
+`World::solid_groups_off`, hashed only when not default. Swim's speed (4 m/s) and easing (2/s) are ours
+(`hooks::Swim`, `WorldSetup::swim`). Details: [external-modes.md](external-modes.md).
 
 ## (inferred) list
 

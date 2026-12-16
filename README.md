@@ -109,7 +109,8 @@ what it needs (Python, a .NET SDK, ffmpeg), downloads and writes, and
 [docs/port/datapack.md](docs/port/datapack.md) has the steps for Linux, macOS and Windows.
 
 The web build is `tools/build-web.sh`, the site around it (`site/`, the landing page) `tools/build-site.sh`, the release packages `tools/package.sh <target>`. How to play, the command line
-and the controls: [docs/port/client.md](docs/port/client.md). Releases and CI: [docs/port/ci.md](docs/port/ci.md).
+and the controls: [docs/port/client.md](docs/port/client.md). Releases and CI: [docs/port/ci.md](docs/port/ci.md). Adding a game
+mode of your own in a separate binary (offline): [docs/port/external-modes.md](docs/port/external-modes.md).
 
 | Path | What |
 |---|---|
