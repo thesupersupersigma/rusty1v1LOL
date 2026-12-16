@@ -9,7 +9,7 @@ listed below.
 | File | Runs on | Does |
 |---|---|---|
 | `.github/workflows/ci.yml` | push to `master`, pull requests | One Linux job: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, the client's clippy for the browser (`--target wasm32-unknown-unknown --all-targets`, since v0.10.0), `cargo test --workspace`, `cargo run -p assetcheck -- --allow-missing` |
-| `.github/workflows/release.yml` | a `v*` tag, or by hand | For a tag, first fails unless it is `v<[workspace.package] version>`. Runs `ci.yml`, then builds every target; for a tag it then publishes a GitHub release |
+| `.github/workflows/release.yml` | a `v*` tag, or by hand with an existing tag | Fails unless the tag is `v<[workspace.package] version>` of the tagged code. Runs `ci.yml` on the tag, builds every target from it, then publishes one GitHub release with every package and `SHA256SUMS.txt` |
 
 Not checked in CI:
 
@@ -52,20 +52,35 @@ tsss-server can build `x86_64-unknown-linux-gnu`, `wasm32-unknown-unknown` and
 
 `git push --follow-tags`. The push starts `ci.yml` (for `master`) and `release.yml` (for the tag).
 When all builds pass, the release appears under **Releases** on the repository page, titled
-`rusty1v1LOL vX.Y.Z`, with the tag message as its text. The publish job does nothing if the
-repository is not private.
+`rusty1v1LOL vX.Y.Z`, with the tag message as its text, the six packages and `SHA256SUMS.txt`
+(check a download with `sha256sum -c --ignore-missing SHA256SUMS.txt`).
+
+**Why no release existed before v0.23.0** (found in Task 25): the publish job carried
+`if: github.event_name == 'push' && github.event.repository.private`, written when releases were meant to stay
+private. GitHub skipped it in every run (v0.4.1 to v0.22.0: "release" skipped, 0 s), and on the public repository
+it could never run. Since v0.23.0 it runs for every tag. **Why v0.22.0's run failed:** its web job's
+`apt-get update` stopped on a 403 from `packages.microsoft.com` (a repository the runner image ships and we never
+use), exit code 100, before anything was built; both workflows now drop that repository before `apt-get update`.
 
 ## Running the release workflow by hand
 
-On GitHub: repository → **Actions** → **Release** (left list) → **Run workflow** → branch `master` →
-**Run workflow**. It builds everything and makes **no release**; the packages are under
-**Artifacts** at the bottom of the run's page for 7 days. The button exists once `release.yml` is on
-`master`.
+For a tag that exists but has no release (v0.22.0), or to rebuild one: the workflow file from `master`
+builds and tests **the tag's code** and publishes its release (or replaces the files of a release that exists,
+keeping its text). From a clone:
+
+```sh
+cd ~/rusty1v1LOL && gh workflow run release.yml --ref master -f tag=v0.22.0
+cd ~/rusty1v1LOL && gh run list --workflow release.yml -L 3
+```
+
+or on GitHub: **Actions** → **Release** → **Run workflow** → branch `master`, tag `v0.22.0` → **Run workflow**.
+The tag must be annotated (its message is the release text) and match the version in its `Cargo.toml`.
 
 ## What a release costs
 
-The repository is private, so runners draw on the plan's included usage. **These minutes are
-estimates; nothing has run on GitHub yet.** For scale, tsss-server (16 slow threads) takes 6 minutes
+**Since the repository is public (2026-12-13), standard GitHub-hosted runners cost nothing**; the table
+below is what it cost while it was private, kept for a private fork. Measured runs (v0.17.0, v0.22.0)
+took about 40 minutes end to end. For scale, tsss-server (16 slow threads) takes 6 minutes
 for a cold Linux release build; GitHub's private-repository runners have 2 or 3 cores.
 
 | Runner | Jobs | Minutes (cold cache) | Weight | Linux-equivalent | Price/min | Cost |
@@ -113,8 +128,7 @@ own files do not.
 * **A real bug (code or workflow):** a re-run uses the tagged files, so it fails again. Fix it on
   `master`, try it with a manual run, then release a patch version (for example `v0.4.2`). Never
   move or delete a tag (`brainstorm.md` §1.10).
-* **The publish job says the release already exists:** delete that release (not the tag) on the
-  Releases page and re-run the job.
+* **The release already exists:** the publish job replaces its files (`--clobber`) and keeps its text.
 * **Jobs fail at once without logs:** usually billing (included usage spent, no payment method).
 
 ## Expiry date
