@@ -187,6 +187,7 @@ fn overlay(
     frames: Res<Frames>,
     rec: Res<Recorder>,
     window: Single<&Window>,
+    adapter: Option<Res<bevy::render::renderer::RenderAdapterInfo>>,
     mut shown: Local<bool>,
     panel: Single<(&mut Text, &mut Visibility), With<Overlay>>,
 ) {
@@ -213,6 +214,10 @@ fn overlay(
             window.focused,
             &recording,
         );
+        if let Some(a) = adapter {
+            let backend = crate::render20::backend_name(a.backend.to_str());
+            t.0 += &format!("\ngraphics {backend} ({})", a.name);
+        }
     }
 }
 

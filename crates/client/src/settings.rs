@@ -331,6 +331,7 @@ fn setup(
     mut nodes: Query<&mut Node>,
     mut texts: Query<&mut Text>,
     labels: Query<&Label>,
+    adapter: Option<Res<bevy::render::renderer::RenderAdapterInfo>>,
 ) {
     let Some(root) = screens.get("settings") else {
         return;
@@ -387,6 +388,26 @@ fn setup(
         .collect();
     for (e, _) in &page.bars {
         commands.entity(*e).remove::<Clickable>();
+    }
+    // Which graphics backend runs (Task 27: WebGPU or WebGL2 in a browser), small under the quality; not the
+    // original's, whose web build had only WebGL.
+    if let (Some(quality), Some(a)) = (named(tree, "QualitySettingToggle"), adapter) {
+        commands.spawn((
+            Text::new(crate::render20::backend_name(a.backend.to_str())),
+            TextFont {
+                font: ui.font("Blinker-Bold SDF").into(),
+                font_size: 20.0.into(),
+                ..default()
+            },
+            TextColor(Color::srgba(1.0, 1.0, 1.0, 0.6)),
+            Node {
+                position_type: PositionType::Absolute,
+                top: percent(100),
+                right: px(0),
+                ..default()
+            },
+            ChildOf(quality),
+        ));
     }
     for (path, _) in SLIDERS {
         if let Some(e) = game(&format!("Game/{path}/Handle Slide Area")) {
