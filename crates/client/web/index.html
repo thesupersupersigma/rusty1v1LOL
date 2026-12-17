@@ -45,9 +45,46 @@
   const mb = (n) => `${(n / 1e6).toFixed(1)} MB`;
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
+  // Two builds of the game (docs/port/client.md "WebGPU and WebGL2"): WebGPU when the browser gives an adapter,
+  // else WebGL2; `?gpu=webgl2` or `?gpu=webgpu` forces one. Both share assets/ and data/.
+  const forced = new URLSearchParams(location.search).get('gpu');
+  async function pick() {
+    if (forced === 'webgl2' || forced === 'webgpu') return forced;
+    try {
+      // An adapter, not only the API: some browsers have navigator.gpu but no usable GPU behind it.
+      const adapter = navigator.gpu && await Promise.race([navigator.gpu.requestAdapter(), new Promise((r) => setTimeout(r, 3000, null))]);
+      if (adapter) return 'webgpu';
+    } catch {}
+    return 'webgl2';
+  }
+  const gpu = await pick();
+  const name = gpu === 'webgpu' ? 'rusty1v1_webgpu' : 'rusty1v1';
+  console.info(`graphics: the ${gpu} build${forced ? ' (?gpu=)' : ''}`);
+
+  // The WebGPU build failing before it has started (the game sets rusty1v1Started after five seconds of frames; a page
+  // error, or a render error the game reports) reloads the page into WebGL2, once: the new address forces WebGL2, so it
+  // cannot loop. The query is kept as it was written (the game reads it itself; URLSearchParams would turn its spaces
+  // into '+').
+  let leaving = false;
+  const fallback = (why) => {
+    if (gpu !== 'webgpu' || window.rusty1v1Started || leaving) return false;
+    if (String(why).includes('Using exceptions for control flow')) return false;
+    leaving = true;
+    console.warn(`graphics: the WebGPU build failed to start (${why}); reloading with WebGL2`);
+    overlay.hidden = false;
+    status.textContent = 'WebGPU did not start; switching to WebGL2\u2026';
+    const query = location.search.slice(1).split('&').filter((kv) => kv && !kv.startsWith('gpu='));
+    location.replace(`${location.pathname}?${[...query, 'gpu=webgl2'].join('&')}${location.hash}`);
+    return true;
+  };
+  // A render error (a lost device, a refused pipeline) throws nothing: the game calls this (`render20::render_error`).
+  window.rusty1v1Failed = fallback;
+  addEventListener('error', (e) => fallback(e.error ?? e.message));
+  addEventListener('unhandledrejection', (e) => fallback(e.reason));
+
   // The wasm with its progress. A compressed answer's length is not the bytes read, so then only the count shows.
   async function wasm() {
-    const res = await fetch(new URL('./rusty1v1_bg.wasm', import.meta.url));
+    const res = await fetch(new URL(`./${name}_bg.wasm`, import.meta.url));
     const total = res.headers.get('Content-Encoding') ? 0 : Number(res.headers.get('Content-Length')) || 0;
     if (!res.ok || !res.body) return res;
     let read = 0;
@@ -62,24 +99,26 @@
     return new Response(counted, { status: res.status, headers: { 'Content-Type': 'application/wasm' } });
   }
 
-  if (!document.createElement('canvas').getContext('webgl2')) {
-    fail('This browser has no WebGL2, which the game needs.');
+  if (gpu === 'webgl2' && !document.createElement('canvas').getContext('webgl2')) {
+    fail('This browser has neither WebGPU nor WebGL2; the game needs one of them.');
   } else {
     try {
-      const { default: init } = await import('./rusty1v1.js');
+      const { default: init } = await import(`./${name}.js`);
       status.textContent = 'Downloading the game files\u2026';
       await init({ module_or_path: wasm() });
     } catch (error) {
       // The window library leaves main() by throwing; that is not a failure.
-      if (!String(error).includes('Using exceptions for control flow')) {
+      if (!String(error).includes('Using exceptions for control flow') && !fallback(error)) {
         console.error(error);
         fail(`The game failed to start: ${error}`);
         throw error;
       }
     }
-    // Into the game: its loading screen shows the art downloading ("Downloading Assets").
-    overlay.hidden = true;
-    canvas.focus();
+    if (!leaving) {
+      // Into the game: its loading screen shows the art downloading ("Downloading Assets").
+      overlay.hidden = true;
+      canvas.focus();
+    }
   }
 </script>
 </body>

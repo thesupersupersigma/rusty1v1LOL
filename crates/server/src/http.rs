@@ -332,9 +332,10 @@ fn redirect(s: &mut TcpStream, to: &str, keep: bool) -> io::Result<u16> {
     Ok(302)
 }
 
-/// The page's own query keys (the client's `cli::from_page`): a link to `/` carrying one is a link to the game.
-const GAME_QUERY: [&str; 7] = [
-    "connect", "name", "skin", "champion", "server", "auto", "without",
+/// The page's own query keys (the client's `cli::from_page`, the loader's `gpu`): a link to `/` carrying one is a link
+/// to the game.
+const GAME_QUERY: [&str; 8] = [
+    "connect", "name", "skin", "champion", "server", "auto", "without", "gpu",
 ];
 
 /// Where a request belongs instead, if elsewhere. With the full site (`tools/build-site.sh`: the landing page at `/`,
@@ -562,6 +563,7 @@ mod tests {
             to("/", "without=bots"),
             Some("/play/app/?without=bots".into())
         );
+        assert_eq!(to("/", "gpu=webgl2"), Some("/play/app/?gpu=webgl2".into()));
         assert_eq!(to("/play/app/assets", ""), Some("/play/app/assets/".into()));
         // The landing page itself, a query that is not the game's, files, unknown paths and other hosts stay.
         for (path, query) in [

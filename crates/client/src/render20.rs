@@ -114,6 +114,57 @@ pub fn gl_class(device: Option<&bevy::render::renderer::RenderDevice>) -> bool {
     })
 }
 
+/// The graphics backend as players know it, from wgpu's `Backend::to_str` (Settings → Graphics, the F3 overlay):
+/// WebGPU or WebGL2 in a browser.
+pub fn backend_name(backend: &str) -> &str {
+    match backend {
+        "webgpu" => "WebGPU",
+        "gl" if cfg!(target_arch = "wasm32") => "WebGL2",
+        "gl" => "OpenGL",
+        "vulkan" => "Vulkan",
+        "metal" => "Metal",
+        "dx12" => "DirectX 12",
+        other => other,
+    }
+}
+
+/// Tells the page the game has started (`window.rusty1v1Started`): until then the page's loader takes an error of the
+/// WebGPU build for a failed start and reloads into WebGL2 (`crates/client/web/index.html`). Started = five seconds of
+/// frames, not the first one: a lost device is reported a few frames late (Dawn, Task 27), and the loading screen shows
+/// far longer than that anyway.
+#[cfg(target_arch = "wasm32")]
+fn started(time: Res<Time<Real>>, mut done: Local<bool>) {
+    if !*done && time.elapsed_secs() >= 5.0 {
+        *done = true;
+        info!("graphics: started");
+        if let Some(w) = web_sys::window() {
+            let _ = js_sys::Reflect::set(&w, &"rusty1v1Started".into(), &true.into());
+        }
+    }
+}
+
+/// A render error (a lost device, a refused pipeline) throws nothing in the page, so it is told
+/// (`window.rusty1v1Failed`; before the game has started its loader reloads a WebGPU build into WebGL2); then Bevy's default:
+/// quit.
+#[cfg(target_arch = "wasm32")]
+fn render_error(
+    error: &bevy::render::error_handler::RenderError,
+    main: &mut World,
+    _: &mut World,
+) -> bevy::render::error_handler::RenderErrorPolicy {
+    use wasm_bindgen::JsCast;
+    error!("Quitting the application due to {:?} RenderError", error.ty);
+    let tell = web_sys::window()
+        .and_then(|w| js_sys::Reflect::get(&w, &"rusty1v1Failed".into()).ok())
+        .and_then(|f| f.dyn_into::<js_sys::Function>().ok());
+    if let Some(f) = tell {
+        let why = format!("{:?}: {}", error.ty, error.description);
+        let _ = f.call1(&wasm_bindgen::JsValue::NULL, &why.into());
+    }
+    main.write_message(AppExit::error());
+    bevy::render::error_handler::RenderErrorPolicy::StopRendering
+}
+
 /// URP's biases are in shadow-map texels; Bevy's normal bias too, its depth bias is in metres for all cascades.
 /// A texel of the first cascade is about twice its far bound over the map's side (the sphere round a 50 degree,
 /// 16:9 view slice) **(inferred)**.
@@ -351,6 +402,9 @@ impl Plugin for Render20Plugin {
                 (apply.run_if(resource_exists::<Sim>), sky, tell_toons).chain(),
             )
             .add_systems(PostUpdate, no_shadow);
+        #[cfg(target_arch = "wasm32")]
+        app.add_systems(Last, started)
+            .insert_resource(bevy::render::error_handler::RenderErrorHandler(render_error));
     }
 }
 
@@ -368,6 +422,13 @@ mod tests {
             sh[1].dot(n1) + sh[4].dot(b),
             sh[2].dot(n1) + sh[5].dot(b),
         ) + sh[6].truncate() * c
+    }
+
+    #[test]
+    fn backends_have_their_players_names() {
+        assert_eq!(backend_name("webgpu"), "WebGPU");
+        assert_eq!(backend_name("gl"), "OpenGL"); // natively; WebGL2 in the browser
+        assert_eq!(backend_name("dx12"), "DirectX 12");
     }
 
     #[test]
