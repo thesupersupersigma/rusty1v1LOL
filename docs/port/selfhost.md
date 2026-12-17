@@ -143,6 +143,12 @@ need them, but players do, and a web build contains them:
     `http://your-address:9800/` and press **Play in your browser**. The server sends `/play` and old game links
     (`/?connect=…`) on to `/play/app/` by itself. Change `site/index.html` first if you want your own words there.
 
+  A web build holds two builds of the game (`index.html` picks one when it opens): **WebGPU** where the browser has
+  it, **WebGL2** otherwise, sharing one `assets/` and `data/` (`docs/port/client.md` "WebGPU and WebGL2"). Browsers
+  offer WebGPU only on a secure page: `https://`, or `http://localhost`/`127.0.0.1`. Over plain `http://` to another
+  address the page always picks WebGL2, which works; put the server behind HTTPS (a reverse proxy or a tunnel) to
+  give players WebGPU. `?gpu=webgl2` or `?gpu=webgpu` in the page's address forces one, e.g. to compare.
+
 The game and the server must be the same version (the protocol version is checked when a player connects).
 
 ## 6. How players join

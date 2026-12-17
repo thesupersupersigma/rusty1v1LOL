@@ -230,7 +230,7 @@ ending (or stop the app in Coolify first): `cd /storage/rusty1v1 && cp rusty1v1.
 3. To keep the account on another device or browser: Profile → the **recovery code** in the ID row (write it down);
    on the other device, Profile → type it in the code field → **Sign in**.
 
-A desktop browser with WebGL2, keyboard and mouse. Two windows of one browser work, two tabs do not.
+A desktop browser with WebGPU or WebGL2 (the page picks, `client.md` "WebGPU and WebGL2"), keyboard and mouse. Two windows of one browser work, two tabs do not.
 
 ## 7. Native clients
 
@@ -852,6 +852,50 @@ Something wrong? The page `cd ~/rusty1v1LOL && tools/publish-web.sh --rollback`;
 the v0.22.0 one → Redeploy. A v0.22.0 server ignores the new table, so guests and recovery codes work on it, but a
 device that signed in only with a provider is logged out there (its token lives in the new table). To undo the
 migration too, stop the app and copy `rusty1v1-before-v0.23.0.sqlite` back (accounts made since are lost).
+
+## 21. Redeploying v0.24.0 and v0.25.0 together (Tasks 26, 27): WebGPU in the browser
+
+What changes for players: **v0.25.0** gives the browser game **WebGPU where the browser has it, WebGL2 otherwise**
+(`client.md` "WebGPU and WebGL2"): the page picks by itself, a WebGPU start that fails reloads once into WebGL2, and
+Settings → General shows which one runs (small, under the graphics quality; also on F3). `?gpu=webgl2` /
+`?gpu=webgpu` forces one, and `/?gpu=...` is sent on to the game like `/?connect=...`. **v0.24.0** (external game
+modes) changes nothing players see. **Protocol 10, unchanged**: an open v0.23.0 page keeps playing. **No game data
+change** (no copy to `/storage/rusty1v1/data`) and **no database migration**. The server image changes (v0.24.0's
+room code, v0.25.0's `gpu` redirect), so Redeploy as usual. The web folder holds both builds (two wasm files, ~52 MB
+each, ~7.9 MB each as brotli); a player downloads only one, so the first visit is the same size as before.
+
+**The web build takes about twice as long** (two fat-LTO wasm builds): on tsss-server 24 min (WebGL2) + 26 min
+(WebGPU) when quiet, 83 min end to end with the assets and compression and another project compiling alongside.
+
+1. **tsss-server shell**, back up the database anyway (seconds; nothing migrates):
+   ```sh
+   cd /storage/rusty1v1 && cp rusty1v1.sqlite rusty1v1-before-v0.25.0.sqlite && ls -l rusty1v1*.sqlite
+   ```
+2. **tsss-server shell**, push both releases (**Coolify's Auto Deploy off first** if it is on). Each tag publishes its
+   own GitHub release (`ci.md`); the web package now holds both builds:
+   ```sh
+   cd ~/rusty1v1LOL && git push --follow-tags
+   ```
+3. **tsss-server shell**, the web build and the site (~1-1.5 h; nothing live changes):
+   ```sh
+   cd ~/rusty1v1LOL && tools/build-web.sh --out target/web-v0.25.0 && tools/build-site.sh --game target/web-v0.25.0 --out target/site-v0.25.0
+   ```
+4. **When you are ready, at Coolify:** publish the site, then **Redeploy** at once (then Auto Deploy back on):
+   ```sh
+   cd ~/rusty1v1LOL && tools/publish-web.sh --from target/site-v0.25.0
+   ```
+   Coolify → the rusty1v1 app → **Redeploy**. Matches in progress end; players on an old page reload.
+5. Check it: both wasm files come as brotli, the redirect works, and in a desktop Chrome or Edge Settings → General
+   says **WebGPU** (Firefox or Safari without WebGPU: **WebGL2**; `?gpu=webgl2` shows WebGL2 anywhere):
+   ```sh
+   cd ~/rusty1v1LOL && for f in rusty1v1_bg.wasm rusty1v1_webgpu_bg.wasm; do curl -sI -H 'Accept-Encoding: br' https://1v1.thesupersupersigma.com/play/app/$f | grep -i -E '^HTTP|content-encoding'; done
+   curl -sI 'https://1v1.thesupersupersigma.com/?gpu=webgl2' | grep -i -E '^HTTP|^location'
+   ```
+
+Something wrong? Only the WebGPU build misbehaving on someone's machine: tell them `?gpu=webgl2` (the rest keeps
+working). The whole page: `cd ~/rusty1v1LOL && tools/publish-web.sh --rollback` (the v0.23.0 page plays on the
+v0.25.0 server: same protocol); the server: Coolify → Deployments → the v0.23.0 one → Redeploy. Nothing in the
+database changed, so `rusty1v1-before-v0.25.0.sqlite` is only for an accident.
 
 ## Appendix: without Coolify (the Task 13 systemd route, an alternative)
 

@@ -1,7 +1,7 @@
 # `rusty1v1-client`: the Bevy client (Task 04, feel pass Task 05, character and match Task 08, UI Task 10)
 
 The playable Practice arena (`crates/client`, binary `rusty1v1`) on Bevy 0.20.1: Linux x86_64,
-Web (wasm + WebGL2) and Windows x86_64 from one codebase (`brainstorm.md` §1.20). It runs the
+Web (wasm: WebGPU, or WebGL2 where the browser has no WebGPU; "WebGPU and WebGL2") and Windows x86_64 from one codebase (`brainstorm.md` §1.20). It runs the
 authoritative sim ([sim.md](sim.md)) through the protocol's session: offline the server's room
 runs in-process, online it is a `rusty1v1-server` (Task 06, [netcode.md](netcode.md)). Guesses
 are marked **(inferred)**.
@@ -520,7 +520,7 @@ in Settings. The mobile builds picked by the device's tier (`SettingsPanel.cs:32
 `m_PerPlatformDefaultQuality`: Standalone 5, WebGL 3) hold only until the menu scene's panel sets the player's. A web
 player whose profile was saved before Task 23 keeps the High it holds (the file does not say whether it was chosen).
 
-| Effect | Original (source) | Here | Native | Web (WebGL2) |
+| Effect | Original (source) | Here | Native | Web (WebGL2; the WebGPU build as native, but MSAA off) |
 |---|---|---|---|---|
 | Sun | the scene's one active directional light: colour, intensity, rotation (`Map/Light/Directional Light`; NormalMap (1, 0.957, 0.839) × 1.1) | the same numbers: Bevy's illuminance is set so the toon shader gets back `m_Color × m_Intensity` exactly (`sun_light`, test) | yes | yes |
 | Ambient | `RenderSettings` ambient probe (skybox ambient: the build's `m_AmbientProbe` × `m_AmbientIntensity`; flat: `m_AmbientSkyColor`), sampled per normal by `SampleSH9` | the same nine coefficients per channel as Unity's seven `unity_SH*` constants (`sh_constants`, tests), sampled per normal in the toon and storm shaders; standard materials get the probe's average | yes | yes |
@@ -565,12 +565,68 @@ Each script has `--help`. All output goes to `dist/` (gitignored: it contains ga
 | Script | Output |
 |---|---|
 | `tools/build-linux.sh` | `dist/linux/` (`rusty1v1`, `assets/`, `data/`) |
-| `tools/build-web.sh` | `dist/web/` (`index.html`, `rusty1v1.js`, `rusty1v1_bg.wasm`, `assets/`, `data/`); installs the `wasm-bindgen-cli` version of `Cargo.lock` into `target/tools/`; builds with the `web` profile (fat LTO, one codegen unit) and runs `wasm-opt -O` if installed (`cargo install wasm-opt --locked --root target/tools`, done on tsss-server). v0.9.0: the wasm is 44.2 MB (42 MB in v0.8.0), `dist/web/` 88 MB with the assets (43 MB: the 27 skins 23 MB, the character 8.7 MB) and the data (3 MB); 15 min to build, 16 with `wasm-opt` |
+| `tools/build-web.sh` | `dist/web/` (`index.html`, `rusty1v1.js` and `rusty1v1_bg.wasm` for WebGL2, `rusty1v1_webgpu.js` and `rusty1v1_webgpu_bg.wasm` for WebGPU since v0.25.0, `assets/`, `data/`; `--only webgl2\|webgpu` builds one, "WebGPU and WebGL2"); installs the `wasm-bindgen-cli` version of `Cargo.lock` into `target/tools/`; builds with the `web` profile (fat LTO, one codegen unit) and runs `wasm-opt -O` if installed (`cargo install wasm-opt --locked --root target/tools`, done on tsss-server). v0.9.0: the wasm is 44.2 MB (42 MB in v0.8.0), `dist/web/` 88 MB with the assets (43 MB: the 27 skins 23 MB, the character 8.7 MB) and the data (3 MB); 15 min to build, 16 with `wasm-opt` |
 | `tools/build-windows.sh` | `dist/windows/`, `dist/rusty1v1-windows-x86_64.zip`, copied to `/storage/actuallyStorage/rusty1v1LOL-builds/` |
 | `tools/serve-web.sh [--port 8787]` | serves `dist/web/` on `0.0.0.0` with the right MIME types |
 
 Development on Linux: `cargo run -p rusty1v1-client --features dev` (Bevy dynamic linking, native
 Linux only). The dev profile optimises dependencies (`opt-level = 3`).
+
+## WebGPU and WebGL2 (Task 27, v0.25.0)
+
+Bevy draws through wgpu, which in a browser sits on **WebGL2** or **WebGPU**, chosen when the wasm is built: Bevy's
+`webgpu` feature turns WebGL2 off in that build. So `tools/build-web.sh` builds the client twice into one folder,
+sharing `assets/` and `data/`:
+
+| Build | Files | How |
+|---|---|---|
+| WebGL2 | `rusty1v1.js`, `rusty1v1_bg.wasm` (the names of old) | `cargo build --profile web -p rusty1v1-client --target wasm32-unknown-unknown` |
+| WebGPU | `rusty1v1_webgpu.js`, `rusty1v1_webgpu_bg.wasm` | the same with `--features bevy/webgpu` (Bevy's own feature; we add none) |
+
+cargo keeps both builds' crates side by side in `target/`, so a rebuild of one does not undo the other's. `--only
+webgl2` or `--only webgpu` builds one (quick tests) and removes the other's files; a site (`build-site.sh`) needs both.
+
+**The page picks** (`crates/client/web/index.html`): WebGPU when `navigator.gpu` exists **and**
+`navigator.gpu.requestAdapter()` gives an adapter (within 3 s), otherwise WebGL2; with neither it says so. It logs
+`graphics: the <webgpu|webgl2> build`. **`?gpu=webgl2`** or **`?gpu=webgpu`** forces one (`/?gpu=...` is redirected
+to the game like `/?connect=...`, and goes with `&connect=`, `&without=` and the rest).
+
+**The fallback:** if the WebGPU build fails before the game has started (the client sets `window.rusty1v1Started`
+after five seconds of frames, `render20::started`: not after the first frame, because a lost device is reported a few
+frames late; the loading screen shows far longer than that), the page says "WebGPU did not start; switching to WebGL2" and reloads itself with `gpu=webgl2`
+added to its address (the rest of the query kept as written). That address forces WebGL2, so the fallback happens at
+most once and cannot loop. A failure is either a page error or unhandled rejection (a panic: no adapter, a refused
+limit) or a **render error** (a lost device, an invalid pipeline), which throws nothing: Bevy logs it and quits. So
+the client replaces Bevy's `RenderErrorHandler` on the web with `render20::render_error`, which calls the page's
+`window.rusty1v1Failed` first and then quits as Bevy does. An error after that is the game's own and does not
+switch.
+
+**Where players see it:** Settings → General, small under the graphics quality ("WebGPU", "WebGL2"; natively the
+backend's name, e.g. "Vulkan"), and the F3 overlay's last line (`graphics WebGPU (<adapter>)`), both from Bevy's
+`RenderAdapterInfo` (`render20::backend_name`).
+
+**What stays the same:** gameplay (the sim does not know), protocol 10, and the defaults: the web's quality is Low
+whichever build runs (the original's browser default, "Rendering"), MSAA off on the web. A WebGPU device has storage
+buffers, so `render20::gl_class` gives it its two shadow cascades at High (Task 26), as natively.
+
+**Testing it:** headless Chromium here (playwright's chromium-1255) has `navigator.gpu` but **no adapter** as it
+comes. `--enable-unsafe-webgpu` gives it SwiftShader's software adapter (vendor `google`, architecture `swiftshader`),
+but alone its device is **lost** right after Bevy creates it ("A valid external Instance reference no longer exists",
+before any frame); with `--enable-features=Vulkan --use-vulkan=swiftshader --use-webgpu-adapter=swiftshader` as well
+it works (found in Task 27; the first finding is why render errors fall back too). `node tools/web-smoke.mjs --gpu
+webgpu` runs every check on that browser (the page picks WebGPU by itself), the default `--gpu webgl2` on the plain one
+(the page picks WebGL2), and each game run checks the backend wgpu logged (`backend: BrowserWebGpu` / `backend: Gl`).
+`--only fallback-no-adapter` opens `?gpu=webgpu` on the plain browser (the build panics: no adapter) and
+`--only fallback-device-lost` the page on `--enable-unsafe-webgpu` alone (the page picks WebGPU, the device is lost);
+both expect one reload into WebGL2 and the menus. Both run with the default `--gpu webgl2`.
+
+**Compared (Task 27, SwiftShader both, the default Low quality):** the same scenes from both runs' screenshots (menus,
+matchmaking, results, Practice offline and online, AimTrainer, a party lobby) look the same: the sky is identical to the
+pixel, the ground differs by about one level in 255 on average (at most 13-23: texture filtering and rounding of two
+drivers), the menus differ only where the character animates. Differences that are timing, not drawing: particles and
+the spawn effect caught at other moments, and the Zombies run's "start" shot, which the WebGPU page took after the
+player had already lost (the room keeps running on the server). No backend bug found. Not compared here: High (the
+WebGPU build's two shadow cascades against WebGL2's one, "Rendering") and a real GPU; both are for the real-GPU pass.
 
 ## Web smoke test (Task 08)
 

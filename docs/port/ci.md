@@ -8,10 +8,16 @@ listed below.
 
 | File | Runs on | Does |
 |---|---|---|
-| `.github/workflows/ci.yml` | push to `master`, pull requests | One Linux job: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, the client's clippy for the browser (`--target wasm32-unknown-unknown --all-targets`, since v0.10.0), `cargo test --workspace`, `cargo run -p assetcheck -- --allow-missing`, and the external-mode test event run headless (Task 26: `examples/test_event` on the made-up pack with no art, under Xvfb and lavapipe, until it ends itself; [external-modes.md](external-modes.md)) |
+| `.github/workflows/ci.yml` | push to `master`, pull requests | One Linux job: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, the client's clippy for the browser (`--target wasm32-unknown-unknown --all-targets`, since v0.10.0; since v0.25.0 also with `--features bevy/webgpu`, the WebGPU build's code), `cargo test --workspace`, `cargo run -p assetcheck -- --allow-missing`, and the external-mode test event run headless (Task 26: `examples/test_event` on the made-up pack with no art, under Xvfb and lavapipe, until it ends itself; [external-modes.md](external-modes.md)) |
 | `.github/workflows/release.yml` | a `v*` tag, or by hand with an existing tag | Fails unless the tag is `v<[workspace.package] version>` of the tagged code. Runs `ci.yml` on the tag, builds every target from it, then publishes one GitHub release with every package and `SHA256SUMS.txt` |
 
 Not checked in CI:
+
+* The web build itself (CI only lints both of its backends; the release's web leg builds both): it takes a fat-LTO
+  wasm build per backend, and the release workflow already does that on every tag. Since v0.25.0 the web leg builds
+  twice (WebGL2, WebGPU), about twice as long as before; still well inside its 90-minute limit **(inferred: not yet
+  measured on GitHub; tsss-server's times are in deploy.md §21)**. The page and its backend pick are checked by
+  `tools/web-smoke.mjs` on tsss-server (`client.md` "WebGPU and WebGL2").
 
 * `cargo run -p datagen -- --check`: it reads `ignored/re/`, which CI does not have. Run it where the data is
   (tsss-server).
@@ -37,7 +43,8 @@ command in a clone that does not have it yet.
 | `wasm32-unknown-unknown` (browser) | `ubuntu-24.04` | `.zip` |
 
 Each package is a folder `rusty1v1-<version>-<target>/` with the game (`rusty1v1`, `rusty1v1.exe`,
-or `index.html` + `.js` + `.wasm`) and `README.txt`. Since v0.19.0 **no `data/`**: the game data is the
+or `index.html` + `.js` + `.wasm`; since v0.25.0 the web package has both builds, WebGL2 `rusty1v1.*` and WebGPU
+`rusty1v1_webgpu.*`, [client.md](client.md) "WebGPU and WebGL2") and `README.txt`. Since v0.19.0 **no `data/`**: the game data is the
 original game's, so whoever runs a package makes it from their own copy of 1v1.LOL with `tools/gen-data.sh`
 ([datapack.md](datapack.md)) and puts `data/original/` next to the program as `data/`, where the client looks
 for it; `README.txt` says so, and `tools/package.sh` refuses to pack any file not on its list. Since Task 15 the
