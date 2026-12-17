@@ -54,13 +54,13 @@ if [ -n "$ROLLBACK" ]; then
   exit 0
 fi
 
-# A complete build (tools/build-web.sh): the page, the wasm-bindgen output, assets, the data pack, and the .gz
+# A complete build (tools/build-web.sh): the page, the wasm-bindgen output of both builds (WebGL2, WebGPU), assets, the data pack, and the .gz
 # copies it writes last, each at least as new as its file and intact. In a site it is under play/app/.
 [ -d "$FROM" ] || die "$FROM does not exist"
 [ -s "$FROM/index.html" ] || die "$FROM/index.html is missing or empty"
 GAME=$FROM
 [ ! -d "$FROM/play/app" ] || GAME=$FROM/play/app
-for f in index.html rusty1v1.js rusty1v1_bg.wasm data/modes.ron; do
+for f in index.html rusty1v1.js rusty1v1_bg.wasm rusty1v1_webgpu.js rusty1v1_webgpu_bg.wasm data/modes.ron; do
   [ -s "$GAME/$f" ] || die "$GAME/$f is missing or empty: not a finished build"
   [ -s "$GAME/$f.gz" ] || die "$GAME/$f.gz is missing: the build did not finish"
   [ ! "$GAME/$f.gz" -ot "$GAME/$f" ] || die "$GAME/$f.gz is older than $f: the build did not finish"

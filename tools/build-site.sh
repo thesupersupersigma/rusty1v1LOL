@@ -31,6 +31,8 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 GAME=$(realpath -m "$GAME")
 OUT=$(realpath -m "$OUT")
 [ -s "$GAME/index.html" ] && [ -s "$GAME/rusty1v1_bg.wasm" ] || die "$GAME is not a web build (tools/build-web.sh --out $GAME)"
+# The page picks WebGPU where it can: a site needs both builds (not a --only one).
+[ -s "$GAME/rusty1v1_webgpu_bg.wasm" ] || die "$GAME has no WebGPU build (tools/build-web.sh without --only)"
 [ ! -e "$GAME/play" ] || die "$GAME is a site already; --game takes the web build"
 # rm -rf only what this script made before.
 [ ! -e "$OUT" ] || [ -f "$OUT/play/app/index.html" ] || die "$OUT exists and is not a site this script made"

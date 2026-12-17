@@ -121,7 +121,8 @@ fi
 
 # Releases carry nothing from the original game: refuse to pack anything that is not on this list.
 extra=$(cd "$stage" && find . ! -type d ! -path ./README.txt \
-  ! -path ./rusty1v1 ! -path ./rusty1v1.exe ! -path ./rusty1v1-server ! -path ./rusty1v1-server.exe ! -path ./index.html ! -path ./rusty1v1.js ! -path ./rusty1v1_bg.wasm)
+  ! -path ./rusty1v1 ! -path ./rusty1v1.exe ! -path ./rusty1v1-server ! -path ./rusty1v1-server.exe ! -path ./index.html ! -path ./rusty1v1.js ! -path ./rusty1v1_bg.wasm \
+  ! -path ./rusty1v1_webgpu.js ! -path ./rusty1v1_webgpu_bg.wasm)
 [ -z "$extra" ] || die "unexpected files in the package: $extra"
 
 out=${out:-$ROOT/dist/release}

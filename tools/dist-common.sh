@@ -16,11 +16,14 @@ need_target() {
 }
 
 # Release build of the browser client (the `web` profile: LTO, one codegen unit) into the existing
-# folder $1: index.html and the wasm-bindgen output. Installs the matching wasm-bindgen-cli into
-# target/tools and runs wasm-opt -O if installed (target/tools/bin, else PATH: `cargo install
-# wasm-opt --locked --root target/tools`).
+# folder $1: index.html and the wasm-bindgen output of each variant, WebGL2 (rusty1v1.js, rusty1v1_bg.wasm) and
+# WebGPU (rusty1v1_webgpu.*: Bevy's `webgpu` feature, which turns WebGL2 off in that build); the page picks one at
+# run time. $2 = webgl2 or webgpu builds only that one and removes the other's files (quick tests); default both.
+# Installs the matching wasm-bindgen-cli into target/tools and runs wasm-opt -O if installed (target/tools/bin,
+# else PATH: `cargo install wasm-opt --locked --root target/tools`).
 build_web() {
-  local dest=$1 version bindgen
+  local dest=$1 only=${2:-} version bindgen variant name start
+  case $only in "" | webgl2 | webgpu) ;; *) die "no web variant $only (webgl2 or webgpu)" ;; esac
   need_target wasm32-unknown-unknown
 
   # wasm-bindgen's command line tool must be exactly the version of the library in Cargo.lock.
@@ -30,23 +33,34 @@ build_web() {
   if [ "$("$bindgen" --version 2>/dev/null || true)" != "wasm-bindgen $version" ]; then
     cargo install wasm-bindgen-cli --version "=$version" --locked --force --root "$TARGET_DIR/tools"
   fi
-
-  # wasm-bindgen drops the names itself below.
-  cargo build --profile web -p rusty1v1-client --target wasm32-unknown-unknown
-  rm -f "$dest/rusty1v1.js" "$dest/rusty1v1_bg.wasm"
-  "$bindgen" --target web --no-typescript --remove-name-section --remove-producers-section --out-dir "$dest" --out-name rusty1v1 \
-    "$TARGET_DIR/wasm32-unknown-unknown/web/rusty1v1.wasm"
   local opt=$TARGET_DIR/tools/bin/wasm-opt
   [ -x "$opt" ] || opt=$(command -v wasm-opt || true)
-  if [ -n "$opt" ]; then
-    # The wasm features Rust's wasm32 target enables by default.
-    "$opt" -O --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext \
-      --enable-mutable-globals --enable-reference-types --enable-multivalue \
-      -o "$dest/rusty1v1_bg.opt.wasm" "$dest/rusty1v1_bg.wasm"
-    mv "$dest/rusty1v1_bg.opt.wasm" "$dest/rusty1v1_bg.wasm"
-  else
-    echo "wasm-opt is not installed; skipping size optimisation"
-  fi
+  [ -n "$opt" ] || echo "wasm-opt is not installed; skipping size optimisation"
+
+  for variant in webgl2 webgpu; do
+    name=rusty1v1
+    [ $variant = webgl2 ] || name=rusty1v1_$variant
+    rm -f "$dest/$name.js" "$dest/${name}_bg.wasm" "$dest/$name.js".{gz,br} "$dest/${name}_bg.wasm".{gz,br}
+    [ -z "$only" ] || [ "$only" = $variant ] || continue
+    start=$SECONDS
+    # Both variants live side by side in target/: cargo keeps a crate built with other features apart.
+    if [ $variant = webgpu ]; then
+      cargo build --profile web -p rusty1v1-client --target wasm32-unknown-unknown --features bevy/webgpu
+    else
+      cargo build --profile web -p rusty1v1-client --target wasm32-unknown-unknown
+    fi
+    # wasm-bindgen drops the names itself.
+    "$bindgen" --target web --no-typescript --remove-name-section --remove-producers-section --out-dir "$dest" --out-name $name \
+      "$TARGET_DIR/wasm32-unknown-unknown/web/rusty1v1.wasm"
+    if [ -n "$opt" ]; then
+      # The wasm features Rust's wasm32 target enables by default.
+      "$opt" -O --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext \
+        --enable-mutable-globals --enable-reference-types --enable-multivalue \
+        -o "$dest/${name}_bg.opt.wasm" "$dest/${name}_bg.wasm"
+      mv "$dest/${name}_bg.opt.wasm" "$dest/${name}_bg.wasm"
+    fi
+    echo "built the $variant variant in $((SECONDS - start)) s"
+  done
   cp crates/client/web/index.html "$dest/"
 }
 

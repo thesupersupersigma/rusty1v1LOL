@@ -3,10 +3,12 @@ set -euo pipefail
 
 usage() {
   cat <<'USAGE'
-usage: tools/build-web.sh [--out DIR] [--help]
+usage: tools/build-web.sh [--out DIR] [--only webgl2|webgpu] [--help]
 
-Release build of the client for the browser (wasm + WebGL2) into dist/web/ (or DIR): index.html, the
-wasm-bindgen output, assets/ and data/. Installs the matching wasm-bindgen-cli into target/tools if
+Release build of the client for the browser into dist/web/ (or DIR): index.html, two wasm builds (WebGL2:
+rusty1v1.js and rusty1v1_bg.wasm; WebGPU: rusty1v1_webgpu.*; the page picks one when it opens, docs/port/client.md
+"WebGPU and WebGL2"), assets/ and data/, which both share. --only builds one of them (quick tests; the other's
+files go, so open the page with ?gpu=<that one>). Installs the matching wasm-bindgen-cli into target/tools if
 needed and runs wasm-opt if it is installed, recompresses the PNGs losslessly with oxipng if it is installed
 (the same pixels; `cargo install oxipng --locked --root target/tools`), and puts a .gz and, with Node, a .br next
 to every file worth compressing.
@@ -15,19 +17,21 @@ tools/publish-web.sh (docs/port/deploy.md §1a). It contains the original game's
 or RUSTY1V1_ASSETS (a test tree, e.g. with its own ui/ written by UI_ASSETS_OUT=... ui_assets.py).
 USAGE
 }
-OUT=
-case "${1:-}" in
-  "") ;;
-  --out) OUT=${2:?--out needs a folder} ;;
-  -h | --help) usage; exit 0 ;;
-  *) usage >&2; exit 2 ;;
-esac
+OUT= ONLY=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --out) OUT=${2:?--out needs a folder}; shift 2 ;;
+    --only) ONLY=${2:?--only needs webgl2 or webgpu}; shift 2 ;;
+    -h | --help) usage; exit 0 ;;
+    *) usage >&2; exit 2 ;;
+  esac
+done
 
 [ -z "$OUT" ] || OUT=$(realpath -m "$OUT")
 . "$(dirname "$0")/dist-common.sh"
 OUT=${OUT:-$ROOT/dist/web}
 mkdir -p "$OUT"
-build_web "$OUT"
+build_web "$OUT" "$ONLY"
 copy_payload "$OUT"
 # Lossless PNG recompression: --nx keeps every PNG's colour type and bit depth (Bevy picks the texture format from
 # them), so only the compressed bytes change. About 17 % off the UI sprites.
@@ -55,5 +59,6 @@ if command -v node >/dev/null; then
 else
   echo "node is not installed; no .br copies (gzip only)"
 fi
-ls -l "$OUT/rusty1v1_bg.wasm"
+# Each variant's wasm: raw, gzip and brotli.
+ls -l "$OUT"/rusty1v1*_bg.wasm*
 du -sh "$OUT"
