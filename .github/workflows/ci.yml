@@ -40,8 +40,10 @@ jobs:
       # tests that need it are ignored ("needs data/original"); a small made-up pack checks loading and validation.
       - run: cargo fmt --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
-      # The browser build has its own code paths (cfg wasm32); only the client is built for it.
+      # The browser build has its own code paths (cfg wasm32); only the client is built for it, with each of its
+      # backends (WebGL2, and Bevy's `webgpu` feature: docs/port/client.md "WebGPU and WebGL2").
       - run: cargo clippy -p rusty1v1-client --target wasm32-unknown-unknown --all-targets -- -D warnings
+      - run: cargo clippy -p rusty1v1-client --target wasm32-unknown-unknown --all-targets --features bevy/webgpu -- -D warnings
       - run: cargo test --workspace
       - run: cargo run -p assetcheck -- --allow-missing
       # The external-mode API end to end in the real client (docs/port/external-modes.md): the test event on the

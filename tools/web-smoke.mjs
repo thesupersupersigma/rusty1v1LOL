@@ -3,8 +3,16 @@
 // that never starts playing (the online run wears a non-default skin, `&skin=`). Needs Node 22+ (built-in WebSocket) and a Chromium; no npm packages.
 //
 //   cd ~/rusty1v1LOL && node tools/web-smoke.mjs [--chrome <path>] [--shots <dir>] [--web <dir>]
-//        [--only boot|site|offline|online|offline-wave2|online-wave2|online-zombies|flow|flow-tls|party|friendly|lowend|oauth] [--docker <image>] [--lobby <url>]
-//        [--server <exe>] [--port-base <n>]
+//        [--only boot|fallback|fallback-no-adapter|fallback-device-lost|site|offline|online|offline-wave2|online-wave2|online-zombies|flow|flow-tls|party|friendly|lowend|oauth] [--docker <image>] [--lobby <url>]
+//        [--server <exe>] [--port-base <n>] [--gpu webgl2|webgpu]
+//
+// Since v0.25.0 the page picks one of two builds (docs/port/client.md "WebGPU and WebGL2"). `--gpu` says which the
+// browser has: webgl2 (the default) is Chromium as it comes headless here, with no WebGPU adapter, so the page picks
+// WebGL2; webgpu adds SwiftShader's WebGPU adapter on SwiftShader's Vulkan (WEBGPU below), so the page picks WebGPU.
+// Every game run then checks the build it got by the backend wgpu logs. `fallback` (WebGL2 browser only) checks the
+// two ways a WebGPU start fails: forced (`?gpu=webgpu`) with no adapter (the build panics) and a device lost before the
+// first frame (a render error, which throws nothing; `--enable-unsafe-webgpu` alone does that in this Chromium). Each
+// must reload once into WebGL2 and reach the menus.
 //
 // Since v0.21.0 `--web` may be a site (tools/build-site.sh: the landing page at /, the game at /play/app/): the runs
 // then open the game at /play/app/, `online` opens an old `/?connect=` link (the server redirects it), and `site`
@@ -63,6 +71,16 @@ const root = resolve(import.meta.dirname, '..');
 const args = process.argv.slice(2);
 const arg = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
 const shots = arg('--shots');
+const GPU = arg('--gpu') ?? 'webgl2';
+// Chromium 1255 headless: `--enable-unsafe-webgpu` alone gives an adapter whose device is lost at once ("A valid
+// external Instance reference no longer exists"); on SwiftShader's Vulkan it works.
+const WEBGPU = ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--use-webgpu-adapter=swiftshader'];
+if (!['webgl2', 'webgpu'].includes(GPU)) throw new Error(`--gpu ${GPU}: webgl2 or webgpu`);
+// The backend wgpu logs (`AdapterInfo { ..., backend: ... }`) for each build.
+const BACKEND = { webgl2: 'backend: Gl', webgpu: 'backend: BrowserWebGpu' };
+const gpuChecked = (logs, want = GPU) => {
+  if (!logs.some((l) => l.includes(BACKEND[want]))) throw new Error(`not the ${want} build: no "${BACKEND[want]}" in the console`);
+};
 const chrome = arg('--chrome') ?? findChrome();
 const PORT_BASE = Number(arg('--port-base') ?? 9891);
 const GAME_PORT = PORT_BASE, FLOW_PORT = PORT_BASE + 1, BOOT_PORT = PORT_BASE + 3, TLS_PORT = PORT_BASE + 4;
@@ -115,7 +133,8 @@ async function open(url, label, extraFlags = [], throttle = 0, before = null) {
   const profile = join(root, 'target', `web-smoke-${label}`);
   const c = run(chrome, ['--headless=new', '--no-sandbox', `--user-data-dir=${profile}`,
     '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,720',
-    '--remote-debugging-port=0', '--autoplay-policy=no-user-gesture-required', ...extraFlags, 'about:blank'], 'chromium');
+    '--remote-debugging-port=0', '--autoplay-policy=no-user-gesture-required',
+    ...(GPU === 'webgpu' ? WEBGPU : []), ...extraFlags, 'about:blank'], 'chromium');
   const wsUrl = await new Promise((ok, fail) => {
     let buf = '';
     c.stderr.on('data', (d) => {
@@ -215,11 +234,36 @@ async function boot(url) {
     if (errors.length) throw new Error(`page error: ${errors[0]}`);
     if (!inMenus()) throw new Error(`the menus never came up; last lines:\n  ${logs.slice(-8).join('\n  ')}`);
     const menus = Date.now() - t0;
+    gpuChecked(logs);
     await sleep(500);
     const skins = [...net.byUrl.values()].filter((u) => u.includes('/player/skins/')).length;
     const mb = (b) => (b / 1e6).toFixed(1);
-    console.log(`ok   boot: wasm started ${(ready / 1000).toFixed(1)} s, menus ${(menus / 1000).toFixed(1)} s; ` +
+    console.log(`ok   boot (${GPU}): wasm started ${(ready / 1000).toFixed(1)} s, menus ${(menus / 1000).toFixed(1)} s; ` +
       `${net.requests} requests, ${mb(net.wire)} MB over the wire (${mb(net.unpacked)} MB unpacked), ${skins} skin files`);
+  } finally {
+    close();
+  }
+}
+
+// A WebGPU build that fails to start: the page reloads once into WebGL2 (`gpu=webgl2` in its address), which reaches
+// the menus.
+async function fallback(url, label, flags) {
+  const { logs, errors, close, evaluate } = await open(url, label, flags);
+  const seen = (re) => logs.filter((l) => re.test(l)).length;
+  try {
+    for (let t = 0; t < 600 && !seen(/reloading with WebGL2/); t++) await sleep(100);
+    if (!seen(/reloading with WebGL2/)) throw new Error(`no reload into WebGL2; last lines:\n  ${logs.slice(-8).join('\n  ')}`);
+    // The WebGPU build's own failure is the expected part.
+    const failure = errors.splice(0);
+    for (let t = 0; t < 1200 && !seen(/menu\.rs:\d+ menu\b/) && !errors.length; t++) await sleep(100);
+    if (errors.length) throw new Error(`page error after the reload: ${errors[0]}`);
+    if (!seen(/menu\.rs:\d+ menu\b/)) throw new Error(`the menus never came up; last lines:\n  ${logs.slice(-8).join('\n  ')}`);
+    gpuChecked(logs, 'webgl2');
+    const search = await evaluate('location.search');
+    if (!search.includes('gpu=webgl2') || search.includes('gpu=webgpu')) throw new Error(`after the reload: ${search}`);
+    if (seen(/reloading with WebGL2/) !== 1) throw new Error('reloaded more than once');
+    const why = logs.find((l) => /reloading with WebGL2/.test(l)).match(/failed to start \((.*)\); reloading/s)?.[1] ?? '';
+    console.log(`ok   ${label}: reloaded once into WebGL2, menus (the WebGPU build: ${why.split('\n')[0].slice(0, 120)}; ${failure.length} page errors before)`);
   } finally {
     close();
   }
@@ -230,7 +274,7 @@ const OURS = ['https://github.com/thesupersupersigma/rusty1v1LOL', 'https://disc
 async function site(base) {
   for (const [from, to] of [['/play', '/play/app/'], ['/play/', '/play/app/'], ['/play/app', '/play/app/'],
     ['/?connect=ws://127.0.0.1:1/ws&without=bots', '/play/app/?connect=ws://127.0.0.1:1/ws&without=bots'],
-    ['/?without=bots', '/play/app/?without=bots'], ['/privacy', '/privacy/']]) {
+    ['/?without=bots', '/play/app/?without=bots'], ['/?gpu=webgl2', '/play/app/?gpu=webgl2'], ['/privacy', '/privacy/']]) {
     const r = await fetch(base + from, { redirect: 'manual' });
     if (r.status !== 302 || r.headers.get('location') !== to) throw new Error(`${from}: ${r.status} to ${r.headers.get('location')}, expected 302 to ${to}`);
   }
@@ -341,7 +385,8 @@ async function browse(url, label) {
     if (errors.length) throw new Error(`page error while playing: ${errors[0]}`);
     const overlayHidden = await evaluate("document.getElementById('overlay').hidden");
     if (!overlayHidden) throw new Error(`overlay still up: ${await evaluate("document.getElementById('status').textContent")}`);
-    console.log(`ok   ${label}: ${url}`);
+    gpuChecked(logs);
+    console.log(`ok   ${label} (${GPU}): ${url}`);
   } finally {
     close();
   }
@@ -366,6 +411,7 @@ async function flow(url, label, extraFlags) {
       await sleep(500);
     }
     if (!logs.some((l) => /--auto: done/.test(l))) throw new Error(`never done; last console lines:\n  ${logs.slice(-8).join('\n  ')}`);
+    gpuChecked(logs);
     return logs;
   } finally {
     close();
@@ -591,7 +637,8 @@ const external = arg('--lobby')?.replace(/\/$/, '');
 const server = resolve(arg('--server') ?? join(root, 'target/release/rusty1v1-server'));
 if (!docker && !existsSync(server)) throw new Error(`no ${server}; cargo build --release -p rusty1v1-server`);
 const only = arg('--only');
-const wanted = (label) => (only ? only === label : label !== 'flow-tls') && (label !== 'site' || APP !== '/');
+const wanted = (label) => (only ? only === label : label !== 'flow-tls') && (label !== 'site' || APP !== '/') &&
+  (!label.startsWith('fallback') || GPU === 'webgl2');
 
 // Every server serves the page too (`--web-root`): one port for the page and the game.
 const serve = (port, extra, label) => docker
@@ -619,6 +666,20 @@ if (wanted('boot')) {
   } catch (e) {
     failed++;
     console.error(`FAIL boot: ${e.message}`);
+  }
+}
+{
+  const base = `${external ?? `http://127.0.0.1:${BOOT_PORT}`}${APP}`;
+  for (const [label, url, flags] of [['fallback-no-adapter', `${base}?gpu=webgpu`, []],
+    ['fallback-device-lost', base, ['--enable-unsafe-webgpu']]]) {
+    // `--only fallback` runs both.
+    if (!wanted(label) && !(only === 'fallback' && GPU === 'webgl2')) continue;
+    try {
+      await fallback(url, label, flags);
+    } catch (e) {
+      failed++;
+      console.error(`FAIL ${label}: ${e.message}`);
+    }
   }
 }
 if (wanted('site')) {
