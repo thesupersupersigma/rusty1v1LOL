@@ -1,0 +1,10 @@
+[package]
+name = "rusty1v1-setup"
+description = "Finds the player's own 1v1.LOL and makes the game's data and art from it (Task 28): no terminal needed."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true

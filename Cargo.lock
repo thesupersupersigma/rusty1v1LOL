@@ -5206,6 +5206,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "rusty1v1-setup"
+version = "0.25.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "rusty1v1-sim"
 version = "0.25.0"
 dependencies = [

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/data", "crates/sim", "crates/protocol", "crates/backend", "crates/server", "crates/client", "tools/datagen", "tools/assetcheck", "tools/simcli", "tools/charbake", "tools/session-report"]
+members = ["crates/data", "crates/sim", "crates/protocol", "crates/backend", "crates/server", "crates/client", "crates/setup", "tools/datagen", "tools/assetcheck", "tools/simcli", "tools/charbake", "tools/session-report"]
 
 [workspace.package]
 version = "0.25.0"
@@ -13,6 +13,7 @@ rusty1v1-data = { path = "crates/data" }
 rusty1v1-sim = { path = "crates/sim" }
 rusty1v1-protocol = { path = "crates/protocol" }
 rusty1v1-backend = { path = "crates/backend" }
+rusty1v1-setup = { path = "crates/setup" }
 serde = { version = "1", features = ["derive"] }
 ron = "0.10"
 csv = "1"
