@@ -10,6 +10,7 @@ pub const USAGE: &str =
                 [--skin <id>] [--champion <id>] [--champion-level <0..10>]
                 [--camera <x,y,z,yaw,pitch>] [--capsules]
                 [--server <host:port>] [--menu] [--auto <steps>] [--without <visual,...>]
+                [--repair] [--setup <game folder>]
 
   --mode            mode from modes.ron (default: Practice, or the script's)
   --seed            sim seed (default: 0, or the script's)
@@ -46,6 +47,11 @@ pub const USAGE: &str =
   --without         switch visuals off, to compare with and without them (web: &without=...):
                     shadows, skybox, post, foot-ik, storm, building-fx, skin-fx, ability-fx,
                     weapon-fx, hud-fx, transitions (docs/port/client.md \"Visual switches\")
+  --repair          show the setup screens first: make the game's data and art again, or choose
+                    another 1v1.LOL folder (Settings, \"Repair game files\")
+  --setup           no window: make the game's data and art from the 1v1.LOL in <game folder> (the one
+                    that holds 1v1_LOL_Data) in your data folder, then quit with 0, or 1 and why
+                    (for scripts and self-hosters; with --repair, every step again)
 Without --connect, --mode, --script, --screenshot or --exit-at the game starts in the original's
 menus (docs/port/ui.md); those flags are developer overrides that start a match straight away.
 With --screenshot or --exit-at the sim runs in lockstep, one tick per frame (offline only: online
@@ -81,6 +87,10 @@ pub struct Cli {
     pub menu: bool,
     pub auto: Option<String>,
     pub without: Without,
+    /// `--repair`: the setup screens first (`setup.rs`).
+    pub repair: bool,
+    /// `--setup <game folder>`: the setup without a window.
+    pub setup: Option<PathBuf>,
 }
 
 /// The visuals `--without` can switch off (Task 20): each is on unless named, so the real-GPU pass can
@@ -161,6 +171,10 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, String> {
             cli.menu = true;
             continue;
         }
+        if flag == "--repair" {
+            cli.repair = true;
+            continue;
+        }
         if !matches!(
             flag.as_str(),
             "--mode"
@@ -183,6 +197,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, String> {
                 | "--server"
                 | "--auto"
                 | "--without"
+                | "--setup"
         ) {
             return Err(format!("unknown argument {flag:?}"));
         }
@@ -231,6 +246,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, String> {
             "--server" => cli.server = Some(value),
             "--auto" => cli.auto = Some(value),
             "--without" => cli.without = Without::parse(&value)?,
+            "--setup" => cli.setup = Some(value.into()),
             "--camera" => {
                 cli.camera = Some(camera(&value).ok_or_else(|| {
                     format!("--camera {value:?}: expected x,y,z,yaw,pitch, e.g. 42,1.2,-50,90,-5")
@@ -358,6 +374,8 @@ mod tests {
         let w = p("--without shadows,post").unwrap().without;
         assert!(!w.on("shadows") && !w.on("post") && w.on("skybox"));
         assert!(VISUALS.iter().all(|v| Without::default().on(v)));
+        let c = p("--repair --setup /games/1v1.LOL").unwrap();
+        assert!(c.repair && c.setup == Some(PathBuf::from("/games/1v1.LOL")));
     }
 
     #[test]
@@ -382,6 +400,7 @@ mod tests {
             "--connect ws://h:1 --netsim latency=80ms",
             "--without",
             "--without shadow",
+            "--setup",
         ] {
             assert!(p(bad).is_err(), "{bad} was accepted");
         }

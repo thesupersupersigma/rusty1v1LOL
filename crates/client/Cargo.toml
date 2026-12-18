@@ -28,6 +28,11 @@ data-encoding = "2"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 ring = "0.17"
+# The setup screens (`setup.rs`, Task 28): the engine, the system's own folder picker (on Linux its XDG
+# portal, not GTK), and Bevy's clipboard for "Copy details".
+rusty1v1-setup.workspace = true
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+bevy = { workspace = true, features = ["system_clipboard"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 bevy = { workspace = true, features = ["webgl2", "web"] }
