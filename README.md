@@ -26,10 +26,11 @@ the **recovery code** from your profile. We keep only which provider and its use
    the download) and unpack it somewhere you can write to.
 2. Run **`rusty1v1`** (`rusty1v1.exe` on Windows). It plays on the public server by default; the lobby's
    **Join server** button picks another one. Run `rusty1v1 --help` for the options.
-3. The packages carry nothing from the original game. The game needs its data to start: make it from your own copy
-   of 1v1.LOL (the Steam build is free) with the source's `tools/gen-data.sh`, which makes the art too
-   ([docs/port/datapack.md](docs/port/datapack.md), "Making it"). Put `data/original/` next to the program as `data/`
-   and `ignored/assets/` as `assets/`. Without the art it draws placeholder shapes and plays no sound.
+3. **The first start sets itself up.** The packages carry nothing from the original game, so on its first start the
+   game finds 1v1.LOL on your computer (the free Steam build; if it is somewhere else, choose its folder) and makes its
+   data, art and sounds from it: one button, under an hour, about 7.5 GB of space while it runs, no terminal. Your copy
+   of the game is only read. Settings → **Repair game files** runs it again. Servers:
+   `rusty1v1-server --setup <the game's folder>` ([docs/port/selfhost.md](docs/port/selfhost.md)).
 
 ---
 
