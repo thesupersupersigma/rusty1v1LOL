@@ -27,3 +27,7 @@ crates/data/tests/fixtures/curve_samples.ron
 
 # Super's private planning notes: stay on disk for agents, never tracked
 brainstorm.md
+
+# dotnet publish of tools/dotnet/* (the setup's two .NET programs)
+tools/dotnet/*/bin/
+tools/dotnet/*/obj/
