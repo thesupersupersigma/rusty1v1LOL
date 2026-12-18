@@ -3,7 +3,7 @@
 All runtime game data is human-editable RON, typed by `crates/data` (`rusty1v1-data`) and generated
 by `tools/datagen` from the Task 01 tables in `ignored/re/` (plus a few original YAML files where no
 table had the value). **Since v0.19.0 it is not in git** (it is the original game's data): everyone makes it from
-their own copy of the game with `tools/gen-data.sh`, which makes the art too (next section). Values and their meaning are documented in `docs/map/*`; each struct field's
+their own copy of the game with the setup (the game's first start, or `tools/gen-data.sh`), which makes the art too (next section). Values and their meaning are documented in `docs/map/*`; each struct field's
 doc comment names the original C# class/field and the source column.
 
 Paths below: `RE` = `ignored/re`, `YAML` = `ignored/ripped/unity/AssetRipper_export_20261111_234728/ExportedProject/Assets`.
@@ -43,58 +43,86 @@ All files are written by `rusty1v1_data::io::to_ron` (2-space indent, `\n`, trai
 round-trip floats), so load → save is byte-identical. Unknown C# enum ints are kept as `Unknown(i32)`.
 A C# enum variant called `None` is written `r#None` (RON raw identifier).
 
-## Making it: `tools/gen-data.sh`
+## Making it: the setup (`crates/setup`)
 
-One command makes `data/original/` **and the art** (`ignored/assets/`, [assets.md](assets.md)) from a copy of the game:
+**Players** do nothing: on its first start the game (a release package) finds 1v1.LOL on the computer and makes its
+data and art itself, without a terminal; a server does the same with `rusty1v1-server --setup "<game folder>"
+[--data <dir>]` (data only). **Developers** run one command in a checkout, which makes `data/original/` **and the
+art** (`ignored/assets/`, [assets.md](assets.md)). All three are the same code, `crates/setup` (`rusty1v1-setup`):
 
 1. **Get the game.** The Steam build of 1v1.LOL is free: install it, then Steam → right-click the game → Manage →
-   Browse local files. That folder holds `1v1_LOL.exe` and `1v1_LOL_Data/`. The game is a Windows program; on Linux and
-   macOS copy the folder over (or let Steam install it with its Proton option on Linux). It is never started, only read.
-2. **Install what the command needs:** Python 3.8+ with `venv`, a [.NET SDK](https://dotnet.microsoft.com/download) 8 or
-   later, [ffmpeg](https://ffmpeg.org/download.html) (with `ffprobe`), [Rust](https://rustup.rs). It checks all of them
-   first and names what is missing.
+   Browse local files. That folder holds `1v1_LOL.exe` and `1v1_LOL_Data/`. The game is a Windows program; on Linux
+   Steam installs it with Proton, on macOS copy the folder over. It is never started, only read: nothing is written
+   into it.
+2. **Developers install** [Rust](https://rustup.rs) and a [.NET SDK](https://dotnet.microsoft.com/download) 8 or later
+   (it builds `tools/dotnet/*`); nothing else. Python, its packages and AssetRipper are downloaded like a player's.
 3. **Run it** in your checkout (the path to the script may be given from any other folder too):
 
    ```sh
-   tools/gen-data.sh --game "<the folder with 1v1_LOL.exe>"          # Linux, macOS, WSL, Git Bash
-   py tools\gen_data.py --game "<the folder with 1v1_LOL.exe>"       # Windows PowerShell
+   tools/gen-data.sh --game "<the folder with 1v1_LOL.exe>"                       # Linux, macOS, Git Bash
+   cargo run --release -p rusty1v1-setup -- --game "<the folder with 1v1_LOL.exe>"  # Windows PowerShell
    ```
 4. **Check it:** `cargo test --workspace` and `cargo run -p assetcheck`.
-5. **Use it:** a source checkout finds both by itself (`cargo run --release -p rusty1v1-client`). For a release package
-   copy `data/original/` next to the program as `data/` and `ignored/assets/` as `assets/`. A server needs only `data/`.
+5. **Use it:** a source checkout finds both by itself (`cargo run --release -p rusty1v1-client`). A server needs only
+   `data/`.
 
 **Keep the result to yourself:** it is the original game's data and art. Git ignores both folders.
 
-**Time and disk:** on tsss-server (two Xeon E5620 from 2010, no AVX, shared with other work) 53 minutes: the export
-18 to 23 minutes, the rest about 35. About 7.5 GB: the export (`ignored/ripped/`, 5.5 GB, kept so a second run skips it; delete
-it when done, `--fresh` makes a new one), the tables, the art (350 MB), the decompiled code, the downloads and the
-Rust build. A newer computer is faster. Measured again for v0.22.0 (Task 24, 2026-12-15, with Task 23's
-`hit_poses.ron` and two more art folders, other builds sharing the machine): **59 minutes** (export 25, decompile 2,
-bake 1, tables 12, `data/original/` 8, art 10), **8.1 GB** (export 5.5 GB, Rust build 1.3 GB, AssetRipper 0.7 GB, art
-354 MB, tables 229 MB, `data/original/` 29 MB of which `hit_poses.ron` 1.9 MB), 9 GB of memory at the peak.
+**Finding the game** (`find`, `check`; fast and offline): the remembered folder (`setup.ron` in the player folder:
+`%LOCALAPPDATA%\rusty1v1LOL`, `~/Library/Application Support/rusty1v1LOL`, `$XDG_DATA_HOME/rusty1v1LOL` or
+`~/.local/share/rusty1v1LOL`) first, then every Steam library: Steam's folder from the registry (`reg query`:
+`HKCU\Software\Valve\Steam` `SteamPath`, `HKLM\SOFTWARE\WOW6432Node\Valve\Steam` `InstallPath`) and
+`C:\Program Files (x86)\Steam`, `C:\Program Files\Steam` on Windows; `~/Library/Application Support/Steam` on macOS;
+`~/.steam/steam`, `~/.steam/root`, `~/.local/share/Steam`, Flatpak's and snap's on Linux; and the libraries each
+`libraryfolders.vdf` names (old and new format). In each library the app manifest named `1v1.LOL`, then
+`common/1v1.LOL`, then every folder of `common/`. A folder is the game by its contents only: `1v1_LOL.exe`,
+`1v1_LOL_Data/Managed/1v1.dll` and a `globalgamemanagers` of Unity 2022.3.53f1 (another version: "wrong build").
+A folder the player picks may be the game's, its `1v1_LOL_Data`, or up to two levels above it.
 
-What it does (`tools/gen_data.py`; a step that finished is not repeated, `--fresh` repeats the slow two, 1 and 2):
+**What it downloads** (only when the setup starts, each from its own official source, pinned with size and SHA-256 in
+`crates/setup/src/pins.rs`, written by `tools/setup_pins.py`; checked before anything is unpacked): **Python 3.12.16**
+(`astral-sh/python-build-standalone` 20261215, `install_only_stripped`), **UnityPy 1.25.4** and its 12 packages
+(wheels from files.pythonhosted.org; `tpk_ar` has none and is built with the pinned setuptools), **AssetRipper 2.0.0**
+(its GitHub release), and for players the **.NET runtime 10.0.16** (builds.dotnet.microsoft.com), which runs the
+packaged `decompile.dll` and `list_types.dll`. 93 to 120 MB per platform. Supported: Windows x64 (and ARM, with the
+x64 tools), macOS Intel and Apple silicon, Linux x86-64 (glibc 2.28 or later). Not Linux on ARM: UnityPy has no
+build for it. No ffmpeg: the two WAV clips stay WAV, the clips' lengths are read from their headers.
+
+**Time and disk** (Task 28, 2026-12-18, tsss-server, two Xeon E5620 from 2010, other builds sharing the machine; a
+player's run from a package with the art): **50 minutes**: downloads 24 s (119.5 MB), the export 26.1 min, the code
+1.4, the bone poses 0.4, the tables 11.0, the data 2.1, the art 5.1, the sounds 3.7. **7.4 GB** at the peak (the
+export 5.7 GB, the tools 1.1 GB, tables, art 354 MB, data 29 MB); afterwards only the data and the art stay (the
+temporary folder is deleted unless kept). A server's setup skips the art: `rusty1v1-server --setup` right after,
+with the machine less busy, took **24 minutes** (the export 13.7, the tables 7.6, the data 1.4) and 7.0 GB at the peak. A developer's run keeps everything in
+`ignored/` and `target/setup-tools/`; a second run skips the export and the decompiling (`--fresh` repeats them).
+
+What it does (`crates/setup/src/run.rs`; a player's finished step is not repeated after a stop, and Cancel stops the
+running step and every program it started):
 
 | # | Step | Writes |
 |---|---|---|
-| 1 | `tools/scripts/export_game.py`: AssetRipper exports the game twice, as a Unity project and as plain meshes, pictures and sounds | `ignored/ripped/` |
-| 2 | `decompile.cs`, `list_types.cs`: the game's code decompiled, its types listed | `ignored/decompiled/`, `ignored/re/types_all.csv` |
-| 3 | `bake_character.py`: the 104 humanoid animations turned into bone poses ([character.md](character.md) §4) | `ignored/unity-bake-output/` |
-| 4 | the table scripts, in dependency order, and the curve test's samples | `ignored/re/`, `crates/data/tests/fixtures/curve_samples.ron` |
-| 5 | `datagen`, then `datagen --check`; `hit_poses.ron` comes from step 3's bone poses | `data/original/` |
-| 6 | `charbake` and the art scripts (`select_assets.py`, `*_assets.py`, `extract_locker_art.py`; Task 23's `fx_hud/` and `fx_special/` too) | `ignored/assets/` |
+| 1 | download and unpack the tools; `pip install` the packages | `<work>/tools/` (developers: `target/setup-tools/`, `tools/AssetRipper_<os>_<cpu>/`) |
+| 2 | `tools/scripts/export_game.py`: AssetRipper exports the game twice, as a Unity project and as plain meshes, pictures and sounds | `ignored/ripped/` |
+| 3 | `decompile`, `list_types` (`tools/dotnet/`, the code of `tools/scripts/*.cs`): the game's code decompiled, its types listed | `ignored/decompiled/`, `ignored/re/types_all.csv` |
+| 4 | `bake_character.py`: the 104 humanoid animations turned into bone poses ([character.md](character.md) §4) | `ignored/unity-bake-output/` |
+| 5 | the table scripts, in dependency order (developers: and the curve test's samples) | `ignored/re/`, `crates/data/tests/fixtures/curve_samples.ron` |
+| 6 | `datagen` (developers: then `datagen --check`); `hit_poses.ron` comes from step 4's bone poses | `data/original/` (a player's: the data folder) |
+| 7 | `charbake` and the art scripts (`select_assets.py`, `*_assets.py`, `extract_locker_art.py`), then the sounds (`audio_assets.py`, `audio20_assets.py`) | `ignored/assets/` (a player's: moved to the art folder at the end) |
 
-Downloads, once: **AssetRipper 2.0.0** from `github.com/AssetRipper/AssetRipper/releases` (sha256 checked) into
-`tools/AssetRipper_<os>_<cpu>/`; **ICSharpCode.Decompiler 11.2.0.10050** (ILSpy's engine) from nuget.org through
-`dotnet`; **UnityPy 1.25.4** and its dependencies from pypi.org into `target/venv/`. `--game` is linked as
-`ignored/1v1.LOL`, where the scripts read it.
+A player's work folder is laid out like the repository (the scripts are copied to `<work>/tools/scripts/`, so their
+`ROOT` is the work folder; the game is linked as `<work>/ignored/1v1.LOL`, a symlink or, on Windows, a junction,
+which needs no administrator). Before starting it checks the free disk space and names the drive.
 
-**Where it runs:** tested on Linux x86-64 (Ubuntu 22.04). Written for, not run here: **macOS** (Intel and Apple
-silicon, AssetRipper's mac builds; the file system ignores case, so the renaming below changes nothing) and **Windows**
-10/11 (PowerShell runs `py tools\gen_data.py`, Git Bash or WSL `tools/gen-data.sh`; the game folder is linked with a
-junction, which needs no administrator; AssetRipper's Windows build is the one the first export was made with).
-Not checked: the table scripts' text files get `\r\n` line ends on Windows (they are read line by line; `datagen`
-writes `data/original/` itself, always with `\n`).
+**Checked (Task 28):** the package run's `data/` (and the server's) against `data/original/` of the main checkout: `compare_data.py`
+0 differences (41 files); its `assets/` against `ignored/assets/`: the same 1631 files, the only differences the two
+WAV clips (`Rifle_Reload`, `Rifle_EmptyClip`, `.wav` instead of `.ogg`, and their two names in `audio18/audio.ron`);
+`audio20/audio.ron` unchanged (each clip's length read without ffprobe equals ffprobe's, all 162 clips). A
+developer's run (`tools/gen-data.sh` in a scratch checkout): the same, and the same curve samples. Nothing was written
+into the game's folder; a cancel during the export leaves no AssetRipper running, and the next start resumes.
+**Where it runs:** run on Linux x86-64 only. Windows and macOS are written for, not run (inferred): on Windows the
+work folder gets a drive letter of its own with `subst` for the run, as the export's deepest file is 224 characters
+below it and Python cannot open paths over 260 characters there unless long paths are on; the table scripts' text
+files get `\r\n` line ends on Windows (they are read line by line; `datagen` writes with `\n`).
 
 **The Unity bake is optional:** step 3 computes it
 ([character.md](character.md) §4). Who has a bake from the Unity editor (§7 there) can pass `--bake <dir>`: the data

@@ -2,8 +2,10 @@
 
 Anyone may run a rusty1v1LOL server. It is one program, `rusty1v1-server`, and it needs no game art: only the game's
 numbers (`data/`, a copy of `data/original`). Those are the original game's, so neither the repository, the release
-packages nor the Docker image hold them: make them once from your own copy of 1v1.LOL with `tools/gen-data.sh`
-(`docs/port/datapack.md`, "Making it": one command, any computer with Python, a .NET SDK, ffmpeg and Rust). Without them the server stops at start and says so. One port number does everything:
+packages nor the Docker image hold them: make them once from your own copy of 1v1.LOL (the Steam build is free) with
+`rusty1v1-server --setup "<the folder with 1v1_LOL.exe>" [--data <dir>]` (it downloads its tools, pinned and
+checksum-checked, and needs nothing installed; Windows, macOS and Linux on x86-64, macOS on Apple silicon), or in a
+checkout with `tools/gen-data.sh` (`docs/port/datapack.md`, "Making it"). Without them the server stops at start and says so. One port number does everything:
 
 * **TCP 9800**: the game over WebSocket (`/ws`), our backend's API (`/api/v1`, accounts and stats), the health check
   (`/healthz`) and, if you give it one, the web build.
