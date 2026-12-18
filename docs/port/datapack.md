@@ -93,7 +93,10 @@ player's run from a package with the art): **50 minutes**: downloads 24 s (119.5
 1.4, the bone poses 0.4, the tables 11.0, the data 2.1, the art 5.1, the sounds 3.7. **7.4 GB** at the peak (the
 export 5.7 GB, the tools 1.1 GB, tables, art 354 MB, data 29 MB); afterwards only the data and the art stay (the
 temporary folder is deleted unless kept). A server's setup skips the art: `rusty1v1-server --setup` right after,
-with the machine less busy, took **24 minutes** (the export 13.7, the tables 7.6, the data 1.4) and 7.0 GB at the peak. A developer's run keeps everything in
+with the machine less busy, took **24 minutes** (the export 13.7, the tables 7.6, the data 1.4) and 7.0 GB at the peak. The release check (the Linux package's `rusty1v1 --setup` into an empty player folder):
+**47.5 minutes**; its `data/` equal to `data/original/` (`compare_data.py`: 41 files, 0 differences), its `assets/`
+to `ignored/assets/` but for the two clips now WAV (1631 files, `audio18/audio.ron` names them `.wav`); the game then
+booted from that folder and played Practice offline. A developer's run keeps everything in
 `ignored/` and `target/setup-tools/`; a second run skips the export and the decompiling (`--fresh` repeats them).
 
 What it does (`crates/setup/src/run.rs`; a player's finished step is not repeated after a stop, and Cancel stops the
