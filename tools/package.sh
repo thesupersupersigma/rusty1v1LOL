@@ -113,6 +113,7 @@ else
     DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 \
       dotnet publish "tools/dotnet/$program/$program.csproj" -c Release --nologo -v q -o "$stage/setup/dotnet/$program"
   done
+  cp tools/dotnet/THIRD-PARTY-NOTICES.txt "$stage/setup/dotnet/"
   cat > "$stage/README.txt" <<README
 rusty1v1LOL $version ($target)
 
@@ -142,7 +143,7 @@ extra=$(cd "$stage" && find . ! -type d ! -path ./README.txt ! -path ./FONT-LICE
   ! -path ./rusty1v1 ! -path ./rusty1v1.exe ! -path ./rusty1v1-server ! -path ./rusty1v1-server.exe ! -path ./index.html ! -path ./rusty1v1.js ! -path ./rusty1v1_bg.wasm \
   ! -path ./rusty1v1_webgpu.js ! -path ./rusty1v1_webgpu_bg.wasm \
   ! -path ./datagen ! -path ./datagen.exe ! -path ./charbake ! -path ./charbake.exe ! -path './setup/scripts/*.py' \
-  ! -path './setup/dotnet/decompile/*.dll' ! -path './setup/dotnet/decompile/*.json' \
+  ! -path ./setup/dotnet/THIRD-PARTY-NOTICES.txt ! -path './setup/dotnet/decompile/*.dll' ! -path './setup/dotnet/decompile/*.json' \
   ! -path './setup/dotnet/list_types/*.dll' ! -path './setup/dotnet/list_types/*.json')
 [ -z "$extra" ] || die "unexpected files in the package: $extra"
 
