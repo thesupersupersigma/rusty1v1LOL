@@ -14,6 +14,7 @@ const USAGE: &str =
                        [--web-root <dir>] [--db <file> [--access-team <t> --access-aud <a>]
                        [--guests] [--profanity <file>]] [--trust-proxy <list>]
                        [--max-connections <n>]
+       rusty1v1-server --setup <game folder> [--data <dir>]
 
   --bind         TCP address for the web build, the game's WebSocket (/ws) and the API
                  (default 127.0.0.1:9800; 0.0.0.0:9800 to accept other machines)
@@ -43,6 +44,11 @@ const USAGE: &str =
                  limits: addresses, CIDR ranges or `private` (behind Coolify + Cloudflare
                  Tunnel). Default: none, the connecting address is the client
   --max-connections  game connections at once, queues and rooms included (default 256)
+  --setup        make the game data from your own copy of 1v1.LOL (the Steam build is free; give
+                 its folder, the one with 1v1_LOL.exe) into --data (default: data/ next to this
+                 program), then stop. Downloads its tools first (pinned, checksum-checked, about
+                 120 MB), needs about 7 GB of temporary space next to the data folder and takes
+                 under an hour (docs/port/datapack.md)
 Every option can also come from the environment (a container's settings): RUSTY1V1_BIND,
 RUSTY1V1_UDP_BIND, RUSTY1V1_MODE, RUSTY1V1_DATA, RUSTY1V1_WEB_ROOT, RUSTY1V1_DB,
 RUSTY1V1_ACCESS_TEAM, RUSTY1V1_ACCESS_AUD, RUSTY1V1_ACCESS_CERTS, RUSTY1V1_GUESTS (1 = on),
@@ -100,6 +106,7 @@ fn run() -> Result<(), String> {
         _ => vec![],
     });
     let mut db = None;
+    let mut setup = None;
     let (mut team, mut aud, mut certs, mut dev, mut profanity) = (None, None, None, false, None);
     let mut args = from_env.chain(std::env::args().skip(1));
     while let Some(flag) = args.next() {
@@ -128,6 +135,7 @@ fn run() -> Result<(), String> {
             "--tick-log" => opts.tick_log = true,
             "--bots" => opts.bots = number(value()?)? as usize,
             "--data" => data_dir = Some(PathBuf::from(value()?)),
+            "--setup" => setup = Some(PathBuf::from(value()?)),
             "--web-root" => {
                 let dir = PathBuf::from(value()?);
                 if !dir.join("index.html").is_file() {
@@ -147,6 +155,9 @@ fn run() -> Result<(), String> {
             "--profanity" => profanity = Some(PathBuf::from(value()?)),
             _ => return Err(format!("unknown argument {flag:?}\n{USAGE}")),
         }
+    }
+    if let Some(game) = setup {
+        return make_data(&game, data_dir);
     }
     let access = match (team, aud) {
         (Some(team), Some(aud)) => Some(rusty1v1_backend::access::Config { team, aud, certs }),
@@ -219,6 +230,53 @@ fn admin(mut args: Vec<String>) -> Result<(), String> {
         db.ok_or_else(|| format!("no database: --db <file> or RUSTY1V1_DB\n{}", admin::USAGE))?;
     println!("{}", admin::run(&db, profanity.as_deref(), &args)?);
     Ok(())
+}
+
+/// `--setup <game>`: the data (no art) into `data` (default: `data/` next to the binary), the temporary files in a
+/// folder next to it, deleted at the end.
+fn make_data(game: &std::path::Path, data: Option<PathBuf>) -> Result<(), String> {
+    use rusty1v1_setup::Found;
+    let game = match rusty1v1_setup::check(game) {
+        Found::Game(dir) => dir,
+        Found::WrongBuild { dir, found } => {
+            return Err(format!(
+                "{} is 1v1.LOL built with Unity {found}; the setup was made for the Steam build's (Unity {})",
+                dir.display(),
+                rusty1v1_setup::UNITY
+            ))
+        }
+        Found::NotFound => {
+            return Err(format!(
+                "no 1v1.LOL in {}: give the folder with 1v1_LOL.exe and 1v1_LOL_Data/",
+                game.display()
+            ))
+        }
+    };
+    let data = match data {
+        Some(d) => d,
+        None => std::env::current_exe()
+            .map_err(|e| e.to_string())?
+            .with_file_name("data"),
+    };
+    let data = std::path::absolute(&data).map_err(|e| format!("{}: {e}", data.display()))?;
+    let mut name = data.file_name().unwrap_or_default().to_os_string();
+    name.push("-setup-temp");
+    let work = data.with_file_name(name);
+    rusty1v1_setup::estimate(false)?;
+    println!(
+        "making the game data from {} into {} (temporary files: {})",
+        game.display(),
+        data.display(),
+        work.display()
+    );
+    rusty1v1_setup::run_headless(rusty1v1_setup::Options {
+        game,
+        data,
+        assets: None,
+        work,
+        keep: false,
+        fresh: false,
+    })
 }
 
 /// `data/` next to the binary (a package), else the source tree's `data/original`.
