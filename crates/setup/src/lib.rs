@@ -62,7 +62,8 @@ impl Saved {
     }
 }
 
-/// Whether `dir` (a player data folder) holds data (and art, with `art`) made by this [`FORMAT`].
+/// Whether `dir` (a player data folder) holds `data/` (and `assets/`, with `art`) made by this [`FORMAT`]
+/// (its [`Saved::format`]).
 pub fn ready(_dir: &Path, _art: bool) -> bool {
     false
 }
@@ -95,11 +96,13 @@ pub fn estimate(_art: bool) -> Result<Estimate, String> {
 pub struct Options {
     /// The game's folder (only read).
     pub game: PathBuf,
-    /// Where `data/` and `assets/` go (the player dir, or a server's folder).
-    pub out: PathBuf,
-    /// Make the art and sounds too (the client); a server needs only `data/`.
-    pub art: bool,
-    /// Keep the temporary files (the export, the downloaded tools) afterwards.
+    /// Where the data files go (`<player dir>/data`, or a server's `--data`).
+    pub data: PathBuf,
+    /// Where the art and sounds go (`<player dir>/assets`); `None` for a server, which needs only data.
+    pub assets: Option<PathBuf>,
+    /// The temporary folder: downloaded tools, the export, the tables (`<player dir>/setup-temp`).
+    pub work: PathBuf,
+    /// Keep `work` afterwards (the player ticked the box); else it is deleted when the setup is done.
     pub keep: bool,
     /// Redo every step, even those a run before finished.
     pub fresh: bool,
