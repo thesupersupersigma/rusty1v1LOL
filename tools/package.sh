@@ -107,6 +107,8 @@ else
   # The setup (crates/setup) runs from datagen, charbake and setup/ next to the program.
   mkdir -p "$stage/setup/scripts"
   cp tools/scripts/*.py "$stage/setup/scripts/"
+  # The setup screens' font is embedded in the program; its licence (SIL OFL 1.1) travels with it.
+  cp crates/client/fonts/OFL.txt "$stage/FONT-LICENSE.txt"
   for program in decompile list_types; do
     DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 \
       dotnet publish "tools/dotnet/$program/$program.csproj" -c Release --nologo -v q -o "$stage/setup/dotnet/$program"
@@ -136,7 +138,7 @@ README
 fi
 
 # Releases carry nothing from the original game: refuse to pack anything that is not on this list.
-extra=$(cd "$stage" && find . ! -type d ! -path ./README.txt \
+extra=$(cd "$stage" && find . ! -type d ! -path ./README.txt ! -path ./FONT-LICENSE.txt \
   ! -path ./rusty1v1 ! -path ./rusty1v1.exe ! -path ./rusty1v1-server ! -path ./rusty1v1-server.exe ! -path ./index.html ! -path ./rusty1v1.js ! -path ./rusty1v1_bg.wasm \
   ! -path ./rusty1v1_webgpu.js ! -path ./rusty1v1_webgpu_bg.wasm \
   ! -path ./datagen ! -path ./datagen.exe ! -path ./charbake ! -path ./charbake.exe ! -path './setup/scripts/*.py' \
