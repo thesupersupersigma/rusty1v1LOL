@@ -90,25 +90,25 @@ pub fn steps(pins: &[Pin], art: bool) -> Vec<Step> {
         Step {
             id: "code",
             name: "Reading the game's code",
-            minutes: 2.0,
+            minutes: 1.5,
             bytes: 20_000_000,
         },
         Step {
             id: "bake",
             name: "Working out the animations",
-            minutes: 1.0,
+            minutes: 0.5,
             bytes: 35_000_000,
         },
         Step {
             id: "tables",
             name: "Reading the game's numbers",
-            minutes: 12.0,
+            minutes: 11.0,
             bytes: 250_000_000,
         },
         Step {
             id: "data",
             name: "Writing the game data",
-            minutes: 3.0,
+            minutes: 2.0,
             bytes: 30_000_000,
         },
     ];
@@ -116,13 +116,13 @@ pub fn steps(pins: &[Pin], art: bool) -> Vec<Step> {
         v.push(Step {
             id: "art",
             name: "Making the art",
-            minutes: 9.0,
+            minutes: 5.0,
             bytes: 330_000_000,
         });
         v.push(Step {
             id: "sounds",
             name: "Converting sounds",
-            minutes: 1.0,
+            minutes: 4.0,
             bytes: 30_000_000,
         });
     }
@@ -1211,11 +1211,11 @@ mod tests {
         let server = steps(pins, false);
         let minutes = |s: &[Step]| s.iter().map(|s| s.minutes).sum::<f32>();
         assert!(
-            (50.0..65.0).contains(&minutes(&client)),
+            (45.0..60.0).contains(&minutes(&client)),
             "{}",
             minutes(&client)
         );
-        assert!(minutes(&server) < minutes(&client) - 9.0);
+        assert!(minutes(&server) < minutes(&client) - 8.0);
         assert!(server.iter().all(|s| s.id != "art" && s.id != "sounds"));
         assert_eq!(client.last().unwrap().id, "finish");
         let disk: u64 = client.iter().map(|s| s.bytes).sum();

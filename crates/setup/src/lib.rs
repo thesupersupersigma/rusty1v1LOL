@@ -114,6 +114,8 @@ pub struct Estimate {
     pub minutes: u32,
     /// Disk space needed while it runs (the temporary files included).
     pub disk_bytes: u64,
+    /// What the work folder holds at the end (the tools, the export, the tables): what [`Options::keep`] keeps.
+    pub temp_bytes: u64,
     pub downloads: Vec<Download>,
 }
 
@@ -145,6 +147,13 @@ pub fn estimate(art: bool) -> Result<Estimate, String> {
     Ok(Estimate {
         minutes: steps.iter().map(|s| s.minutes).sum::<f32>().ceil() as u32,
         disk_bytes: steps.iter().map(|s| s.bytes).sum(),
+        // The data and the art leave the work folder; the downloaded archives are deleted once unpacked.
+        temp_bytes: steps
+            .iter()
+            .filter(|s| !matches!(s.id, "data" | "art" | "sounds"))
+            .map(|s| s.bytes)
+            .sum::<u64>()
+            - pins.iter().map(|p| p.bytes).sum::<u64>(),
         downloads,
     })
 }
@@ -341,6 +350,7 @@ mod tests {
                         .all(|d| d.bytes > 0 && !d.from.is_empty())
             );
             assert!(e.minutes > estimate(false).unwrap().minutes);
+            assert!(e.temp_bytes > 6_000_000_000 && e.temp_bytes < e.disk_bytes);
         }
     }
 }
