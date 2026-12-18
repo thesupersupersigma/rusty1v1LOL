@@ -45,9 +45,13 @@ command in a clone that does not have it yet.
 Each package is a folder `rusty1v1-<version>-<target>/` with the game (`rusty1v1`, `rusty1v1.exe`,
 or `index.html` + `.js` + `.wasm`; since v0.25.0 the web package has both builds, WebGL2 `rusty1v1.*` and WebGPU
 `rusty1v1_webgpu.*`, [client.md](client.md) "WebGPU and WebGL2") and `README.txt`. Since v0.19.0 **no `data/`**: the game data is the
-original game's, so whoever runs a package makes it from their own copy of 1v1.LOL with `tools/gen-data.sh`
-([datapack.md](datapack.md)) and puts `data/original/` next to the program as `data/`, where the client looks
-for it; `README.txt` says so, and `tools/package.sh` refuses to pack any file not on its list. Since Task 15 the
+original game's. Since Task 28 the Linux, Windows and macOS packages make it themselves from the player's own copy
+of 1v1.LOL (the setup, `crates/setup`, [datapack.md](datapack.md) "Making it"): next to the program they hold
+`datagen`, `charbake` (on macOS universal binaries too), `setup/scripts/` (`tools/scripts/*.py`) and
+`setup/dotnet/` (`decompile` and `list_types`, published by `dotnet publish` as portable .NET 8 programs, so the
+build machine needs a .NET SDK 8: `actions/setup-dotnet` in `release.yml`). The web package still needs
+`data/original/` from `tools/gen-data.sh` next to `index.html` as `data/`; `README.txt` says so, and
+`tools/package.sh` refuses to pack any file not on its list. Since Task 15 the
 Linux, Windows and macOS packages also hold the game server (`rusty1v1-server`, `rusty1v1-server.exe`; a
 universal binary on macOS), which finds the same `data/` next to itself: anyone can host a server from a release
 ([selfhost.md](selfhost.md)). The server needs no assets; the web build it can serve does. `<version>` comes

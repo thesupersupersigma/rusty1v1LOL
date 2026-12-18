@@ -105,7 +105,7 @@ tools/gen-data.sh --game <your 1v1.LOL install folder>
 
 Without the game data the build and the tests still work: the tests that need it are ignored and say so. The last line
 makes the data and the art from your own copy of the game, the same on every computer; `tools/gen-data.sh --help` lists
-what it needs (Python, a .NET SDK, ffmpeg), downloads and writes, and
+what it needs (Rust and a .NET SDK), downloads and writes, and
 [docs/port/datapack.md](docs/port/datapack.md) has the steps for Linux, macOS and Windows.
 
 The web build is `tools/build-web.sh`, the site around it (`site/`, the landing page) `tools/build-site.sh`, the release packages `tools/package.sh <target>`. How to play, the command line

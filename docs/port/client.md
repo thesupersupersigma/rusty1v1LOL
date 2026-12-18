@@ -931,7 +931,8 @@ and `In-Game Platform Phase Background` (the BR and Clash scenes) with each song
 MasterAudio's `crossFadeTime` (1 s). Each weapon's `WeaponSoundSettings` (`ignored/re/combat/weapons.csv`,
 `AudioClipType` numbers turned into names). The footstep triggers of `GameObject/PolyPlayer.prefab`. Left out: the songs `StoreMusic`
 and `AlbumExtended 3` (the `ScreenMusic` of the Shop and Album screens, which the port does not have). The two WAV
-clips are re-encoded to OGG Vorbis (Bevy reads Vorbis only).
+clips (`Rifle_Reload`, `Rifle_EmptyClip`) are copied as WAV, which the client reads too (Bevy's `wav` feature, since
+Task 28: the setup needs no ffmpeg); they were re-encoded to OGG Vorbis before.
 
 **Size.** 9.1 MB: 7.0 MB of sound effects (99 files, 1.5 MB of them the three spin clips), 2.0 MB of music (3 songs), the 70 kB `audio.ron`. None of it
 is in the boot set: `audio.ron` is fetched once the game has booted, then every sound effect; a song when it

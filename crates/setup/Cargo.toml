@@ -8,3 +8,15 @@ publish.workspace = true
 
 [dependencies]
 serde.workspace = true
+ron.workspace = true
+# The downloads: https with the TLS setup of `rusty1v1_protocol::http` (ring, webpki roots), SHA-256 from ring.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+webpki-roots = "1"
+ring = "0.17"
+# Unpacks the downloaded Python (.tar.gz); Python's own tarfile and zipfile unpack the rest (.tar.xz, .zip).
+tar = { version = "0.4", default-features = false }
+flate2 = "1"
+# Free disk space before starting, the same call on every OS.
+fs4 = "0.13"
+# Ctrl-C (and SIGTERM) during `--setup` cancels it, so the tools it started stop too.
+ctrlc = { version = "3", features = ["termination"] }

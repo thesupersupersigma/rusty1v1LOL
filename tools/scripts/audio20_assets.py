@@ -11,7 +11,7 @@ Usage (the repo venv, docs/port/skins.md):
     `retriggerPercentage`, `curVariationSequence` (0 randomized, 1 top to bottom), `useNoRepeatRefill`, its bus;
     per variation (in audio18's clip order) its `weight` (MasterAudio clones a variation that many times: the
     group's voices), random pitch and volume (`useRandomPitch`, `randomPitchMode`, `randomPitchMin/Max`, the same
-    for volume), `probabilityToPlay` and its clip's length (ffprobe);
+    for volume), `probabilityToPlay` and its clip's length (what ffprobe gives, read without it);
   - the buses' `voiceLimit` and `busVoiceLimitExceededMode` (0 do not play, 1 stop the oldest, 2 the farthest, 3 the
     least important);
   - the groups no scene has: the railgun's `RailgunCharge` / `RailgunFire` (its `_sfxGroup` prefab,
@@ -30,8 +30,9 @@ did (no limits, no random pitch).
 """
 import csv
 import os
-import subprocess
+import struct
 import sys
+import wave
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ability_assets as A  # noqa: E402
@@ -46,12 +47,20 @@ MATCH = "Scenes/Maps/NormalMap.unity"
 
 
 def length(path):
-    """A clip's length in seconds (ffprobe), 0 when it cannot be read."""
+    """A clip's length in seconds, 0 when it cannot be read: a WAV's frames, an OGG Vorbis's samples (the last page's
+    granule position) over the sample rate (its identification header), in whole microseconds rounded half up, as
+    ffprobe's `format=duration` gives it (checked on all 162 clips of the export)."""
     try:
-        out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
-                             capture_output=True, text=True, check=True).stdout.strip()
-        return float(out)
-    except (subprocess.CalledProcessError, ValueError):
+        if path.lower().endswith(".wav"):
+            with wave.open(path) as w:
+                samples, rate = w.getnframes(), w.getframerate()
+        else:
+            with open(path, "rb") as f:
+                data = f.read()
+            rate = struct.unpack_from("<I", data, data.index(b"\x01vorbis") + 12)[0]
+            samples = struct.unpack_from("<q", data, data.rindex(b"OggS") + 6)[0]
+        return (samples * 1000000 + rate // 2) // rate / 1e6
+    except (OSError, ValueError, EOFError, struct.error, wave.Error, ZeroDivisionError):
         return 0.0
 
 
@@ -250,6 +259,16 @@ def test():
     # ron() writes a group's volumes as a list (one entry is not a tuple in RON).
     assert AA.lists(A.ron({"volumes": [0.5]})) == "(\n  volumes: [0.5],\n)"
     assert length("/nonexistent.ogg") == 0.0
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        with wave.open(os.path.join(tmp, "a.wav"), "wb") as w:
+            w.setnchannels(1), w.setsampwidth(2), w.setframerate(22050), w.writeframes(b"\0\0" * 11025)
+        ogg = (b"OggS\0\2" + bytes(8) + b"\x01vorbis" + bytes(4) + b"\1" + (44100).to_bytes(4, "little")
+               + b"OggS\0\4" + (66151).to_bytes(8, "little"))
+        with open(os.path.join(tmp, "a.ogg"), "wb") as f:
+            f.write(ogg)
+        assert length(os.path.join(tmp, "a.wav")) == 0.5
+        assert length(os.path.join(tmp, "a.ogg")) == 1.500023  # 1.5000227 s, to the microsecond
     assert names(None) == [] and names("FlamethrowerStart") == ["FlamethrowerStart"] and names(["a", "b"]) == ["a", "b"]
     print("audio20_assets.py: self-checks pass")
 

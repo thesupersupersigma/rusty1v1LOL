@@ -139,8 +139,8 @@ Two more optional folders, each written by its script (the repo venv; `--test` r
   `MonoBehaviour/<weapon>.asset` (`EffectsSettings`), `GameObject/PolyPlayer.prefab` (`PlayerEffects`),
   `Scenes/Maps/NormalMap.unity` (`ExplosionSpawner`, `FloatingIconManager`), `GameObject/DamageNumber.prefab`,
   `Resources/GameProperties.asset`. What plays when: [client.md](client.md) "Weapon effects (Task 20)".
-- `ignored/assets/audio20/` (`tools/scripts/audio20_assets.py`, about 2 minutes: it reads each clip's length with
-  `ffprobe`; `AUDIO20_OUT=<dir>`; prints `123 groups' rules (8 variations with a random pitch), 7 buses, 2 new groups,
+- `ignored/assets/audio20/` (`tools/scripts/audio20_assets.py`, about 2 minutes: it reads each clip's length from its
+  header, as `ffprobe` gives it; `AUDIO20_OUT=<dir>`; prints `123 groups' rules (8 variations with a random pitch), 7 buses, 2 new groups,
   97 weapons`): `audio.ron` (every group's MasterAudio rules and linked groups, its variations' weights, random pitch and volume,
   probability and clip length; the buses' voice limits; the railgun's two groups; per weapon the continuous, trail
   shot and railgun sounds; the Seeker lock-on HUD's groups; the footstep spheres' centres and step layers) and

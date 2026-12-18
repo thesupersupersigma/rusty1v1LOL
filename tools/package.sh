@@ -5,9 +5,10 @@ usage() {
   cat <<'USAGE'
 usage: tools/package.sh <target> [--out <dir>] [--help]
 
-Release build of the client (and, except for the web, the server rusty1v1-server) for one target,
-packed with a README.txt into <dir>/rusty1v1-<version>-<target>.tar.gz or .zip (default dir:
-dist/release/). Never anything from the original game: no assets, no data/.
+Release build of the client (and, except for the web, the server rusty1v1-server and the setup's
+tools: datagen, charbake, setup/scripts/, setup/dotnet/) for one target, packed with a README.txt
+into <dir>/rusty1v1-<version>-<target>.tar.gz or .zip (default dir: dist/release/). Never anything
+from the original game: no assets, no data/. Needs a .NET SDK 8 or later except for the web.
 
 Targets: x86_64-unknown-linux-gnu, aarch64-unknown-linux-gnu, x86_64-pc-windows-msvc,
 aarch64-pc-windows-msvc, x86_64-pc-windows-gnu, universal-apple-darwin (macOS only),
@@ -39,6 +40,7 @@ case $kind in
   windows | web) command -v zip >/dev/null || command -v 7z >/dev/null || die "zip (or 7z) is missing" ;;
   macos) command -v lipo >/dev/null || die "$target can only be built on macOS (no lipo)" ;;
 esac
+[ $kind = web ] || command -v dotnet >/dev/null || die "dotnet is missing: a .NET SDK 8 or later (https://dotnet.microsoft.com/download)"
 
 name=rusty1v1-$version-$target
 stage=$TARGET_DIR/package/$name
@@ -47,12 +49,14 @@ mkdir -p "$stage"
 
 build() {
   need_target "$1"
-  cargo build --release -p rusty1v1-client -p rusty1v1-server --target "$1"
+  cargo build --release -p rusty1v1-client -p rusty1v1-server -p datagen -p charbake --target "$1"
 }
+# The programs of a package: the game, the server and the setup's two Rust tools (crates/setup runs them).
+bins="rusty1v1 rusty1v1-server datagen charbake"
 case $kind in
   linux)
     build "$target"
-    cp "$TARGET_DIR/$target/release/rusty1v1" "$TARGET_DIR/$target/release/rusty1v1-server" "$stage/"
+    for bin in $bins; do cp "$TARGET_DIR/$target/release/$bin" "$stage/"; done
     run="./rusty1v1  (needs the ALSA, X11 and xkbcommon-x11 libraries and a graphics driver)"
     ;;
   windows)
@@ -61,17 +65,16 @@ case $kind in
       *) command -v x86_64-w64-mingw32-gcc >/dev/null || die "mingw is missing: sudo apt install mingw-w64" ;;
     esac
     build "$target"
-    cp "$TARGET_DIR/$target/release/rusty1v1.exe" "$TARGET_DIR/$target/release/rusty1v1-server.exe" "$stage/"
-    if [[ $target != *-msvc ]]; then
-      check_mingw_exe "$stage/rusty1v1.exe"
-      check_mingw_exe "$stage/rusty1v1-server.exe"
-    fi
+    for bin in $bins; do
+      cp "$TARGET_DIR/$target/release/$bin.exe" "$stage/"
+      [[ $target == *-msvc ]] || check_mingw_exe "$stage/$bin.exe"
+    done
     run="rusty1v1.exe  (unsigned, so SmartScreen may ask first)"
     ;;
   macos)
     build x86_64-apple-darwin
     build aarch64-apple-darwin
-    for bin in rusty1v1 rusty1v1-server; do
+    for bin in $bins; do
       lipo -create -output "$stage/$bin" \
         "$TARGET_DIR/x86_64-apple-darwin/release/$bin" "$TARGET_DIR/aarch64-apple-darwin/release/$bin"
     done
@@ -83,15 +86,7 @@ case $kind in
     ;;
 esac
 if [ $kind = web ]; then
-  data="copy it next to index.html and name it data/."
-  assets="copy your asset folder (the one with manifest.ron) next to index.html and name it assets/.
-This folder then holds the original game's art: keep it private."
-else
-  data="copy it next to the program and name it data/ (the server also takes --data <dir>)."
-  assets="start the game with --assets <dir> (the folder that holds manifest.ron),
-or put that folder next to the program and name it assets/."
-fi
-cat > "$stage/README.txt" <<README
+  cat > "$stage/README.txt" <<README
 rusty1v1LOL $version ($target)
 
 In here: the game. NOT included: anything from the original 1v1.LOL. The game cannot start
@@ -100,19 +95,40 @@ and no sound.
 
 The data tables: make them from your own copy of 1v1.LOL (the Steam build is free) with the
 source code's tools/gen-data.sh, which writes data/original/ (docs/port/datapack.md); then
-$data
+copy it next to index.html and name it data/.
 
 To supply the original assets:
-$assets
+copy your asset folder (the one with manifest.ron) next to index.html and name it assets/.
+This folder then holds the original game's art: keep it private.
 
 Run: $run
 README
-if [ $kind != web ]; then
+else
+  # The setup (crates/setup) runs from datagen, charbake and setup/ next to the program.
+  mkdir -p "$stage/setup/scripts"
+  cp tools/scripts/*.py "$stage/setup/scripts/"
+  for program in decompile list_types; do
+    DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 \
+      dotnet publish "tools/dotnet/$program/$program.csproj" -c Release --nologo -v q -o "$stage/setup/dotnet/$program"
+  done
+  cat > "$stage/README.txt" <<README
+rusty1v1LOL $version ($target)
+
+On its first start the game finds 1v1.LOL on your computer (install it from Steam, it is free)
+and sets itself up from it, which takes up to an hour and about 8 GB of temporary disk space.
+Nothing from the original game is in this package, and the game's own folder is only read.
+The datagen and charbake programs and the setup folder in here do that work: keep them.
+
+Run: $run
+README
   exe=rusty1v1-server
   [ $kind != windows ] || exe=rusty1v1-server.exe
   cat >> "$stage/README.txt" <<README
 
 Also in here: the game server, $exe, for hosting your own (it needs no assets, only data/).
+Make its data once from your copy of 1v1.LOL (into data/ next to it, or --data <dir>):
+  $exe --setup "<the folder with 1v1_LOL.exe>"
+Then:
   $exe --bind 0.0.0.0:9800 --udp-bind 0.0.0.0:9800 --db rusty1v1.sqlite
 Open TCP and UDP port 9800; players join with udp://<your address>:9800 (or ws://<your address>:9800).
 $exe --help lists every option; docs/port/selfhost.md in the source has the whole guide.
@@ -122,7 +138,10 @@ fi
 # Releases carry nothing from the original game: refuse to pack anything that is not on this list.
 extra=$(cd "$stage" && find . ! -type d ! -path ./README.txt \
   ! -path ./rusty1v1 ! -path ./rusty1v1.exe ! -path ./rusty1v1-server ! -path ./rusty1v1-server.exe ! -path ./index.html ! -path ./rusty1v1.js ! -path ./rusty1v1_bg.wasm \
-  ! -path ./rusty1v1_webgpu.js ! -path ./rusty1v1_webgpu_bg.wasm)
+  ! -path ./rusty1v1_webgpu.js ! -path ./rusty1v1_webgpu_bg.wasm \
+  ! -path ./datagen ! -path ./datagen.exe ! -path ./charbake ! -path ./charbake.exe ! -path './setup/scripts/*.py' \
+  ! -path './setup/dotnet/decompile/*.dll' ! -path './setup/dotnet/decompile/*.json' \
+  ! -path './setup/dotnet/list_types/*.dll' ! -path './setup/dotnet/list_types/*.json')
 [ -z "$extra" ] || die "unexpected files in the package: $extra"
 
 out=${out:-$ROOT/dist/release}

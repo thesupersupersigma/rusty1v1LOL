@@ -17,7 +17,7 @@ from the AssetRipper export (EXP):
 Writes, under ignored/assets/audio18/ (AUDIO18_OUT: elsewhere), never git:
   audio.ron            sounds: {<group>: (clips, volume, volumes, looped, spatial, rolloff..)}, playlists, weapons,
                        footsteps, crossfade
-  sfx/<clip>.ogg       every clip a group plays (OGG Vorbis copied as is, the two WAVs re-encoded with ffmpeg)
+  sfx/<clip>           every clip a group plays, copied as is (OGG Vorbis, and two WAVs)
   music/<clip>.ogg     every song of the playlists
 The client reads audio.ron (`crates/client/src/audio.rs`); without the folder it plays the classic kit's 18 clips.
 """
@@ -25,7 +25,6 @@ import csv
 import os
 import re
 import shutil
-import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -148,17 +147,9 @@ def footsteps():
 
 
 def copy(src, folder):
-    """Copies a clip into `folder`, its file name there: OGG as is; WAV (2 of the clips) re-encoded to OGG Vorbis
-    (the client's Bevy reads only Vorbis; smaller on the web too)."""
+    """Copies a clip into `folder` as it is (OGG Vorbis; 2 clips are WAV, which the client reads too), its file name
+    there."""
     base = os.path.basename(src)
-    if base.lower().endswith(".wav"):
-        base = base[:-4] + ".ogg"
-        dst = os.path.join(folder, base)
-        if not os.path.exists(dst):
-            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", src, "-c:a", "libvorbis", "-q:a", "5",
-                            "-fflags", "+bitexact", "-flags:a", "+bitexact", dst],
-                           check=True)
-        return base
     dst = os.path.join(folder, base)
     if not os.path.exists(dst) or os.path.getsize(dst) != os.path.getsize(src):
         shutil.copyfile(src, dst)

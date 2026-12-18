@@ -3,7 +3,8 @@
 Usage:  python3 tools/scripts/export_game.py <the game's 1v1_LOL_Data folder> <output folder>      (--test: the self-check)
 Writes <output>/unity/AssetRipper_export_20261111_234728/ (the Unity project) and <output>/primary/ (meshes as GLB,
 textures, sounds), replacing both. Downloads AssetRipper once from its GitHub release into tools/AssetRipper_<os>_<cpu>/
-(checksum checked). Standard library only.
+(checksum checked), unless the environment variable ASSETRIPPER names the program (the setup, crates/setup, downloads
+it itself). Standard library only.
 
 AssetRipper writes assets in the order it finds the game's files, and a name that is taken gets _0, _1, ... That order
 is the file system's (alphabetical on Windows, anything on Linux), and "taken" ignores upper and lower case on Windows
@@ -125,7 +126,7 @@ def rename_as_windows(root, names):
 def main(data, out):
     data, out = os.path.realpath(data), os.path.abspath(out)
     unity, primary = os.path.join(out, UNITY), os.path.join(out, "primary")
-    exe = asset_ripper()
+    exe = os.environ.get("ASSETRIPPER") or asset_ripper()
     for folder in (unity, primary):
         shutil.rmtree(folder + ".part", ignore_errors=True)
         os.makedirs(folder + ".part")
