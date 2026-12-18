@@ -134,6 +134,8 @@ pub struct Setup {
     log: Vec<String>,
     failure: Option<Failure>,
     picker: Option<Task<Option<PathBuf>>>,
+    /// The last folder looked at was another version of the game.
+    wrong_build: bool,
     /// Draw the screen again.
     dirty: bool,
     buttons: Vec<Entity>,
@@ -156,6 +158,7 @@ impl Setup {
             log: Vec::new(),
             failure: None,
             picker: None,
+            wrong_build: false,
             dirty: true,
             buttons: Vec::new(),
             focus: 0,
@@ -176,6 +179,7 @@ impl Setup {
     /// What `find` or `check` said; a folder that is not the game keeps the screen and says why.
     fn found(&mut self, found: Found) {
         self.note.clear();
+        self.wrong_build = matches!(found, Found::WrongBuild { .. });
         match found {
             Found::Game(dir) => {
                 self.game = Some(dir);
@@ -195,13 +199,6 @@ impl Setup {
 
     fn picked(&mut self, dir: &Path) {
         let found = engine::check(dir);
-        if let Found::Game(game) = &found {
-            let mut saved = engine::Saved::load(&self.dir);
-            saved.game = Some(game.clone());
-            if let Err(e) = saved.save(&self.dir) {
-                warn!("setup: could not remember {}: {e}", game.display());
-            }
-        }
         let not_found = found == Found::NotFound;
         self.found(found);
         if not_found {
@@ -310,6 +307,7 @@ fn input(
     mouse: Res<ButtonInput<MouseButton>>,
     cursors: Query<(Entity, &RelativeCursorPosition, &Act)>,
     mut hovered: Local<Option<Entity>>,
+    mut pointer: MessageReader<CursorMoved>,
     acts: Query<&Act>,
     mut clipboard: Option<ResMut<Clipboard>>,
 ) {
@@ -361,9 +359,11 @@ fn input(
     {
         act = Some(Act::Cancel);
     }
-    // The pointer moves the focus when it comes over a button; a click is the release over it.
+    // The pointer moves the focus when it moves onto a button (one resting where a new screen puts a button
+    // does not); a click is the release over it.
     let over = cursors.iter().find(|c| c.1.cursor_over());
-    if over.map(|c| c.0) != *hovered {
+    let moved = pointer.read().count() > 0;
+    if moved && over.map(|c| c.0) != *hovered {
         *hovered = over.map(|c| c.0);
         let at = hovered.and_then(|e| setup.buttons.iter().position(|b| *b == e));
         setup.focus = at.unwrap_or(setup.focus);
@@ -534,14 +534,18 @@ fn content(p: &mut ChildSpawnerCommands, s: &Setup, fonts: &Fonts) -> Vec<Entity
                 p,
                 fonts,
                 s.keep,
-                &format!(
-                    "Keep the temporary files (up to {})",
-                    size(estimate.disk_bytes)
-                ),
+                &format!("Keep the temporary files ({})", size(estimate.temp_bytes)),
             ));
         }
         Screen::NotFound => {
-            title(p, "Install location not found");
+            title(
+                p,
+                if s.wrong_build {
+                    "A different version of 1v1.LOL"
+                } else {
+                    "Install location not found"
+                },
+            );
             body(
                 p,
                 "Install 1v1.LOL with Steam and press Check again, or choose the folder where 1v1.LOL is.",
