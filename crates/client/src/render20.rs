@@ -403,8 +403,9 @@ impl Plugin for Render20Plugin {
             )
             .add_systems(PostUpdate, no_shadow);
         #[cfg(target_arch = "wasm32")]
-        app.add_systems(Last, started)
-            .insert_resource(bevy::render::error_handler::RenderErrorHandler(render_error));
+        app.add_systems(Last, started).insert_resource(
+            bevy::render::error_handler::RenderErrorHandler(render_error),
+        );
     }
 }
 
