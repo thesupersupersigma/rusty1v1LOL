@@ -667,7 +667,6 @@ struct Loading(Vec<(&'static str, Handle<TextFile>)>);
 fn start(mut commands: Commands, server: Res<AssetServer>) {
     let files = std::iter::once(FILE).chain(PACKS);
     commands.insert_resource(Loading(files.map(|f| (f, server.load(f))).collect()));
-    commands.init_resource::<AbilityArt>();
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -982,7 +981,8 @@ pub struct AbilityArtPlugin;
 
 impl Plugin for AbilityArtPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, start)
+        app.init_resource::<AbilityArt>()
+            .add_systems(crate::boot::Boot, start)
             .add_plugins(particles::ParticlePlugin)
             .add_systems(Update, (finish, listen, hide, glow))
             .add_systems(

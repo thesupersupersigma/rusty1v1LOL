@@ -299,12 +299,11 @@ pub struct Fading(pub HashMap<EntityId, (f32, bool)>);
 #[derive(Resource)]
 struct Loading(Handle<TextFile>);
 
-fn start(
-    mut commands: Commands,
-    server: Res<AssetServer>,
-    without: Option<Res<crate::cli::Without>>,
-) {
+fn load(mut commands: Commands, server: Res<AssetServer>) {
     commands.insert_resource(Loading(server.load(FILE)));
+}
+
+fn start(mut commands: Commands, without: Option<Res<crate::cli::Without>>) {
     commands.insert_resource(SkinFx {
         off: without.is_some_and(|w| !w.on("skin-fx")),
         ..default()
@@ -730,6 +729,7 @@ impl Plugin for SkinFxPlugin {
         app.init_resource::<Tints>()
             .init_resource::<Fading>()
             .add_systems(Startup, start)
+            .add_systems(crate::boot::Boot, load)
             .add_systems(Update, (finish, attach, visible))
             .add_systems(
                 Update,

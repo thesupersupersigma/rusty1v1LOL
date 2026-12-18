@@ -1006,7 +1006,7 @@ impl Plugin for UiPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Pointer>()
             .add_message::<Clicked>()
-            .add_systems(Startup, start)
+            .add_systems(crate::boot::Boot, start)
             .add_systems(Update, finish_loading)
             .add_systems(
                 PreUpdate,

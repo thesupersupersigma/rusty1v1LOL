@@ -296,13 +296,15 @@ fn unity_plane() -> Mesh {
 #[derive(Resource)]
 struct Loading(Handle<TextFile>);
 
+fn load(mut commands: Commands, server: Res<AssetServer>) {
+    commands.insert_resource(Loading(server.load(FILE)));
+}
+
 fn start(
     mut commands: Commands,
-    server: Res<AssetServer>,
     without: Option<Res<crate::cli::Without>>,
     mut meshes: ResMut<Assets<Mesh>>,
 ) {
-    commands.insert_resource(Loading(server.load(FILE)));
     commands.insert_resource(Fx {
         off: without.is_some_and(|w| !w.on("building-fx")),
         arrow_mesh: meshes.add(unity_plane()),
@@ -739,6 +741,7 @@ impl Plugin for BuildingFxPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<State>()
             .add_systems(Startup, start)
+            .add_systems(crate::boot::Boot, load)
             .add_systems(Update, finish)
             .add_systems(
                 Update,

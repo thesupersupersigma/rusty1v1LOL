@@ -377,6 +377,21 @@ struct Art {
 #[derive(Component)]
 pub struct LoadingText;
 
+/// Starts loading the game's files: every plugin's first loads, run once at startup, or when the setup
+/// screens have made the files (`setup.rs`).
+#[derive(bevy::ecs::schedule::ScheduleLabel, Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Boot;
+
+/// Holds [`Boot`] back while the setup screens make the game's files.
+#[derive(Resource)]
+pub struct Held;
+
+fn boot(world: &mut World) {
+    if !world.contains_resource::<Held>() {
+        world.run_schedule(Boot);
+    }
+}
+
 fn start(mut commands: Commands, server: Res<AssetServer>) {
     commands.insert_resource(Loading {
         manifest: server.load("manifest.ron"),
@@ -1046,7 +1061,8 @@ impl Plugin for BootPlugin {
             .init_asset_loader::<TextLoader>()
             .init_asset::<GlbBytes>()
             .init_asset_loader::<GlbBytesLoader>()
-            .add_systems(Startup, start)
+            .add_systems(Boot, start)
+            .add_systems(Startup, boot)
             .add_systems(Update, (texts_then_art, finish, join).chain());
     }
 }

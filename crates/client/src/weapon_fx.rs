@@ -1132,7 +1132,7 @@ impl Plugin for WeaponFxPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<WeaponFxArt>()
             .init_resource::<Seen>()
-            .add_systems(Startup, start)
+            .add_systems(crate::boot::Boot, start)
             .add_systems(Update, finish)
             .add_systems(
                 Update,
