@@ -350,11 +350,20 @@ fn setup(
         "Profile/TiktokButton",
         "Profile/YoutubeButton",
         "Profile/BottomLayoutButtonsHolder",
+        #[cfg(target_arch = "wasm32")]
         "Profile/ResponsibleGamingButton",
         "InstallationToken",
     ] {
         set_display(&mut nodes, game(p), false);
     }
+    // Native: that button is "Repair game files" (Task 28, `setup.rs`): the game again with `--repair`.
+    #[cfg(not(target_arch = "wasm32"))]
+    set_text(
+        &mut texts,
+        &labels,
+        game("Profile/ResponsibleGamingButton/Button/ResponsibleGamingText (TMP)"),
+        "Repair game files",
+    );
     set_display(
         &mut nodes,
         tree.get(&format!("{WEB}/Keys/HowToBindButton")),
@@ -515,6 +524,7 @@ fn clicks(
     mut page: ResMut<Page>,
     mut profile: ResMut<Profile>,
     parents: Query<&ChildOf>,
+    #[cfg(not(target_arch = "wasm32"))] mut exit: MessageWriter<AppExit>,
 ) {
     for c in clicked.read().filter(|c| c.screen == "settings") {
         let parent = c.path.rsplit('/').nth(1).unwrap_or("");
@@ -545,6 +555,13 @@ fn clicks(
                 profile.settings.pad.bindings.clear();
             }
             "ResetKeybindsButton" => profile.settings.bindings.clear(),
+            #[cfg(not(target_arch = "wasm32"))]
+            "ResponsibleGamingButton" => match crate::setup::relaunch() {
+                Ok(()) => {
+                    exit.write(AppExit::Success);
+                }
+                Err(e) => error!("Repair game files: {e}"),
+            },
             // `RebindManager.OnRebindClicked`: "..." until a key comes, one at a time.
             "Bg" if page.listening.is_none() => {
                 let key = parents.get(c.entity).ok().map(ChildOf::parent);

@@ -63,6 +63,8 @@ mod render20;
 mod roulette;
 mod scene;
 mod settings;
+#[cfg(not(target_arch = "wasm32"))]
+mod setup;
 mod sim;
 mod skin_fx;
 mod skins;
@@ -144,6 +146,10 @@ pub fn main(hooks: ClientHooks) -> AppExit {
         eprintln!("rusty1v1: {e}");
         return AppExit::from_code(2);
     }
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(game) = &cli.setup {
+        return setup::headless(game, cli.repair);
+    }
     app(cli, hooks).run()
 }
 
@@ -166,6 +172,9 @@ pub fn app(cli: Cli, hooks: ClientHooks) -> App {
     let (script, auto) = checked(&cli).unwrap_or_else(|e| panic!("rusty1v1: {e}"));
     let data = cli.data.as_deref().or(hooks.data.as_deref());
     let (assets, data) = boot::roots(cli.assets.as_deref(), data);
+    // Decided before the App is built: the roots above are where the setup's files will be.
+    #[cfg(not(target_arch = "wasm32"))]
+    let setup = setup::wanted(&cli, hooks.data.is_some(), &assets, &data);
     let (lockstep, capturing, online) = (cli.lockstep(), cli.capturing(), cli.connect.is_some());
     let (width, height) = cli.window.unwrap_or((1280, 720));
     let window = Window {
@@ -346,7 +355,11 @@ pub fn app(cli: Cli, hooks: ClientHooks) -> App {
         );
     // Join by address: native only (the web build plays on its page's server).
     #[cfg(not(target_arch = "wasm32"))]
-    app.add_plugins(join::JoinPlugin);
+    app.add_plugins((join::JoinPlugin, setup::SetupPlugin));
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(s) = setup {
+        app.insert_resource(s).insert_resource(boot::Held);
+    }
     hooks.plugins.into_iter().for_each(|f| f(&mut app));
     if lockstep {
         app.insert_resource(TimeUpdateStrategy::FixedTimesteps(1));

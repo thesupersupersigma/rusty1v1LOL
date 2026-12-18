@@ -33,22 +33,27 @@ pub fn roots(
 }
 
 /// Asset root and data folder: `--assets` and `--data` (or `ClientHooks::data`), else the folders
-/// shipped next to the binary (`dist/` builds), else the repository's (found from `cargo run` or the
-/// current directory).
+/// shipped next to the binary (`dist/` builds), else the player's folder that the setup fills
+/// (`rusty1v1_setup::player_dir`), else the repository's (found from `cargo run` or the current
+/// directory); with none of them, the player's folder (the setup screens make it, `setup.rs`).
 #[cfg(not(target_arch = "wasm32"))]
 pub fn roots(assets: Option<&Path>, data: Option<&Path>) -> (String, String) {
     let exe = std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(Path::to_path_buf));
+    let player = rusty1v1_setup::player_dir();
     let repo = std::env::var_os("CARGO_MANIFEST_DIR").map(|d| PathBuf::from(d).join("../.."));
     let find = |dist: &str, source: &str| {
         let candidates = [
             exe.as_ref().map(|d| d.join(dist)),
+            player.as_ref().map(|d| d.join(dist)),
             repo.as_ref().map(|d| d.join(source)),
             Some(source.into()),
         ];
         let found = candidates.iter().flatten().find(|p| p.is_dir()).cloned();
-        found.unwrap_or_else(|| source.into())
+        found
+            .or_else(|| player.as_ref().map(|d| d.join(dist)))
+            .unwrap_or_else(|| source.into())
     };
     let assets = assets.map_or_else(|| find("assets", "ignored/assets"), Path::to_path_buf);
     // Bevy resolves relative roots against its own base directory, not the current one.
@@ -376,6 +381,21 @@ struct Art {
 /// On-screen text while loading, or the reason it stopped.
 #[derive(Component)]
 pub struct LoadingText;
+
+/// Starts loading the game's files: every plugin's first loads, run once at startup, or when the setup
+/// screens have made the files (`setup.rs`).
+#[derive(bevy::ecs::schedule::ScheduleLabel, Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Boot;
+
+/// Holds [`Boot`] back while the setup screens make the game's files.
+#[derive(Resource)]
+pub struct Held;
+
+fn boot(world: &mut World) {
+    if !world.contains_resource::<Held>() {
+        world.run_schedule(Boot);
+    }
+}
 
 fn start(mut commands: Commands, server: Res<AssetServer>) {
     commands.insert_resource(Loading {
@@ -1046,7 +1066,8 @@ impl Plugin for BootPlugin {
             .init_asset_loader::<TextLoader>()
             .init_asset::<GlbBytes>()
             .init_asset_loader::<GlbBytesLoader>()
-            .add_systems(Startup, start)
+            .add_systems(Boot, start)
+            .add_systems(Startup, boot)
             .add_systems(Update, (texts_then_art, finish, join).chain());
     }
 }
