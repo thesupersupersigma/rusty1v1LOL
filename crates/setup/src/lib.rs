@@ -208,6 +208,7 @@ pub enum Event {
 pub struct Running {
     events: std::sync::mpsc::Receiver<Event>,
     cancel: Arc<AtomicBool>,
+    thread: Option<std::thread::JoinHandle<()>>,
 }
 
 impl Running {
@@ -215,8 +216,8 @@ impl Running {
     pub fn poll(&self) -> Vec<Event> {
         self.events.try_iter().collect()
     }
-    /// Stops the running step (and its child processes); a [`Event::Cancelled`] follows. Before quitting, cancel
-    /// and wait for it: the tools run as processes of their own, which would go on without the game.
+    /// Stops the running step (and its child processes); a [`Event::Cancelled`] follows. Dropping a `Running`
+    /// cancels and waits for that, so the tools (processes of their own) never outlive the game.
     pub fn cancel(&self) {
         self.cancel.store(true, Ordering::Relaxed);
     }
@@ -225,6 +226,9 @@ impl Running {
 impl Drop for Running {
     fn drop(&mut self) {
         self.cancel();
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
     }
 }
 
@@ -237,7 +241,7 @@ fn start_with(options: Options, dev: Option<run::Dev>) -> Running {
     let (tx, rx) = std::sync::mpsc::channel();
     let cancel = Arc::new(AtomicBool::new(false));
     let flag = cancel.clone();
-    std::thread::spawn(move || {
+    let thread = std::thread::spawn(move || {
         let end = tx.clone();
         let event = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             run::Runner::new(options, dev, tx, flag).run()
@@ -250,7 +254,11 @@ fn start_with(options: Options, dev: Option<run::Dev>) -> Running {
         });
         let _ = end.send(event);
     });
-    Running { events: rx, cancel }
+    Running {
+        events: rx,
+        cancel,
+        thread: Some(thread),
+    }
 }
 
 /// `--setup <folder>`: the same steps, printing progress lines; `Err` says why it stopped. Ctrl-C cancels.
