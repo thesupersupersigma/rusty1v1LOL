@@ -86,6 +86,11 @@ jobs:
         run: |
           rustup toolchain install --no-self-update
           rustup target add ${{ matrix.rust_targets || matrix.target }}
+      # package.sh publishes the setup's two .NET programs (portable, they run on any OS and CPU).
+      - uses: actions/setup-dotnet@v6
+        if: matrix.target != 'wasm32-unknown-unknown'
+        with:
+          dotnet-version: 8.0.x
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.target }} # the matrix legs share a job id, so would share a cache
@@ -121,13 +126,14 @@ jobs:
           gh api "repos/$GH_REPO/git/tags/$object" --jq .message > notes.md
           cat >> notes.md <<'NOTE'
 
-          Nothing from the original game is included. The game needs its data tables: make them from your own
-          copy of 1v1.LOL with `tools/gen-data.sh` and put them next to the program as `data/`
-          (`docs/port/datapack.md`). The art and sounds: `--assets <dir>`, or an `assets/` folder next to the
-          program (web: next to `index.html`). See `docs/port/ci.md`.
+          Nothing from the original game is included. On its first start the game finds your own copy of
+          1v1.LOL (the Steam build is free) and makes its data, art and sounds from it (`docs/port/datapack.md`).
+          The web package needs them made beforehand with `tools/gen-data.sh`: `data/` and `assets/` next to
+          `index.html` (`docs/port/ci.md`).
 
           The Linux, Windows and macOS packages also hold the game server, `rusty1v1-server`, for hosting
-          your own (it needs no assets). See `docs/port/selfhost.md`.
+          your own (it needs no assets; `rusty1v1-server --setup <game folder>` makes its data). See
+          `docs/port/selfhost.md`.
           NOTE
           # A rebuild (manual run) replaces the files of a release that exists; the text stays as it is.
           if gh release view "$TAG" >/dev/null 2>&1; then
