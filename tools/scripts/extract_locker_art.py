@@ -14,7 +14,8 @@ import re
 import shutil
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
+# Not resolve(): on Windows that turns the setup's short drive letter back into a path over 260 characters.
+ROOT = pathlib.Path(__file__).absolute().parents[2]
 EXPORT = ROOT / "ignored/ripped/unity/AssetRipper_export_20261111_234728/ExportedProject"
 
 

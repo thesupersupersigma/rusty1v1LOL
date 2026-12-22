@@ -4,7 +4,8 @@ committed), where crates/client/src/zone_view.rs loads it. Run from the repo roo
 python -I tools/scripts/zone_assets.py"""
 import pathlib, shutil, sys
 
-root = pathlib.Path(__file__).resolve().parents[2]
+# Not resolve(): on Windows that turns the setup's short drive letter back into a path over 260 characters.
+root = pathlib.Path(__file__).absolute().parents[2]
 src = root / "ignored/ripped/primary/Assets/Texture2D/zone_texture.png"
 out = root / "ignored/assets/maps/textures"
 if not src.exists():

@@ -334,7 +334,9 @@ def main():
             bullets[prefab_name(b)] = bullet(b, paths, textures)
         trail = ""
         if row["Stats/TrailPrefab"]:
-            guid = next(g for g, p in paths.items() if p == os.path.join(EXP, row["Stats/TrailPrefab"]))
+            # normpath: on Windows `paths` has `\` where the table has `/`.
+            prefab = os.path.normpath(os.path.join(EXP, row["Stats/TrailPrefab"]))
+            guid = next(g for g, p in paths.items() if os.path.normpath(p) == prefab)
             trail = trail_prefab(guid, paths, textures, effects)
         p = row["Stats/ProjectilePrefab"]
         if p and prefab_name(p) not in projectiles:

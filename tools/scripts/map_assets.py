@@ -3,7 +3,8 @@ ignored/assets/maps/{meshes,textures}/ (never committed). Run from the repo root
 python -I tools/scripts/map_assets.py"""
 import pathlib, re, shutil, sys
 
-root = pathlib.Path(__file__).resolve().parents[2]
+# Not resolve(): on Windows that turns the setup's short drive letter back into a path over 260 characters.
+root = pathlib.Path(__file__).absolute().parents[2]
 rip = root / "ignored/ripped/primary/Assets"
 out = root / "ignored/assets/maps"
 meshes, textures = set(), set()
