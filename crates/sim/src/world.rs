@@ -2811,7 +2811,7 @@ impl World {
     }
 
     /// Every piece's colliders.
-    pub(crate) fn piece_shapes(&self) -> impl Iterator<Item = (&PieceId, &Shape)> {
+    pub fn piece_shapes(&self) -> impl Iterator<Item = (&PieceId, &Shape)> {
         self.shapes.iter()
     }
 

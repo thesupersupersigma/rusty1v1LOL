@@ -1465,13 +1465,17 @@ fn tag_feet(
 #[derive(Default)]
 struct StepSolids {
     map: String,
-    solids: Vec<rusty1v1_sim::collide::Solid>,
+    /// Each with its box ([`boxed`]): every foot asks every one of them every frame.
+    solids: Vec<(Aabb, rusty1v1_sim::collide::Solid)>,
 }
+
+/// The smallest and the greatest corner.
+type Aabb = (Vec3, Vec3);
 
 fn step_solids(
     map: &rusty1v1_sim::data::map::MapLayout,
     layers: &[String],
-) -> Vec<rusty1v1_sim::collide::Solid> {
+) -> Vec<(Aabb, rusty1v1_sim::collide::Solid)> {
     use rusty1v1_sim::collide::{Obb, Solid, TriMesh};
     let on = |layer: &str, trigger: bool, build: Option<u32>| {
         !trigger && build.is_none() && layers.iter().any(|l| l == layer)
@@ -1492,30 +1496,31 @@ fn step_solids(
             b: c.b,
             r: c.radius,
         });
-    boxes.chain(meshes).chain(capsules).collect()
+    (boxes.chain(meshes).chain(capsules))
+        .map(|s| (s.aabb(), s))
+        .collect()
 }
 
 /// What a foot sphere at `c` (radius `r`) touches: the step-layer map colliders by index, the build pieces' solid
 /// parts (walls, floors, ramps, roofs: step layers; not the `BuildingEdit` part) by piece id offset past them.
 fn touching(
-    statics: &[rusty1v1_sim::collide::Solid],
-    w: &rusty1v1_sim::World,
+    statics: &[(Aabb, rusty1v1_sim::collide::Solid)],
+    pieces: &[(u64, &rusty1v1_sim::building::Shape)],
     c: Vec3,
     r: f32,
 ) -> Vec<u64> {
-    let near = |(lo, hi): (Vec3, Vec3)| (c + r).cmpge(lo).all() && (c - r).cmple(hi).all();
+    let near = |(lo, hi): Aabb| (c + r).cmpge(lo).all() && (c - r).cmple(hi).all();
     let n = statics.len() as u64;
     let map = (statics.iter().enumerate())
-        .filter(|(_, s)| near(s.aabb()) && s.sphere_contact(c, r).is_some())
+        .filter(|(_, (b, s))| near(*b) && s.sphere_contact(c, r).is_some())
         .map(|(i, _)| i as u64);
-    let pieces = w.pieces.keys().filter_map(|pid| {
-        let sh = w.piece_shape(*pid)?;
+    let pieces = pieces.iter().filter_map(|(pid, sh)| {
         let hit = near(sh.aabb)
             && sh
                 .solids
                 .iter()
                 .any(|s| s.blocks_shots && s.solid.sphere_contact(c, r).is_some());
-        hit.then_some(n + u64::from(*pid))
+        hit.then_some(n + *pid)
     });
     map.chain(pieces).collect()
 }
@@ -1548,6 +1553,9 @@ fn footsteps(
         };
     }
     let now = time.elapsed_secs();
+    let pieces: Vec<_> = (w.piece_shapes())
+        .map(|(pid, s)| (u64::from(*pid), s))
+        .collect();
     for (FootBone(id, root, i), at) in &feet {
         let (Some(a), Ok(r)) = (w.avatar(*id), roots.get(*root)) else {
             continue;
@@ -1567,7 +1575,7 @@ fn footsteps(
             // The skeleton is the GLB's: Unity's local X is mirrored (`docs/port/coordinates.md`).
             let centre = at.transform_point(Vec3::new(-c.x, c.y, c.z));
             let scale = at.compute_transform().scale.max_element();
-            touching(&statics.solids, w, centre, radius * scale)
+            touching(&statics.solids, &pieces, centre, radius * scale)
         };
         let before = state.insert((*id, *i), now_in.clone());
         let entered = before.is_some_and(|b| now_in.iter().any(|k| !b.contains(k)));

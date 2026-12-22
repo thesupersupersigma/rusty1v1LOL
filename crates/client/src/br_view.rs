@@ -2,8 +2,10 @@
 //! (`WaitingPlatform.OnGameStarted`: `DissolveEffect` over `_dissolveDuration` 1 s, then `SetActive(false)`) and
 //! come back for a new match. Drawing only; the sim's `br::State` says when. With `--without storm` they just
 //! vanish at the end, as before Task 20.
+use bevy::asset::UntypedAssetId;
 use bevy::prelude::*;
 use rusty1v1_sim::br::DISSOLVE;
+use std::collections::HashMap;
 
 use crate::cli;
 use crate::scene::Alpha;
@@ -105,6 +107,9 @@ fn dissolve(
     toons: Res<Assets<ToonMaterial>>,
     standards: Res<Assets<StandardMaterial>>,
     mut storms: ResMut<Assets<StormMaterial>>,
+    // The platform dissolves now, and the dissolve's copy of each of its materials (surfaces share them).
+    mut on: Local<bool>,
+    mut copies: Local<HashMap<UntypedAssetId, Handle<StormMaterial>>>,
 ) {
     let w = sim.world();
     let Some(s) = &w.br else { return };
@@ -112,6 +117,13 @@ fn dissolve(
         .started_at
         .map(|t0| (w.tick.saturating_sub(t0) as f32 + alpha.0) * w.cfg.dt);
     let now = phase(since).filter(|p| *p > 0.0 && s.platform < 2);
+    if now.is_none() {
+        copies.clear();
+        if !*on || s.platform >= 2 {
+            return;
+        }
+    }
+    *on = now.is_some();
     let props: Vec<Transform> = w
         .cfg
         .map
@@ -136,8 +148,11 @@ fn dissolve(
             };
             match (now, storm, kept) {
                 (Some(p), Some(storm), _) => {
-                    if let Some(mut m) = storms.get_mut(&storm.0) {
-                        m.set_phase(p);
+                    // A material that is written goes to the GPU again: once a frame, not once a surface.
+                    if storms.get(&storm.0).is_some_and(|m| m.phase() != p) {
+                        if let Some(mut m) = storms.get_mut(&storm.0) {
+                            m.set_phase(p);
+                        }
                     }
                 }
                 (Some(p), None, _) => {
@@ -165,13 +180,18 @@ fn dissolve(
                         continue;
                     };
                     m.set_phase(p);
+                    let own = match &kept {
+                        Kept::Toon(h) => h.id().untyped(),
+                        Kept::Standard(h) => h.id().untyped(),
+                    };
+                    let copy = copies.entry(own).or_insert_with(|| storms.add(m));
                     commands
                         .entity(e)
                         .remove::<(
                             MeshMaterial3d<ToonMaterial>,
                             MeshMaterial3d<StandardMaterial>,
                         )>()
-                        .insert((MeshMaterial3d(storms.add(m)), kept));
+                        .insert((MeshMaterial3d(copy.clone()), kept));
                 }
                 (None, Some(_), Some(kept)) if s.platform < 2 => {
                     let mut e = commands.entity(e);

@@ -182,8 +182,15 @@ fn draw(
             Visibility::Hidden
         };
         // `zone_total_alpha` is the fade-in; the renderer's scale is the zone's times the mesh child's.
-        if let Some(mut m) = storm.and_then(|s| storms.get_mut(&s.0)) {
-            m.set_wall(alpha, Vec2::new(z.scale, HEIGHT_SCALE) * MESH_SCALE);
+        // Written only when they change: a written material goes to the GPU again.
+        let scale = Vec2::new(z.scale, HEIGHT_SCALE) * MESH_SCALE;
+        let stale = |s: &&MeshMaterial3d<StormMaterial>| {
+            storms.get(&s.0).is_some_and(|m| !m.is_wall(alpha, scale))
+        };
+        if let Some(s) = storm.filter(stale) {
+            if let Some(mut m) = storms.get_mut(&s.0) {
+                m.set_wall(alpha, scale);
+            }
         }
         if let Some(mut m) = mat.and_then(|m| materials.get_mut(&m.0)) {
             m.base_color.set_alpha(ALPHA * alpha);

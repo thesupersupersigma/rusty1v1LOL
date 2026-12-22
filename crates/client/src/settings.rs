@@ -356,13 +356,14 @@ fn setup(
     ] {
         set_display(&mut nodes, game(p), false);
     }
-    // Native: that button is "Repair game files" (Task 28, `setup.rs`): the game again with `--repair`.
+    // Native: that button is "Game files" (Task 28, `setup.rs`: repair them, save them as a zip): the game again
+    // with `--repair`.
     #[cfg(not(target_arch = "wasm32"))]
     set_text(
         &mut texts,
         &labels,
         game("Profile/ResponsibleGamingButton/Button/ResponsibleGamingText (TMP)"),
-        "Repair game files",
+        "Game files",
     );
     set_display(
         &mut nodes,
@@ -560,7 +561,7 @@ fn clicks(
                 Ok(()) => {
                     exit.write(AppExit::Success);
                 }
-                Err(e) => error!("Repair game files: {e}"),
+                Err(e) => error!("Game files: {e}"),
             },
             // `RebindManager.OnRebindClicked`: "..." until a key comes, one at a time.
             "Bg" if page.listening.is_none() => {
@@ -743,6 +744,19 @@ fn sliders(
     if *slot(&mut profile.settings.clone()) != v {
         *slot(&mut profile.settings) = v;
     }
+}
+
+/// The page is up, or was until the last frame (what was being typed then still ends): the systems that fill it
+/// and read it have nothing to do otherwise.
+fn open(
+    screens: Option<Res<Screens>>,
+    nodes: Query<(&Node, &Visibility)>,
+    mut was: Local<bool>,
+) -> bool {
+    let page = screens.and_then(|s| s.get("settings"));
+    let now = (page.and_then(|e| nodes.get(e).ok()))
+        .is_some_and(|(n, v)| n.display != Display::None && *v != Visibility::Hidden);
+    std::mem::replace(&mut *was, now) || now
 }
 
 /// Draws the settings: the tab, the toggles, the quality, the FPS limit, the sliders, the key texts.
@@ -1054,7 +1068,15 @@ impl Plugin for SettingsPlugin {
             .add_systems(Update, rebinding)
             .add_systems(
                 Update,
-                (setup, clicks, listen, fields, sliders, show, fps_counter)
+                (
+                    setup,
+                    clicks,
+                    listen,
+                    fields.run_if(open),
+                    sliders.run_if(open),
+                    show.run_if(open),
+                    fps_counter,
+                )
                     .chain()
                     .after(crate::menu::MenuSet)
                     .run_if(resource_exists::<Screens>)

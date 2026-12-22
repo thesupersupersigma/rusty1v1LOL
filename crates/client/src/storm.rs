@@ -78,6 +78,11 @@ impl StormMaterial {
         self.storm.scale = scale.extend(0.0).extend(0.0);
     }
 
+    /// Whether [`Self::set_wall`] would change nothing.
+    pub fn is_wall(&self, alpha: f32, scale: Vec2) -> bool {
+        self.storm.kind.y == alpha && self.storm.scale == scale.extend(0.0).extend(0.0)
+    }
+
     /// A surface on its way out (`DissolveEffect.SwitchToDissolveMaterial`: the dissolve material with the
     /// surface's own `_BaseMap` and `_Color`); `color` as authored (gamma), `uv` the base map's tiling.
     pub fn dissolve(
@@ -90,6 +95,10 @@ impl StormMaterial {
         m.storm.color = color;
         m.storm.uv = uv;
         m
+    }
+
+    pub fn phase(&self) -> f32 {
+        self.storm.kind.y
     }
 
     /// `_DissolvePhase`: 0 whole, 1 gone.
@@ -152,6 +161,9 @@ mod tests {
             Vec2::new(1.27, 2.54)
         );
         assert_eq!(wall.alpha_mode(), AlphaMode::Blend);
+        assert!(
+            wall.is_wall(0.5, Vec2::new(1.27, 2.54)) && !wall.is_wall(0.6, Vec2::new(1.27, 2.54))
+        );
         let mut gone = StormMaterial::dissolve(None, Vec4::ONE, Vec4::ONE, Handle::default());
         gone.set_phase(0.25);
         assert_eq!(gone.storm.kind.truncate(), Vec3::new(1.0, 0.25, 1.1));

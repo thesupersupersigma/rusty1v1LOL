@@ -674,6 +674,28 @@ only read with `--netsim` (native only).
 Since v0.14.0: `--docker <image>` runs every server from the Coolify image, `--lobby <url>` sends the boot, flow and
 `party` runs to a running server (the compose test project), and `party` signs two pages in as LAN guests, makes them
 friends and a party, and checks the leader's Play takes both into one match (`docs/port/deploy.md` §8).
+## Performance on a laptop (v0.27.0)
+
+Measured on a laptop with an i7-1265U and Intel Iris Xe graphics (Windows, Vulkan, High quality, a 1920x1020 window,
+60 Hz with vsync, on mains power), 12 s of an offline match with `--auto "...;bot:shooter"` and `--record`:
+
+| Mode | v0.26.1 | v0.27.0 |
+|---|---|---|
+| Free Build, the bot building | 57 fps | 60 fps |
+| Free Build, the bot shooting | 57 fps | 60 fps |
+| Zombies | 49 fps | 60 fps |
+| Showdown Practice | 45 fps | 60 fps |
+| Aim Trainer | 53 fps | 60 fps |
+
+60 is the screen's rate. The GPU was half idle before: one thread did too much. A build with `--features
+bevy/trace_chrome` (`TRACE_CHROME=<file>`) showed what, in Showdown Practice, per frame:
+
+* 10 ms: Bevy laid out, clipped and stacked the hidden screens too. They leave its tree now (`ui/park.rs`, [ui.md](ui.md) 8.2).
+* 2.7 ms while the waiting platform dissolves: every surface had a material of its own, sent to the GPU every frame.
+  Surfaces that share a material share its dissolve; the zone wall's is written only when it changes.
+* 1.5 ms: footsteps looked every build piece up again for every foot.
+* 1.6 ms: the settings page was filled and read while closed.
+
 ## Performance and first load (Task 18)
 
 Measured on tsss-server, 2026-12-11, under load average 20–35 (other builds): before = `8d84bcb`, after = this pass,

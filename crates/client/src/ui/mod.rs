@@ -5,6 +5,7 @@ pub mod clip;
 pub mod layout;
 pub mod nav;
 pub mod padnav;
+pub mod park;
 pub mod particles;
 pub mod radial;
 pub mod text;
@@ -16,6 +17,7 @@ use bevy::prelude::*;
 use bevy::sprite::{BorderRect, SliceScaleMode, TextureSlicer};
 use bevy::text::{LineBreak, TextLayout};
 use bevy::ui::{RelativeCursorPosition, UiScale, UiTransform, Val2};
+use bevy::window::PrimaryWindow;
 use rusty1v1_data::ui::{ImageKind, UiFile, UiLayout, UiNode, UiText};
 use std::collections::HashMap;
 
@@ -207,10 +209,27 @@ impl Ui {
         parent: Entity,
         shown: bool,
     ) -> Option<Entity> {
-        let root = self.spawn_copy(commands, server, name, "", parent, None, name)?;
+        let root = self.spawn_screen(commands, server, name, parent)?;
         if !shown {
             commands.entity(root).insert(Visibility::Hidden);
         }
+        Some(root)
+    }
+
+    /// A whole screen, with the slot it waits in while it is off ([`park`]).
+    fn spawn_screen(
+        &self,
+        commands: &mut Commands,
+        server: &AssetServer,
+        name: &str,
+        parent: Entity,
+    ) -> Option<Entity> {
+        let s = self.file.screen(name)?;
+        let root = commands.spawn_empty().id();
+        park::slot(commands, root, parent);
+        self.fill_tree(
+            commands, server, &s.root, &s.source, name, root, parent, None,
+        );
         Some(root)
     }
 
@@ -270,8 +289,24 @@ impl Ui {
         parent: Entity,
         layout: Option<&UiLayout>,
     ) -> Entity {
-        let scene = source.split('#').next().unwrap_or("").to_owned();
         let root = commands.spawn_empty().id();
+        self.fill_tree(commands, server, node, source, tree, root, parent, layout);
+        root
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn fill_tree(
+        &self,
+        commands: &mut Commands,
+        server: &AssetServer,
+        node: &UiNode,
+        source: &str,
+        tree: &str,
+        root: Entity,
+        parent: Entity,
+        layout: Option<&UiLayout>,
+    ) {
+        let scene = source.split('#').next().unwrap_or("").to_owned();
         let mut paths = HashMap::new();
         self.spawn_node(
             commands, server, node, layout, root, root, "", &scene, &mut paths,
@@ -283,7 +318,6 @@ impl Ui {
             },
             ChildOf(parent),
         ));
-        root
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -479,7 +513,11 @@ impl Ui {
             e.insert(GlobalZIndex(20 + sort));
         }
         for c in &n.children {
-            let child = commands.spawn(ChildOf(entity)).id();
+            let child = commands.spawn_empty().id();
+            if park::worth_it(c) {
+                park::slot(commands, child, entity);
+            }
+            commands.entity(child).insert(ChildOf(entity));
             self.spawn_node(
                 commands,
                 server,
@@ -959,6 +997,9 @@ fn auto_size_step(
     }
 }
 
+/// Frames after a resize in which no text is measured.
+const SETTLE: u8 = 4;
+
 type AutoSized<'a> = (
     &'a mut AutoSize,
     Ref<'a, Text>,
@@ -968,13 +1009,38 @@ type AutoSized<'a> = (
     &'a mut TextFont,
 );
 
-fn auto_size(mut q: Query<AutoSized>, boxes: Query<&ComputedNode>) {
+fn auto_size(
+    mut q: Query<AutoSized>,
+    boxes: Query<&ComputedNode>,
+    window: Query<&Window, With<PrimaryWindow>>,
+    mut shape: Local<Vec2>,
+    mut settle: Local<u8>,
+) {
+    // A resized window changes the boxes some frames before the texts are laid out again: the sizes start over
+    // then, and nothing is measured until both are new.
+    if let Ok(w) = window.single() {
+        if w.physical_size().as_vec2()
+            != std::mem::replace(&mut *shape, w.physical_size().as_vec2())
+        {
+            *settle = SETTLE;
+        }
+    }
+    let resized = *settle > 0;
+    *settle = settle.saturating_sub(1);
     for (mut a, text, info, layout, parent, mut font) in &mut q {
         let FontSize::Px(now) = font.font_size else {
             continue;
         };
         if a.manual || now != a.last {
             a.manual = true;
+            continue;
+        }
+        if resized {
+            if now != a.max {
+                font.font_size = FontSize::Px(a.max);
+                a.last = a.max;
+            }
+            a.seen = Vec2::ZERO;
             continue;
         }
         let Ok(room) = boxes.get(parent.parent()).map(ComputedNode::size) else {
@@ -1023,6 +1089,7 @@ impl Plugin for UiPlugin {
         particles::build(app);
         app.add_plugins(clip::ClipPlugin);
         padnav::build(app);
+        park::build(app);
     }
 }
 
@@ -1070,6 +1137,69 @@ mod tests {
         // A wide rect, pivot on the left: the image keeps to the left edge.
         let (s, d) = contain(Vec2::new(400.0, 100.0), 1.0, Vec2::new(0.0, 0.5));
         assert_eq!((s, d), (Vec2::new(0.25, 1.0), Vec2::new(-150.0, 0.0)));
+    }
+
+    /// A resized window changes a text's box a frame or more before the text is laid out again: the text must not
+    /// be made to fit the new box by its old layout, and it gets its size back.
+    #[test]
+    fn a_resized_window_leaves_texts_their_size() {
+        use bevy::window::PrimaryWindow;
+        let mut world = World::new();
+        let window = world.spawn((Window::default(), PrimaryWindow)).id();
+        let size = |x| ComputedNode {
+            size: Vec2::new(x, 50.0),
+            ..default()
+        };
+        let parent = world.spawn(size(300.0)).id();
+        let laid_out = |x| bevy::text::TextLayoutInfo {
+            size: Vec2::new(x, 40.0),
+            scale_factor: 1.0,
+            ..default()
+        };
+        let max = 40.0;
+        let label = world
+            .spawn((
+                AutoSize {
+                    min: 10.0,
+                    max,
+                    last: max,
+                    manual: false,
+                    seen: Vec2::ZERO,
+                },
+                Text::new("Welcome to"),
+                TextFont {
+                    font_size: FontSize::Px(max),
+                    ..default()
+                },
+                TextLayout::linebreak(LineBreak::NoWrap),
+                laid_out(290.0),
+                ChildOf(parent),
+            ))
+            .id();
+        let system = world.register_system(auto_size);
+        let run = |world: &mut World, times| {
+            for _ in 0..times {
+                world.run_system(system).unwrap();
+                world.clear_trackers();
+            }
+            match world.get::<TextFont>(label).unwrap().font_size {
+                FontSize::Px(p) => p,
+                _ => 0.0,
+            }
+        };
+        assert_eq!(run(&mut world, 4), max);
+        world
+            .get_mut::<Window>(window)
+            .unwrap()
+            .resolution
+            .set(900.0, 500.0);
+        world.entity_mut(parent).insert(size(200.0));
+        run(&mut world, 3);
+        world.entity_mut(label).insert(laid_out(193.0));
+        assert_eq!(run(&mut world, 4), max, "it fits its smaller box as before");
+        // A text that is really too long still shrinks after that.
+        world.entity_mut(label).insert(laid_out(400.0));
+        assert!(run(&mut world, 4) < max);
     }
 
     #[test]

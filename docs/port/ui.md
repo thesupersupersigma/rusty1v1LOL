@@ -297,6 +297,10 @@ Pipeline (no Unity needed):
 * `menu.rs`: the flow (section 2): the menu screens, Play (offline room, or the server's queue with the
   loader), the hand-off to the match and back (Continue, Exit, Play again after 1 s), failed joins shown under
   the Play button (`ShowPlayErrorText`). The menu hides the lobby's backend parts (section 3).
+* `ui/park.rs`: a screen (or a part of one from 24 nodes on) that is off leaves Bevy's UI tree and comes back in its
+  place when it is switched on. Bevy walks every node below a UI root every frame, hidden or not: the screens' 12,000
+  took 10 ms of a laptop's frame. Each has a slot, an extra child without a `Node` just before it: code that goes by
+  the position of a node's children must allow for it (go by the `Tree`'s paths).
 * `choose_mode.rs`: the mode select screen (section 3). `matchui.rs`: waiting, eliminated, the win / defeat
   transition, the 1v1 result screen, the pause menu, the stats (section 4). `profile.rs`: section 7.
 
