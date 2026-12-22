@@ -1028,8 +1028,14 @@ fn link(target: &Path, place: &Path, replace: bool) -> Result<(), Stop> {
             .to_string_lossy()
             .trim_start_matches(r"\\?\")
             .to_string();
+        // To mklink a `/` starts a switch (`ignored/1v1.LOL` was "Invalid switch"). The quotes keep a `&` in a
+        // folder's name from ending the command; `arg` would only quote names with a space.
+        let p = place.to_string_lossy().replace('/', r"\");
         let mut c = Command::new("cmd");
-        c.arg("/C").arg("mklink").arg("/J").arg(place).arg(t);
+        std::os::windows::process::CommandExt::raw_arg(
+            &mut c,
+            format!("/C mklink /J \"{p}\" \"{t}\""),
+        );
         no_window(&mut c);
         match c.output() {
             Ok(o) if o.status.success() => Ok(()),
@@ -1226,7 +1232,7 @@ mod tests {
     fn links_and_replace() {
         let t = std::env::temp_dir().join(format!("rusty1v1-setup-run-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&t);
-        let game = t.join("game");
+        let game = t.join("my games & more (x86)/game");
         std::fs::create_dir_all(game.join("sub")).unwrap();
         std::fs::write(game.join("sub/f"), b"x").unwrap();
         let place = t.join("work/ignored/1v1.LOL");

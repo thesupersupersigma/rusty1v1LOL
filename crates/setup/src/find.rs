@@ -165,7 +165,8 @@ fn registry_steam() -> Vec<PathBuf> {
             .lines()
             .find_map(|l| l.split_once("REG_SZ").map(|(_, p)| p.trim()))
         {
-            out.push(PathBuf::from(path));
+            // The player reads this path on the setup screen.
+            out.push(PathBuf::from(path.replace('/', r"\")));
         }
     }
     out
@@ -352,6 +353,11 @@ mod tests {
         std::fs::write(dir.join("1v1_LOL_Data/globalgamemanagers"), ggm).unwrap();
     }
 
+    /// A path as Steam writes it into a `.vdf`: with `\\` for `\`.
+    fn vdf_path(path: &Path) -> String {
+        path.display().to_string().replace('\\', r"\\")
+    }
+
     fn write(path: &Path, text: &str) {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, text).unwrap();
@@ -433,10 +439,10 @@ mod tests {
             &steam.join("steamapps/libraryfolders.vdf"),
             &format!(
                 "\"libraryfolders\" {{ \"0\" {{ \"path\" \"{}\" }} \"1\" {{ \"PATH\" \"{}\" }}\n\"2\"\t{{\"path\"\"{}\"}} \"3\" {{ \"path\" \"{}\" }} }}",
-                steam.display(),
-                lib3.display(),
-                lib2.display(),
-                t.join("missing").display()
+                vdf_path(&steam),
+                vdf_path(&lib3),
+                vdf_path(&lib2),
+                vdf_path(&t.join("missing"))
             ),
         );
         #[cfg(unix)]
@@ -486,7 +492,7 @@ mod tests {
             &reg.join("config/libraryfolders.vdf"),
             &format!(
                 "\"LibraryFolders\"\n{{\n\t\"TimeNextStatsReport\"\t\t\"1\"\n\t\"1\"\t\t\"{}\"\n}}",
-                lib.display()
+                vdf_path(&lib)
             ),
         );
         fake_game(&lib.join("steamapps/common/1v1.LOL"), UNITY);
