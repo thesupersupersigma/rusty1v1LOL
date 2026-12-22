@@ -78,6 +78,8 @@ mod ui;
 mod wallet;
 mod warmup;
 mod weapon_fx;
+#[cfg(not(target_arch = "wasm32"))]
+mod window_fit;
 mod zombies_view;
 mod zone_view;
 
@@ -176,7 +178,10 @@ pub fn app(cli: Cli, hooks: ClientHooks) -> App {
     #[cfg(not(target_arch = "wasm32"))]
     let setup = setup::wanted(&cli, hooks.data.is_some(), &assets, &data);
     let (lockstep, capturing, online) = (cli.lockstep(), cli.capturing(), cli.connect.is_some());
+    let unattended = capturing || script.is_some();
     let (width, height) = cli.window.unwrap_or((1280, 720));
+    #[cfg(not(target_arch = "wasm32"))]
+    let fit_window = cli.window.is_none() && !unattended;
     let window = Window {
         title: "rusty1v1LOL".into(),
         resolution: (width, height).into(),
@@ -208,7 +213,7 @@ pub fn app(cli: Cli, hooks: ClientHooks) -> App {
         app.insert_resource(autopilot::Autopilot::new(steps));
     }
     // Unattended runs must not be throttled for lacking focus.
-    if capturing || script.is_some() {
+    if unattended {
         app.insert_resource(WinitSettings::continuous());
     }
     app.register_asset_source("data", AssetSourceBuilder::platform_default(&data, None))
@@ -359,6 +364,13 @@ pub fn app(cli: Cli, hooks: ClientHooks) -> App {
     #[cfg(not(target_arch = "wasm32"))]
     if let Some(s) = setup {
         app.insert_resource(s).insert_resource(boot::Held);
+        if !unattended {
+            app.insert_resource(setup::calm());
+        }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    if fit_window {
+        app.add_plugins(window_fit::WindowFitPlugin);
     }
     hooks.plugins.into_iter().for_each(|f| f(&mut app));
     if lockstep {

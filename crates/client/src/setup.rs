@@ -8,10 +8,11 @@ use bevy::prelude::*;
 use bevy::tasks::{futures::check_ready, IoTaskPool, Task};
 use bevy::text::{FontSize, LineBreak};
 use bevy::ui::RelativeCursorPosition;
+use bevy::winit::{UpdateMode, WinitSettings};
 use rusty1v1_setup::{self as engine, Estimate, Event, Failure, Found, Options, Progress, Running};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::boot;
 use crate::cli::Cli;
@@ -69,6 +70,15 @@ pub fn headless(game: &Path, fresh: bool) -> AppExit {
             eprintln!("rusty1v1: setup stopped: {why}");
             AppExit::error()
         }
+    }
+}
+
+/// Ten frames a second on the setup screens, more only while the player does something: drawing them at full speed
+/// took a whole processor core from the tools that make the files.
+pub fn calm() -> WinitSettings {
+    WinitSettings {
+        focused_mode: UpdateMode::reactive(Duration::from_millis(100)),
+        unfocused_mode: UpdateMode::reactive_low_power(Duration::from_millis(250)),
     }
 }
 
@@ -130,6 +140,8 @@ pub struct Setup {
     note: String,
     running: Option<Mutex<Running>>,
     progress: Option<Progress>,
+    /// When `progress` came: the clock on the screen runs on between two of them (minutes, in a long step).
+    progress_at: Instant,
     cancelling: bool,
     log: Vec<String>,
     failure: Option<Failure>,
@@ -154,6 +166,7 @@ impl Setup {
             note: String::new(),
             running: None,
             progress: None,
+            progress_at: Instant::now(),
             cancelling: false,
             log: Vec::new(),
             failure: None,
@@ -377,7 +390,12 @@ fn input(
 }
 
 /// The folder picker's answer and the running setup's events.
-fn poll(mut commands: Commands, mut setup: ResMut<Setup>, roots: Query<Entity, With<Root>>) {
+fn poll(
+    mut commands: Commands,
+    mut setup: ResMut<Setup>,
+    roots: Query<Entity, With<Root>>,
+    mut winit: ResMut<WinitSettings>,
+) {
     if let Some(picked) = setup.picker.as_mut().and_then(check_ready) {
         setup.picker = None;
         match picked {
@@ -395,7 +413,7 @@ fn poll(mut commands: Commands, mut setup: ResMut<Setup>, roots: Query<Entity, W
     };
     for event in events {
         match event {
-            Event::Progress(p) => setup.progress = Some(p),
+            Event::Progress(p) => (setup.progress, setup.progress_at) = (Some(p), Instant::now()),
             Event::Line(line) => {
                 debug!("setup: {line}");
                 setup.log.push(line);
@@ -405,6 +423,10 @@ fn poll(mut commands: Commands, mut setup: ResMut<Setup>, roots: Query<Entity, W
                 roots.iter().for_each(|e| commands.entity(e).despawn());
                 commands.remove_resource::<Setup>();
                 commands.remove_resource::<boot::Held>();
+                // The game at full speed again (an unattended run never slowed down).
+                if winit.focused_mode == calm().focused_mode {
+                    *winit = WinitSettings::game();
+                }
                 commands.run_schedule(boot::Boot);
                 return;
             }
@@ -718,7 +740,7 @@ fn draw(
             (Live::Step, _) if setup.cancelling => "Cancelling\u{2026}".to_owned(),
             (Live::Step, Some(p)) => p.step.clone(),
             (Live::Step, None) => "Getting ready\u{2026}".to_owned(),
-            (Live::Time, Some(p)) => times(p),
+            (Live::Time, Some(p)) => times(&later(p, setup.progress_at.elapsed())),
             (Live::Time, None) => String::new(),
         };
         if t.0 != s {
@@ -747,6 +769,15 @@ fn size(bytes: u64) -> String {
         format!("{mb:.0} MB")
     } else {
         "less than 1 MB".into()
+    }
+}
+
+/// The progress `since` after it came, when nothing newer did: the clock goes on, the step does not.
+fn later(p: &Progress, since: Duration) -> Progress {
+    Progress {
+        elapsed: p.elapsed + since,
+        remaining: p.remaining.map(|r| r.saturating_sub(since)),
+        ..p.clone()
     }
 }
 
@@ -839,6 +870,16 @@ mod tests {
         assert_eq!(
             times(&p(0.99, 61, Some(30))),
             "99% done \u{b7} 1:01 so far \u{b7} less than a minute left"
+        );
+        // Between two reports the clock runs on.
+        let wait = Duration::from_secs(90);
+        assert_eq!(
+            times(&later(&p(0.405, 185, Some(500)), wait)),
+            "40% done \u{b7} 4:35 so far \u{b7} about 7 minutes left"
+        );
+        assert_eq!(
+            later(&p(0.5, 1, Some(10)), wait).remaining,
+            Some(Duration::ZERO)
         );
     }
 }
