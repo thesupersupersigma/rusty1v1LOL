@@ -15,6 +15,21 @@ permissions:
   contents: read
 
 jobs:
+  # v0.26.0 passed every test on Linux and its setup could not start on Windows: its `mklink` and `reg` code only
+  # runs there. The setup crate alone, so this takes a few minutes.
+  windows-setup:
+    name: setup tests on Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Rust (version from rust-toolchain.toml)
+        run: rustup toolchain install --no-self-update
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test -p rusty1v1-setup
+
   test:
     name: fmt, clippy, tests, assetcheck
     runs-on: ubuntu-24.04

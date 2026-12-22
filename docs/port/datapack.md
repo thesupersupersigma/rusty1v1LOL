@@ -122,7 +122,12 @@ WAV clips (`Rifle_Reload`, `Rifle_EmptyClip`, `.wav` instead of `.ogg`, and thei
 `audio20/audio.ron` unchanged (each clip's length read without ffprobe equals ffprobe's, all 162 clips). A
 developer's run (`tools/gen-data.sh` in a scratch checkout): the same, and the same curve samples. Nothing was written
 into the game's folder; a cancel during the export leaves no AssetRipper running, and the next start resumes.
-**Where it runs:** run on Linux x86-64 only. Windows and macOS are written for, not run (inferred): on Windows the
+**Where it runs:** run on Linux x86-64 and, since v0.26.1, on Windows 11 x64 (a laptop with an i7-1265U: **23 minutes** from
+nothing with the art, the export about 10 of them; the data equal to `data/original/`, the art to `ignored/assets/` but
+for the two WAV clips and `\` in `ui/manifest.ron`'s notes). v0.26.0 could not finish there: `mklink` took the `/` in
+`ignored/1v1.LOL` for a switch, and `weapon_fx_assets.py` compared a path with `/` to one with `\`. In a script, compare
+paths through `os.path.normpath`, and find the root with `absolute()`, not `resolve()`, which undoes the drive letter
+below. macOS is written for, not run (inferred). On Windows the
 work folder gets a drive letter of its own with `subst` for the run, as the export's deepest file is 224 characters
 below it and Python cannot open paths over 260 characters there unless long paths are on; the table scripts' text
 files get `\r\n` line ends on Windows (they are read line by line; `datagen` writes with `\n`).

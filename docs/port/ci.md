@@ -8,7 +8,7 @@ listed below.
 
 | File | Runs on | Does |
 |---|---|---|
-| `.github/workflows/ci.yml` | push to `master`, pull requests | One Linux job: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, the client's clippy for the browser (`--target wasm32-unknown-unknown --all-targets`, since v0.10.0; since v0.25.0 also with `--features bevy/webgpu`, the WebGPU build's code), `cargo test --workspace`, `cargo run -p assetcheck -- --allow-missing`, and the external-mode test event run headless (Task 26: `examples/test_event` on the made-up pack with no art, under Xvfb and lavapipe, until it ends itself; [external-modes.md](external-modes.md)) |
+| `.github/workflows/ci.yml` | push to `master`, pull requests | `cargo test -p rusty1v1-setup` on `windows-latest` (since v0.26.1), and one Linux job: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, the client's clippy for the browser (`--target wasm32-unknown-unknown --all-targets`, since v0.10.0; since v0.25.0 also with `--features bevy/webgpu`, the WebGPU build's code), `cargo test --workspace`, `cargo run -p assetcheck -- --allow-missing`, and the external-mode test event run headless (Task 26: `examples/test_event` on the made-up pack with no art, under Xvfb and lavapipe, until it ends itself; [external-modes.md](external-modes.md)) |
 | `.github/workflows/release.yml` | a `v*` tag, or by hand with an existing tag | Fails unless the tag is `v<[workspace.package] version>` of the tagged code. Runs `ci.yml` on the tag, builds every target from it, then publishes one GitHub release with every package and `SHA256SUMS.txt` |
 
 Not checked in CI:
