@@ -9,6 +9,7 @@
 
 mod fetch;
 mod find;
+mod pack;
 mod pins;
 mod run;
 
@@ -237,21 +238,43 @@ pub fn start(options: Options) -> Running {
     start_with(options, None)
 }
 
+/// Unpacks a zip of finished files ([`save_zip`]) into the player folder `dir`, checked first; `game`: the player's
+/// own 1v1.LOL. When anything is wrong with it, the files that were there stay.
+pub fn load_zip(zip: PathBuf, dir: PathBuf, game: PathBuf) -> Running {
+    spawn(move |tx, cancel| {
+        let mut job = pack::Job::new(tx, cancel);
+        run::ended(pack::load(&zip, &dir, &game, &mut job))
+    })
+}
+
+/// Writes the finished files of the player folder `dir` into the zip `to`.
+pub fn save_zip(dir: PathBuf, to: PathBuf) -> Running {
+    spawn(move |tx, cancel| {
+        let mut job = pack::Job::new(tx, cancel);
+        run::ended(pack::save(&dir, &to, &mut job))
+    })
+}
+
 fn start_with(options: Options, dev: Option<run::Dev>) -> Running {
+    spawn(move |tx, cancel| run::Runner::new(options, dev, tx, cancel).run())
+}
+
+/// Runs `job` on its own thread; what it returns is the last event.
+fn spawn(
+    job: impl FnOnce(std::sync::mpsc::Sender<Event>, Arc<AtomicBool>) -> Event + Send + 'static,
+) -> Running {
     let (tx, rx) = std::sync::mpsc::channel();
     let cancel = Arc::new(AtomicBool::new(false));
     let flag = cancel.clone();
     let thread = std::thread::spawn(move || {
         let end = tx.clone();
-        let event = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            run::Runner::new(options, dev, tx, flag).run()
-        }))
-        .unwrap_or_else(|_| {
-            Event::Failed(Failure {
-                plain: "The setup stopped: press Try again".into(),
-                details: "the setup's thread panicked".into(),
-            })
-        });
+        let event = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| job(tx, flag)))
+            .unwrap_or_else(|_| {
+                Event::Failed(Failure {
+                    plain: "The setup stopped: press Try again".into(),
+                    details: "the setup's thread panicked".into(),
+                })
+            });
         let _ = end.send(event);
     });
     Running {
@@ -263,7 +286,7 @@ fn start_with(options: Options, dev: Option<run::Dev>) -> Running {
 
 /// `--setup <folder>`: the same steps, printing progress lines; `Err` says why it stopped. Ctrl-C cancels.
 pub fn run_headless(options: Options) -> Result<(), String> {
-    headless(start(options))
+    wait(start(options))
 }
 
 /// `tools/gen-data.sh`: a developer's run in the repository `root` (data to `data/original/`, art to
@@ -279,10 +302,11 @@ pub fn run_dev(root: &Path, game: &Path, bake: Option<PathBuf>, fresh: bool) -> 
         keep: true,
         fresh,
     };
-    headless(start_with(options, Some(run::Dev { bake })))
+    wait(start_with(options, Some(run::Dev { bake })))
 }
 
-fn headless(running: Running) -> Result<(), String> {
+/// Prints a job's progress lines until it ends; `Err` says why it stopped. Ctrl-C cancels.
+pub fn wait(running: Running) -> Result<(), String> {
     let cancel = running.cancel.clone();
     // Fails when the program has a handler already: then Ctrl-C ends it without stopping the tools.
     let _ = ctrlc::set_handler(move || cancel.store(true, Ordering::Relaxed));

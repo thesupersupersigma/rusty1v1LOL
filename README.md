@@ -28,8 +28,9 @@ the **recovery code** from your profile. We keep only which provider and its use
    **Join server** button picks another one. Run `rusty1v1 --help` for the options.
 3. **The first start sets itself up.** The packages carry nothing from the original game, so on its first start the
    game finds 1v1.LOL on your computer (the free Steam build; if it is somewhere else, choose its folder) and makes its
-   data, art and sounds from it: one button, under an hour, about 7.5 GB of space while it runs, no terminal. Your copy
-   of the game is only read. Settings → **Repair game files** runs it again. Servers:
+   data, art and sounds from it: one button, about 10 to 30 minutes and 7.5 GB of space while it runs, no terminal. Your
+   copy of the game is only read. Settings → **Game files** runs it again, or saves the files as
+   a zip to skip this on another computer of yours (keep it to yourself: it is the original game's art). Servers:
    `rusty1v1-server --setup <the game's folder>` ([docs/port/selfhost.md](docs/port/selfhost.md)).
 
 ---

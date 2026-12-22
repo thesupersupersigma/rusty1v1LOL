@@ -65,6 +65,8 @@ mod scene;
 mod settings;
 #[cfg(not(target_arch = "wasm32"))]
 mod setup;
+#[cfg(windows)]
+mod shortcuts;
 mod sim;
 mod skin_fx;
 mod skins;
@@ -151,6 +153,10 @@ pub fn main(hooks: ClientHooks) -> AppExit {
     #[cfg(not(target_arch = "wasm32"))]
     if let Some(game) = &cli.setup {
         return setup::headless(game, cli.repair);
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(to) = &cli.save_zip {
+        return setup::save_headless(to);
     }
     app(cli, hooks).run()
 }

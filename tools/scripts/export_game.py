@@ -12,7 +12,7 @@ and macOS but not on Linux. So this script hands it the files one by one in alph
 the files the names a case-insensitive file system would have given them. An asset's folder and name then mean the same
 asset in every export; the GUIDs stay random, and nothing outside one export may use them.
 """
-import hashlib, io, os, platform, re, shutil, socket, subprocess, sys, tarfile, time, urllib.parse, urllib.request, zipfile
+import concurrent.futures, hashlib, io, os, platform, re, shutil, socket, subprocess, sys, tarfile, time, urllib.parse, urllib.request, zipfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 UNITY = "unity/AssetRipper_export_20261111_234728"  # the name of the first export, which every script reads
@@ -57,33 +57,92 @@ def game_files(data):
     return [os.path.join(data, "Managed")] + out
 
 
-def export(exe, data, folders, log):
-    """Runs AssetRipper headless (it is a small web server on this computer) and has it write each {command: folder}."""
-    with socket.socket() as s:  # a free port
-        s.bind(("127.0.0.1", 0))
-        port = str(s.getsockname()[1])
-    with open(log, "w") as out:
-        ripper = subprocess.Popen([exe, "--headless", "--port", port, "--log", "--log-path", log + ".txt"], stdout=out, stderr=out)
+def free_memory():
+    """Bytes of memory free now, 0 when it cannot be told."""
     try:
-        def post(command, paths):
-            body = urllib.parse.urlencode([("Path", p) for p in paths]).encode()
-            urllib.request.urlopen(f"http://127.0.0.1:{port}/{command}", body).read()  # answers when the work is done
+        if platform.system() == "Windows":
+            import ctypes
 
+            class Status(ctypes.Structure):
+                _fields_ = [("length", ctypes.c_uint32), ("load", ctypes.c_uint32)] + [
+                    (n, ctypes.c_uint64) for n in ("total", "free", "page_total", "page_free", "virtual", "virtual_free", "extended")]
+
+            status = Status(length=ctypes.sizeof(Status))
+            return status.free if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)) else 0
+        if platform.system() == "Darwin":  # free and reusable pages are not one number there: half of what is built in
+            return int(subprocess.check_output(["/usr/sbin/sysctl", "-n", "hw.memsize"])) // 2
+        with open("/proc/meminfo") as fh:
+            return int(re.search(r"^MemAvailable:\s*(\d+) kB", fh.read(), re.M)[1]) * 1024
+    except (OSError, ValueError, TypeError, subprocess.SubprocessError):
+        return 0
+
+
+class Export:
+    """One AssetRipper, headless (it is a small web server on this computer), that loads `files` and writes `command`'s
+    export into `folder`."""
+
+    def __init__(self, exe, command, folder, files, log):
+        self.command, self.folder, self.files, self.log = command, folder, files, log
+        with socket.socket() as s:  # a free port
+            s.bind(("127.0.0.1", 0))
+            self.port = str(s.getsockname()[1])
+        with open(log, "w") as out:
+            self.ripper = subprocess.Popen([exe, "--headless", "--port", self.port, "--log", "--log-path", log + ".txt"], stdout=out, stderr=out)
+
+    def post(self, command, paths):
+        body = urllib.parse.urlencode([("Path", p) for p in paths]).encode()
+        urllib.request.urlopen(f"http://127.0.0.1:{self.port}/{command}", body).read()  # answers when the work is done
+
+    def run(self):
         for _ in range(120):
-            if ripper.poll() is not None:
-                sys.exit(f"AssetRipper stopped at once, see {log}")
+            if self.ripper.poll() is not None:
+                raise RuntimeError(f"AssetRipper stopped at once, see {self.log}")
             try:
-                urllib.request.urlopen(f"http://127.0.0.1:{port}/").read()
+                urllib.request.urlopen(f"http://127.0.0.1:{self.port}/").read()
                 break
             except OSError:
                 time.sleep(1)
-        post("LoadFile", game_files(data))
-        for command, folder in folders.items():
-            print(f"   {command}", flush=True)
-            post("Export/" + command, [folder])
-    finally:
-        ripper.terminate()
-        ripper.wait()
+        self.post("LoadFile", self.files)
+        print(f"   {self.command}", flush=True)
+        self.post("Export/" + self.command, [self.folder])
+
+    def progress(self):
+        """0 to 1: loading is about a sixth, then the assets it counts in its log."""
+        try:
+            with open(self.log + ".txt", "rb") as fh:
+                fh.seek(max(0, os.path.getsize(self.log + ".txt") - 20000))
+                last = re.findall(rb"ExportProgress : \((\d+)/(\d+)\)", fh.read())
+        except OSError:
+            last = []
+        return 1 / 6 + 5 / 6 * int(last[-1][0]) / int(last[-1][1]) if last else 0.05
+
+    def stop(self):
+        self.ripper.terminate()
+        self.ripper.wait()
+
+
+def export(exe, jobs):
+    """Runs each (command, folder, files, log), side by side when there is memory for two (each takes 5 to 7 GB), and
+    prints `@progress <0 to 1>` lines, which the setup shows."""
+    at_once = 2 if free_memory() >= 16 * 2**30 else 1
+    waiting, running, done = list(jobs), [], 0
+    with concurrent.futures.ThreadPoolExecutor(len(jobs)) as pool:
+        try:
+            while waiting or running:
+                while waiting and len(running) < at_once:
+                    e = Export(exe, *waiting.pop(0))
+                    running.append((e, pool.submit(e.run)))
+                time.sleep(1)
+                for e, work in running[:]:
+                    if work.done():
+                        work.result()  # raises what went wrong
+                        e.stop()
+                        running.remove((e, work))
+                        done += 1
+                print(f"@progress {(done + sum(e.progress() for e, _ in running)) / len(jobs):.3f}", flush=True)
+        finally:
+            for e, _ in running:  # a stopped one ends its thread's request too
+                e.stop()
 
 
 def logged_names(log):
@@ -130,11 +189,14 @@ def main(data, out):
     for folder in (unity, primary):
         shutil.rmtree(folder + ".part", ignore_errors=True)
         os.makedirs(folder + ".part")
-    export(exe, data, {"UnityProject": unity + ".part", "PrimaryContent": primary + ".part"}, os.path.join(out, "assetripper.log"))
-    names = logged_names(os.path.join(out, "assetripper.log.txt"))
+    files, logs = game_files(data), [os.path.join(out, f"assetripper{n}.log") for n in ("", "-primary")]
+    # The second without the game's code (the first of `files`): it would only decompile all of it, minutes for
+    # nothing, as no mesh, texture or sound needs it.
+    export(exe, [("UnityProject", unity + ".part", files, logs[0]), ("PrimaryContent", primary + ".part", files[1:], logs[1])])
+    names = set().union(*(logged_names(log + ".txt") for log in logs))
     for folder, last in ((unity, "ExportedProject/Assets/Resources/ModesProperties.asset"), (primary, "Assets/Resources/PolyPlayer.glb")):
         if not os.path.isfile(os.path.join(folder + ".part", last)):
-            sys.exit(f"the export is incomplete, see {out}/assetripper.log.txt")
+            sys.exit(f"the export is incomplete, see {out}/assetripper*.log.txt")
         rename_as_windows(folder + ".part", names)
         # Only a finished export gets the name the other scripts look for.
         shutil.rmtree(folder, ignore_errors=True)

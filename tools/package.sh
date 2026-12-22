@@ -118,7 +118,7 @@ else
 rusty1v1LOL $version ($target)
 
 On its first start the game finds 1v1.LOL on your computer (install it from Steam, it is free)
-and sets itself up from it, which takes up to an hour and about 8 GB of temporary disk space.
+and sets itself up from it, which takes about 10 to 30 minutes and 8 GB of temporary disk space.
 Nothing from the original game is in this package, and the game's own folder is only read.
 The datagen and charbake programs and the setup folder in here do that work: keep them.
 

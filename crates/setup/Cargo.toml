@@ -20,3 +20,5 @@ flate2 = "1"
 fs4 = "0.13"
 # Ctrl-C (and SIGTERM) during `--setup` cancels it, so the tools it started stop too.
 ctrlc = { version = "3", features = ["termination"] }
+# The finished files as a zip (`pack.rs`): reading and writing, deflate only (no other method, no encryption).
+zip = { version = "9.10", default-features = false, features = ["deflate-flate2"] }

@@ -55,13 +55,52 @@ pub fn wanted(cli: &Cli, hooks_data: bool, assets: &str, data: &str) -> Option<S
     needed(cli.repair, unattended, given, fallback, ready).then(|| Setup::new(dir, cli.repair))
 }
 
-/// `--setup <game folder>`: the same steps without a window.
+/// `--save-zip <file>`: the finished files as a zip, without a window.
+pub fn save_headless(to: &Path) -> AppExit {
+    let Some(dir) = engine::player_dir() else {
+        eprintln!("rusty1v1: no folder for the game's files (no home folder?)");
+        return AppExit::error();
+    };
+    match engine::wait(engine::save_zip(dir, to.into())) {
+        Ok(()) => {
+            println!("rusty1v1: saved {}", to.display());
+            AppExit::Success
+        }
+        Err(why) => {
+            eprintln!("rusty1v1: not saved: {why}");
+            AppExit::error()
+        }
+    }
+}
+
+/// A zip of finished files ([`engine::save_zip`]) rather than the game's folder.
+fn is_zip(path: &Path) -> bool {
+    path.is_file()
+        && path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("zip"))
+}
+
+const GAME_FIRST: &str =
+    "Install 1v1.LOL with Steam first (it is free): a zip only saves you the setup";
+
+/// `--setup <game folder or zip>`: the same steps without a window.
 pub fn headless(game: &Path, fresh: bool) -> AppExit {
     let Some(dir) = engine::player_dir() else {
         eprintln!("rusty1v1: no folder for the game's files (no home folder?)");
         return AppExit::error();
     };
-    match engine::run_headless(options(&dir, game.into(), false, fresh)) {
+    let run = if is_zip(game) {
+        match engine::find() {
+            Found::Game(at) | Found::WrongBuild { dir: at, .. } => {
+                engine::wait(engine::load_zip(game.into(), dir.clone(), at))
+            }
+            Found::NotFound => Err(GAME_FIRST.into()),
+        }
+    } else {
+        engine::run_headless(options(&dir, game.into(), false, fresh))
+    };
+    match run {
         Ok(()) => {
             println!("rusty1v1: set up in {}", dir.display());
             AppExit::Success
@@ -82,7 +121,7 @@ pub fn calm() -> WinitSettings {
     }
 }
 
-/// Settings, "Repair game files": the game again with `--repair` (this one then quits).
+/// Settings, "Game files": the game again with `--repair` (this one then quits).
 pub fn relaunch() -> std::io::Result<()> {
     let args = std::env::args_os().skip(1).filter(|a| a != "--repair");
     std::process::Command::new(std::env::current_exe()?)
@@ -117,6 +156,11 @@ enum Screen {
 enum Act {
     SetUp,
     Pick,
+    LoadZip,
+    SaveZip,
+    /// To the game, whose files are there.
+    Back,
+    Shortcuts,
     Keep,
     Check,
     Steam,
@@ -124,6 +168,14 @@ enum Act {
     Retry,
     Copy,
     Discord,
+}
+
+/// What runs.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Job {
+    SetUp,
+    LoadZip,
+    SaveZip,
 }
 
 #[derive(Resource)]
@@ -134,18 +186,30 @@ pub struct Setup {
     fresh: bool,
     screen: Screen,
     game: Option<PathBuf>,
+    /// A 1v1.LOL the setup does not know (another build): enough for a zip, whose files are made already.
+    other: Option<PathBuf>,
+    /// The game's files are there: this is a repair, and the player can go back.
+    ready: bool,
+    /// Go back to the game.
+    leave: bool,
     estimate: Result<Estimate, String>,
     keep: bool,
+    /// Add the shortcuts once the files are there (Windows).
+    shortcuts: bool,
     /// Under the title: why a picked folder was not taken, "Copied", a browser that did not open.
     note: String,
     running: Option<Mutex<Running>>,
+    job: Job,
+    /// The zip being saved.
+    zip: PathBuf,
     progress: Option<Progress>,
     /// When `progress` came: the clock on the screen runs on between two of them (minutes, in a long step).
     progress_at: Instant,
     cancelling: bool,
     log: Vec<String>,
     failure: Option<Failure>,
-    picker: Option<Task<Option<PathBuf>>>,
+    /// The open file window and the button it is for.
+    picker: Option<(Act, Task<Option<PathBuf>>)>,
     /// The last folder looked at was another version of the game.
     wrong_build: bool,
     /// Draw the screen again.
@@ -156,8 +220,15 @@ pub struct Setup {
 
 impl Setup {
     fn new(dir: PathBuf, fresh: bool) -> Self {
+        let ready = engine::ready(&dir, true);
         let mut s = Setup {
             dir,
+            other: None,
+            ready,
+            leave: false,
+            shortcuts: !ready,
+            job: Job::SetUp,
+            zip: PathBuf::new(),
             fresh,
             screen: Screen::NotFound,
             game: None,
@@ -181,7 +252,7 @@ impl Setup {
     }
 
     fn show(&mut self, screen: Screen) {
-        self.screen = if self.estimate.is_err() {
+        self.screen = if self.estimate.is_err() && screen != Screen::Running {
             Screen::Unsupported
         } else {
             screen
@@ -204,6 +275,7 @@ impl Setup {
                     dir.display(),
                     engine::UNITY
                 );
+                self.other = Some(dir);
                 self.show(self.screen);
             }
             Found::NotFound => self.show(self.screen),
@@ -222,6 +294,58 @@ impl Setup {
         }
     }
 
+    /// The first screen again.
+    fn home(&mut self) {
+        self.show(if self.game.is_some() {
+            Screen::Found
+        } else {
+            Screen::NotFound
+        });
+    }
+
+    fn begin(&mut self, job: Job, run: Running) {
+        self.running = Some(Mutex::new(run));
+        self.job = job;
+        (self.progress, self.failure, self.cancelling) = (None, None, false);
+        self.log.clear();
+        self.note.clear();
+        self.show(Screen::Running);
+    }
+
+    /// The file window's answer.
+    fn chosen(&mut self, act: Act, path: PathBuf) {
+        match act {
+            Act::LoadZip => {
+                if let Some(game) = self.game.clone().or_else(|| self.other.clone()) {
+                    let run = engine::load_zip(path, self.dir.clone(), game);
+                    self.begin(Job::LoadZip, run);
+                }
+            }
+            Act::SaveZip => {
+                self.zip = if path.extension().is_some() {
+                    path
+                } else {
+                    path.with_extension("zip")
+                };
+                let run = engine::save_zip(self.dir.clone(), self.zip.clone());
+                self.begin(Job::SaveZip, run);
+            }
+            _ => self.picked(&path),
+        }
+    }
+
+    /// What the finished job means for the screens; true: the game's files are there, so it can start.
+    fn done(&mut self) -> bool {
+        self.running = None;
+        if self.job != Job::SaveZip {
+            return true;
+        }
+        let bytes = std::fs::metadata(&self.zip).map_or(0, |m| m.len());
+        self.home();
+        self.note = format!("Saved: {} ({})", self.zip.display(), size(bytes));
+        false
+    }
+
     fn act(&mut self, act: Act, clipboard: Option<&mut Clipboard>) {
         match act {
             Act::SetUp | Act::Retry => {
@@ -229,19 +353,46 @@ impl Setup {
                     return;
                 };
                 let run = engine::start(options(&self.dir, game, self.keep, self.fresh));
-                self.running = Some(Mutex::new(run));
-                (self.progress, self.failure, self.cancelling) = (None, None, false);
-                self.log.clear();
-                self.note.clear();
-                self.show(Screen::Running);
+                self.begin(Job::SetUp, run);
             }
-            Act::Pick if self.picker.is_none() => {
-                self.picker = Some(IoTaskPool::get().spawn(async {
-                    let dialog = rfd::AsyncFileDialog::new().set_title("Choose the 1v1.LOL folder");
-                    dialog.pick_folder().await.map(|f| f.path().to_path_buf())
-                }));
+            Act::LoadZip if self.game.is_none() && self.other.is_none() => {
+                self.note = format!("{GAME_FIRST}.");
+                self.dirty = true;
             }
-            Act::Pick => {}
+            Act::Pick | Act::LoadZip | Act::SaveZip if self.picker.is_none() => {
+                let task = IoTaskPool::get().spawn(async move {
+                    let window = rfd::AsyncFileDialog::new();
+                    let zip = |title| {
+                        let window = rfd::AsyncFileDialog::new().set_title(title);
+                        window.add_filter("Zip", &["zip"])
+                    };
+                    let chosen = match act {
+                        Act::LoadZip => {
+                            zip("Choose the zip with your game files").pick_file().await
+                        }
+                        Act::SaveZip => {
+                            zip("Save your game files as a zip")
+                                .set_file_name("rusty1v1LOL game files.zip")
+                                .save_file()
+                                .await
+                        }
+                        _ => {
+                            window
+                                .set_title("Choose the 1v1.LOL folder")
+                                .pick_folder()
+                                .await
+                        }
+                    };
+                    chosen.map(|f| f.path().to_path_buf())
+                });
+                self.picker = Some((act, task));
+            }
+            Act::Pick | Act::LoadZip | Act::SaveZip => {}
+            Act::Back => self.leave = true,
+            Act::Shortcuts => {
+                self.shortcuts = !self.shortcuts;
+                self.dirty = true;
+            }
             Act::Keep => {
                 self.keep = !self.keep;
                 self.dirty = true;
@@ -389,17 +540,45 @@ fn input(
     }
 }
 
-/// The folder picker's answer and the running setup's events.
+/// The setup screens go, the game loads its files.
+fn start_game(
+    commands: &mut Commands,
+    roots: &Query<Entity, With<Root>>,
+    winit: &mut WinitSettings,
+) {
+    roots.iter().for_each(|e| commands.entity(e).despawn());
+    commands.remove_resource::<Setup>();
+    commands.remove_resource::<boot::Held>();
+    // The game at full speed again (an unattended run never slowed down).
+    if winit.focused_mode == calm().focused_mode {
+        *winit = WinitSettings::game();
+    }
+    commands.run_schedule(boot::Boot);
+}
+
+/// The file window's answer and the running job's events.
 fn poll(
     mut commands: Commands,
     mut setup: ResMut<Setup>,
     roots: Query<Entity, With<Root>>,
     mut winit: ResMut<WinitSettings>,
 ) {
-    if let Some(picked) = setup.picker.as_mut().and_then(check_ready) {
+    if setup.leave {
+        start_game(&mut commands, &roots, &mut winit);
+        return;
+    }
+    let answer = setup
+        .picker
+        .as_mut()
+        .and_then(|p| Some((p.0, check_ready(&mut p.1)?)));
+    if let Some((act, picked)) = answer {
         setup.picker = None;
         match picked {
-            Some(dir) => setup.picked(&dir),
+            Some(path) => setup.chosen(act, path),
+            None if act != Act::Pick => {
+                setup.note.clear();
+                setup.dirty = true;
+            }
             // Also what a system without a folder picker answers (Linux without the XDG portal or zenity).
             None => {
                 setup.note = "No folder chosen. If no window opened to choose one, start the game with: rusty1v1 --setup <the 1v1.LOL folder>".into();
@@ -418,17 +597,27 @@ fn poll(
                 debug!("setup: {line}");
                 setup.log.push(line);
             }
-            Event::Done => {
+            Event::Done if setup.done() => {
                 info!("setup: done, the game boots");
-                roots.iter().for_each(|e| commands.entity(e).despawn());
-                commands.remove_resource::<Setup>();
-                commands.remove_resource::<boot::Held>();
-                // The game at full speed again (an unattended run never slowed down).
-                if winit.focused_mode == calm().focused_mode {
-                    *winit = WinitSettings::game();
+                #[cfg(windows)]
+                if setup.shortcuts {
+                    let dir = setup.dir.clone();
+                    std::thread::spawn(move || {
+                        if let Err(e) = crate::shortcuts::add(&dir) {
+                            warn!("no shortcuts: {e}");
+                        }
+                    });
                 }
-                commands.run_schedule(boot::Boot);
+                start_game(&mut commands, &roots, &mut winit);
                 return;
+            }
+            Event::Done => info!("setup: saved {}", setup.zip.display()),
+            // A zip that is not good (or no place to save one): the first screen says why.
+            Event::Failed(f) if setup.job != Job::SetUp => {
+                warn!("setup: zip: {}\n{}", f.plain, f.details);
+                setup.running = None;
+                setup.home();
+                setup.note = format!("{}.", f.plain);
             }
             Event::Failed(f) => {
                 warn!("setup: stopped: {}\n{}", f.plain, f.details);
@@ -438,7 +627,7 @@ fn poll(
             }
             Event::Cancelled => {
                 setup.running = None;
-                setup.show(Screen::Found);
+                setup.home();
             }
         }
     }
@@ -517,25 +706,39 @@ fn content(p: &mut ChildSpawnerCommands, s: &Setup, fonts: &Fonts) -> Vec<Entity
             let Ok(estimate) = &s.estimate else {
                 return buttons;
             };
-            title(p, "Found 1v1.LOL");
+            title(
+                p,
+                if s.ready {
+                    "Your game files"
+                } else {
+                    "Found 1v1.LOL"
+                },
+            );
             if let Some(game) = &s.game {
                 p.spawn((
                     text(game.display().to_string(), &fonts.regular, SMALL, MUTED),
                     TextLayout::linebreak(LineBreak::WordOrCharacter),
                 ));
             }
-            body(
-                p,
-                &format!(
-                    "Setup takes {} and needs {} of free space. It makes the game's files from your copy of 1v1.LOL and downloads:",
-                    minutes(estimate.minutes),
-                    size(estimate.disk_bytes)
-                ),
-                TEXT,
-            );
-            for d in &estimate.downloads {
+            if s.ready {
+                body(
+                    p,
+                    "They are ready. Save them as a zip to skip the setup on another computer of yours, or make them again if something looks wrong.",
+                    TEXT,
+                );
+            } else {
+                body(
+                    p,
+                    &format!(
+                        "Setup takes {} and needs {} of free space. It makes the game's files from your copy of 1v1.LOL.",
+                        takes(estimate.minutes),
+                        size(estimate.disk_bytes)
+                    ),
+                    TEXT,
+                );
+                p.spawn(text(downloads(estimate), &fonts.regular, SMALL, MUTED));
                 p.spawn(text(
-                    format!("\u{2022} {}, {} from {}", d.what, size(d.bytes), d.from),
+                    "Did the setup on another computer already? Choose the zip you saved there instead.",
                     &fonts.regular,
                     SMALL,
                     MUTED,
@@ -543,21 +746,23 @@ fn content(p: &mut ChildSpawnerCommands, s: &Setup, fonts: &Fonts) -> Vec<Entity
             }
             note(p);
             row(p, |p| {
-                buttons.push(button(p, fonts, Act::SetUp, "Set up", true));
-                buttons.push(button(
-                    p,
-                    fonts,
-                    Act::Pick,
-                    "Use a different folder\u{2026}",
-                    false,
-                ));
+                let mut add =
+                    |act, label, primary| buttons.push(button(p, fonts, act, label, primary));
+                if s.ready {
+                    add(Act::Back, "Back to the game", true);
+                    add(Act::SaveZip, "Save as a zip\u{2026}", false);
+                }
+                let set_up = if s.ready { "Make them again" } else { "Set up" };
+                add(Act::SetUp, set_up, !s.ready);
+                add(Act::LoadZip, "Choose a zip\u{2026}", false);
+                add(Act::Pick, "Use a different folder\u{2026}", false);
             });
-            buttons.push(checkbox(
-                p,
-                fonts,
-                s.keep,
-                &format!("Keep the temporary files ({})", size(estimate.temp_bytes)),
-            ));
+            if cfg!(windows) {
+                let label = "Add shortcuts to the desktop and the Start menu";
+                buttons.push(checkbox(p, fonts, Act::Shortcuts, s.shortcuts, label));
+            }
+            let label = format!("Keep the temporary files ({})", size(estimate.temp_bytes));
+            buttons.push(checkbox(p, fonts, Act::Keep, s.keep, &label));
         }
         Screen::NotFound => {
             title(
@@ -577,11 +782,25 @@ fn content(p: &mut ChildSpawnerCommands, s: &Setup, fonts: &Fonts) -> Vec<Entity
             row(p, |p| {
                 buttons.push(button(p, fonts, Act::Pick, "Choose folder\u{2026}", true));
                 buttons.push(button(p, fonts, Act::Check, "Check again", false));
+                buttons.push(button(
+                    p,
+                    fonts,
+                    Act::LoadZip,
+                    "Choose a zip\u{2026}",
+                    false,
+                ));
                 buttons.push(button(p, fonts, Act::Steam, "How do I get 1v1.LOL?", false));
             });
         }
         Screen::Running => {
-            title(p, "Setting up");
+            title(
+                p,
+                match s.job {
+                    Job::SetUp => "Setting up",
+                    Job::LoadZip => "Loading your game files",
+                    Job::SaveZip => "Saving your game files",
+                },
+            );
             p.spawn((text("", &fonts.regular, BODY, TEXT), Live::Step));
             p.spawn((
                 Node {
@@ -628,7 +847,8 @@ fn content(p: &mut ChildSpawnerCommands, s: &Setup, fonts: &Fonts) -> Vec<Entity
             );
             note(p);
             row(p, |p| {
-                buttons.push(button(p, fonts, Act::Discord, "Get help on Discord", true));
+                buttons.push(button(p, fonts, Act::LoadZip, "Choose a zip\u{2026}", true));
+                buttons.push(button(p, fonts, Act::Discord, "Get help on Discord", false));
             });
             p.spawn(text(DISCORD, &fonts.regular, SMALL, MUTED));
         }
@@ -636,10 +856,16 @@ fn content(p: &mut ChildSpawnerCommands, s: &Setup, fonts: &Fonts) -> Vec<Entity
     buttons
 }
 
-fn checkbox(p: &mut ChildSpawnerCommands, fonts: &Fonts, on: bool, label: &str) -> Entity {
+fn checkbox(
+    p: &mut ChildSpawnerCommands,
+    fonts: &Fonts,
+    act: Act,
+    on: bool,
+    label: &str,
+) -> Entity {
     p.spawn((
         RelativeCursorPosition::default(),
-        Act::Keep,
+        act,
         Node {
             align_self: AlignSelf::FlexStart,
             align_items: AlignItems::Center,
@@ -749,6 +975,33 @@ fn draw(
     }
 }
 
+/// "about 10 to 30 minutes, depending on your computer": `slow` is what our slowest test computer needs, a 2022
+/// laptop takes under half of it.
+fn takes(slow: u32) -> String {
+    let five = |m: f32| ((m / 5.0).round() as u32 * 5).max(5);
+    let (from, to) = (five(slow as f32 * 0.4), five(slow as f32));
+    format!("about {from} to {to} minutes, depending on your computer,")
+}
+
+/// "It downloads 118 MB of tools for that: Python 3.12 and .NET from github.com and example.com."
+fn downloads(e: &Estimate) -> String {
+    let bytes = e.downloads.iter().map(|d| d.bytes).sum();
+    let list = |all: Vec<&str>| match all.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+        _ => all.concat(),
+    };
+    let what = |d: &'_ engine::Download| d.what.find(" (").unwrap_or(d.what.len());
+    let mut from: Vec<&str> = e.downloads.iter().map(|d| d.from.as_str()).collect();
+    from.sort();
+    from.dedup();
+    format!(
+        "It downloads {} of tools for that: {}, from {}.",
+        size(bytes),
+        list(e.downloads.iter().map(|d| &d.what[..what(d)]).collect()),
+        list(from)
+    )
+}
+
 /// "about 12 minutes".
 fn minutes(m: u32) -> String {
     match m {
@@ -853,6 +1106,29 @@ mod tests {
         assert_eq!(minutes(1), "about a minute");
         assert_eq!(minutes(12), "about 12 minutes");
         assert_eq!(minutes(150), "about 3 hours");
+        assert_eq!(
+            takes(29),
+            "about 10 to 30 minutes, depending on your computer,"
+        );
+        let d = |what: &str, from: &str| engine::Download {
+            what: what.into(),
+            from: from.into(),
+            bytes: 10_000_000,
+        };
+        let e = Estimate {
+            minutes: 1,
+            disk_bytes: 1,
+            temp_bytes: 1,
+            downloads: vec![
+                d("Python 3 (runs the converters)", "github.com"),
+                d(".NET 10 (reads the code)", "example.com"),
+                d("AssetRipper 2", "github.com"),
+            ],
+        };
+        assert_eq!(
+            downloads(&e),
+            "It downloads 30 MB of tools for that: Python 3, .NET 10 and AssetRipper 2, from example.com and github.com."
+        );
         let p = |fraction, elapsed, remaining: Option<u64>| Progress {
             fraction,
             step: String::new(),

@@ -48,7 +48,7 @@ const USAGE: &str =
                  its folder, the one with 1v1_LOL.exe) into --data (default: data/ next to this
                  program), then stop. Downloads its tools first (pinned, checksum-checked, about
                  120 MB), needs about 7 GB of temporary space next to the data folder and takes
-                 under an hour (docs/port/datapack.md)
+                 up to half an hour (docs/port/datapack.md)
 Every option can also come from the environment (a container's settings): RUSTY1V1_BIND,
 RUSTY1V1_UDP_BIND, RUSTY1V1_MODE, RUSTY1V1_DATA, RUSTY1V1_WEB_ROOT, RUSTY1V1_DB,
 RUSTY1V1_ACCESS_TEAM, RUSTY1V1_ACCESS_AUD, RUSTY1V1_ACCESS_CERTS, RUSTY1V1_GUESTS (1 = on),

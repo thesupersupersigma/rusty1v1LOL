@@ -10,7 +10,7 @@ pub const USAGE: &str =
                 [--skin <id>] [--champion <id>] [--champion-level <0..10>]
                 [--camera <x,y,z,yaw,pitch>] [--capsules]
                 [--server <host:port>] [--menu] [--auto <steps>] [--without <visual,...>]
-                [--repair] [--setup <game folder>]
+                [--repair] [--setup <game folder or zip>] [--save-zip <file.zip>]
 
   --mode            mode from modes.ron (default: Practice, or the script's)
   --seed            sim seed (default: 0, or the script's)
@@ -48,10 +48,14 @@ pub const USAGE: &str =
                     shadows, skybox, post, foot-ik, storm, building-fx, skin-fx, ability-fx,
                     weapon-fx, hud-fx, transitions (docs/port/client.md \"Visual switches\")
   --repair          show the setup screens first: make the game's data and art again, or choose
-                    another 1v1.LOL folder (Settings, \"Repair game files\")
+                    another 1v1.LOL folder (Settings, \"Game files\")
   --setup           no window: make the game's data and art from the 1v1.LOL in <game folder> (the one
                     that holds 1v1_LOL_Data) in your data folder, then quit with 0, or 1 and why
-                    (for scripts and self-hosters; with --repair, every step again)
+                    (for scripts and self-hosters; with --repair, every step again). A zip made by
+                    --save-zip instead of a folder: its files, checked first
+  --save-zip        no window: save your finished game files as a zip (Settings, \"Game files\"), to
+                    skip the setup on another computer of yours. It holds the original game's art:
+                    keep it private
 Without --connect, --mode, --script, --screenshot or --exit-at the game starts in the original's
 menus (docs/port/ui.md); those flags are developer overrides that start a match straight away.
 With --screenshot or --exit-at the sim runs in lockstep, one tick per frame (offline only: online
@@ -91,6 +95,8 @@ pub struct Cli {
     pub repair: bool,
     /// `--setup <game folder>`: the setup without a window.
     pub setup: Option<PathBuf>,
+    /// `--save-zip <file>`: the finished files as a zip, without a window.
+    pub save_zip: Option<PathBuf>,
 }
 
 /// The visuals `--without` can switch off (Task 20): each is on unless named, so the real-GPU pass can
@@ -198,6 +204,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, String> {
                 | "--auto"
                 | "--without"
                 | "--setup"
+                | "--save-zip"
         ) {
             return Err(format!("unknown argument {flag:?}"));
         }
@@ -247,6 +254,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, String> {
             "--auto" => cli.auto = Some(value),
             "--without" => cli.without = Without::parse(&value)?,
             "--setup" => cli.setup = Some(value.into()),
+            "--save-zip" => cli.save_zip = Some(value.into()),
             "--camera" => {
                 cli.camera = Some(camera(&value).ok_or_else(|| {
                     format!("--camera {value:?}: expected x,y,z,yaw,pitch, e.g. 42,1.2,-50,90,-5")

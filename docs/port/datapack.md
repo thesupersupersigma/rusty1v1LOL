@@ -88,7 +88,23 @@ packaged `decompile.dll` and `list_types.dll`. 93 to 120 MB per platform. Suppor
 x64 tools), macOS Intel and Apple silicon, Linux x86-64 (glibc 2.28 or later). Not Linux on ARM: UnityPy has no
 build for it. No ffmpeg: the two WAV clips stay WAV, the clips' lengths are read from their headers.
 
-**Time and disk** (Task 28, 2026-12-18, tsss-server, two Xeon E5620 from 2010, other builds sharing the machine; a
+**Time and disk** (v0.27.0, 2026-12-22, a Windows 11 laptop, i7-1265U, 32 GB): **10.9 minutes** from nothing with the art
+(v0.26.1 on the same laptop: 22.7): downloads 0.4, the export 4.4, the code 0.5, the bone poses 0.2, the tables 2.5, the
+data 0.6, the art 1.1, the sounds 0.7. What changed: the export's two passes run side by side when 16 GB of memory are
+free (they take 9 GB together), else one after the other; the second loads no code, which it only decompiled; the scene
+dumps, the art scripts and the sounds run side by side (half the processor's threads, 4 at most). The export says how far
+it is (`@progress` lines, from AssetRipper's log), so the time left on the screen follows the computer it runs on.
+
+**A zip of the finished files** (`pack.rs`, v0.27.0): the setup screens (Settings, "Game files", or the first start) and
+`rusty1v1 --save-zip <file>` write `data/` and `assets/` into one with a note (`rusty1v1-files.ron`: the format, how many
+files and bytes), about 157 MB; "Choose a zip" and `rusty1v1 --setup <file.zip>` put it in place on another computer of
+the player's. 1v1.LOL has to be installed there too: the zip saves the setup, it does not replace the game. A player
+folder zipped by hand works as well (`setup.ron` says the format). Everything in it is checked before anything is
+unpacked: only our kinds of files below `data/` and `assets/`, no path that leaves the folder, no program, the right
+format, nothing missing, no damage (CRC); a refused zip changes nothing. **It is the original game's art: for your own
+computers, never for others.**
+
+**Before v0.27.0** (Task 28, 2026-12-18, tsss-server, two Xeon E5620 from 2010, other builds sharing the machine; a
 player's run from a package with the art): **50 minutes**: downloads 24 s (119.5 MB), the export 26.1 min, the code
 1.4, the bone poses 0.4, the tables 11.0, the data 2.1, the art 5.1, the sounds 3.7. **7.4 GB** at the peak (the
 export 5.7 GB, the tools 1.1 GB, tables, art 354 MB, data 29 MB); afterwards only the data and the art stay (the
@@ -105,7 +121,7 @@ running step and every program it started):
 | # | Step | Writes |
 |---|---|---|
 | 1 | download and unpack the tools; `pip install` the packages | `<work>/tools/` (developers: `target/setup-tools/`, `tools/AssetRipper_<os>_<cpu>/`) |
-| 2 | `tools/scripts/export_game.py`: AssetRipper exports the game twice, as a Unity project and as plain meshes, pictures and sounds | `ignored/ripped/` |
+| 2 | `tools/scripts/export_game.py`: AssetRipper exports the game twice, as a Unity project and (without its code) as plain meshes, pictures and sounds | `ignored/ripped/` |
 | 3 | `decompile`, `list_types` (`tools/dotnet/`, the code of `tools/scripts/*.cs`): the game's code decompiled, its types listed | `ignored/decompiled/`, `ignored/re/types_all.csv` |
 | 4 | `bake_character.py`: the 104 humanoid animations turned into bone poses ([character.md](character.md) §4) | `ignored/unity-bake-output/` |
 | 5 | the table scripts, in dependency order (developers: and the curve test's samples) | `ignored/re/`, `crates/data/tests/fixtures/curve_samples.ron` |

@@ -61,8 +61,8 @@ const SOUNDS: [&str; 2] = ["audio_assets", "audio20_assets"];
 const DOWNLOAD_PER_MINUTE: f32 = 120e6;
 const GB: u64 = 1_000_000_000;
 
-/// A step: its marker's name, its name in plain words, the minutes it took on the slow test machine
-/// (docs/port/datapack.md, Task 24 and Task 28) and the disk space it adds.
+/// A step: its marker's name, its name in plain words, the minutes it takes on a slow computer (a 2022
+/// laptop needs under half: docs/port/datapack.md "Time and disk") and the disk space it adds.
 pub struct Step {
     pub id: &'static str,
     pub name: &'static str,
@@ -84,13 +84,13 @@ pub fn steps(pins: &[Pin], art: bool) -> Vec<Step> {
         Step {
             id: "export",
             name: "Reading the game's files",
-            minutes: 25.0,
+            minutes: 14.0,
             bytes: 5_700_000_000,
         },
         Step {
             id: "code",
             name: "Reading the game's code",
-            minutes: 1.5,
+            minutes: 1.2,
             bytes: 20_000_000,
         },
         Step {
@@ -102,13 +102,13 @@ pub fn steps(pins: &[Pin], art: bool) -> Vec<Step> {
         Step {
             id: "tables",
             name: "Reading the game's numbers",
-            minutes: 11.0,
+            minutes: 5.5,
             bytes: 250_000_000,
         },
         Step {
             id: "data",
             name: "Writing the game data",
-            minutes: 2.0,
+            minutes: 1.4,
             bytes: 30_000_000,
         },
     ];
@@ -116,13 +116,13 @@ pub fn steps(pins: &[Pin], art: bool) -> Vec<Step> {
         v.push(Step {
             id: "art",
             name: "Making the art",
-            minutes: 5.0,
+            minutes: 2.5,
             bytes: 330_000_000,
         });
         v.push(Step {
             id: "sounds",
             name: "Converting sounds",
-            minutes: 4.0,
+            minutes: 1.6,
             bytes: 30_000_000,
         });
     }
@@ -162,12 +162,12 @@ pub struct Dev {
     pub bake: Option<PathBuf>,
 }
 
-enum Stop {
+pub(crate) enum Stop {
     Cancelled,
     Failed(Failure),
 }
 
-fn fail(plain: &str, details: impl Into<String>) -> Stop {
+pub(crate) fn fail(plain: &str, details: impl Into<String>) -> Stop {
     Stop::Failed(Failure {
         plain: plain.into(),
         details: details.into(),
@@ -176,6 +176,15 @@ fn fail(plain: &str, details: impl Into<String>) -> Stop {
 
 const FAILED_STEP: &str =
     "The setup stopped: press Try again. If it stops again, send the details to the developers";
+
+/// A job's end as its last event.
+pub(crate) fn ended(result: Result<(), Stop>) -> Event {
+    match result {
+        Ok(()) => Event::Done,
+        Err(Stop::Cancelled) => Event::Cancelled,
+        Err(Stop::Failed(f)) => Event::Failed(f),
+    }
+}
 
 pub struct Runner {
     o: Options,
@@ -195,8 +204,6 @@ pub struct Runner {
     current: usize,
     started: Instant,
     last_emit: Instant,
-    command: String,
-    tail: VecDeque<String>,
 }
 
 impl Runner {
@@ -223,17 +230,11 @@ impl Runner {
             current: 0,
             started: Instant::now(),
             last_emit: Instant::now(),
-            command: String::new(),
-            tail: VecDeque::new(),
         }
     }
 
     pub fn run(mut self) -> Event {
-        match self.all() {
-            Ok(()) => Event::Done,
-            Err(Stop::Cancelled) => Event::Cancelled,
-            Err(Stop::Failed(f)) => Event::Failed(f),
-        }
+        ended(self.all())
     }
 
     fn all(&mut self) -> Result<(), Stop> {
@@ -297,7 +298,7 @@ impl Runner {
                 "tables" => self.tables()?,
                 "data" => self.data()?,
                 "art" => self.art()?,
-                "sounds" => self.scripts(&SOUNDS, &[])?,
+                "sounds" => self.scripts(&SOUNDS, 0.0)?,
                 _ => self.finish()?,
             }
             if id != "finish" {
@@ -439,7 +440,6 @@ impl Runner {
                 let name = file_name(pin.url);
                 let file = downloads.join(&name);
                 self.line(format!("downloading {}", pin.url));
-                self.command = format!("GET {}", pin.url);
                 let cancel = self.cancel.clone();
                 let start = so_far;
                 let mut emit = |n: u64| self.emit((start + n) as f32 / total.max(1) as f32, false);
@@ -476,7 +476,7 @@ impl Runner {
                     c.args(["-E", "-s", "-B", "-c", UNPACK])
                         .arg(&files[0])
                         .arg(&dir);
-                    self.process(c, None)?;
+                    self.process(c)?;
                 }
                 Kind::Package => {
                     // The wheels, then what has none (tpk_ar), built with the setuptools just installed.
@@ -502,7 +502,7 @@ impl Runner {
                             "--no-cache-dir",
                         ])
                         .args(list);
-                        self.process(c, None)?;
+                        self.process(c)?;
                     }
                     let mut c = Command::new(self.python());
                     c.args([
@@ -514,7 +514,7 @@ impl Runner {
                         "check",
                         "--disable-pip-version-check",
                     ]);
-                    self.process(c, None)?;
+                    self.process(c)?;
                 }
             }
             for f in &files {
@@ -550,7 +550,7 @@ impl Runner {
         }
         let mut c = self.py("export_game.py", &[DATA, "ignored/ripped"]);
         c.env("ASSETRIPPER", &exe);
-        self.process(c, Some(25.0 * 60.0)).map_err(|e| match e {
+        self.process(c).map_err(|e| match e {
             Stop::Failed(f) => Stop::Failed(Failure {
                 plain: "The game's files could not be read: check that 1v1.LOL is fully installed (Steam: \
                     Properties, Installed Files, Verify integrity) and press Try again"
@@ -587,11 +587,11 @@ impl Runner {
             "Assembly-CSharp-firstpass",
             "Lol.OneVsOne.Helpers",
         ]);
-        self.process(c, None)?;
+        self.process(c)?;
         self.emit(0.8, false);
         let mut c = self.dotnet("list_types")?;
         c.arg(&managed).arg(root.join("ignored/re/types_all.csv"));
-        self.process(c, None)
+        self.process(c)
     }
 
     /// `dotnet <program>.dll`: a player's runtime and published program, a developer's SDK and build.
@@ -622,7 +622,7 @@ impl Runner {
                 .join(name)
                 .join(format!("{name}.csproj")),
         );
-        self.process(c, None).map_err(|e| match e {
+        self.process(c).map_err(|e| match e {
             Stop::Failed(f) => Stop::Failed(Failure {
                 plain: "Could not build the .NET programs: install a .NET SDK 8 or later (https://dotnet.microsoft.com/download)".into(),
                 details: f.details,
@@ -642,7 +642,7 @@ impl Runner {
             self.line(format!("using the Unity bake in {BAKE}"));
             return Ok(());
         }
-        self.scripts(&["bake_character"], &[])
+        self.scripts(&["bake_character"], 0.0)
     }
 
     fn tables(&mut self) -> Result<(), Stop> {
@@ -672,20 +672,20 @@ impl Runner {
                 && !s.ends_with("/InitialScene.unity")
         });
         scenes.sort();
+        let mut side: Vec<(String, Vec<String>)> = Vec::new();
         for scene in scenes {
             let parts: Vec<&str> = scene[..scene.len() - 6].rsplit('/').take(2).collect();
             let out = format!(
                 "ignored/re/modes/scene_components/{}__{}.jsonl",
                 parts[1], parts[0]
             );
-            list.push((
+            side.push((
                 "modes_scene_extract".into(),
                 vec![scene, out, SCENE_CLASSES.into()],
             ));
         }
-        list.push(("modes_practice_targets".into(), vec![]));
         // Every scene's light, ambient probe and sky, from the build's own level files.
-        list.push(("render_tables".into(), vec![DATA.into()]));
+        side.push(("render_tables".into(), vec![DATA.into()]));
         let ui = [
             "Scenes/InitialScene.unity",
             "Scenes/MainMenu.unity",
@@ -696,13 +696,15 @@ impl Runner {
             "GameObject/Row.prefab",
             "GameObject/ScrollerItem.prefab",
         ];
-        list.push((
+        side.push((
             "ui_tree".into(),
             ui.iter().map(|f| format!("{EXPORT}/{f}")).collect(),
         ));
+        // It reads the scene dumps.
+        let mut after = vec![("modes_practice_targets".to_string(), vec![])];
         if self.dev.is_some() {
             // The curve test's reference samples (the original's curves, so not in git either).
-            list.push((
+            after.push((
                 "curve_samples".into(),
                 vec![
                     "ignored/re/player/curves.json".into(),
@@ -710,12 +712,20 @@ impl Runner {
                 ],
             ));
         }
-        let n = list.len();
-        for (i, (script, args)) in list.into_iter().enumerate() {
-            let args: Vec<&str> = args.iter().map(String::as_str).collect();
-            let c = self.py(&format!("{script}.py"), &args);
-            self.process(c, None)?;
-            self.emit((i + 1) as f32 / n as f32, false);
+        // One after the other what builds on the one before, side by side what does not.
+        for (part, at_once, span) in [
+            (list, 1, (0.0, 0.5)),
+            (side, side_by_side(), (0.5, 0.95)),
+            (after, 1, (0.95, 1.0)),
+        ] {
+            let commands = part
+                .iter()
+                .map(|(script, args)| {
+                    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+                    self.py(&format!("{script}.py"), &args)
+                })
+                .collect();
+            self.processes(commands, at_once, Some(span))?;
         }
         Ok(())
     }
@@ -725,14 +735,14 @@ impl Runner {
         if self.dev.is_some() {
             let mut c = cargo(&self.root, "datagen");
             c.arg("--re").arg(&re);
-            self.process(c, None)?;
+            self.process(c)?;
             let mut c = cargo(&self.root, "datagen");
             c.args(["--check", "--re"]).arg(&re);
-            return self.process(c, None);
+            return self.process(c);
         }
         let mut c = Command::new(shipped()?.join(exe("datagen")));
         c.arg("--re").arg(re).arg("--out").arg(&self.o.data);
-        self.process(c, None)
+        self.process(c)
     }
 
     fn art(&mut self) -> Result<(), Stop> {
@@ -750,16 +760,16 @@ impl Runner {
         ] {
             c.args(["--mirror", clip]);
         }
-        self.process(c, None)?;
+        self.process(c)?;
         let mut c = self.charbake()?;
         c.args(["skin", "--all", "--skins"])
             .arg(root.join("ignored/re/skins"))
             .arg("--shared")
             .arg(&bake);
         c.arg("--out").arg(root.join("ignored/assets/player/skins"));
-        self.process(c, None)?;
+        self.process(c)?;
         self.emit(0.1, false);
-        self.scripts(&ART, &[])
+        self.scripts(&ART, 0.1)
     }
 
     fn charbake(&self) -> Result<Command, Stop> {
@@ -770,14 +780,13 @@ impl Runner {
         })
     }
 
-    /// Runs `tools/scripts/<name>.py` for each name, the step's progress by their count.
-    fn scripts(&mut self, names: &[&str], args: &[&str]) -> Result<(), Stop> {
-        for (i, name) in names.iter().enumerate() {
-            let c = self.py(&format!("{name}.py"), args);
-            self.process(c, None)?;
-            self.emit((i + 1) as f32 / names.len() as f32, false);
-        }
-        Ok(())
+    /// Runs `tools/scripts/<name>.py` for each name, side by side: none needs what another writes.
+    fn scripts(&mut self, names: &[&str], from: f32) -> Result<(), Stop> {
+        let commands = names
+            .iter()
+            .map(|name| self.py(&format!("{name}.py"), &[]))
+            .collect();
+        self.processes(commands, side_by_side(), Some((from, 1.0)))
     }
 
     fn py(&self, script: &str, args: &[&str]) -> Command {
@@ -818,10 +827,6 @@ impl Runner {
     }
 
     fn line(&mut self, line: String) {
-        if self.tail.len() == 60 {
-            self.tail.pop_front();
-        }
-        self.tail.push_back(line.clone());
         let _ = self.tx.send(Event::Line(line));
     }
 
@@ -853,10 +858,82 @@ impl Runner {
     }
 
     /// Runs a command in the work folder, its output as log lines; stops it (and what it started) on cancel.
-    /// With `expected` seconds the step's progress follows the clock, short of its end.
-    fn process(&mut self, mut c: Command, expected: Option<f32>) -> Result<(), Stop> {
-        self.command = format!("{c:?}");
-        self.line(format!("$ {}", self.command));
+    fn process(&mut self, c: Command) -> Result<(), Stop> {
+        self.processes(vec![c], 1, None)
+    }
+
+    /// Runs commands that do not need each other, at most `at_once` side by side. The first that fails stops the
+    /// others. `span`: the part of the step (0 to 1) they are, its progress by how many are done; a command that
+    /// prints `@progress 0.42` says itself how far the step is.
+    fn processes(
+        &mut self,
+        commands: Vec<Command>,
+        at_once: usize,
+        span: Option<(f32, f32)>,
+    ) -> Result<(), Stop> {
+        let (count, mut ended) = (commands.len(), 0);
+        let mut waiting = VecDeque::from(commands);
+        let mut running: Vec<Child> = Vec::new();
+        let result = loop {
+            if self.cancel.load(Ordering::Relaxed) {
+                break Err(Stop::Cancelled);
+            }
+            let next = (running.len() < at_once.max(1)).then(|| waiting.pop_front());
+            if let Some(c) = next.flatten() {
+                match self.spawn(c) {
+                    Ok(child) => running.push(child),
+                    Err(e) => break Err(e),
+                }
+                continue;
+            }
+            if running.is_empty() {
+                break Ok(());
+            }
+            std::thread::sleep(Duration::from_millis(100));
+            let mut failed = None;
+            let mut i = 0;
+            while i < running.len() {
+                self.hear(&mut running[i], None);
+                match running[i].process.try_wait() {
+                    Ok(None) => i += 1,
+                    Ok(Some(status)) => {
+                        let mut child = running.remove(i);
+                        // What is left of the output (a grandchild may hold the pipes open: a second at most).
+                        self.hear(&mut child, Some(Duration::from_secs(1)));
+                        if status.success() {
+                            ended += 1;
+                            if let Some((from, to)) = span {
+                                let part = ended as f32 / count as f32;
+                                self.emit(from + (to - from) * part, false);
+                            }
+                        } else {
+                            failed = Some((child, format!("exited with {status}")));
+                        }
+                    }
+                    Err(e) => {
+                        let child = running.remove(i);
+                        failed = Some((child, e.to_string()));
+                    }
+                }
+            }
+            if let Some((child, why)) = failed {
+                let tail: Vec<&str> = child.tail.iter().map(String::as_str).collect();
+                break Err(fail(
+                    &format!("{FAILED_STEP} (step: {})", self.plan[self.current].name),
+                    format!("{}\n{why}\n\n{}", child.command, tail.join("\n")),
+                ));
+            }
+        };
+        for mut child in running {
+            kill_tree(child.process.id());
+            let _ = child.process.wait();
+        }
+        result
+    }
+
+    fn spawn(&mut self, mut c: Command) -> Result<Child, Stop> {
+        let command = format!("{c:?}");
+        self.line(format!("$ {command}"));
         c.current_dir(&self.root)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -864,16 +941,16 @@ impl Runner {
         no_window(&mut c);
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut c, 0);
-        let mut child = c
+        let mut process = c
             .spawn()
-            .map_err(|e| fail(FAILED_STEP, format!("{}: {e}", self.command)))?;
-        let (ltx, lrx) = std::sync::mpsc::channel();
+            .map_err(|e| fail(FAILED_STEP, format!("{command}: {e}")))?;
+        let (ltx, lines) = std::sync::mpsc::channel();
         for out in [
-            child
+            process
                 .stdout
                 .take()
                 .map(|o| Box::new(o) as Box<dyn std::io::Read + Send>),
-            child.stderr.take().map(|o| Box::new(o) as _),
+            process.stderr.take().map(|o| Box::new(o) as _),
         ]
         .into_iter()
         .flatten()
@@ -888,48 +965,49 @@ impl Runner {
                 }
             });
         }
-        drop(ltx);
-        let start = Instant::now();
-        let status = loop {
-            match lrx.recv_timeout(Duration::from_millis(200)) {
-                Ok(l) => self.line(l),
-                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
-                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
-                    std::thread::sleep(Duration::from_millis(100))
+        Ok(Child {
+            process,
+            command,
+            lines,
+            tail: VecDeque::new(),
+        })
+    }
+
+    /// A command's new lines; with `until` waits for the end of its output, at most that long.
+    fn hear(&mut self, child: &mut Child, until: Option<Duration>) {
+        let end = Instant::now() + until.unwrap_or_default();
+        while let Ok(l) = child
+            .lines
+            .recv_timeout(end.saturating_duration_since(Instant::now()))
+        {
+            if let Some(p) = l.strip_prefix("@progress ") {
+                if let Ok(p) = p.parse() {
+                    self.emit(p, false);
                 }
+                continue;
             }
-            if self.cancel.load(Ordering::Relaxed) {
-                kill_tree(child.id());
-                let _ = child.wait();
-                return Err(Stop::Cancelled);
+            if child.tail.len() == 60 {
+                child.tail.pop_front();
             }
-            if let Some(e) = expected {
-                self.emit((start.elapsed().as_secs_f32() / e).min(0.95), false);
-            }
-            match child.try_wait() {
-                Ok(Some(s)) => break s,
-                Ok(None) => {}
-                Err(e) => return Err(fail(FAILED_STEP, e.to_string())),
-            }
-        };
-        // What is left of the output (a grandchild may hold the pipes open: not longer than a second).
-        let until = Instant::now() + Duration::from_secs(1);
-        while let Ok(l) = lrx.recv_timeout(until.saturating_duration_since(Instant::now())) {
+            child.tail.push_back(l.clone());
             self.line(l);
         }
-        if status.success() {
-            return Ok(());
-        }
-        let tail: Vec<&str> = self.tail.iter().map(String::as_str).collect();
-        Err(fail(
-            &format!("{FAILED_STEP} (step: {})", self.plan[self.current].name),
-            format!(
-                "{}\nexited with {status}\n\n{}",
-                self.command,
-                tail.join("\n")
-            ),
-        ))
     }
+}
+
+/// A running command.
+struct Child {
+    process: std::process::Child,
+    command: String,
+    lines: std::sync::mpsc::Receiver<String>,
+    /// Its last lines, for the report when it fails.
+    tail: VecDeque<String>,
+}
+
+/// How many scripts run side by side: half the processor's threads (each is busy all the time), four at most (each
+/// takes up to 1 GB of memory).
+fn side_by_side() -> usize {
+    std::thread::available_parallelism().map_or(1, |n| (n.get() / 2).clamp(1, 4))
 }
 
 /// Unpacks a `.tar.xz` or `.zip` (argv 1) into a folder (argv 2), with Python's own modules.
@@ -1063,7 +1141,7 @@ fn unlink(place: &Path) {
 }
 
 /// Puts the folder `made` at `dest`, replacing what was there only once `made` is in place.
-fn replace(made: &Path, dest: &Path) -> Result<(), String> {
+pub(crate) fn replace(made: &Path, dest: &Path) -> Result<(), String> {
     if !made.is_dir() {
         return Err(format!("{} was not made", made.display()));
     }
@@ -1217,11 +1295,11 @@ mod tests {
         let server = steps(pins, false);
         let minutes = |s: &[Step]| s.iter().map(|s| s.minutes).sum::<f32>();
         assert!(
-            (45.0..60.0).contains(&minutes(&client)),
+            (25.0..35.0).contains(&minutes(&client)),
             "{}",
             minutes(&client)
         );
-        assert!(minutes(&server) < minutes(&client) - 8.0);
+        assert!(minutes(&server) < minutes(&client) - 4.0);
         assert!(server.iter().all(|s| s.id != "art" && s.id != "sounds"));
         assert_eq!(client.last().unwrap().id, "finish");
         let disk: u64 = client.iter().map(|s| s.bytes).sum();
