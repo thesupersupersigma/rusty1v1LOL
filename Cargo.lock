@@ -320,7 +320,7 @@ dependencies = [
 
 [[package]]
 name = "assetcheck"
-version = "0.26.0"
+version = "0.26.1"
 dependencies = [
  "gltf",
  "ron 0.10.1",
@@ -2200,7 +2200,7 @@ dependencies = [
 
 [[package]]
 name = "charbake"
-version = "0.26.0"
+version = "0.26.1"
 dependencies = [
  "glam",
  "gltf",
@@ -2524,7 +2524,7 @@ checksum = "4583a4551df46e2792f82ceeac45e850d2e2d5debba0b91f102385cda5b11f06"
 
 [[package]]
 name = "datagen"
-version = "0.26.0"
+version = "0.26.1"
 dependencies = [
  "charbake",
  "csv",
@@ -5247,7 +5247,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "rusty1v1-backend"
-version = "0.26.0"
+version = "0.26.1"
 dependencies = [
  "data-encoding",
  "ring",
@@ -5260,7 +5260,7 @@ dependencies = [
 
 [[package]]
 name = "rusty1v1-client"
-version = "0.26.0"
+version = "0.26.1"
 dependencies = [
  "bevy",
  "data-encoding",
@@ -5283,7 +5283,7 @@ dependencies = [
 
 [[package]]
 name = "rusty1v1-data"
-version = "0.26.0"
+version = "0.26.1"
 dependencies = [
  "glam",
  "ron 0.10.1",
@@ -5293,7 +5293,7 @@ dependencies = [
 
 [[package]]
 name = "rusty1v1-protocol"
-version = "0.26.0"
+version = "0.26.1"
 dependencies = [
  "bytes",
  "glam",
@@ -5312,7 +5312,7 @@ dependencies = [
 
 [[package]]
 name = "rusty1v1-server"
-version = "0.26.0"
+version = "0.26.1"
 dependencies = [
  "ctrlc",
  "glam",
@@ -5327,7 +5327,7 @@ dependencies = [
 
 [[package]]
 name = "rusty1v1-setup"
-version = "0.26.0"
+version = "0.26.1"
 dependencies = [
  "ctrlc",
  "flate2",
@@ -5342,7 +5342,7 @@ dependencies = [
 
 [[package]]
 name = "rusty1v1-sim"
-version = "0.26.0"
+version = "0.26.1"
 dependencies = [
  "glam",
  "libm",
@@ -5437,7 +5437,7 @@ dependencies = [
 
 [[package]]
 name = "session-report"
-version = "0.26.0"
+version = "0.26.1"
 dependencies = [
  "glam",
  "rusty1v1-protocol",
@@ -5471,7 +5471,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "simcli"
-version = "0.26.0"
+version = "0.26.1"
 dependencies = [
  "glam",
  "ron 0.10.1",
